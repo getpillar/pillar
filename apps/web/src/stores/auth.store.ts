@@ -62,7 +62,8 @@ export const useAuthStore = create<AuthState>()(
           user,
           isAuthenticated: !!state.accessToken,
           isLoading: false,
-          currentTenantId: tenantId !== undefined ? tenantId : state.currentTenantId,
+          currentTenantId:
+            tenantId !== undefined ? tenantId : state.currentTenantId,
         })),
       updateTokens: (tokens) =>
         set((state) => ({
@@ -99,10 +100,7 @@ export const useAuthStore = create<AuthState>()(
       onRehydrateStorage: () => (state) => {
         if (!state) return;
 
-        if (
-          state.accessToken &&
-          !isTokenExpired(state.accessToken)
-        ) {
+        if (state.accessToken && !isTokenExpired(state.accessToken)) {
           state.isAuthenticated = true;
           state.isLoading = false;
         } else {

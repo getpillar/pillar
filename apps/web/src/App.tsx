@@ -155,8 +155,14 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 }
 
 function AuthBootstrap() {
-  const { accessToken, user, currentTenantId, restoreAuth, setLoading, logout } =
-    useAuthStore();
+  const {
+    accessToken,
+    user,
+    currentTenantId,
+    restoreAuth,
+    setLoading,
+    logout,
+  } = useAuthStore();
 
   useEffect(() => {
     let cancelled = false;
@@ -177,7 +183,9 @@ function AuthBootstrap() {
 
         const profile = response.data.data;
         const tenantId =
-          profile.memberships?.find((m: { tenantId: string }) => m.tenantId === currentTenantId)?.tenantId ??
+          profile.memberships?.find(
+            (m: { tenantId: string }) => m.tenantId === currentTenantId,
+          )?.tenantId ??
           profile.memberships?.[0]?.tenantId ??
           null;
         restoreAuth(profile, tenantId);

@@ -1,6 +1,13 @@
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Calendar, MapPin, Camera, FileText, CheckCircle2 } from "lucide-react";
+import {
+  Loader2,
+  Calendar,
+  MapPin,
+  Camera,
+  FileText,
+  CheckCircle2,
+} from "lucide-react";
 import { formatDate } from "@buildtrack/shared";
 
 type PortalOverview = {
@@ -137,7 +144,8 @@ export function ClientPortalPage() {
                 {overview.name}
               </h1>
               <p className="mt-4 text-sm md:text-base text-[#5F5548] max-w-2xl">
-                {overview.description || "Project updates, timeline progress, and milestone visibility."}
+                {overview.description ||
+                  "Project updates, timeline progress, and milestone visibility."}
               </p>
 
               <div className="mt-6 flex flex-wrap gap-4 text-sm text-[#5F5548]">
@@ -167,9 +175,12 @@ export function ClientPortalPage() {
                 Overall Progress
               </p>
               <div className="flex items-end justify-between gap-4">
-                <span className="text-5xl font-medium">{progress.overallProgress}%</span>
+                <span className="text-5xl font-medium">
+                  {progress.overallProgress}%
+                </span>
                 <span className="text-sm text-[#5F5548]">
-                  {progress.completedTasks} of {progress.totalTasks} tasks complete
+                  {progress.completedTasks} of {progress.totalTasks} tasks
+                  complete
                 </span>
               </div>
               <div className="mt-4 h-2 bg-[#E9DDC8] overflow-hidden">
@@ -179,7 +190,10 @@ export function ClientPortalPage() {
                 />
               </div>
               <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-                <MetricTile label="Pending" value={progress.statusBreakdown.pending} />
+                <MetricTile
+                  label="Pending"
+                  value={progress.statusBreakdown.pending}
+                />
                 <MetricTile
                   label="Active"
                   value={progress.statusBreakdown.in_progress}
@@ -242,7 +256,10 @@ export function ClientPortalPage() {
             ) : (
               <div className="grid sm:grid-cols-2 gap-4">
                 {photos.map((photo) => (
-                  <figure key={photo.id} className="overflow-hidden border border-[#ECE3D6] bg-[#FCFAF6]">
+                  <figure
+                    key={photo.id}
+                    className="overflow-hidden border border-[#ECE3D6] bg-[#FCFAF6]"
+                  >
                     <img
                       src={photo.thumbnailUrl || photo.url}
                       alt={photo.caption || "Project update photo"}

@@ -34,8 +34,7 @@ export async function issueRefreshToken(
   userId: string,
 ): Promise<string> {
   const refreshToken = crypto.randomBytes(64).toString("hex");
-  const refreshTokenTtl =
-    process.env.REFRESH_TOKEN_EXPIRES_IN?.trim() || "7d";
+  const refreshTokenTtl = process.env.REFRESH_TOKEN_EXPIRES_IN?.trim() || "7d";
 
   await prisma.refreshToken.create({
     data: {

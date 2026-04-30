@@ -245,7 +245,8 @@ function CategoryDonutChart({ data }: { data: CategoryDatum[] }) {
       </div>
       <div className="space-y-3">
         {data.map((item, index) => {
-          const share = total > 0 ? Math.round((item.estimated / total) * 100) : 0;
+          const share =
+            total > 0 ? Math.round((item.estimated / total) * 100) : 0;
           return (
             <div
               key={item.name}
@@ -283,10 +284,15 @@ function CategoryComparisonChart({ data }: { data: CategoryDatum[] }) {
   return (
     <div className="space-y-4 min-h-[300px]">
       {data.map((item) => (
-        <div key={item.name} className="border border-[#1A1A1A] bg-[#111111] p-4">
+        <div
+          key={item.name}
+          className="border border-[#1A1A1A] bg-[#111111] p-4"
+        >
           <div className="flex items-center justify-between gap-4 text-sm">
             <span className="text-white">{item.name}</span>
-            <span className="text-[#718096]">{formatCurrency(item.actual)}</span>
+            <span className="text-[#718096]">
+              {formatCurrency(item.actual)}
+            </span>
           </div>
           <div className="mt-3 space-y-2">
             <MetricBar
@@ -314,10 +320,15 @@ function TrendBarChart({ data }: { data: TrendDatum[] }) {
   return (
     <div className="h-[200px] flex items-end gap-2 border border-[#1A1A1A] bg-[#111111] p-4 overflow-hidden">
       {data.map((item) => (
-        <div key={item.date} className="flex-1 min-w-0 flex flex-col items-center justify-end gap-2">
+        <div
+          key={item.date}
+          className="flex-1 min-w-0 flex flex-col items-center justify-end gap-2"
+        >
           <div
             className="w-full bg-[#4A9079] min-h-[6px]"
-            style={{ height: `${Math.max((item.amount / maxAmount) * 140, 6)}px` }}
+            style={{
+              height: `${Math.max((item.amount / maxAmount) * 140, 6)}px`,
+            }}
             title={`${item.date}: ${formatCurrency(item.amount)}`}
           />
           <span className="text-[10px] text-[#4A5568]">

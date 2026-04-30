@@ -370,7 +370,10 @@ function BudgetCategoryBars({
   return (
     <div className="space-y-4 min-h-[280px]">
       {data.map((item) => (
-        <div key={item.name} className="border border-[#1A1A1A] bg-[#111111] p-4">
+        <div
+          key={item.name}
+          className="border border-[#1A1A1A] bg-[#111111] p-4"
+        >
           <div className="flex items-center justify-between gap-4 mb-3">
             <span className="text-sm text-white">{item.name}</span>
             <span className="text-xs text-[#718096]">
@@ -430,7 +433,8 @@ function ExpenseDonutChart({ data }: { data: ExpensePieDatum[] }) {
       </div>
       <div className="space-y-3">
         {data.map((item, index) => {
-          const percentage = total > 0 ? Math.round((item.value / total) * 100) : 0;
+          const percentage =
+            total > 0 ? Math.round((item.value / total) * 100) : 0;
           return (
             <div
               key={item.name}
@@ -440,7 +444,9 @@ function ExpenseDonutChart({ data }: { data: ExpensePieDatum[] }) {
                 <div className="flex items-center gap-3">
                   <span
                     className="h-3 w-3"
-                    style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }}
+                    style={{
+                      backgroundColor: PIE_COLORS[index % PIE_COLORS.length],
+                    }}
                   />
                   <span className="text-sm text-white">{item.name}</span>
                 </div>

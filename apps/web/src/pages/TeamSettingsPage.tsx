@@ -37,7 +37,9 @@ export function TeamSettingsPage() {
   const { data: invitationsData, isLoading } = useQuery({
     queryKey: ["invitations"],
     queryFn: async (): Promise<InvitationItem[]> => {
-      const response = await api.get<{ data: InvitationItem[] }>("/invitations");
+      const response = await api.get<{ data: InvitationItem[] }>(
+        "/invitations",
+      );
       return response.data.data;
     },
   });
