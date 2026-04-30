@@ -129,7 +129,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       { sub: result.user.id, tenantId: result.tenant.id },
       { expiresIn: process.env.JWT_EXPIRES_IN || "15m" },
     );
-    const refreshToken = await issueRefreshToken(fastify.prisma, result.user.id);
+    const refreshToken = await issueRefreshToken(
+      fastify.prisma,
+      result.user.id,
+    );
 
     return reply.status(201).send({
       success: true,

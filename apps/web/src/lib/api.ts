@@ -62,7 +62,8 @@ export const invitationsApi = {
 };
 
 export const clientPortalApi = {
-  enable: (projectId: string) => api.post(`/client/projects/${projectId}/enable`),
+  enable: (projectId: string) =>
+    api.post(`/client/projects/${projectId}/enable`),
   disable: (projectId: string) =>
     api.post(`/client/projects/${projectId}/disable`),
   regenerate: (projectId: string) =>
