@@ -80,7 +80,7 @@ ENV HOST=0.0.0.0
 COPY --from=builder --chown=buildtrack:nodejs /app/apps/api/dist ./dist
 COPY --from=builder --chown=buildtrack:nodejs /app/apps/api/package.json ./
 COPY --from=builder --chown=buildtrack:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=buildtrack:nodejs /app/packages/database/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder --chown=buildtrack:nodejs /app/node_modules/.prisma ./node_modules/.prisma
 
 # Switch to non-root user
 USER buildtrack
