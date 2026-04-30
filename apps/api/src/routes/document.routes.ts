@@ -203,19 +203,51 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 
-    // TODO: if type=folder, recursively delete all children.
-    // However, Prisma schema might have cascade delete for DocumentHierarchy
-
-    const result = await fastify.prisma.document.deleteMany({
+    // Verify ownership and existence
+    const targetDocument = await fastify.prisma.document.findFirst({
       where: { id, tenantId },
     });
 
-    if (result.count === 0) {
+    if (!targetDocument) {
       return reply.status(404).send({
         success: false,
         error: { code: "NOT_FOUND", message: "Document not found" },
       });
     }
+
+    // Collect all document IDs to delete (bottom-up to satisfy FK constraints)
+    const idsToDelete: string[] = [];
+
+    if (targetDocument.type === "folder") {
+      const fetchChildren = async (parentId: string) => {
+        const children = await fastify.prisma.document.findMany({
+          where: { folderId: parentId, tenantId },
+          select: { id: true, type: true },
+        });
+
+        for (const child of children) {
+          if (child.type === "folder") {
+            await fetchChildren(child.id);
+          }
+          // Push children first
+          idsToDelete.push(child.id);
+        }
+      };
+
+      await fetchChildren(id);
+    }
+
+    // Finally, push the parent target document
+    idsToDelete.push(id);
+
+    // Execute deletion sequentially in a transaction to satisfy constraints safely
+    await fastify.prisma.$transaction(async (tx) => {
+      for (const docId of idsToDelete) {
+        await tx.document.delete({
+          where: { id: docId },
+        });
+      }
+    });
 
     return reply.status(204).send();
   });
