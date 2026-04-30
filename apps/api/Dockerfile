@@ -57,8 +57,14 @@ RUN pnpm db:generate
 # Build the API
 RUN pnpm turbo run build --filter=@buildtrack/api
 
+# Protect Prisma client from being deleted by pnpm prune
+RUN cp -RL node_modules/.prisma /tmp/.prisma
+
 # Prune dev dependencies
 RUN pnpm prune --prod
+
+# Restore Prisma client
+RUN cp -R /tmp/.prisma node_modules/.prisma
 
 # -----------------------------------------------------------------------------
 # Stage 4: Production runtime
@@ -80,7 +86,6 @@ ENV HOST=0.0.0.0
 COPY --from=builder --chown=buildtrack:nodejs /app/apps/api/dist ./dist
 COPY --from=builder --chown=buildtrack:nodejs /app/apps/api/package.json ./
 COPY --from=builder --chown=buildtrack:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=buildtrack:nodejs /app/node_modules/.prisma ./node_modules/.prisma
 
 # Switch to non-root user
 USER buildtrack
