@@ -32,6 +32,7 @@ import { safetyIncidentRoutes } from "./routes/safety-incident.routes.js";
 import { changeOrderRoutes } from "./routes/change-order.routes.js";
 import { progressReportRoutes } from "./routes/progress-report.routes.js";
 import { subcontractorPortalRoutes } from "./routes/subcontractor-portal.routes.js";
+import { directoryRoutes } from "./routes/directory.routes.js";
 import { tenantPlugin } from "./plugins/tenant.plugin.js";
 import { errorHandler } from "./plugins/error.plugin.js";
 import { authGuardPlugin } from "./plugins/auth-guard.plugin.js";
@@ -166,6 +167,11 @@ export async function buildApp() {
       // Progress Reports
       await instance.register(progressReportRoutes, {
         prefix: "/reports",
+      });
+
+      // Project Directory
+      await instance.register(directoryRoutes, {
+        prefix: "/directory",
       });
     },
     { prefix: "/api/v1" },
