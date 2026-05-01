@@ -32,6 +32,7 @@ model Tenant {
   equipment      Equipment[]
   notificationPreferences NotificationPreference[]
   notifications   Notification[]
+  projectContacts ProjectContact[]
 
   @@map("tenants")
 }
@@ -1311,6 +1312,7 @@ model ProjectContact {
 
   project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   creator      User?    @relation(fields: [createdBy], references: [id])
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([projectId])

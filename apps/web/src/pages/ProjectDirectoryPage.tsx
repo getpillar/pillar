@@ -24,7 +24,7 @@ export function ProjectDirectoryPage() {
   const [filter, setFilter] = useState<"all" | "project_contact" | "subcontractor" | "team_member">("all");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["directory", projectId],
     queryFn: () => api.get(`/directory/projects/${projectId}`),
     enabled: !!projectId,
@@ -51,6 +51,15 @@ export function ProjectDirectoryPage() {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="p-6 text-center text-red-600">
+        Failed to load directory.{" "}
+        {error instanceof Error ? error.message : "Unknown error"}
       </div>
     );
   }
