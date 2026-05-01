@@ -235,6 +235,12 @@ export function ProjectDetailPage() {
             Timeline <ArrowUpRight className="h-3 w-3" />
           </Link>
           <Link
+            to={`/projects/${id}/directory`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Directory <ArrowUpRight className="h-3 w-3" />
+          </Link>
+          <Link
             to={`/projects/${id}/inspections`}
             className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
           >

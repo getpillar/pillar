@@ -37,6 +37,11 @@ const ProjectDetailPage = lazy(() =>
     default: m.ProjectDetailPage,
   })),
 );
+const ProjectDirectoryPage = lazy(() =>
+  import("@/pages/ProjectDirectoryPage").then((m) => ({
+    default: m.ProjectDirectoryPage,
+  })),
+);
 const BudgetAnalyticsPage = lazy(() =>
   import("@/pages/BudgetAnalyticsPage").then((m) => ({
     default: m.BudgetAnalyticsPage,
@@ -230,6 +235,10 @@ export default function App() {
             {/* Projects */}
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/:id" element={<ProjectDetailPage />} />
+            <Route
+              path="/projects/:projectId/directory"
+              element={<ProjectDirectoryPage />}
+            />
 
             {/* Budget Analytics */}
             <Route
