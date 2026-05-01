@@ -1,56 +1,19 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: buildtrack-db-prod
-    restart: always
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Database password is required}
-      POSTGRES_DB: ${POSTGRES_DB:-buildtrack}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-buildtrack}",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    networks:
-      - buildtrack-network
-    # No ports exposed - only accessible within the network
-
   api:
-    image: ${API_IMAGE:-ghcr.io/your-org/buildtrack/api:latest}
+    image: ${API_IMAGE:-buildtrack-api:latest}
     container_name: buildtrack-api-prod
     restart: always
     environment:
       NODE_ENV: production
       PORT: 4000
       HOST: 0.0.0.0
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-buildtrack}?schema=public
+      DATABASE_URL: ${DATABASE_URL}
       JWT_SECRET: ${JWT_SECRET:?JWT secret is required}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
       REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN:-7d}
       CORS_ORIGIN: ${CORS_ORIGIN:?CORS origin is required}
-    ports:
-      - "4000:4000"
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--no-verbose",
-          "--tries=1",
-          "--spider",
-          "http://localhost:4000/health",
-        ]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -67,23 +30,13 @@ services:
           memory: 256M
 
   web:
-    image: ${WEB_IMAGE:-ghcr.io/your-org/buildtrack/web:latest}
+    image: ${WEB_IMAGE:-buildtrack-web:latest}
     container_name: buildtrack-web-prod
     restart: always
-    ports:
-      - "80:80"
     depends_on:
       - api
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--no-verbose",
-          "--tries=1",
-          "--spider",
-          "http://localhost:80/health",
-        ]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -99,9 +52,28 @@ services:
           cpus: "0.1"
           memory: 64M
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: buildtrack-caddy-prod
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - buildtrack-network
+    depends_on:
+      - web
+      - api
+
 volumes:
-  postgres_data:
-    name: buildtrack-postgres-data-prod
+  caddy_data:
+    name: buildtrack-caddy-data-prod
+  caddy_config:
+    name: buildtrack-caddy-config-prod
 
 networks:
   buildtrack-network:
