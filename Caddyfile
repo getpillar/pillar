@@ -1,0 +1,11 @@
+buildtrack.divyanshusoni.com {
+    route /api/* {
+        reverse_proxy api:4000
+    }
+    route /health {
+        reverse_proxy api:4000
+    }
+    route {
+        reverse_proxy web:80
+    }
+}
