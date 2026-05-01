@@ -19,7 +19,7 @@ const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
   name: z.string().min(2),
-  tenantName: z.string().min(2).optional(),
+  tenantName: z.string().min(2),
 });
 
 const loginSchema = z.object({
@@ -109,11 +109,11 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       // Create default tenant
       const tenantSlug = await generateUniqueTenantSlug(
         fastify,
-        tenantName || `${name} workspace`,
+        tenantName,
       );
 
       const tenant = await tx.tenant.create({
-        data: { name: tenantName || `${name}'s Workspace`, slug: tenantSlug },
+        data: { name: tenantName, slug: tenantSlug },
       });
 
       // Create membership

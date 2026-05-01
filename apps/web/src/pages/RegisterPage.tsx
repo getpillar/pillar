@@ -10,7 +10,7 @@ interface RegisterForm {
   name: string;
   email: string;
   password: string;
-  tenantName?: string;
+  tenantName: string;
 }
 
 export function RegisterPage() {
@@ -41,7 +41,8 @@ export function RegisterPage() {
 
   const onSubmit = (data: RegisterForm) => {
     setError("");
-    registerMutation.mutate(data);
+    const payload = { ...data };
+    registerMutation.mutate(payload);
   };
 
   return (
@@ -176,16 +177,21 @@ export function RegisterPage() {
             {/* Company Field */}
             <div className="group">
               <label className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-3">
-                Organization <span className="text-[#4A5568]">(Optional)</span>
+                Organization
               </label>
               <div className="relative">
                 <input
-                  {...register("tenantName")}
+                  {...register("tenantName", { required: "Organization is required" })}
                   className="w-full bg-transparent border-0 border-b border-[#3A3A3A] text-white text-lg py-3 px-0 placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors duration-500"
                   placeholder="Morrison Capital Partners"
                 />
                 <div className="absolute bottom-0 left-0 w-0 h-px bg-[#A68B5B] group-focus-within:w-full transition-all duration-500" />
               </div>
+              {errors.tenantName && (
+                <p className="mt-2 text-xs text-red-400">
+                  {errors.tenantName.message}
+                </p>
+              )}
             </div>
 
             {/* Submit Button */}
