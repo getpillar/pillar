@@ -38,7 +38,7 @@ RUN pnpm turbo run build --filter=@buildtrack/api
 RUN pnpm prune --prod
 
 # Regenerate Prisma client after prune since pnpm deletes it
-RUN npx prisma@5 generate --schema=./packages/database/prisma/schema.prisma
+RUN npx prisma@5.22.0 generate --schema=./packages/database/prisma/schema.prisma
 
 # Stage 4: Production runtime
 FROM node:20-alpine AS runner
