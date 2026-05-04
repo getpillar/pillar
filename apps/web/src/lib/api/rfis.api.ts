@@ -1,0 +1,18 @@
+import { api } from "./core";
+
+// RFI (Request for Information) API
+export const rfiApi = {
+  listByProject: (projectId: string, params?: Record<string, string>) =>
+    api.get(`/rfis/projects/${projectId}`, { params }),
+  get: (id: string) => api.get(`/rfis/${id}`),
+  create: (data: Record<string, unknown>) => api.post("/rfis", data),
+  update: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/rfis/${id}`, data),
+  submit: (id: string) => api.post(`/rfis/${id}/submit`),
+  respond: (id: string, data: { response: string; isOfficial?: boolean }) =>
+    api.post(`/rfis/${id}/respond`, data),
+  close: (id: string, data?: { officialAnswer?: string }) =>
+    api.post(`/rfis/${id}/close`, data || {}),
+  voidRfi: (id: string) => api.post(`/rfis/${id}/void`),
+  delete: (id: string) => api.delete(`/rfis/${id}`),
+};
