@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
-import { TTLCache } from "../utils/cache.util.js";
+import { TTLCache } from "../common/utils/cache.util.js";
 
 const PUBLIC_PATHS = [
   "/health",
