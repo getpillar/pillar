@@ -1,0 +1,68 @@
+// Equipment Types
+export type EquipmentCategory =
+  | "tool"
+  | "vehicle"
+  | "heavy_equipment"
+  | "safety"
+  | "electronics"
+  | "other";
+export type EquipmentStatus =
+  | "available"
+  | "checked_out"
+  | "maintenance"
+  | "retired"
+  | "lost";
+export type EquipmentCondition =
+  | "excellent"
+  | "good"
+  | "fair"
+  | "poor"
+  | "needs_repair";
+
+export interface Equipment {
+  id: string;
+  tenantId: string;
+  assetTag: string;
+  name: string;
+  category: EquipmentCategory;
+  model?: string | null;
+  serialNumber?: string | null;
+  status: EquipmentStatus;
+  condition: EquipmentCondition;
+  currentProjectId?: string | null;
+  maintenanceIntervalDays?: number | null;
+  nextMaintenanceDate?: Date | null;
+  lastMaintenanceDate?: Date | null;
+  imageUrl?: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+
+  // Relations
+  currentProject?: { id: string; name: string } | null;
+  totalAssignments?: number;
+  totalMaintenanceRecords?: number;
+  maintenanceDue?: boolean;
+}
+
+export interface EquipmentAssignment {
+  id: string;
+  tenantId: string;
+  equipmentId: string;
+  projectId?: string | null;
+  assignedToId: string;
+  assignedById: string;
+  purpose?: string | null;
+  checkedOutAt: Date;
+  expectedReturnAt?: Date | null;
+  checkedInAt?: Date | null;
+  checkedInById?: string | null;
+  conditionOut: EquipmentCondition;
+  conditionIn?: EquipmentCondition | null;
+
+  // Relations
+  assignedTo?: { id: string; name: string } | null;
+  assignedBy?: { id: string; name: string } | null;
+  checkedInBy?: { id: string; name: string } | null;
+  project?: { id: string; name: string } | null;
+}
