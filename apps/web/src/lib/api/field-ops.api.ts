@@ -1,0 +1,45 @@
+import { api } from "./core";
+
+// Inspection API
+export const inspectionApi = {
+  listByProject: (projectId: string, params?: Record<string, string>) =>
+    api.get(`/inspections/projects/${projectId}`, { params }),
+  get: (id: string) => api.get(`/inspections/${id}`),
+  create: (data: Record<string, unknown>) => api.post("/inspections", data),
+  update: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/inspections/${id}`, data),
+  complete: (id: string, data: Record<string, unknown>) =>
+    api.post(`/inspections/${id}/complete`, data),
+  delete: (id: string) => api.delete(`/inspections/${id}`),
+};
+
+// Punch List API
+export const punchListApi = {
+  listByProject: (projectId: string, params?: Record<string, string>) =>
+    api.get(`/punch-list/projects/${projectId}`, { params }),
+  get: (id: string) => api.get(`/punch-list/${id}`),
+  create: (data: Record<string, unknown>) => api.post("/punch-list", data),
+  update: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/punch-list/${id}`, data),
+  resolve: (id: string, data: { resolution: string }) =>
+    api.post(`/punch-list/${id}/resolve`, data),
+  verify: (id: string) => api.post(`/punch-list/${id}/verify`),
+  delete: (id: string) => api.delete(`/punch-list/${id}`),
+};
+
+// Safety Incident API
+export const safetyIncidentApi = {
+  list: (params?: Record<string, string>) =>
+    api.get("/safety-incidents", { params }),
+  listByProject: (projectId: string, params?: Record<string, string>) =>
+    api.get(`/safety-incidents/projects/${projectId}`, { params }),
+  get: (id: string) => api.get(`/safety-incidents/${id}`),
+  create: (data: Record<string, unknown>) =>
+    api.post("/safety-incidents", data),
+  update: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/safety-incidents/${id}`, data),
+  investigate: (id: string) => api.post(`/safety-incidents/${id}/investigate`),
+  resolve: (id: string, data: Record<string, unknown>) =>
+    api.post(`/safety-incidents/${id}/resolve`, data),
+  delete: (id: string) => api.delete(`/safety-incidents/${id}`),
+};

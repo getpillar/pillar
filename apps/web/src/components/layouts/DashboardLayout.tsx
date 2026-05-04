@@ -16,7 +16,7 @@ import {
   FolderOpen,
   ShieldAlert,
 } from "lucide-react";
-import { useAuthStore } from "@/stores/auth.store";
+import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { useQuery } from "@tanstack/react-query";
 import { notificationsApi } from "@/lib/api";
 

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { useAuthStore } from "@/stores/auth.store";
+import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoadingSpinner } from "@/components/ui";
@@ -8,145 +8,145 @@ import { authApi } from "@/lib/api";
 
 // Lazy-loaded pages — each is split into its own chunk
 const LandingPage = lazy(() =>
-  import("@/pages/LandingPage").then((m) => ({ default: m.LandingPage })),
+  import("@/features/landing/pages/LandingPage").then((m) => ({ default: m.LandingPage })),
 );
 const LoginPage = lazy(() =>
-  import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })),
+  import("@/features/auth/pages/LoginPage").then((m) => ({ default: m.LoginPage })),
 );
 const RegisterPage = lazy(() =>
-  import("@/pages/RegisterPage").then((m) => ({ default: m.RegisterPage })),
+  import("@/features/auth/pages/RegisterPage").then((m) => ({ default: m.RegisterPage })),
 );
 const InvitationAcceptPage = lazy(() =>
-  import("@/pages/InvitationAcceptPage").then((m) => ({
+  import("@/features/auth/pages/InvitationAcceptPage").then((m) => ({
     default: m.InvitationAcceptPage,
   })),
 );
 const ClientPortalPage = lazy(() =>
-  import("@/pages/ClientPortalPage").then((m) => ({
+  import("@/features/portals/pages/ClientPortalPage").then((m) => ({
     default: m.ClientPortalPage,
   })),
 );
 const DashboardPage = lazy(() =>
-  import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+  import("@/features/dashboard/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
 );
 const ProjectsPage = lazy(() =>
-  import("@/pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })),
+  import("@/features/projects/pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })),
 );
 const ProjectDetailPage = lazy(() =>
-  import("@/pages/ProjectDetailPage").then((m) => ({
+  import("@/features/projects/pages/ProjectDetailPage").then((m) => ({
     default: m.ProjectDetailPage,
   })),
 );
 const ProjectDirectoryPage = lazy(() =>
-  import("@/pages/ProjectDirectoryPage").then((m) => ({
+  import("@/features/projects/pages/ProjectDirectoryPage").then((m) => ({
     default: m.ProjectDirectoryPage,
   })),
 );
 const BudgetAnalyticsPage = lazy(() =>
-  import("@/pages/BudgetAnalyticsPage").then((m) => ({
+  import("@/features/budget/pages/BudgetAnalyticsPage").then((m) => ({
     default: m.BudgetAnalyticsPage,
   })),
 );
 const AnalyticsPage = lazy(() =>
-  import("@/pages/AnalyticsPage").then((m) => ({
+  import("@/features/budget/pages/AnalyticsPage").then((m) => ({
     default: m.AnalyticsPage,
   })),
 );
 const SubcontractorsPage = lazy(() =>
-  import("@/pages/SubcontractorsPage").then((m) => ({
+  import("@/features/subcontractors/pages/SubcontractorsPage").then((m) => ({
     default: m.SubcontractorsPage,
   })),
 );
 const DailyReportsPage = lazy(() =>
-  import("@/pages/DailyReportsPage").then((m) => ({
+  import("@/features/reports/pages/DailyReportsPage").then((m) => ({
     default: m.DailyReportsPage,
   })),
 );
 const PermitsPage = lazy(() =>
-  import("@/pages/PermitsPage").then((m) => ({ default: m.PermitsPage })),
+  import("@/features/permits/pages/PermitsPage").then((m) => ({ default: m.PermitsPage })),
 );
 const PhotoGalleryPage = lazy(() =>
-  import("@/pages/PhotoGalleryPage").then((m) => ({
+  import("@/features/documents/pages/PhotoGalleryPage").then((m) => ({
     default: m.PhotoGalleryPage,
   })),
 );
 const RFIPage = lazy(() =>
-  import("@/pages/RFIPage").then((m) => ({
+  import("@/features/rfis/pages/RFIPage").then((m) => ({
     default: m.RFIPage,
   })),
 );
 const RFIDetailPage = lazy(() =>
-  import("@/pages/RFIDetailPage").then((m) => ({
+  import("@/features/rfis/pages/RFIDetailPage").then((m) => ({
     default: m.RFIDetailPage,
   })),
 );
 const EquipmentPage = lazy(() =>
-  import("@/pages/EquipmentPage").then((m) => ({
+  import("@/features/equipment/pages/EquipmentPage").then((m) => ({
     default: m.EquipmentPage,
   })),
 );
 const EquipmentDetailPage = lazy(() =>
-  import("@/pages/EquipmentDetailPage").then((m) => ({
+  import("@/features/equipment/pages/EquipmentDetailPage").then((m) => ({
     default: m.EquipmentDetailPage,
   })),
 );
 const ExpensesPage = lazy(() =>
-  import("@/pages/ExpensesPage").then((m) => ({
+  import("@/features/budget/pages/ExpensesPage").then((m) => ({
     default: m.ExpensesPage,
   })),
 );
 const DocumentsPage = lazy(() =>
-  import("@/pages/DocumentsPage").then((m) => ({
+  import("@/features/documents/pages/DocumentsPage").then((m) => ({
     default: m.DocumentsPage,
   })),
 );
 const ActivityTimelinePage = lazy(() =>
-  import("@/pages/ActivityTimelinePage").then((m) => ({
+  import("@/features/activity/pages/ActivityTimelinePage").then((m) => ({
     default: m.ActivityTimelinePage,
   })),
 );
 const TeamSettingsPage = lazy(() =>
-  import("@/pages/TeamSettingsPage").then((m) => ({
+  import("@/features/settings/pages/TeamSettingsPage").then((m) => ({
     default: m.TeamSettingsPage,
   })),
 );
 const ProjectTimelinePage = lazy(() =>
-  import("@/pages/ProjectTimelinePage").then((m) => ({
+  import("@/features/projects/pages/ProjectTimelinePage").then((m) => ({
     default: m.ProjectTimelinePage,
   })),
 );
 const NotificationsPage = lazy(() =>
-  import("@/pages/NotificationsPage").then((m) => ({
+  import("@/features/notifications/pages/NotificationsPage").then((m) => ({
     default: m.NotificationsPage,
   })),
 );
 const InspectionsPage = lazy(() =>
-  import("@/pages/InspectionsPage").then((m) => ({
+  import("@/features/field-ops/pages/InspectionsPage").then((m) => ({
     default: m.InspectionsPage,
   })),
 );
 const PunchListPage = lazy(() =>
-  import("@/pages/PunchListPage").then((m) => ({
+  import("@/features/field-ops/pages/PunchListPage").then((m) => ({
     default: m.PunchListPage,
   })),
 );
 const SafetyIncidentsPage = lazy(() =>
-  import("@/pages/SafetyIncidentsPage").then((m) => ({
+  import("@/features/field-ops/pages/SafetyIncidentsPage").then((m) => ({
     default: m.SafetyIncidentsPage,
   })),
 );
 const ChangeOrdersPage = lazy(() =>
-  import("@/pages/ChangeOrdersPage").then((m) => ({
+  import("@/features/change-orders/pages/ChangeOrdersPage").then((m) => ({
     default: m.ChangeOrdersPage,
   })),
 );
 const ProgressReportsPage = lazy(() =>
-  import("@/pages/ProgressReportsPage").then((m) => ({
+  import("@/features/reports/pages/ProgressReportsPage").then((m) => ({
     default: m.ProgressReportsPage,
   })),
 );
 const SubcontractorPortalPage = lazy(() =>
-  import("@/pages/SubcontractorPortalPage").then((m) => ({
+  import("@/features/subcontractors/pages/SubcontractorPortalPage").then((m) => ({
     default: m.SubcontractorPortalPage,
   })),
 );
