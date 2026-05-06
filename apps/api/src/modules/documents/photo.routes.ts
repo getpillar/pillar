@@ -32,11 +32,20 @@ const updatePhotoSchema = z.object({
   location: z.string().optional(),
   annotations: z
     .array(
-      z.object({
-        x: z.number(),
-        y: z.number(),
-        text: z.string(),
-      }),
+      z
+        .object({
+          id: z.string().optional(),
+          type: z
+            .enum(["text", "circle", "arrow", "rectangle", "path"])
+            .optional(),
+          x: z.number().optional(),
+          y: z.number().optional(),
+          width: z.number().optional(),
+          height: z.number().optional(),
+          text: z.string().optional(),
+          color: z.string().optional(),
+        })
+        .catchall(z.any()),
     )
     .optional(),
 });

@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { Image, Grid, List, X } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Image, Grid, List, X, PenTool } from "lucide-react";
 import { api } from "@/lib/api";
+import {
+  PhotoMarkupTool,
+  type Annotation,
+} from "../components/PhotoMarkupTool";
 
 interface PhotoItem {
   id: string;
@@ -13,6 +17,7 @@ interface PhotoItem {
   createdAt?: string;
   takenAt?: string;
   uploadedBy?: { name: string };
+  annotations?: Annotation[];
 }
 
 interface CategoryStat {
@@ -35,6 +40,8 @@ export function PhotoGalleryPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [selectedPhoto, setSelectedPhoto] = useState<PhotoItem | null>(null);
+  const [isMarkupMode, setIsMarkupMode] = useState(false);
+  const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
     queryKey: ["photos", projectId, selectedCategory],
@@ -50,6 +57,33 @@ export function PhotoGalleryPage() {
     queryFn: () => api.get(`/photos/projects/${projectId}/stats`),
     enabled: !!projectId,
   });
+
+  const updateAnnotationsMutation = useMutation({
+    mutationFn: async ({
+      photoId,
+      annotations,
+    }: {
+      photoId: string;
+      annotations: Annotation[];
+    }) => {
+      const response = await api.patch(`/photos/${photoId}`, { annotations });
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["photos", projectId] });
+      setIsMarkupMode(false);
+    },
+  });
+
+  const handleSaveMarkup = (annotations: Annotation[]) => {
+    if (selectedPhoto) {
+      updateAnnotationsMutation.mutate({
+        photoId: selectedPhoto.id,
+        annotations,
+      });
+      setSelectedPhoto({ ...selectedPhoto, annotations });
+    }
+  };
 
   const photos = data?.data?.data?.items || [];
   const stats = statsData?.data?.data || { total: 0, byCategory: [] };
@@ -177,42 +211,76 @@ export function PhotoGalleryPage() {
       {/* Lightbox */}
       {selectedPhoto && (
         <div
-          className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4"
-          onClick={() => setSelectedPhoto(null)}
+          className="fixed inset-0 bg-black/95 flex flex-col z-50"
+          onClick={() => {
+            if (!isMarkupMode) setSelectedPhoto(null);
+          }}
         >
-          <button
-            className="absolute top-4 right-4 p-2 bg-white/10 rounded-full text-white hover:bg-white/20"
-            onClick={() => setSelectedPhoto(null)}
-          >
-            <X className="h-6 w-6" />
-          </button>
-          <div
-            className="max-w-4xl max-h-[90vh]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img
-              src={selectedPhoto.url}
-              alt={selectedPhoto.caption}
-              className="max-w-full max-h-[80vh] object-contain rounded-lg"
-            />
-            <div className="mt-4 text-center text-white">
-              {selectedPhoto.category && (
-                <span
-                  className={`inline-block px-3 py-1 rounded-full text-sm mb-2 ${categoryColors[selectedPhoto.category]}`}
-                >
-                  {selectedPhoto.category}
-                </span>
-              )}
-              {selectedPhoto.caption && (
-                <p className="text-lg">{selectedPhoto.caption}</p>
-              )}
-              <p className="text-gray-400 text-sm mt-1">
-                {new Date(
-                  selectedPhoto.takenAt ?? selectedPhoto.createdAt ?? "",
-                ).toLocaleString()}
-              </p>
+          {isMarkupMode ? (
+            <div
+              className="flex-1 w-full h-full p-4 md:p-8"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <PhotoMarkupTool
+                photoUrl={selectedPhoto.url}
+                initialAnnotations={selectedPhoto.annotations || []}
+                onSave={handleSaveMarkup}
+                onCancel={() => setIsMarkupMode(false)}
+              />
             </div>
-          </div>
+          ) : (
+            <>
+              <button
+                className="absolute top-4 right-4 p-2 bg-white/10 rounded-full text-white hover:bg-white/20 z-10 transition-colors"
+                onClick={() => setSelectedPhoto(null)}
+              >
+                <X className="h-6 w-6" />
+              </button>
+              <div
+                className="flex-1 flex items-center justify-center p-4 relative"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <img
+                  src={selectedPhoto.url}
+                  alt={selectedPhoto.caption}
+                  className="max-w-full max-h-[75vh] object-contain rounded-lg shadow-2xl ring-1 ring-white/10"
+                />
+              </div>
+              <div
+                className="bg-gray-900/80 backdrop-blur-sm p-6 border-t border-white/10 shrink-0"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="max-w-4xl mx-auto flex items-center justify-between">
+                  <div>
+                    {selectedPhoto.category && (
+                      <span
+                        className={`inline-block px-3 py-1 rounded-full text-sm mb-2 ${categoryColors[selectedPhoto.category] || categoryColors.general}`}
+                      >
+                        {selectedPhoto.category}
+                      </span>
+                    )}
+                    {selectedPhoto.caption && (
+                      <p className="text-xl text-white font-medium">
+                        {selectedPhoto.caption}
+                      </p>
+                    )}
+                    <p className="text-gray-400 text-sm mt-1">
+                      {new Date(
+                        selectedPhoto.takenAt ?? selectedPhoto.createdAt ?? "",
+                      ).toLocaleString()}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setIsMarkupMode(true)}
+                    className="flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors font-medium shadow-lg shadow-blue-500/20"
+                  >
+                    <PenTool size={18} />
+                    <span>Markup Photo</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>
