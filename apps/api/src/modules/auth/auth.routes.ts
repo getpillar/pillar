@@ -107,10 +107,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       // Create default tenant
-      const tenantSlug = await generateUniqueTenantSlug(
-        fastify,
-        tenantName,
-      );
+      const tenantSlug = await generateUniqueTenantSlug(fastify, tenantName);
 
       const tenant = await tx.tenant.create({
         data: { name: tenantName, slug: tenantSlug },
