@@ -10,7 +10,10 @@ const createContactSchema = z.object({
   name: z.string().min(1),
   company: z.string().optional().nullable(),
   role: z.string().min(1),
-  email: z.preprocess((val) => (val === "" ? null : val), z.string().email().optional().nullable()),
+  email: z.preprocess(
+    (val) => (val === "" ? null : val),
+    z.string().email().optional().nullable(),
+  ),
   phone: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
@@ -21,7 +24,10 @@ const updateContactSchema = z.object({
   name: z.string().min(1).optional(),
   company: z.string().optional().nullable(),
   role: z.string().min(1).optional(),
-  email: z.preprocess((val) => (val === "" ? null : val), z.string().email().optional().nullable()),
+  email: z.preprocess(
+    (val) => (val === "" ? null : val),
+    z.string().email().optional().nullable(),
+  ),
   phone: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),

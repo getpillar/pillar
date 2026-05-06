@@ -1,6 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { listQuerySchema, idParamSchema } from "../../common/schemas/common.schema.js";
+import {
+  listQuerySchema,
+  idParamSchema,
+} from "../../common/schemas/common.schema.js";
 
 const createProjectSchema = z.object({
   name: z.string().min(1),
