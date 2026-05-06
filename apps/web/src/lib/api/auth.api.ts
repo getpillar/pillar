@@ -12,5 +12,3 @@ export const authApi = {
   }) => api.post("/auth/register", data),
   me: () => api.get("/auth/me"),
 };
-
-
