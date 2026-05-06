@@ -1,6 +1,16 @@
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Users, Mail, Phone, MapPin, Search, Plus, Briefcase, Star, Trash2 } from "lucide-react";
+import {
+  Users,
+  Mail,
+  Phone,
+  MapPin,
+  Search,
+  Plus,
+  Briefcase,
+  Star,
+  Trash2,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { useState } from "react";
 
@@ -21,7 +31,9 @@ export function ProjectDirectoryPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "project_contact" | "subcontractor" | "team_member">("all");
+  const [filter, setFilter] = useState<
+    "all" | "project_contact" | "subcontractor" | "team_member"
+  >("all");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   const { data, isLoading, isError, error } = useQuery({
@@ -40,9 +52,10 @@ export function ProjectDirectoryPage() {
   const contacts: Contact[] = data?.data?.data || [];
 
   const filteredContacts = contacts.filter((c) => {
-    const matchesSearch = (c.name?.toLowerCase() || "").includes(search.toLowerCase()) || 
-                          (c.company?.toLowerCase() || "").includes(search.toLowerCase()) ||
-                          (c.role?.toLowerCase() || "").includes(search.toLowerCase());
+    const matchesSearch =
+      (c.name?.toLowerCase() || "").includes(search.toLowerCase()) ||
+      (c.company?.toLowerCase() || "").includes(search.toLowerCase()) ||
+      (c.role?.toLowerCase() || "").includes(search.toLowerCase());
     const matchesFilter = filter === "all" || c.type === filter;
     return matchesSearch && matchesFilter;
   });
@@ -74,7 +87,8 @@ export function ProjectDirectoryPage() {
             Project Directory
           </h2>
           <p className="text-sm text-gray-500">
-            Unified contact list for {contacts.length} project members and partners.
+            Unified contact list for {contacts.length} project members and
+            partners.
           </p>
         </div>
         <button
@@ -99,7 +113,9 @@ export function ProjectDirectoryPage() {
           />
         </div>
         <div className="flex gap-2">
-          {(["all", "team_member", "subcontractor", "project_contact"] as const).map((type) => (
+          {(
+            ["all", "team_member", "subcontractor", "project_contact"] as const
+          ).map((type) => (
             <button
               key={type}
               onClick={() => setFilter(type)}
@@ -123,13 +139,16 @@ export function ProjectDirectoryPage() {
           </div>
         ) : (
           filteredContacts.map((contact) => (
-            <div key={contact.id + contact.type} className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition-shadow group">
+            <div
+              key={contact.id + contact.type}
+              className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition-shadow group"
+            >
               <div className="p-5 border-b border-gray-100 relative">
                 {contact.isPrimary && (
                   <Star className="absolute top-4 right-4 h-4 w-4 text-amber-400 fill-amber-400" />
                 )}
                 {contact.type === "project_contact" && (
-                  <button 
+                  <button
                     onClick={() => {
                       if (window.confirm("Delete this contact?")) {
                         deleteMutation.mutate(contact.id);
@@ -140,24 +159,33 @@ export function ProjectDirectoryPage() {
                     <Trash2 className="h-4 w-4" />
                   </button>
                 )}
-                
+
                 <div className="flex items-center gap-3 mb-3">
-                  <div className={`h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                    contact.type === "team_member" ? "bg-blue-100 text-blue-700" :
-                    contact.type === "subcontractor" ? "bg-purple-100 text-purple-700" :
-                    "bg-orange-100 text-orange-700"
-                  }`}>
+                  <div
+                    className={`h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                      contact.type === "team_member"
+                        ? "bg-blue-100 text-blue-700"
+                        : contact.type === "subcontractor"
+                          ? "bg-purple-100 text-purple-700"
+                          : "bg-orange-100 text-orange-700"
+                    }`}
+                  >
                     <span className="font-bold text-sm">
                       {contact.name.substring(0, 2).toUpperCase()}
                     </span>
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900 truncate pr-6" title={contact.name}>
+                    <h3
+                      className="font-semibold text-gray-900 truncate pr-6"
+                      title={contact.name}
+                    >
                       {contact.name}
                     </h3>
                     <div className="flex items-center text-xs text-gray-500 gap-1">
                       <Briefcase className="h-3 w-3" />
-                      <span className="truncate max-w-[150px]">{contact.role}</span>
+                      <span className="truncate max-w-[150px]">
+                        {contact.role}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -169,7 +197,10 @@ export function ProjectDirectoryPage() {
 
               <div className="p-4 space-y-3 bg-gray-50">
                 {contact.email ? (
-                  <a href={`mailto:${contact.email}`} className="flex items-center gap-3 text-sm text-gray-600 hover:text-blue-600">
+                  <a
+                    href={`mailto:${contact.email}`}
+                    className="flex items-center gap-3 text-sm text-gray-600 hover:text-blue-600"
+                  >
                     <Mail className="h-4 w-4 flex-shrink-0" />
                     <span className="truncate">{contact.email}</span>
                   </a>
@@ -179,9 +210,12 @@ export function ProjectDirectoryPage() {
                     <span>No email</span>
                   </div>
                 )}
-                
+
                 {contact.phone ? (
-                  <a href={`tel:${contact.phone}`} className="flex items-center gap-3 text-sm text-gray-600 hover:text-blue-600">
+                  <a
+                    href={`tel:${contact.phone}`}
+                    className="flex items-center gap-3 text-sm text-gray-600 hover:text-blue-600"
+                  >
                     <Phone className="h-4 w-4 flex-shrink-0" />
                     <span>{contact.phone}</span>
                   </a>
@@ -210,7 +244,9 @@ export function ProjectDirectoryPage() {
           onClose={() => setIsAddModalOpen(false)}
           onSuccess={() => {
             setIsAddModalOpen(false);
-            queryClient.invalidateQueries({ queryKey: ["directory", projectId] });
+            queryClient.invalidateQueries({
+              queryKey: ["directory", projectId],
+            });
           }}
         />
       )}
@@ -218,7 +254,15 @@ export function ProjectDirectoryPage() {
   );
 }
 
-function AddContactModal({ projectId, onClose, onSuccess }: { projectId: string; onClose: () => void; onSuccess: () => void }) {
+function AddContactModal({
+  projectId,
+  onClose,
+  onSuccess,
+}: {
+  projectId: string;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
   const [formData, setFormData] = useState({
     name: "",
     company: "",
@@ -227,7 +271,7 @@ function AddContactModal({ projectId, onClose, onSuccess }: { projectId: string;
     phone: "",
     address: "",
     isPrimary: false,
-    notes: ""
+    notes: "",
   });
 
   const mutation = useMutation({
@@ -239,42 +283,123 @@ function AddContactModal({ projectId, onClose, onSuccess }: { projectId: string;
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-gray-900">Add External Contact</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">×</button>
+          <h3 className="text-lg font-semibold text-gray-900">
+            Add External Contact
+          </h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600"
+          >
+            ×
+          </button>
         </div>
-        
-        <form onSubmit={(e) => { e.preventDefault(); mutation.mutate(formData); }} className="p-6 space-y-4">
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            mutation.mutate(formData);
+          }}
+          className="p-6 space-y-4"
+        >
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
-            <input required type="text" className="w-full rounded-lg border border-gray-300 px-3 py-2" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Name *
+            </label>
+            <input
+              required
+              type="text"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              value={formData.name}
+              onChange={(e) =>
+                setFormData({ ...formData, name: e.target.value })
+              }
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Company</label>
-              <input type="text" className="w-full rounded-lg border border-gray-300 px-3 py-2" value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} />
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Company
+              </label>
+              <input
+                type="text"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                value={formData.company}
+                onChange={(e) =>
+                  setFormData({ ...formData, company: e.target.value })
+                }
+              />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Role *</label>
-              <input required type="text" placeholder="e.g. Architect" className="w-full rounded-lg border border-gray-300 px-3 py-2" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})} />
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Role *
+              </label>
+              <input
+                required
+                type="text"
+                placeholder="e.g. Architect"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                value={formData.role}
+                onChange={(e) =>
+                  setFormData({ ...formData, role: e.target.value })
+                }
+              />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-            <input type="email" className="w-full rounded-lg border border-gray-300 px-3 py-2" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Email
+            </label>
+            <input
+              type="email"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              value={formData.email}
+              onChange={(e) =>
+                setFormData({ ...formData, email: e.target.value })
+              }
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-            <input type="tel" className="w-full rounded-lg border border-gray-300 px-3 py-2" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Phone
+            </label>
+            <input
+              type="tel"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              value={formData.phone}
+              onChange={(e) =>
+                setFormData({ ...formData, phone: e.target.value })
+              }
+            />
           </div>
-          
+
           <div className="flex items-center gap-2 mt-4">
-            <input type="checkbox" id="isPrimary" checked={formData.isPrimary} onChange={e => setFormData({...formData, isPrimary: e.target.checked})} className="rounded text-blue-600" />
-            <label htmlFor="isPrimary" className="text-sm text-gray-700">Set as Primary Contact</label>
+            <input
+              type="checkbox"
+              id="isPrimary"
+              checked={formData.isPrimary}
+              onChange={(e) =>
+                setFormData({ ...formData, isPrimary: e.target.checked })
+              }
+              className="rounded text-blue-600"
+            />
+            <label htmlFor="isPrimary" className="text-sm text-gray-700">
+              Set as Primary Contact
+            </label>
           </div>
 
           <div className="pt-4 flex justify-end gap-3 border-t mt-6">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg">Cancel</button>
-            <button type="submit" disabled={mutation.isPending} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-50">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={mutation.isPending}
+              className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-50"
+            >
               {mutation.isPending ? "Saving..." : "Save Contact"}
             </button>
           </div>
