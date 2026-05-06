@@ -181,7 +181,9 @@ export function RegisterPage() {
               </label>
               <div className="relative">
                 <input
-                  {...register("tenantName", { required: "Organization is required" })}
+                  {...register("tenantName", {
+                    required: "Organization is required",
+                  })}
                   className="w-full bg-transparent border-0 border-b border-[#3A3A3A] text-white text-lg py-3 px-0 placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors duration-500"
                   placeholder="Morrison Capital Partners"
                 />
