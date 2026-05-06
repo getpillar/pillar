@@ -8,13 +8,19 @@ import { authApi } from "@/lib/api";
 
 // Lazy-loaded pages — each is split into its own chunk
 const LandingPage = lazy(() =>
-  import("@/features/landing/pages/LandingPage").then((m) => ({ default: m.LandingPage })),
+  import("@/features/landing/pages/LandingPage").then((m) => ({
+    default: m.LandingPage,
+  })),
 );
 const LoginPage = lazy(() =>
-  import("@/features/auth/pages/LoginPage").then((m) => ({ default: m.LoginPage })),
+  import("@/features/auth/pages/LoginPage").then((m) => ({
+    default: m.LoginPage,
+  })),
 );
 const RegisterPage = lazy(() =>
-  import("@/features/auth/pages/RegisterPage").then((m) => ({ default: m.RegisterPage })),
+  import("@/features/auth/pages/RegisterPage").then((m) => ({
+    default: m.RegisterPage,
+  })),
 );
 const InvitationAcceptPage = lazy(() =>
   import("@/features/auth/pages/InvitationAcceptPage").then((m) => ({
@@ -27,10 +33,14 @@ const ClientPortalPage = lazy(() =>
   })),
 );
 const DashboardPage = lazy(() =>
-  import("@/features/dashboard/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+  import("@/features/dashboard/pages/DashboardPage").then((m) => ({
+    default: m.DashboardPage,
+  })),
 );
 const ProjectsPage = lazy(() =>
-  import("@/features/projects/pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })),
+  import("@/features/projects/pages/ProjectsPage").then((m) => ({
+    default: m.ProjectsPage,
+  })),
 );
 const ProjectDetailPage = lazy(() =>
   import("@/features/projects/pages/ProjectDetailPage").then((m) => ({
@@ -63,7 +73,9 @@ const DailyReportsPage = lazy(() =>
   })),
 );
 const PermitsPage = lazy(() =>
-  import("@/features/permits/pages/PermitsPage").then((m) => ({ default: m.PermitsPage })),
+  import("@/features/permits/pages/PermitsPage").then((m) => ({
+    default: m.PermitsPage,
+  })),
 );
 const PhotoGalleryPage = lazy(() =>
   import("@/features/documents/pages/PhotoGalleryPage").then((m) => ({
@@ -146,9 +158,11 @@ const ProgressReportsPage = lazy(() =>
   })),
 );
 const SubcontractorPortalPage = lazy(() =>
-  import("@/features/subcontractors/pages/SubcontractorPortalPage").then((m) => ({
-    default: m.SubcontractorPortalPage,
-  })),
+  import("@/features/subcontractors/pages/SubcontractorPortalPage").then(
+    (m) => ({
+      default: m.SubcontractorPortalPage,
+    }),
+  ),
 );
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
