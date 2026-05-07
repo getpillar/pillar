@@ -97,6 +97,9 @@ model User {
 
   createdContacts         ProjectContact[]
 
+  // Weather Delay Relations
+  documentedWeatherDelays WeatherDelay[]   @relation("WeatherDelayDocumentedBy")
+
   @@map("users")
 }
 
@@ -196,6 +199,7 @@ model Project {
   changeOrders   ChangeOrder[]
   projectIncidentCounters ProjectIncidentCounter[]
   contacts     ProjectContact[]
+  weatherDelays  WeatherDelay[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -333,6 +337,7 @@ model DailyReport {
   project Project @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
   author  User?   @relation(fields: [createdBy], references: [id])
   photos  Photo[]
+  weatherDelays WeatherDelay[]
 
   @@unique([projectId, reportDate])
   @@index([tenantId])
@@ -1318,5 +1323,47 @@ model ProjectContact {
   @@index([projectId])
   @@index([projectId, tenantId])
   @@map("project_contacts")
+}
+
+// ============================================================================
+// WEATHER DELAY LOG (Schedule Extension Justification)
+// ============================================================================
+
+model WeatherDelay {
+  id            String    @id @default(uuid())
+  tenantId      String
+  projectId     String
+
+  // Delay Details
+  delayDate     DateTime  @db.Date
+  weatherType   String    @db.VarChar(50)
+  // Values: rain, snow, ice, extreme_heat, extreme_cold, wind, flooding, lightning, hurricane, other
+  hoursLost     Decimal   @db.Decimal(4, 1) // 0.5 – 24.0
+  fullDayLost   Boolean   @default(false)
+  description   String?   @db.Text
+
+  // Impact
+  impactedTrades  String?   @db.Text  // Which trades were affected
+  reportedToOwner Boolean   @default(false)
+
+  // Optional link to DailyReport for the same date
+  dailyReportId   String?
+
+  // Metadata
+  documentedBy  String    // userId who logged the delay
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  project       Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  dailyReport   DailyReport? @relation(fields: [dailyReportId], references: [id])
+  documenter    User        @relation("WeatherDelayDocumentedBy", fields: [documentedBy], references: [id])
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([delayDate])
+  @@index([weatherType])
+  @@map("weather_delays")
 }
 

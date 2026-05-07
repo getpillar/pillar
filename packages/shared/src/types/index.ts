@@ -13,3 +13,4 @@ export * from "./api.types";
 export * from "./inspection.types";
 export * from "./punch-list.types";
 export * from "./safety.types";
+export * from "./weather-delay.types";

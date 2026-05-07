@@ -114,3 +114,16 @@ export const CHANGE_ORDER_STATUS_VARIANT: Record<string, StatusVariant> = {
   rejected: "danger",
   void: "danger",
 };
+
+export const WEATHER_DELAY_TYPE_VARIANT: Record<string, StatusVariant> = {
+  rain: "warning",
+  snow: "warning",
+  ice: "danger",
+  extreme_heat: "danger",
+  extreme_cold: "danger",
+  wind: "warning",
+  flooding: "danger",
+  lightning: "danger",
+  hurricane: "danger",
+  other: "neutral",
+};
