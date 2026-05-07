@@ -19,6 +19,7 @@ import { expenseRoutes } from "./modules/budget/expense.routes.js";
 import { taskRoutes } from "./modules/tasks/task.routes.js";
 import { dailyReportRoutes } from "./modules/reports/daily-report.routes.js";
 import { progressReportRoutes } from "./modules/reports/progress-report.routes.js";
+import { weatherDelayRoutes } from "./modules/reports/weather-delay.routes.js";
 import { inspectionRoutes } from "./modules/field-ops/inspection.routes.js";
 import { punchListRoutes } from "./modules/field-ops/punch-list.routes.js";
 import { safetyIncidentRoutes } from "./modules/field-ops/safety-incident.routes.js";
@@ -173,6 +174,11 @@ export async function buildApp() {
       // Project Directory
       await instance.register(directoryRoutes, {
         prefix: "/directory",
+      });
+
+      // Weather Delays
+      await instance.register(weatherDelayRoutes, {
+        prefix: "/weather-delays",
       });
     },
     { prefix: "/api/v1" },
