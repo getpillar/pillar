@@ -162,6 +162,16 @@ const WeatherDelaysPage = lazy(() =>
     default: m.WeatherDelaysPage,
   })),
 );
+const MeetingMinutesPage = lazy(() =>
+  import("@/features/projects/pages/MeetingMinutesPage").then((m) => ({
+    default: m.MeetingMinutesPage,
+  })),
+);
+const MeetingDetailPage = lazy(() =>
+  import("@/features/projects/pages/MeetingDetailPage").then((m) => ({
+    default: m.MeetingDetailPage,
+  })),
+);
 const SubcontractorPortalPage = lazy(() =>
   import("@/features/subcontractors/pages/SubcontractorPortalPage").then(
     (m) => ({
@@ -363,6 +373,16 @@ export default function App() {
             <Route
               path="/projects/:projectId/weather-delays"
               element={<WeatherDelaysPage />}
+            />
+
+            {/* Meeting Minutes */}
+            <Route
+              path="/projects/:projectId/meetings"
+              element={<MeetingMinutesPage />}
+            />
+            <Route
+              path="/projects/:projectId/meetings/:meetingId"
+              element={<MeetingDetailPage />}
             />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

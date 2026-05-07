@@ -264,6 +264,12 @@ export function ProjectDetailPage() {
           >
             Weather Delays <ArrowUpRight className="h-3 w-3" />
           </Link>
+          <Link
+            to={`/projects/${id}/meetings`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Meetings <ArrowUpRight className="h-3 w-3" />
+          </Link>
         </div>
       </div>
 
