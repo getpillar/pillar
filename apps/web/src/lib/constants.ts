@@ -127,3 +127,27 @@ export const WEATHER_DELAY_TYPE_VARIANT: Record<string, StatusVariant> = {
   hurricane: "danger",
   other: "neutral",
 };
+
+// ─── Meeting Minutes & Action Items ──────────────────────────────────────────
+
+export const MEETING_STATUS_VARIANT: Record<string, StatusVariant> = {
+  draft: "neutral",
+  published: "success",
+  approved: "success",
+};
+
+export const MEETING_TYPE_VARIANT: Record<string, StatusVariant> = {
+  oac: "neutral",
+  progress: "neutral",
+  safety: "warning",
+  preconstruction: "neutral",
+  coordination: "neutral",
+  other: "neutral",
+};
+
+export const ACTION_ITEM_STATUS_VARIANT: Record<string, StatusVariant> = {
+  open: "warning",
+  in_progress: "warning",
+  completed: "success",
+  cancelled: "neutral",
+};

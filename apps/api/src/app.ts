@@ -13,6 +13,7 @@ import { projectRoutes } from "./modules/projects/project.routes.js";
 import { projectUpdateRoutes } from "./modules/projects/project-updates.routes.js";
 import { timelineRoutes } from "./modules/projects/timeline.routes.js";
 import { directoryRoutes } from "./modules/projects/directory.routes.js";
+import { meetingMinutesRoutes } from "./modules/projects/meeting-minutes.routes.js";
 import { activityRoutes } from "./modules/projects/activity.routes.js";
 import { budgetRoutes } from "./modules/budget/budget.routes.js";
 import { expenseRoutes } from "./modules/budget/expense.routes.js";
@@ -179,6 +180,11 @@ export async function buildApp() {
       // Weather Delays
       await instance.register(weatherDelayRoutes, {
         prefix: "/weather-delays",
+      });
+
+      // Meeting Minutes
+      await instance.register(meetingMinutesRoutes, {
+        prefix: "/meetings",
       });
     },
     { prefix: "/api/v1" },
