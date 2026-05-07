@@ -15,6 +15,7 @@ import {
   CloudLightning,
   Droplets,
   Thermometer,
+  Trash2,
   AlertTriangle,
   CheckCircle,
   FileText,
@@ -262,7 +263,7 @@ export function WeatherDelaysPage() {
                   {WEATHER_ICONS[type] || WEATHER_ICONS.other}
                 </span>
                 <span className="text-xs text-white font-medium capitalize">
-                  {type.replace(/_/g, " ")}
+                  {WEATHER_TYPES.find(t => t.value === type)?.label || type}
                 </span>
                 <span className="text-[10px] text-[#4A5568] font-mono">
                   {data.count}× · {data.hoursLost.toFixed(1)}h
@@ -389,7 +390,7 @@ export function WeatherDelaysPage() {
                   className="p-2 text-[#4A5568] hover:text-[#9E534F] hover:bg-[#9E534F]/10 transition-colors"
                   title="Delete"
                 >
-                  <X className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4" />
                 </button>
               </div>
             </div>

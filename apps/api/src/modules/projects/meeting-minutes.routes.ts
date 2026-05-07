@@ -150,14 +150,11 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
       const count = await tx.meetingMinutes.count({
         where: { projectId: body.projectId, tenantId },
       });
-      
+
       const nextNumber = count + 1;
       const meetingNumber = `MTG-${nextNumber.toString().padStart(3, "0")}`;
 
-      // Attendees is stored as JSON
-      const attendeesInput = body.attendees
-        ? JSON.stringify(body.attendees)
-        : null;
+      const attendees = body.attendees || [];
 
       return tx.meetingMinutes.create({
         data: {
@@ -170,7 +167,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
           startTime: body.startTime,
           endTime: body.endTime,
           location: body.location,
-          attendees: attendeesInput ? JSON.parse(attendeesInput) : null,
+          attendees: attendees,
           agenda: body.agenda,
           notes: body.notes,
           status: body.status,
@@ -194,7 +191,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
 
     const updateData: Record<string, unknown> = { ...body };
     if (body.date) updateData.date = new Date(body.date);
-    if (body.attendees) updateData.attendees = JSON.parse(JSON.stringify(body.attendees));
+    if (body.attendees) updateData.attendees = body.attendees;
 
     const result = await fastify.prisma.meetingMinutes.updateMany({
       where: { id, tenantId },
@@ -326,7 +323,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
 
     const updateData: Record<string, unknown> = { ...body };
     if (body.dueDate) updateData.dueDate = new Date(body.dueDate);
-    
+
     // Automatically set completedAt if status changes to completed
     if (body.status === "completed") {
       updateData.completedAt = new Date();

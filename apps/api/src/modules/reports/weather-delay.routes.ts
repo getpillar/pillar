@@ -24,7 +24,7 @@ const createWeatherDelaySchema = z.object({
     message: "Invalid date string",
   }),
   weatherType: z.enum(WEATHER_TYPES),
-  hoursLost: z.number().min(0.5).max(24),
+  hoursLost: z.number().positive().max(24),
   fullDayLost: z.boolean().optional(),
   description: z.string().optional(),
   impactedTrades: z.string().optional(),
@@ -74,13 +74,12 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
         projectId,
         tenantId,
         ...(weatherType && { weatherType }),
-        ...(startDate &&
-          endDate && {
-            delayDate: {
-              gte: new Date(startDate),
-              lte: new Date(endDate),
-            },
-          }),
+        ...((startDate || endDate) && {
+          delayDate: {
+            ...(startDate && { gte: new Date(startDate) }),
+            ...(endDate && { lte: new Date(endDate) }),
+          },
+        }),
       },
       include: {
         documenter: { select: { id: true, name: true } },

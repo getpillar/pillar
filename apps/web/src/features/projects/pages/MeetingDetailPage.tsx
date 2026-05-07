@@ -32,6 +32,14 @@ export function MeetingDetailPage() {
     priority: "medium" as ActionItemPriority,
   });
 
+  const [showAddAttendee, setShowAddAttendee] = useState(false);
+  const [attendeeForm, setAttendeeForm] = useState({
+    name: "",
+    company: "",
+    role: "",
+    email: "",
+  });
+
   const [notesForm, setNotesForm] = useState({
     agenda: "",
     notes: "",
@@ -107,6 +115,29 @@ export function MeetingDetailPage() {
       assigneeName: actionForm.assigneeName || undefined,
       priority: actionForm.priority,
     });
+  };
+
+  const toggleAttendeePresence = (index: number) => {
+    if (!meeting.attendees) return;
+    const newAttendees = [...meeting.attendees];
+    newAttendees[index] = {
+      ...newAttendees[index],
+      isPresent: !newAttendees[index].isPresent,
+    };
+    updateMutation.mutate({ attendees: newAttendees });
+  };
+
+  const handleAddAttendee = () => {
+    const newAttendees = [...(meeting.attendees || []), { ...attendeeForm, isPresent: true }];
+    updateMutation.mutate({ attendees: newAttendees });
+    setShowAddAttendee(false);
+    setAttendeeForm({ name: "", company: "", role: "", email: "" });
+  };
+
+  const handleRemoveAttendee = (index: number) => {
+    if (!meeting.attendees) return;
+    const newAttendees = meeting.attendees.filter((_, i) => i !== index);
+    updateMutation.mutate({ attendees: newAttendees });
   };
 
   return (
@@ -271,7 +302,15 @@ export function MeetingDetailPage() {
         <div className="bg-[#0A0A0A] border border-[#1A1A1A]">
           <div className="p-4 border-b border-[#1A1A1A] flex items-center justify-between">
             <h3 className="text-sm font-medium text-white uppercase tracking-wider">Attendee Roll Call</h3>
-            {/* Future: Add attendee button logic here */}
+            {meeting.status === 'draft' && (
+              <button
+                onClick={() => setShowAddAttendee(true)}
+                className="flex items-center gap-2 px-3 py-1.5 border border-[#A68B5B] text-[#A68B5B] text-[10px] font-medium uppercase hover:bg-[#A68B5B] hover:text-[#0A0A0A] transition-colors"
+              >
+                <Plus className="h-3 w-3" />
+                Add Attendee
+              </button>
+            )}
           </div>
           {(!meeting.attendees || meeting.attendees.length === 0) ? (
             <div className="p-8 text-center text-sm text-[#4A5568]">
@@ -294,12 +333,32 @@ export function MeetingDetailPage() {
                       {a.company} {a.role ? `(${a.role})` : ""}
                     </td>
                     <td className="px-6 py-4 text-center">
-                      {a.isPresent ? (
-                        <span className="inline-flex items-center gap-1 text-[#4A9079] text-xs uppercase tracking-wider">
-                          <CheckCircle className="h-3.5 w-3.5" /> Present
-                        </span>
-                      ) : (
-                        <span className="text-[#9E534F] text-xs uppercase tracking-wider">Absent</span>
+                      <button
+                        onClick={() => toggleAttendeePresence(i)}
+                        disabled={meeting.status !== 'draft'}
+                        className={`inline-flex items-center gap-1 text-xs uppercase tracking-wider transition-colors ${
+                          a.isPresent 
+                            ? "text-[#4A9079] hover:text-[#4A9079]/80" 
+                            : "text-[#9E534F] hover:text-[#9E534F]/80"
+                        } disabled:cursor-default`}
+                      >
+                        {a.isPresent ? (
+                          <>
+                            <CheckCircle className="h-3.5 w-3.5" /> Present
+                          </>
+                        ) : (
+                          "Absent"
+                        )}
+                      </button>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      {meeting.status === 'draft' && (
+                        <button
+                          onClick={() => handleRemoveAttendee(i)}
+                          className="text-[#4A5568] hover:text-[#9E534F] transition-colors"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       )}
                     </td>
                   </tr>
@@ -364,6 +423,11 @@ export function MeetingDetailPage() {
                       <span className={`uppercase tracking-wider ${item.priority === 'high' ? 'text-[#9E534F]' : 'text-[#718096]'}`}>
                         {item.priority} Priority
                       </span>
+                      {item.completedAt && (
+                        <span className="text-[#4A9079]">
+                          Done {new Date(item.completedAt).toLocaleDateString()}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -379,6 +443,79 @@ export function MeetingDetailPage() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Add Attendee Modal */}
+      {showAddAttendee && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#0A0A0A] border border-[#1A1A1A] w-full max-w-md">
+            <div className="px-6 py-4 border-b border-[#1A1A1A] flex justify-between items-center">
+              <h2 className="text-white font-medium">Add Attendee</h2>
+              <button onClick={() => setShowAddAttendee(false)} className="text-[#4A5568] hover:text-white">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Full Name *</label>
+                <input
+                  type="text"
+                  value={attendeeForm.name}
+                  onChange={(e) => setAttendeeForm({ ...attendeeForm, name: e.target.value })}
+                  className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B]"
+                  placeholder="e.g. Michael Scott"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Company</label>
+                  <input
+                    type="text"
+                    value={attendeeForm.company}
+                    onChange={(e) => setAttendeeForm({ ...attendeeForm, company: e.target.value })}
+                    className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B]"
+                    placeholder="e.g. Dunder Mifflin"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Role</label>
+                  <input
+                    type="text"
+                    value={attendeeForm.role}
+                    onChange={(e) => setAttendeeForm({ ...attendeeForm, role: e.target.value })}
+                    className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B]"
+                    placeholder="e.g. Manager"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Email Address</label>
+                <input
+                  type="email"
+                  value={attendeeForm.email}
+                  onChange={(e) => setAttendeeForm({ ...attendeeForm, email: e.target.value })}
+                  className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B]"
+                  placeholder="mscott@dundermifflin.com"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 px-6 py-4 border-t border-[#1A1A1A]">
+              <button
+                onClick={() => setShowAddAttendee(false)}
+                className="px-4 py-2 text-xs text-[#718096] hover:text-white uppercase tracking-wider"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleAddAttendee}
+                disabled={!attendeeForm.name}
+                className="px-5 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium uppercase tracking-wider disabled:opacity-50"
+              >
+                Add Attendee
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
