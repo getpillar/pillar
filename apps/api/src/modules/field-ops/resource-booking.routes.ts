@@ -29,7 +29,7 @@ export const resourceBookingRoutes: FastifyPluginAsync = async (fastify) => {
   // Create a booking
   fastify.post("/", async (request, reply) => {
     const tenantId = request.tenantId;
-    const userId = request.user?.id;
+    const userId = request.userId;
 
     if (!tenantId || !userId) {
       return reply.status(401).send({
