@@ -13,9 +13,7 @@ import { enUS } from "date-fns/locale";
 import { 
   ArrowLeft, 
   Plus, 
-  Calendar as CalendarIcon, 
   Clock, 
-  MapPin, 
   User as UserIcon,
   CheckCircle,
   XCircle,
@@ -23,11 +21,13 @@ import {
   X
 } from "lucide-react";
 import { resourceBookingApi, subcontractorApi } from "@/lib/api";
-import { PageHeader, EmptyState } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { 
   ResourceBooking, 
   ResourceBookingType, 
   ResourceBookingStatus,
+  CreateResourceBookingInput,
+  UpdateResourceBookingInput,
   Subcontractor
 } from "@buildtrack/shared";
 
@@ -53,6 +53,14 @@ const RESOURCE_TYPES: { value: ResourceBookingType; label: string; color: string
   { value: "other", label: "Other", color: "#2A2A2A" },
 ];
 
+interface CalendarEvent {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  resource: ResourceBooking;
+}
+
 export function ResourceCalendarPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
@@ -73,7 +81,7 @@ export function ResourceCalendarPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => resourceBookingApi.create(data),
+    mutationFn: (data: CreateResourceBookingInput) => resourceBookingApi.create(data as any),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["resource-bookings", projectId] });
       setShowBookingModal(false);
@@ -82,7 +90,7 @@ export function ResourceCalendarPage() {
 
   const updateStatusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: ResourceBookingStatus }) => 
-      resourceBookingApi.update(id, { status }),
+      resourceBookingApi.update(id, { status } as UpdateResourceBookingInput),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["resource-bookings", projectId] });
     },
@@ -95,7 +103,7 @@ export function ResourceCalendarPage() {
   }, [bookingsData, selectedResourceType]);
 
   const events = useMemo(() => {
-    return bookings.map(b => ({
+    return bookings.map((b) => ({
       id: b.id,
       title: b.title,
       start: new Date(b.startTime),
@@ -104,13 +112,13 @@ export function ResourceCalendarPage() {
     }));
   }, [bookings]);
 
-  const eventStyleGetter = (event: any) => {
+  const eventStyleGetter = (event: CalendarEvent) => {
     const type = RESOURCE_TYPES.find(t => t.value === event.resource.resourceType);
     const status = event.resource.status;
     
-    let backgroundColor = type?.color || "#2A2A2A";
-    let opacity = status === "approved" ? 1 : 0.6;
-    let borderStyle = status === "pending" ? "dashed" : "solid";
+    const backgroundColor = type?.color || "#2A2A2A";
+    const opacity = status === "approved" ? 1 : 0.6;
+    const borderStyle = status === "pending" ? "dashed" : "solid";
 
     return {
       style: {
@@ -126,7 +134,7 @@ export function ResourceCalendarPage() {
     };
   };
 
-  const CustomEvent = ({ event }: EventProps<any>) => (
+  const CustomEvent = ({ event }: EventProps<CalendarEvent>) => (
     <div className="px-1 py-0.5">
       <div className="flex items-center gap-1">
         {event.resource.status === "pending" && <Clock className="h-3 w-3 animate-pulse" />}
@@ -298,14 +306,14 @@ export function ResourceCalendarPage() {
             <form className="p-6 space-y-5" onSubmit={(e) => {
               e.preventDefault();
               const formData = new FormData(e.currentTarget);
-              const data = {
-                projectId,
-                resourceType: formData.get("resourceType"),
-                title: formData.get("title"),
-                description: formData.get("description"),
+              const data: CreateResourceBookingInput = {
+                projectId: projectId!,
+                resourceType: formData.get("resourceType") as ResourceBookingType,
+                title: formData.get("title") as string,
+                description: (formData.get("description") as string) || undefined,
                 startTime: new Date(`${formData.get("date")}T${formData.get("startTime")}`).toISOString(),
                 endTime: new Date(`${formData.get("date")}T${formData.get("endTime")}`).toISOString(),
-                subcontractorId: formData.get("subcontractorId") || null,
+                subcontractorId: (formData.get("subcontractorId") as string) || undefined,
               };
               createMutation.mutate(data);
             }}>
@@ -326,7 +334,7 @@ export function ResourceCalendarPage() {
                   <label className="block text-[10px] text-[#4A5568] uppercase tracking-widest mb-2 font-semibold">Subcontractor</label>
                   <select name="subcontractorId" className="w-full bg-[#111] border border-[#1A1A1A] p-3 text-white text-sm focus:border-[#A68B5B] outline-none transition-all">
                     <option value="">None / Self</option>
-                    {(subcontractorsData as any)?.data?.data?.items?.map((s: Subcontractor) => (
+                    {((subcontractorsData as any)?.data?.data?.items as Subcontractor[] | undefined)?.map((s: Subcontractor) => (
                       <option key={s.id} value={s.id}>{s.companyName}</option>
                     ))}
                   </select>
