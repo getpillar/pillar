@@ -276,6 +276,12 @@ export function ProjectDetailPage() {
           >
             811 Locates <ArrowUpRight className="h-3 w-3" />
           </Link>
+          <Link
+            to={`/projects/${id}/site-logistics`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Site Logistics <ArrowUpRight className="h-3 w-3" />
+          </Link>
         </div>
       </div>
 
