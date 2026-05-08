@@ -104,6 +104,9 @@ model User {
   createdMeetings         MeetingMinutes[] @relation("MeetingCreator")
   assignedActionItems     MeetingActionItem[] @relation("ActionItemAssignee")
 
+  // Utility Locate Relations
+  requestedUtilityLocates UtilityLocate[]
+
   @@map("users")
 }
 
@@ -205,6 +208,7 @@ model Project {
   contacts     ProjectContact[]
   weatherDelays  WeatherDelay[]
   meetings       MeetingMinutes[]
+  utilityLocates UtilityLocate[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -1438,3 +1442,32 @@ model MeetingActionItem {
   @@map("meeting_action_items")
 }
 
+// ============================================================================
+// CALL BEFORE YOU DIG (811) LOGS (Feature 2.11)
+// ============================================================================
+
+model UtilityLocate {
+  id            String    @id @default(uuid())
+  tenantId      String
+  projectId     String
+  ticketNumber  String    @db.VarChar(100)
+  utilityCompany String?  @db.VarChar(255)
+  requestedAt   DateTime? @db.Date
+  expiresAt     DateTime? @db.Date
+  status        String    @default("pending") @db.VarChar(50) // pending, marked, cleared, expired
+  notes         String?   @db.Text
+  
+  requestedById String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  project     Project   @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  requestedBy User?     @relation(fields: [requestedById], references: [id])
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("utility_locates")
+}
