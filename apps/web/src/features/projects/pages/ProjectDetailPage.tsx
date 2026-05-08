@@ -282,6 +282,12 @@ export function ProjectDetailPage() {
           >
             Site Logistics <ArrowUpRight className="h-3 w-3" />
           </Link>
+          <Link
+            to={`/projects/${id}/resource-calendar`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Resource Calendar <ArrowUpRight className="h-3 w-3" />
+          </Link>
         </div>
       </div>
 

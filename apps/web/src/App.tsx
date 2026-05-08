@@ -157,6 +157,11 @@ const SiteLogisticsPage = lazy(() =>
     default: m.SiteLogisticsPage,
   })),
 );
+const ResourceCalendarPage = lazy(() =>
+  import("@/features/field-ops/pages/ResourceCalendarPage").then((m) => ({
+    default: m.ResourceCalendarPage,
+  })),
+);
 const ChangeOrdersPage = lazy(() =>
   import("@/features/change-orders/pages/ChangeOrdersPage").then((m) => ({
     default: m.ChangeOrdersPage,
@@ -377,6 +382,12 @@ export default function App() {
             <Route
               path="/projects/:projectId/site-logistics"
               element={<SiteLogisticsPage />}
+            />
+
+            {/* Resource Calendar */}
+            <Route
+              path="/projects/:projectId/resource-calendar"
+              element={<ResourceCalendarPage />}
             />
 
             {/* Change Orders */}

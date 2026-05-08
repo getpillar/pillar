@@ -361,3 +361,111 @@ h6 {
 .bg-graphite {
   background-color: var(--graphite);
 }
+
+/* ============================================
+   REACT BIG CALENDAR - CUSTOM DARK THEME
+   ============================================ */
+
+.rbc-custom-dark .rbc-calendar {
+  background-color: #111;
+  color: #fff;
+}
+
+.rbc-custom-dark .rbc-header {
+  border-bottom: 1px solid #1a1a1a;
+  padding: 12px 0;
+  text-transform: uppercase;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  color: #718096;
+}
+
+.rbc-custom-dark .rbc-time-header-content {
+  border-left: 1px solid #1a1a1a;
+}
+
+.rbc-custom-dark .rbc-time-view {
+  border: 1px solid #1a1a1a;
+}
+
+.rbc-custom-dark .rbc-timeslot-group {
+  border-bottom: 1px solid #1a1a1a;
+  min-height: 60px;
+}
+
+.rbc-custom-dark .rbc-day-slot .rbc-time-slot {
+  border-top: 1px solid #0a0a0a;
+}
+
+.rbc-custom-dark .rbc-time-column .rbc-timeslot-group {
+  border-bottom: 1px solid #1a1a1a;
+}
+
+.rbc-custom-dark .rbc-time-content {
+  border-top: 2px solid #1a1a1a;
+}
+
+.rbc-custom-dark .rbc-time-content > * + * > * {
+  border-left: 1px solid #1a1a1a;
+}
+
+.rbc-custom-dark .rbc-today {
+  background-color: rgba(166, 139, 91, 0.03);
+}
+
+.rbc-custom-dark .rbc-label {
+  font-size: 0.65rem;
+  color: #4a5568;
+  padding: 0 10px;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+.rbc-custom-dark .rbc-toolbar {
+  margin-bottom: 24px;
+}
+
+.rbc-custom-dark .rbc-toolbar button {
+  color: #718096;
+  border: 1px solid #1a1a1a;
+  background-color: #0a0a0a;
+  border-radius: 0;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 8px 16px;
+  transition: all 0.3s var(--ease-architectural);
+}
+
+.rbc-custom-dark .rbc-toolbar button:hover {
+  color: #fff;
+  background-color: #1a1a1a;
+}
+
+.rbc-custom-dark .rbc-toolbar button.rbc-active {
+  background-color: var(--gold);
+  color: #0a0a0a;
+  border-color: var(--gold);
+  box-shadow: none;
+}
+
+.rbc-custom-dark .rbc-off-range-bg {
+  background-color: #0a0a0a;
+}
+
+.rbc-custom-dark .rbc-month-view {
+  border: 1px solid #1a1a1a;
+}
+
+.rbc-custom-dark .rbc-month-row + .rbc-month-row {
+  border-top: 1px solid #1a1a1a;
+}
+
+.rbc-custom-dark .rbc-day-bg + .rbc-day-bg {
+  border-left: 1px solid #1a1a1a;
+}
+
+.rbc-custom-dark .rbc-event {
+  padding: 0;
+}
