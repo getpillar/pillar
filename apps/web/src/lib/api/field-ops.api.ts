@@ -43,3 +43,12 @@ export const safetyIncidentApi = {
     api.post(`/safety-incidents/${id}/resolve`, data),
   delete: (id: string) => api.delete(`/safety-incidents/${id}`),
 };
+
+// Utility Locate API
+export const utilityLocateApi = {
+  listByProject: (projectId: string) => api.get(`/utility-locates/projects/${projectId}`),
+  get: (id: string) => api.get(`/utility-locates/${id}`),
+  create: (data: Record<string, unknown>) => api.post("/utility-locates", data),
+  update: (id: string, data: Record<string, unknown>) => api.patch(`/utility-locates/${id}`, data),
+  delete: (id: string) => api.delete(`/utility-locates/${id}`),
+};
