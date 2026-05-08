@@ -209,6 +209,7 @@ model Project {
   weatherDelays  WeatherDelay[]
   meetings       MeetingMinutes[]
   utilityLocates UtilityLocate[]
+  siteLogisticsPlans SiteLogisticsPlan[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -1442,9 +1443,7 @@ model MeetingActionItem {
   @@map("meeting_action_items")
 }
 
-// ============================================================================
-// CALL BEFORE YOU DIG (811) LOGS (Feature 2.11)
-// ============================================================================
+// CALL BEFORE YOU DIG (811) LOGS
 
 model UtilityLocate {
   id            String    @id @default(uuid())
@@ -1470,4 +1469,24 @@ model UtilityLocate {
   @@index([status])
   @@index([expiresAt])
   @@map("utility_locates")
+}
+
+// SITE LOGISTICS PLAN
+
+model SiteLogisticsPlan {
+  id        String   @id @default(uuid())
+  tenantId  String
+  projectId String
+  name      String   @db.VarChar(255)
+  mapUrl    String?  @db.Text
+  markers   Json     @default("[]") // Array of { id, type, x, y, label }
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project   Project  @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("site_logistics_plans")
 }
