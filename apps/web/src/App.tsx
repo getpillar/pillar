@@ -152,6 +152,11 @@ const UtilityLocatesPage = lazy(() =>
     default: m.UtilityLocatesPage,
   })),
 );
+const SiteLogisticsPage = lazy(() =>
+  import("@/features/field-ops/pages/SiteLogisticsPage").then((m) => ({
+    default: m.SiteLogisticsPage,
+  })),
+);
 const ChangeOrdersPage = lazy(() =>
   import("@/features/change-orders/pages/ChangeOrdersPage").then((m) => ({
     default: m.ChangeOrdersPage,
@@ -366,6 +371,12 @@ export default function App() {
             <Route
               path="/projects/:projectId/utility-locates"
               element={<UtilityLocatesPage />}
+            />
+
+            {/* Site Logistics */}
+            <Route
+              path="/projects/:projectId/site-logistics"
+              element={<SiteLogisticsPage />}
             />
 
             {/* Change Orders */}

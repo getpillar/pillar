@@ -52,3 +52,12 @@ export const utilityLocateApi = {
   update: (id: string, data: Record<string, unknown>) => api.patch(`/utility-locates/${id}`, data),
   delete: (id: string) => api.delete(`/utility-locates/${id}`),
 };
+
+// Site Logistics API
+export const siteLogisticsApi = {
+  listByProject: (projectId: string) => api.get(`/site-logistics/projects/${projectId}`),
+  get: (id: string) => api.get(`/site-logistics/${id}`),
+  create: (data: Record<string, unknown>) => api.post("/site-logistics", data),
+  update: (id: string, data: Record<string, unknown>) => api.patch(`/site-logistics/${id}`, data),
+  delete: (id: string) => api.delete(`/site-logistics/${id}`),
+};
