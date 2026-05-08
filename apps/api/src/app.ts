@@ -24,6 +24,7 @@ import { weatherDelayRoutes } from "./modules/reports/weather-delay.routes.js";
 import { inspectionRoutes } from "./modules/field-ops/inspection.routes.js";
 import { punchListRoutes } from "./modules/field-ops/punch-list.routes.js";
 import { safetyIncidentRoutes } from "./modules/field-ops/safety-incident.routes.js";
+import { utilityLocateRoutes } from "./modules/field-ops/utility-locate.routes.js";
 import { rfiRoutes } from "./modules/rfis/rfi.routes.js";
 import { changeOrderRoutes } from "./modules/change-orders/change-order.routes.js";
 import { subcontractorRoutes } from "./modules/subcontractors/subcontractor.routes.js";
@@ -160,6 +161,11 @@ export async function buildApp() {
       // Safety Incidents
       await instance.register(safetyIncidentRoutes, {
         prefix: "/safety-incidents",
+      });
+
+      // Utility Locates
+      await instance.register(utilityLocateRoutes, {
+        prefix: "/utility-locates",
       });
 
       // Change Orders
