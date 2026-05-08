@@ -59,6 +59,7 @@ model User {
   createdExpenses  Expense[]
   activityLogs     ActivityLog[]
   sentInvitations  Invitation[]
+  resourceBookings ResourceBooking[]
 
   // RFI Relations
   assignedRFIs     RFI[]              @relation("RFIAssignee")
@@ -210,6 +211,7 @@ model Project {
   meetings       MeetingMinutes[]
   utilityLocates UtilityLocate[]
   siteLogisticsPlans SiteLogisticsPlan[]
+  resourceBookings ResourceBooking[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -477,11 +479,13 @@ model Subcontractor {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   tasks  Task[]
+  resourceBookings ResourceBooking[]
 
   @@index([tenantId])
   @@index([trade])
   @@index([isActive])
   @@unique([tenantId, email])
+  @@unique([id, tenantId])
   @@map("subcontractors")
 }
 
@@ -1489,4 +1493,33 @@ model SiteLogisticsPlan {
   @@index([tenantId])
   @@index([projectId])
   @@map("site_logistics_plans")
+}
+
+// RESOURCE BOOKINGS
+model ResourceBooking {
+  id              String   @id @default(uuid())
+  tenantId        String
+  projectId       String
+  resourceType    String   @db.VarChar(50) // 'crane', 'loading_dock', 'hoist', 'other'
+  title           String   @db.VarChar(255)
+  description     String?  @db.Text
+  startTime       DateTime
+  endTime         DateTime
+  status          String   @default("pending") @db.VarChar(50) // 'pending', 'approved', 'rejected'
+  
+  requestedById   String
+  subcontractorId String?
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  project         Project       @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  requestedBy     User          @relation(fields: [requestedById], references: [id])
+  subcontractor   Subcontractor? @relation(fields: [subcontractorId, tenantId], references: [id, tenantId])
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([resourceType])
+  @@index([startTime, endTime])
+  @@map("resource_bookings")
 }

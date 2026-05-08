@@ -13,3 +13,4 @@ export * from "./reports.api";
 export * from "./invitations.api";
 export * from "./portals.api";
 export * from "./meetings.api";
+export * from "./subcontractors.api";

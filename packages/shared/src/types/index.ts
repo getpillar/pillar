@@ -17,3 +17,4 @@ export * from "./weather-delay.types";
 export * from "./meeting.types";
 export * from "./utility-locate.types";
 export * from "./site-logistics.types";
+export * from "./resource-booking.types";

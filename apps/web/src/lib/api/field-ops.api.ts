@@ -61,3 +61,11 @@ export const siteLogisticsApi = {
   update: (id: string, data: Record<string, unknown>) => api.patch(`/site-logistics/${id}`, data),
   delete: (id: string) => api.delete(`/site-logistics/${id}`),
 };
+
+// Resource Booking API
+export const resourceBookingApi = {
+  listByProject: (projectId: string) => api.get(`/resource-bookings/projects/${projectId}`),
+  create: (data: Record<string, unknown>) => api.post("/resource-bookings", data),
+  update: (id: string, data: Record<string, unknown>) => api.patch(`/resource-bookings/${id}`, data),
+  delete: (id: string) => api.delete(`/resource-bookings/${id}`),
+};

@@ -26,6 +26,7 @@ import { punchListRoutes } from "./modules/field-ops/punch-list.routes.js";
 import { safetyIncidentRoutes } from "./modules/field-ops/safety-incident.routes.js";
 import { utilityLocateRoutes } from "./modules/field-ops/utility-locate.routes.js";
 import { siteLogisticsRoutes } from "./modules/field-ops/site-logistics.routes.js";
+import { resourceBookingRoutes } from "./modules/field-ops/resource-booking.routes.js";
 import { rfiRoutes } from "./modules/rfis/rfi.routes.js";
 import { changeOrderRoutes } from "./modules/change-orders/change-order.routes.js";
 import { subcontractorRoutes } from "./modules/subcontractors/subcontractor.routes.js";
@@ -172,6 +173,11 @@ export async function buildApp() {
       // Site Logistics
       await instance.register(siteLogisticsRoutes, {
         prefix: "/site-logistics",
+      });
+
+      // Resource Bookings
+      await instance.register(resourceBookingRoutes, {
+        prefix: "/resource-bookings",
       });
 
       // Change Orders
