@@ -162,6 +162,11 @@ const ResourceCalendarPage = lazy(() =>
     default: m.ResourceCalendarPage,
   })),
 );
+const ToolCribPage = lazy(() =>
+  import("@/features/field-ops/pages/ToolCribPage").then((m) => ({
+    default: m.ToolCribPage,
+  })),
+);
 const ChangeOrdersPage = lazy(() =>
   import("@/features/change-orders/pages/ChangeOrdersPage").then((m) => ({
     default: m.ChangeOrdersPage,
@@ -388,6 +393,12 @@ export default function App() {
             <Route
               path="/projects/:projectId/resource-calendar"
               element={<ResourceCalendarPage />}
+            />
+
+            {/* Tool Crib & Key Management */}
+            <Route
+              path="/projects/:projectId/tool-crib"
+              element={<ToolCribPage />}
             />
 
             {/* Change Orders */}

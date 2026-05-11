@@ -69,3 +69,15 @@ export const resourceBookingApi = {
   update: (id: string, data: Record<string, unknown>) => api.patch(`/resource-bookings/${id}`, data),
   delete: (id: string) => api.delete(`/resource-bookings/${id}`),
 };
+
+// Tool Crib & Key Management API
+export const toolCribApi = {
+  listByProject: (projectId: string) => api.get(`/tool-crib/projects/${projectId}`),
+  get: (id: string) => api.get(`/tool-crib/${id}`),
+  create: (data: Record<string, unknown>) => api.post("/tool-crib", data),
+  update: (id: string, data: Record<string, unknown>) => api.patch(`/tool-crib/${id}`, data),
+  delete: (id: string) => api.delete(`/tool-crib/${id}`),
+  checkout: (id: string, data: Record<string, unknown>) => api.post(`/tool-crib/${id}/checkout`, data),
+  returnItem: (id: string, data: Record<string, unknown>) => api.post(`/tool-crib/${id}/return`, data),
+  history: (id: string) => api.get(`/tool-crib/${id}/history`),
+};

@@ -27,6 +27,7 @@ import { safetyIncidentRoutes } from "./modules/field-ops/safety-incident.routes
 import { utilityLocateRoutes } from "./modules/field-ops/utility-locate.routes.js";
 import { siteLogisticsRoutes } from "./modules/field-ops/site-logistics.routes.js";
 import { resourceBookingRoutes } from "./modules/field-ops/resource-booking.routes.js";
+import { toolCribRoutes } from "./modules/field-ops/tool-crib.routes.js";
 import { rfiRoutes } from "./modules/rfis/rfi.routes.js";
 import { changeOrderRoutes } from "./modules/change-orders/change-order.routes.js";
 import { subcontractorRoutes } from "./modules/subcontractors/subcontractor.routes.js";
@@ -178,6 +179,11 @@ export async function buildApp() {
       // Resource Bookings
       await instance.register(resourceBookingRoutes, {
         prefix: "/resource-bookings",
+      });
+
+      // Tool Crib & Key Management
+      await instance.register(toolCribRoutes, {
+        prefix: "/tool-crib",
       });
 
       // Change Orders
