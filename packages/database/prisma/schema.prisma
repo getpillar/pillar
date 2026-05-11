@@ -108,6 +108,11 @@ model User {
   // Utility Locate Relations
   requestedUtilityLocates UtilityLocate[]
 
+  // Tool Crib Relations
+  createdToolCribItems    ToolCribItem[]     @relation("ToolCribItemCreator")
+  toolCheckouts           ToolCheckout[]     @relation("ToolCheckoutUser")
+  toolReturns             ToolCheckout[]     @relation("ToolReturnUser")
+
   @@map("users")
 }
 
@@ -212,6 +217,7 @@ model Project {
   utilityLocates UtilityLocate[]
   siteLogisticsPlans SiteLogisticsPlan[]
   resourceBookings ResourceBooking[]
+  toolCribItems    ToolCribItem[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -1522,4 +1528,87 @@ model ResourceBooking {
   @@index([resourceType])
   @@index([startTime, endTime])
   @@map("resource_bookings")
+}
+
+// ============================================================================
+// TOOL CRIB & KEY MANAGEMENT (Checkout System)
+// ============================================================================
+
+model ToolCribItem {
+  id            String    @id @default(uuid())
+  tenantId      String
+  projectId     String
+
+  // Identification
+  itemNumber    String    @db.VarChar(50)  // Auto-generated: TC-001
+  name          String    @db.VarChar(255)
+  category      String    @db.VarChar(50)  // tool, key, generator, radio, ppe, other
+  description   String?   @db.Text
+  serialNumber  String?   @db.VarChar(255)
+
+  // Inventory
+  quantity      Int       @default(1)      // Total inventory count
+  availableQty  Int       @default(1)      // Currently available for checkout
+
+  // Status & Location
+  condition     String    @default("good") @db.VarChar(50)
+  // Values: excellent, good, fair, poor
+  storageLocation String? @db.VarChar(255) // e.g. "Tool trailer #2"
+
+  // Metadata
+  notes         String?   @db.Text
+  isActive      Boolean   @default(true)
+
+  createdBy     String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator       User      @relation("ToolCribItemCreator", fields: [createdBy], references: [id])
+  checkouts     ToolCheckout[]
+
+  @@unique([projectId, itemNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([category])
+  @@index([isActive])
+  @@map("tool_crib_items")
+}
+
+model ToolCheckout {
+  id              String    @id @default(uuid())
+  tenantId        String
+  toolCribItemId  String
+
+  // Checkout Details
+  quantity        Int       @default(1)     // Number of units checked out
+  checkedOutById  String                    // User who took it
+  checkedOutAt    DateTime  @default(now())
+  expectedReturnAt DateTime?               // Due date
+
+  // Return Details
+  returnedAt      DateTime?                // Null = still checked out
+  returnedById    String?                  // User who processed the return
+
+  // Condition Assessment
+  conditionOut    String    @db.VarChar(50) // Condition at checkout
+  conditionIn     String?   @db.VarChar(50) // Condition at return
+  notesOut        String?   @db.Text        // Checkout remarks
+  notesIn         String?   @db.Text        // Return remarks
+
+  createdAt       DateTime  @default(now())
+
+  // Relations
+  toolCribItem    ToolCribItem @relation(fields: [toolCribItemId], references: [id], onDelete: Cascade)
+  checkedOutBy    User         @relation("ToolCheckoutUser", fields: [checkedOutById], references: [id])
+  returnedBy      User?        @relation("ToolReturnUser", fields: [returnedById], references: [id])
+
+  @@index([tenantId])
+  @@index([toolCribItemId])
+  @@index([checkedOutById])
+  @@index([returnedAt])
+  @@index([expectedReturnAt])
+  @@map("tool_checkouts")
 }

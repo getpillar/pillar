@@ -288,6 +288,12 @@ export function ProjectDetailPage() {
           >
             Resource Calendar <ArrowUpRight className="h-3 w-3" />
           </Link>
+          <Link
+            to={`/projects/${id}/tool-crib`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Tool Crib <ArrowUpRight className="h-3 w-3" />
+          </Link>
         </div>
       </div>
 

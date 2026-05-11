@@ -118,7 +118,7 @@ export function MeetingMinutesPage() {
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {meetings.map((meeting: any) => (
+          {meetings.map((meeting: MeetingMinutes) => (
             <Link
               key={meeting.id}
               to={`/projects/${projectId}/meetings/${meeting.id}`}
@@ -167,7 +167,7 @@ export function MeetingMinutesPage() {
                   </span>
                   <span className="flex items-center gap-1.5" title="Open Action Items">
                     <CheckCircle className="h-3.5 w-3.5" />
-                    {meeting._count?.actionItems ?? 0}
+                    {(meeting as MeetingMinutes & { _count?: { actionItems?: number } })._count?.actionItems ?? 0}
                   </span>
                 </div>
                 <ArrowRight className="h-4 w-4 text-[#4A5568] group-hover:text-[#A68B5B] transition-colors" />
