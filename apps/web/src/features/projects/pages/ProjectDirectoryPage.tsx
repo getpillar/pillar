@@ -275,7 +275,7 @@ function AddContactModal({
   });
 
   const mutation = useMutation({
-    mutationFn: (data: any) => api.post(`/directory`, { ...data, projectId }),
+    mutationFn: (data: Partial<Contact>) => api.post(`/directory`, { ...data, projectId }),
     onSuccess,
   });
 

@@ -85,9 +85,12 @@ export function PhotoMarkupTool({
   }, [image]);
 
   const handleMouseDown = (e: any) => {
+    const stage = e.target.getStage();
+    if (!stage) return;
+    
     if (currentTool === "text") {
-      const stage = e.target.getStage();
       const pos = stage.getPointerPosition();
+      if (!pos) return;
       // Adjust for scale
       const x = pos.x / dimensions.scale;
       const y = pos.y / dimensions.scale;
@@ -110,8 +113,8 @@ export function PhotoMarkupTool({
     }
 
     setIsDrawing(true);
-    const stage = e.target.getStage();
     const pos = stage.getPointerPosition();
+    if (!pos) return;
     const x = pos.x / dimensions.scale;
     const y = pos.y / dimensions.scale;
 
@@ -129,7 +132,9 @@ export function PhotoMarkupTool({
   const handleMouseMove = (e: any) => {
     if (!isDrawing || !newAnnotation) return;
     const stage = e.target.getStage();
+    if (!stage) return;
     const pos = stage.getPointerPosition();
+    if (!pos) return;
     const x = pos.x / dimensions.scale;
     const y = pos.y / dimensions.scale;
 
