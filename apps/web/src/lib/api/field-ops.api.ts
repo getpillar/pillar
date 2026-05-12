@@ -81,3 +81,13 @@ export const toolCribApi = {
   returnItem: (id: string, data: Record<string, unknown>) => api.post(`/tool-crib/${id}/return`, data),
   history: (id: string) => api.get(`/tool-crib/${id}/history`),
 };
+
+// Waste Management & Dumpster Tracking API
+export const wasteManagementApi = {
+  listByProject: (projectId: string) => api.get(`/waste-management/projects/${projectId}`),
+  summary: (projectId: string) => api.get(`/waste-management/projects/${projectId}/summary`),
+  get: (id: string) => api.get(`/waste-management/${id}`),
+  create: (data: Record<string, unknown>) => api.post("/waste-management", data),
+  update: (id: string, data: Record<string, unknown>) => api.patch(`/waste-management/${id}`, data),
+  delete: (id: string) => api.delete(`/waste-management/${id}`),
+};
