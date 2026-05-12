@@ -29,6 +29,7 @@ import { siteLogisticsRoutes } from "./modules/field-ops/site-logistics.routes.j
 import { resourceBookingRoutes } from "./modules/field-ops/resource-booking.routes.js";
 import { toolCribRoutes } from "./modules/field-ops/tool-crib.routes.js";
 import { wasteManagementRoutes } from "./modules/field-ops/waste-management.routes.js";
+import { fipChecklistRoutes } from "./modules/field-ops/fip-checklist.routes.js";
 import { rfiRoutes } from "./modules/rfis/rfi.routes.js";
 import { changeOrderRoutes } from "./modules/change-orders/change-order.routes.js";
 import { subcontractorRoutes } from "./modules/subcontractors/subcontractor.routes.js";
@@ -190,6 +191,11 @@ export async function buildApp() {
       // Waste Management & Dumpster Tracking
       await instance.register(wasteManagementRoutes, {
         prefix: "/waste-management",
+      });
+
+      // First-In-Place (FIP) Checklists
+      await instance.register(fipChecklistRoutes, {
+        prefix: "/fip-checklists",
       });
 
       // Change Orders
