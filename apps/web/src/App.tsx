@@ -167,6 +167,11 @@ const ToolCribPage = lazy(() =>
     default: m.ToolCribPage,
   })),
 );
+const WasteManagementPage = lazy(() =>
+  import("@/features/field-ops/pages/WasteManagementPage").then((m) => ({
+    default: m.WasteManagementPage,
+  })),
+);
 const ChangeOrdersPage = lazy(() =>
   import("@/features/change-orders/pages/ChangeOrdersPage").then((m) => ({
     default: m.ChangeOrdersPage,
@@ -399,6 +404,12 @@ export default function App() {
             <Route
               path="/projects/:projectId/tool-crib"
               element={<ToolCribPage />}
+            />
+
+            {/* Waste Management & Dumpster Tracking */}
+            <Route
+              path="/projects/:projectId/waste-management"
+              element={<WasteManagementPage />}
             />
 
             {/* Change Orders */}

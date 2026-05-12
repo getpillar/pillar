@@ -113,6 +113,9 @@ model User {
   toolCheckouts           ToolCheckout[]     @relation("ToolCheckoutUser")
   toolReturns             ToolCheckout[]     @relation("ToolReturnUser")
 
+  // Waste Management Relations
+  loggedDumpsterSwaps     DumpsterSwap[]     @relation("DumpsterSwapLogger")
+
   @@map("users")
 }
 
@@ -218,6 +221,7 @@ model Project {
   siteLogisticsPlans SiteLogisticsPlan[]
   resourceBookings ResourceBooking[]
   toolCribItems    ToolCribItem[]
+  dumpsterSwaps    DumpsterSwap[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -1611,4 +1615,53 @@ model ToolCheckout {
   @@index([returnedAt])
   @@index([expectedReturnAt])
   @@map("tool_checkouts")
+}
+
+// ============================================================================
+// WASTE MANAGEMENT & DUMPSTER TRACKING
+// ============================================================================
+
+model DumpsterSwap {
+  id            String    @id @default(uuid())
+  tenantId      String
+  projectId     String
+
+  // Swap Identification
+  swapNumber    String    @db.VarChar(50)  // Auto-generated: WM-001
+  swapDate      DateTime  @db.Date
+  haulerCompany String?   @db.VarChar(255) // e.g., "Waste Management", "Republic"
+
+  // Dumpster Info
+  dumpsterSize  String    @db.VarChar(20)  // 10yd, 20yd, 30yd, 40yd
+  wasteType     String    @db.VarChar(50)  // construction, demolition, concrete, wood, metal, etc.
+  disposalMethod String   @db.VarChar(50)  // landfill, recycling, donation, hazardous_facility
+
+  // Weight & Cost
+  estimatedTons Decimal?  @db.Decimal(8, 2)
+  actualTons    Decimal?  @db.Decimal(8, 2)
+  cost          Decimal?  @db.Decimal(10, 2)
+  ticketNumber  String?   @db.VarChar(100) // Hauler's manifest/ticket number
+
+  // Location
+  location      String?   @db.VarChar(255) // Where on site the dumpster sat
+
+  notes         String?   @db.Text
+
+  // Metadata
+  loggedBy      String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  logger        User      @relation("DumpsterSwapLogger", fields: [loggedBy], references: [id])
+
+  @@unique([projectId, swapNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([swapDate])
+  @@index([wasteType])
+  @@index([disposalMethod])
+  @@map("dumpster_swaps")
 }
