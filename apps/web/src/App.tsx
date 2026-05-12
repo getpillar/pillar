@@ -172,6 +172,11 @@ const WasteManagementPage = lazy(() =>
     default: m.WasteManagementPage,
   })),
 );
+const FipChecklistsPage = lazy(() =>
+  import("@/features/field-ops/pages/FipChecklistsPage").then((m) => ({
+    default: m.FipChecklistsPage,
+  })),
+);
 const ChangeOrdersPage = lazy(() =>
   import("@/features/change-orders/pages/ChangeOrdersPage").then((m) => ({
     default: m.ChangeOrdersPage,
@@ -410,6 +415,12 @@ export default function App() {
             <Route
               path="/projects/:projectId/waste-management"
               element={<WasteManagementPage />}
+            />
+
+            {/* First-In-Place (FIP) Checklists */}
+            <Route
+              path="/projects/:projectId/fip-checklists"
+              element={<FipChecklistsPage />}
             />
 
             {/* Change Orders */}

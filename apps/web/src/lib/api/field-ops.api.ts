@@ -91,3 +91,31 @@ export const wasteManagementApi = {
   update: (id: string, data: Record<string, unknown>) => api.patch(`/waste-management/${id}`, data),
   delete: (id: string) => api.delete(`/waste-management/${id}`),
 };
+
+// FIP Checklist API
+export const fipChecklistApi = {
+  listByProject: (projectId: string, params?: { status?: string; trade?: string }) => {
+    return api.get(`/fip-checklists/projects/${projectId}`, { params });
+  },
+  summary: (projectId: string) => {
+    return api.get(`/fip-checklists/projects/${projectId}/summary`);
+  },
+  get: (id: string) => {
+    return api.get(`/fip-checklists/${id}`);
+  },
+  create: (data: Record<string, unknown>) => {
+    return api.post("/fip-checklists", data);
+  },
+  update: (id: string, data: Record<string, unknown>) => {
+    return api.patch(`/fip-checklists/${id}`, data);
+  },
+  updateItem: (checklistId: string, itemId: string, data: Record<string, unknown>) => {
+    return api.patch(`/fip-checklists/${checklistId}/items/${itemId}`, data);
+  },
+  complete: (id: string) => {
+    return api.post(`/fip-checklists/${id}/complete`);
+  },
+  delete: (id: string) => {
+    return api.delete(`/fip-checklists/${id}`);
+  },
+};

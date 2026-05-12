@@ -20,3 +20,4 @@ export * from "./site-logistics.types";
 export * from "./resource-booking.types";
 export * from "./tool-crib.types";
 export * from "./waste-management.types";
+export * from "./fip-checklist.types";
