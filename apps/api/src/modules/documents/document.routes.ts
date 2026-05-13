@@ -215,38 +215,10 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    // Collect all document IDs to delete (bottom-up to satisfy FK constraints)
-    const idsToDelete: string[] = [];
-
-    if (targetDocument.type === "folder") {
-      const fetchChildren = async (parentId: string) => {
-        const children = await fastify.prisma.document.findMany({
-          where: { folderId: parentId, tenantId },
-          select: { id: true, type: true },
-        });
-
-        for (const child of children) {
-          if (child.type === "folder") {
-            await fetchChildren(child.id);
-          }
-          // Push children first
-          idsToDelete.push(child.id);
-        }
-      };
-
-      await fetchChildren(id);
-    }
-
-    // Finally, push the parent target document
-    idsToDelete.push(id);
-
-    // Execute deletion sequentially in a transaction to satisfy constraints safely
-    await fastify.prisma.$transaction(async (tx) => {
-      for (const docId of idsToDelete) {
-        await tx.document.delete({
-          where: { id: docId },
-        });
-      }
+    // Since PostgreSQL has ON DELETE CASCADE on the self-relation,
+    // deleting the parent folder will automatically delete all children.
+    await fastify.prisma.document.delete({
+      where: { id },
     });
 
     return reply.status(204).send();
