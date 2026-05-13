@@ -209,6 +209,11 @@ const SubcontractorPortalPage = lazy(() =>
     }),
   ),
 );
+const SubmittalsPage = lazy(() =>
+  import("@/features/submittals/pages/SubmittalsPage").then((m) => ({
+    default: m.SubmittalsPage,
+  })),
+);
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -348,6 +353,10 @@ export default function App() {
 
             {/* Document Management */}
             <Route path="/documents" element={<DocumentsPage />} />
+            <Route
+              path="/projects/:projectId/submittals"
+              element={<SubmittalsPage />}
+            />
 
             {/* Activity Timeline */}
             <Route path="/activity" element={<ActivityTimelinePage />} />

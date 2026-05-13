@@ -253,6 +253,12 @@ export function ProjectDetailPage() {
             Punch List <ArrowUpRight className="h-3 w-3" />
           </Link>
           <Link
+            to={`/projects/${id}/submittals`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Submittals <ArrowUpRight className="h-3 w-3" />
+          </Link>
+          <Link
             to={`/projects/${id}/safety-incidents`}
             className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
           >
