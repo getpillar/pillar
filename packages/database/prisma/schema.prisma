@@ -120,6 +120,12 @@ model User {
   // Waste Management Relations
   loggedDumpsterSwaps     DumpsterSwap[]     @relation("DumpsterSwapLogger")
 
+  // Submittal Relations
+  assignedSubmittals      Submittal[] @relation("SubmittalAssignee")
+  reviewedSubmittals      Submittal[] @relation("SubmittalReviewedBy")
+  createdSubmittals       Submittal[] @relation("SubmittalCreator")
+  uploadedSubmittalAttachments SubmittalAttachment[]
+
   @@map("users")
 }
 
@@ -227,6 +233,7 @@ model Project {
   resourceBookings ResourceBooking[]
   toolCribItems    ToolCribItem[]
   dumpsterSwaps    DumpsterSwap[]
+  submittals       Submittal[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -525,7 +532,7 @@ model Document {
   updatedAt   DateTime @updatedAt
 
   project  Project?   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  parent   Document?  @relation("DocumentHierarchy", fields: [folderId], references: [id])
+  parent   Document?  @relation("DocumentHierarchy", fields: [folderId], references: [id], onDelete: Cascade)
   children Document[] @relation("DocumentHierarchy")
   uploader User?      @relation(fields: [createdBy], references: [id])
 
@@ -1739,4 +1746,80 @@ model FipChecklistItem {
   @@index([checklistId])
   @@index([result])
   @@map("fip_checklist_items")
+}
+
+// ============================================================================
+// SUBMITTALS (Feature 4.x - Enterprise Asset & Document Management)
+// ============================================================================
+
+model Submittal {
+  id              String    @id @default(uuid())
+  tenantId        String
+  projectId       String
+  
+  // Identification
+  submittalNumber String    @db.VarChar(50) // e.g. PROJ-SUB-001
+  title           String    @db.VarChar(255)
+  description     String?   @db.Text
+  type            String    @db.VarChar(50) // product_data, shop_drawing, sample, mockup, other
+  specSection     String?   @db.VarChar(100)
+  
+  // Workflow
+  status          String    @default("draft") @db.VarChar(50) 
+  // draft, open, under_review, approved, approved_as_noted, revise_and_resubmit, rejected, closed
+  priority        String    @default("normal") @db.VarChar(20)
+  // low, normal, high, urgent
+  
+  // Assignment
+  assignedToId    String?
+  ballInCourt     String    @default("contractor") @db.VarChar(50)
+  // contractor, architect, engineer, owner, consultant
+  
+  // Dates
+  dueDate         DateTime  @db.Date
+  dateSubmitted   DateTime?
+  dateReviewed    DateTime?
+  dateClosed      DateTime?
+  
+  // Official Response
+  officialResponse String?  @db.Text
+  reviewedById     String?
+  
+  createdBy       String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  project         Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedTo      User?                 @relation("SubmittalAssignee", fields: [assignedToId], references: [id])
+  reviewedBy      User?                 @relation("SubmittalReviewedBy", fields: [reviewedById], references: [id])
+  creator         User                  @relation("SubmittalCreator", fields: [createdBy], references: [id])
+  attachments     SubmittalAttachment[]
+
+  @@unique([projectId, submittalNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([ballInCourt])
+  @@index([dueDate])
+  @@index([assignedToId])
+  @@map("submittals")
+}
+
+model SubmittalAttachment {
+  id            String    @id @default(uuid())
+  submittalId   String
+  fileName      String    @db.VarChar(255)
+  fileUrl       String    @db.VarChar(500)
+  fileType      String    @db.VarChar(100) // MIME type
+  fileSize      Int       // Size in bytes
+  description   String?   @db.VarChar(500)
+  uploadedBy    String
+  createdAt     DateTime  @default(now())
+  
+  submittal     Submittal @relation(fields: [submittalId], references: [id], onDelete: Cascade)
+  uploader      User      @relation(fields: [uploadedBy], references: [id])
+
+  @@index([submittalId])
+  @@map("submittal_attachments")
 }

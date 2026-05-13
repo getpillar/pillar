@@ -37,6 +37,7 @@ import { subcontractorPortalRoutes } from "./modules/subcontractors/subcontracto
 import { equipmentRoutes } from "./modules/equipment/equipment.routes.js";
 import { documentRoutes } from "./modules/documents/document.routes.js";
 import { photoRoutes } from "./modules/documents/photo.routes.js";
+import { submittalRoutes } from "./modules/submittals/submittal.routes.js";
 import { permitRoutes } from "./modules/permits/permit.routes.js";
 import { notificationRoutes } from "./modules/notifications/notification.routes.js";
 import { invitationRoutes } from "./modules/invitations/invitation.routes.js";
@@ -154,8 +155,9 @@ export async function buildApp() {
       // Analytics
       await instance.register(analyticsRoutes, { prefix: "/analytics" });
 
-      // Documents
+      // Documents & Submittals
       await instance.register(documentRoutes, { prefix: "/documents" });
+      await instance.register(submittalRoutes, { prefix: "/submittals" });
 
       // Inspections
       await instance.register(inspectionRoutes, { prefix: "/inspections" });
