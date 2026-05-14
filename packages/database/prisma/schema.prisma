@@ -126,6 +126,12 @@ model User {
   createdSubmittals       Submittal[] @relation("SubmittalCreator")
   uploadedSubmittalAttachments SubmittalAttachment[]
 
+  // Document Version Control Relations
+  documentVersionsUploaded  DocumentVersion[]  @relation("DocumentVersionUploader")
+  documentApprovalsReviewed DocumentApproval[] @relation("DocumentApprovalReviewer")
+  documentApprovalsRequested DocumentApproval[] @relation("DocumentApprovalRequester")
+  lockedDocuments           Document[]         @relation("DocumentLockedBy")
+
   @@map("users")
 }
 
@@ -527,6 +533,11 @@ model Document {
   storagePath String?  @db.VarChar(500)
   version     Int      @default(1)
   tags        String[] @default([])
+
+  // Version Control: Check-out lock
+  lockedById  String?
+  lockedAt    DateTime?
+
   createdBy   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -535,11 +546,72 @@ model Document {
   parent   Document?  @relation("DocumentHierarchy", fields: [folderId], references: [id], onDelete: Cascade)
   children Document[] @relation("DocumentHierarchy")
   uploader User?      @relation(fields: [createdBy], references: [id])
+  lockedBy User?      @relation("DocumentLockedBy", fields: [lockedById], references: [id])
+
+  // Version history & approval workflow
+  versions  DocumentVersion[]
+  approvals DocumentApproval[]
 
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
+  @@index([lockedById])
   @@map("documents")
+}
+
+// DOCUMENT VERSION CONTROL & APPROVAL WORKFLOWS
+model DocumentVersion {
+  id            String    @id @default(uuid())
+  tenantId      String
+  documentId    String
+  versionNumber Int                       // 1, 2, 3…
+  fileName      String    @db.VarChar(255)
+  storagePath   String?   @db.VarChar(500)
+  mimeType      String?   @db.VarChar(100)
+  sizeBytes     BigInt?
+  changeNotes   String?   @db.Text
+  // Redline annotations stored as JSON array
+  // [{ id, type, x, y, width, height, text, color, createdBy }]
+  annotations   Json      @default("[]")
+
+  uploadedBy    String
+  createdAt     DateTime  @default(now())
+
+  document      Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploader      User      @relation("DocumentVersionUploader", fields: [uploadedBy], references: [id])
+
+  @@unique([documentId, versionNumber])
+  @@index([tenantId])
+  @@index([documentId])
+  @@map("document_versions")
+}
+
+model DocumentApproval {
+  id            String    @id @default(uuid())
+  tenantId      String
+  documentId    String
+  versionNumber Int                       // Which version is being approved
+  // Workflow status: pending → approved / rejected / revise
+  status        String    @default("pending") @db.VarChar(50)
+  reviewerRole  String?   @db.VarChar(100) // architect, engineer, owner, pm
+  reviewerId    String?                     // Assigned reviewer (User)
+  reviewedAt    DateTime?
+  comments      String?   @db.Text
+  stampLabel    String?   @db.VarChar(100)  // "Approved for Construction", "Revise & Resubmit"
+
+  requestedBy   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  document      Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  reviewer      User?     @relation("DocumentApprovalReviewer", fields: [reviewerId], references: [id])
+  requester     User      @relation("DocumentApprovalRequester", fields: [requestedBy], references: [id])
+
+  @@index([tenantId])
+  @@index([documentId])
+  @@index([status])
+  @@index([reviewerId])
+  @@map("document_approvals")
 }
 
 // ============================================================================

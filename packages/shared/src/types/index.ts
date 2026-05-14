@@ -22,3 +22,4 @@ export * from "./tool-crib.types";
 export * from "./waste-management.types";
 export * from "./fip-checklist.types";
 export * from "./submittal.types";
+export * from "./document-version.types";
