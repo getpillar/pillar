@@ -214,6 +214,11 @@ const SubmittalsPage = lazy(() =>
     default: m.SubmittalsPage,
   })),
 );
+const DocumentVersionsPage = lazy(() =>
+  import("@/features/documents/pages/DocumentVersionsPage").then((m) => ({
+    default: m.DocumentVersionsPage,
+  })),
+);
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -353,6 +358,10 @@ export default function App() {
 
             {/* Document Management */}
             <Route path="/documents" element={<DocumentsPage />} />
+            <Route
+              path="/projects/:projectId/document-versions"
+              element={<DocumentVersionsPage />}
+            />
             <Route
               path="/projects/:projectId/submittals"
               element={<SubmittalsPage />}
