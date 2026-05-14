@@ -126,6 +126,9 @@ model User {
   createdSubmittals       Submittal[] @relation("SubmittalCreator")
   uploadedSubmittalAttachments SubmittalAttachment[]
 
+  // Blueprints
+  blueprintPins      BlueprintPin[] @relation("BlueprintPinCreator")
+
   // Document Version Control Relations
   documentVersionsUploaded  DocumentVersion[]  @relation("DocumentVersionUploader")
   documentApprovalsReviewed DocumentApproval[] @relation("DocumentApprovalReviewer")
@@ -579,6 +582,7 @@ model DocumentVersion {
 
   document      Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
   uploader      User      @relation("DocumentVersionUploader", fields: [uploadedBy], references: [id])
+  blueprintPins BlueprintPin[]
 
   @@unique([documentId, versionNumber])
   @@index([tenantId])
@@ -647,7 +651,7 @@ model Permit {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project Project @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([projectId])
@@ -977,7 +981,7 @@ model EquipmentDocument {
   createdAt     DateTime  @default(now())
 
   equipment     Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
-  uploadedBy    User      @relation(fields: [uploadedById], references: [id])
+  uploadedBy    User?     @relation(fields: [uploadedById], references: [id])
 
   @@index([equipmentId])
   @@index([type])
@@ -1894,4 +1898,30 @@ model SubmittalAttachment {
 
   @@index([submittalId])
   @@map("submittal_attachments")
+}
+
+// ============================================================================
+// BLUEPRINT PINS (Offline Viewer Annotations)
+// ============================================================================
+
+model BlueprintPin {
+  id                String    @id @default(uuid())
+  tenantId          String
+  documentVersionId String
+  pageNumber        Int                        // 1-indexed PDF page
+  xPercent          Float                      // 0–100 horizontal position
+  yPercent          Float                      // 0–100 vertical position
+  label             String    @db.VarChar(500)
+  color             String?   @db.VarChar(7)   // Hex color
+
+  createdBy         String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  documentVersion   DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+  creator           User            @relation("BlueprintPinCreator", fields: [createdBy], references: [id])
+
+  @@index([tenantId])
+  @@index([documentVersionId])
+  @@map("blueprint_pins")
 }

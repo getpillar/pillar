@@ -219,6 +219,9 @@ const DocumentVersionsPage = lazy(() =>
     default: m.DocumentVersionsPage,
   })),
 );
+const BlueprintViewerPage = lazy(() =>
+  import("@/features/documents/pages/BlueprintViewerPage")
+);
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -361,6 +364,10 @@ export default function App() {
             <Route
               path="/projects/:projectId/document-versions"
               element={<DocumentVersionsPage />}
+            />
+            <Route
+              path="/projects/:projectId/blueprints"
+              element={<BlueprintViewerPage />}
             />
             <Route
               path="/projects/:projectId/submittals"

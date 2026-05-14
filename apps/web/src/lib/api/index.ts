@@ -15,3 +15,4 @@ export * from "./portals.api";
 export * from "./meetings.api";
 export * from "./subcontractors.api";
 export * from "./submittals.api";
+export * from "./blueprints.api";

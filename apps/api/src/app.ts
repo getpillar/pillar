@@ -39,6 +39,7 @@ import { documentRoutes } from "./modules/documents/document.routes.js";
 import { documentVersionRoutes } from "./modules/documents/document-version.routes.js";
 import { photoRoutes } from "./modules/documents/photo.routes.js";
 import { submittalRoutes } from "./modules/submittals/submittal.routes.js";
+import { blueprintRoutes } from "./modules/documents/blueprint.routes.js";
 import { permitRoutes } from "./modules/permits/permit.routes.js";
 import { notificationRoutes } from "./modules/notifications/notification.routes.js";
 import { invitationRoutes } from "./modules/invitations/invitation.routes.js";
@@ -160,6 +161,7 @@ export async function buildApp() {
       await instance.register(documentRoutes, { prefix: "/documents" });
       await instance.register(documentVersionRoutes, { prefix: "/document-versions" });
       await instance.register(submittalRoutes, { prefix: "/submittals" });
+      await instance.register(blueprintRoutes, { prefix: "/blueprints" });
 
       // Inspections
       await instance.register(inspectionRoutes, { prefix: "/inspections" });

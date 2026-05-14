@@ -23,3 +23,4 @@ export * from "./waste-management.types";
 export * from "./fip-checklist.types";
 export * from "./submittal.types";
 export * from "./document-version.types";
+export * from "./blueprint.types";
