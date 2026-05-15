@@ -34,7 +34,7 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
       const { projectId } = request.params as { projectId: string };
       const { status } = request.query as { status?: string };
 
-      const where: any = {
+      const where: Record<string, unknown> = {
         tenantId: request.tenantId!,
         projectId,
       };
@@ -192,9 +192,9 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
       }
 
       // Re-calculate totals if financial fields change
-      let subtotal = existing.subtotal;
-      let taxRate = data.taxRate !== undefined ? data.taxRate : existing.taxRate;
-      let shippingCost = data.shippingCost !== undefined ? data.shippingCost : existing.shippingCost;
+      const subtotal = existing.subtotal;
+      const taxRate = data.taxRate !== undefined ? data.taxRate : existing.taxRate;
+      const shippingCost = data.shippingCost !== undefined ? data.shippingCost : existing.shippingCost;
 
       // If we are updating just the header without items changes, subtotal remains the same
       // If items changes were allowed here, we'd need to recalc, but we handle items separately
@@ -448,7 +448,7 @@ export async function purchaseOrderRoutes(fastify: FastifyInstance) {
         return reply.send({ data: po });
       }
 
-      const updateData: any = { status };
+      const updateData: Record<string, unknown> = { status };
 
       if (status === "approved") {
         updateData.approvedById = request.userId!;

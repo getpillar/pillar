@@ -8,7 +8,7 @@ import { format } from "date-fns";
 
 const Card = ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <div className={`bg-[#0A0A0A] border border-[#1A1A1A] ${className || ""}`}>{children}</div>;
 const CardContent = ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <div className={`p-6 ${className || ""}`}>{children}</div>;
-const Button = ({ children, className, variant, size, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
+const Button = ({ children, className, variant, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
   <button className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${variant === 'outline' ? 'border border-[#1A1A1A] text-white hover:bg-[#1A1A1A]' : 'bg-[#A68B5B] text-black hover:bg-[#8A7048]'} ${className || ""}`} {...props}>{children}</button>
 );
 const Input = ({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) => (
@@ -113,7 +113,7 @@ export function PurchaseOrderDetailPage() {
   const handleReceive = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const itemsToReceive: any[] = [];
+    const itemsToReceive: { itemId: string; quantityReceived: number; notes?: string }[] = [];
     
     po.items?.forEach((item: { id: string }) => {
       const qtyStr = formData.get(`qty_${item.id}`);

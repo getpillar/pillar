@@ -78,12 +78,12 @@ export const purchaseOrderApi = {
 
   // Items
   addItem: async ({ id, data }: { id: string; data: Omit<CreatePurchaseOrderItemInput, "purchaseOrderId"> }) => {
-    const res = await api.post<{ data: any }>(`/purchase-orders/${id}/items`, data);
+    const res = await api.post<{ data: unknown }>(`/purchase-orders/${id}/items`, data);
     return res.data.data;
   },
 
   updateItem: async ({ id, itemId, data }: { id: string; itemId: string; data: UpdatePurchaseOrderItemInput }) => {
-    const res = await api.patch<{ data: any }>(`/purchase-orders/${id}/items/${itemId}`, data);
+    const res = await api.patch<{ data: unknown }>(`/purchase-orders/${id}/items/${itemId}`, data);
     return res.data.data;
   },
 

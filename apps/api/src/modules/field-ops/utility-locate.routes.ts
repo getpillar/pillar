@@ -99,7 +99,7 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
     const tenantId = request.tenantId;
     const body = UpdateUtilityLocateSchema.parse(request.body);
 
-    const updateData: any = { ...body };
+    const updateData: Record<string, unknown> = { ...body };
     if (body.requestedAt !== undefined) {
       updateData.requestedAt = body.requestedAt
         ? new Date(body.requestedAt)

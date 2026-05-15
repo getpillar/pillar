@@ -6,7 +6,7 @@ import { purchaseOrderApi, vendorApi } from "@/lib/api/procurement.api";
 import { PageHeader, StatusBadge, LoadingSpinner } from "@/components/ui";
 import { format } from "date-fns";
 
-const Button = ({ children, className, variant, size, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
+const Button = ({ children, className, variant, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
   <button className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${variant === 'outline' ? 'border border-[#1A1A1A] text-white hover:bg-[#1A1A1A]' : 'bg-[#A68B5B] text-black hover:bg-[#8A7048]'} ${className || ""}`} {...props}>{children}</button>
 );
 const Input = ({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) => (
@@ -57,8 +57,8 @@ export function PurchaseOrdersPage() {
       setIsCreateModalOpen(false);
       alert("Purchase Order created successfully");
     },
-    onError: (error: any) => {
-      alert(error.response?.data?.error || "Failed to create PO");
+    onError: (error: unknown) => {
+      alert((error as { response?: { data?: { error?: string } } }).response?.data?.error || "Failed to create PO");
     },
   });
 

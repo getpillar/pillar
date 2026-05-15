@@ -12,7 +12,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "outline" | "default";
   size?: "sm" | "md" | "lg";
 }
-const Button = ({ children, className, variant, size, ...props }: ButtonProps) => (
+const Button = ({ children, className, variant, ...props }: ButtonProps) => (
   <button className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${variant === 'outline' ? 'border border-[#1A1A1A] text-white hover:bg-[#1A1A1A]' : 'bg-[#A68B5B] text-black hover:bg-[#8A7048]'} ${className || ""}`} {...props}>{children}</button>
 );
 
@@ -57,8 +57,8 @@ export function VendorsPage() {
       setIsCreateModalOpen(false);
       alert("Vendor created successfully");
     },
-    onError: (error: any) => {
-      alert(error.response?.data?.error || "Failed to create vendor");
+    onError: (error: unknown) => {
+      alert((error as { response?: { data?: { error?: string } } }).response?.data?.error || "Failed to create vendor");
     },
   });
 
