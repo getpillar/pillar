@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { blueprintsApi } from "@/lib/api";
 import { MapPin, X, Check } from "lucide-react";
-import type { BlueprintPin } from "@buildtrack/shared";
+import type { BlueprintPin, CreateBlueprintPinInput } from "@buildtrack/shared";
 
 interface PinOverlayProps {
   documentVersionId: string;
@@ -21,7 +21,7 @@ export function PinOverlay({ documentVersionId, pageNumber }: PinOverlayProps) {
   });
 
   const createPinMut = useMutation({
-    mutationFn: (data: Record<string, any>) => blueprintsApi.createPin(data),
+    mutationFn: (data: CreateBlueprintPinInput) => blueprintsApi.createPin(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["blueprint-pins", documentVersionId] });
       setCreatingPos(null);

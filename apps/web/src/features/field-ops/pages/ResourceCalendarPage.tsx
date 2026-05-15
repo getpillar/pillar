@@ -81,7 +81,7 @@ export function ResourceCalendarPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateResourceBookingInput) => resourceBookingApi.create(data as any),
+    mutationFn: (data: CreateResourceBookingInput) => resourceBookingApi.create(data as unknown as Record<string, unknown>),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["resource-bookings", projectId] });
       setShowBookingModal(false);
@@ -334,7 +334,7 @@ export function ResourceCalendarPage() {
                   <label className="block text-[10px] text-[#4A5568] uppercase tracking-widest mb-2 font-semibold">Subcontractor</label>
                   <select name="subcontractorId" className="w-full bg-[#111] border border-[#1A1A1A] p-3 text-white text-sm focus:border-[#A68B5B] outline-none transition-all">
                     <option value="">None / Self</option>
-                    {((subcontractorsData as any)?.data?.data?.items as Subcontractor[] | undefined)?.map((s: Subcontractor) => (
+                    {((subcontractorsData as unknown as { data?: { data?: { items?: Subcontractor[] } } })?.data?.data?.items)?.map((s: Subcontractor) => (
                       <option key={s.id} value={s.id}>{s.companyName}</option>
                     ))}
                   </select>

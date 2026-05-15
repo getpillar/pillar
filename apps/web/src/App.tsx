@@ -222,6 +222,9 @@ const DocumentVersionsPage = lazy(() =>
 const BlueprintViewerPage = lazy(() =>
   import("@/features/documents/pages/BlueprintViewerPage")
 );
+const RevisionOverlayPage = lazy(() =>
+  import("@/features/documents/pages/RevisionOverlayPage")
+);
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -368,6 +371,10 @@ export default function App() {
             <Route
               path="/projects/:projectId/blueprints"
               element={<BlueprintViewerPage />}
+            />
+            <Route
+              path="/projects/:projectId/revision-overlay"
+              element={<RevisionOverlayPage />}
             />
             <Route
               path="/projects/:projectId/submittals"

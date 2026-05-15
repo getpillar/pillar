@@ -15,6 +15,7 @@ import {
   Shield,
   Trash2,
   Send,
+  Layers,
 } from "lucide-react";
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import type { StatusVariant } from "@/components/ui/StatusBadge";
@@ -340,12 +341,20 @@ export function DocumentVersionsPage() {
                   <h3 className="text-sm text-white font-medium">
                     Version History
                   </h3>
-                  <button
-                    onClick={() => setShowRequestApproval(true)}
-                    className="flex items-center gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider border border-[#1A1A1A] text-[#718096] hover:text-[#A68B5B] hover:border-[#A68B5B]/40 transition-colors"
-                  >
-                    <Shield className="h-3 w-3" /> Request Approval
-                  </button>
+                  <div className="flex gap-2">
+                    <Link
+                      to={`/projects/${projectId}/revision-overlay?documentId=${selectedDocId}`}
+                      className="flex items-center gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider border border-[#1A1A1A] text-[#718096] hover:text-[#A68B5B] hover:border-[#A68B5B]/40 transition-colors"
+                    >
+                      <Layers className="h-3 w-3" /> Compare Revisions
+                    </Link>
+                    <button
+                      onClick={() => setShowRequestApproval(true)}
+                      className="flex items-center gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider bg-[#111111] border border-[#1A1A1A] text-white hover:border-[#A68B5B] transition-colors"
+                    >
+                      <Shield className="h-3 w-3" /> Request Approval
+                    </button>
+                  </div>
                 </div>
                 {versionsQuery.isLoading ? (
                   <div className="p-8 text-center">

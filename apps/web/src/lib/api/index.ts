@@ -16,3 +16,4 @@ export * from "./meetings.api";
 export * from "./subcontractors.api";
 export * from "./submittals.api";
 export * from "./blueprints.api";
+export * from "./revision-overlay.api";

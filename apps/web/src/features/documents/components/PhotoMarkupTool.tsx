@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import type Konva from "konva";
 import {
   Stage,
   Layer,
@@ -84,7 +85,7 @@ export function PhotoMarkupTool({
     }
   }, [image]);
 
-  const handleMouseDown = (e: any) => {
+  const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     const stage = e.target.getStage();
     if (!stage) return;
     
@@ -129,7 +130,7 @@ export function PhotoMarkupTool({
     });
   };
 
-  const handleMouseMove = (e: any) => {
+  const handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     if (!isDrawing || !newAnnotation) return;
     const stage = e.target.getStage();
     if (!stage) return;

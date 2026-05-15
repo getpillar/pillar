@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as pdfjsLib from "pdfjs-dist";
+import type { RenderParameters } from "pdfjs-dist/types/src/display/api";
 import type { RenderTask } from "pdfjs-dist";
 import { ZoomIn, ZoomOut, Maximize } from "lucide-react";
 
@@ -56,15 +57,15 @@ export function PdfCanvas({ blob, pageNumber, onNumPages, scale: initialScale = 
         const renderContext = {
           canvasContext: context,
           viewport: viewport,
-        } as any;
+        } as unknown as RenderParameters;
         
         renderTaskRef.current = page.render(renderContext);
         await renderTaskRef.current.promise;
         renderTaskRef.current = null;
         
         URL.revokeObjectURL(url);
-      } catch (err: any) {
-        if (err.name !== "RenderingCancelledException") {
+      } catch (err) {
+        if (err instanceof Error && err.name !== "RenderingCancelledException") {
           console.error("Error rendering PDF:", err);
           setError("Failed to load PDF");
         }
