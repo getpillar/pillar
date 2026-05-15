@@ -37,6 +37,13 @@ self.onmessage = (e: MessageEvent<DiffWorkerInput>) => {
   let changedPixels = 0;
 
   for (let i = 0; i < len; i += 4) {
+    const blend = (target: Uint8ClampedArray, color: [number, number, number, number]) => {
+      target[i] = color[0];
+      target[i+1] = color[1];
+      target[i+2] = color[2];
+      target[i+3] = color[3] * 255;
+    };
+
     const rA = pixelsA[i], gA = pixelsA[i+1], bA = pixelsA[i+2];
     const rB = pixelsB[i], gB = pixelsB[i+1], bB = pixelsB[i+2], aB = pixelsB[i+3];
 
@@ -70,13 +77,6 @@ self.onmessage = (e: MessageEvent<DiffWorkerInput>) => {
         blend(diffPixels, additionColor);
         blend(additionPixels, additionColor);
       }
-    }
-
-    function blend(target: Uint8ClampedArray, color: [number, number, number, number]) {
-      target[i] = color[0];
-      target[i+1] = color[1];
-      target[i+2] = color[2];
-      target[i+3] = color[3] * 255;
     }
   }
 

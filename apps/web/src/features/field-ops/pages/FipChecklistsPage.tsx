@@ -52,6 +52,13 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral
   needs_correction: "danger",
 };
 
+interface FipChecklistItem {
+  id: string;
+  title: string;
+  description: string | null;
+  result: "pass" | "fail" | "na" | "pending";
+}
+
 interface CreateFormItem {
   title: string;
   description: string;
@@ -401,7 +408,7 @@ export function FipChecklistsPage() {
 
                     <h4 className="text-sm font-medium text-white mb-3">Inspection Items</h4>
                     <div className="space-y-2">
-                      {checklist.items?.map((item: any) => (
+                      {checklist.items?.map((item: FipChecklistItem) => (
                         <div
                           key={item.id}
                           className="flex items-center justify-between p-3 border border-[#1A1A1A] bg-[#0A0A0A]"

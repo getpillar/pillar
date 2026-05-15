@@ -8,6 +8,14 @@ import { DiffViewport } from "../components/DiffViewport";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import type { DiffOptions } from "@buildtrack/shared";
 
+interface DiffStats {
+  totalPixels: number;
+  changedPixels: number;
+  addedPixels: number;
+  removedPixels: number;
+  changePercent: number;
+}
+
 export default function RevisionOverlayPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const [searchParams] = useSearchParams();
@@ -18,7 +26,7 @@ export default function RevisionOverlayPage() {
   const [versionB, setVersionB] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<DiffStats | null>(null);
 
   const [options, setOptions] = useState<DiffOptions>({
     renderDpi: 150,

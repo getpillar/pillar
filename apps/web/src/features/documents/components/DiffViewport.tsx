@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as pdfjsLib from "pdfjs-dist";
+import type { RenderParameters } from "pdfjs-dist/types/src/display/api";
 import { ComparisonSlider } from "./ComparisonSlider";
 import { useDiffEngine } from "../hooks/useDiffEngine";
 import type { DiffOptions } from "@buildtrack/shared";
@@ -15,7 +16,7 @@ interface DiffViewportProps {
   pageNumber: number;
   options: DiffOptions;
   scale: number;
-  onStats: (stats: any) => void;
+  onStats: (stats: { totalPixels: number; changedPixels: number; addedPixels: number; removedPixels: number; changePercent: number } | null) => void;
 }
 
 export function DiffViewport({
@@ -114,8 +115,8 @@ export function DiffViewport({
         ctxB.fillRect(0, 0, width, height);
 
         await Promise.all([
-          pageA.render({ canvasContext: ctxA, viewport: viewportA } as any).promise,
-          pageB.render({ canvasContext: ctxB, viewport: viewportB } as any).promise
+          pageA.render({ canvasContext: ctxA, viewport: viewportA } as unknown as RenderParameters).promise,
+          pageB.render({ canvasContext: ctxB, viewport: viewportB } as unknown as RenderParameters).promise
         ]);
 
         if (!active) return;
@@ -156,7 +157,7 @@ export function DiffViewport({
     return () => {
       active = false;
     };
-  }, [versionAUrl, versionBUrl, pageNumber, options.renderDpi, options.colorThreshold, computeDiff]);
+  }, [versionAUrl, versionBUrl, pageNumber, options.renderDpi, options.colorThreshold, options.additionColor, options.deletionColor, computeDiff]);
 
   // Handle diff result from worker
   useEffect(() => {
@@ -175,7 +176,12 @@ export function DiffViewport({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       
-      const imgData = new ImageData(pixels as any, width, height);
+      // Copy into a fresh ArrayBuffer-backed Uint8ClampedArray to satisfy
+      // the ImageData constructor which does not accept SharedArrayBuffer.
+      const fresh = new ArrayBuffer(pixels.byteLength);
+      const copy = new Uint8ClampedArray(fresh);
+      copy.set(pixels);
+      const imgData = new ImageData(copy, width, height);
       ctx.putImageData(imgData, 0, 0);
     };
 
