@@ -41,6 +41,8 @@ import { photoRoutes } from "./modules/documents/photo.routes.js";
 import { submittalRoutes } from "./modules/submittals/submittal.routes.js";
 import { blueprintRoutes } from "./modules/documents/blueprint.routes.js";
 import { revisionOverlayRoutes } from "./modules/documents/revision-overlay.routes.js";
+import { purchaseOrderRoutes } from "./modules/procurement/purchase-order.routes.js";
+import { vendorRoutes } from "./modules/procurement/vendor.routes.js";
 import { permitRoutes } from "./modules/permits/permit.routes.js";
 import { notificationRoutes } from "./modules/notifications/notification.routes.js";
 import { invitationRoutes } from "./modules/invitations/invitation.routes.js";
@@ -229,6 +231,14 @@ export async function buildApp() {
       // Meeting Minutes
       await instance.register(meetingMinutesRoutes, {
         prefix: "/meetings",
+      });
+
+      // Procurement (Purchase Orders & Vendors)
+      await instance.register(purchaseOrderRoutes, {
+        prefix: "/purchase-orders",
+      });
+      await instance.register(vendorRoutes, {
+        prefix: "/vendors",
       });
     },
     { prefix: "/api/v1" },
