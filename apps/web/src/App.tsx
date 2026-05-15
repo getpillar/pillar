@@ -225,6 +225,21 @@ const BlueprintViewerPage = lazy(() =>
 const RevisionOverlayPage = lazy(() =>
   import("@/features/documents/pages/RevisionOverlayPage")
 );
+const VendorsPage = lazy(() =>
+  import("@/features/procurement/pages/VendorsPage").then((m) => ({
+    default: m.VendorsPage,
+  }))
+);
+const PurchaseOrdersPage = lazy(() =>
+  import("@/features/procurement/pages/PurchaseOrdersPage").then((m) => ({
+    default: m.PurchaseOrdersPage,
+  }))
+);
+const PurchaseOrderDetailPage = lazy(() =>
+  import("@/features/procurement/pages/PurchaseOrderDetailPage").then((m) => ({
+    default: m.PurchaseOrderDetailPage,
+  }))
+);
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -481,6 +496,17 @@ export default function App() {
             <Route
               path="/projects/:projectId/meetings/:meetingId"
               element={<MeetingDetailPage />}
+            />
+
+            {/* Procurement */}
+            <Route path="/vendors" element={<VendorsPage />} />
+            <Route
+              path="/projects/:projectId/purchase-orders"
+              element={<PurchaseOrdersPage />}
+            />
+            <Route
+              path="/projects/:projectId/purchase-orders/:poId"
+              element={<PurchaseOrderDetailPage />}
             />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

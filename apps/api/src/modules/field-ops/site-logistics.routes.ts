@@ -81,10 +81,10 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
     const tenantId = request.tenantId;
     const body = UpdateSiteLogisticsPlanSchema.parse(request.body);
 
-    const updateData: any = {};
+    const updateData: Record<string, unknown> = {};
     if (body.name !== undefined) updateData.name = body.name;
     if (body.mapUrl !== undefined) updateData.mapUrl = body.mapUrl;
-    if (body.markers !== undefined) updateData.markers = body.markers as any;
+    if (body.markers !== undefined) updateData.markers = body.markers;
 
     const result = await fastify.prisma.siteLogisticsPlan.updateMany({
       where: { id, tenantId },

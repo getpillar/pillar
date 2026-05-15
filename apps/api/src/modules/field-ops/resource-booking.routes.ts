@@ -79,7 +79,7 @@ export const resourceBookingRoutes: FastifyPluginAsync = async (fastify) => {
     const tenantId = request.tenantId;
     const body = UpdateResourceBookingSchema.parse(request.body);
 
-    const updateData: any = {};
+    const updateData: Record<string, unknown> = {};
     if (body.resourceType !== undefined) updateData.resourceType = body.resourceType;
     if (body.title !== undefined) updateData.title = body.title;
     if (body.description !== undefined) updateData.description = body.description;

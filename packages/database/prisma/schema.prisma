@@ -33,6 +33,7 @@ model Tenant {
   notificationPreferences NotificationPreference[]
   notifications   Notification[]
   projectContacts ProjectContact[]
+  vendors         Vendor[]
 
   @@map("tenants")
 }
@@ -134,6 +135,9 @@ model User {
   documentApprovalsReviewed DocumentApproval[] @relation("DocumentApprovalReviewer")
   documentApprovalsRequested DocumentApproval[] @relation("DocumentApprovalRequester")
   lockedDocuments           Document[]         @relation("DocumentLockedBy")
+
+  requestedPOs PurchaseOrder[] @relation("PORequester")
+  approvedPOs  PurchaseOrder[] @relation("POApprover")
 
   @@map("users")
 }
@@ -243,6 +247,7 @@ model Project {
   toolCribItems    ToolCribItem[]
   dumpsterSwaps    DumpsterSwap[]
   submittals       Submittal[]
+  purchaseOrders   PurchaseOrder[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -301,6 +306,7 @@ model BudgetItem {
   project          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   expenses         Expense[]
   changeOrderItems ChangeOrderItem[]
+  purchaseOrders   PurchaseOrder[]
 
   @@index([tenantId])
   @@index([projectId])
@@ -1370,6 +1376,7 @@ model ChangeOrder {
   requester     User            @relation("ChangeOrderRequester", fields: [requestedBy], references: [id])
   approvedBy    User?           @relation("ChangeOrderApprover", fields: [approvedById], references: [id])
   items         ChangeOrderItem[]
+  purchaseOrders PurchaseOrder[]
 
   @@unique([projectId, coNumber])
   @@index([tenantId])
@@ -1925,3 +1932,154 @@ model BlueprintPin {
   @@index([documentVersionId])
   @@map("blueprint_pins")
 }
+
+// ============================================================================
+// VENDORS (Material Suppliers)
+// ============================================================================
+
+model Vendor {
+  id              String    @id @default(uuid())
+  tenantId        String
+  companyName     String    @db.VarChar(255)
+  contactName     String?   @db.VarChar(255)
+  email           String?   @db.VarChar(255)
+  phone           String?   @db.VarChar(50)
+  address         String?   @db.Text
+  category        String?   @db.VarChar(100) // lumber, concrete, steel, electrical, plumbing, etc.
+  taxId           String?   @db.VarChar(50)  // W-9 / EIN
+  paymentTerms    String    @default("net_30") @db.VarChar(50) // net_15, net_30, net_45, net_60, cod
+  reliabilityScore Decimal? @db.Decimal(3, 2) // 0.00 - 5.00
+  notes           String?   @db.Text
+  isActive        Boolean   @default(true)
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchaseOrders  PurchaseOrder[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@index([category])
+  @@index([isActive])
+  @@map("vendors")
+}
+
+// ============================================================================
+// PURCHASE ORDERS
+// ============================================================================
+
+model PurchaseOrder {
+  id              String    @id @default(uuid())
+  tenantId        String
+  projectId       String
+
+  // Identification
+  poNumber        String    @db.VarChar(50)  // Auto-generated: PO-001
+  title           String    @db.VarChar(255)
+  description     String?   @db.Text
+
+  // Workflow: draft → submitted → approved → sent → partially_received → received → closed → void
+  status          String    @default("draft") @db.VarChar(50)
+
+  // Vendor
+  vendorId        String?
+  vendorName      String?   @db.VarChar(255) // Denormalized for display
+
+  // Financials
+  subtotal        Decimal   @default(0) @db.Decimal(15, 2)
+  taxRate         Decimal   @default(0) @db.Decimal(5, 4) // e.g. 0.0825 = 8.25%
+  taxAmount       Decimal   @default(0) @db.Decimal(15, 2)
+  shippingCost    Decimal   @default(0) @db.Decimal(10, 2)
+  totalAmount     Decimal   @default(0) @db.Decimal(15, 2)
+  currency        String    @default("USD") @db.VarChar(3)
+
+  // Dates & SLA
+  orderDate       DateTime? @db.Date
+  requiredByDate  DateTime? @db.Date        // When materials are needed on site
+  expectedDelivery DateTime? @db.Date       // Vendor's promised delivery
+  actualDelivery  DateTime?                 // When received
+  
+  // Shipping
+  shipToAddress   String?   @db.Text        // Defaults to project address
+  shippingMethod  String?   @db.VarChar(100)
+  trackingNumber  String?   @db.VarChar(255)
+
+  // Approval
+  requestedBy     String
+  approvedById    String?
+  approvedAt      DateTime?
+
+  // Source reference (optional link to Budget Item or Change Order)
+  budgetItemId    String?
+  changeOrderId   String?
+
+  notes           String?   @db.Text
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  vendor          Vendor?       @relation(fields: [vendorId], references: [id])
+  requester       User          @relation("PORequester", fields: [requestedBy], references: [id])
+  approvedBy      User?         @relation("POApprover", fields: [approvedById], references: [id])
+  budgetItem      BudgetItem?   @relation(fields: [budgetItemId], references: [id])
+  changeOrder     ChangeOrder?  @relation(fields: [changeOrderId], references: [id])
+  items           PurchaseOrderItem[]
+  statusHistory   PurchaseOrderStatusHistory[]
+
+  @@unique([projectId, poNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([vendorId])
+  @@index([requiredByDate])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id              String    @id @default(uuid())
+  purchaseOrderId String
+
+  // Line Item
+  description     String    @db.Text
+  category        String    @db.VarChar(100) // materials, equipment, supplies, other
+  quantity        Decimal   @db.Decimal(10, 2)
+  unit            String    @db.VarChar(50)  // ea, lf, sf, cy, ton, bag, etc.
+  unitCost        Decimal   @db.Decimal(15, 2)
+  totalCost       Decimal   @db.Decimal(15, 2) // quantity * unitCost
+
+  // Receiving
+  quantityReceived Decimal  @default(0) @db.Decimal(10, 2)
+  receivedAt      DateTime?
+
+  notes           String?   @db.Text
+  sortOrder       Int       @default(0)
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId])
+  @@map("purchase_order_items")
+}
+
+model PurchaseOrderStatusHistory {
+  id              String    @id @default(uuid())
+  purchaseOrderId String
+  fromStatus      String    @db.VarChar(50)
+  toStatus        String    @db.VarChar(50)
+  changedBy       String
+  notes           String?   @db.Text
+  createdAt       DateTime  @default(now())
+
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId])
+  @@index([createdAt])
+  @@map("purchase_order_status_history")
+}
+
