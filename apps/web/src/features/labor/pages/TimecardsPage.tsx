@@ -21,7 +21,7 @@ export const TimecardsPage: React.FC = () => {
   const { data: project, isLoading: isLoadingProject } = useQuery({
     queryKey: ["project", projectId],
     queryFn: async () => {
-      const res = await api.get<{ data: unknown }>(`/projects/${projectId}`);
+      const res = await api.get<{ data: { latitude?: number; longitude?: number; name: string; geofenceRadius?: number } }>(`/projects/${projectId}`);
       return res.data.data;
     },
     enabled: !!projectId,
