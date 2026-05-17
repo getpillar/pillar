@@ -82,7 +82,7 @@ export const shiftApi = {
   },
 
   bulkCreate: async (data: BulkCreateShiftInput) => {
-    const res = await api.post<{ data: any }>("/shifts/bulk", data);
+    const res = await api.post<{ data: unknown }>("/shifts/bulk", data);
     return res.data.data;
   },
 };
@@ -103,7 +103,7 @@ export const capacityApi = {
   },
 
   getAvailability: async (date: string, trade?: string) => {
-    const res = await api.get<{ data: any[] }>("/capacity/availability", { params: { date, trade } });
+    const res = await api.get<{ data: unknown[] }>("/capacity/availability", { params: { date, trade } });
     return res.data.data;
   },
 };

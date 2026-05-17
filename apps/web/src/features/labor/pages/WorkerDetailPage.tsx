@@ -78,6 +78,7 @@ export const WorkerDetailPage: React.FC = () => {
     const formData = new FormData(e.currentTarget);
     addSkillMutation.mutate({
       skillName: formData.get("skillName") as string,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       proficiency: formData.get("proficiency") as any,
       certRequired: formData.get("certRequired") === "on",
     });
@@ -155,6 +156,7 @@ export const WorkerDetailPage: React.FC = () => {
             <h3 className="text-lg font-semibold text-white">Upcoming Shifts</h3>
             <Button onClick={() => setIsShiftModalOpen(true)}>Assign Shift</Button>
           </div>
+          {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           <ShiftCalendar shifts={(worker as any).shifts || []} startDate={format(new Date(), "yyyy-MM-dd")} endDate={format(new Date(), "yyyy-MM-dd")} />
         </div>
       </div>

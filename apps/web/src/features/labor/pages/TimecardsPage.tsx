@@ -21,7 +21,7 @@ export const TimecardsPage: React.FC = () => {
   const { data: project, isLoading: isLoadingProject } = useQuery({
     queryKey: ["project", projectId],
     queryFn: async () => {
-      const res = await api.get<{ data: any }>(`/projects/${projectId}`);
+      const res = await api.get<{ data: unknown }>(`/projects/${projectId}`);
       return res.data.data;
     },
     enabled: !!projectId,
@@ -41,12 +41,14 @@ export const TimecardsPage: React.FC = () => {
   const clockInMutation = useMutation({
     mutationFn: timecardApi.clockIn,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["timecards", projectId] }),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     onError: (err: any) => alert(err.response?.data?.error?.message || "Failed to clock in"),
   });
 
   const clockOutMutation = useMutation({
     mutationFn: timecardApi.clockOut,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["timecards", projectId] }),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     onError: (err: any) => alert(err.response?.data?.error?.message || "Failed to clock out"),
   });
 
@@ -92,7 +94,7 @@ export const TimecardsPage: React.FC = () => {
   // Provide fallback coords if project lacks them
   const pLat = project.latitude || 40.7128;
   const pLng = project.longitude || -74.0060;
-  const pRad = (project as any).geofenceRadius || 150;
+  const pRad = (project as { geofenceRadius?: number }).geofenceRadius || 150;
 
   return (
     <div className="space-y-6">

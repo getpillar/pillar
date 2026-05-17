@@ -23,7 +23,7 @@ export function useGeolocation() {
       return;
     }
 
-    let watcherId: number;
+
     let isMounted = true;
 
     const onSuccess = (position: GeolocationPosition) => {
@@ -45,7 +45,7 @@ export function useGeolocation() {
     };
 
     // Use watchPosition to get continuous updates
-    watcherId = navigator.geolocation.watchPosition(onSuccess, onError, {
+    const watcherId = navigator.geolocation.watchPosition(onSuccess, onError, {
       enableHighAccuracy: true,
       timeout: 10000,
       maximumAge: 0,
