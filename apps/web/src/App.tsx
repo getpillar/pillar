@@ -197,6 +197,11 @@ const CapacityPlannerPage = lazy(() =>
     default: m.CapacityPlannerPage,
   })),
 );
+const TimecardsPage = lazy(() =>
+  import("@/features/labor/pages/TimecardsPage").then((m) => ({
+    default: m.TimecardsPage,
+  })),
+);
 const ProgressReportsPage = lazy(() =>
   import("@/features/reports/pages/ProgressReportsPage").then((m) => ({
     default: m.ProgressReportsPage,
@@ -471,6 +476,10 @@ export default function App() {
             <Route path="/capacity-planner" element={<CapacityPlannerPage />} />
             <Route path="/workers" element={<WorkersPage />} />
             <Route path="/workers/:id" element={<WorkerDetailPage />} />
+            <Route
+              path="/projects/:projectId/timecards"
+              element={<TimecardsPage />}
+            />
 
             {/* Tool Crib & Key Management */}
             <Route

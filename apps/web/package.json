@@ -29,6 +29,7 @@
     "date-fns": "^4.1.0",
     "idb-keyval": "^6.2.2",
     "konva": "^10.3.0",
+    "leaflet": "^1.9.4",
     "lucide-react": "^0.309.0",
     "pdfjs-dist": "^5.7.284",
     "react": "^18.2.0",
@@ -36,6 +37,7 @@
     "react-dom": "^18.2.0",
     "react-hook-form": "^7.49.3",
     "react-konva": "^19.2.3",
+    "react-leaflet": "^4.2.1",
     "react-router-dom": "^6.21.2",
     "tailwind-merge": "^2.2.0",
     "use-image": "^1.1.4",
@@ -43,6 +45,7 @@
     "zustand": "^4.4.7"
   },
   "devDependencies": {
+    "@types/leaflet": "^1.9.21",
     "@types/pdfjs-dist": "^2.10.378",
     "@types/react": "^18.2.48",
     "@types/react-big-calendar": "^1.16.3",

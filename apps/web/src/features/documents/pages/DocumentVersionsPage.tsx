@@ -97,6 +97,7 @@ export function DocumentVersionsPage() {
     queryKey: ["doc-versions", selectedDocId],
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     queryFn: () =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       documentVersionApi.listVersions(selectedDocId!).then((r: any) => r.data),
     enabled: !!selectedDocId,
   });
@@ -105,6 +106,7 @@ export function DocumentVersionsPage() {
     queryKey: ["doc-approvals", selectedDocId],
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     queryFn: () =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       documentVersionApi.listApprovals(selectedDocId!).then((r: any) => r.data),
     enabled: !!selectedDocId,
   });

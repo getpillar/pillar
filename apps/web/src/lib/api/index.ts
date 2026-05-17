@@ -12,6 +12,7 @@ export * from "./change-orders.api";
 export * from "./reports.api";
 export * from "./procurement.api";
 export * from "./labor.api";
+export * from "./timecards.api";
 export * from "./invitations.api";
 export * from "./portals.api";
 export * from "./meetings.api";
