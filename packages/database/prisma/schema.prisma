@@ -34,6 +34,7 @@ model Tenant {
   notifications   Notification[]
   projectContacts ProjectContact[]
   vendors         Vendor[]
+  workers         Worker[]
 
   @@map("tenants")
 }
@@ -248,6 +249,7 @@ model Project {
   dumpsterSwaps    DumpsterSwap[]
   submittals       Submittal[]
   purchaseOrders   PurchaseOrder[]
+  shiftAssignments ShiftAssignment[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -1971,7 +1973,7 @@ model Vendor {
 
 model PurchaseOrder {
   id              String    @id @default(uuid())
-  tenantId        String
+  tenantId      String
   projectId       String
 
   // Identification
@@ -2052,7 +2054,7 @@ model PurchaseOrderItem {
   totalCost       Decimal   @db.Decimal(15, 2) // quantity * unitCost
 
   // Receiving
-  quantityReceived Decimal  @default(0) @db.Decimal(10, 2)
+  quantityReceived Decimal?  @db.Decimal(10, 2)
   receivedAt      DateTime?
 
   notes           String?   @db.Text
@@ -2065,6 +2067,120 @@ model PurchaseOrderItem {
 
   @@index([purchaseOrderId])
   @@map("purchase_order_items")
+}
+
+// ============================================================================
+// LABOR & RESOURCE CAPACITY PLANNER
+// ============================================================================
+
+model Worker {
+  id              String    @id @default(uuid())
+  tenantId        String
+
+  // Identity
+  name            String    @db.VarChar(255)
+  employeeId      String?   @db.VarChar(100)  // Internal badge/ID number
+  email           String?   @db.VarChar(255)
+  phone           String?   @db.VarChar(50)
+  userId          String?                      // Optional link to platform User
+
+  // Classification
+  role            String    @db.VarChar(100)   // laborer, foreman, operator, electrician, etc.
+  classification  String    @default("journeyman") @db.VarChar(50)
+  // apprentice, journeyman, foreman, superintendent
+  trade           String?   @db.VarChar(100)   // electrical, plumbing, carpentry, ironwork, etc.
+  unionLocal      String?   @db.VarChar(100)   // Union affiliation
+
+  // Certifications (stored as JSON for flexibility)
+  // [{ name, number, issuedAt, expiresAt }]
+  certifications  Json      @default("[]")
+
+  // Availability
+  status          String    @default("active") @db.VarChar(50)
+  // active, on_leave, injured, terminated
+  maxHoursPerWeek Int       @default(40)
+  overtimeAllowed Boolean   @default(true)
+
+  // Home base
+  homeProjectId   String?   // Primary assigned project
+
+  notes           String?   @db.Text
+  isActive        Boolean   @default(true)
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  skills          WorkerSkill[]
+  shifts          ShiftAssignment[]
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, employeeId])
+  @@index([tenantId])
+  @@index([role])
+  @@index([trade])
+  @@index([status])
+  @@index([isActive])
+  @@map("workers")
+}
+
+model WorkerSkill {
+  id              String    @id @default(uuid())
+  workerId        String
+  skillName       String    @db.VarChar(100)  // welding, concrete_finishing, crane_operation, etc.
+  proficiency     String    @default("intermediate") @db.VarChar(50)
+  // beginner, intermediate, advanced, expert
+  certRequired    Boolean   @default(false)   // Does this skill need a valid cert?
+  verifiedAt      DateTime?
+
+  createdAt       DateTime  @default(now())
+
+  worker          Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([workerId, skillName])
+  @@index([workerId])
+  @@index([skillName])
+  @@map("worker_skills")
+}
+
+model ShiftAssignment {
+  id              String    @id @default(uuid())
+  tenantId        String
+  workerId        String
+  projectId       String
+
+  // Shift timing
+  shiftDate       DateTime  @db.Date
+  startTime       String    @db.VarChar(10)  // "07:00"
+  endTime         String    @db.VarChar(10)  // "15:30"
+  hoursScheduled  Decimal   @db.Decimal(4, 1) // 8.0, 10.5, etc.
+
+  // Classification
+  shiftType       String    @default("regular") @db.VarChar(50)
+  // regular, overtime, double_time, on_call
+  taskDescription String?   @db.Text
+
+  // Status
+  status          String    @default("scheduled") @db.VarChar(50)
+  // scheduled, confirmed, in_progress, completed, cancelled, no_show
+
+  // Actual hours (filled post-shift)
+  hoursActual     Decimal?  @db.Decimal(4, 1)
+
+  notes           String?   @db.Text
+  createdBy       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  worker          Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([workerId])
+  @@index([projectId])
+  @@index([shiftDate])
+  @@index([workerId, shiftDate])
+  @@index([projectId, shiftDate])
+  @@map("shift_assignments")
 }
 
 model PurchaseOrderStatusHistory {
