@@ -43,6 +43,9 @@ import { blueprintRoutes } from "./modules/documents/blueprint.routes.js";
 import { revisionOverlayRoutes } from "./modules/documents/revision-overlay.routes.js";
 import { purchaseOrderRoutes } from "./modules/procurement/purchase-order.routes.js";
 import { vendorRoutes } from "./modules/procurement/vendor.routes.js";
+import { workerRoutes } from "./modules/labor/worker.routes.js";
+import { shiftRoutes } from "./modules/labor/shift.routes.js";
+import { capacityRoutes } from "./modules/labor/capacity.routes.js";
 import { permitRoutes } from "./modules/permits/permit.routes.js";
 import { notificationRoutes } from "./modules/notifications/notification.routes.js";
 import { invitationRoutes } from "./modules/invitations/invitation.routes.js";
@@ -166,6 +169,11 @@ export async function buildApp() {
       await instance.register(submittalRoutes, { prefix: "/submittals" });
       await instance.register(blueprintRoutes, { prefix: "/blueprints" });
       await instance.register(revisionOverlayRoutes, { prefix: "/revision-overlay" });
+      await instance.register(purchaseOrderRoutes, { prefix: "/purchase-orders" });
+      await instance.register(vendorRoutes, { prefix: "/vendors" });
+      await instance.register(workerRoutes, { prefix: "/workers" });
+      await instance.register(shiftRoutes, { prefix: "/shifts" });
+      await instance.register(capacityRoutes, { prefix: "/capacity" });
 
       // Inspections
       await instance.register(inspectionRoutes, { prefix: "/inspections" });

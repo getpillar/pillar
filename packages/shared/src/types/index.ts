@@ -24,5 +24,6 @@ export * from "./fip-checklist.types";
 export * from "./submittal.types";
 export * from "./document-version.types";
 export * from "./blueprint.types";
-export * from "./revision-overlay.types";
 export * from "./purchase-order.types";
+export * from "./labor-planner.types";
+export * from "./revision-overlay.types";

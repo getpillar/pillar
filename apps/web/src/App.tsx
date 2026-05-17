@@ -182,6 +182,21 @@ const ChangeOrdersPage = lazy(() =>
     default: m.ChangeOrdersPage,
   })),
 );
+const WorkersPage = lazy(() =>
+  import("@/features/labor/pages/WorkersPage").then((m) => ({
+    default: m.WorkersPage,
+  })),
+);
+const WorkerDetailPage = lazy(() =>
+  import("@/features/labor/pages/WorkerDetailPage").then((m) => ({
+    default: m.WorkerDetailPage,
+  })),
+);
+const CapacityPlannerPage = lazy(() =>
+  import("@/features/labor/pages/CapacityPlannerPage").then((m) => ({
+    default: m.CapacityPlannerPage,
+  })),
+);
 const ProgressReportsPage = lazy(() =>
   import("@/features/reports/pages/ProgressReportsPage").then((m) => ({
     default: m.ProgressReportsPage,
@@ -451,6 +466,11 @@ export default function App() {
               path="/projects/:projectId/resource-calendar"
               element={<ResourceCalendarPage />}
             />
+
+            {/* Labor & Resources */}
+            <Route path="/capacity-planner" element={<CapacityPlannerPage />} />
+            <Route path="/workers" element={<WorkersPage />} />
+            <Route path="/workers/:id" element={<WorkerDetailPage />} />
 
             {/* Tool Crib & Key Management */}
             <Route
