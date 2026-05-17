@@ -26,4 +26,5 @@ export * from "./document-version.types";
 export * from "./blueprint.types";
 export * from "./purchase-order.types";
 export * from "./labor-planner.types";
+export * from "./timecard.types";
 export * from "./revision-overlay.types";
