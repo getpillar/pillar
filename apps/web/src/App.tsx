@@ -177,6 +177,16 @@ const FipChecklistsPage = lazy(() =>
     default: m.FipChecklistsPage,
   })),
 );
+const InventoryPage = lazy(() =>
+  import("@/features/inventory/pages/InventoryPage").then((m) => ({
+    default: m.InventoryPage,
+  })),
+);
+const MaterialDetailPage = lazy(() =>
+  import("@/features/inventory/pages/MaterialDetailPage").then((m) => ({
+    default: m.MaterialDetailPage,
+  })),
+);
 const ChangeOrdersPage = lazy(() =>
   import("@/features/change-orders/pages/ChangeOrdersPage").then((m) => ({
     default: m.ChangeOrdersPage,
@@ -485,6 +495,16 @@ export default function App() {
             <Route
               path="/projects/:projectId/tool-crib"
               element={<ToolCribPage />}
+            />
+            
+            {/* Inventory & Material Tracking */}
+            <Route
+              path="/projects/:projectId/inventory"
+              element={<InventoryPage />}
+            />
+            <Route
+              path="/projects/:projectId/inventory/:materialId"
+              element={<MaterialDetailPage />}
             />
 
             {/* Waste Management & Dumpster Tracking */}
