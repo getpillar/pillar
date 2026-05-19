@@ -48,6 +48,7 @@ import { shiftRoutes } from "./modules/labor/shift.routes.js";
 import { capacityRoutes } from "./modules/labor/capacity.routes.js";
 import { timecardRoutes } from "./modules/labor/timecard.routes.js";
 import { materialRoutes } from "./modules/inventory/material.routes.js";
+import { vendorRiskRoutes } from "./modules/procurement/vendor-risk.routes.js";
 import { permitRoutes } from "./modules/permits/permit.routes.js";
 import { notificationRoutes } from "./modules/notifications/notification.routes.js";
 import { invitationRoutes } from "./modules/invitations/invitation.routes.js";
@@ -178,6 +179,7 @@ export async function buildApp() {
       await instance.register(capacityRoutes, { prefix: "/capacity" });
       await instance.register(timecardRoutes, { prefix: "/timecards" });
       await instance.register(materialRoutes, { prefix: "/materials" });
+      await instance.register(vendorRiskRoutes, { prefix: "/vendor-risk" });
 
       // Inspections
       await instance.register(inspectionRoutes, { prefix: "/inspections" });
