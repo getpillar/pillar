@@ -260,6 +260,16 @@ const VendorsPage = lazy(() =>
     default: m.VendorsPage,
   }))
 );
+const VendorRiskPage = lazy(() =>
+  import("@/features/procurement/pages/VendorRiskPage").then((m) => ({
+    default: m.VendorRiskPage,
+  }))
+);
+const VendorProfilePage = lazy(() =>
+  import("@/features/procurement/pages/VendorProfilePage").then((m) => ({
+    default: m.VendorProfilePage,
+  }))
+);
 const PurchaseOrdersPage = lazy(() =>
   import("@/features/procurement/pages/PurchaseOrdersPage").then((m) => ({
     default: m.PurchaseOrdersPage,
@@ -549,6 +559,8 @@ export default function App() {
 
             {/* Procurement */}
             <Route path="/vendors" element={<VendorsPage />} />
+            <Route path="/vendor-risk" element={<VendorRiskPage />} />
+            <Route path="/vendor-risk/:vendorId" element={<VendorProfilePage />} />
             <Route
               path="/projects/:projectId/purchase-orders"
               element={<PurchaseOrdersPage />}

@@ -1959,11 +1959,20 @@ model Vendor {
   notes            String?  @db.Text
   isActive         Boolean  @default(true)
 
+  // Risk Scoring (denormalized for fast reads)
+  riskCategory  String?  @default("low") @db.VarChar(20) // low, medium, high, critical
+  overallScore  Decimal? @db.Decimal(5, 2) // 0.00 – 100.00
+  deliveryScore Decimal? @db.Decimal(5, 2)
+  qualityScore  Decimal? @db.Decimal(5, 2)
+  priceScore    Decimal? @db.Decimal(5, 2)
+  lastScoredAt  DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  purchaseOrders PurchaseOrder[]
+  tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchaseOrders  PurchaseOrder[]
+  performanceLogs VendorPerformanceLog[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -2384,4 +2393,39 @@ model MaterialTransaction {
   @@index([transactionType])
   @@index([performedAt])
   @@map("material_transactions")
+}
+
+// ============================================================================
+// VENDOR PERFORMANCE TRACKING
+// ============================================================================
+
+model VendorPerformanceLog {
+  id              String   @id @default(uuid())
+  tenantId        String
+  vendorId        String
+  purchaseOrderId String?  // Link to the PO that triggered this log
+
+  // Category: delivery_on_time, delivery_late, quality_pass, quality_fail, price_competitive, etc.
+  category    String  @db.VarChar(50)
+
+  // Scoring (0–100 scale per event)
+  score  Int
+  weight Decimal @default(1) @db.Decimal(3, 1)
+
+  // Context
+  notes         String?  @db.Text
+  daysVariance  Int?     // For delivery: +N late, -N early
+  amountVariance Decimal? @db.Decimal(15, 2) // For pricing: +/- from estimate
+
+  // Metadata
+  loggedBy String
+  loggedAt DateTime @default(now())
+
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([vendorId])
+  @@index([category])
+  @@index([loggedAt])
+  @@map("vendor_performance_logs")
 }

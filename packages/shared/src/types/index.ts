@@ -28,4 +28,5 @@ export * from "./purchase-order.types";
 export * from "./labor-planner.types";
 export * from "./timecard.types";
 export * from "./material-tracking.types";
+export * from "./vendor-risk.types";
 export * from "./revision-overlay.types";
