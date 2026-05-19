@@ -41,6 +41,7 @@
     "react-konva": "^19.2.3",
     "react-leaflet": "^4.2.1",
     "react-router-dom": "^6.21.2",
+    "recharts": "^3.8.1",
     "tailwind-merge": "^2.2.0",
     "use-image": "^1.1.4",
     "zod": "^3.22.4",
