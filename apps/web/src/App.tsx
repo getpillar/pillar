@@ -100,7 +100,12 @@ const EquipmentPage = lazy(() =>
 const EquipmentDetailPage = lazy(() =>
   import("@/features/equipment/pages/EquipmentDetailPage").then((m) => ({
     default: m.EquipmentDetailPage,
-  })),
+  }))
+);
+const FuelMileagePage = lazy(() =>
+  import("@/features/equipment/pages/FuelMileagePage").then((m) => ({
+    default: m.FuelMileagePage,
+  }))
 );
 const ExpensesPage = lazy(() =>
   import("@/features/budget/pages/ExpensesPage").then((m) => ({
@@ -280,6 +285,12 @@ const PurchaseOrderDetailPage = lazy(() =>
     default: m.PurchaseOrderDetailPage,
   }))
 );
+const BimViewerPage = lazy(() =>
+  import("@/features/bim/pages/BimViewerPage").then((m) => ({
+    default: m.BimViewerPage,
+  }))
+);
+
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -413,6 +424,8 @@ export default function App() {
             {/* Equipment & Assets */}
             <Route path="/equipment" element={<EquipmentPage />} />
             <Route path="/equipment/:id" element={<EquipmentDetailPage />} />
+            <Route path="/equipment/:equipmentId/fuel-mileage" element={<FuelMileagePage />} />
+            <Route path="/projects/:projectId/fuel-mileage" element={<FuelMileagePage />} />
 
             {/* Expenses & Financials */}
             <Route path="/expenses" element={<ExpensesPage />} />
@@ -568,6 +581,12 @@ export default function App() {
             <Route
               path="/projects/:projectId/purchase-orders/:poId"
               element={<PurchaseOrderDetailPage />}
+            />
+
+            {/* BIM Viewer */}
+            <Route
+              path="/projects/:projectId/bim"
+              element={<BimViewerPage />}
             />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
