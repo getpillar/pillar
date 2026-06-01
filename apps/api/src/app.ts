@@ -49,6 +49,8 @@ import { capacityRoutes } from "./modules/labor/capacity.routes.js";
 import { timecardRoutes } from "./modules/labor/timecard.routes.js";
 import { materialRoutes } from "./modules/inventory/material.routes.js";
 import { vendorRiskRoutes } from "./modules/procurement/vendor-risk.routes.js";
+import { fuelLogRoutes } from "./modules/equipment/fuel-log.routes.js";
+import { mileageLogRoutes } from "./modules/equipment/mileage-log.routes.js";
 import { permitRoutes } from "./modules/permits/permit.routes.js";
 import { notificationRoutes } from "./modules/notifications/notification.routes.js";
 import { invitationRoutes } from "./modules/invitations/invitation.routes.js";
@@ -57,6 +59,11 @@ import { clientPortalRoutes } from "./modules/portals/client-portal.routes.js";
 import { tenantPlugin } from "./plugins/tenant.plugin.js";
 import { errorHandler } from "./plugins/error.plugin.js";
 import { authGuardPlugin } from "./plugins/auth-guard.plugin.js";
+import {
+  serializerCompiler,
+  validatorCompiler,
+  ZodTypeProvider,
+} from "fastify-type-provider-zod";
 
 const envToLogger = {
   development: { transport: { target: "pino-pretty" } },
@@ -69,7 +76,10 @@ export async function buildApp() {
     logger:
       envToLogger[process.env.NODE_ENV as keyof typeof envToLogger] ?? true,
     genReqId: () => crypto.randomUUID(),
-  });
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
 
   // Register plugins
   await app.register(helmet);
@@ -180,6 +190,8 @@ export async function buildApp() {
       await instance.register(timecardRoutes, { prefix: "/timecards" });
       await instance.register(materialRoutes, { prefix: "/materials" });
       await instance.register(vendorRiskRoutes, { prefix: "/vendor-risk" });
+      await instance.register(fuelLogRoutes, { prefix: "/fuel-logs" });
+      await instance.register(mileageLogRoutes, { prefix: "/mileage-logs" });
 
       // Inspections
       await instance.register(inspectionRoutes, { prefix: "/inspections" });
@@ -245,14 +257,6 @@ export async function buildApp() {
       // Meeting Minutes
       await instance.register(meetingMinutesRoutes, {
         prefix: "/meetings",
-      });
-
-      // Procurement (Purchase Orders & Vendors)
-      await instance.register(purchaseOrderRoutes, {
-        prefix: "/purchase-orders",
-      });
-      await instance.register(vendorRoutes, {
-        prefix: "/vendors",
       });
     },
     { prefix: "/api/v1" },
