@@ -318,6 +318,36 @@ export function ProjectDetailPage() {
           >
             FIP Checklists <ArrowUpRight className="h-3 w-3" />
           </Link>
+          <Link
+            to={`/projects/${id}/change-orders`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Change Orders <ArrowUpRight className="h-3 w-3" />
+          </Link>
+          <Link
+            to={`/projects/${id}/purchase-orders`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Purchase Orders <ArrowUpRight className="h-3 w-3" />
+          </Link>
+          <Link
+            to={`/projects/${id}/timecards`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Timecards <ArrowUpRight className="h-3 w-3" />
+          </Link>
+          <Link
+            to={`/projects/${id}/inventory`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Inventory <ArrowUpRight className="h-3 w-3" />
+          </Link>
+          <Link
+            to={`/projects/${id}/fuel-mileage`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Fuel & Mileage <ArrowUpRight className="h-3 w-3" />
+          </Link>
         </div>
       </div>
 

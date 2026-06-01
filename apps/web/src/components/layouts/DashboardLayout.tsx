@@ -15,6 +15,9 @@ import {
   Receipt,
   FolderOpen,
   ShieldAlert,
+  Store,
+  ShieldCheck,
+  CalendarClock,
 } from "lucide-react";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { useQuery } from "@tanstack/react-query";
@@ -32,6 +35,13 @@ const navItems = [
   { to: "/safety-incidents", icon: ShieldAlert, label: "Safety" },
   { to: "/activity", icon: Clock, label: "Activity" },
   { to: "/notifications", icon: Bell, label: "Notifications" },
+];
+
+const supplyChainItems = [
+  { to: "/workers", icon: Users, label: "Workers" },
+  { to: "/vendors", icon: Store, label: "Vendors" },
+  { to: "/vendor-risk", icon: ShieldCheck, label: "Vendor Risk" },
+  { to: "/capacity-planner", icon: CalendarClock, label: "Capacity" },
 ];
 
 const secondaryNavItems = [
@@ -101,7 +111,31 @@ export function DashboardLayout() {
             ))}
           </div>
 
-          <div className="mt-8 pt-6 border-t border-[#1A1A1A]">
+          <div className="mt-6 pt-6 border-t border-[#1A1A1A]">
+            <p className="text-[10px] tracking-[0.2em] text-[#4A5568] uppercase px-3 mb-4">
+              Supply Chain
+            </p>
+            <div className="space-y-1">
+              {supplyChainItems.map(({ to, icon: Icon, label }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2.5 text-sm transition-all duration-300 group ${
+                      isActive
+                        ? "text-[#A68B5B] bg-[#A68B5B]/5 border-l-2 border-[#A68B5B] -ml-px"
+                        : "text-[#718096] hover:text-white hover:bg-white/[0.02]"
+                    }`
+                  }
+                >
+                  <Icon className="h-4 w-4" strokeWidth={1.5} />
+                  <span className="font-medium tracking-wide">{label}</span>
+                </NavLink>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-6 pt-6 border-t border-[#1A1A1A]">
             <p className="text-[10px] tracking-[0.2em] text-[#4A5568] uppercase px-3 mb-4">
               System
             </p>
