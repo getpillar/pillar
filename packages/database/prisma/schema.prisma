@@ -140,6 +140,10 @@ model User {
   requestedPOs PurchaseOrder[] @relation("PORequester")
   approvedPOs  PurchaseOrder[] @relation("POApprover")
 
+  // BIM Relations
+  uploadedBimModels  BimModel[] @relation("BimUploader")
+  reportedBimClashes BimClash[] @relation("ClashReporter")
+
   @@map("users")
 }
 
@@ -257,6 +261,9 @@ model Project {
   MaterialItem   MaterialItem[]
   fuelLogs       FuelLog[]
   mileageLogs    MileageLog[]
+
+  // BIM
+  bimModels BimModel[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -2529,4 +2536,56 @@ model MileageLog {
   @@index([tripDate])
   @@index([tripType])
   @@map("mileage_logs")
+}
+
+// ============================================================================
+// BIM (BUILDING INFORMATION MODELING) VIEWER
+// ============================================================================
+
+model BimModel {
+  id        String   @id @default(uuid())
+  tenantId  String
+  projectId String
+  
+  name      String   @db.VarChar(255)
+  fileUrl   String   @db.VarChar(500)
+  version   Int      @default(1)
+  urn       String?  @db.VarChar(255) // For Forge/External viewers
+
+  uploadedBy String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  project  Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploader User       @relation("BimUploader", fields: [uploadedBy], references: [id])
+  clashes  BimClash[]
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("bim_models")
+}
+
+model BimClash {
+  id         String   @id @default(uuid())
+  bimModelId String
+  
+  title       String   @db.VarChar(255)
+  description String?  @db.Text
+  status      String   @default("open") @db.VarChar(50) // open, resolved, ignored
+  
+  // Coordinates for the clash point in 3D space
+  x Float?
+  y Float?
+  z Float?
+
+  reportedBy String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  bimModel BimModel @relation(fields: [bimModelId], references: [id], onDelete: Cascade)
+  reporter User     @relation("ClashReporter", fields: [reportedBy], references: [id])
+
+  @@index([bimModelId])
+  @@index([status])
+  @@map("bim_clashes")
 }

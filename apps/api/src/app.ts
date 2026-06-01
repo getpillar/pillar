@@ -52,6 +52,7 @@ import { vendorRiskRoutes } from "./modules/procurement/vendor-risk.routes.js";
 import { fuelLogRoutes } from "./modules/equipment/fuel-log.routes.js";
 import { mileageLogRoutes } from "./modules/equipment/mileage-log.routes.js";
 import { permitRoutes } from "./modules/permits/permit.routes.js";
+import bimRoutes from "./modules/bim/bim.routes.js";
 import { notificationRoutes } from "./modules/notifications/notification.routes.js";
 import { invitationRoutes } from "./modules/invitations/invitation.routes.js";
 import { analyticsRoutes } from "./modules/analytics/analytics.routes.js";
@@ -192,6 +193,7 @@ export async function buildApp() {
       await instance.register(vendorRiskRoutes, { prefix: "/vendor-risk" });
       await instance.register(fuelLogRoutes, { prefix: "/fuel-logs" });
       await instance.register(mileageLogRoutes, { prefix: "/mileage-logs" });
+      await instance.register(bimRoutes, { prefix: "/bim" });
 
       // Inspections
       await instance.register(inspectionRoutes, { prefix: "/inspections" });
