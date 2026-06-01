@@ -15,6 +15,7 @@ export * from "./labor.api";
 export * from "./timecards.api";
 export * from "./materials.api";
 export * from "./vendor-risk.api";
+export * from "./fuel-mileage.api";
 export * from "./invitations.api";
 export * from "./portals.api";
 export * from "./meetings.api";

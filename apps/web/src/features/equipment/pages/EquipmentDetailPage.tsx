@@ -17,6 +17,7 @@ import {
   Calendar,
   DollarSign,
   Activity,
+  Fuel,
 } from "lucide-react";
 
 export function EquipmentDetailPage() {
@@ -155,6 +156,14 @@ export function EquipmentDetailPage() {
           </div>
 
           <div className="flex gap-3">
+            {/* Fuel & Mileage link — always visible for vehicles/heavy equipment */}
+            <Link
+              to={`/equipment/${id}/fuel-mileage`}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#111111] border border-[#2A2A2A] text-white text-xs font-medium tracking-[0.1em] uppercase hover:border-[#A68B5B] hover:text-[#A68B5B] transition-colors"
+            >
+              <Fuel className="h-4 w-4" />
+              Fuel &amp; Mileage
+            </Link>
             {equipment.status === "available" && (
               <button
                 onClick={() => {
