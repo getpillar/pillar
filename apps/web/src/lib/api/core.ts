@@ -30,7 +30,7 @@ api.interceptors.response.use(
         if (config.data instanceof FormData) {
           // Simplistic FormData extraction for offline syncing.
           // In a production app, we would iterate entries and extract the Blob/File.
-          for (let [key, value] of (config.data as any).entries()) {
+          for (const [key, value] of (config.data as unknown as FormData).entries()) {
             if (typeof value !== "string") {
               fileData = {
                 blob: value as Blob,

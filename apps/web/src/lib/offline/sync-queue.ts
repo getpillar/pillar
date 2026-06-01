@@ -6,7 +6,7 @@ export interface SyncOperation {
   url: string;
   method: "POST" | "PUT" | "PATCH" | "DELETE";
   headers: Record<string, string>;
-  data?: any; // For JSON
+  data?: unknown; // For JSON
   fileData?: {
     blob: Blob;
     fieldName: string;
@@ -38,7 +38,7 @@ export async function enqueueSyncOperation(op: Omit<SyncOperation, "id" | "creat
   if ("serviceWorker" in navigator && "SyncManager" in window) {
     try {
       const registration = await navigator.serviceWorker.ready;
-      // @ts-ignore
+      // @ts-expect-error - SyncManager types might not be fully available
       await registration.sync.register("buildtrack-sync");
     } catch (err) {
       console.warn("Background Sync not supported", err);
@@ -82,7 +82,7 @@ export async function incrementRetryCount(id: string) {
  * Processes the queue sequentially.
  * Used when the application comes back online.
  */
-export async function processSyncQueue(apiClient: any) {
+export async function processSyncQueue(apiClient: import("axios").AxiosInstance) {
   const queue = await getSyncQueue();
   if (queue.length === 0) return;
 
@@ -99,9 +99,10 @@ export async function processSyncQueue(apiClient: any) {
       if (op.fileData) {
         const formData = new FormData();
         // Append JSON data if any
-        if (op.data) {
-          Object.keys(op.data).forEach((key) => {
-            formData.append(key, op.data[key]);
+        if (op.data && typeof op.data === 'object') {
+          const dataObj = op.data as Record<string, string | Blob>;
+          Object.keys(dataObj).forEach((key) => {
+            formData.append(key, dataObj[key]);
           });
         }
         formData.append(op.fileData.fieldName, op.fileData.blob, op.fileData.fileName);
@@ -117,13 +118,15 @@ export async function processSyncQueue(apiClient: any) {
 
       // Remove from queue upon success
       await dequeueSyncOperation(op.id);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(`Failed to sync operation ${op.id}`, error);
+      
+      const err = error as import("axios").AxiosError;
       
       // If it's a 4xx error (e.g. bad request), we probably shouldn't retry it blindly,
       // but for network errors (no response), we increment and keep it.
-      if (error.response && error.response.status >= 400 && error.response.status < 500) {
-        console.warn(`Operation ${op.id} failed with ${error.response.status}, removing from queue.`);
+      if (err.response && err.response.status >= 400 && err.response.status < 500) {
+        console.warn(`Operation ${op.id} failed with ${err.response.status}, removing from queue.`);
         await dequeueSyncOperation(op.id);
       } else {
         await incrementRetryCount(op.id);
