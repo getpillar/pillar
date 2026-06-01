@@ -167,7 +167,7 @@ export const BimViewerPage = () => {
                 <p className="text-sm text-[#4A5568]">No clashes detected.</p>
               </div>
             ) : (
-              selectedModel.clashes.map((clash: any) => (
+              selectedModel.clashes.map((clash: BimClash & { reporter?: { name: string } }) => (
                 <div key={clash.id} className="bg-[#1A1A1A] border border-[#2A2A2A] p-3 rounded group hover:border-[#A68B5B] transition-colors cursor-pointer">
                   <div className="flex justify-between items-start mb-2">
                     <h4 className="text-sm text-white font-medium">{clash.title}</h4>

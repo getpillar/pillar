@@ -22,6 +22,7 @@ import {
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { useQuery } from "@tanstack/react-query";
 import { notificationsApi } from "@/lib/api";
+import { NetworkStatus } from "../ui/NetworkStatus";
 
 const navItems = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
@@ -228,6 +229,7 @@ export function DashboardLayout() {
           <Outlet />
         </main>
       </div>
+      <NetworkStatus />
     </div>
   );
 }
