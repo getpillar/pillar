@@ -31,3 +31,4 @@ export * from "./material-tracking.types";
 export * from "./vendor-risk.types";
 export * from "./fuel-mileage.types";
 export * from "./revision-overlay.types";
+export * from "./bim.types";
