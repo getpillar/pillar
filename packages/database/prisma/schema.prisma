@@ -265,6 +265,10 @@ model Project {
   // BIM
   bimModels BimModel[]
 
+  // Compliance, Safety & Financial Integrity
+  insuranceCertificates InsuranceCertificate[]
+  toolBoxTalks          ToolBoxTalk[]
+
   @@unique([id, tenantId])
   @@index([tenantId])
   @@index([status])
@@ -530,9 +534,10 @@ model Subcontractor {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  tasks            Task[]
-  resourceBookings ResourceBooking[]
+  tenant                Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tasks                 Task[]
+  resourceBookings      ResourceBooking[]
+  insuranceCertificates InsuranceCertificate[]
 
   @@unique([tenantId, email])
   @@unique([id, tenantId])
@@ -540,6 +545,156 @@ model Subcontractor {
   @@index([trade])
   @@index([isActive])
   @@map("subcontractors")
+}
+
+// ============================================================================
+// INSURANCE CERTIFICATE (COI) TRACKING
+// ============================================================================
+
+model InsuranceCertificate {
+  id              String @id @default(uuid())
+  tenantId        String
+  subcontractorId String
+  projectId       String? // Optional project scope
+
+  // Certificate Details
+  certificateType String @db.VarChar(100)
+  // Values: general_liability, workers_comp, auto_liability, umbrella, professional_liability, builders_risk, pollution, other
+  policyNumber    String @db.VarChar(100)
+  insurer         String @db.VarChar(255) // Insurance company name
+  agentName       String? @db.VarChar(255)
+  agentPhone      String? @db.VarChar(50)
+  agentEmail      String? @db.VarChar(255)
+
+  // Coverage
+  coverageAmount Decimal? @db.Decimal(15, 2) // Per-occurrence limit
+  aggregateLimit Decimal? @db.Decimal(15, 2)
+  deductible     Decimal? @db.Decimal(10, 2)
+
+  // Validity
+  effectiveDate  DateTime @db.Date
+  expirationDate DateTime @db.Date
+  status         String   @default("active") @db.VarChar(50)
+  // Values: active, expiring_soon, expired, renewed, cancelled
+
+  // Certificate Holder
+  holderName       String?  @db.VarChar(255) // Should match the GC/tenant name
+  additionalInsured Boolean @default(false) // Is the GC listed as additional insured?
+
+  // Document
+  certificateUrl String? @db.VarChar(500) // URL to uploaded COI PDF
+  fileName       String? @db.VarChar(255)
+
+  // Alerts
+  reminderDays       Int       @default(30)
+  alertSentAt        DateTime?
+  renewalRequestedAt DateTime?
+
+  notes String? @db.Text
+
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  subcontractor Subcontractor @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
+  project       Project?      @relation(fields: [projectId], references: [id])
+
+  @@index([tenantId])
+  @@index([subcontractorId])
+  @@index([projectId])
+  @@index([expirationDate])
+  @@index([status])
+  @@index([certificateType])
+  @@map("insurance_certificates")
+}
+
+// ============================================================================
+// TOOL-BOX TALKS LIBRARY
+// ============================================================================
+
+model ToolBoxTalk {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  talkNumber String @db.VarChar(50) // Auto-generated: TBT-001
+  title      String @db.VarChar(255)
+  topic      String @db.VarChar(100)
+  // Values: fall_protection, scaffolding, trenching, electrical_safety, ppe,
+  //         heat_illness, cold_stress, crane_safety, confined_space, fire_prevention,
+  //         housekeeping, ladder_safety, hand_tool_safety, power_tool_safety,
+  //         hazard_communication, lockout_tagout, silica_exposure, noise_exposure,
+  //         back_injury_prevention, struck_by_hazards, caught_in_between, custom
+
+  // Content
+  content      String  @db.Text // The talk content / script (Markdown)
+  durationMins Int     @default(5) // Expected duration in minutes
+  isTemplate   Boolean @default(false) // System-provided template
+
+  // Scheduling
+  scheduledDate DateTime  @db.Date
+  scheduledTime String?   @db.VarChar(20) // "07:00 AM"
+  conductedAt   DateTime?
+  location      String?   @db.VarChar(255)
+
+  // Status
+  status String @default("scheduled") @db.VarChar(50)
+  // Values: scheduled, in_progress, completed, cancelled
+
+  // Conductor
+  conductedBy   String? // userId of the superintendent/foreman
+  conductorName String? @db.VarChar(255)
+
+  // Notes
+  notes    String? @db.Text
+  photoUrl String? @db.VarChar(500)
+
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project   Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  attendees ToolBoxTalkAttendee[]
+
+  @@unique([projectId, talkNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([topic])
+  @@index([status])
+  @@index([scheduledDate])
+  @@map("tool_box_talks")
+}
+
+model ToolBoxTalkAttendee {
+  id            String @id @default(uuid())
+  toolBoxTalkId String
+
+  // Attendee Info
+  workerId     String?  // Optional link to Worker model
+  attendeeName String   @db.VarChar(255)
+  company      String?  @db.VarChar(255)
+  trade        String?  @db.VarChar(100)
+
+  // Sign-in
+  signedInAt    DateTime @default(now())
+  signatureData String?  @db.Text // Base64 canvas signature (optional)
+
+  // Acknowledgment
+  acknowledged Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  // Relations
+  toolBoxTalk ToolBoxTalk @relation(fields: [toolBoxTalkId], references: [id], onDelete: Cascade)
+
+  @@unique([toolBoxTalkId, attendeeName])
+  @@index([toolBoxTalkId])
+  @@index([workerId])
+  @@map("tool_box_talk_attendees")
 }
 
 // ============================================================================

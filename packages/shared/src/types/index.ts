@@ -32,3 +32,5 @@ export * from "./vendor-risk.types";
 export * from "./fuel-mileage.types";
 export * from "./revision-overlay.types";
 export * from "./bim.types";
+export * from "./insurance-certificate.types";
+export * from "./tool-box-talk.types";
