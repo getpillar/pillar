@@ -11,7 +11,7 @@ import {
   Calendar,
   FileText,
 } from "lucide-react";
-import { api, toolBoxTalkApi } from "@/lib/api";
+import { toolBoxTalkApi } from "@/lib/api";
 
 import type { LucideIcon } from "lucide-react";
 
@@ -201,7 +201,7 @@ export function ToolBoxTalksPage() {
                     className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50"
                   >
                     <option value="">-- Choose a safety topic --</option>
-                    {templates.map((t: any) => (
+                    {templates.map((t: { topic: string; title: string; durationMins: number }) => (
                       <option key={t.topic} value={t.topic}>
                         {t.title} ({t.durationMins} mins)
                       </option>
@@ -214,7 +214,7 @@ export function ToolBoxTalksPage() {
                     <FileText className="h-5 w-5 text-blue-600 shrink-0" />
                     <p className="text-sm text-blue-800">
                       This will automatically populate the talk with our standard safety script for 
-                      {" "} <span className="font-semibold">{templates.find((t: any) => t.topic === selectedTemplate)?.title}</span>.
+                      {" "} <span className="font-semibold">{templates.find((t: { topic: string; title: string }) => t.topic === selectedTemplate)?.title}</span>.
                     </p>
                   </div>
                 )}

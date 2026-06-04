@@ -225,7 +225,7 @@ export function InsuranceCertificatesPage() {
                     className="w-full px-4 py-2 border border-gray-200 rounded-lg"
                   >
                     <option value="">Select subcontractor</option>
-                    {subcontractors.map((sub: any) => (
+                    {subcontractors.map((sub: { id: string; companyName: string }) => (
                       <option key={sub.id} value={sub.id}>
                         {sub.companyName}
                       </option>
