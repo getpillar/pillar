@@ -24,3 +24,5 @@ export * from "./submittals.api";
 export * from "./blueprints.api";
 export * from "./revision-overlay.api";
 export * from "./procurement.api";
+export * from "./insurance-certificates.api";
+export * from "./tool-box-talks.api";

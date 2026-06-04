@@ -290,6 +290,16 @@ const BimViewerPage = lazy(() =>
     default: m.BimViewerPage,
   }))
 );
+const InsuranceCertificatesPage = lazy(() =>
+  import("@/features/compliance/pages/InsuranceCertificatesPage").then((m) => ({
+    default: m.InsuranceCertificatesPage,
+  }))
+);
+const ToolBoxTalksPage = lazy(() =>
+  import("@/features/compliance/pages/ToolBoxTalksPage").then((m) => ({
+    default: m.ToolBoxTalksPage,
+  }))
+);
 
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -485,6 +495,17 @@ export default function App() {
             <Route
               path="/projects/:projectId/safety-incidents"
               element={<SafetyIncidentsPage />}
+            />
+
+            {/* Compliance & Safety Programs */}
+            <Route path="/insurance-certificates" element={<InsuranceCertificatesPage />} />
+            <Route
+              path="/projects/:projectId/insurance-certificates"
+              element={<InsuranceCertificatesPage />}
+            />
+            <Route
+              path="/projects/:projectId/tool-box-talks"
+              element={<ToolBoxTalksPage />}
             />
 
             {/* Utility Locates */}
