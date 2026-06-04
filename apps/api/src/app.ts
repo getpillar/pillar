@@ -57,6 +57,8 @@ import { notificationRoutes } from "./modules/notifications/notification.routes.
 import { invitationRoutes } from "./modules/invitations/invitation.routes.js";
 import { analyticsRoutes } from "./modules/analytics/analytics.routes.js";
 import { clientPortalRoutes } from "./modules/portals/client-portal.routes.js";
+import { insuranceCertificateRoutes } from "./modules/compliance/insurance-certificate.routes.js";
+import { toolBoxTalkRoutes } from "./modules/compliance/tool-box-talk.routes.js";
 import { tenantPlugin } from "./plugins/tenant.plugin.js";
 import { errorHandler } from "./plugins/error.plugin.js";
 import { authGuardPlugin } from "./plugins/auth-guard.plugin.js";
@@ -204,6 +206,14 @@ export async function buildApp() {
       // Safety Incidents
       await instance.register(safetyIncidentRoutes, {
         prefix: "/safety-incidents",
+      });
+
+      // Compliance Tracking (Phase 8.1 & 8.2)
+      await instance.register(insuranceCertificateRoutes, {
+        prefix: "/insurance-certificates",
+      });
+      await instance.register(toolBoxTalkRoutes, {
+        prefix: "/tool-box-talks",
       });
 
       // Utility Locates
