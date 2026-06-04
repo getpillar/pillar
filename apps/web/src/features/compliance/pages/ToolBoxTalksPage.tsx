@@ -1,0 +1,281 @@
+import { useState } from "react";
+import { useParams } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Plus,
+  BookOpen,
+  Users,
+  Clock,
+  CheckCircle,
+  PlayCircle,
+  Calendar,
+  FileText,
+} from "lucide-react";
+import { toolBoxTalkApi } from "@/lib/api";
+
+import type { LucideIcon } from "lucide-react";
+
+interface ToolBoxTalkItem {
+  id: string;
+  talkNumber: string;
+  title: string;
+  topic: string;
+  status: string;
+  scheduledDate: string;
+  durationMins: number;
+  attendeeCount: number;
+  conductedBy?: string | null;
+}
+
+const statusConfig: Record<
+  string,
+  { icon: LucideIcon; color: string; label: string }
+> = {
+  scheduled: {
+    icon: Calendar,
+    color: "bg-blue-100 text-blue-700",
+    label: "Scheduled",
+  },
+  in_progress: {
+    icon: PlayCircle,
+    color: "bg-amber-100 text-amber-700",
+    label: "In Progress",
+  },
+  completed: {
+    icon: CheckCircle,
+    color: "bg-green-100 text-green-700",
+    label: "Completed",
+  },
+  cancelled: {
+    icon: Clock,
+    color: "bg-gray-100 text-gray-700",
+    label: "Cancelled",
+  },
+};
+
+export function ToolBoxTalksPage() {
+  const { projectId } = useParams<{ projectId: string }>();
+  const [showCreate, setShowCreate] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<string>("");
+  const queryClient = useQueryClient();
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["tool-box-talks", projectId],
+    queryFn: () => toolBoxTalkApi.getByProject(projectId!),
+    enabled: !!projectId,
+  });
+
+  const { data: templatesData } = useQuery({
+    queryKey: ["tool-box-talk-templates"],
+    queryFn: () => toolBoxTalkApi.getTemplates(),
+  });
+
+  const createFromTemplateMutation = useMutation({
+    mutationFn: (variables: { topic: string; data: Record<string, unknown> }) =>
+      toolBoxTalkApi.createFromTemplate(variables.topic, variables.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tool-box-talks"] });
+      setShowCreate(false);
+    },
+  });
+
+  const talks = data?.data?.data || [];
+  const templates = templatesData?.data?.data || [];
+
+  if (!projectId) {
+    return (
+      <div className="p-6 text-center text-gray-500">
+        Please select a project to view Tool-Box Talks.
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">Tool-Box Talks</h2>
+          <p className="text-sm text-gray-500">Schedule and manage safety meetings</p>
+        </div>
+        <button
+          onClick={() => setShowCreate(true)}
+          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700"
+        >
+          <Plus className="h-5 w-5" />
+          Schedule Talk
+        </button>
+      </div>
+
+      {isLoading ? (
+        <div className="text-center py-12">Loading...</div>
+      ) : talks.length === 0 ? (
+        <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
+          <BookOpen className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+          <h3 className="font-medium text-gray-900">No Tool-Box Talks</h3>
+          <p className="text-gray-500">Schedule a new safety meeting to get started.</p>
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {talks.map((talk: ToolBoxTalkItem) => {
+            const config = statusConfig[talk.status] || statusConfig.scheduled;
+            const StatusIcon = config.icon;
+
+            return (
+              <div
+                key={talk.id}
+                className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md transition-shadow"
+              >
+                <div className="flex justify-between items-start mb-4">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium ${config.color}`}
+                  >
+                    <StatusIcon className="h-3.5 w-3.5" />
+                    {config.label}
+                  </span>
+                  <span className="text-sm font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                    {talk.talkNumber}
+                  </span>
+                </div>
+
+                <h3 className="font-bold text-gray-900 text-lg mb-1 line-clamp-2">
+                  {talk.title}
+                </h3>
+                <p className="text-sm text-gray-500 mb-4 capitalize">
+                  Topic: {talk.topic.replace(/_/g, " ")}
+                </p>
+
+                <div className="grid grid-cols-2 gap-y-3 gap-x-2 text-sm text-gray-600 mt-auto pt-4 border-t border-gray-100">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="h-4 w-4 text-gray-400" />
+                    {new Date(talk.scheduledDate).toLocaleDateString()}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-gray-400" />
+                    {talk.durationMins} mins
+                  </div>
+                  <div className="flex items-center gap-2 col-span-2">
+                    <Users className="h-4 w-4 text-gray-400" />
+                    {talk.attendeeCount} Attendees
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Schedule from Template Modal */}
+      {showCreate && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
+            <h2 className="text-xl font-bold text-gray-900 mb-4">Schedule Tool-Box Talk</h2>
+            
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const formData = new FormData(e.currentTarget);
+                const topic = formData.get("templateTopic") as string;
+                if (!topic) return;
+
+                createFromTemplateMutation.mutate({
+                  topic,
+                  data: {
+                    projectId,
+                    scheduledDate: formData.get("scheduledDate"),
+                    scheduledTime: formData.get("scheduledTime") || undefined,
+                    location: formData.get("location") || undefined,
+                  },
+                });
+              }}
+            >
+              <div className="space-y-5">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Select Topic / Template *
+                  </label>
+                  <select
+                    name="templateTopic"
+                    required
+                    value={selectedTemplate}
+                    onChange={(e) => setSelectedTemplate(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50"
+                  >
+                    <option value="">-- Choose a safety topic --</option>
+                    {templates.map((t: { topic: string; title: string; durationMins: number }) => (
+                      <option key={t.topic} value={t.topic}>
+                        {t.title} ({t.durationMins} mins)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedTemplate && (
+                  <div className="bg-blue-50 border border-blue-100 p-4 rounded-lg flex gap-3">
+                    <FileText className="h-5 w-5 text-blue-600 shrink-0" />
+                    <p className="text-sm text-blue-800">
+                      This will automatically populate the talk with our standard safety script for 
+                      {" "} <span className="font-semibold">{templates.find((t: { topic: string; title: string }) => t.topic === selectedTemplate)?.title}</span>.
+                    </p>
+                  </div>
+                )}
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Scheduled Date *
+                    </label>
+                    <input
+                      name="scheduledDate"
+                      type="date"
+                      required
+                      defaultValue={new Date().toISOString().split('T')[0]}
+                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Time (Optional)
+                    </label>
+                    <input
+                      name="scheduledTime"
+                      type="time"
+                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Location / Meeting Point
+                  </label>
+                  <input
+                    name="location"
+                    placeholder="e.g., Main Trailer, Jobsite Gate"
+                    className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-8 pt-4 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(false)}
+                  className="flex-1 py-2.5 border border-gray-200 rounded-lg hover:bg-gray-50 font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={createFromTemplateMutation.isPending || !selectedTemplate}
+                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
+                >
+                  {createFromTemplateMutation.isPending ? "Scheduling..." : "Schedule Talk"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
