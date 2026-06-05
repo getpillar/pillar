@@ -83,7 +83,7 @@ export async function runComplianceScan(prisma: PrismaClient, tenantId: string) 
       expiresAt: { not: null, lte: cutoff90Days },
       status: { notIn: ["revoked"] },
     },
-    include: { worker: { select: { firstName: true, lastName: true } } },
+    include: { worker: { select: { name: true } } },
   });
 
   for (const cert of workerCerts) {
@@ -99,7 +99,7 @@ export async function runComplianceScan(prisma: PrismaClient, tenantId: string) 
       `${cert.certName} (${cert.category})`,
       cert.expiresAt,
       null, // Worker certs don't have project scope directly
-      `${cert.worker.firstName} ${cert.worker.lastName}`
+      `${cert.worker.name}`
     );
   }
 
@@ -148,7 +148,7 @@ export async function runComplianceScan(prisma: PrismaClient, tenantId: string) 
     await processAlert(
       "permit",
       permit.id,
-      `Permit: ${permit.permitNumber || permit.type}`,
+      `Permit: ${permit.permitNumber || permit.permitType}`,
       permit.expiresAt,
       permit.projectId,
       permit.project?.name

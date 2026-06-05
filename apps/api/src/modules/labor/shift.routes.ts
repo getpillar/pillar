@@ -26,9 +26,10 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
     const where: Record<string, unknown> = { projectId, tenantId };
     
     if (query.startDate || query.endDate) {
-      where.shiftDate = {};
-      if (query.startDate) where.shiftDate.gte = new Date(query.startDate);
-      if (query.endDate) where.shiftDate.lte = new Date(query.endDate);
+      const dateFilter: Record<string, Date> = {};
+      if (query.startDate) dateFilter.gte = new Date(query.startDate);
+      if (query.endDate) dateFilter.lte = new Date(query.endDate);
+      where.shiftDate = dateFilter;
     }
 
     const shifts = await fastify.prisma.shiftAssignment.findMany({
@@ -59,9 +60,10 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
     const where: Record<string, unknown> = { workerId, tenantId };
     
     if (query.startDate || query.endDate) {
-      where.shiftDate = {};
-      if (query.startDate) where.shiftDate.gte = new Date(query.startDate);
-      if (query.endDate) where.shiftDate.lte = new Date(query.endDate);
+      const dateFilter: Record<string, Date> = {};
+      if (query.startDate) dateFilter.gte = new Date(query.startDate);
+      if (query.endDate) dateFilter.lte = new Date(query.endDate);
+      where.shiftDate = dateFilter;
     }
 
     const shifts = await fastify.prisma.shiftAssignment.findMany({

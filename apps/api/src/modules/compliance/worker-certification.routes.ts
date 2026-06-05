@@ -85,7 +85,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
       where: { id, tenantId },
       include: {
         worker: {
-          select: { id: true, firstName: true, lastName: true, role: true, trade: true },
+          select: { id: true, name: true, role: true, trade: true },
         },
       },
     });
@@ -114,7 +114,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
       },
       include: {
         worker: {
-          select: { id: true, firstName: true, lastName: true, role: true, trade: true },
+          select: { id: true, name: true, role: true, trade: true },
         },
       },
       orderBy: { expiresAt: "asc" },
