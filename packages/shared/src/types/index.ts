@@ -35,3 +35,4 @@ export * from "./bim.types";
 export * from "./insurance-certificate.types";
 export * from "./tool-box-talk.types";
 export * from "./compliance.types";
+export * from "./safety-intelligence.types";

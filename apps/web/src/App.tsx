@@ -305,6 +305,11 @@ const ComplianceDashboardPage = lazy(() =>
     default: m.ComplianceDashboardPage,
   }))
 );
+const SafetyIntelligencePage = lazy(() =>
+  import("@/features/compliance/pages/SafetyIntelligencePage").then((m) => ({
+    default: m.SafetyIntelligencePage,
+  }))
+);
 const WorkerCertificationsPage = lazy(() =>
   import("@/features/compliance/pages/WorkerCertificationsPage").then((m) => ({
     default: m.WorkerCertificationsPage,
@@ -509,6 +514,8 @@ export default function App() {
 
             {/* Compliance & Safety Programs */}
             <Route path="/compliance" element={<ComplianceDashboardPage />} />
+            <Route path="/safety-intelligence" element={<SafetyIntelligencePage />} />
+            <Route path="/projects/:projectId/safety-intelligence" element={<SafetyIntelligencePage />} />
             <Route path="/worker-certifications" element={<WorkerCertificationsPage />} />
             
             <Route path="/insurance-certificates" element={<InsuranceCertificatesPage />} />
