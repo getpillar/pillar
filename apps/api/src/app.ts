@@ -61,6 +61,7 @@ import { insuranceCertificateRoutes } from "./modules/compliance/insurance-certi
 import { toolBoxTalkRoutes } from "./modules/compliance/tool-box-talk.routes.js";
 import { workerCertificationRoutes } from "./modules/compliance/worker-certification.routes.js";
 import { complianceDashboardRoutes } from "./modules/compliance/compliance-dashboard.routes.js";
+import { safetyIntelligenceRoutes } from "./modules/compliance/safety-intelligence.routes.js";
 import { tenantPlugin } from "./plugins/tenant.plugin.js";
 import { errorHandler } from "./plugins/error.plugin.js";
 import { authGuardPlugin } from "./plugins/auth-guard.plugin.js";
@@ -222,6 +223,9 @@ export async function buildApp() {
       });
       await instance.register(complianceDashboardRoutes, {
         prefix: "/compliance",
+      });
+      await instance.register(safetyIntelligenceRoutes, {
+        prefix: "/safety-intelligence",
       });
 
       // Utility Locates

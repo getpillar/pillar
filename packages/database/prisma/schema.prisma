@@ -268,6 +268,7 @@ model Project {
   // Compliance, Safety & Financial Integrity
   insuranceCertificates InsuranceCertificate[]
   toolBoxTalks          ToolBoxTalk[]
+  safetyRiskSnapshots   SafetyRiskSnapshot[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -2423,6 +2424,66 @@ model WorkerSkill {
   @@index([workerId])
   @@index([skillName])
   @@map("worker_skills")
+}
+
+// ============================================================================
+// SAFETY RISK SNAPSHOTS (Computed Analytics Cache)
+// ============================================================================
+
+model SafetyRiskSnapshot {
+  id        String   @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Snapshot period
+  snapshotDate DateTime @db.Date
+  periodStart  DateTime @db.Date
+  periodEnd    DateTime @db.Date
+
+  // Aggregate Metrics
+  totalIncidents       Int @default(0)
+  nearMissCount        Int @default(0)
+  firstAidCount        Int @default(0)
+  recordableCount      Int @default(0)
+  lostTimeCount        Int @default(0)
+  totalDaysLost        Int @default(0)
+  totalRestrictedDays  Int @default(0)
+
+  // Rates (per 200,000 work hours — OSHA standard)
+  totalRecordableRate  Decimal? @db.Decimal(6, 2) // TRIR
+  dartRate             Decimal? @db.Decimal(6, 2) // DART (Days Away, Restricted, Transfer)
+  severityRate         Decimal? @db.Decimal(6, 2)
+
+  // Risk Score (0–100)
+  overallRiskScore     Decimal @db.Decimal(5, 2)
+  trendDirection       String  @default("stable") @db.VarChar(20)
+  // Values: improving, stable, deteriorating
+
+  // Top Risk Factors (JSON)
+  riskFactors Json @default("[]")
+  // [{ factor, score, description }]
+
+  // Recommendations (JSON)
+  recommendations Json @default("[]")
+  // [{ priority, action, reason }]
+
+  // Sub-scores by category
+  subcontractorRisks Json @default("[]")
+  // [{ subcontractorId, name, incidentCount, riskScore }]
+
+  weatherCorrelation Json @default("{}")
+  // { highRiskWeather: [], incidentsByWeather: {} }
+
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, snapshotDate])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([snapshotDate])
+  @@index([overallRiskScore])
+  @@map("safety_risk_snapshots")
 }
 
 model ShiftAssignment {
