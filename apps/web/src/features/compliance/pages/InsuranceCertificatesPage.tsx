@@ -9,7 +9,7 @@ import {
   Building2,
   CheckCircle,
 } from "lucide-react";
-import { api, insuranceCertificateApi } from "@/lib/api";
+import { insuranceCertificateApi, subcontractorApi } from "@/lib/api";
 import { formatCurrency } from "@buildtrack/shared";
 
 import type { LucideIcon } from "lucide-react";
@@ -75,7 +75,7 @@ export function InsuranceCertificatesPage() {
 
   const { data: subcontractorsData } = useQuery({
     queryKey: ["subcontractors"],
-    queryFn: () => api.get("/subcontractors"),
+    queryFn: () => subcontractorApi.list(),
   });
 
   const createMutation = useMutation({

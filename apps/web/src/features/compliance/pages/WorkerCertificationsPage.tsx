@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Award, Calendar, FileText, CheckCircle, AlertTriangle, XCircle } from "lucide-react";
 import { complianceApi } from "@/lib/api";
-import { directoryApi } from "@/lib/api/directory.api";
+import { workerApi } from "@/lib/api/labor.api";
 
 import type { LucideIcon } from "lucide-react";
 import type { WorkerCertification, WorkerCertificationStatus } from "@buildtrack/shared";
@@ -51,7 +51,7 @@ export function WorkerCertificationsPage() {
   // Get all workers for dropdown
   const { data: workersData } = useQuery({
     queryKey: ["workers-list"],
-    queryFn: () => directoryApi.getWorkers({}),
+    queryFn: () => workerApi.getWorkers({}),
   });
 
   // Get certs for selected worker
@@ -69,7 +69,7 @@ export function WorkerCertificationsPage() {
     },
   });
 
-  const workers = workersData?.data?.data || [];
+  const workers = workersData || [];
   const certs = certsData?.data?.data || [];
 
   return (
@@ -98,9 +98,9 @@ export function WorkerCertificationsPage() {
           className="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500"
         >
           <option value="">-- Choose a worker --</option>
-          {workers.map((worker: { id: string; firstName: string; lastName: string; trade?: string; role?: string }) => (
+          {workers.map((worker: { id: string; name: string; trade?: string | null; role?: string | null }) => (
             <option key={worker.id} value={worker.id}>
-              {worker.firstName} {worker.lastName} ({worker.trade || worker.role})
+              {worker.name} ({worker.trade || worker.role})
             </option>
           ))}
         </select>
