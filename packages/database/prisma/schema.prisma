@@ -2295,10 +2295,11 @@ model Worker {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  skills    WorkerSkill[]
-  shifts    ShiftAssignment[]
-  timecards Timecard[]
-  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  skills               WorkerSkill[]
+  shifts               ShiftAssignment[]
+  timecards            Timecard[]
+  workerCertifications WorkerCertification[]
+  tenant               Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, employeeId])
   @@index([tenantId])
@@ -2307,6 +2308,102 @@ model Worker {
   @@index([status])
   @@index([isActive])
   @@map("workers")
+}
+
+// ============================================================================
+// WORKER CERTIFICATIONS (Structured from JSON)
+// ============================================================================
+
+model WorkerCertification {
+  id         String   @id @default(uuid())
+  tenantId   String
+  workerId   String
+
+  // Certificate Details
+  certName     String   @db.VarChar(255) // "OSHA 30", "Crane Operator", "CDL Class A"
+  certNumber   String?  @db.VarChar(100)
+  issuingBody  String?  @db.VarChar(255) // "OSHA", "NCCCO", "State of TX"
+  category     String   @db.VarChar(50)
+  // Values: osha, crane, welding, electrical, plumbing, cdl, first_aid, forklift, rigging, scaffold, confined_space, hazmat, other
+
+  // Validity
+  issuedAt     DateTime  @db.Date
+  expiresAt    DateTime? @db.Date
+  status       String    @default("valid") @db.VarChar(50)
+  // Values: valid, expiring_soon, expired, revoked, pending_renewal
+
+  // Document
+  documentUrl  String?  @db.VarChar(500)
+  fileName     String?  @db.VarChar(255)
+
+  // Alert Config
+  reminderDays Int      @default(30)
+  alertSentAt  DateTime?
+
+  notes        String?  @db.Text
+  verifiedBy   String?  // userId who verified the cert
+  verifiedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([workerId, certName, certNumber])
+  @@index([tenantId])
+  @@index([workerId])
+  @@index([expiresAt])
+  @@index([status])
+  @@index([category])
+  @@map("worker_certifications")
+}
+
+// ============================================================================
+// COMPLIANCE ALERTS (Unified Expiry Tracking)
+// ============================================================================
+
+model ComplianceAlert {
+  id        String @id @default(uuid())
+  tenantId  String
+
+  // Source Entity
+  entityType   String @db.VarChar(50)
+  // Values: worker_certification, insurance_certificate, permit, equipment_document, subcontractor_license
+  entityId     String // UUID of the source record
+  entityName   String @db.VarChar(255) // Human-readable label
+
+  // Context
+  projectId    String? // Project scope (if applicable)
+  relatedName  String? @db.VarChar(255) // Worker name, Sub name, etc.
+
+  // Expiry Info
+  expirationDate DateTime @db.Date
+  daysUntilExpiry Int // Computed at generation time
+  severity       String @default("warning") @db.VarChar(20)
+  // Values: info, warning, critical, expired
+
+  // Alert Status
+  status         String @default("active") @db.VarChar(50)
+  // Values: active, acknowledged, resolved, dismissed
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  resolvedAt     DateTime?
+
+  // Notification
+  notificationSent Boolean @default(false)
+  notificationSentAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([entityType, entityId]) // One alert per entity
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([entityType])
+  @@index([severity])
+  @@index([status])
+  @@index([expirationDate])
+  @@map("compliance_alerts")
 }
 
 model WorkerSkill {

@@ -300,6 +300,16 @@ const ToolBoxTalksPage = lazy(() =>
     default: m.ToolBoxTalksPage,
   }))
 );
+const ComplianceDashboardPage = lazy(() =>
+  import("@/features/compliance/pages/ComplianceDashboardPage").then((m) => ({
+    default: m.ComplianceDashboardPage,
+  }))
+);
+const WorkerCertificationsPage = lazy(() =>
+  import("@/features/compliance/pages/WorkerCertificationsPage").then((m) => ({
+    default: m.WorkerCertificationsPage,
+  }))
+);
 
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -498,6 +508,9 @@ export default function App() {
             />
 
             {/* Compliance & Safety Programs */}
+            <Route path="/compliance" element={<ComplianceDashboardPage />} />
+            <Route path="/worker-certifications" element={<WorkerCertificationsPage />} />
+            
             <Route path="/insurance-certificates" element={<InsuranceCertificatesPage />} />
             <Route
               path="/projects/:projectId/insurance-certificates"

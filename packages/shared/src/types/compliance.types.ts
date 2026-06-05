@@ -1,0 +1,96 @@
+export type WorkerCertificationCategory =
+  | "osha"
+  | "crane"
+  | "welding"
+  | "electrical"
+  | "plumbing"
+  | "cdl"
+  | "first_aid"
+  | "forklift"
+  | "rigging"
+  | "scaffold"
+  | "confined_space"
+  | "hazmat"
+  | "other";
+
+export type WorkerCertificationStatus =
+  | "valid"
+  | "expiring_soon"
+  | "expired"
+  | "revoked"
+  | "pending_renewal";
+
+export interface WorkerCertification {
+  id: string;
+  tenantId: string;
+  workerId: string;
+  certName: string;
+  certNumber?: string | null;
+  issuingBody?: string | null;
+  category: WorkerCertificationCategory;
+  issuedAt: Date | string;
+  expiresAt?: Date | string | null;
+  status: WorkerCertificationStatus;
+  documentUrl?: string | null;
+  fileName?: string | null;
+  reminderDays: number;
+  alertSentAt?: Date | string | null;
+  notes?: string | null;
+  verifiedBy?: string | null;
+  verifiedAt?: Date | string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+
+  // Enriched
+  daysToExpiry?: number | null;
+  worker?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    role: string;
+    trade?: string | null;
+  };
+}
+
+export type ComplianceEntityType =
+  | "worker_certification"
+  | "insurance_certificate"
+  | "permit"
+  | "equipment_document"
+  | "subcontractor_license";
+
+export type ComplianceAlertSeverity = "info" | "warning" | "critical" | "expired";
+
+export type ComplianceAlertStatus = "active" | "acknowledged" | "resolved" | "dismissed";
+
+export interface ComplianceAlert {
+  id: string;
+  tenantId: string;
+  entityType: ComplianceEntityType;
+  entityId: string;
+  entityName: string;
+  projectId?: string | null;
+  relatedName?: string | null;
+  expirationDate: Date | string;
+  daysUntilExpiry: number;
+  severity: ComplianceAlertSeverity;
+  status: ComplianceAlertStatus;
+  acknowledgedBy?: string | null;
+  acknowledgedAt?: Date | string | null;
+  resolvedAt?: Date | string | null;
+  notificationSent: boolean;
+  notificationSentAt?: Date | string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+export interface ComplianceDashboardSummary {
+  alertsBySeverity: {
+    expired: number;
+    critical: number;
+    warning: number;
+    info: number;
+  };
+  alertsByType: Record<string, number>;
+  totalActiveAlerts: number;
+}

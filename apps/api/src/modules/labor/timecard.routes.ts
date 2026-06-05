@@ -220,7 +220,7 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
       include: { worker: true }
     });
 
-    const summaryMap = new Map<string, any>();
+    const summaryMap = new Map<string, Record<string, unknown>>();
     for (const tc of timecards) {
       if (!summaryMap.has(tc.workerId)) {
         summaryMap.set(tc.workerId, {
@@ -232,9 +232,12 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
       }
       
       const sum = summaryMap.get(tc.workerId);
-      const dateStr = tc.cardDate.toISOString().split("T")[0];
-      sum.days[dateStr] = (sum.days[dateStr] || 0) + Number(tc.totalHours);
-      sum.totalHours += Number(tc.totalHours);
+      if (sum) {
+        const dateStr = tc.cardDate.toISOString().split("T")[0];
+        const daysRecord = sum.days as Record<string, number>;
+        daysRecord[dateStr] = (daysRecord[dateStr] || 0) + Number(tc.totalHours);
+        sum.totalHours = (sum.totalHours as number) + Number(tc.totalHours);
+      }
     }
 
     return reply.send({ success: true, data: Array.from(summaryMap.values()) });
