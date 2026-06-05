@@ -23,7 +23,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
 
     const query = request.query as { startDate?: string; endDate?: string };
     
-    const where: any = { projectId, tenantId };
+    const where: Record<string, unknown> = { projectId, tenantId };
     
     if (query.startDate || query.endDate) {
       where.shiftDate = {};
@@ -56,7 +56,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
 
     const query = request.query as { startDate?: string; endDate?: string };
     
-    const where: any = { workerId, tenantId };
+    const where: Record<string, unknown> = { workerId, tenantId };
     
     if (query.startDate || query.endDate) {
       where.shiftDate = {};

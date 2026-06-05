@@ -220,7 +220,7 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
       include: { worker: true }
     });
 
-    const summaryMap = new Map<string, any>();
+    const summaryMap = new Map<string, Record<string, unknown>>();
     for (const tc of timecards) {
       if (!summaryMap.has(tc.workerId)) {
         summaryMap.set(tc.workerId, {

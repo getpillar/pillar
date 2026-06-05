@@ -18,7 +18,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = request.params;
       const { category, status } = request.query;
-      const tenantId = (request.user as any).tenantId;
+      const tenantId = request.tenantId;
 
       const items = await prisma.materialItem.findMany({
         where: {
@@ -40,7 +40,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/summary",
     async (request, reply) => {
       const { projectId } = request.params;
-      const tenantId = (request.user as any).tenantId;
+      const tenantId = request.tenantId;
 
       const items = await prisma.materialItem.findMany({
         where: { projectId, tenantId, isActive: true }
@@ -75,7 +75,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/reorder-alerts",
     async (request, reply) => {
       const { projectId } = request.params;
-      const tenantId = (request.user as any).tenantId;
+      const tenantId = request.tenantId;
 
       const items = await prisma.materialItem.findMany({
         where: {
@@ -95,7 +95,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     "/scan/:qrCode",
     async (request, reply) => {
       const { qrCode } = request.params;
-      const tenantId = (request.user as any).tenantId;
+      const tenantId = request.tenantId;
 
       const item = await prisma.materialItem.findFirst({
         where: { qrCode, tenantId, isActive: true },
@@ -113,7 +113,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     "/:id",
     async (request, reply) => {
       const { id } = request.params;
-      const tenantId = (request.user as any).tenantId;
+      const tenantId = request.tenantId;
 
       const item = await prisma.materialItem.findFirst({
         where: { id, tenantId },
@@ -131,8 +131,8 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     async (request, reply) => {
       const data = createMaterialItemSchema.parse(request.body);
-      const tenantId = (request.user as any).tenantId;
-      const createdBy = (request.user as any).id;
+      const tenantId = request.tenantId;
+      const createdBy = request.userId;
 
       // Auto-generate QR if not provided
       const qrCode = data.qrCode || crypto.randomUUID();
@@ -156,7 +156,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = request.params;
       const data = updateMaterialItemSchema.parse(request.body);
-      const tenantId = (request.user as any).tenantId;
+      const tenantId = request.tenantId;
 
       const item = await prisma.materialItem.update({
         where: { id, tenantId }, // Ensures tenant isolation, but in Prisma where must be unique. Let's use findFirst then update.
@@ -172,7 +172,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     "/:id",
     async (request, reply) => {
       const { id } = request.params;
-      const tenantId = (request.user as any).tenantId;
+      const tenantId = request.tenantId;
 
       const item = await prisma.materialItem.findFirst({ where: { id, tenantId } });
       if (!item) return reply.status(404).send({ error: { message: "Material not found" } });
@@ -192,8 +192,8 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = request.params;
       const body = createMaterialTransactionSchema.parse(request.body);
-      const tenantId = (request.user as any).tenantId;
-      const userId = (request.user as any).id;
+      const tenantId = request.tenantId;
+      const userId = request.userId;
 
       const transaction = await prisma.$transaction(async (tx) => {
         const item = await tx.materialItem.findFirst({
@@ -254,7 +254,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     "/:id/transactions",
     async (request, reply) => {
       const { id } = request.params;
-      const tenantId = (request.user as any).tenantId;
+      const tenantId = request.tenantId;
 
       const transactions = await prisma.materialTransaction.findMany({
         where: { materialItemId: id, tenantId },

@@ -17,7 +17,7 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     const startDate = new Date(query.startDate);
     const endDate = new Date(query.endDate);
 
-    const workersWhere: any = { tenantId, isActive: true };
+    const workersWhere: Record<string, unknown> = { tenantId, isActive: true };
     if (query.trade) {
       workersWhere.trade = query.trade;
     }
@@ -32,7 +32,7 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     // We'll calculate it per day for better accuracy if needed, but let's do a simple aggregate for the range.
     
     // Get shifts in the date range
-    const shiftWhere: any = {
+    const shiftWhere: Record<string, unknown> = {
       tenantId,
       shiftDate: {
         gte: startDate,
@@ -179,7 +179,7 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const shiftDate = new Date(query.date);
-    const workersWhere: any = { tenantId, isActive: true };
+    const workersWhere: Record<string, unknown> = { tenantId, isActive: true };
     if (query.trade) {
       workersWhere.trade = query.trade;
     }
@@ -197,7 +197,7 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     // Map worker id to their shifts for that day
-    const workerShifts = new Map<string, any[]>();
+    const workerShifts = new Map<string, Record<string, unknown>[]>();
     for (const shift of shifts) {
       if (!workerShifts.has(shift.workerId)) {
         workerShifts.set(shift.workerId, []);

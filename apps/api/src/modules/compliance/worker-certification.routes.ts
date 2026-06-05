@@ -44,8 +44,6 @@ const updateCertSchema = createCertSchema
 function enrichCert(cert: Record<string, unknown>) {
   const now = new Date();
   const expiresAt = cert.expiresAt as Date | null | undefined;
-  const reminderDays = (cert.reminderDays as number) || 30;
-
   let daysToExpiry = null;
   if (expiresAt) {
     daysToExpiry = Math.ceil(

@@ -1,5 +1,4 @@
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import { idParamSchema } from "../../common/schemas/common.schema.js";
 import { runComplianceScan } from "./compliance-scanner.js";
 
@@ -122,7 +121,7 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (fastify) => 
     try {
       const stats = await runComplianceScan(fastify.prisma, tenantId);
       return reply.send({ success: true, data: stats });
-    } catch (error: any) {
+    } catch (error: unknown) {
       fastify.log.error(error);
       return reply.status(500).send({
         success: false,
