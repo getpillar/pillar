@@ -1,0 +1,269 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Award, Calendar, FileText, CheckCircle, AlertTriangle, XCircle } from "lucide-react";
+import { complianceApi } from "@/lib/api";
+import { directoryApi } from "@/lib/api/directory.api";
+
+import type { LucideIcon } from "lucide-react";
+import type { WorkerCertification, WorkerCertificationStatus } from "@buildtrack/shared";
+
+const statusConfig: Record<
+  WorkerCertificationStatus,
+  { icon: LucideIcon; color: string; bg: string; label: string }
+> = {
+  valid: {
+    icon: CheckCircle,
+    color: "text-green-700",
+    bg: "bg-green-100",
+    label: "Valid",
+  },
+  expiring_soon: {
+    icon: AlertTriangle,
+    color: "text-amber-700",
+    bg: "bg-amber-100",
+    label: "Expiring Soon",
+  },
+  expired: {
+    icon: XCircle,
+    color: "text-red-700",
+    bg: "bg-red-100",
+    label: "Expired",
+  },
+  revoked: {
+    icon: XCircle,
+    color: "text-gray-700",
+    bg: "bg-gray-100",
+    label: "Revoked",
+  },
+  pending_renewal: {
+    icon: Calendar,
+    color: "text-blue-700",
+    bg: "bg-blue-100",
+    label: "Pending Renewal",
+  },
+};
+
+export function WorkerCertificationsPage() {
+  const queryClient = useQueryClient();
+  const [selectedWorkerId, setSelectedWorkerId] = useState<string>("");
+  const [showCreate, setShowCreate] = useState(false);
+
+  // Get all workers for dropdown
+  const { data: workersData } = useQuery({
+    queryKey: ["workers-list"],
+    queryFn: () => directoryApi.getWorkers({}),
+  });
+
+  // Get certs for selected worker
+  const { data: certsData, isLoading } = useQuery({
+    queryKey: ["worker-certifications", selectedWorkerId],
+    queryFn: () => complianceApi.getWorkerCertifications(selectedWorkerId),
+    enabled: !!selectedWorkerId,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: Record<string, unknown>) => complianceApi.createWorkerCertification(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["worker-certifications", selectedWorkerId] });
+      setShowCreate(false);
+    },
+  });
+
+  const workers = workersData?.data?.data || [];
+  const certs = certsData?.data?.data || [];
+
+  return (
+    <div className="p-6 max-w-7xl mx-auto">
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">Worker Certifications</h2>
+          <p className="text-sm text-gray-500 mt-1">Manage OSHA, Crane, and other worker certifications</p>
+        </div>
+        {selectedWorkerId && (
+          <button
+            onClick={() => setShowCreate(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700"
+          >
+            <Plus className="h-5 w-5" />
+            Add Certification
+          </button>
+        )}
+      </div>
+
+      <div className="mb-8">
+        <label className="block text-sm font-medium text-gray-700 mb-2">Select Worker</label>
+        <select
+          value={selectedWorkerId}
+          onChange={(e) => setSelectedWorkerId(e.target.value)}
+          className="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500"
+        >
+          <option value="">-- Choose a worker --</option>
+          {workers.map((worker: { id: string; firstName: string; lastName: string; trade?: string; role?: string }) => (
+            <option key={worker.id} value={worker.id}>
+              {worker.firstName} {worker.lastName} ({worker.trade || worker.role})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {!selectedWorkerId ? (
+        <div className="text-center py-16 bg-white border border-gray-200 rounded-xl">
+          <Award className="mx-auto h-12 w-12 text-gray-300 mb-3" />
+          <h3 className="text-lg font-medium text-gray-900">No Worker Selected</h3>
+          <p className="text-gray-500">Select a worker from the dropdown above to view or add certifications.</p>
+        </div>
+      ) : isLoading ? (
+        <div className="py-12 text-center text-gray-500">Loading certifications...</div>
+      ) : certs.length === 0 ? (
+        <div className="text-center py-16 bg-white border border-gray-200 rounded-xl">
+          <FileText className="mx-auto h-12 w-12 text-gray-300 mb-3" />
+          <h3 className="text-lg font-medium text-gray-900">No Certifications on File</h3>
+          <p className="text-gray-500 mb-4">This worker does not have any recorded certifications.</p>
+          <button
+            onClick={() => setShowCreate(true)}
+            className="text-blue-600 font-medium hover:underline"
+          >
+            Add their first certification
+          </button>
+        </div>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {certs.map((cert: WorkerCertification) => {
+            const conf = statusConfig[cert.status] || statusConfig.valid;
+            const StatusIcon = conf.icon;
+
+            return (
+              <div key={cert.id} className="bg-white border border-gray-200 rounded-xl p-5 hover:shadow-md transition-shadow">
+                <div className="flex justify-between items-start mb-4">
+                  <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium ${conf.bg} ${conf.color}`}>
+                    <StatusIcon className="h-3.5 w-3.5" />
+                    {conf.label}
+                  </div>
+                  {cert.daysToExpiry !== null && cert.daysToExpiry !== undefined && (
+                    <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                      {cert.daysToExpiry <= 0 ? "Expired" : `${cert.daysToExpiry}d left`}
+                    </span>
+                  )}
+                </div>
+
+                <h3 className="text-lg font-bold text-gray-900 mb-1">{cert.certName}</h3>
+                <p className="text-sm text-gray-500 mb-4 uppercase tracking-wider">{cert.category.replace(/_/g, " ")}</p>
+
+                <div className="space-y-2 text-sm text-gray-600 mb-4">
+                  {cert.certNumber && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">ID:</span>
+                      <span className="font-medium">{cert.certNumber}</span>
+                    </div>
+                  )}
+                  {cert.issuingBody && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Issuer:</span>
+                      <span className="font-medium">{cert.issuingBody}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 border-t border-gray-100 grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="block text-xs text-gray-500 mb-1">Issued</span>
+                    <span className="font-medium">{new Date(cert.issuedAt).toLocaleDateString()}</span>
+                  </div>
+                  <div>
+                    <span className="block text-xs text-gray-500 mb-1">Expires</span>
+                    <span className="font-medium">
+                      {cert.expiresAt ? new Date(cert.expiresAt).toLocaleDateString() : "Never"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Create Modal */}
+      {showCreate && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl w-full max-w-lg p-6">
+            <h2 className="text-xl font-bold text-gray-900 mb-6">Add Certification</h2>
+            
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const formData = new FormData(e.currentTarget);
+                createMutation.mutate({
+                  workerId: selectedWorkerId,
+                  certName: formData.get("certName"),
+                  category: formData.get("category"),
+                  certNumber: formData.get("certNumber") || undefined,
+                  issuingBody: formData.get("issuingBody") || undefined,
+                  issuedAt: formData.get("issuedAt"),
+                  expiresAt: formData.get("expiresAt") || undefined,
+                });
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Certificate Name *</label>
+                <input name="certName" required placeholder="e.g. OSHA 30" className="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+                  <select name="category" required className="w-full px-4 py-2 border border-gray-300 rounded-lg">
+                    <option value="osha">OSHA</option>
+                    <option value="crane">Crane / Hoist</option>
+                    <option value="first_aid">First Aid / CPR</option>
+                    <option value="welding">Welding</option>
+                    <option value="electrical">Electrical</option>
+                    <option value="forklift">Forklift</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Certificate Number</label>
+                  <input name="certNumber" className="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Issuing Body</label>
+                <input name="issuingBody" placeholder="e.g. OSHA, State of Texas" className="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Issue Date *</label>
+                  <input type="date" name="issuedAt" required className="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Expiry Date</label>
+                  <input type="date" name="expiresAt" className="w-full px-4 py-2 border border-gray-300 rounded-lg" />
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-8 pt-4 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(false)}
+                  className="flex-1 py-2.5 border border-gray-200 rounded-lg hover:bg-gray-50 font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
+                >
+                  {createMutation.isPending ? "Saving..." : "Save Certification"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
