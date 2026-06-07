@@ -270,6 +270,7 @@ model Project {
   toolBoxTalks          ToolBoxTalk[]
   safetyRiskSnapshots   SafetyRiskSnapshot[]
   retainageRecords      RetainageRecord[]
+  perDiemRecords        PerDiemRecord[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -3101,4 +3102,158 @@ model RetainageRelease {
   @@index([retainageRecordId])
   @@index([status])
   @@map("retainage_releases")
+}
+
+// ============================================================================
+// BATCH CHECK RUNS (Accounts Payable)
+// ============================================================================
+
+model CheckRun {
+  id       String @id @default(uuid())
+  tenantId String
+
+  // Identification
+  runNumber   String   @db.VarChar(50) // Auto-generated: CR-2026-001
+  title       String   @db.VarChar(255) // "Weekly AP Run - June 5, 2026"
+  runDate     DateTime @db.Date
+
+  // Payment Method
+  paymentMethod String @default("check") @db.VarChar(50)
+  // Values: check, ach, wire_transfer
+  bankAccount   String? @db.VarChar(255) // Bank account identifier
+
+  // Totals
+  totalItems  Int     @default(0)
+  totalAmount Decimal @default(0) @db.Decimal(15, 2)
+
+  // Status: draft → review → approved → processing → completed → void
+  status String @default("draft") @db.VarChar(50)
+
+  // Approval
+  createdBy   String
+  approvedBy  String?
+  approvedAt  DateTime?
+  processedAt DateTime?
+  completedAt DateTime?
+
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items CheckRunItem[]
+
+  @@unique([tenantId, runNumber])
+  @@index([tenantId])
+  @@index([status])
+  @@index([runDate])
+  @@map("check_runs")
+}
+
+model CheckRunItem {
+  id         String @id @default(uuid())
+  checkRunId String
+
+  // Payee
+  payeeType String @db.VarChar(50)
+  // Values: vendor, subcontractor, worker
+  payeeId   String // ID of the vendor, subcontractor, or worker
+  payeeName String @db.VarChar(255) // Denormalized
+
+  // Payment Details
+  amount      Decimal  @db.Decimal(15, 2)
+  description String   @db.Text
+  checkNumber String?  @db.VarChar(100)
+  memo        String?  @db.VarChar(500)
+
+  // Source references (what invoices/expenses are being paid)
+  sourceType  String?  @db.VarChar(50)
+  // Values: expense, purchase_order, payment_application, retainage_release, per_diem
+  sourceId    String?
+
+  // Status
+  status String @default("pending") @db.VarChar(50)
+  // Values: pending, printed, mailed, cleared, void, returned
+  clearedAt DateTime?
+  voidedAt  DateTime?
+  voidReason String? @db.Text
+
+  // Remittance info
+  invoiceNumbers String? @db.Text // Comma-separated list of invoice numbers
+
+  sortOrder Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  checkRun CheckRun @relation(fields: [checkRunId], references: [id], onDelete: Cascade)
+
+  @@index([checkRunId])
+  @@index([payeeType, payeeId])
+  @@index([status])
+  @@map("check_run_items")
+}
+
+// ============================================================================
+// PER DIEM CALCULATOR
+// ============================================================================
+
+model PerDiemRecord {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+  workerId  String
+
+  // Travel Period
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  totalDays Int
+
+  // Location
+  jobSiteZip  String  @db.VarChar(10)
+  homeZip     String? @db.VarChar(10)
+  city        String? @db.VarChar(100)
+  state       String? @db.VarChar(50)
+  county      String? @db.VarChar(100)
+
+  // GSA Rates (captured at time of calculation)
+  lodgingRate   Decimal @db.Decimal(10, 2) // Per night
+  mealsRate     Decimal @db.Decimal(10, 2) // Per day (M&IE)
+  incidentalRate Decimal @default(0) @db.Decimal(10, 2)
+  totalDailyRate Decimal @db.Decimal(10, 2) // lodging + meals + incidental
+  fiscalYear    Int // GSA fiscal year used
+
+  // First/Last Day Proration
+  firstLastDayRate Decimal? @db.Decimal(10, 2) // 75% of meals rate
+
+  // Totals
+  totalLodging    Decimal @db.Decimal(10, 2)
+  totalMeals      Decimal @db.Decimal(10, 2)
+  totalIncidentals Decimal @default(0) @db.Decimal(10, 2)
+  totalAmount     Decimal @db.Decimal(10, 2) // Grand total
+
+  // Status
+  status String @default("calculated") @db.VarChar(50)
+  // Values: calculated, submitted, approved, paid, void
+
+  // Approval
+  submittedAt DateTime?
+  approvedBy  String?
+  approvedAt  DateTime?
+  paidAt      DateTime?
+
+  // Payment reference
+  checkRunItemId String? // Link to batch payment
+
+  notes     String?  @db.Text
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([workerId])
+  @@index([startDate, endDate])
+  @@index([status])
+  @@map("per_diem_records")
 }

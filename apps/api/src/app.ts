@@ -58,6 +58,8 @@ import { invitationRoutes } from "./modules/invitations/invitation.routes.js";
 import { analyticsRoutes } from "./modules/analytics/analytics.routes.js";
 import { clientPortalRoutes } from "./modules/portals/client-portal.routes.js";
 import retainageRoutes from "./modules/finance/retainage.routes.js";
+import { checkRunRoutes } from "./modules/finance/check-run.routes.js";
+import { perDiemRoutes } from "./modules/finance/per-diem.routes.js";
 import { insuranceCertificateRoutes } from "./modules/compliance/insurance-certificate.routes.js";
 import { toolBoxTalkRoutes } from "./modules/compliance/tool-box-talk.routes.js";
 import { workerCertificationRoutes } from "./modules/compliance/worker-certification.routes.js";
@@ -129,6 +131,7 @@ export async function buildApp() {
   // — they handle auth per-route internally
   await app.register(invitationRoutes, { prefix: "/api/v1/invitations" });
   await app.register(clientPortalRoutes, { prefix: "/api/v1/client" });
+
   await app.register(subcontractorPortalRoutes, {
     prefix: "/api/v1/sub-portal",
   });
@@ -297,6 +300,21 @@ export async function buildApp() {
       // Meeting Minutes
       await instance.register(meetingMinutesRoutes, {
         prefix: "/meetings",
+      });
+
+      // ERP Connections
+      await instance.register(erpConnectionRoutes, {
+        prefix: "/erp-connections",
+      });
+
+      // Check Runs
+      await instance.register(checkRunRoutes, {
+        prefix: "/check-runs",
+      });
+
+      // Per Diem
+      await instance.register(perDiemRoutes, {
+        prefix: "/per-diem",
       });
     },
     { prefix: "/api/v1" },
