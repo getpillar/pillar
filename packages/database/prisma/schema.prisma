@@ -2902,3 +2902,118 @@ model BimClash {
   @@index([status])
   @@map("bim_clashes")
 }
+
+// ============================================================================
+// ERP INTEGRATION FRAMEWORK
+// ============================================================================
+
+model ErpConnection {
+  id        String @id @default(uuid())
+  tenantId  String
+
+  // Connection Details
+  provider     String @db.VarChar(50)
+  // Values: quickbooks_online, sage_300, procore, xero, custom
+  displayName  String @db.VarChar(255) // "QB - Acme Construction"
+  status       String @default("disconnected") @db.VarChar(50)
+  // Values: disconnected, connecting, connected, error, suspended
+
+  // OAuth / API Credentials (encrypted at rest)
+  credentials    String? @db.Text // Encrypted JSON blob
+  refreshToken   String? @db.Text // Encrypted
+  tokenExpiresAt DateTime?
+  webhookSecret  String? @db.VarChar(255)
+
+  // Configuration
+  syncConfig Json @default("{}")
+
+  // Sync State
+  lastSyncAt         DateTime?
+  lastSyncStatus     String?  @db.VarChar(50) // success, partial, failed
+  lastSyncItemCount  Int?
+  lastSyncErrorCount Int?
+
+  // Metadata
+  connectedBy String?
+  connectedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  syncLogs ErpSyncLog[]
+
+  @@unique([tenantId, provider])
+  @@index([tenantId])
+  @@index([provider])
+  @@index([status])
+  @@map("erp_connections")
+}
+
+model ErpSyncLog {
+  id              String @id @default(uuid())
+  tenantId        String
+  erpConnectionId String
+
+  // Sync Details
+  syncType    String @db.VarChar(50)
+  // Values: manual, scheduled, webhook, retry
+  direction   String @db.VarChar(20)
+  // Values: push, pull
+  entityType  String @db.VarChar(50)
+  // Values: expense, purchase_order, budget_item, payment, invoice
+  entityId    String? // BuildTrack entity ID
+  externalId  String? @db.VarChar(255) // ERP-side ID
+
+  // Result
+  status      String @default("pending") @db.VarChar(50)
+  // Values: pending, in_progress, success, failed, conflict, skipped
+  errorMessage String? @db.Text
+  errorCode    String? @db.VarChar(100)
+
+  // Data snapshot (for debugging)
+  requestPayload  Json? // What was sent
+  responsePayload Json? // What was received
+
+  // Conflict resolution
+  conflictType    String? @db.VarChar(50) // amount_mismatch, status_mismatch, missing_mapping
+  conflictDetails Json?
+  resolvedAt      DateTime?
+  resolvedBy      String?
+
+  startedAt  DateTime @default(now())
+  completedAt DateTime?
+
+  erpConnection ErpConnection @relation(fields: [erpConnectionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([erpConnectionId])
+  @@index([entityType, entityId])
+  @@index([externalId])
+  @@index([status])
+  @@index([startedAt])
+  @@map("erp_sync_logs")
+}
+
+model ErpEntityMapping {
+  id              String @id @default(uuid())
+  tenantId        String
+  erpConnectionId String
+
+  // Mapping
+  entityType  String @db.VarChar(50) // expense, budget_item, vendor, etc.
+  internalId  String // BuildTrack entity ID
+  externalId  String @db.VarChar(255) // ERP-side ID
+  externalRef String? @db.VarChar(255) // Human-readable ERP reference
+
+  lastSyncedAt DateTime?
+  syncHash     String? @db.VarChar(64) // Hash of last synced data for change detection
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, erpConnectionId, entityType, internalId])
+  @@unique([tenantId, erpConnectionId, entityType, externalId])
+  @@index([tenantId])
+  @@index([erpConnectionId])
+  @@index([entityType])
+  @@map("erp_entity_mappings")
+}

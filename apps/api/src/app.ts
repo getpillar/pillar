@@ -62,6 +62,8 @@ import { toolBoxTalkRoutes } from "./modules/compliance/tool-box-talk.routes.js"
 import { workerCertificationRoutes } from "./modules/compliance/worker-certification.routes.js";
 import { complianceDashboardRoutes } from "./modules/compliance/compliance-dashboard.routes.js";
 import { safetyIntelligenceRoutes } from "./modules/compliance/safety-intelligence.routes.js";
+import { erpConnectionRoutes } from "./modules/erp/erp-connection.routes.js";
+import { erpWebhookRoutes } from "./modules/erp/erp-webhook.routes.js";
 import { tenantPlugin } from "./plugins/tenant.plugin.js";
 import { errorHandler } from "./plugins/error.plugin.js";
 import { authGuardPlugin } from "./plugins/auth-guard.plugin.js";
@@ -129,6 +131,9 @@ export async function buildApp() {
   await app.register(subcontractorPortalRoutes, {
     prefix: "/api/v1/sub-portal",
   });
+  
+  // ERP Webhooks (no auth required)
+  await app.register(erpWebhookRoutes, { prefix: "/api/v1/erp/webhooks" });
 
   // ====================
   // PROTECTED ROUTES (auth guard applied to all)
@@ -226,6 +231,11 @@ export async function buildApp() {
       });
       await instance.register(safetyIntelligenceRoutes, {
         prefix: "/safety-intelligence",
+      });
+
+      // ERP Integration
+      await instance.register(erpConnectionRoutes, {
+        prefix: "/erp/connections",
       });
 
       // Utility Locates

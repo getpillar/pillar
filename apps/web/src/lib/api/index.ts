@@ -28,3 +28,4 @@ export * from "./insurance-certificates.api";
 export * from "./tool-box-talks.api";
 export * from "./compliance.api";
 export * from "./safety-intelligence.api";
+export * from "./erp.api";
