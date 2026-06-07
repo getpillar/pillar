@@ -320,7 +320,11 @@ const ErpIntegrationPage = lazy(() =>
     default: m.ErpIntegrationPage,
   }))
 );
-
+const RetainagePage = lazy(() =>
+  import("@/features/finance/pages/RetainagePage").then((m) => ({
+    default: m.RetainagePage,
+  }))
+);
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -626,10 +630,18 @@ export default function App() {
               element={<PurchaseOrdersPage />}
             />
             <Route
-              path="/projects/:projectId/purchase-orders/:poId"
+              path="/projects/:projectId/purchase-orders/:purchaseOrderId"
               element={<PurchaseOrderDetailPage />}
             />
 
+            {/* Finance & Retainage */}
+            <Route path="/retainage" element={<RetainagePage />} />
+            <Route
+              path="/projects/:projectId/retainage"
+              element={<RetainagePage />}
+            />
+
+            {/* Settings */}
             {/* BIM Viewer */}
             <Route
               path="/projects/:projectId/bim"
