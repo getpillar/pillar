@@ -18,8 +18,8 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      // tenantId from auth normally, using placeholder or assuming it's managed via plugin
-      const tenantId = (request.user as any)?.tenantId || "placeholder-tenant";
+      const user = request.user as { tenantId?: string } | undefined;
+      const tenantId = user?.tenantId || "placeholder-tenant";
 
       const models = await prisma.bimModel.findMany({
         where: { projectId, tenantId },
@@ -95,8 +95,9 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = (request.user as any)?.tenantId || "placeholder-tenant";
-      const userId = (request.user as any)?.id || "placeholder-user";
+      const user = request.user as { tenantId?: string; id?: string } | undefined;
+      const tenantId = user?.tenantId || "placeholder-tenant";
+      const userId = user?.id || "placeholder-user";
 
       const parsed = CreateBimModelSchema.safeParse(request.body);
       if (!parsed.success) {
@@ -136,7 +137,8 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const userId = (request.user as any)?.id || "placeholder-user";
+      const user = request.user as { id?: string } | undefined;
+      const userId = user?.id || "placeholder-user";
 
       const parsed = CreateBimClashSchema.safeParse(request.body);
       if (!parsed.success) {

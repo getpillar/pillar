@@ -315,6 +315,11 @@ const WorkerCertificationsPage = lazy(() =>
     default: m.WorkerCertificationsPage,
   }))
 );
+const ErpIntegrationPage = lazy(() =>
+  import("@/features/settings/pages/ErpIntegrationPage").then((m) => ({
+    default: m.ErpIntegrationPage,
+  }))
+);
 
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -515,6 +520,7 @@ export default function App() {
             {/* Compliance & Safety Programs */}
             <Route path="/compliance" element={<ComplianceDashboardPage />} />
             <Route path="/safety-intelligence" element={<SafetyIntelligencePage />} />
+            <Route path="/settings/erp" element={<ErpIntegrationPage />} />
             <Route path="/projects/:projectId/safety-intelligence" element={<SafetyIntelligencePage />} />
             <Route path="/worker-certifications" element={<WorkerCertificationsPage />} />
             
