@@ -320,11 +320,9 @@ const ErpIntegrationPage = lazy(() =>
     default: m.ErpIntegrationPage,
   }))
 );
-const RetainagePage = lazy(() =>
-  import("@/features/finance/pages/RetainagePage").then((m) => ({
-    default: m.RetainagePage,
-  }))
-);
+const RetainagePage = lazy(() => import("./features/finance/pages/RetainagePage").then((m) => ({ default: m.RetainagePage })));
+const CheckRunsPage = lazy(() => import("./features/finance/pages/CheckRunsPage").then((m) => ({ default: m.CheckRunsPage })));
+const PerDiemPage = lazy(() => import("./features/finance/pages/PerDiemPage").then((m) => ({ default: m.PerDiemPage })));
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -635,7 +633,10 @@ export default function App() {
             />
 
             {/* Finance & Retainage */}
-            <Route path="/retainage" element={<RetainagePage />} />
+            <Route path="finance/retainage" element={<RetainagePage />} />
+            <Route path="finance/check-runs" element={<CheckRunsPage />} />
+            <Route path="finance/per-diem" element={<PerDiemPage />} />
+            <Route path="projects/:projectId/per-diem" element={<PerDiemPage />} />
             <Route
               path="/projects/:projectId/retainage"
               element={<RetainagePage />}
