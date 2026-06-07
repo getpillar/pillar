@@ -37,3 +37,4 @@ export * from "./tool-box-talk.types";
 export * from "./compliance.types";
 export * from "./safety-intelligence.types";
 export * from "./erp-integration.types";
+export * from "./retainage.types";

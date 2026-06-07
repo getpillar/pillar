@@ -57,6 +57,7 @@ import { notificationRoutes } from "./modules/notifications/notification.routes.
 import { invitationRoutes } from "./modules/invitations/invitation.routes.js";
 import { analyticsRoutes } from "./modules/analytics/analytics.routes.js";
 import { clientPortalRoutes } from "./modules/portals/client-portal.routes.js";
+import retainageRoutes from "./modules/finance/retainage.routes.js";
 import { insuranceCertificateRoutes } from "./modules/compliance/insurance-certificate.routes.js";
 import { toolBoxTalkRoutes } from "./modules/compliance/tool-box-talk.routes.js";
 import { workerCertificationRoutes } from "./modules/compliance/worker-certification.routes.js";
@@ -236,6 +237,11 @@ export async function buildApp() {
       // ERP Integration
       await instance.register(erpConnectionRoutes, {
         prefix: "/erp/connections",
+      });
+
+      // Retainage Tracking
+      await instance.register(retainageRoutes, {
+        prefix: "/retainage",
       });
 
       // Utility Locates

@@ -269,6 +269,7 @@ model Project {
   insuranceCertificates InsuranceCertificate[]
   toolBoxTalks          ToolBoxTalk[]
   safetyRiskSnapshots   SafetyRiskSnapshot[]
+  retainageRecords      RetainageRecord[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -3016,4 +3017,88 @@ model ErpEntityMapping {
   @@index([erpConnectionId])
   @@index([entityType])
   @@map("erp_entity_mappings")
+}
+
+// ============================================================================
+// RETAINAGE TRACKING
+// ============================================================================
+
+model RetainageRecord {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Source
+  subcontractorId       String?
+  vendorId              String?
+  paymentApplicationId  String? // Which pay app this retainage came from
+
+  // Retainage Details
+  retainagePercent Decimal @db.Decimal(5, 2) // e.g., 10.00
+  grossAmount      Decimal @db.Decimal(15, 2) // Amount before retainage
+  retainedAmount   Decimal @db.Decimal(15, 2) // Held back amount
+  releasedAmount   Decimal @default(0) @db.Decimal(15, 2) // Amount released so far
+  balanceHeld      Decimal @db.Decimal(15, 2) // retained - released
+
+  // Period
+  periodFrom DateTime @db.Date
+  periodTo   DateTime @db.Date
+
+  // Status
+  status String @default("held") @db.VarChar(50)
+  // Values: held, partially_released, released, forfeited
+
+  notes     String?  @db.Text
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project  Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  releases RetainageRelease[]
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([subcontractorId])
+  @@index([vendorId])
+  @@index([status])
+  @@map("retainage_records")
+}
+
+model RetainageRelease {
+  id                String @id @default(uuid())
+  tenantId          String
+  retainageRecordId String
+
+  // Release Details
+  releaseAmount   Decimal  @db.Decimal(15, 2)
+  releaseDate     DateTime @db.Date
+  releaseReason   String   @db.VarChar(50)
+  // Values: substantial_completion, final_completion, partial_release, contract_closeout
+
+  // Approval
+  status      String @default("pending") @db.VarChar(50)
+  // Values: pending, approved, rejected, paid
+  requestedBy String
+  requestedAt DateTime @default(now())
+  approvedBy  String?
+  approvedAt  DateTime?
+  paidAt      DateTime?
+  checkNumber String?  @db.VarChar(100)
+
+  // Conditions (lien waivers received, punch list complete, etc.)
+  conditions Json @default("[]")
+  // [{ condition: string, met: boolean, metAt?: Date }]
+
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  retainageRecord RetainageRecord @relation(fields: [retainageRecordId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([retainageRecordId])
+  @@index([status])
+  @@map("retainage_releases")
 }
