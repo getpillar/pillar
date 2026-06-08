@@ -213,18 +213,18 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     const tenantId = request.tenantId;
     const userId = request.userId;
 
-    // Only supervisors and admins can sign off reports
+    // Only owners, admins, and managers can sign off reports
     const membership = await fastify.prisma.tenantMembership.findFirst({
       where: { userId, tenantId },
       select: { role: true },
     });
 
-    if (!membership || !["ADMIN", "SUPERVISOR"].includes(membership.role)) {
+    if (!membership || !["owner", "admin", "manager"].includes(membership.role)) {
       return reply.status(403).send({
         success: false,
         error: {
           code: "FORBIDDEN",
-          message: "Only supervisors and admins can sign off reports",
+          message: "Only owners, admins, and managers can sign off reports",
         },
       });
     }
