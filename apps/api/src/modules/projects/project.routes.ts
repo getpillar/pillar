@@ -89,7 +89,6 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const project = await fastify.prisma.project.findFirst({
       where: { id, tenantId },
       include: {
-        budgetItems: true,
         tasks: { where: { parentId: null }, orderBy: { sortOrder: "asc" } },
         _count: { select: { tasks: true, documents: true, permits: true } },
       },
@@ -189,13 +188,21 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 
-    const project = await fastify.prisma.project.findFirst({
-      where: { id, tenantId },
-      include: {
-        budgetItems: true,
-        tasks: true,
-      },
-    });
+    const [project, totalTasks, completedTasks, budgetAgg] = await Promise.all([
+      fastify.prisma.project.findFirst({
+        where: { id, tenantId },
+      }),
+      fastify.prisma.task.count({
+        where: { projectId: id, tenantId },
+      }),
+      fastify.prisma.task.count({
+        where: { projectId: id, tenantId, status: "completed" },
+      }),
+      fastify.prisma.budgetItem.aggregate({
+        where: { projectId: id, tenantId },
+        _sum: { estimatedCost: true, actualCost: true },
+      }),
+    ]);
 
     if (!project) {
       return reply.status(404).send({
@@ -204,17 +211,8 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const tasksCompleted = project.tasks.filter(
-      (t) => t.status === "completed",
-    ).length;
-    const budgetSpent = project.budgetItems.reduce(
-      (sum, item) => sum + Number(item.actualCost),
-      0,
-    );
-    const budgetTotal = project.budgetItems.reduce(
-      (sum, item) => sum + Number(item.estimatedCost),
-      0,
-    );
+    const budgetSpent = Number(budgetAgg._sum.actualCost || 0);
+    const budgetTotal = Number(budgetAgg._sum.estimatedCost || 0);
 
     return reply.send({
       success: true,
@@ -223,13 +221,13 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         name: project.name,
         status: project.status,
         progress:
-          project.tasks.length > 0
-            ? Math.round((tasksCompleted / project.tasks.length) * 100)
+          totalTasks > 0
+            ? Math.round((completedTasks / totalTasks) * 100)
             : 0,
         budgetSpent,
         budgetTotal: budgetTotal || Number(project.budget) || 0,
-        tasksCompleted,
-        tasksTotal: project.tasks.length,
+        tasksCompleted: completedTasks,
+        tasksTotal: totalTasks,
       },
     });
   });
