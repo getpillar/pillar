@@ -1,5 +1,5 @@
 import { api } from "./core";
-import type { VersionPair } from "@buildtrack/shared";
+import type { VersionPair } from "@pillar/shared";
 
 interface VersionListItem {
   id: string;

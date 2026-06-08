@@ -31,7 +31,7 @@ COPY . .
 ARG VITE_API_URL
 ENV VITE_API_URL=${VITE_API_URL}
 
-RUN pnpm turbo run build --filter=@buildtrack/web
+RUN pnpm turbo run build --filter=@pillar/web
 
 # Stage 4: Production with Nginx
 FROM nginx:alpine AS runner

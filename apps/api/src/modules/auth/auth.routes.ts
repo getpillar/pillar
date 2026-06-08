@@ -4,7 +4,7 @@ import * as argon2 from "argon2";
 import rateLimit from "@fastify/rate-limit";
 import { RateLimiter } from "../../common/utils/rate-limiter.util.js";
 import { TTLCache } from "../../common/utils/cache.util.js";
-import type { Prisma } from "@buildtrack/database";
+import type { Prisma } from "@pillar/database";
 import { hashToken, issueRefreshToken } from "../../common/utils/token.util.js";
 
 const loginBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
@@ -81,12 +81,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     }),
   });
 
-  // Register
   fastify.post("/register", async (request, reply) => {
     const body = registerSchema.parse(request.body);
     const { email, password, name, tenantName } = body;
 
-    // Check if user exists
     const existingUser = await fastify.prisma.user.findUnique({
       where: { email },
     });
@@ -97,7 +95,6 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    // Hash password
     const passwordHash = await argon2.hash(password);
 
     // Create user and tenant in transaction
@@ -113,7 +110,6 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         data: { name: tenantName, slug: tenantSlug },
       });
 
-      // Create membership
       await tx.tenantMembership.create({
         data: { tenantId: tenant.id, userId: user.id, role: "owner" },
       });
@@ -121,7 +117,6 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       return { user, tenant };
     });
 
-    // Generate tokens
     const accessToken = fastify.jwt.sign(
       { sub: result.user.id, tenantId: result.tenant.id },
       { expiresIn: process.env.JWT_EXPIRES_IN || "15m" },

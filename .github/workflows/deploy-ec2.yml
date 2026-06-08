@@ -28,9 +28,9 @@ jobs:
           context: .
           file: ./apps/api/Dockerfile
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/buildtrack-api:latest
-          cache-from: type=gha,scope=buildtrack-api
-          cache-to: type=gha,mode=max,scope=buildtrack-api
+          tags: ${{ secrets.DOCKER_USERNAME }}/pillar-api:latest
+          cache-from: type=gha,scope=pillar-api
+          cache-to: type=gha,mode=max,scope=pillar-api
 
       - name: Build and Push Web Image
         uses: docker/build-push-action@v5
@@ -38,11 +38,11 @@ jobs:
           context: .
           file: ./apps/web/Dockerfile
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/buildtrack-web:latest
+          tags: ${{ secrets.DOCKER_USERNAME }}/pillar-web:latest
           build-args: |
-            VITE_API_URL=https://buildtrack.divyanshusoni.com
-          cache-from: type=gha,scope=buildtrack-web
-          cache-to: type=gha,mode=max,scope=buildtrack-web
+            VITE_API_URL=https://pillar.divyanshusoni.com
+          cache-from: type=gha,scope=pillar-web
+          cache-to: type=gha,mode=max,scope=pillar-web
 
   deploy-to-ec2:
     name: Deploy on EC2
@@ -56,12 +56,12 @@ jobs:
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
-            cd ~/build-track
+            cd ~/pillar
 
             git pull origin main
 
-            export API_IMAGE="${{ secrets.DOCKER_USERNAME }}/buildtrack-api:latest"
-            export WEB_IMAGE="${{ secrets.DOCKER_USERNAME }}/buildtrack-web:latest"
+            export API_IMAGE="${{ secrets.DOCKER_USERNAME }}/pillar-api:latest"
+            export WEB_IMAGE="${{ secrets.DOCKER_USERNAME }}/pillar-web:latest"
 
             # Pulls the pre-built images from Docker Hub (Fast and uses zero EC2 CPU)
             echo "Pulling latest images from Docker Hub..."

@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@buildtrack/database";
+import type { PrismaClient } from "@pillar/database";
 
 const defaultPreference = {
   inAppEnabled: true,

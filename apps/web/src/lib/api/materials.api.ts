@@ -6,7 +6,7 @@ import type {
   UpdateMaterialItemInput,
   CreateMaterialTransactionInput,
   InventorySummary,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const materialsApi = {
   getProjectMaterials: async (projectId: string, filters?: { category?: string; status?: string }) => {

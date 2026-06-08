@@ -1,7 +1,7 @@
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { materialsApi } from "@/lib/api";
-import type { CreateMaterialTransactionInput } from "@buildtrack/shared";
+import type { CreateMaterialTransactionInput } from "@pillar/shared";
 
 interface TransactionFormProps {
   materialId: string;

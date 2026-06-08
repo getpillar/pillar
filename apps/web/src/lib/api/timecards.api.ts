@@ -5,7 +5,7 @@ import type {
   ClockInInput,
   ClockOutInput,
   TimecardSummary,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const timecardApi = {
   clockIn: async (data: ClockInInput) => {

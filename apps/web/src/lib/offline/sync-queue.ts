@@ -16,7 +16,7 @@ export interface SyncOperation {
   retryCount: number;
 }
 
-const SYNC_QUEUE_KEY = "buildtrack-sync-queue";
+const SYNC_QUEUE_KEY = "pillar-sync-queue";
 
 /**
  * Adds an API operation to the IndexedDB sync queue.
@@ -39,7 +39,7 @@ export async function enqueueSyncOperation(op: Omit<SyncOperation, "id" | "creat
     try {
       const registration = await navigator.serviceWorker.ready;
       // @ts-expect-error - SyncManager types might not be fully available
-      await registration.sync.register("buildtrack-sync");
+      await registration.sync.register("pillar-sync");
     } catch (err) {
       console.warn("Background Sync not supported", err);
     }

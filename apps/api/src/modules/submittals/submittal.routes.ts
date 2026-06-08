@@ -7,7 +7,7 @@ import {
 import {
   createSubmittalSchema,
   updateSubmittalSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
   // List submittals for a project

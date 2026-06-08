@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { projectIdParamSchema } from "../../common/schemas/common.schema.js";
-import { clockInSchema, clockOutSchema } from "@buildtrack/shared";
+import { clockInSchema, clockOutSchema } from "@pillar/shared";
 
 // Distance helper
 function isWithinGeofence(

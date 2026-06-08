@@ -1,4 +1,4 @@
-import type { ErpConnection } from "@buildtrack/database";
+import type { ErpConnection } from "@pillar/database";
 import type { ErpAdapter } from "./erp-adapter.interface.js";
 import { QuickBooksAdapter } from "./quickbooks.adapter.js";
 

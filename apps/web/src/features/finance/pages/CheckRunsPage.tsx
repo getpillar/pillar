@@ -10,7 +10,7 @@ import {
 import { checkRunsApi } from "@/lib/api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
-import { CheckRunDTO } from "@buildtrack/shared";
+import { CheckRunDTO } from "@pillar/shared";
 
 function formatCurrency(amount: number | string) {
   return new Intl.NumberFormat("en-US", {

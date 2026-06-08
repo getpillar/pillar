@@ -6,7 +6,7 @@ import {
   CreateMaterialItemInput,
   UpdateMaterialItemInput,
   CreateMaterialTransactionInput
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 import crypto from "crypto";
 
 export const materialRoutes: FastifyPluginAsync = async (fastify) => {

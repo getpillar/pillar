@@ -1,11 +1,11 @@
 import { FastifyInstance } from "fastify";
-import { prisma } from "@buildtrack/database";
+import { prisma } from "@pillar/database";
 import {
   createVendorSchema,
   updateVendorSchema,
   CreateVendorInput,
   UpdateVendorInput,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 import { z } from "zod";
 
 export async function vendorRoutes(fastify: FastifyInstance) {

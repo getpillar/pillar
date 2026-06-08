@@ -10,7 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { formatCurrency } from "@buildtrack/shared";
+import { formatCurrency } from "@pillar/shared";
 
 import type { LucideIcon } from "lucide-react";
 

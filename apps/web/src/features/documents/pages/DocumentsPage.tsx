@@ -13,7 +13,7 @@ import {
   Building2,
 } from "lucide-react";
 import { documentApi, projectsApi } from "@/lib/api";
-import type { ProjectDocument } from "@buildtrack/shared";
+import type { ProjectDocument } from "@pillar/shared";
 
 // Local helper to format bytes
 function formatFileSize(bytes?: number | null) {

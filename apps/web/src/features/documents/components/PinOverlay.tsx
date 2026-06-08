@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { blueprintsApi } from "@/lib/api";
 import { MapPin, X, Check } from "lucide-react";
-import type { BlueprintPin, CreateBlueprintPinInput } from "@buildtrack/shared";
+import type { BlueprintPin, CreateBlueprintPinInput } from "@pillar/shared";
 
 interface PinOverlayProps {
   documentVersionId: string;

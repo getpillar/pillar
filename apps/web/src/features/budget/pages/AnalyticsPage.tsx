@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { formatCurrency } from "@buildtrack/shared";
+import { formatCurrency } from "@pillar/shared";
 
 const CATEGORY_COLORS: Record<string, string> = {
   labor: "#A68B5B",

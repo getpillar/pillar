@@ -88,7 +88,7 @@ export function RegisterPage() {
                 </span>
               </div>
               <span className="text-white font-medium tracking-tight">
-                BuildTrack
+                Pillar
               </span>
             </div>
 

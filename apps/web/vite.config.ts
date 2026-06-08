@@ -14,8 +14,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico", "apple-touch-icon.png", "masked-icon.svg"],
       manifest: {
-        name: "BuildTrack Atrium",
-        short_name: "BuildTrack",
+        name: "Pillar Atrium",
+        short_name: "Pillar",
         description: "Construction Management Platform",
         theme_color: "#A68B5B",
         background_color: "#0A0A0A",

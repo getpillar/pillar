@@ -6,7 +6,7 @@ import {
 import {
   CreateUtilityLocateSchema,
   UpdateUtilityLocateSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
   // List utility locates for a project

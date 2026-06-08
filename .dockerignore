@@ -1,5 +1,5 @@
 # =============================================================================
-# BuildTrack - Docker Ignore File
+# Pillar - Docker Ignore File
 # =============================================================================
 # Reduces Docker build context size for faster builds
 

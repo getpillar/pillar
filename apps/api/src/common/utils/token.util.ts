@@ -1,5 +1,5 @@
 import crypto, { createHash } from "node:crypto";
-import type { PrismaClient } from "@buildtrack/database";
+import type { PrismaClient } from "@pillar/database";
 
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");

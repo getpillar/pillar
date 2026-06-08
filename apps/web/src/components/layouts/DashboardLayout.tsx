@@ -79,7 +79,7 @@ export function DashboardLayout() {
             </div>
             <div>
               <span className="text-white font-medium tracking-tight block">
-                BuildTrack
+                Pillar
               </span>
               <span className="text-[10px] tracking-[0.2em] text-[#4A5568] uppercase">
                 Atrium

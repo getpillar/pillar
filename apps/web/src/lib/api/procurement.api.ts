@@ -8,7 +8,7 @@ import type {
   Vendor,
   CreateVendorInput,
   UpdateVendorInput,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 // ============================================================================
 // VENDORS

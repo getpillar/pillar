@@ -1,5 +1,5 @@
 import { ZoomIn, ZoomOut, Maximize } from "lucide-react";
-import type { DiffOptions } from "@buildtrack/shared";
+import type { DiffOptions } from "@pillar/shared";
 
 interface DiffControlsProps {
   options: DiffOptions;

@@ -1,4 +1,4 @@
-buildtrack.divyanshusoni.com {
+pillar.divyanshusoni.com {
     encode gzip zstd
     route /api/* {
         reverse_proxy api:4000

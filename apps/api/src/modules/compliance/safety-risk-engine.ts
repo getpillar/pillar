@@ -1,4 +1,4 @@
-import { PrismaClient } from "@buildtrack/database";
+import { PrismaClient } from "@pillar/database";
 
 export async function generateSafetyRiskSnapshot(
   prisma: PrismaClient,

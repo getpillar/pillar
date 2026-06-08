@@ -29,7 +29,7 @@ import {
   CreateResourceBookingInput,
   UpdateResourceBookingInput,
   Subcontractor
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 // react-big-calendar styles
 import "react-big-calendar/lib/css/react-big-calendar.css";

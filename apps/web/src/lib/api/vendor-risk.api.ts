@@ -5,7 +5,7 @@ import type {
   VendorPerformanceLog,
   ConcentrationRisk,
   CreateVendorPerformanceLogInput,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const vendorRiskApi = {
   /** Ranked vendor leaderboard for the tenant */

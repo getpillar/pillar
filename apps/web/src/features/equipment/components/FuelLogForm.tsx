@@ -1,8 +1,8 @@
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { fuelMileageApi } from "@/lib/api";
-import type { CreateFuelLogInput } from "@buildtrack/shared";
-import { EMISSION_FACTORS } from "@buildtrack/shared";
+import type { CreateFuelLogInput } from "@pillar/shared";
+import { EMISSION_FACTORS } from "@pillar/shared";
 
 interface FuelLogFormProps {
   equipmentId: string;

@@ -14,7 +14,7 @@ import {
 import { meetingsApi } from "@/lib/api";
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import { MEETING_STATUS_VARIANT } from "@/lib/constants";
-import type { MeetingMinutes, MeetingType } from "@buildtrack/shared";
+import type { MeetingMinutes, MeetingType } from "@pillar/shared";
 
 const MEETING_TYPES: { value: MeetingType; label: string }[] = [
   { value: "oac", label: "OAC" },

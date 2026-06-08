@@ -1,5 +1,4 @@
 // Multi-tenant Real Estate & Construction Management Platform Schema
-// Updated with 10 new features
 
 generator client {
   provider = "prisma-client-js"
@@ -10,9 +9,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ============================================================================
 // TENANTS & USERS
-// ============================================================================
 
 model Tenant {
   id        String   @id @default(uuid())
@@ -164,9 +161,7 @@ model TenantMembership {
   @@map("tenant_memberships")
 }
 
-// ============================================================================
-// TEAM INVITATIONS (Feature 6)
-// ============================================================================
+// TEAM INVITATIONS
 
 model Invitation {
   id         String    @id @default(uuid())
@@ -187,9 +182,7 @@ model Invitation {
   @@map("invitations")
 }
 
-// ============================================================================
 // PROJECTS
-// ============================================================================
 
 model Project {
   id          String  @id @default(uuid())
@@ -278,9 +271,7 @@ model Project {
   @@map("projects")
 }
 
-// ============================================================================
 // PROJECT UPDATES (Communication)
-// ============================================================================
 
 model ProjectUpdate {
   id        String   @id @default(uuid())
@@ -303,9 +294,7 @@ model ProjectUpdate {
   @@map("project_updates")
 }
 
-// ============================================================================
-// BUDGET & COSTS (Feature 1: Budget Analytics)
-// ============================================================================
+// BUDGET & COSTS
 
 model BudgetItem {
   id            String    @id @default(uuid())
@@ -338,9 +327,7 @@ model BudgetItem {
   @@map("budget_items")
 }
 
-// ============================================================================
-// EXPENSE TRACKING (Feature 8)
-// ============================================================================
+// EXPENSE TRACKING
 
 model Expense {
   id           String   @id @default(uuid())
@@ -376,9 +363,7 @@ model Expense {
   @@map("expenses")
 }
 
-// ============================================================================
-// DAILY REPORTS (Feature 2)
-// ============================================================================
+// DAILY REPORTS
 
 model DailyReport {
   id           String   @id @default(uuid())
@@ -419,10 +404,7 @@ model DailyReport {
   @@map("daily_reports")
 }
 
-// ============================================================================
-// PHOTO DOCUMENTATION (Feature 5)
-// ============================================================================
-
+// PHOTO DOCUMENTATION
 model Photo {
   id           String  @id @default(uuid())
   tenantId     String
@@ -453,9 +435,7 @@ model Photo {
   @@map("photos")
 }
 
-// ============================================================================
-// TASKS (Feature 10: Timeline/Gantt)
-// ============================================================================
+// TASKS
 
 model Task {
   id              String    @id @default(uuid())
@@ -501,9 +481,7 @@ model Task {
   @@map("tasks")
 }
 
-// ============================================================================
-// SUBCONTRACTORS (Feature 3)
-// ============================================================================
+// SUBCONTRACTORS
 
 model Subcontractor {
   id              String    @id @default(uuid())
@@ -550,9 +528,7 @@ model Subcontractor {
   @@map("subcontractors")
 }
 
-// ============================================================================
 // INSURANCE CERTIFICATE (COI) TRACKING
-// ============================================================================
 
 model InsuranceCertificate {
   id              String @id @default(uuid())
@@ -612,9 +588,7 @@ model InsuranceCertificate {
   @@map("insurance_certificates")
 }
 
-// ============================================================================
 // TOOL-BOX TALKS LIBRARY
-// ============================================================================
 
 model ToolBoxTalk {
   id        String @id @default(uuid())
@@ -700,9 +674,7 @@ model ToolBoxTalkAttendee {
   @@map("tool_box_talk_attendees")
 }
 
-// ============================================================================
 // DOCUMENTS
-// ============================================================================
 
 model Document {
   id          String   @id @default(uuid())
@@ -798,9 +770,7 @@ model DocumentApproval {
   @@map("document_approvals")
 }
 
-// ============================================================================
-// PERMITS (Feature 4)
-// ============================================================================
+// PERMITS
 
 model Permit {
   id            String  @id @default(uuid())
@@ -841,9 +811,7 @@ model Permit {
   @@map("permits")
 }
 
-// ============================================================================
-// RFI - REQUEST FOR INFORMATION (Industry Standard)
-// ============================================================================
+// RFI - REQUEST FOR INFORMATION
 
 model RFI {
   id        String @id @default(uuid())
@@ -967,9 +935,7 @@ model RFIDistribution {
   @@map("rfi_distributions")
 }
 
-// ============================================================================
 // EQUIPMENT/ASSET TRACKING (Enterprise)
-// ============================================================================
 
 model Equipment {
   id       String @id @default(uuid())
@@ -1176,9 +1142,7 @@ model EquipmentDocument {
   @@map("equipment_documents")
 }
 
-// ============================================================================
-// ACTIVITY TIMELINE (Feature 7)
-// ============================================================================
+// ACTIVITY TIMELINE
 
 model ActivityLog {
   id         String   @id @default(uuid())
@@ -1208,9 +1172,7 @@ model ActivityLog {
   @@map("activity_logs")
 }
 
-// ============================================================================
 // NOTIFICATIONS
-// ============================================================================
 
 model Notification {
   id       String  @id @default(uuid())
@@ -1269,9 +1231,7 @@ model NotificationPreference {
   @@map("notification_preferences")
 }
 
-// ============================================================================
 // AUTH
-// ============================================================================
 
 model RefreshToken {
   id        String    @id @default(uuid())
@@ -1286,9 +1246,7 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-// ============================================================================
 // INSPECTIONS
-// ============================================================================
 
 model Inspection {
   id        String @id @default(uuid())
@@ -1356,9 +1314,7 @@ model Inspection {
   @@map("inspections")
 }
 
-// ============================================================================
 // PUNCH LIST (SNAG LIST)
-// ============================================================================
 
 model PunchListItem {
   id        String @id @default(uuid())
@@ -1420,9 +1376,7 @@ model PunchListItem {
   @@map("punch_list_items")
 }
 
-// ============================================================================
 // SAFETY INCIDENTS
-// ============================================================================
 
 model SafetyIncident {
   id        String @id @default(uuid())
@@ -1506,9 +1460,7 @@ model ProjectIncidentCounter {
   @@map("project_incident_counters")
 }
 
-// ============================================================================
 // CHANGE ORDERS (Scope Change Tracking)
-// ============================================================================
 
 model ChangeOrder {
   id        String @id @default(uuid())
@@ -1593,9 +1545,7 @@ model ChangeOrderItem {
   @@map("change_order_items")
 }
 
-// ============================================================================
-// PROJECT DIRECTORY (Feature)
-// ============================================================================
+// PROJECT DIRECTORY
 
 model ProjectContact {
   id        String @id @default(uuid())
@@ -1625,9 +1575,7 @@ model ProjectContact {
   @@map("project_contacts")
 }
 
-// ============================================================================
 // WEATHER DELAY LOG (Schedule Extension Justification)
-// ============================================================================
 
 model WeatherDelay {
   id        String @id @default(uuid())
@@ -1810,9 +1758,7 @@ model ResourceBooking {
   @@map("resource_bookings")
 }
 
-// ============================================================================
 // TOOL CRIB & KEY MANAGEMENT (Checkout System)
-// ============================================================================
 
 model ToolCribItem {
   id        String @id @default(uuid())
@@ -1893,9 +1839,7 @@ model ToolCheckout {
   @@map("tool_checkouts")
 }
 
-// ============================================================================
 // WASTE MANAGEMENT & DUMPSTER TRACKING
-// ============================================================================
 
 model DumpsterSwap {
   id        String @id @default(uuid())
@@ -1942,9 +1886,7 @@ model DumpsterSwap {
   @@map("dumpster_swaps")
 }
 
-// ============================================================================
 // FIRST-IN-PLACE (FIP) CHECKLISTS
-// ============================================================================
 
 model FipChecklist {
   id        String @id @default(uuid())
@@ -2012,9 +1954,7 @@ model FipChecklistItem {
   @@map("fip_checklist_items")
 }
 
-// ============================================================================
-// SUBMITTALS (Feature 4.x - Enterprise Asset & Document Management)
-// ============================================================================
+// SUBMITTALS - Enterprise Asset & Document Management
 
 model Submittal {
   id        String @id @default(uuid())
@@ -2088,9 +2028,7 @@ model SubmittalAttachment {
   @@map("submittal_attachments")
 }
 
-// ============================================================================
 // BLUEPRINT PINS (Offline Viewer Annotations)
-// ============================================================================
 
 model BlueprintPin {
   id                String  @id @default(uuid())
@@ -2114,9 +2052,7 @@ model BlueprintPin {
   @@map("blueprint_pins")
 }
 
-// ============================================================================
 // VENDORS (Material Suppliers)
-// ============================================================================
 
 model Vendor {
   id               String   @id @default(uuid())
@@ -2155,9 +2091,7 @@ model Vendor {
   @@map("vendors")
 }
 
-// ============================================================================
 // PURCHASE ORDERS
-// ============================================================================
 
 model PurchaseOrder {
   id        String @id @default(uuid())
@@ -2257,9 +2191,7 @@ model PurchaseOrderItem {
   @@map("purchase_order_items")
 }
 
-// ============================================================================
 // LABOR & RESOURCE CAPACITY PLANNER
-// ============================================================================
 
 model Worker {
   id       String @id @default(uuid())
@@ -2313,9 +2245,7 @@ model Worker {
   @@map("workers")
 }
 
-// ============================================================================
 // WORKER CERTIFICATIONS (Structured from JSON)
-// ============================================================================
 
 model WorkerCertification {
   id         String   @id @default(uuid())
@@ -2361,9 +2291,7 @@ model WorkerCertification {
   @@map("worker_certifications")
 }
 
-// ============================================================================
 // COMPLIANCE ALERTS (Unified Expiry Tracking)
-// ============================================================================
 
 model ComplianceAlert {
   id        String @id @default(uuid())
@@ -2428,9 +2356,7 @@ model WorkerSkill {
   @@map("worker_skills")
 }
 
-// ============================================================================
 // SAFETY RISK SNAPSHOTS (Computed Analytics Cache)
-// ============================================================================
 
 model SafetyRiskSnapshot {
   id        String   @id @default(uuid())
@@ -2529,9 +2455,7 @@ model ShiftAssignment {
   @@map("shift_assignments")
 }
 
-// ============================================================================
 // GEOFENCED TIMECARDS
-// ============================================================================
 
 model Timecard {
   id        String @id @default(uuid())
@@ -2623,9 +2547,7 @@ model PurchaseOrderStatusHistory {
   @@map("purchase_order_status_history")
 }
 
-// ============================================================================
 // INVENTORY & MATERIAL TRACKING
-// ============================================================================
 
 model MaterialItem {
   id        String @id @default(uuid())
@@ -2726,9 +2648,7 @@ model MaterialTransaction {
   @@map("material_transactions")
 }
 
-// ============================================================================
 // VENDOR PERFORMANCE TRACKING
-// ============================================================================
 
 model VendorPerformanceLog {
   id              String   @id @default(uuid())
@@ -2761,9 +2681,7 @@ model VendorPerformanceLog {
   @@map("vendor_performance_logs")
 }
 
-// ============================================================================
 // FUEL & MILEAGE LOGGING
-// ============================================================================
 
 model FuelLog {
   id          String   @id @default(uuid())
@@ -2853,9 +2771,7 @@ model MileageLog {
   @@map("mileage_logs")
 }
 
-// ============================================================================
 // BIM (BUILDING INFORMATION MODELING) VIEWER
-// ============================================================================
 
 model BimModel {
   id        String   @id @default(uuid())
@@ -2905,9 +2821,7 @@ model BimClash {
   @@map("bim_clashes")
 }
 
-// ============================================================================
 // ERP INTEGRATION FRAMEWORK
-// ============================================================================
 
 model ErpConnection {
   id        String @id @default(uuid())
@@ -2962,7 +2876,7 @@ model ErpSyncLog {
   // Values: push, pull
   entityType  String @db.VarChar(50)
   // Values: expense, purchase_order, budget_item, payment, invoice
-  entityId    String? // BuildTrack entity ID
+  entityId    String? // Pillar entity ID
   externalId  String? @db.VarChar(255) // ERP-side ID
 
   // Result
@@ -3002,7 +2916,7 @@ model ErpEntityMapping {
 
   // Mapping
   entityType  String @db.VarChar(50) // expense, budget_item, vendor, etc.
-  internalId  String // BuildTrack entity ID
+  internalId  String // Pillar entity ID
   externalId  String @db.VarChar(255) // ERP-side ID
   externalRef String? @db.VarChar(255) // Human-readable ERP reference
 
@@ -3020,9 +2934,7 @@ model ErpEntityMapping {
   @@map("erp_entity_mappings")
 }
 
-// ============================================================================
 // RETAINAGE TRACKING
-// ============================================================================
 
 model RetainageRecord {
   id        String @id @default(uuid())
@@ -3104,9 +3016,7 @@ model RetainageRelease {
   @@map("retainage_releases")
 }
 
-// ============================================================================
 // BATCH CHECK RUNS (Accounts Payable)
-// ============================================================================
 
 model CheckRun {
   id       String @id @default(uuid())
@@ -3192,9 +3102,7 @@ model CheckRunItem {
   @@map("check_run_items")
 }
 
-// ============================================================================
 // PER DIEM CALCULATOR
-// ============================================================================
 
 model PerDiemRecord {
   id        String @id @default(uuid())

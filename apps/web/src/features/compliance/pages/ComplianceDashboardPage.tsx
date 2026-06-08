@@ -11,7 +11,7 @@ import {
 import { complianceApi } from "@/lib/api";
 
 import type { LucideIcon } from "lucide-react";
-import type { ComplianceAlert, ComplianceAlertSeverity } from "@buildtrack/shared";
+import type { ComplianceAlert, ComplianceAlertSeverity } from "@pillar/shared";
 
 const severityConfig: Record<
   ComplianceAlertSeverity,

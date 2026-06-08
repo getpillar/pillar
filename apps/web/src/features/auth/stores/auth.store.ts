@@ -86,7 +86,7 @@ export const useAuthStore = create<AuthState>()(
         }),
     }),
     {
-      name: "buildtrack-auth",
+      name: "pillar-auth",
       storage: createJSONStorage(() => sessionStorage),
       // accessToken (short-lived JWT) and currentTenantId are persisted to
       // sessionStorage so sessions survive reloads in the active tab without

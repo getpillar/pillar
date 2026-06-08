@@ -6,7 +6,7 @@ import {
 import {
   CreateResourceBookingSchema,
   UpdateResourceBookingSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const resourceBookingRoutes: FastifyPluginAsync = async (fastify) => {
   // Get all bookings for a project

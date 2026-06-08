@@ -86,7 +86,7 @@ export function LoginPage() {
                 </span>
               </div>
               <span className="text-white font-medium tracking-tight">
-                BuildTrack
+                Pillar
               </span>
             </div>
 
@@ -173,7 +173,7 @@ export function LoginPage() {
           {/* Footer Link */}
           <div className="mt-16 pt-8 border-t border-[#1A1A1A]">
             <p className="text-sm text-[#4A5568]">
-              New to BuildTrack?{" "}
+              New to Pillar?{" "}
               <Link
                 to="/register"
                 className="text-[#A68B5B] hover:text-white transition-colors duration-300"

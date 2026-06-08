@@ -17,7 +17,7 @@ import {
 import { meetingsApi } from "@/lib/api";
 import { StatusBadge } from "@/components/ui";
 import { MEETING_STATUS_VARIANT } from "@/lib/constants";
-import type { MeetingMinutes, MeetingActionItem, MeetingAttendee, ActionItemPriority } from "@buildtrack/shared";
+import type { MeetingMinutes, MeetingActionItem, MeetingAttendee, ActionItemPriority } from "@pillar/shared";
 
 export function MeetingDetailPage() {
   const { projectId, meetingId } = useParams<{ projectId: string; meetingId: string }>();

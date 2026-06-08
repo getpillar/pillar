@@ -1,6 +1,6 @@
 import { FastifyInstance } from "fastify";
-import { prisma } from "@buildtrack/database";
-import { createFuelLogSchema, updateFuelLogSchema, EMISSION_FACTORS } from "@buildtrack/shared";
+import { prisma } from "@pillar/database";
+import { createFuelLogSchema, updateFuelLogSchema, EMISSION_FACTORS } from "@pillar/shared";
 import { z } from "zod";
 
 // ── CO₂ Computation ──────────────────────────────────────────────────────────

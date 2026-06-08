@@ -1,4 +1,4 @@
-import { PrismaClient } from "@buildtrack/database";
+import { PrismaClient } from "@pillar/database";
 
 function determineSeverity(daysUntilExpiry: number): string {
   if (daysUntilExpiry <= 0) return "expired";

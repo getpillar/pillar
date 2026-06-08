@@ -1,7 +1,7 @@
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { vendorRiskApi } from "@/lib/api";
-import type { CreateVendorPerformanceLogInput, PerformanceCategory } from "@buildtrack/shared";
+import type { CreateVendorPerformanceLogInput, PerformanceCategory } from "@pillar/shared";
 
 interface PerformanceLogFormProps {
   vendorId: string;

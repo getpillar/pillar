@@ -4,7 +4,7 @@ import {
   CalculatePerDiemPayload, 
   CreatePerDiemRecordPayload, 
   GsaPerDiemRate 
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const perDiemApi = {
   getRates: async (zipCode: string) => {

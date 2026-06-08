@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   createBlueprintPinSchema,
   updateBlueprintPinSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 const projectIdParamSchema = z.object({
   projectId: z.string().uuid("Invalid project ID"),

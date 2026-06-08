@@ -8,7 +8,7 @@ import {
   UpdateToolCribItemSchema,
   CreateToolCheckoutSchema,
   ReturnToolCheckoutSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
   // List all tool crib items for a project

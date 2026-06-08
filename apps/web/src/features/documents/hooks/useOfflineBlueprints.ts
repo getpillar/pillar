@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import * as idb from "idb-keyval";
-import type { BlueprintCacheEntry } from "@buildtrack/shared";
+import type { BlueprintCacheEntry } from "@pillar/shared";
 
 const META_STORE = "blueprint-meta";
 const BLOB_STORE = "blueprint-blobs";

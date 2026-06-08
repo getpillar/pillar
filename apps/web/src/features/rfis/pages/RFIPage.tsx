@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "react-router-dom";
 import { rfiApi } from "@/lib/api";
-import { RFI } from "@buildtrack/shared";
+import { RFI } from "@pillar/shared";
 import {
   FileQuestion,
   Search,

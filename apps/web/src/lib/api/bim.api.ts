@@ -1,5 +1,5 @@
 import { api } from "./core";
-import { BimModel, CreateBimModelPayload, BimClash, CreateBimClashPayload } from "@buildtrack/shared";
+import { BimModel, CreateBimModelPayload, BimClash, CreateBimClashPayload } from "@pillar/shared";
 
 export const bimApi = {
   getBimModels: async (projectId: string) => {

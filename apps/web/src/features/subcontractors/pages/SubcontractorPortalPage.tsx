@@ -205,7 +205,7 @@ export function SubcontractorPortalPage() {
           </div>
 
           <p className="text-center text-[10px] text-[#4A5568] mt-6 uppercase tracking-widest">
-            BuildTrack • Subcontractor Access
+            Pillar • Subcontractor Access
           </p>
         </div>
       </div>

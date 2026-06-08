@@ -1,5 +1,5 @@
 import React from "react";
-import type { ShiftAssignment } from "@buildtrack/shared";
+import type { ShiftAssignment } from "@pillar/shared";
 
 interface ShiftCalendarProps {
   shifts: ShiftAssignment[];

@@ -89,7 +89,7 @@ export function LandingPage() {
             </div>
             <div className="hidden md:block">
               <span className="text-[var(--ivory)] font-medium tracking-tight">
-                BuildTrack
+                Pillar
               </span>
               <span className="block text-caption mt-0.5">
                 Construction Intelligence
@@ -374,7 +374,7 @@ export function LandingPage() {
           <div className="grid-12 mb-16">
             <div className="col-span-12 lg:col-span-6">
               <p className="text-subhead mb-4 text-[var(--gold)]">
-                Why BuildTrack?
+                Why Pillar?
               </p>
               <h2 className="text-headline text-[var(--ivory)] text-4xl md:text-5xl font-medium tracking-tight">
                 Built for Modern
@@ -385,7 +385,7 @@ export function LandingPage() {
             <div className="col-span-12 lg:col-span-5 lg:col-start-8 flex items-end">
               <p className="text-body text-[var(--concrete)]/80 leading-relaxed">
                 Replace fragmented spreadsheets and disconnected tools with a
-                unified platform. BuildTrack helps contractors, developers, and
+                unified platform. Pillar helps contractors, developers, and
                 project managers maintain control over schedules, budgets, and
                 communication.
               </p>
@@ -700,7 +700,7 @@ export function LandingPage() {
                       Direct Inquiry
                     </p>
                     <a
-                      href="mailto:hello@buildtrack.com"
+                      href="mailto:hello@pillar.com"
                       className="text-lg text-[var(--concrete)] hover:text-[var(--gold)] transition-colors"
                     >
                       hello@divyanshusoni.com
@@ -733,7 +733,7 @@ export function LandingPage() {
                 </span>
               </div>
               <span className="text-[11px] text-[var(--concrete)]/40 tracking-[0.2em] uppercase">
-                © {new Date().getFullYear()} BuildTrack. All rights reserved.
+                © {new Date().getFullYear()} Pillar. All rights reserved.
               </span>
             </div>
 
