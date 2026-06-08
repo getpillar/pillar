@@ -5,6 +5,7 @@ import helmet from "@fastify/helmet";
 import jwt from "@fastify/jwt";
 import sensible from "@fastify/sensible";
 import rateLimit from "@fastify/rate-limit";
+import etag from "@fastify/etag";
 
 import { prisma } from "@buildtrack/database";
 // ── Module Imports (domain-grouped) ──────────────────────────────────────────
@@ -99,6 +100,7 @@ export async function buildApp() {
     credentials: true,
   });
   await app.register(sensible);
+  await app.register(etag);
   await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
   if (!process.env.JWT_SECRET) {
     throw new Error(
