@@ -18,67 +18,81 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    // Parallel data fetch — single round-trip per query
-    const [projects, budgetItems, expenses, recentExpenses] = await Promise.all(
-      [
-        // All projects for this tenant
-        fastify.prisma.project.findMany({
-          where: { tenantId },
-          select: {
-            id: true,
-            name: true,
-            status: true,
-            budget: true,
-            _count: { select: { tasks: true } },
-          },
-          orderBy: { createdAt: "desc" },
-        }),
+    // Parallel data fetch — single round-trip per query using database aggregates
+    const [
+      projects,
+      projectBudgetStats,
+      budgetStatusRaw,
+      budgetCategoryRaw,
+      expenses,
+      recentExpenses,
+    ] = await Promise.all([
+      // All projects for this tenant
+      fastify.prisma.project.findMany({
+        where: { tenantId },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          budget: true,
+          _count: { select: { tasks: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
 
-        // All budget items across projects
-        fastify.prisma.budgetItem.findMany({
-          where: { tenantId },
-          select: {
-            projectId: true,
-            category: true,
-            estimatedCost: true,
-            actualCost: true,
-            status: true,
-          },
-        }),
+      // Aggregate budget by project
+      fastify.prisma.budgetItem.groupBy({
+        by: ["projectId"],
+        where: { tenantId },
+        _sum: { estimatedCost: true, actualCost: true },
+      }),
 
-        // Aggregate expenses across all projects
-        fastify.prisma.expense.groupBy({
-          by: ["category"],
-          where: { tenantId },
-          _sum: { amount: true },
-          _count: true,
-        }),
+      // Aggregate budget items by status
+      fastify.prisma.budgetItem.groupBy({
+        by: ["status"],
+        where: { tenantId },
+        _count: true,
+      }),
 
-        // Last 10 expenses for the activity feed
-        fastify.prisma.expense.findMany({
-          where: { tenantId },
-          select: {
-            id: true,
-            description: true,
-            amount: true,
-            category: true,
-            expenseDate: true,
-            vendor: true,
-            project: { select: { name: true } },
-          },
-          orderBy: { expenseDate: "desc" },
-          take: 10,
-        }),
-      ],
-    );
+      // Aggregate budget items by category
+      fastify.prisma.budgetItem.groupBy({
+        by: ["category"],
+        where: { tenantId },
+        _sum: { estimatedCost: true, actualCost: true },
+      }),
+
+      // Aggregate expenses across all projects
+      fastify.prisma.expense.groupBy({
+        by: ["category"],
+        where: { tenantId },
+        _sum: { amount: true },
+        _count: true,
+      }),
+
+      // Last 10 expenses for the activity feed
+      fastify.prisma.expense.findMany({
+        where: { tenantId },
+        select: {
+          id: true,
+          description: true,
+          amount: true,
+          category: true,
+          expenseDate: true,
+          vendor: true,
+          project: { select: { name: true } },
+        },
+        orderBy: { expenseDate: "desc" },
+        take: 10,
+      }),
+    ]);
 
     // ── Compute aggregates ──────────────────────────────────────────
 
     // Per-project budget summary
     const projectSummaries = projects.map((project) => {
-      const items = budgetItems.filter((bi) => bi.projectId === project.id);
-      const estimated = items.reduce((s, i) => s + Number(i.estimatedCost), 0);
-      const actual = items.reduce((s, i) => s + Number(i.actualCost), 0);
+      const stats = projectBudgetStats.find(s => s.projectId === project.id);
+      const estimated = Number(stats?._sum?.estimatedCost || 0);
+      const actual = Number(stats?._sum?.actualCost || 0);
       const projectBudget = Number(project.budget) || estimated;
 
       return {
@@ -112,23 +126,18 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
 
     // Budget item status distribution
     const budgetStatusCounts = {
-      pending: budgetItems.filter((i) => i.status === "pending").length,
-      approved: budgetItems.filter((i) => i.status === "approved").length,
-      paid: budgetItems.filter((i) => i.status === "paid").length,
+      pending: budgetStatusRaw.find(s => s.status === "pending")?._count || 0,
+      approved: budgetStatusRaw.find(s => s.status === "approved")?._count || 0,
+      paid: budgetStatusRaw.find(s => s.status === "paid")?._count || 0,
     };
 
     // Budget by category (across all projects)
-    const budgetByCategory: Record<
-      string,
-      { estimated: number; actual: number }
-    > = {};
-    for (const item of budgetItems) {
-      if (!budgetByCategory[item.category]) {
-        budgetByCategory[item.category] = { estimated: 0, actual: 0 };
-      }
-      budgetByCategory[item.category].estimated += Number(item.estimatedCost);
-      budgetByCategory[item.category].actual += Number(item.actualCost);
-    }
+    const budgetByCategory = budgetCategoryRaw.map(item => ({
+      category: item.category,
+      estimated: Number(item._sum?.estimatedCost || 0),
+      actual: Number(item._sum?.actualCost || 0),
+      variance: Number(item._sum?.estimatedCost || 0) - Number(item._sum?.actualCost || 0),
+    }));
 
     // Over-budget projects
     const overBudgetProjects = projectSummaries.filter(
@@ -151,13 +160,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
         },
         projectBreakdown: projectSummaries,
         expenseByCategory,
-        budgetByCategory: Object.entries(budgetByCategory).map(
-          ([category, data]) => ({
-            category,
-            ...data,
-            variance: data.estimated - data.actual,
-          }),
-        ),
+        budgetByCategory,
         budgetStatusCounts,
         recentExpenses: recentExpenses.map((e) => ({
           id: e.id,
