@@ -18,7 +18,7 @@ import {
   SiteLogisticsMarker,
   SiteLogisticsMarkerType,
   SiteLogisticsPlan,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 const MARKER_ICONS: Record<SiteLogisticsMarkerType, React.ReactNode> = {
   first_aid: <Cross className="h-5 w-5 text-red-500" />,

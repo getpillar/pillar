@@ -6,7 +6,7 @@ import {
 import {
   CreateDumpsterSwapSchema,
   UpdateDumpsterSwapSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const wasteManagementRoutes: FastifyPluginAsync = async (fastify) => {
   // List all dumpster swaps for a project

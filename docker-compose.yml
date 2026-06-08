@@ -1,38 +1,38 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: buildtrack-db
+    container_name: pillar-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: buildtrack
+      POSTGRES_DB: pillar
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d buildtrack"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pillar"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
     networks:
-      - buildtrack-network
+      - pillar-network
 
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
       target: builder
-    container_name: buildtrack-api
+    container_name: pillar-api
     restart: unless-stopped
-    command: pnpm --filter @buildtrack/api dev
+    command: pnpm --filter @pillar/api dev
     environment:
       NODE_ENV: development
       PORT: 4000
       HOST: 0.0.0.0
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/buildtrack?schema=public
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/pillar?schema=public
       JWT_SECRET: development-secret-change-in-production
       JWT_EXPIRES_IN: 15m
       REFRESH_TOKEN_EXPIRES_IN: 7d
@@ -46,16 +46,16 @@ services:
       postgres:
         condition: service_healthy
     networks:
-      - buildtrack-network
+      - pillar-network
 
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
       target: builder
-    container_name: buildtrack-web
+    container_name: pillar-web
     restart: unless-stopped
-    command: pnpm --filter @buildtrack/web dev --host
+    command: pnpm --filter @pillar/web dev --host
     environment:
       VITE_API_URL: http://localhost:4000
     ports:
@@ -66,13 +66,13 @@ services:
     depends_on:
       - api
     networks:
-      - buildtrack-network
+      - pillar-network
 
 volumes:
   postgres_data:
-    name: buildtrack-postgres-data
+    name: pillar-postgres-data
 
 networks:
-  buildtrack-network:
-    name: buildtrack-network
+  pillar-network:
+    name: pillar-network
     driver: bridge

@@ -33,7 +33,7 @@ COPY . .
 
 RUN pnpm db:generate
 
-RUN pnpm turbo run build --filter=@buildtrack/api
+RUN pnpm turbo run build --filter=@pillar/api
 
 RUN pnpm prune --prod
 
@@ -48,18 +48,18 @@ WORKDIR /app
 RUN apk add --no-cache openssl
 
 RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 buildtrack
+    adduser --system --uid 1001 pillar
 
 ENV NODE_ENV=production
 ENV PORT=4000
 ENV HOST=0.0.0.0
 
 # Preserve monorepo structure for pnpm symlinks
-COPY --from=builder --chown=buildtrack:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=buildtrack:nodejs /app/packages ./packages
-COPY --from=builder --chown=buildtrack:nodejs /app/apps/api ./apps/api
+COPY --from=builder --chown=pillar:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=pillar:nodejs /app/packages ./packages
+COPY --from=builder --chown=pillar:nodejs /app/apps/api ./apps/api
 
-USER buildtrack
+USER pillar
 
 EXPOSE 4000
 

@@ -1,10 +1,10 @@
-# BuildTrack
+# Pillar
 
 A scalable, multi-tenant platform for real estate and construction management.
 
 ## Who is this for?
 
-BuildTrack is designed for **General Contractors, Real Estate Developers, and Construction Managers** who need a centralized system to oversee multi-phase projects. It provides a single source of truth for field operations, resource allocation, and project tracking, eliminating the need for fragmented spreadsheets and legacy software.
+Pillar is designed for **General Contractors, Real Estate Developers, and Construction Managers** who need a centralized system to oversee multi-phase projects. It provides a single source of truth for field operations, resource allocation, and project tracking, eliminating the need for fragmented spreadsheets and legacy software.
 
 ## Core Platform Features
 
@@ -15,7 +15,7 @@ BuildTrack is designed for **General Contractors, Real Estate Developers, and Co
 
 ## Architecture & Tech Stack
 
-BuildTrack is a monorepo managed with **Turborepo** and **pnpm**, enforcing a clean separation of concerns:
+Pillar is a monorepo managed with **Turborepo** and **pnpm**, enforcing a clean separation of concerns:
 
 - **Frontend (`apps/web`)**: React + Vite application utilizing a feature-driven domain architecture.
 - **Backend (`apps/api`)**: Fastify-based REST API structured with Domain-Driven Design (DDD).

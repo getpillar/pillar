@@ -1,5 +1,5 @@
 import React from "react";
-import type { BurnoutAlert } from "@buildtrack/shared";
+import type { BurnoutAlert } from "@pillar/shared";
 
 interface BurnoutAlertsProps {
   alerts: BurnoutAlert[];

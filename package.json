@@ -1,8 +1,8 @@
 {
-  "name": "buildtrack",
+  "name": "pillar",
   "version": "0.0.1",
   "private": true,
-  "description": "BuildTrack - Scalable Multi-Tenant Real Estate & Construction Management Platform",
+  "description": "Pillar - Scalable Multi-Tenant Real Estate & Construction Management Platform",
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
@@ -12,15 +12,15 @@
     "db:generate": "turbo db:generate",
     "db:push": "turbo db:push",
     "db:migrate": "turbo db:migrate",
-    "db:studio": "pnpm --filter @buildtrack/database db:studio",
+    "db:studio": "pnpm --filter @pillar/database db:studio",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "docker:dev": "docker compose up -d",
     "docker:dev:build": "docker compose up -d --build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
     "docker:prod": "docker compose -f docker-compose.prod.yml up -d",
-    "docker:build:api": "docker build -f apps/api/Dockerfile -t buildtrack-api .",
-    "docker:build:web": "docker build -f apps/web/Dockerfile -t buildtrack-web ."
+    "docker:build:api": "docker build -f apps/api/Dockerfile -t pillar-api .",
+    "docker:build:web": "docker build -f apps/web/Dockerfile -t pillar-web ."
   },
   "devDependencies": {
     "@types/node": "^20.11.0",

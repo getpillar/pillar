@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 import { workerApi } from "@/lib/api";
 import { Link } from "react-router-dom";
-import type { CreateWorkerInput } from "@buildtrack/shared";
+import type { CreateWorkerInput } from "@pillar/shared";
 
 // Local component overrides to bypass alias issues
 const Button = ({ children, className, variant, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string }) => (

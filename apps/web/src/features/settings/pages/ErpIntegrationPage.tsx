@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { erpApi } from "@/lib/api";
 import { Database, RefreshCw, AlertCircle, CheckCircle2, XCircle, Link as LinkIcon, Unlink } from "lucide-react";
-import type { ErpProvider } from "@buildtrack/shared";
+import type { ErpProvider } from "@pillar/shared";
 
 const PROVIDERS: { id: ErpProvider; name: string; logo: string }[] = [
   { id: "quickbooks_online", name: "QuickBooks Online", logo: "bg-green-100 text-green-700" },
@@ -63,7 +63,7 @@ export function ErpIntegrationPage() {
           Financial & ERP Integrations
         </h2>
         <p className="text-sm text-gray-500 mt-1">
-          Connect BuildTrack with your accounting software to automatically sync expenses, budgets, and subcontractor payments.
+          Connect Pillar with your accounting software to automatically sync expenses, budgets, and subcontractor payments.
         </p>
       </div>
 
@@ -155,7 +155,7 @@ export function ErpIntegrationPage() {
             <div>
               <h4 className="text-sm font-bold text-amber-900">Bidirectional Sync Enabled</h4>
               <p className="text-sm text-amber-800 mt-1">
-                Data flows between BuildTrack and your ERP. In case of conflicts, the most recently updated record will take precedence. You can review synchronization logs in the advanced settings.
+                Data flows between Pillar and your ERP. In case of conflicts, the most recently updated record will take precedence. You can review synchronization logs in the advanced settings.
               </p>
             </div>
           </div>

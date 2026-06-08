@@ -1,5 +1,5 @@
 import type { ErpAdapter, ExternalExpense, ExternalPO, ExternalAccount } from "./erp-adapter.interface.js";
-import type { ErpConnection } from "@buildtrack/database";
+import type { ErpConnection } from "@pillar/database";
 
 export class QuickBooksAdapter implements ErpAdapter {
   constructor(_connection: ErpConnection) {

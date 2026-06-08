@@ -5,7 +5,7 @@ import type {
   RetainageReleaseDTO,
   CreateRetainageRecordPayload,
   RequestRetainageReleasePayload
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const retainageApi = {
   getProjectRecords: (projectId: string) =>

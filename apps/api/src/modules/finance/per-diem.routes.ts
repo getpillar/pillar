@@ -1,9 +1,9 @@
 import { FastifyPluginAsync } from "fastify";
-import { prisma } from "@buildtrack/database";
+import { prisma } from "@pillar/database";
 import { 
   CalculatePerDiemSchema,
   CreatePerDiemRecordSchema
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 import { lookupGsaRate } from "./gsa-rates";
 
 export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {

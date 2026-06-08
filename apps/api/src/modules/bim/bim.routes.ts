@@ -1,9 +1,8 @@
 import { FastifyPluginAsync } from "fastify";
-import { prisma } from "@buildtrack/database";
-import { CreateBimModelSchema, CreateBimClashSchema } from "@buildtrack/shared";
+import { prisma } from "@pillar/database";
+import { CreateBimModelSchema, CreateBimClashSchema } from "@pillar/shared";
 
 const bimRoutes: FastifyPluginAsync = async (fastify) => {
-  // Get all BIM models for a project
   fastify.get(
     "/projects/:projectId/bim-models",
     {
@@ -28,14 +27,14 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
             select: { id: true, name: true, avatarUrl: true },
           },
           _count: {
-            select: { clashes: true }
-          }
+            select: { clashes: true },
+          },
         },
         orderBy: { createdAt: "desc" },
       });
 
       return reply.send(models);
-    }
+    },
   );
 
   // Get a single BIM model and its clashes
@@ -63,11 +62,11 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
           clashes: {
             include: {
               reporter: {
-                select: { id: true, name: true, avatarUrl: true }
-              }
+                select: { id: true, name: true, avatarUrl: true },
+              },
             },
-            orderBy: { createdAt: "desc" }
-          }
+            orderBy: { createdAt: "desc" },
+          },
         },
       });
 
@@ -76,7 +75,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return reply.send(model);
-    }
+    },
   );
 
   // Create a new BIM model record
@@ -95,13 +94,17 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const user = request.user as { tenantId?: string; id?: string } | undefined;
+      const user = request.user as
+        | { tenantId?: string; id?: string }
+        | undefined;
       const tenantId = user?.tenantId || "placeholder-tenant";
       const userId = user?.id || "placeholder-user";
 
       const parsed = CreateBimModelSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply.status(400).send({ error: "Invalid payload", details: parsed.error });
+        return reply
+          .status(400)
+          .send({ error: "Invalid payload", details: parsed.error });
       }
 
       const model = await prisma.bimModel.create({
@@ -114,12 +117,12 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         include: {
           uploader: {
             select: { id: true, name: true, avatarUrl: true },
-          }
-        }
+          },
+        },
       });
 
       return reply.status(201).send(model);
-    }
+    },
   );
 
   // Create a clash
@@ -142,7 +145,9 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
 
       const parsed = CreateBimClashSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply.status(400).send({ error: "Invalid payload", details: parsed.error });
+        return reply
+          .status(400)
+          .send({ error: "Invalid payload", details: parsed.error });
       }
 
       const clash = await prisma.bimClash.create({
@@ -154,12 +159,12 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         include: {
           reporter: {
             select: { id: true, name: true, avatarUrl: true },
-          }
-        }
+          },
+        },
       });
 
       return reply.status(201).send(clash);
-    }
+    },
   );
 };
 

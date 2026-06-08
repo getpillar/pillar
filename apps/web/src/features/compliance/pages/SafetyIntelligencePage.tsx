@@ -27,7 +27,7 @@ import type {
   RiskFactor,
   SafetyRecommendation,
   SubcontractorRisk,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 function RiskGauge({ score }: { score: number }) {
   // Color based on score: <40 Green, 40-70 Yellow, >70 Red

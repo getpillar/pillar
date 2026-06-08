@@ -1,9 +1,9 @@
 import { FastifyPluginAsync } from "fastify";
-import { prisma } from "@buildtrack/database";
+import { prisma } from "@pillar/database";
 import { 
   CreateCheckRunSchema,
   AddCheckRunItemSchema
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", async (_request, _reply) => {

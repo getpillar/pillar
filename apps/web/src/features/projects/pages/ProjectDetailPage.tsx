@@ -14,7 +14,7 @@ import {
   Link2,
 } from "lucide-react";
 import { clientPortalApi, projectUpdatesApi, projectsApi } from "@/lib/api";
-import { formatCurrency, formatDate } from "@buildtrack/shared";
+import { formatCurrency, formatDate } from "@pillar/shared";
 import type { LucideIcon } from "lucide-react";
 import type { AxiosError } from "axios";
 

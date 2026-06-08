@@ -51,9 +51,8 @@ const subcontractorIdParamSchema = z.object({
   subcontractorId: z.string().uuid("Invalid subcontractor ID"),
 });
 
-/**
- * Enriches insurance certificate records with computed expiry fields.
- */
+// Enriches insurance certificate records with computed expiry fields.
+
 function enrichCertificate(cert: Record<string, unknown>) {
   const now = new Date();
   const expirationDate = cert.expirationDate as Date;
@@ -163,28 +162,25 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
   });
 
   // List COIs for a specific subcontractor
-  fastify.get(
-    "/subcontractor/:subcontractorId",
-    async (request, reply) => {
-      const { subcontractorId } = subcontractorIdParamSchema.parse(
-        request.params,
-      );
-      const tenantId = request.tenantId;
+  fastify.get("/subcontractor/:subcontractorId", async (request, reply) => {
+    const { subcontractorId } = subcontractorIdParamSchema.parse(
+      request.params,
+    );
+    const tenantId = request.tenantId;
 
-      const certificates = await fastify.prisma.insuranceCertificate.findMany({
-        where: { subcontractorId, tenantId },
-        include: {
-          project: { select: { id: true, name: true } },
-        },
-        orderBy: { expirationDate: "asc" },
-      });
+    const certificates = await fastify.prisma.insuranceCertificate.findMany({
+      where: { subcontractorId, tenantId },
+      include: {
+        project: { select: { id: true, name: true } },
+      },
+      orderBy: { expirationDate: "asc" },
+    });
 
-      return reply.send({
-        success: true,
-        data: certificates.map(enrichCertificate),
-      });
-    },
-  );
+    return reply.send({
+      success: true,
+      data: certificates.map(enrichCertificate),
+    });
+  });
 
   // Dashboard: all expiring/expired across tenant
   fastify.get("/expiring", async (request, reply) => {

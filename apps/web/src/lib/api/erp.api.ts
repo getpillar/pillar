@@ -1,5 +1,5 @@
 import { api } from "./core";
-import type { ErpConnection, ErpProvider } from "@buildtrack/shared";
+import type { ErpConnection, ErpProvider } from "@pillar/shared";
 
 export const erpApi = {
   getConnections: async () => {

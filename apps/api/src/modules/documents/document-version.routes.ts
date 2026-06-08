@@ -5,7 +5,7 @@ import {
   createDocumentVersionSchema,
   createDocumentApprovalSchema,
   updateDocumentApprovalSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 import { z } from "zod";
 
 const documentIdParamSchema = z.object({

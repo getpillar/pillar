@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-const CACHE_NAME = "buildtrack-offline-v1";
+const CACHE_NAME = "pillar-offline-v1";
 
 // Cache necessary UI assets so the app skeleton loads offline
 const STATIC_ASSETS = [

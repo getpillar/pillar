@@ -10,7 +10,7 @@ import {
 import { perDiemApi } from "@/lib/api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
-import { PerDiemRecordDTO } from "@buildtrack/shared";
+import { PerDiemRecordDTO } from "@pillar/shared";
 
 function formatCurrency(amount: number | string) {
   return new Intl.NumberFormat("en-US", {

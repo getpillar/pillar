@@ -11,7 +11,7 @@ import type {
   BulkCreateShiftInput,
   CapacitySummary,
   BurnoutAlert
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 // ============================================================================
 // WORKERS

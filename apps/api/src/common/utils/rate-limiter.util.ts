@@ -22,9 +22,6 @@ export class RateLimiter {
   /**
    * Checks if the given key has exceeded the rate limit.
    * Increments the attempt counter for the key.
-   *
-   * @param key A unique identifier (e.g., IP address, user ID, or email)
-   * @returns `true` if the request should be allowed, `false` if rate-limited
    */
   public check(key: string): boolean {
     const now = Date.now();
@@ -37,7 +34,6 @@ export class RateLimiter {
     }
 
     if (record.count >= this.limit) {
-      // Limit exceeded
       return false;
     }
 

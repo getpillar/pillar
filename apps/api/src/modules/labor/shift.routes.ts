@@ -7,7 +7,7 @@ import {
   createShiftAssignmentSchema,
   updateShiftAssignmentSchema,
   bulkCreateShiftSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 // Helper function to check if two time ranges overlap
 // times are in HH:MM format

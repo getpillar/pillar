@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { capacityQuerySchema } from "@buildtrack/shared";
+import { capacityQuerySchema } from "@pillar/shared";
 
 export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
   // Aggregated capacity view

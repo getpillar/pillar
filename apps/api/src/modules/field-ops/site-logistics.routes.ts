@@ -6,7 +6,7 @@ import {
 import {
   CreateSiteLogisticsPlanSchema,
   UpdateSiteLogisticsPlanSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
   // Get all site logistics plans for a project

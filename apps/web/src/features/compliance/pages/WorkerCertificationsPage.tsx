@@ -5,7 +5,7 @@ import { complianceApi } from "@/lib/api";
 import { workerApi } from "@/lib/api/labor.api";
 
 import type { LucideIcon } from "lucide-react";
-import type { WorkerCertification, WorkerCertificationStatus } from "@buildtrack/shared";
+import type { WorkerCertification, WorkerCertificationStatus } from "@pillar/shared";
 
 const statusConfig: Record<
   WorkerCertificationStatus,

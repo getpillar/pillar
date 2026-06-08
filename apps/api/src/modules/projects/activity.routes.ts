@@ -198,7 +198,7 @@ function formatActivityDescription(
 
 // Activity logging helper (to be used by other routes)
 export async function logActivity(
-  prisma: import("@buildtrack/database").PrismaClient,
+  prisma: import("@pillar/database").PrismaClient,
   {
     tenantId,
     projectId,
@@ -236,9 +236,9 @@ export async function logActivity(
         entityId,
         entityName,
         changes: (changes ||
-          {}) as import("@buildtrack/database").Prisma.InputJsonValue,
+          {}) as import("@pillar/database").Prisma.InputJsonValue,
         metadata: (metadata ||
-          {}) as import("@buildtrack/database").Prisma.InputJsonValue,
+          {}) as import("@pillar/database").Prisma.InputJsonValue,
         ipAddress,
         userAgent,
       },

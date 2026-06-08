@@ -91,7 +91,7 @@ export function InvitationAcceptPage() {
           Invitation
         </p>
         <h1 className="text-3xl text-white tracking-tight mb-3">
-          Join {invitation?.tenantName || "BuildTrack"}
+          Join {invitation?.tenantName || "Pillar"}
         </h1>
         <p className="text-sm text-[#718096]">
           Accept your workspace invitation and continue into the project portal.

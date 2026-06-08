@@ -39,9 +39,6 @@ export class TTLCache<T> {
     });
   }
 
-  /**
-   * Explicitly removes a key from the cache.
-   */
   public delete(key: string): void {
     this.store.delete(key);
   }

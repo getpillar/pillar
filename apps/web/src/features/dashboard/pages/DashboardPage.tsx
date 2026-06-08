@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { projectsApi } from "@/lib/api";
 
-import { formatCurrency } from "@buildtrack/shared";
+import { formatCurrency } from "@pillar/shared";
 
 // Animated counter hook
 function useAnimatedCounter(end: number, duration: number = 1500) {

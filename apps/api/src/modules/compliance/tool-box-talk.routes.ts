@@ -64,7 +64,7 @@ const bulkAttendeeSchema = z.object({
  * Generates the next sequential talk number for a project.
  */
 async function getNextTalkNumber(
-  prisma: typeof import("@buildtrack/database").prisma,
+  prisma: typeof import("@pillar/database").prisma,
   projectId: string,
 ): Promise<string> {
   const lastTalk = await prisma.toolBoxTalk.findFirst({

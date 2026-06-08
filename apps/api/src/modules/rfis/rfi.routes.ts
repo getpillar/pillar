@@ -77,7 +77,7 @@ const closeRFISchema = z.object({
  * The frontend/reports will display as PROJ-RFI-001
  */
 async function generateRFINumber(
-  tx: import("@buildtrack/database").Prisma.TransactionClient,
+  tx: import("@pillar/database").Prisma.TransactionClient,
   projectId: string,
 ): Promise<string> {
   const lastRFI = await tx.rFI.findFirst({

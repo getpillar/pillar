@@ -1,5 +1,5 @@
 import React from "react";
-import type { CapacitySummary } from "@buildtrack/shared";
+import type { CapacitySummary } from "@pillar/shared";
 
 interface CapacityHeatmapProps {
   summary: CapacitySummary;

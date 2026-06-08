@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 import { workerApi, shiftApi } from "@/lib/api";
 import { format } from "date-fns";
-import type { CreateWorkerSkillInput, CreateShiftAssignmentInput } from "@buildtrack/shared";
+import type { CreateWorkerSkillInput, CreateShiftAssignmentInput } from "@pillar/shared";
 import { ShiftCalendar } from "../components/ShiftCalendar";
 
 const Button = ({ children, className, variant, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string }) => (

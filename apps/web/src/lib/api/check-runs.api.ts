@@ -4,7 +4,7 @@ import {
   CheckRunItemDTO, 
   CreateCheckRunPayload, 
   AddCheckRunItemPayload
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const checkRunsApi = {
   getRuns: async () => {

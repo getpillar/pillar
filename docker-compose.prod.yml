@@ -1,7 +1,7 @@
 services:
   api:
-    image: ${API_IMAGE:-buildtrack-api:latest}
-    container_name: buildtrack-api-prod
+    image: ${API_IMAGE:-pillar-api:latest}
+    container_name: pillar-api-prod
     restart: always
     environment:
       NODE_ENV: production
@@ -19,7 +19,7 @@ services:
       retries: 3
       start_period: 10s
     networks:
-      - buildtrack-network
+      - pillar-network
     deploy:
       resources:
         limits:
@@ -30,8 +30,8 @@ services:
           memory: 256M
 
   web:
-    image: ${WEB_IMAGE:-buildtrack-web:latest}
-    container_name: buildtrack-web-prod
+    image: ${WEB_IMAGE:-pillar-web:latest}
+    container_name: pillar-web-prod
     restart: always
     depends_on:
       - api
@@ -42,7 +42,7 @@ services:
       retries: 3
       start_period: 5s
     networks:
-      - buildtrack-network
+      - pillar-network
     deploy:
       resources:
         limits:
@@ -54,7 +54,7 @@ services:
 
   caddy:
     image: caddy:2-alpine
-    container_name: buildtrack-caddy-prod
+    container_name: pillar-caddy-prod
     restart: always
     ports:
       - "80:80"
@@ -64,18 +64,18 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     networks:
-      - buildtrack-network
+      - pillar-network
     depends_on:
       - web
       - api
 
 volumes:
   caddy_data:
-    name: buildtrack-caddy-data-prod
+    name: pillar-caddy-data-prod
   caddy_config:
-    name: buildtrack-caddy-config-prod
+    name: pillar-caddy-config-prod
 
 networks:
-  buildtrack-network:
-    name: buildtrack-network-prod
+  pillar-network:
+    name: pillar-network-prod
     driver: bridge

@@ -6,7 +6,7 @@ import { VersionSelector } from "../components/VersionSelector";
 import { DiffControls } from "../components/DiffControls";
 import { DiffViewport } from "../components/DiffViewport";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
-import type { DiffOptions } from "@buildtrack/shared";
+import type { DiffOptions } from "@pillar/shared";
 
 interface DiffStats {
   totalPixels: number;

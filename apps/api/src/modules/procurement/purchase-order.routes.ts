@@ -1,5 +1,5 @@
 import { FastifyInstance } from "fastify";
-import { prisma } from "@buildtrack/database";
+import { prisma } from "@pillar/database";
 import {
   createPurchaseOrderSchema,
   updatePurchaseOrderSchema,
@@ -9,7 +9,7 @@ import {
   UpdatePurchaseOrderInput,
   CreatePurchaseOrderItemInput,
   UpdatePurchaseOrderItemInput,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 import { z } from "zod";
 
 export async function purchaseOrderRoutes(fastify: FastifyInstance) {

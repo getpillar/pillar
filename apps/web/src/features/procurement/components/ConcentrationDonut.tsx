@@ -7,7 +7,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
-import type { ConcentrationVendor } from "@buildtrack/shared";
+import type { ConcentrationVendor } from "@pillar/shared";
 
 const PALETTE = [
   "#A68B5B", "#3B82F6", "#10B981", "#F59E0B", "#EF4444",

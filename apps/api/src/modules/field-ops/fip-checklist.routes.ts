@@ -4,7 +4,7 @@ import {
   CreateFipChecklistSchema,
   UpdateFipChecklistSchema,
   UpdateFipChecklistItemSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 const getFipChecklistsQuerySchema = z.object({
   status: z.string().optional(),

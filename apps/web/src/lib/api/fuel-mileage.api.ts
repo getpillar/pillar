@@ -8,7 +8,7 @@ import type {
   UpdateFuelLogInput,
   CreateMileageLogInput,
   UpdateMileageLogInput,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 interface PagedResponse<T> {
   data: T[];

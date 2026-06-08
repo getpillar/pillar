@@ -3,7 +3,7 @@ import * as pdfjsLib from "pdfjs-dist";
 import type { RenderParameters } from "pdfjs-dist/types/src/display/api";
 import { ComparisonSlider } from "./ComparisonSlider";
 import { useDiffEngine } from "../hooks/useDiffEngine";
-import type { DiffOptions } from "@buildtrack/shared";
+import type { DiffOptions } from "@pillar/shared";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",

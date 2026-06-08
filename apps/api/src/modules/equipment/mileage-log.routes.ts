@@ -1,6 +1,6 @@
 import { FastifyInstance } from "fastify";
-import { prisma } from "@buildtrack/database";
-import { createMileageLogSchema, updateMileageLogSchema } from "@buildtrack/shared";
+import { prisma } from "@pillar/database";
+import { createMileageLogSchema, updateMileageLogSchema } from "@pillar/shared";
 import { z } from "zod";
 
 // ── Route Plugin ─────────────────────────────────────────────────────────────

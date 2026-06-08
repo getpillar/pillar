@@ -1,6 +1,6 @@
 import { useParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { formatCurrency } from "@buildtrack/shared";
+import { formatCurrency } from "@pillar/shared";
 import {
   DollarSign,
   TrendingUp,

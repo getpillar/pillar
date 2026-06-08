@@ -1,5 +1,5 @@
 {
-  "name": "@buildtrack/api",
+  "name": "@pillar/api",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -11,8 +11,8 @@
     "clean": "rm -rf dist .turbo node_modules"
   },
   "dependencies": {
-    "@buildtrack/database": "workspace:*",
-    "@buildtrack/shared": "workspace:*",
+    "@pillar/database": "workspace:*",
+    "@pillar/shared": "workspace:*",
     "@fastify/cookie": "^10.0.0",
     "@fastify/cors": "^10.0.0",
     "@fastify/helmet": "^12.0.0",

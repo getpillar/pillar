@@ -1,8 +1,8 @@
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { fuelMileageApi } from "@/lib/api";
-import type { CreateMileageLogInput } from "@buildtrack/shared";
-import { DEFAULT_IRS_RATE } from "@buildtrack/shared";
+import type { CreateMileageLogInput } from "@pillar/shared";
+import { DEFAULT_IRS_RATE } from "@pillar/shared";
 
 interface MileageLogFormProps {
   equipmentId: string;

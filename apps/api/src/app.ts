@@ -7,7 +7,7 @@ import sensible from "@fastify/sensible";
 import rateLimit from "@fastify/rate-limit";
 import etag from "@fastify/etag";
 
-import { prisma } from "@buildtrack/database";
+import { prisma } from "@pillar/database";
 // ── Module Imports (domain-grouped) ──────────────────────────────────────────
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { projectRoutes } from "./modules/projects/project.routes.js";
@@ -124,9 +124,7 @@ export async function buildApp() {
     timestamp: new Date().toISOString(),
   }));
 
-  // ====================
   // PUBLIC ROUTES (no auth required)
-  // ====================
   await app.register(authRoutes, { prefix: "/api/v1/auth" });
 
   // Invitations & client portal have mixed public/private routes
@@ -137,13 +135,11 @@ export async function buildApp() {
   await app.register(subcontractorPortalRoutes, {
     prefix: "/api/v1/sub-portal",
   });
-  
+
   // ERP Webhooks (no auth required)
   await app.register(erpWebhookRoutes, { prefix: "/api/v1/erp/webhooks" });
 
-  // ====================
   // PROTECTED ROUTES (auth guard applied to all)
-  // ====================
   await app.register(
     async function protectedRoutes(instance) {
       await instance.register(authGuardPlugin);
@@ -195,11 +191,17 @@ export async function buildApp() {
 
       // Documents & Submittals
       await instance.register(documentRoutes, { prefix: "/documents" });
-      await instance.register(documentVersionRoutes, { prefix: "/document-versions" });
+      await instance.register(documentVersionRoutes, {
+        prefix: "/document-versions",
+      });
       await instance.register(submittalRoutes, { prefix: "/submittals" });
       await instance.register(blueprintRoutes, { prefix: "/blueprints" });
-      await instance.register(revisionOverlayRoutes, { prefix: "/revision-overlay" });
-      await instance.register(purchaseOrderRoutes, { prefix: "/purchase-orders" });
+      await instance.register(revisionOverlayRoutes, {
+        prefix: "/revision-overlay",
+      });
+      await instance.register(purchaseOrderRoutes, {
+        prefix: "/purchase-orders",
+      });
       await instance.register(vendorRoutes, { prefix: "/vendors" });
       await instance.register(workerRoutes, { prefix: "/workers" });
       await instance.register(shiftRoutes, { prefix: "/shifts" });
@@ -303,7 +305,6 @@ export async function buildApp() {
       await instance.register(meetingMinutesRoutes, {
         prefix: "/meetings",
       });
-
 
       // Check Runs
       await instance.register(checkRunRoutes, {

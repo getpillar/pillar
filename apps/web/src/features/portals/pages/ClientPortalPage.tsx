@@ -8,7 +8,7 @@ import {
   FileText,
   CheckCircle2,
 } from "lucide-react";
-import { formatDate } from "@buildtrack/shared";
+import { formatDate } from "@pillar/shared";
 
 type PortalOverview = {
   id: string;

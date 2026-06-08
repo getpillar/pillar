@@ -4,7 +4,7 @@ import {
   createWorkerSchema,
   updateWorkerSchema,
   createWorkerSkillSchema,
-} from "@buildtrack/shared";
+} from "@pillar/shared";
 
 export const workerRoutes: FastifyPluginAsync = async (fastify) => {
   // Get all workers for tenant

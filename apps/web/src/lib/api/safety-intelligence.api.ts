@@ -1,5 +1,5 @@
 import { api } from "./core";
-import type { SafetyRiskSnapshot } from "@buildtrack/shared";
+import type { SafetyRiskSnapshot } from "@pillar/shared";
 
 export const safetyIntelligenceApi = {
   getDashboard: async (projectId: string) => {

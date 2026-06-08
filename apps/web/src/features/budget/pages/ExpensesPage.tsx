@@ -12,8 +12,8 @@ import {
   Building2,
 } from "lucide-react";
 import { expenseApi } from "@/lib/api";
-import type { Expense } from "@buildtrack/shared";
-import { formatCurrency } from "@buildtrack/shared";
+import type { Expense } from "@pillar/shared";
+import { formatCurrency } from "@pillar/shared";
 import { ExpenseCreateModal } from "@/features/budget/components/ExpenseCreateModal";
 
 const STATUS_COLORS: Record<string, string> = {

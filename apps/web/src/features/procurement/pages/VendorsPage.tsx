@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, Building2, Phone, Mail, FileText, XCircle } from "lucide-react";
 import { vendorApi } from "@/lib/api/procurement.api";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
-import { CreateVendorInput } from "@buildtrack/shared";
+import { CreateVendorInput } from "@pillar/shared";
 
 const Card = ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <div className={`bg-[#0A0A0A] border border-[#1A1A1A] ${className || ""}`}>{children}</div>;
 const CardContent = ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <div className={`p-6 ${className || ""}`}>{children}</div>;

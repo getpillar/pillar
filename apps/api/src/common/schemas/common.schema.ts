@@ -1,11 +1,9 @@
 import { z } from "zod";
 
-// ─── Reusable Query Schemas ──────────────────────────────────────────────────
+//  Reusable Query Schemas
 
 /**
  * Pagination query parameters with safe defaults and bounds.
- * Use `.parse(request.query)` in route handlers to replace unsafe
- * `request.query as Record<string, string>` casts.
  */
 export const paginationQuerySchema = z.object({
   page: z.string().default("1").transform(Number).pipe(z.number().int().min(1)),
@@ -24,11 +22,10 @@ export const listQuerySchema = paginationQuerySchema.extend({
   status: z.string().optional(),
 });
 
-// ─── Reusable Param Schemas ──────────────────────────────────────────────────
+//  Reusable Param Schemas
 
 /**
  * UUID route param validation.
- * Use `.parse(request.params)` to replace `request.params as { id: string }`.
  */
 export const idParamSchema = z.object({
   id: z.string().uuid("Invalid resource ID"),

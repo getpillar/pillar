@@ -10,7 +10,7 @@ import {
   CheckCircle,
 } from "lucide-react";
 import { insuranceCertificateApi, subcontractorApi } from "@/lib/api";
-import { formatCurrency } from "@buildtrack/shared";
+import { formatCurrency } from "@pillar/shared";
 
 import type { LucideIcon } from "lucide-react";
 

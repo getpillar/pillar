@@ -6,7 +6,7 @@ const HOST = process.env.HOST || "0.0.0.0";
 async function start() {
   const app = await buildApp();
 
-  // ── Graceful shutdown ──────────────────────────────────────────────────
+  //  Graceful shutdown
   const shutdown = async (signal: string) => {
     app.log.info(`Received ${signal}. Shutting down gracefully…`);
     try {

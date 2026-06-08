@@ -1,6 +1,6 @@
 import { FastifyInstance } from "fastify";
-import { prisma } from "@buildtrack/database";
-import { createVendorPerformanceLogSchema, CreateVendorPerformanceLogInput } from "@buildtrack/shared";
+import { prisma } from "@pillar/database";
+import { createVendorPerformanceLogSchema, CreateVendorPerformanceLogInput } from "@pillar/shared";
 import { z } from "zod";
 
 // ── Score computation helper ─────────────────────────────────────────────────
