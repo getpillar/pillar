@@ -50,6 +50,9 @@ importers:
       '@fastify/cors':
         specifier: ^10.0.0
         version: 10.1.0
+      '@fastify/etag':
+        specifier: ^6.0.1
+        version: 6.1.0
       '@fastify/helmet':
         specifier: ^12.0.0
         version: 12.0.1
@@ -2023,6 +2026,12 @@ packages:
 
   /@fastify/error@4.2.0:
     resolution: {integrity: sha512-RSo3sVDXfHskiBZKBPRgnQTtIqpi/7zhJOEmAxCiBcM7d0uwdGdxLlsCaLzGs8v8NnxIRlfG0N51p5yFaOentQ==}
+    dev: false
+
+  /@fastify/etag@6.1.0:
+    resolution: {integrity: sha512-95fxJ1YHSh1p76+tXyFvluy/H1G1Z+f7fSlv8CQxAFCuGIr/DgtwAYAfZIG//WuKZ7UB4TBLJOX14ZaIPqEirQ==}
+    dependencies:
+      fastify-plugin: 5.1.0
     dev: false
 
   /@fastify/fast-json-stringify-compiler@5.0.3:
