@@ -302,10 +302,6 @@ export async function buildApp() {
         prefix: "/meetings",
       });
 
-      // ERP Connections
-      await instance.register(erpConnectionRoutes, {
-        prefix: "/erp-connections",
-      });
 
       // Check Runs
       await instance.register(checkRunRoutes, {
