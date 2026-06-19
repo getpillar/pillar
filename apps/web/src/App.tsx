@@ -12,6 +12,11 @@ const LandingPage = lazy(() =>
     default: m.LandingPage,
   })),
 );
+const DocsRouter = lazy(() =>
+  import("@/features/docs/DocsRouter").then((m) => ({
+    default: m.DocsRouter,
+  })),
+);
 const LoginPage = lazy(() =>
   import("@/features/auth/pages/LoginPage").then((m) => ({
     default: m.LoginPage,
@@ -389,6 +394,7 @@ export default function App() {
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<LandingPage />} />
+          <Route path="/docs/*" element={<DocsRouter />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/invite/:token" element={<InvitationAcceptPage />} />

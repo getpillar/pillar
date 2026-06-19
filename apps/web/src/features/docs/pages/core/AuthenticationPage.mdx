@@ -1,0 +1,31 @@
+# Authentication & Identity
+
+## Overview
+Pillar uses a secure, token-based authentication system to manage user identity and access across the platform. It ensures that sensitive construction data is protected while providing a seamless login experience for team members, subcontractors, and clients.
+
+## Key Concepts
+- **User Account:** A global identity within Pillar. A user can belong to multiple tenants (companies).
+- **Tenant Membership:** The specific association and role a user has within a given tenant.
+- **Invitations:** Secure, time-bound tokens used to invite new members to a tenant.
+
+## How to Use
+
+### Signing Up / Logging In
+1. Navigate to the Pillar **Landing Page** and click **Sign In** or **Start Project**.
+2. If you are an existing user, enter your credentials. If you are a new user invited by a project manager, click the secure link in your email to accept the invitation.
+3. Upon login, you will be automatically routed to the Dashboard of your default or most recently accessed Tenant.
+
+### Managing Invitations
+1. Go to **Settings > Team**.
+2. Click **Invite Member**.
+3. Enter the email address and select the appropriate Role (e.g., Manager, Member, Subcontractor).
+4. Pillar will dispatch an email with an `invite/:token` link.
+
+## Best Practices
+- **Use Role-Based Access:** Do not give `Admin` privileges to field workers. Use roles like `Viewer` or `Subcontractor` to enforce least privilege.
+- **Monitor Access:** Regularly review the **Team Settings** to ensure that former employees or completed subcontractors have their access revoked.
+
+## Role Permissions
+- **Tenant Admin:** Can invite users, change roles, and modify tenant-wide settings.
+- **Tenant Member:** Standard access to projects they are assigned to.
+- **Subcontractor / Client:** Restricted access. Can only view specific project details exposed via Portals.

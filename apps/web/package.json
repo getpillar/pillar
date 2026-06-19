@@ -11,6 +11,7 @@
     "clean": "rm -rf dist .turbo node_modules"
   },
   "dependencies": {
+    "@mdx-js/react": "^3.1.1",
     "@pillar/shared": "workspace:*",
     "@radix-ui/react-avatar": "^1.0.4",
     "@radix-ui/react-dialog": "^1.0.5",
@@ -43,8 +44,10 @@
     "react-hook-form": "^7.49.3",
     "react-konva": "^19.2.3",
     "react-leaflet": "^4.2.1",
+    "react-markdown": "^10.1.0",
     "react-router-dom": "^6.21.2",
     "recharts": "^3.8.1",
+    "remark-gfm": "^4.0.1",
     "tailwind-merge": "^2.2.0",
     "use-image": "^1.1.4",
     "uuid": "^14.0.0",
@@ -54,6 +57,8 @@
     "zustand": "^4.4.7"
   },
   "devDependencies": {
+    "@mdx-js/rollup": "^3.1.1",
+    "@tailwindcss/typography": "^0.5.20",
     "@types/leaflet": "^1.9.21",
     "@types/pdfjs-dist": "^2.10.378",
     "@types/react": "^18.2.48",
@@ -70,6 +75,6 @@
     "postcss": "^8.4.33",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.3.3",
-    "vite": "^5.0.11"
+    "vite": "^6.4.3"
   }
 }
