@@ -1,0 +1,235 @@
+import { prisma } from "@pillar/database";
+import crypto from "crypto";
+import { CreateMaterialItemInput, UpdateMaterialItemInput, CreateMaterialTransactionInput } from "@pillar/shared";
+
+export const getProjectMaterials = async (
+  projectId: string,
+  tenantId: string,
+  query: { category?: string; status?: string }
+) => {
+  const { category, status } = query;
+
+  const items = await prisma.materialItem.findMany({
+    where: {
+      projectId,
+      tenantId,
+      ...(category && { category }),
+      ...(status && { status }),
+      isActive: true,
+    },
+    orderBy: { name: "asc" },
+  });
+
+  return { data: items };
+};
+
+export const getInventorySummary = async (projectId: string, tenantId: string) => {
+  const items = await prisma.materialItem.findMany({
+    where: { projectId, tenantId, isActive: true },
+  });
+
+  const startOfMonth = new Date();
+  startOfMonth.setDate(1);
+  startOfMonth.setHours(0, 0, 0, 0);
+
+  const wasteTransactions = await prisma.materialTransaction.findMany({
+    where: {
+      materialItem: { projectId, tenantId },
+      transactionType: "waste",
+      performedAt: { gte: startOfMonth },
+    },
+  });
+
+  const totalItems = items.length;
+  const totalValue = items.reduce(
+    (sum, item) => sum + (item.totalValue?.toNumber() || 0),
+    0
+  );
+  const lowStockCount = items.filter(
+    (item) => item.status === "low_stock" || item.status === "out_of_stock"
+  ).length;
+  const wasteThisMonth = wasteTransactions.reduce(
+    (sum, tx) => sum + Math.abs(tx.quantity.toNumber()),
+    0
+  );
+
+  return {
+    data: { totalItems, totalValue, lowStockCount, wasteThisMonth },
+  };
+};
+
+export const getReorderAlerts = async (projectId: string, tenantId: string) => {
+  const items = await prisma.materialItem.findMany({
+    where: {
+      projectId,
+      tenantId,
+      isActive: true,
+      status: { in: ["low_stock", "out_of_stock"] },
+    },
+  });
+
+  return { data: items };
+};
+
+export const getMaterialByQrCode = async (qrCode: string, tenantId: string) => {
+  const item = await prisma.materialItem.findFirst({
+    where: { qrCode, tenantId, isActive: true },
+    include: { project: true },
+  });
+
+  if (!item) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: item };
+};
+
+export const getMaterialById = async (id: string, tenantId: string) => {
+  const item = await prisma.materialItem.findFirst({
+    where: { id, tenantId },
+    include: { transactions: { orderBy: { performedAt: "desc" }, take: 10 } },
+  });
+
+  if (!item) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: item };
+};
+
+export const createMaterial = async (params: {
+  tenantId: string;
+  createdBy: string;
+  [key: string]: unknown;
+}) => {
+  const { tenantId, createdBy, ...data } = params;
+
+  const qrCode = (data.qrCode as string) || crypto.randomUUID();
+
+  const item = await prisma.materialItem.create({
+    data: {
+      ...(data as CreateMaterialItemInput),
+      tenantId,
+      createdBy,
+      qrCode,
+    },
+  });
+
+  return { data: item };
+};
+
+export const updateMaterial = async (
+  id: string,
+  tenantId: string,
+  data: UpdateMaterialItemInput
+) => {
+  const existing = await prisma.materialItem.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const item = await prisma.materialItem.update({
+    where: { id },
+    data,
+  });
+
+  return { data: item };
+};
+
+export const deleteMaterial = async (id: string, tenantId: string) => {
+  const item = await prisma.materialItem.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!item) {
+    return { error: "NOT_FOUND" };
+  }
+
+  await prisma.materialItem.update({
+    where: { id },
+    data: { isActive: false },
+  });
+
+  return { data: true };
+};
+
+export const logMaterialTransaction = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  body: CreateMaterialTransactionInput
+) => {
+  try {
+    const transaction = await prisma.$transaction(async (tx) => {
+      const item = await tx.materialItem.findFirst({
+        where: { id, tenantId },
+      });
+
+      if (!item) throw new Error("NOT_FOUND");
+
+      const previousQty = item.quantityOnHand.toNumber();
+      const delta =
+        body.transactionType === "usage" || body.transactionType === "waste"
+          ? -Math.abs(body.quantity as number)
+          : Math.abs(body.quantity as number);
+      const newQty = previousQty + delta;
+
+      const trx = await tx.materialTransaction.create({
+        data: {
+          tenantId,
+          materialItemId: id,
+          transactionType: body.transactionType,
+          quantity: body.quantity,
+          previousQty,
+          newQty,
+          referenceNumber: body.referenceNumber,
+          location: body.location,
+          taskDescription: body.taskDescription,
+          fromProjectId: body.fromProjectId,
+          toProjectId: body.toProjectId,
+          photoUrl: body.photoUrl,
+          notes: body.notes,
+          performedBy: userId,
+          performedAt: new Date(),
+        },
+      });
+
+      let status = "in_stock";
+      if (newQty <= 0) status = "out_of_stock";
+      else if (item.minimumStock && newQty <= item.minimumStock.toNumber())
+        status = "low_stock";
+
+      const unitCost = item.unitCost ? item.unitCost.toNumber() : 0;
+      const totalValue = newQty * unitCost;
+
+      await tx.materialItem.update({
+        where: { id },
+        data: { quantityOnHand: newQty, status, totalValue },
+      });
+
+      return trx;
+    });
+
+    return { data: transaction };
+  } catch (error) {
+    if (error instanceof Error && error.message === "NOT_FOUND") {
+      return { error: "NOT_FOUND" };
+    }
+    throw error;
+  }
+};
+
+export const getMaterialTransactions = async (
+  id: string,
+  tenantId: string
+) => {
+  const transactions = await prisma.materialTransaction.findMany({
+    where: { materialItemId: id, tenantId },
+    orderBy: { performedAt: "desc" },
+  });
+
+  return { data: transactions };
+};

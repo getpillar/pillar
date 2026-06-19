@@ -1,0 +1,130 @@
+import { prisma, Prisma } from "@pillar/database";
+
+export const getWorkers = async (tenantId: string) => {
+  const workers = await prisma.worker.findMany({
+    where: { tenantId, isActive: true },
+    include: {
+      skills: true,
+    },
+    orderBy: [{ createdAt: "desc" }],
+  });
+
+  return { data: workers };
+};
+
+export const getWorkerById = async (id: string, tenantId: string) => {
+  const worker = await prisma.worker.findFirst({
+    where: { id, tenantId },
+    include: {
+      skills: true,
+      shifts: {
+        where: {
+          shiftDate: { gte: new Date() },
+        },
+        orderBy: { shiftDate: "asc" },
+        take: 10,
+      },
+    },
+  });
+
+  if (!worker) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: worker };
+};
+
+export const createWorker = async (params: {
+  tenantId: string;
+  [key: string]: unknown;
+}) => {
+  const worker = await prisma.worker.create({
+    data: params as unknown as Prisma.WorkerUncheckedCreateInput,
+  });
+
+  return { data: worker };
+};
+
+export const updateWorker = async (
+  id: string,
+  tenantId: string,
+  data: Record<string, unknown>,
+) => {
+  const result = await prisma.worker.updateMany({
+    where: { id, tenantId },
+    data,
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updated = await prisma.worker.findFirst({
+    where: { id },
+    include: { skills: true },
+  });
+
+  return { data: updated };
+};
+
+export const deleteWorker = async (id: string, tenantId: string) => {
+  const result = await prisma.worker.updateMany({
+    where: { id, tenantId },
+    data: { isActive: false, status: "terminated" },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: true };
+};
+
+export const createWorkerSkill = async (
+  id: string,
+  tenantId: string,
+  data: {
+    skillName: string;
+    proficiency?: string;
+    certRequired?: boolean;
+  },
+) => {
+  const worker = await prisma.worker.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!worker) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const skill = await prisma.workerSkill.create({
+    data: {
+      workerId: id,
+      skillName: data.skillName,
+      proficiency: data.proficiency,
+      certRequired: data.certRequired,
+    },
+  });
+
+  return { data: skill };
+};
+
+export const deleteWorkerSkill = async (
+  id: string,
+  skillId: string,
+  tenantId: string,
+) => {
+  const worker = await prisma.worker.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!worker) {
+    return { error: "NOT_FOUND" };
+  }
+
+  await prisma.workerSkill.deleteMany({
+    where: { id: skillId, workerId: id },
+  });
+
+  return { data: true };
+};

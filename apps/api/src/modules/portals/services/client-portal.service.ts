@@ -1,0 +1,285 @@
+import { prisma } from "@pillar/database";
+import crypto from "node:crypto";
+import { hashToken } from "../../../common/utils/token.util.js";
+
+export const enableClientAccess = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const accessToken = crypto.randomBytes(32).toString("hex");
+
+  const result = await prisma.project.updateMany({
+    where: { id: projectId, tenantId },
+    data: {
+      clientAccessEnabled: true,
+      clientAccessToken: hashToken(accessToken),
+    },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const portalUrl = `${process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000"}/client/${accessToken}`;
+
+  return { data: { accessToken, portalUrl } };
+};
+
+export const disableClientAccess = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  await prisma.project.updateMany({
+    where: { id: projectId, tenantId },
+    data: { clientAccessEnabled: false, clientAccessToken: null },
+  });
+
+  return { data: true };
+};
+
+export const regenerateAccessToken = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  const newToken = crypto.randomBytes(32).toString("hex");
+
+  const result = await prisma.project.updateMany({
+    where: { id: projectId, tenantId, clientAccessEnabled: true },
+    data: { clientAccessToken: hashToken(newToken) },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const portalUrl = `${process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000"}/client/${newToken}`;
+
+  return { data: { accessToken: newToken, portalUrl } };
+};
+
+export const getProjectOverview = async (token: string) => {
+  const project = await prisma.project.findFirst({
+    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      status: true,
+      city: true,
+      state: true,
+      startDate: true,
+      estimatedEnd: true,
+      coverImage: true,
+      tenant: { select: { name: true, logoUrl: true } },
+    },
+  });
+
+  if (!project) {
+    return { error: "INVALID_TOKEN" };
+  }
+
+  return { data: project };
+};
+
+export const getProjectProgress = async (token: string) => {
+  const project = await prisma.project.findFirst({
+    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+    include: {
+      tasks: {
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          progressPercent: true,
+          dueDate: true,
+        },
+      },
+    },
+  });
+
+  if (!project) {
+    return { error: "INVALID_TOKEN" };
+  }
+
+  const tasks = project.tasks;
+  const totalTasks = tasks.length;
+  const completedTasks = tasks.filter((t) => t.status === "completed").length;
+  const overallProgress =
+    totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+  const statusBreakdown = {
+    pending: tasks.filter((t) => t.status === "pending").length,
+    in_progress: tasks.filter((t) => t.status === "in_progress").length,
+    completed: completedTasks,
+  };
+
+  const milestones = tasks
+    .filter((t) => t.dueDate)
+    .map((t) => ({
+      title: t.title,
+      dueDate: t.dueDate,
+      status: t.status,
+      progress: t.progressPercent,
+    }))
+    .sort(
+      (a, b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime(),
+    );
+
+  return {
+    data: {
+      overallProgress,
+      totalTasks,
+      completedTasks,
+      statusBreakdown,
+      milestones,
+    },
+  };
+};
+
+export const getProjectPhotos = async (
+  token: string,
+  category?: string,
+  limit: number = 20,
+) => {
+  const safeLimit = Math.min(
+    Number.isNaN(limit) || limit <= 0 ? 20 : limit,
+    100,
+  );
+
+  const project = await prisma.project.findFirst({
+    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "INVALID_TOKEN" };
+  }
+
+  const ALLOWED_CATEGORIES = ["progress", "completion"];
+  const safeCategory =
+    category && ALLOWED_CATEGORIES.includes(category) ? category : undefined;
+
+  const photos = await prisma.photo.findMany({
+    where: {
+      projectId: project.id,
+      category: safeCategory ?? { in: ALLOWED_CATEGORIES },
+    },
+    select: {
+      id: true,
+      url: true,
+      thumbnailUrl: true,
+      caption: true,
+      category: true,
+      takenAt: true,
+    },
+    orderBy: { takenAt: "desc" },
+    take: safeLimit,
+  });
+
+  return { data: photos };
+};
+
+export const getProjectTimeline = async (token: string) => {
+  const project = await prisma.project.findFirst({
+    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "INVALID_TOKEN" };
+  }
+
+  const tasks = await prisma.task.findMany({
+    where: { projectId: project.id, parentId: null },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      startDate: true,
+      dueDate: true,
+      progressPercent: true,
+      color: true,
+    },
+    orderBy: { startDate: "asc" },
+  });
+
+  return { data: tasks };
+};
+
+export const getProjectUpdates = async (
+  token: string,
+  limit: number = 20,
+) => {
+  const project = await prisma.project.findFirst({
+    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+    select: { id: true, tenantId: true },
+  });
+
+  if (!project) {
+    return { error: "INVALID_TOKEN" };
+  }
+
+  const parsedLimit = Math.min(Math.max(limit, 1), 50);
+
+  const updates = await prisma.projectUpdate.findMany({
+    where: {
+      projectId: project.id,
+      tenantId: project.tenantId,
+      audience: "client",
+    },
+    orderBy: { createdAt: "desc" },
+    take: parsedLimit,
+    select: {
+      id: true,
+      title: true,
+      body: true,
+      createdAt: true,
+      author: { select: { name: true } },
+    },
+  });
+
+  return { data: updates };
+};
+
+export const getProjectBudget = async (token: string) => {
+  const project = await prisma.project.findFirst({
+    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+    select: { id: true, budget: true },
+  });
+
+  if (!project) {
+    return { error: "INVALID_TOKEN" };
+  }
+
+  const budgetItems = await prisma.budgetItem.findMany({
+    where: { projectId: project.id },
+    select: { estimatedCost: true, actualCost: true, category: true },
+  });
+
+  const totalBudget =
+    project.budget != null
+      ? Number(project.budget)
+      : budgetItems.reduce((sum, i) => sum + Number(i.estimatedCost), 0);
+  const totalSpent = budgetItems.reduce(
+    (sum, i) => sum + Number(i.actualCost),
+    0,
+  );
+  const percentSpent =
+    totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
+
+  return {
+    data: {
+      totalBudget,
+      percentSpent,
+      isOnBudget: totalSpent <= totalBudget,
+    },
+  };
+};

@@ -1,0 +1,122 @@
+import { prisma } from "@pillar/database";
+
+export const getApprovedBlueprints = async (projectId: string, tenantId: string) => {
+  const approvedVersions = await prisma.documentVersion.findMany({
+    where: {
+      tenantId,
+      document: {
+        projectId,
+        approvals: {
+          some: {
+            status: "approved",
+            stampLabel: {
+              contains: "Approved",
+              mode: "insensitive",
+            },
+          },
+        },
+      },
+    },
+    include: {
+      document: {
+        select: {
+          name: true,
+          project: { select: { name: true } },
+          approvals: {
+            where: {
+              status: "approved",
+              stampLabel: {
+                contains: "Approved",
+                mode: "insensitive",
+              },
+            },
+            orderBy: {
+              reviewedAt: "desc",
+            },
+            take: 1,
+          },
+        },
+      },
+    },
+    orderBy: {
+      versionNumber: "desc",
+    },
+  });
+
+  const formatted = approvedVersions.map((v) => ({
+    id: v.id,
+    documentId: v.documentId,
+    documentVersionId: v.id,
+    versionNumber: v.versionNumber,
+    fileName: v.fileName,
+    storagePath: v.storagePath,
+    mimeType: v.mimeType,
+    sizeBytes: v.sizeBytes ? Number(v.sizeBytes) : null,
+    stampLabel: v.document.approvals[0]?.stampLabel || null,
+    projectId,
+    projectName: v.document.project?.name || "",
+    approvedAt: v.document.approvals[0]?.reviewedAt || null,
+  }));
+
+  return { data: formatted };
+};
+
+export const getBlueprintPins = async (documentVersionId: string, tenantId: string) => {
+  const pins = await prisma.blueprintPin.findMany({
+    where: {
+      tenantId,
+      documentVersionId,
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+
+  return { data: pins };
+};
+
+export const createBlueprintPin = async (params: {
+  tenantId: string;
+  userId: string;
+  documentVersionId: string;
+  pageNumber: number;
+  xPercent: number;
+  yPercent: number;
+  label?: string | null;
+  linkedEntityId?: string | null;
+  linkedEntityType?: string | null;
+}) => {
+  const { tenantId, userId, ...data } = params;
+
+  const pin = await prisma.blueprintPin.create({
+    data: {
+      tenantId,
+      createdBy: userId,
+      ...data,
+      label: data.label ? String(data.label) : "",
+    },
+  });
+
+  return { data: pin };
+};
+
+export const updateBlueprintPin = async (
+  id: string,
+  tenantId: string,
+  data: Record<string, unknown>,
+) => {
+  const pin = await prisma.blueprintPin.update({
+    where: { id, tenantId },
+    data,
+  });
+
+  return { data: pin };
+};
+
+export const deleteBlueprintPin = async (id: string, tenantId: string) => {
+  await prisma.blueprintPin.delete({
+    where: { id, tenantId },
+  });
+
+  return { data: true };
+};

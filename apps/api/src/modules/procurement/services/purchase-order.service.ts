@@ -1,0 +1,510 @@
+import { prisma } from "@pillar/database";
+import type { CreatePurchaseOrderItemInput } from "@pillar/shared";
+
+const generatePONumber = async (tenantId: string, projectId: string) => {
+  const count = await prisma.purchaseOrder.count({
+    where: { tenantId, projectId },
+  });
+  return `PO-${(count + 1).toString().padStart(3, "0")}`;
+};
+
+export const getPurchaseOrders = async (
+  projectId: string,
+  tenantId: string,
+  query: { status?: string },
+) => {
+  const { status } = query;
+
+  const where: Record<string, unknown> = {
+    tenantId,
+    projectId,
+  };
+
+  if (status) {
+    where.status = status;
+  }
+
+  const purchaseOrders = await prisma.purchaseOrder.findMany({
+    where,
+    include: {
+      vendor: {
+        select: { id: true, companyName: true, contactName: true },
+      },
+      requester: {
+        select: { id: true, name: true, email: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return { data: purchaseOrders };
+};
+
+export const getPurchaseOrderById = async (id: string, tenantId: string) => {
+  const purchaseOrder = await prisma.purchaseOrder.findUnique({
+    where: {
+      id,
+      tenantId,
+    },
+    include: {
+      items: {
+        orderBy: { sortOrder: "asc" },
+      },
+      statusHistory: {
+        orderBy: { createdAt: "desc" },
+      },
+      vendor: true,
+      requester: {
+        select: { id: true, name: true, email: true },
+      },
+      approvedBy: {
+        select: { id: true, name: true, email: true },
+      },
+      budgetItem: {
+        select: { id: true, category: true, description: true },
+      },
+      changeOrder: {
+        select: { id: true, coNumber: true, title: true },
+      },
+    },
+  });
+
+  if (!purchaseOrder) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: purchaseOrder };
+};
+
+export const createPurchaseOrder = async (params: {
+  tenantId: string;
+  userId: string;
+  projectId: string;
+  items?: CreatePurchaseOrderItemInput[];
+  [key: string]: unknown;
+}) => {
+  const { tenantId, userId, items, ...data } = params;
+
+  let subtotal = 0;
+  if (items && items.length > 0) {
+    subtotal = items.reduce(
+      (acc, item) => acc + item.quantity * item.unitCost,
+      0,
+    );
+  }
+
+  const taxAmount = subtotal * Number(data.taxRate ?? 0);
+  const totalAmount = subtotal + taxAmount + Number(data.shippingCost ?? 0);
+
+  const poNumber = await generatePONumber(tenantId, data.projectId);
+
+  const purchaseOrder = await prisma.$transaction(async (tx) => {
+    const po = await tx.purchaseOrder.create({
+      data: {
+        ...data,
+        title: String(data.title),
+        poNumber,
+        tenantId,
+        requestedBy: userId,
+        status: "draft",
+        subtotal,
+        taxAmount,
+        totalAmount,
+        items: items
+          ? {
+              create: items.map((item) => ({
+                ...item,
+                totalCost: item.quantity * item.unitCost,
+              })),
+            }
+          : undefined,
+      },
+      include: {
+        items: true,
+      },
+    });
+
+    await tx.purchaseOrderStatusHistory.create({
+      data: {
+        purchaseOrderId: po.id,
+        fromStatus: "",
+        toStatus: "draft",
+        changedBy: userId,
+        notes: "Initial draft created",
+      },
+    });
+
+    return po;
+  });
+
+  return { data: purchaseOrder };
+};
+
+export const updatePurchaseOrder = async (
+  id: string,
+  tenantId: string,
+  data: Record<string, unknown>,
+) => {
+  const existing = await prisma.purchaseOrder.findUnique({
+    where: { id, tenantId },
+    include: { items: true },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const subtotal = existing.subtotal;
+  const taxRate = data.taxRate !== undefined ? data.taxRate : existing.taxRate;
+  const shippingCost =
+    data.shippingCost !== undefined
+      ? data.shippingCost
+      : existing.shippingCost;
+
+  const taxAmount = Number(subtotal) * Number(taxRate);
+  const totalAmount = Number(subtotal) + taxAmount + Number(shippingCost);
+
+  const updated = await prisma.purchaseOrder.update({
+    where: { id },
+    data: {
+      ...data,
+      taxAmount,
+      totalAmount,
+    },
+  });
+
+  return { data: updated };
+};
+
+export const deletePurchaseOrder = async (id: string, tenantId: string) => {
+  const existing = await prisma.purchaseOrder.findUnique({
+    where: { id, tenantId },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (existing.status !== "draft") {
+    return { error: "BAD_REQUEST" };
+  }
+
+  await prisma.purchaseOrder.delete({
+    where: { id },
+  });
+
+  return { data: true };
+};
+
+export const addPurchaseOrderItem = async (
+  id: string,
+  tenantId: string,
+  data: Record<string, unknown>,
+) => {
+  const existing = await prisma.purchaseOrder.findUnique({
+    where: { id, tenantId },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const totalCost = Number(data.quantity) * Number(data.unitCost);
+
+  const result = await prisma.$transaction(async (tx) => {
+    const item = await tx.purchaseOrderItem.create({
+      data: {
+        ...data,
+        description: String(data.description),
+        category: String(data.category),
+        quantity: Number(data.quantity),
+        unit: String(data.unit),
+        unitCost: Number(data.unitCost),
+        purchaseOrderId: id,
+        totalCost,
+      },
+    });
+
+    const newSubtotal = Number(existing.subtotal) + totalCost;
+    const taxAmount = newSubtotal * Number(existing.taxRate);
+    const totalAmount =
+      newSubtotal + taxAmount + Number(existing.shippingCost);
+
+    await tx.purchaseOrder.update({
+      where: { id },
+      data: {
+        subtotal: newSubtotal,
+        taxAmount,
+        totalAmount,
+      },
+    });
+
+    return item;
+  });
+
+  return { data: result };
+};
+
+export const updatePurchaseOrderItem = async (
+  id: string,
+  itemId: string,
+  tenantId: string,
+  data: Record<string, unknown>,
+) => {
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id, tenantId },
+  });
+
+  if (!po) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const existingItem = await prisma.purchaseOrderItem.findUnique({
+    where: { id: itemId, purchaseOrderId: id },
+  });
+
+  if (!existingItem) {
+    return { error: "ITEM_NOT_FOUND" };
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const quantity =
+      data.quantity !== undefined
+        ? Number(data.quantity)
+        : Number(existingItem.quantity || 0);
+    const unitCost =
+      data.unitCost !== undefined
+        ? Number(data.unitCost)
+        : Number(existingItem.unitCost || 0);
+    const newTotalCost = quantity * unitCost;
+    const costDifference = newTotalCost - Number(existingItem.totalCost);
+
+    const item = await tx.purchaseOrderItem.update({
+      where: { id: itemId },
+      data: {
+        ...data,
+        totalCost: newTotalCost,
+      },
+    });
+
+    if (costDifference !== 0) {
+      const newSubtotal = Number(po.subtotal) + costDifference;
+      const taxAmount = newSubtotal * Number(po.taxRate);
+      const totalAmount = newSubtotal + taxAmount + Number(po.shippingCost);
+
+      await tx.purchaseOrder.update({
+        where: { id },
+        data: {
+          subtotal: newSubtotal,
+          taxAmount,
+          totalAmount,
+        },
+      });
+    }
+
+    return item;
+  });
+
+  return { data: result };
+};
+
+export const deletePurchaseOrderItem = async (
+  id: string,
+  itemId: string,
+  tenantId: string,
+) => {
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id, tenantId },
+  });
+
+  if (!po) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const existingItem = await prisma.purchaseOrderItem.findUnique({
+    where: { id: itemId, purchaseOrderId: id },
+  });
+
+  if (!existingItem) {
+    return { error: "ITEM_NOT_FOUND" };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.purchaseOrderItem.delete({
+      where: { id: itemId },
+    });
+
+    const newSubtotal = Number(po.subtotal) - Number(existingItem.totalCost);
+    const taxAmount = newSubtotal * Number(po.taxRate);
+    const totalAmount = newSubtotal + taxAmount + Number(po.shippingCost);
+
+    await tx.purchaseOrder.update({
+      where: { id },
+      data: {
+        subtotal: newSubtotal,
+        taxAmount,
+        totalAmount,
+      },
+    });
+  });
+
+  return { data: true };
+};
+
+export const changePurchaseOrderStatus = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  data: { status: string; notes?: string },
+) => {
+  const { status, notes } = data;
+
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id, tenantId },
+  });
+
+  if (!po) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (po.status === status) {
+    return { data: po };
+  }
+
+  const updateData: Record<string, unknown> = { status };
+
+  if (status === "approved") {
+    updateData.approvedById = userId;
+    updateData.approvedAt = new Date();
+  } else if (status === "sent" && !po.orderDate) {
+    updateData.orderDate = new Date();
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.purchaseOrder.update({
+      where: { id },
+      data: updateData,
+    });
+
+    await tx.purchaseOrderStatusHistory.create({
+      data: {
+        purchaseOrderId: id,
+        fromStatus: po.status,
+        toStatus: status,
+        changedBy: userId,
+        notes,
+      },
+    });
+
+    return result;
+  });
+
+  return { data: updated };
+};
+
+export const receivePurchaseOrderItems = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  items: Array<{ itemId: string; quantityReceived: number; notes?: string }>,
+) => {
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id, tenantId },
+    include: { items: true },
+  });
+
+  if (!po) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (!["sent", "partially_received"].includes(po.status)) {
+    return { error: "BAD_REQUEST" };
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    let allReceived = true;
+    let anyReceived = false;
+
+    for (const itemUpdate of items) {
+      const item = po.items.find((i) => i.id === itemUpdate.itemId);
+      if (!item) continue;
+
+      const newQtyReceived =
+        Number(item.quantityReceived) + itemUpdate.quantityReceived;
+
+      await tx.purchaseOrderItem.update({
+        where: { id: item.id },
+        data: {
+          quantityReceived: newQtyReceived,
+          receivedAt: new Date(),
+          notes: itemUpdate.notes
+            ? `${item.notes ? item.notes + "\n" : ""}${
+                new Date().toISOString().split("T")[0]
+              }: ${itemUpdate.notes}`
+            : undefined,
+        },
+      });
+
+      if (newQtyReceived >= Number(item.quantity)) {
+        // fully received
+      } else {
+        allReceived = false;
+      }
+
+      if (newQtyReceived > 0) {
+        anyReceived = true;
+      }
+    }
+
+    for (const item of po.items) {
+      const update = items.find((i) => i.itemId === item.id);
+      const qtyReceived = update
+        ? Number(item.quantityReceived) + update.quantityReceived
+        : Number(item.quantityReceived);
+
+      if (qtyReceived < Number(item.quantity)) {
+        allReceived = false;
+      }
+      if (qtyReceived > 0) {
+        anyReceived = true;
+      }
+    }
+
+    let newStatus = po.status;
+    if (allReceived) {
+      newStatus = "received";
+    } else if (anyReceived) {
+      newStatus = "partially_received";
+    }
+
+    if (newStatus !== po.status) {
+      await tx.purchaseOrder.update({
+        where: { id },
+        data: {
+          status: newStatus,
+          actualDelivery: allReceived ? new Date() : null,
+        },
+      });
+
+      await tx.purchaseOrderStatusHistory.create({
+        data: {
+          purchaseOrderId: id,
+          fromStatus: po.status,
+          toStatus: newStatus,
+          changedBy: userId,
+          notes: "Status updated automatically upon receiving items",
+        },
+      });
+    }
+
+    return tx.purchaseOrder.findUnique({
+      where: { id },
+      include: {
+        items: true,
+        statusHistory: { orderBy: { createdAt: "desc" } },
+      },
+    });
+  });
+
+  return { data: result };
+};

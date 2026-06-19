@@ -1,0 +1,163 @@
+import { prisma } from "@pillar/database";
+
+export const getWeatherDelays = async (
+  projectId: string,
+  tenantId: string,
+  params: { weatherType?: string; startDate?: string; endDate?: string },
+) => {
+  const { weatherType, startDate, endDate } = params;
+
+  const weatherDelays = await prisma.weatherDelay.findMany({
+    where: {
+      projectId,
+      tenantId,
+      ...(weatherType && { weatherType }),
+      ...((startDate || endDate) && {
+        delayDate: {
+          ...(startDate && { gte: new Date(startDate) }),
+          ...(endDate && { lte: new Date(endDate) }),
+        },
+      }),
+    },
+    include: {
+      documenter: { select: { id: true, name: true } },
+      dailyReport: { select: { id: true, reportDate: true } },
+    },
+    orderBy: [{ delayDate: "desc" }],
+  });
+
+  return { data: weatherDelays };
+};
+
+export const getWeatherDelaySummary = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  const delays = await prisma.weatherDelay.findMany({
+    where: { projectId, tenantId },
+    select: {
+      weatherType: true,
+      hoursLost: true,
+      fullDayLost: true,
+    },
+  });
+
+  const byType: Record<string, { count: number; hoursLost: number }> = {};
+  let totalHoursLost = 0;
+  let totalFullDaysLost = 0;
+
+  for (const delay of delays) {
+    const hours = Number(delay.hoursLost);
+    totalHoursLost += hours;
+    if (delay.fullDayLost) totalFullDaysLost++;
+
+    if (!byType[delay.weatherType]) {
+      byType[delay.weatherType] = { count: 0, hoursLost: 0 };
+    }
+    byType[delay.weatherType].count++;
+    byType[delay.weatherType].hoursLost += hours;
+  }
+
+  return {
+    data: {
+      totalDelays: delays.length,
+      totalHoursLost,
+      totalFullDaysLost,
+      byType,
+    },
+  };
+};
+
+export const getWeatherDelayById = async (id: string, tenantId: string) => {
+  const delay = await prisma.weatherDelay.findFirst({
+    where: { id, tenantId },
+    include: {
+      project: { select: { id: true, name: true } },
+      documenter: { select: { id: true, name: true } },
+      dailyReport: { select: { id: true, reportDate: true } },
+    },
+  });
+
+  if (!delay) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: delay };
+};
+
+export const createWeatherDelay = async (params: {
+  tenantId: string;
+  userId: string;
+  projectId: string;
+  delayDate: string;
+  weatherType: string;
+  hoursLost: number | string;
+  [key: string]: unknown;
+}) => {
+  const { tenantId, userId, delayDate: delayDateStr, ...body } = params;
+
+  const project = await prisma.project.findFirst({
+    where: { id: body.projectId, tenantId },
+  });
+  if (!project) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const delayDate = new Date(delayDateStr);
+
+  const delay = await prisma.weatherDelay.create({
+    data: {
+      ...body,
+      tenantId,
+      delayDate,
+      weatherType: params.weatherType,
+      hoursLost: Number(params.hoursLost),
+      documentedBy: userId,
+    },
+    include: {
+      documenter: { select: { id: true, name: true } },
+    },
+  });
+
+  return { data: delay };
+};
+
+export const updateWeatherDelay = async (
+  id: string,
+  tenantId: string,
+  data: Record<string, unknown>,
+) => {
+  const updateData: Record<string, unknown> = { ...data };
+  if (typeof data.delayDate === 'string') updateData.delayDate = new Date(data.delayDate);
+
+  const result = await prisma.weatherDelay.updateMany({
+    where: { id, tenantId },
+    data: updateData,
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updated = await prisma.weatherDelay.findFirst({
+    where: { id },
+    include: {
+      documenter: { select: { id: true, name: true } },
+      dailyReport: { select: { id: true, reportDate: true } },
+    },
+  });
+
+  return { data: updated };
+};
+
+export const deleteWeatherDelay = async (id: string, tenantId: string) => {
+  const result = await prisma.weatherDelay.deleteMany({
+    where: { id, tenantId },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: true };
+};

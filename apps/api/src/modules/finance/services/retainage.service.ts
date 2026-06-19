@@ -1,0 +1,210 @@
+import { prisma } from "@pillar/database";
+
+export const getProjectRetainageRecords = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  const records = await prisma.retainageRecord.findMany({
+    where: { projectId, tenantId },
+    include: {
+      releases: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return { data: records };
+};
+
+export const getProjectRetainageSummary = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  const result = await prisma.retainageRecord.aggregate({
+    where: { projectId, tenantId },
+    _sum: {
+      retainedAmount: true,
+      releasedAmount: true,
+      balanceHeld: true,
+    },
+  });
+
+  return {
+    data: {
+      totalHeld: Number(result._sum.retainedAmount || 0),
+      totalReleased: Number(result._sum.releasedAmount || 0),
+      currentBalance: Number(result._sum.balanceHeld || 0),
+    },
+  };
+};
+
+export const getRetainageRecordById = async (id: string, tenantId: string) => {
+  const record = await prisma.retainageRecord.findUnique({
+    where: { id, tenantId },
+    include: {
+      releases: {
+        orderBy: { createdAt: "desc" },
+      },
+    },
+  });
+
+  if (!record) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: record };
+};
+
+export const createRetainageRecord = async (params: {
+  tenantId: string;
+  userId: string;
+  projectId: string;
+  subcontractorId?: string;
+  retainagePercent: number | string;
+  grossAmount: number | string;
+  retainedAmount: number | string;
+  periodFrom: string;
+  periodTo: string;
+  [key: string]: unknown;
+}) => {
+  const { tenantId, userId, ...body } = params;
+
+  const balanceHeld = Number(params.retainedAmount);
+
+  const record = await prisma.retainageRecord.create({
+    data: {
+      ...body,
+      tenantId,
+      projectId: params.projectId,
+      subcontractorId: params.subcontractorId,
+      retainagePercent: Number(params.retainagePercent),
+      grossAmount: Number(params.grossAmount),
+      retainedAmount: Number(params.retainedAmount),
+      createdBy: userId,
+      balanceHeld,
+      periodFrom: new Date(params.periodFrom),
+      periodTo: new Date(params.periodTo),
+      status: "held",
+      notes: params.notes ? String(params.notes) : undefined,
+    },
+  });
+
+  return { data: record };
+};
+
+export const requestRetainageRelease = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  data: Record<string, unknown>,
+) => {
+  const record = await prisma.retainageRecord.findUnique({
+    where: { id, tenantId },
+  });
+
+  if (!record) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (Number(data.releaseAmount) > Number(record.balanceHeld)) {
+    return { error: "BAD_REQUEST" };
+  }
+
+  const release = await prisma.retainageRelease.create({
+    data: {
+      tenantId,
+      retainageRecordId: id,
+      releaseAmount: Number(data.releaseAmount),
+      releaseDate: new Date(data.releaseDate as string),
+      releaseReason: String(data.releaseReason),
+      status: "pending",
+      requestedBy: userId,
+      notes: data.notes ? String(data.notes) : undefined,
+      conditions: data.conditions ? (data.conditions as string[]) : [],
+    },
+  });
+
+  return { data: release };
+};
+
+export const approveRetainageRelease = async (
+  releaseId: string,
+  tenantId: string,
+  userId: string,
+) => {
+  const release = await prisma.retainageRelease.findUnique({
+    where: { id: releaseId, tenantId },
+    include: { retainageRecord: true },
+  });
+
+  if (!release) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (release.status !== "pending") {
+    return { error: "BAD_REQUEST" };
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const approvedRelease = await tx.retainageRelease.update({
+      where: { id: releaseId },
+      data: {
+        status: "approved",
+        approvedBy: userId,
+        approvedAt: new Date(),
+      },
+    });
+
+    const newReleasedAmount =
+      Number(release.retainageRecord.releasedAmount) +
+      Number(release.releaseAmount);
+    const newBalanceHeld =
+      Number(release.retainageRecord.retainedAmount) - newReleasedAmount;
+
+    let newStatus = "partially_released";
+    if (newBalanceHeld <= 0) {
+      newStatus = "released";
+    }
+
+    const updatedRecord = await tx.retainageRecord.update({
+      where: { id: release.retainageRecordId },
+      data: {
+        releasedAmount: newReleasedAmount,
+        balanceHeld: newBalanceHeld,
+        status: newStatus,
+      },
+    });
+
+    return { release: approvedRelease, record: updatedRecord };
+  });
+
+  return { data: result.release };
+};
+
+export const markRetainageReleasePaid = async (
+  releaseId: string,
+  tenantId: string,
+  data: { checkNumber?: string },
+) => {
+  const release = await prisma.retainageRelease.findUnique({
+    where: { id: releaseId, tenantId },
+  });
+
+  if (!release) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (release.status !== "approved") {
+    return { error: "BAD_REQUEST" };
+  }
+
+  const updatedRelease = await prisma.retainageRelease.update({
+    where: { id: releaseId },
+    data: {
+      status: "paid",
+      paidAt: new Date(),
+      checkNumber: data.checkNumber,
+    },
+  });
+
+  return { data: updatedRelease };
+};

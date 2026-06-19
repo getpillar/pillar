@@ -1,0 +1,234 @@
+import { prisma } from "@pillar/database";
+
+function isWithinGeofence(
+  workerLat: number,
+  workerLng: number,
+  projectLat: number,
+  projectLng: number,
+  radiusMeters: number,
+): boolean {
+  const R = 6371000;
+  const dLat = ((projectLat - workerLat) * Math.PI) / 180;
+  const dLng = ((projectLng - workerLng) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((workerLat * Math.PI) / 180) *
+      Math.cos((projectLat * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
+  const distance = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return distance <= radiusMeters;
+}
+
+export const clockIn = async (params: {
+  tenantId: string;
+  projectId: string;
+  workerId: string;
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  entryType: string;
+}) => {
+  const { tenantId, projectId, workerId, latitude, longitude, accuracy, entryType } =
+    params;
+
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" };
+  }
+
+  let withinFence = false;
+  if (project.latitude && project.longitude) {
+    withinFence = isWithinGeofence(
+      latitude,
+      longitude,
+      project.latitude,
+      project.longitude,
+      project.geofenceRadius,
+    );
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  let timecard = await prisma.timecard.findFirst({
+    where: {
+      workerId,
+      projectId,
+      cardDate: today,
+    },
+  });
+
+  if (!timecard) {
+    timecard = await prisma.timecard.create({
+      data: {
+        tenantId,
+        workerId,
+        projectId,
+        cardDate: today,
+      },
+    });
+  }
+
+  const existingEntry = await prisma.timecardEntry.findFirst({
+    where: {
+      timecardId: timecard.id,
+      clockOutAt: null,
+    },
+  });
+
+  if (existingEntry) {
+    return { error: "BAD_REQUEST" };
+  }
+
+  const entry = await prisma.timecardEntry.create({
+    data: {
+      timecardId: timecard.id,
+      clockInAt: new Date(),
+      clockInLat: latitude,
+      clockInLng: longitude,
+      clockInAccuracy: accuracy,
+      clockInWithinFence: withinFence,
+      entryType,
+    },
+  });
+
+  return { data: { timecard, entry } };
+};
+
+export const clockOut = async (params: {
+  entryId: string;
+  tenantId: string;
+  latitude: number;
+  longitude: number;
+  accuracy?: number;
+  notes?: string;
+}) => {
+  const { entryId, tenantId, latitude, longitude, accuracy, notes } = params;
+
+  const entry = await prisma.timecardEntry.findUnique({
+    where: { id: entryId },
+    include: { timecard: { include: { project: true } } },
+  });
+
+  if (!entry || entry.timecard.tenantId !== tenantId) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (entry.clockOutAt) {
+    return { error: "BAD_REQUEST" };
+  }
+
+  let withinFence = false;
+  const project = entry.timecard.project;
+  if (project.latitude && project.longitude) {
+    withinFence = isWithinGeofence(
+      latitude,
+      longitude,
+      project.latitude,
+      project.longitude,
+      project.geofenceRadius,
+    );
+  }
+
+  const clockOutAt = new Date();
+  const hoursWorked =
+    (clockOutAt.getTime() - entry.clockInAt.getTime()) / (1000 * 60 * 60);
+
+  const updatedEntry = await prisma.timecardEntry.update({
+    where: { id: entryId },
+    data: {
+      clockOutAt,
+      clockOutLat: latitude,
+      clockOutLng: longitude,
+      clockOutAccuracy: accuracy,
+      clockOutWithinFence: withinFence,
+      hoursWorked,
+      notes,
+    },
+  });
+
+  const allEntries = await prisma.timecardEntry.findMany({
+    where: { timecardId: entry.timecardId, clockOutAt: { not: null } },
+  });
+
+  let totalRegular = 0;
+  let totalOvertime = 0;
+  for (const e of allEntries) {
+    if (e.entryType === "overtime") {
+      totalOvertime += Number(e.hoursWorked || 0);
+    } else {
+      totalRegular += Number(e.hoursWorked || 0);
+    }
+  }
+
+  await prisma.timecard.update({
+    where: { id: entry.timecardId },
+    data: {
+      totalRegularHours: totalRegular,
+      totalOvertimeHours: totalOvertime,
+      totalHours: totalRegular + totalOvertime,
+    },
+  });
+
+  return { data: updatedEntry };
+};
+
+export const getProjectTimecards = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  const timecards = await prisma.timecard.findMany({
+    where: { projectId, tenantId },
+    include: {
+      worker: true,
+      entries: { orderBy: { clockInAt: "asc" } },
+    },
+    orderBy: { cardDate: "desc" },
+  });
+
+  return { data: timecards };
+};
+
+export const getWeeklySummary = async (
+  tenantId: string,
+  query: { projectId?: string },
+) => {
+  const today = new Date();
+  const weekAgo = new Date(today);
+  weekAgo.setDate(today.getDate() - 7);
+  weekAgo.setHours(0, 0, 0, 0);
+
+  const timecards = await prisma.timecard.findMany({
+    where: {
+      tenantId,
+      projectId: query.projectId ? query.projectId : undefined,
+      cardDate: { gte: weekAgo },
+    },
+    include: { worker: true },
+  });
+
+  const summaryMap = new Map<string, Record<string, unknown>>();
+  for (const tc of timecards) {
+    if (!summaryMap.has(tc.workerId)) {
+      summaryMap.set(tc.workerId, {
+        workerId: tc.workerId,
+        workerName: tc.worker.name,
+        totalHours: 0,
+        days: {},
+      });
+    }
+
+    const sum = summaryMap.get(tc.workerId);
+    if (sum) {
+      const dateStr = tc.cardDate.toISOString().split("T")[0];
+      const daysRecord = sum.days as Record<string, number>;
+      daysRecord[dateStr] = (daysRecord[dateStr] || 0) + Number(tc.totalHours);
+      sum.totalHours = (sum.totalHours as number) + Number(tc.totalHours);
+    }
+  }
+
+  return { data: Array.from(summaryMap.values()) };
+};

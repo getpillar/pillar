@@ -1,0 +1,222 @@
+import { prisma } from "@pillar/database";
+
+export const getPhotos = async (params: {
+  projectId: string;
+  tenantId: string;
+  category?: string;
+  startDate?: string;
+  endDate?: string;
+  page?: string;
+  limit?: string;
+}) => {
+  const {
+    projectId,
+    tenantId,
+    category,
+    startDate,
+    endDate,
+    page = "1",
+    limit = "50",
+  } = params;
+
+  const where = {
+    projectId,
+    tenantId,
+    ...(category && { category }),
+    ...(startDate &&
+      endDate && {
+        takenAt: { gte: new Date(startDate), lte: new Date(endDate) },
+      }),
+  };
+
+  const [photos, total] = await Promise.all([
+    prisma.photo.findMany({
+      where,
+      skip: (parseInt(page) - 1) * parseInt(limit),
+      take: Math.min(parseInt(limit), 100),
+      orderBy: { takenAt: "desc" },
+      include: {
+        uploader: { select: { id: true, name: true } },
+        dailyReport: { select: { id: true, reportDate: true } },
+      },
+    }),
+    prisma.photo.count({ where }),
+  ]);
+
+  return {
+    data: {
+      items: photos,
+      meta: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        totalPages: Math.ceil(total / parseInt(limit)),
+      },
+    },
+  };
+};
+
+export const getPhotosByDate = async (projectId: string, tenantId: string) => {
+  const photos = await prisma.photo.findMany({
+    where: { projectId, tenantId },
+    orderBy: { takenAt: "desc" },
+    select: {
+      id: true,
+      url: true,
+      thumbnailUrl: true,
+      caption: true,
+      category: true,
+      takenAt: true,
+    },
+  });
+
+  const byDate: Record<string, typeof photos> = {};
+  photos.forEach((photo) => {
+    const dateKey = photo.takenAt.toISOString().split("T")[0];
+    if (!byDate[dateKey]) byDate[dateKey] = [];
+    byDate[dateKey].push(photo);
+  });
+
+  return {
+    data: Object.entries(byDate).map(([date, photos]) => ({
+      date,
+      photos,
+      count: photos.length,
+    })),
+  };
+};
+
+export const getPhotoById = async (id: string, tenantId: string) => {
+  const photo = await prisma.photo.findFirst({
+    where: { id, tenantId },
+    include: {
+      project: { select: { id: true, name: true } },
+      uploader: { select: { id: true, name: true } },
+      dailyReport: { select: { id: true, reportDate: true } },
+    },
+  });
+
+  if (!photo) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: photo };
+};
+
+export const uploadPhoto = async (params: {
+  tenantId: string;
+  userId: string;
+  projectId: string;
+  reportId?: string;
+  url: string;
+  thumbnailUrl?: string;
+  caption?: string;
+  category?: string;
+  location?: string;
+  takenAt?: string;
+}) => {
+  const { tenantId, userId, ...body } = params;
+
+  const project = await prisma.project.findFirst({
+    where: { id: body.projectId, tenantId },
+  });
+  if (!project) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const photo = await prisma.photo.create({
+    data: {
+      ...body,
+      tenantId,
+      uploadedBy: userId,
+      takenAt: body.takenAt ? new Date(body.takenAt) : new Date(),
+    },
+  });
+
+  return { data: photo };
+};
+
+export const bulkUploadPhotos = async (params: {
+  tenantId: string;
+  userId: string;
+  projectId: string;
+  photos: Array<{ url: string; caption?: string; category?: string }>;
+}) => {
+  const { tenantId, userId, projectId, photos } = params;
+
+  if (!Array.isArray(photos) || photos.length === 0) {
+    return { error: "INVALID_INPUT" };
+  }
+
+  if (photos.length > 50) {
+    return { error: "TOO_MANY" };
+  }
+
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId },
+  });
+  if (!project) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const created = await prisma.photo.createMany({
+    data: photos.map((p) => ({
+      projectId,
+      tenantId,
+      url: p.url,
+      caption: p.caption,
+      category: p.category,
+      uploadedBy: userId,
+      takenAt: new Date(),
+    })),
+  });
+
+  return { data: { count: created.count } };
+};
+
+export const updatePhoto = async (id: string, tenantId: string, data: Record<string, unknown>) => {
+  const result = await prisma.photo.updateMany({
+    where: { id, tenantId },
+    data,
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updated = await prisma.photo.findFirst({ where: { id } });
+  return { data: updated };
+};
+
+export const deletePhoto = async (id: string, tenantId: string) => {
+  const result = await prisma.photo.deleteMany({
+    where: { id, tenantId },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: true };
+};
+
+export const getPhotoStats = async (projectId: string, tenantId: string) => {
+  const [total, byCategory] = await Promise.all([
+    prisma.photo.count({ where: { projectId, tenantId } }),
+    prisma.photo.groupBy({
+      by: ["category"],
+      where: { projectId, tenantId },
+      _count: true,
+    }),
+  ]);
+
+  return {
+    data: {
+      total,
+      byCategory: byCategory.map((c) => ({
+        category: c.category || "general",
+        count: c._count,
+      })),
+    },
+  };
+};
