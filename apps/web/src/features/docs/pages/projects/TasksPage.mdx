@@ -1,0 +1,30 @@
+# Tasks & Scheduling
+
+## Overview
+The Tasks & Scheduling module allows teams to orchestrate complex construction phases. It supports hierarchical task structures (epics/subtasks), dependencies, and Gantt chart visualizations to ensure projects stay on schedule.
+
+## Key Concepts
+- **Task Hierarchy:** Tasks can have parent/child relationships (e.g., "Foundation" -> "Excavation", "Pouring").
+- **Dependencies:** A task can be configured to start only when another task finishes (Finish-to-Start).
+- **Gantt Timeline:** A visual representation of the schedule, highlighting the critical path.
+
+## How to Use
+
+### Creating Tasks
+1. Navigate to a specific project and click on the **Timeline** or **Tasks** tab.
+2. Click **Add Task**.
+3. Define the Title, Start Date, End Date, and assignee (internal worker or subcontractor).
+4. *(Optional)* Set dependencies by linking the task to a predecessor.
+
+### Viewing the Gantt Chart
+1. Click the **Timeline View** toggle.
+2. Drag and drop the edges of task bars to extend or shorten durations.
+3. Drag a line from the end of one task to the beginning of another to create a dependency link visually.
+
+## Best Practices
+- **Granularity:** Avoid making tasks too broad. Instead of one "Framing" task spanning 3 months, break it down by floor or section to track progress more accurately.
+- **Assign Subcontractors:** Tag subcontractors on tasks. This will automatically populate their Subcontractor Portal with their upcoming schedule.
+
+## Role Permissions
+- **Project Managers:** Can create, edit, delete, and reschedule tasks.
+- **Assignees/Subcontractors:** Can update the `progressPercent` (0-100%) and mark tasks as complete, but cannot alter the master schedule dates.
