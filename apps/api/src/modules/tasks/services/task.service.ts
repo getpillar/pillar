@@ -1,0 +1,119 @@
+import { prisma } from "@pillar/database";
+import { notifyUsers } from "../../../common/utils/notifications.js";
+
+export const createTask = async (params: {
+  tenantId: string;
+  userId: string;
+  projectId: string;
+  title: string;
+  description?: string;
+  parentId?: string;
+  priority?: string;
+  startDate?: string;
+  dueDate?: string;
+  assignedTo?: string;
+  subcontractorId?: string;
+}) => {
+  const { tenantId, userId, ...body } = params;
+
+  const project = await prisma.project.findFirst({
+    where: { id: body.projectId, tenantId },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const task = await prisma.task.create({
+    data: {
+      ...body,
+      tenantId,
+      startDate: body.startDate ? new Date(body.startDate) : undefined,
+      dueDate: body.dueDate ? new Date(body.dueDate) : undefined,
+    },
+  });
+
+  if (task.assignedTo) {
+    await notifyUsers(prisma, {
+      tenantId,
+      actorId: userId,
+      userIds: [task.assignedTo],
+      type: "task_assigned",
+      title: `Task assigned: ${task.title}`,
+      message: `You were assigned to "${task.title}".`,
+      link: `/projects/${task.projectId}`,
+      preferenceKey: "notifyTaskAssigned",
+    });
+  }
+
+  return { data: task };
+};
+
+export const updateTask = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  data: Record<string, unknown>,
+) => {
+  const existing = await prisma.task.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updateData: Record<string, unknown> = { ...data };
+  if (typeof data.startDate === 'string') updateData.startDate = new Date(data.startDate);
+  if (typeof data.dueDate === 'string') updateData.dueDate = new Date(data.dueDate);
+  if (data.status === "completed") updateData.completedAt = new Date();
+
+  const task = await prisma.task.update({
+    where: { id },
+    data: updateData,
+  });
+
+  if (data.assignedTo && data.assignedTo !== existing.assignedTo) {
+    await notifyUsers(prisma, {
+      tenantId,
+      actorId: userId,
+      userIds: [data.assignedTo as string],
+      type: "task_assigned",
+      title: `Task assigned: ${task.title}`,
+      message: `You were assigned to "${task.title}".`,
+      link: `/projects/${task.projectId}`,
+      preferenceKey: "notifyTaskAssigned",
+    });
+  }
+
+  return { data: task };
+};
+
+export const deleteTask = async (id: string, tenantId: string) => {
+  const result = await prisma.task.deleteMany({
+    where: { id, tenantId },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: true };
+};
+
+export const completeTask = async (id: string, tenantId: string) => {
+  const result = await prisma.task.updateMany({
+    where: { id, tenantId },
+    data: { status: "completed", completedAt: new Date() },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const task = await prisma.task.findFirst({
+    where: { id, tenantId },
+  });
+
+  return { data: task };
+};

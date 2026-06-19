@@ -1,0 +1,599 @@
+import { prisma } from "@pillar/database";
+
+export const getEquipmentList = async (
+  tenantId: string,
+  query: Record<string, string>,
+) => {
+  const where: Record<string, unknown> = { tenantId, isActive: true };
+  if (query.category) where.category = query.category;
+  if (query.status) where.status = query.status;
+  if (query.condition) where.condition = query.condition;
+  if (query.projectId) where.currentProjectId = query.projectId;
+  if (query.search) {
+    where.OR = [
+      { name: { contains: query.search, mode: "insensitive" } },
+      { assetTag: { contains: query.search, mode: "insensitive" } },
+      { serialNumber: { contains: query.search, mode: "insensitive" } },
+    ];
+  }
+
+  const equipment = await prisma.equipment.findMany({
+    where,
+    include: {
+      currentProject: { select: { id: true, name: true } },
+      _count: { select: { assignments: true, maintenanceRecords: true } },
+    },
+    orderBy: [{ category: "asc" }, { name: "asc" }],
+  });
+
+  const now = new Date();
+  const enriched = equipment.map((eq: any) => {
+    const maintenanceDue = eq.nextMaintenanceDate
+      ? new Date(eq.nextMaintenanceDate) <= now
+      : false;
+    return {
+      ...eq,
+      maintenanceDue,
+      totalAssignments: eq._count.assignments,
+      totalMaintenanceRecords: eq._count.maintenanceRecords,
+    };
+  });
+
+  return { data: enriched };
+};
+
+export const getEquipmentById = async (id: string, tenantId: string) => {
+  const equipment = await prisma.equipment.findFirst({
+    where: { id, tenantId },
+    include: {
+      tenant: { select: { id: true, name: true } },
+      currentProject: { select: { id: true, name: true } },
+      assignments: {
+        take: 10,
+        orderBy: { checkedOutAt: "desc" },
+        include: {
+          assignedTo: { select: { id: true, name: true } },
+          project: { select: { id: true, name: true } },
+        },
+      },
+      maintenanceRecords: {
+        take: 10,
+        orderBy: { scheduledDate: "desc" },
+        include: {
+          performedBy: { select: { id: true, name: true } },
+        },
+      },
+      documents: {
+        orderBy: { createdAt: "desc" },
+        include: {
+          uploadedBy: { select: { id: true, name: true } },
+        },
+      },
+    },
+  });
+
+  if (!equipment) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: equipment };
+};
+
+export const createEquipment = async (params: {
+  tenantId: string;
+  userId: string;
+  [key: string]: unknown;
+}) => {
+  const { tenantId, userId, ...body } = params;
+
+  const existing = await prisma.equipment.findFirst({
+    where: { tenantId, assetTag: String(body.assetTag) },
+  });
+  if (existing) {
+    return { error: "DUPLICATE" };
+  }
+
+  const equipment = await prisma.equipment.create({
+    data: {
+      tenantId,
+      assetTag: String(body.assetTag),
+      name: String(body.name),
+      description: body.description ? String(body.description) : undefined,
+      category: String(body.category),
+      subcategory: body.subcategory ? String(body.subcategory) : undefined,
+      manufacturer: body.manufacturer ? String(body.manufacturer) : undefined,
+      model: String(body.model),
+      serialNumber: body.serialNumber ? String(body.serialNumber) : undefined,
+      purchaseDate: body.purchaseDate ? new Date(body.purchaseDate as string) : undefined,
+      purchasePrice: body.purchasePrice ? Number(body.purchasePrice) : undefined,
+      warrantyExpiry: body.warrantyExpiry
+        ? new Date(body.warrantyExpiry as string)
+        : undefined,
+      depreciationRate: body.depreciationRate ? Number(body.depreciationRate) : undefined,
+      storageLocation: body.storageLocation ? String(body.storageLocation) : undefined,
+      maintenanceIntervalDays: body.maintenanceIntervalDays ? Number(body.maintenanceIntervalDays) : undefined,
+      meterReading: body.meterReading ? Number(body.meterReading) : undefined,
+      meterUnit: body.meterUnit ? String(body.meterUnit) : undefined,
+      imageUrl: body.imageUrl ? String(body.imageUrl) : undefined,
+      notes: body.notes ? String(body.notes) : undefined,
+      customFields: body.customFields
+        ? JSON.parse(JSON.stringify(body.customFields))
+        : undefined,
+      currentValue: body.purchasePrice ? Number(body.purchasePrice) : undefined,
+    },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      userId,
+      action: "created",
+      entityType: "equipment",
+      entityId: equipment.id,
+      entityName: `${body.assetTag}: ${body.name}`,
+    },
+  });
+
+  return { data: equipment };
+};
+
+export const updateEquipment = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  body: any,
+) => {
+  const existing = await prisma.equipment.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updateData: Record<string, unknown> = { ...body };
+  if (body.purchaseDate) updateData.purchaseDate = new Date(body.purchaseDate);
+  if (body.warrantyExpiry)
+    updateData.warrantyExpiry = new Date(body.warrantyExpiry);
+
+  const updated = await prisma.equipment.update({
+    where: { id },
+    data: updateData,
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      userId,
+      action: "updated",
+      entityType: "equipment",
+      entityId: id,
+      entityName: `${existing.assetTag}: ${existing.name}`,
+      changes: JSON.parse(JSON.stringify(body)),
+    },
+  });
+
+  return { data: updated };
+};
+
+export const deleteEquipment = async (id: string, tenantId: string) => {
+  const equipment = await prisma.equipment.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!equipment) {
+    return { error: "NOT_FOUND" };
+  }
+
+  await prisma.equipment.update({
+    where: { id },
+    data: { isActive: false, status: "retired" },
+  });
+
+  return { data: true };
+};
+
+export const checkoutEquipment = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  body: any,
+) => {
+  const equipment = await prisma.equipment.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!equipment) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (equipment.status !== "available") {
+    return {
+      error: "NOT_AVAILABLE",
+      message: `Equipment is currently ${equipment.status}`,
+    };
+  }
+
+  const [assignment] = await prisma.$transaction([
+    prisma.equipmentAssignment.create({
+      data: {
+        tenantId,
+        equipmentId: id,
+        projectId: body.projectId,
+        assignedToId: body.assignedToId,
+        assignedById: userId,
+        purpose: body.purpose,
+        expectedReturnAt: body.expectedReturnAt
+          ? new Date(body.expectedReturnAt)
+          : undefined,
+        conditionOut: body.conditionOut,
+        meterOut: body.meterOut,
+        notesOut: body.notesOut,
+        photoOutUrl: body.photoOutUrl,
+        signatureOutUrl: body.signatureOutUrl,
+      },
+      include: {
+        assignedTo: { select: { id: true, name: true } },
+        project: { select: { id: true, name: true } },
+      },
+    }),
+    prisma.equipment.update({
+      where: { id },
+      data: {
+        status: "checked_out",
+        condition: body.conditionOut,
+        currentProjectId: body.projectId,
+        meterReading: body.meterOut,
+      },
+    }),
+  ]);
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      projectId: body.projectId,
+      userId,
+      action: "checked_out",
+      entityType: "equipment",
+      entityId: id,
+      entityName: `${equipment.assetTag}: ${equipment.name}`,
+      metadata: { assignedToId: body.assignedToId },
+    },
+  });
+
+  return { data: assignment };
+};
+
+export const checkinEquipment = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  body: any,
+) => {
+  const equipment = await prisma.equipment.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!equipment) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (equipment.status !== "checked_out") {
+    return { error: "NOT_CHECKED_OUT" };
+  }
+
+  const activeAssignment = await prisma.equipmentAssignment.findFirst({
+    where: { equipmentId: id, checkedInAt: null },
+    orderBy: { checkedOutAt: "desc" },
+  });
+
+  if (!activeAssignment) {
+    return { error: "NO_ASSIGNMENT" };
+  }
+
+  const [assignment] = await prisma.$transaction([
+    prisma.equipmentAssignment.update({
+      where: { id: activeAssignment.id },
+      data: {
+        checkedInAt: new Date(),
+        checkedInById: userId,
+        conditionIn: body.conditionIn,
+        meterIn: body.meterIn,
+        notesIn: body.notesIn,
+        photoInUrl: body.photoInUrl,
+        signatureInUrl: body.signatureInUrl,
+      },
+      include: {
+        assignedTo: { select: { id: true, name: true } },
+        project: { select: { id: true, name: true } },
+      },
+    }),
+    prisma.equipment.update({
+      where: { id },
+      data: {
+        status: "available",
+        condition: body.conditionIn,
+        currentProjectId: null,
+        meterReading: body.meterIn,
+      },
+    }),
+  ]);
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      projectId: activeAssignment.projectId,
+      userId,
+      action: "checked_in",
+      entityType: "equipment",
+      entityId: id,
+      entityName: `${equipment.assetTag}: ${equipment.name}`,
+    },
+  });
+
+  return { data: assignment };
+};
+
+export const getEquipmentHistory = async (id: string, tenantId: string) => {
+  const equipment = await prisma.equipment.findFirst({
+    where: { id, tenantId },
+    select: { id: true },
+  });
+
+  if (!equipment) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const history = await prisma.equipmentAssignment.findMany({
+    where: { equipmentId: id },
+    include: {
+      assignedTo: { select: { id: true, name: true } },
+      assignedBy: { select: { id: true, name: true } },
+      checkedInBy: { select: { id: true, name: true } },
+      project: { select: { id: true, name: true } },
+    },
+    orderBy: { checkedOutAt: "desc" },
+  });
+
+  return { data: history };
+};
+
+export const scheduleMaintenance = async (params: {
+  tenantId: string;
+  userId: string;
+  [key: string]: unknown;
+}) => {
+  const { tenantId, userId, ...body } = params;
+
+  const equipment = await prisma.equipment.findFirst({
+    where: { id: body.equipmentId as string, tenantId },
+  });
+
+  if (!equipment) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const maintenance = await prisma.equipmentMaintenance.create({
+    data: {
+      tenantId,
+      equipmentId: String(body.equipmentId),
+      type: String(body.type),
+      title: String(body.title),
+      description: body.description ? String(body.description) : undefined,
+      priority: body.priority ? String(body.priority) : "normal",
+      scheduledDate: new Date(body.scheduledDate as string),
+      dueDate: body.dueDate ? new Date(body.dueDate as string) : undefined,
+      vendor: body.vendor ? String(body.vendor) : undefined,
+      workOrderNumber: body.workOrderNumber ? String(body.workOrderNumber) : undefined,
+    },
+    include: {
+      equipment: { select: { id: true, assetTag: true, name: true } },
+    },
+  });
+
+  const currentNext = equipment.nextMaintenanceDate;
+  const scheduledDate = new Date(body.scheduledDate as string);
+  if (!currentNext || scheduledDate < currentNext) {
+    await prisma.equipment.update({
+      where: { id: body.equipmentId as string },
+      data: { nextMaintenanceDate: scheduledDate },
+    });
+  }
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      userId,
+      action: "scheduled",
+      entityType: "equipment_maintenance",
+      entityId: maintenance.id,
+      entityName: `${equipment.assetTag}: ${body.title}`,
+    },
+  });
+
+  return { data: maintenance };
+};
+
+export const updateMaintenanceRecord = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  body: any,
+) => {
+  const maintenance = await prisma.equipmentMaintenance.findFirst({
+    where: { id, tenantId },
+    include: {
+      equipment: { select: { id: true, assetTag: true, name: true } },
+    },
+  });
+
+  if (!maintenance) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updateData: Record<string, unknown> = { ...body };
+  if (body.scheduledDate)
+    updateData.scheduledDate = new Date(body.scheduledDate);
+  if (body.dueDate) updateData.dueDate = new Date(body.dueDate);
+  if (body.completedDate)
+    updateData.completedDate = new Date(body.completedDate);
+  if (body.nextScheduledDate)
+    updateData.nextScheduledDate = new Date(body.nextScheduledDate);
+
+  if (
+    body.partsCost !== undefined ||
+    body.laborCost !== undefined ||
+    body.otherCost !== undefined
+  ) {
+    updateData.totalCost =
+      (body.partsCost ?? maintenance.partsCost?.toNumber() ?? 0) +
+      (body.laborCost ?? maintenance.laborCost?.toNumber() ?? 0) +
+      (body.otherCost ?? maintenance.otherCost?.toNumber() ?? 0);
+  }
+
+  const updated = await prisma.equipmentMaintenance.update({
+    where: { id },
+    data: updateData,
+  });
+
+  if (body.status === "completed" || body.completedDate) {
+    await prisma.equipment.update({
+      where: { id: maintenance.equipmentId },
+      data: {
+        lastMaintenanceDate: body.completedDate
+          ? new Date(body.completedDate)
+          : new Date(),
+        nextMaintenanceDate: body.nextScheduledDate
+          ? new Date(body.nextScheduledDate)
+          : undefined,
+        meterReading: body.meterReading,
+        condition: "good",
+        status: "available",
+      },
+    });
+
+    await prisma.activityLog.create({
+      data: {
+        tenantId,
+        userId,
+        action: "completed",
+        entityType: "equipment_maintenance",
+        entityId: id,
+        entityName: `${maintenance.equipment.assetTag}: ${maintenance.title}`,
+      },
+    });
+  }
+
+  return { data: updated };
+};
+
+export const getDueMaintenance = async (tenantId: string, days: number) => {
+  const now = new Date();
+  const futureDate = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+  const dueMaintenance = await prisma.equipmentMaintenance.findMany({
+    where: {
+      tenantId,
+      status: { in: ["scheduled", "overdue"] },
+      scheduledDate: { lte: futureDate },
+    },
+    include: {
+      equipment: {
+        select: { id: true, assetTag: true, name: true, category: true },
+      },
+      performedBy: { select: { id: true, name: true } },
+    },
+    orderBy: { scheduledDate: "asc" },
+  });
+
+  const enriched = dueMaintenance.map((m: any) => ({
+    ...m,
+    isOverdue: new Date(m.scheduledDate) < now,
+    daysUntilDue: Math.ceil(
+      (new Date(m.scheduledDate).getTime() - now.getTime()) /
+        (1000 * 60 * 60 * 24),
+    ),
+  }));
+
+  return { data: enriched };
+};
+
+export const getEquipmentAnalytics = async (
+  tenantId: string,
+  startDate: Date,
+  endDate: Date,
+) => {
+  const byStatus = await prisma.equipment.groupBy({
+    by: ["status"],
+    where: { tenantId, isActive: true },
+    _count: true,
+  });
+
+  const byCategory = await prisma.equipment.groupBy({
+    by: ["category"],
+    where: { tenantId, isActive: true },
+    _count: true,
+  });
+
+  const valueResult = await prisma.equipment.aggregate({
+    where: { tenantId, isActive: true },
+    _sum: { currentValue: true, purchasePrice: true },
+  });
+
+  const assignmentStats = await prisma.equipmentAssignment.findMany({
+    where: {
+      tenantId,
+      checkedOutAt: { gte: startDate, lte: endDate },
+    },
+    select: {
+      checkedOutAt: true,
+      checkedInAt: true,
+      equipmentId: true,
+    },
+  });
+
+  const totalEquipment = await prisma.equipment.count({
+    where: { tenantId, isActive: true },
+  });
+
+  const checkedOutNow = await prisma.equipment.count({
+    where: { tenantId, isActive: true, status: "checked_out" },
+  });
+
+  const utilizationRate =
+    totalEquipment > 0 ? (checkedOutNow / totalEquipment) * 100 : 0;
+
+  const maintenanceCosts = await prisma.equipmentMaintenance.aggregate({
+    where: {
+      tenantId,
+      status: "completed",
+      completedDate: { gte: startDate, lte: endDate },
+    },
+    _sum: { totalCost: true },
+    _count: true,
+  });
+
+  return {
+    data: {
+      summary: {
+        totalEquipment,
+        checkedOutNow,
+        utilizationRate: Math.round(utilizationRate * 100) / 100,
+        totalPurchaseValue: valueResult._sum.purchasePrice?.toNumber() || 0,
+        totalCurrentValue: valueResult._sum.currentValue?.toNumber() || 0,
+        assignmentsInPeriod: assignmentStats.length,
+      },
+      byStatus: Object.fromEntries(
+        byStatus.map((s: any) => [s.status, s._count]),
+      ),
+      byCategory: Object.fromEntries(
+        byCategory.map((c: any) => [c.category, c._count]),
+      ),
+      maintenance: {
+        completedCount: maintenanceCosts._count,
+        totalCost: maintenanceCosts._sum.totalCost?.toNumber() || 0,
+      },
+      period: { startDate, endDate },
+    },
+  };
+};

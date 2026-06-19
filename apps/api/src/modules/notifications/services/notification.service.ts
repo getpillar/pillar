@@ -1,0 +1,103 @@
+import { prisma } from "@pillar/database";
+import { ensureNotificationPreference } from "../../../common/utils/notifications.js";
+
+export const getNotifications = async (
+  tenantId: string,
+  userId: string,
+  query: { status?: string; priority?: string; page: number; limit: number },
+) => {
+  const { status, priority, page, limit } = query;
+
+  const where: Record<string, unknown> = { tenantId, userId };
+  if (status === "unread") where.isRead = false;
+  if (status === "read") where.isRead = true;
+  if (priority) where.priority = priority;
+
+  const [items, total] = await Promise.all([
+    prisma.notification.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.notification.count({ where }),
+  ]);
+
+  return {
+    data: {
+      items,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    },
+  };
+};
+
+export const getUnreadCount = async (tenantId: string, userId: string) => {
+  const count = await prisma.notification.count({
+    where: { tenantId, userId, isRead: false },
+  });
+
+  return { data: { count } };
+};
+
+export const markAsRead = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+) => {
+  const result = await prisma.notification.updateMany({
+    where: { id, tenantId, userId, isRead: false },
+    data: { isRead: true, readAt: new Date() },
+  });
+
+  if (result.count === 0) {
+    const existing = await prisma.notification.findFirst({
+      where: { id, tenantId, userId },
+      select: { id: true, isRead: true },
+    });
+
+    if (existing && existing.isRead) {
+      return { data: true };
+    }
+
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: true };
+};
+
+export const markAllAsRead = async (tenantId: string, userId: string) => {
+  await prisma.notification.updateMany({
+    where: { tenantId, userId, isRead: false },
+    data: { isRead: true, readAt: new Date() },
+  });
+
+  return { data: true };
+};
+
+export const getPreferences = async (tenantId: string, userId: string) => {
+  const preference = await ensureNotificationPreference(
+    prisma,
+    tenantId,
+    userId,
+  );
+  return { data: preference };
+};
+
+export const updatePreferences = async (
+  tenantId: string,
+  userId: string,
+  updates: Record<string, unknown>,
+) => {
+  const preference = await prisma.notificationPreference.upsert({
+    where: { tenantId_userId: { tenantId, userId } },
+    create: { tenantId, userId, ...updates },
+    update: updates,
+  });
+
+  return { data: preference };
+};

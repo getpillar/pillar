@@ -1,0 +1,578 @@
+import { prisma } from "@pillar/database";
+import { notifyUsers } from "../../../common/utils/notifications.js";
+import type { Prisma } from "@pillar/database";
+
+const VALID_TRANSITIONS: Record<string, string[]> = {
+  draft: ["open", "void"],
+  open: ["under_review", "answered", "void"],
+  under_review: ["answered", "open", "void"],
+  answered: ["closed", "open"],
+  closed: [],
+  void: [],
+};
+
+function canTransition(from: string, to: string): boolean {
+  return VALID_TRANSITIONS[from]?.includes(to) ?? false;
+}
+
+async function generateRFINumber(
+  tx: Prisma.TransactionClient,
+  projectId: string,
+): Promise<string> {
+  const lastRFI = await tx.rFI.findFirst({
+    where: { projectId },
+    orderBy: { rfiNumber: "desc" },
+    select: { rfiNumber: true },
+  });
+
+  if (!lastRFI) {
+    return "001";
+  }
+
+  const lastNum = parseInt(lastRFI.rfiNumber, 10);
+  return (lastNum + 1).toString().padStart(3, "0");
+}
+
+export const getRFIs = async (params: {
+  projectId: string;
+  tenantId: string;
+  status?: string;
+  ballInCourt?: string;
+  priority?: string;
+  assignedToId?: string;
+}) => {
+  const { projectId, tenantId, ...query } = params;
+
+  const where: Record<string, unknown> = { projectId, tenantId };
+  if (query.status) where.status = query.status;
+  if (query.ballInCourt) where.ballInCourt = query.ballInCourt;
+  if (query.priority) where.priority = query.priority;
+  if (query.assignedToId) where.assignedToId = query.assignedToId;
+
+  const rfis = await prisma.rFI.findMany({
+    where,
+    include: {
+      assignedTo: { select: { id: true, name: true, email: true } },
+      creator: { select: { id: true, name: true } },
+      _count: { select: { responses: true, attachments: true } },
+    },
+    orderBy: [{ status: "asc" }, { dateRequired: "asc" }],
+  });
+
+  const now = new Date();
+  const enriched = rfis.map((rfi) => {
+    const daysUntilDue = Math.ceil(
+      (new Date(rfi.dateRequired).getTime() - now.getTime()) /
+        (1000 * 60 * 60 * 24),
+    );
+    return {
+      ...rfi,
+      daysUntilDue,
+      isOverdue:
+        daysUntilDue < 0 &&
+        !["closed", "void", "answered"].includes(rfi.status),
+      responseCount: rfi._count.responses,
+      attachmentCount: rfi._count.attachments,
+    };
+  });
+
+  return { data: enriched };
+};
+
+export const getRFIById = async (id: string, tenantId: string) => {
+  const rfi = await prisma.rFI.findFirst({
+    where: { id, tenantId },
+    include: {
+      project: { select: { id: true, name: true } },
+      assignedTo: { select: { id: true, name: true, email: true } },
+      answeredBy: { select: { id: true, name: true } },
+      creator: { select: { id: true, name: true } },
+      responses: {
+        include: { responder: { select: { id: true, name: true } } },
+        orderBy: { createdAt: "asc" },
+      },
+      attachments: {
+        include: { uploader: { select: { id: true, name: true } } },
+        orderBy: { createdAt: "desc" },
+      },
+      distributions: {
+        include: { user: { select: { id: true, name: true, email: true } } },
+      },
+    },
+  });
+
+  if (!rfi) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const now = new Date();
+  const daysUntilDue = Math.ceil(
+    (new Date(rfi.dateRequired).getTime() - now.getTime()) /
+      (1000 * 60 * 60 * 24),
+  );
+
+  return {
+    data: {
+      ...rfi,
+      daysUntilDue,
+      isOverdue:
+        daysUntilDue < 0 &&
+        !["closed", "void", "answered"].includes(rfi.status),
+    },
+  };
+};
+
+export const createRFI = async (params: {
+  tenantId: string;
+  userId: string;
+  projectId: string;
+  subject: string;
+  question: string;
+  dateRequired: string;
+  distributionUserIds?: string[];
+  [key: string]: unknown;
+}) => {
+  const { tenantId, userId, distributionUserIds, ...body } = params;
+
+  const project = await prisma.project.findFirst({
+    where: { id: body.projectId, tenantId },
+  });
+  if (!project) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const rfi = await prisma.$transaction(
+    async (tx) => {
+      const rfiNumber = await generateRFINumber(tx, body.projectId);
+
+      return tx.rFI.create({
+        data: {
+          ...body,
+          rfiNumber,
+          tenantId,
+          createdBy: userId,
+          dateRequired: new Date(body.dateRequired as string),
+          ballInCourt: (body.ballInCourt as string) || "contractor",
+          distributions: distributionUserIds?.length
+            ? {
+                create: distributionUserIds.map((uid) => ({ userId: uid })),
+              }
+            : undefined,
+        },
+        include: {
+          assignedTo: { select: { id: true, name: true } },
+          creator: { select: { id: true, name: true } },
+        },
+      });
+    },
+    { isolationLevel: "Serializable" },
+  );
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      projectId: body.projectId,
+      userId,
+      action: "created",
+      entityType: "rfi",
+      entityId: rfi.id,
+      entityName: `RFI-${rfi.rfiNumber}: ${body.subject}`,
+    },
+  });
+
+  const notifyIds = [rfi.assignedToId, ...(distributionUserIds || [])].filter(
+    Boolean,
+  ) as string[];
+
+  await notifyUsers(prisma, {
+    tenantId,
+    actorId: userId,
+    userIds: notifyIds,
+    type: "rfi_assigned",
+    title: `RFI-${rfi.rfiNumber}: ${body.subject}`,
+    message: "New RFI requires your attention.",
+    link: `/projects/${body.projectId}`,
+    priority: (rfi.priority as "low" | "normal" | "high" | "urgent") || "normal",
+    preferenceKey: "notifyRfiAssigned",
+  });
+
+  return { data: rfi };
+};
+
+export const updateRFI = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  data: Record<string, unknown>,
+) => {
+  const existing = await prisma.rFI.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (existing.status !== "draft" && existing.status !== "open") {
+    return { error: "INVALID_STATE" };
+  }
+
+  const updateData: Record<string, unknown> = { ...data };
+  if (typeof data.dateRequired === "string") {
+    updateData.dateRequired = new Date(data.dateRequired);
+  }
+
+  const { distributionUserIds, ...dataWithoutDistribution } = updateData as Record<string, unknown> & {
+    distributionUserIds?: string[];
+  };
+
+  const updated = await prisma.$transaction(async (tx) => {
+    if (distributionUserIds !== undefined) {
+      await tx.rFIDistribution.deleteMany({ where: { rfiId: id } });
+      if (distributionUserIds?.length) {
+        await tx.rFIDistribution.createMany({
+          data: distributionUserIds.map((uid: string) => ({
+            rfiId: id,
+            userId: uid,
+          })),
+        });
+      }
+    }
+
+    return tx.rFI.update({
+      where: { id },
+      data: dataWithoutDistribution,
+      include: {
+        assignedTo: { select: { id: true, name: true } },
+        creator: { select: { id: true, name: true } },
+      },
+    });
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId: tenantId,
+      projectId: existing.projectId,
+      userId: userId,
+      action: "updated",
+      entityType: "rfi",
+      entityId: id,
+      entityName: `RFI-${existing.rfiNumber}: ${existing.subject}`,
+      changes: data as Prisma.InputJsonValue,
+    },
+  });
+
+  return { data: updated };
+};
+
+export const submitRFI = async (id: string, tenantId: string, userId: string) => {
+  const rfi = await prisma.rFI.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!rfi) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (!canTransition(rfi.status, "open")) {
+    return { error: "INVALID_TRANSITION", status: rfi.status };
+  }
+
+  const updated = await prisma.rFI.update({
+    where: { id },
+    data: {
+      status: "open",
+      dateSubmitted: new Date(),
+      ballInCourt: rfi.assignedToId ? "architect" : rfi.ballInCourt,
+    },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId: tenantId,
+      projectId: rfi.projectId,
+      userId: userId,
+      action: "submitted",
+      entityType: "rfi",
+      entityId: id,
+      entityName: `RFI-${rfi.rfiNumber}: ${rfi.subject}`,
+    },
+  });
+
+  return { data: updated };
+};
+
+export const respondToRFI = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  params: { response: string; isOfficial?: boolean },
+) => {
+  const rfi = await prisma.rFI.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!rfi) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (!["open", "under_review"].includes(rfi.status)) {
+    return { error: "INVALID_STATE" };
+  }
+
+  const response = await prisma.rFIResponse.create({
+    data: {
+      rfiId: id,
+      responderId: userId,
+      response: params.response,
+      isOfficial: params.isOfficial || false,
+    },
+    include: {
+      responder: { select: { id: true, name: true } },
+    },
+  });
+
+  const rfiUpdateData: Record<string, unknown> = {
+    status: "under_review",
+    ballInCourt: "contractor",
+  };
+
+  if (params.isOfficial) {
+    rfiUpdateData.status = "answered";
+    rfiUpdateData.dateAnswered = new Date();
+    rfiUpdateData.officialAnswer = params.response;
+    rfiUpdateData.answeredById = userId;
+  }
+
+  await prisma.rFI.update({
+    where: { id },
+    data: rfiUpdateData,
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId: tenantId,
+      projectId: rfi.projectId,
+      userId: userId,
+      action: params.isOfficial ? "answered" : "commented",
+      entityType: "rfi",
+      entityId: id,
+      entityName: `RFI-${rfi.rfiNumber}: ${rfi.subject}`,
+    },
+  });
+
+  await notifyUsers(prisma, {
+    tenantId: tenantId,
+    actorId: userId,
+    userIds: [rfi.createdBy, rfi.assignedToId].filter(Boolean) as string[],
+    type: "rfi_response",
+    title: `RFI-${rfi.rfiNumber}: ${rfi.subject}`,
+    message: params.isOfficial
+      ? "Official response posted."
+      : "New comment added.",
+    link: `/projects/${rfi.projectId}`,
+    priority: (rfi.priority as "low" | "normal" | "high" | "urgent") || "normal",
+    preferenceKey: "notifyRfiResponse",
+  });
+
+  return { data: response };
+};
+
+export const closeRFI = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+  officialAnswer?: string,
+) => {
+  const rfi = await prisma.rFI.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!rfi) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (!canTransition(rfi.status, "closed")) {
+    return { error: "INVALID_TRANSITION", status: rfi.status };
+  }
+
+  const updated = await prisma.rFI.update({
+    where: { id },
+    data: {
+      status: "closed",
+      dateClosed: new Date(),
+      officialAnswer: officialAnswer || rfi.officialAnswer,
+    },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId: tenantId,
+      projectId: rfi.projectId,
+      userId: userId,
+      action: "closed",
+      entityType: "rfi",
+      entityId: id,
+      entityName: `RFI-${rfi.rfiNumber}: ${rfi.subject}`,
+    },
+  });
+
+  return { data: updated };
+};
+
+export const voidRFI = async (id: string, tenantId: string, userId: string) => {
+  const rfi = await prisma.rFI.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!rfi) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (!canTransition(rfi.status, "void")) {
+    return { error: "INVALID_TRANSITION", status: rfi.status };
+  }
+
+  const updated = await prisma.rFI.update({
+    where: { id },
+    data: { status: "void" },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId: tenantId,
+      projectId: rfi.projectId,
+      userId: userId,
+      action: "voided",
+      entityType: "rfi",
+      entityId: id,
+      entityName: `RFI-${rfi.rfiNumber}: ${rfi.subject}`,
+    },
+  });
+
+  return { data: updated };
+};
+
+export const deleteRFI = async (id: string, tenantId: string) => {
+  const rfi = await prisma.rFI.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!rfi) {
+    return { error: "NOT_FOUND" };
+  }
+
+  if (rfi.status !== "draft") {
+    return { error: "INVALID_STATE" };
+  }
+
+  await prisma.rFI.delete({ where: { id } });
+
+  return { data: true };
+};
+
+export const getOverdueRFIs = async (tenantId: string) => {
+  const now = new Date();
+
+  const overdue = await prisma.rFI.findMany({
+    where: {
+      tenantId,
+      status: { in: ["open", "under_review"] },
+      dateRequired: { lt: now },
+    },
+    include: {
+      project: { select: { id: true, name: true } },
+      assignedTo: { select: { id: true, name: true, email: true } },
+      creator: { select: { id: true, name: true } },
+    },
+    orderBy: { dateRequired: "asc" },
+  });
+
+  const enriched = overdue.map((rfi) => ({
+    ...rfi,
+    daysOverdue: Math.ceil(
+      (now.getTime() - new Date(rfi.dateRequired).getTime()) /
+        (1000 * 60 * 60 * 24),
+    ),
+  }));
+
+  return { data: enriched };
+};
+
+export const getRFIsByBallInCourt = async (party: string, tenantId: string) => {
+  const rfis = await prisma.rFI.findMany({
+    where: {
+      tenantId,
+      ballInCourt: party,
+      status: { in: ["open", "under_review"] },
+    },
+    include: {
+      project: { select: { id: true, name: true } },
+      assignedTo: { select: { id: true, name: true } },
+      creator: { select: { id: true, name: true } },
+    },
+    orderBy: { dateRequired: "asc" },
+  });
+
+  return { data: rfis };
+};
+
+export const getRFIStats = async (projectId: string, tenantId: string) => {
+  const [total, byStatus, byPriority, avgResponseTime] = await Promise.all([
+    prisma.rFI.count({ where: { projectId, tenantId } }),
+    prisma.rFI.groupBy({
+      by: ["status"],
+      where: { projectId, tenantId },
+      _count: true,
+    }),
+    prisma.rFI.groupBy({
+      by: ["priority"],
+      where: { projectId, tenantId },
+      _count: true,
+    }),
+    prisma.rFI.findMany({
+      where: {
+        projectId,
+        tenantId,
+        status: { in: ["answered", "closed"] },
+        dateSubmitted: { not: null },
+        dateAnswered: { not: null },
+      },
+      select: { dateSubmitted: true, dateAnswered: true },
+    }),
+  ]);
+
+  let avgDays = 0;
+  if (avgResponseTime.length > 0) {
+    const totalDays = avgResponseTime.reduce((sum, rfi) => {
+      const days = Math.ceil(
+        (rfi.dateAnswered!.getTime() - rfi.dateSubmitted!.getTime()) /
+          (1000 * 60 * 60 * 24),
+      );
+      return sum + days;
+    }, 0);
+    avgDays = Math.round(totalDays / avgResponseTime.length);
+  }
+
+  const now = new Date();
+  const overdueCount = await prisma.rFI.count({
+    where: {
+      projectId,
+      tenantId,
+      status: { in: ["open", "under_review"] },
+      dateRequired: { lt: now },
+    },
+  });
+
+  return {
+    data: {
+      total,
+      byStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count])),
+      byPriority: Object.fromEntries(
+        byPriority.map((p) => [p.priority, p._count]),
+      ),
+      averageResponseTimeDays: avgDays,
+      overdueCount,
+    },
+  };
+};

@@ -1,0 +1,144 @@
+import type { FastifyPluginAsync } from "fastify";
+import { z } from "zod";
+import { idParamSchema } from "../../../common/schemas/common.schema.js";
+import * as NotificationService from "../services/notification.service.js";
+
+const listQuerySchema = z.object({
+  status: z.enum(["all", "unread", "read"]).optional(),
+  priority: z.enum(["low", "normal", "high", "urgent"]).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+const preferenceSchema = z.object({
+  inAppEnabled: z.boolean().optional(),
+  emailEnabled: z.boolean().optional(),
+  digestFrequency: z.enum(["immediate", "daily", "weekly", "none"]).optional(),
+  notifyTaskAssigned: z.boolean().optional(),
+  notifyRfiAssigned: z.boolean().optional(),
+  notifyRfiResponse: z.boolean().optional(),
+  notifyProjectUpdates: z.boolean().optional(),
+});
+
+export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.get("/", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const userId = request.userId;
+
+    if (!tenantId || !userId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const query = listQuerySchema.parse(request.query);
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 25;
+
+    const result = await NotificationService.getNotifications(
+      tenantId,
+      userId,
+      { status: query.status, priority: query.priority, page, limit },
+    );
+
+    return reply.send({
+      success: true,
+      data: result.data,
+    });
+  });
+
+  fastify.get("/unread-count", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const userId = request.userId;
+
+    if (!tenantId || !userId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const result = await NotificationService.getUnreadCount(tenantId, userId);
+
+    return reply.send({ success: true, data: result.data });
+  });
+
+  fastify.post("/:id/read", async (request, reply) => {
+    const { id } = idParamSchema.parse(request.params);
+    const tenantId = request.tenantId;
+    const userId = request.userId;
+
+    if (!tenantId || !userId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const result = await NotificationService.markAsRead(id, tenantId, userId);
+
+    if (result.error === "NOT_FOUND") {
+      return reply.status(404).send({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Notification not found" },
+      });
+    }
+
+    return reply.send({ success: true });
+  });
+
+  fastify.post("/read-all", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const userId = request.userId;
+
+    if (!tenantId || !userId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    await NotificationService.markAllAsRead(tenantId, userId);
+
+    return reply.send({ success: true });
+  });
+
+  fastify.get("/preferences", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const userId = request.userId;
+
+    if (!tenantId || !userId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const result = await NotificationService.getPreferences(tenantId, userId);
+
+    return reply.send({ success: true, data: result.data });
+  });
+
+  fastify.put("/preferences", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const userId = request.userId;
+
+    if (!tenantId || !userId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const updates = preferenceSchema.parse(request.body);
+
+    const result = await NotificationService.updatePreferences(
+      tenantId,
+      userId,
+      updates,
+    );
+
+    return reply.send({ success: true, data: result.data });
+  });
+};
