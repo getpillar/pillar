@@ -69,6 +69,12 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 
+    const cacheKey = `project:${tenantId}:${id}`;
+    const cachedProject = await fastify.cache.get(cacheKey);
+    if (cachedProject) {
+      return reply.send({ success: true, data: cachedProject });
+    }
+
     const project = await ProjectService.getProjectById(id, tenantId!);
 
     if (!project) {
@@ -78,6 +84,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    await fastify.cache.set(cacheKey, project);
     return reply.send({ success: true, data: project });
   });
 
@@ -120,6 +127,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    await fastify.cache.del(`project:${tenantId}:${id}`);
     return reply.send({ success: true, data: project });
   });
 
@@ -137,6 +145,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    await fastify.cache.del(`project:${tenantId}:${id}`);
     return reply.status(204).send();
   });
 

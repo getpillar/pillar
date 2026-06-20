@@ -1,0 +1,66 @@
+import fp from "fastify-plugin";
+import { Queue, Worker, Job } from "bullmq";
+import type { ConnectionOptions } from "bullmq";
+import { createRedisConnection } from "../common/redis.js";
+
+export const queuePlugin = fp(async (fastify) => {
+  const connection = createRedisConnection();
+
+  // Create a general purpose background queue
+  const backgroundQueue = new Queue("background-jobs", { connection: connection as unknown as ConnectionOptions });
+
+  // Expose the queue on the fastify instance
+  fastify.decorate("queues", {
+    background: backgroundQueue,
+  });
+
+  // Example Worker implementation - in a real app, this might be in a separate process
+  // We attach it here for demonstration of the Staff SWE background tasks solution
+  const worker = new Worker(
+    "background-jobs",
+    async (job: Job) => {
+      fastify.log.info(`[Worker] Processing job ${job.id} of type ${job.name}`);
+      
+      switch (job.name) {
+        case "generate-pdf":
+          fastify.log.info(`[Worker] Generating PDF for document: ${job.data.documentId}`);
+          // simulate work
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          fastify.log.info(`[Worker] PDF Generated successfully!`);
+          break;
+        case "send-email":
+          fastify.log.info(`[Worker] Sending email to: ${job.data.to}`);
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          fastify.log.info(`[Worker] Email sent!`);
+          break;
+        default:
+          fastify.log.warn(`[Worker] Unknown job type: ${job.name}`);
+      }
+      return { success: true };
+    },
+    { connection: connection as unknown as ConnectionOptions }
+  );
+
+  worker.on("completed", (job) => {
+    fastify.log.info(`[Worker] Job ${job.id} completed!`);
+  });
+
+  worker.on("failed", (job, err) => {
+    fastify.log.error(`[Worker] Job ${job?.id} failed with error: ${err.message}`);
+  });
+
+  // Graceful shutdown
+  fastify.addHook("onClose", async () => {
+    await backgroundQueue.close();
+    await worker.close();
+    connection.disconnect();
+  });
+});
+
+declare module "fastify" {
+  interface FastifyInstance {
+    queues: {
+      background: Queue;
+    };
+  }
+}
