@@ -4,7 +4,10 @@ export * from "@prisma/client";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { AsyncLocalStorage } from "node:async_hooks";
 
-export const tenantContext = new AsyncLocalStorage<{ tenantId?: string }>();
+export const tenantContext = new AsyncLocalStorage<{
+  tenantId?: string;
+  userId?: string;
+}>();
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -63,8 +66,12 @@ basePrisma.$use(async (params, next) => {
         "findFirstOrThrow",
       ].includes(params.action)
     ) {
-      if (params.action === "findUnique" || params.action === "findUniqueOrThrow") {
-        params.action = params.action === "findUnique" ? "findFirst" : "findFirstOrThrow";
+      if (
+        params.action === "findUnique" ||
+        params.action === "findUniqueOrThrow"
+      ) {
+        params.action =
+          params.action === "findUnique" ? "findFirst" : "findFirstOrThrow";
       }
       if (!params.args) params.args = {};
       if (!params.args.where) params.args.where = {};
@@ -86,7 +93,9 @@ basePrisma.$use(async (params, next) => {
         params.args.data = { deletedAt: new Date() };
       }
     }
-    if (["findMany", "findFirst", "count", "aggregate"].includes(params.action)) {
+    if (
+      ["findMany", "findFirst", "count", "aggregate"].includes(params.action)
+    ) {
       if (!params.args) params.args = {};
       if (!params.args.where) params.args.where = {};
       if (params.args.where.deletedAt === undefined) {
@@ -94,7 +103,8 @@ basePrisma.$use(async (params, next) => {
       }
     }
     if (["findUnique", "findUniqueOrThrow"].includes(params.action)) {
-      params.action = params.action === "findUnique" ? "findFirst" : "findFirstOrThrow";
+      params.action =
+        params.action === "findUnique" ? "findFirst" : "findFirstOrThrow";
       if (!params.args) params.args = {};
       if (!params.args.where) params.args.where = {};
       if (params.args.where.deletedAt === undefined) {
@@ -102,7 +112,60 @@ basePrisma.$use(async (params, next) => {
       }
     }
   }
-  return next(params);
+
+  // Universal Audit Logging
+  let oldData: any = null;
+  const isMutation = ["create", "update", "delete"].includes(params.action);
+  const isAuditable =
+    tenantId &&
+    params.model &&
+    (params.model as string) !== "SystemAuditLog" &&
+    (params.model as string) !== "ActivityLog";
+
+  if (isAuditable && isMutation) {
+    if (
+      ["update", "delete"].includes(params.action) &&
+      params.args?.where?.id
+    ) {
+      try {
+        oldData = await (basePrisma as any)[params.model as string].findUnique({
+          where: params.args.where,
+        });
+      } catch (e) {}
+    }
+  }
+
+  const result = await next(params);
+
+  if (isAuditable && isMutation) {
+    try {
+      let newData: any = null;
+      let recordId = "bulk";
+
+      if (["create", "update"].includes(params.action)) {
+        newData = result;
+        recordId = result?.id || "unknown";
+      } else if (params.action === "delete") {
+        recordId = oldData?.id || params.args?.where?.id || "unknown";
+      }
+
+      (basePrisma as any).systemAuditLog
+        .create({
+          data: {
+            tenantId,
+            userId: store?.userId || null,
+            action: params.action,
+            model: params.model as string,
+            recordId,
+            oldData: oldData ? JSON.parse(JSON.stringify(oldData)) : null,
+            newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
+          },
+        })
+        .catch((e: any) => console.error("Audit log failed to write:", e));
+    } catch (e) {}
+  }
+
+  return result;
 });
 
 export const prisma = basePrisma;

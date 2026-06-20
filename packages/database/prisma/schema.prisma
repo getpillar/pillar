@@ -32,6 +32,7 @@ model Tenant {
   projectContacts         ProjectContact[]
   vendors                 Vendor[]
   workers                 Worker[]
+  systemAuditLogs         SystemAuditLog[]
 
   @@map("tenants")
 }
@@ -57,6 +58,7 @@ model User {
   uploadedPhotos   Photo[]
   createdExpenses  Expense[]
   activityLogs     ActivityLog[]
+  systemAuditLogs  SystemAuditLog[]
   sentInvitations  Invitation[]
   resourceBookings ResourceBooking[]
 
@@ -3318,5 +3320,28 @@ model PerDiemRecord {
   deletedAt DateTime?
 
   @@map("per_diem_records")
+}
+
+// SYSTEM AUDIT LOGS
+
+model SystemAuditLog {
+  id         String   @id @default(uuid())
+  tenantId   String
+  userId     String?  // The user who performed the action
+  action     String   @db.VarChar(50) // create, update, delete
+  model      String   @db.VarChar(100) // Project, Expense, etc.
+  recordId   String   @db.VarChar(100) // The ID of the modified record
+  oldData    Json?    // State before mutation
+  newData    Json?    // State after mutation
+  createdAt  DateTime @default(now())
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([tenantId, model])
+  @@index([tenantId, model, recordId])
+  @@index([createdAt])
+  @@map("system_audit_logs")
 }
 
