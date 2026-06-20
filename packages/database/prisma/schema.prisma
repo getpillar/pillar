@@ -360,6 +360,7 @@ model Expense {
   @@index([projectId, tenantId])
   @@index([budgetItemId])
   @@index([expenseDate])
+  @@index([projectId, status])
   @@map("expenses")
 }
 
@@ -478,6 +479,8 @@ model Task {
   @@index([projectId, tenantId])
   @@index([status])
   @@index([dueDate])
+  @@index([projectId, status])
+  @@index([tenantId, assignedTo])
   @@map("tasks")
 }
 
@@ -711,6 +714,7 @@ model Document {
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([lockedById])
+  @@index([projectId, type])
   @@map("documents")
 }
 
