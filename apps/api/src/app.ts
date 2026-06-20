@@ -98,7 +98,7 @@ export async function buildApp() {
 
   // Setup AsyncLocalStorage for strict database tenant isolation
   app.addHook("onRequest", (_request, _reply, done) => {
-    tenantContext.run({ tenantId: undefined }, () => {
+    tenantContext.run({ tenantId: undefined, userId: undefined }, () => {
       done();
     });
   });

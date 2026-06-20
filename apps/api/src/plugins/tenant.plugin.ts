@@ -74,10 +74,11 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
         request.tenantId = tenantHeader;
       }
 
-      // Sync the resolved tenant ID to the global Prisma AsyncLocalStorage context
+      // Sync the resolved tenant ID and user ID to the global Prisma AsyncLocalStorage context
       const store = tenantContext.getStore();
       if (store) {
         store.tenantId = request.tenantId;
+        store.userId = request.userId;
       }
     } catch {
       // JWT verification failed — will be handled by auth guard middleware
