@@ -72,6 +72,8 @@ import { erpWebhookRoutes } from "./modules/erp/routes/erp-webhook.routes.js";
 import { tenantPlugin } from "./plugins/tenant.plugin.js";
 import { errorHandler } from "./plugins/error.plugin.js";
 import { authGuardPlugin } from "./plugins/auth-guard.plugin.js";
+import { cachePlugin } from "./plugins/cache.plugin.js";
+import { queuePlugin } from "./plugins/queue.plugin.js";
 import {
   serializerCompiler,
   validatorCompiler,
@@ -115,6 +117,8 @@ export async function buildApp() {
   // Custom plugins
   await app.register(tenantPlugin);
   await app.register(errorHandler);
+  await app.register(cachePlugin, { ttl: 300 });
+  await app.register(queuePlugin);
 
   // Decorate with prisma
   app.decorate("prisma", prisma);
