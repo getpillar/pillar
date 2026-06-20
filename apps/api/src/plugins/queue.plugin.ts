@@ -2,12 +2,13 @@ import fp from "fastify-plugin";
 import { Queue, Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { createRedisConnection } from "../common/redis.js";
+import { processNotificationsWork, backgroundQueue } from "../common/utils/notifications.js";
 
 export const queuePlugin = fp(async (fastify) => {
   const connection = createRedisConnection();
 
-  // Create a general purpose background queue
-  const backgroundQueue = new Queue("background-jobs", { connection: connection as unknown as ConnectionOptions });
+  // Use the queue exported from notifications to avoid duplicate redis connections
+  // or define it directly there. We will just use the imported backgroundQueue here.
 
   // Expose the queue on the fastify instance
   fastify.decorate("queues", {
@@ -22,6 +23,11 @@ export const queuePlugin = fp(async (fastify) => {
       fastify.log.info(`[Worker] Processing job ${job.id} of type ${job.name}`);
       
       switch (job.name) {
+        case "process-notifications":
+          fastify.log.info(`[Worker] Processing notifications for type: ${job.data.type}`);
+          await processNotificationsWork(fastify.prisma, job.data);
+          fastify.log.info(`[Worker] Notifications dispatched!`);
+          break;
         case "generate-pdf":
           fastify.log.info(`[Worker] Generating PDF for document: ${job.data.documentId}`);
           // simulate work
