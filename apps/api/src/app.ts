@@ -7,7 +7,7 @@ import sensible from "@fastify/sensible";
 import rateLimit from "@fastify/rate-limit";
 import etag from "@fastify/etag";
 
-import { prisma } from "@pillar/database";
+import { prisma, tenantContext } from "@pillar/database";
 // ── Module Imports (domain-grouped) ──────────────────────────────────────────
 import { authRoutes } from "./modules/auth/routes/auth.routes.js";
 import { projectRoutes } from "./modules/projects/routes/project.routes.js";
@@ -95,6 +95,13 @@ export async function buildApp() {
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+
+  // Setup AsyncLocalStorage for strict database tenant isolation
+  app.addHook("onRequest", (_request, _reply, done) => {
+    tenantContext.run({ tenantId: undefined }, () => {
+      done();
+    });
+  });
 
   // Register plugins
   await app.register(helmet);
