@@ -268,6 +268,8 @@ model Project {
   @@unique([id, tenantId])
   @@index([tenantId])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("projects")
 }
 
@@ -291,6 +293,8 @@ model ProjectUpdate {
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([audience])
+  deletedAt DateTime?
+
   @@map("project_updates")
 }
 
@@ -324,6 +328,8 @@ model BudgetItem {
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([category])
+  deletedAt DateTime?
+
   @@map("budget_items")
 }
 
@@ -361,6 +367,8 @@ model Expense {
   @@index([budgetItemId])
   @@index([expenseDate])
   @@index([projectId, status])
+  deletedAt DateTime?
+
   @@map("expenses")
 }
 
@@ -402,6 +410,8 @@ model DailyReport {
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([reportDate])
+  deletedAt DateTime?
+
   @@map("daily_reports")
 }
 
@@ -433,6 +443,8 @@ model Photo {
   @@index([projectId, tenantId])
   @@index([reportId])
   @@index([category])
+  deletedAt DateTime?
+
   @@map("photos")
 }
 
@@ -481,6 +493,8 @@ model Task {
   @@index([dueDate])
   @@index([projectId, status])
   @@index([tenantId, assignedTo])
+  deletedAt DateTime?
+
   @@map("tasks")
 }
 
@@ -528,6 +542,8 @@ model Subcontractor {
   @@index([tenantId])
   @@index([trade])
   @@index([isActive])
+  deletedAt DateTime?
+
   @@map("subcontractors")
 }
 
@@ -588,6 +604,8 @@ model InsuranceCertificate {
   @@index([expirationDate])
   @@index([status])
   @@index([certificateType])
+  deletedAt DateTime?
+
   @@map("insurance_certificates")
 }
 
@@ -646,6 +664,8 @@ model ToolBoxTalk {
   @@index([topic])
   @@index([status])
   @@index([scheduledDate])
+  deletedAt DateTime?
+
   @@map("tool_box_talks")
 }
 
@@ -674,6 +694,8 @@ model ToolBoxTalkAttendee {
   @@unique([toolBoxTalkId, attendeeName])
   @@index([toolBoxTalkId])
   @@index([workerId])
+  deletedAt DateTime?
+
   @@map("tool_box_talk_attendees")
 }
 
@@ -715,6 +737,8 @@ model Document {
   @@index([projectId, tenantId])
   @@index([lockedById])
   @@index([projectId, type])
+  deletedAt DateTime?
+
   @@map("documents")
 }
 
@@ -743,6 +767,8 @@ model DocumentVersion {
   @@unique([documentId, versionNumber])
   @@index([tenantId])
   @@index([documentId])
+  deletedAt DateTime?
+
   @@map("document_versions")
 }
 
@@ -771,6 +797,8 @@ model DocumentApproval {
   @@index([documentId])
   @@index([status])
   @@index([reviewerId])
+  deletedAt DateTime?
+
   @@map("document_approvals")
 }
 
@@ -812,6 +840,8 @@ model Permit {
   @@index([projectId, tenantId])
   @@index([status])
   @@index([expiresAt])
+  deletedAt DateTime?
+
   @@map("permits")
 }
 
@@ -885,6 +915,8 @@ model RFI {
   @@index([ballInCourt])
   @@index([dateRequired])
   @@index([assignedToId])
+  deletedAt DateTime?
+
   @@map("rfis")
 }
 
@@ -902,6 +934,8 @@ model RFIResponse {
 
   @@index([rfiId])
   @@index([responderId])
+  deletedAt DateTime?
+
   @@map("rfi_responses")
 }
 
@@ -920,6 +954,8 @@ model RFIAttachment {
   uploader User @relation(fields: [uploadedBy], references: [id])
 
   @@index([rfiId])
+  deletedAt DateTime?
+
   @@map("rfi_attachments")
 }
 
@@ -936,6 +972,8 @@ model RFIDistribution {
   @@unique([rfiId, userId])
   @@index([rfiId])
   @@index([userId])
+  deletedAt DateTime?
+
   @@map("rfi_distributions")
 }
 
@@ -1010,6 +1048,8 @@ model Equipment {
   @@index([status])
   @@index([currentProjectId])
   @@index([nextMaintenanceDate])
+  deletedAt DateTime?
+
   @@map("equipment")
 }
 
@@ -1061,6 +1101,8 @@ model EquipmentAssignment {
   @@index([assignedToId])
   @@index([checkedOutAt])
   @@index([checkedInAt])
+  deletedAt DateTime?
+
   @@map("equipment_assignments")
 }
 
@@ -1120,6 +1162,8 @@ model EquipmentMaintenance {
   @@index([scheduledDate])
   @@index([status])
   @@index([type])
+  deletedAt DateTime?
+
   @@map("equipment_maintenance")
 }
 
@@ -1143,6 +1187,8 @@ model EquipmentDocument {
   @@index([equipmentId])
   @@index([type])
   @@index([expiresAt])
+  deletedAt DateTime?
+
   @@map("equipment_documents")
 }
 
@@ -1173,6 +1219,8 @@ model ActivityLog {
   @@index([userId])
   @@index([entityType, entityId])
   @@index([createdAt])
+  deletedAt DateTime?
+
   @@map("activity_logs")
 }
 
@@ -1206,6 +1254,8 @@ model Notification {
   @@index([userId])
   @@index([isRead])
   @@index([createdAt])
+  deletedAt DateTime?
+
   @@map("notifications")
 }
 
@@ -1232,6 +1282,8 @@ model NotificationPreference {
   @@unique([tenantId, userId])
   @@index([tenantId])
   @@index([userId])
+  deletedAt DateTime?
+
   @@map("notification_preferences")
 }
 
@@ -1247,6 +1299,8 @@ model RefreshToken {
 
   @@index([userId])
   @@index([expiresAt])
+  deletedAt DateTime?
+
   @@map("refresh_tokens")
 }
 
@@ -1315,6 +1369,8 @@ model Inspection {
   @@index([status])
   @@index([scheduledDate])
   @@index([inspectionType])
+  deletedAt DateTime?
+
   @@map("inspections")
 }
 
@@ -1377,6 +1433,8 @@ model PunchListItem {
   @@index([priority])
   @@index([assignedToId])
   @@index([dueDate])
+  deletedAt DateTime?
+
   @@map("punch_list_items")
 }
 
@@ -1452,6 +1510,8 @@ model SafetyIncident {
   @@index([severity])
   @@index([incidentType])
   @@index([incidentDate])
+  deletedAt DateTime?
+
   @@map("safety_incidents")
 }
 
@@ -1460,6 +1520,8 @@ model ProjectIncidentCounter {
   seq       Int    @default(0)
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  deletedAt DateTime?
 
   @@map("project_incident_counters")
 }
@@ -1521,6 +1583,8 @@ model ChangeOrder {
   @@index([projectId, tenantId])
   @@index([status])
   @@index([requestedBy])
+  deletedAt DateTime?
+
   @@map("change_orders")
 }
 
@@ -1546,6 +1610,8 @@ model ChangeOrderItem {
 
   @@index([changeOrderId])
   @@index([budgetItemId])
+  deletedAt DateTime?
+
   @@map("change_order_items")
 }
 
@@ -1576,6 +1642,8 @@ model ProjectContact {
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
+  deletedAt DateTime?
+
   @@map("project_contacts")
 }
 
@@ -1616,6 +1684,8 @@ model WeatherDelay {
   @@index([projectId, tenantId])
   @@index([delayDate])
   @@index([weatherType])
+  deletedAt DateTime?
+
   @@map("weather_delays")
 }
 
@@ -1653,6 +1723,8 @@ model MeetingMinutes {
   @@index([projectId, tenantId])
   @@index([date])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("meeting_minutes")
 }
 
@@ -1682,6 +1754,8 @@ model MeetingActionItem {
   @@index([meetingId])
   @@index([assignedTo])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("meeting_action_items")
 }
 
@@ -1710,6 +1784,8 @@ model UtilityLocate {
   @@index([projectId, tenantId])
   @@index([status])
   @@index([expiresAt])
+  deletedAt DateTime?
+
   @@map("utility_locates")
 }
 
@@ -1730,6 +1806,8 @@ model SiteLogisticsPlan {
 
   @@index([tenantId])
   @@index([projectId])
+  deletedAt DateTime?
+
   @@map("site_logistics_plans")
 }
 
@@ -1759,6 +1837,8 @@ model ResourceBooking {
   @@index([projectId])
   @@index([resourceType])
   @@index([startTime, endTime])
+  deletedAt DateTime?
+
   @@map("resource_bookings")
 }
 
@@ -1804,6 +1884,8 @@ model ToolCribItem {
   @@index([projectId, tenantId])
   @@index([category])
   @@index([isActive])
+  deletedAt DateTime?
+
   @@map("tool_crib_items")
 }
 
@@ -1840,6 +1922,8 @@ model ToolCheckout {
   @@index([checkedOutById])
   @@index([returnedAt])
   @@index([expectedReturnAt])
+  deletedAt DateTime?
+
   @@map("tool_checkouts")
 }
 
@@ -1887,6 +1971,8 @@ model DumpsterSwap {
   @@index([swapDate])
   @@index([wasteType])
   @@index([disposalMethod])
+  deletedAt DateTime?
+
   @@map("dumpster_swaps")
 }
 
@@ -1931,6 +2017,8 @@ model FipChecklist {
   @@index([projectId, tenantId])
   @@index([status])
   @@index([trade])
+  deletedAt DateTime?
+
   @@map("fip_checklists")
 }
 
@@ -1955,6 +2043,8 @@ model FipChecklistItem {
 
   @@index([checklistId])
   @@index([result])
+  deletedAt DateTime?
+
   @@map("fip_checklist_items")
 }
 
@@ -2011,6 +2101,8 @@ model Submittal {
   @@index([ballInCourt])
   @@index([dueDate])
   @@index([assignedToId])
+  deletedAt DateTime?
+
   @@map("submittals")
 }
 
@@ -2029,6 +2121,8 @@ model SubmittalAttachment {
   uploader  User      @relation(fields: [uploadedBy], references: [id])
 
   @@index([submittalId])
+  deletedAt DateTime?
+
   @@map("submittal_attachments")
 }
 
@@ -2053,6 +2147,8 @@ model BlueprintPin {
 
   @@index([tenantId])
   @@index([documentVersionId])
+  deletedAt DateTime?
+
   @@map("blueprint_pins")
 }
 
@@ -2092,6 +2188,8 @@ model Vendor {
   @@index([tenantId])
   @@index([category])
   @@index([isActive])
+  deletedAt DateTime?
+
   @@map("vendors")
 }
 
@@ -2164,6 +2262,8 @@ model PurchaseOrder {
   @@index([status])
   @@index([vendorId])
   @@index([requiredByDate])
+  deletedAt DateTime?
+
   @@map("purchase_orders")
 }
 
@@ -2192,6 +2292,8 @@ model PurchaseOrderItem {
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
 
   @@index([purchaseOrderId])
+  deletedAt DateTime?
+
   @@map("purchase_order_items")
 }
 
@@ -2246,6 +2348,8 @@ model Worker {
   @@index([trade])
   @@index([status])
   @@index([isActive])
+  deletedAt DateTime?
+
   @@map("workers")
 }
 
@@ -2292,6 +2396,8 @@ model WorkerCertification {
   @@index([expiresAt])
   @@index([status])
   @@index([category])
+  deletedAt DateTime?
+
   @@map("worker_certifications")
 }
 
@@ -2338,6 +2444,8 @@ model ComplianceAlert {
   @@index([severity])
   @@index([status])
   @@index([expirationDate])
+  deletedAt DateTime?
+
   @@map("compliance_alerts")
 }
 
@@ -2357,6 +2465,8 @@ model WorkerSkill {
   @@unique([workerId, skillName])
   @@index([workerId])
   @@index([skillName])
+  deletedAt DateTime?
+
   @@map("worker_skills")
 }
 
@@ -2415,6 +2525,8 @@ model SafetyRiskSnapshot {
   @@index([projectId])
   @@index([snapshotDate])
   @@index([overallRiskScore])
+  deletedAt DateTime?
+
   @@map("safety_risk_snapshots")
 }
 
@@ -2456,6 +2568,8 @@ model ShiftAssignment {
   @@index([shiftDate])
   @@index([workerId, shiftDate])
   @@index([projectId, shiftDate])
+  deletedAt DateTime?
+
   @@map("shift_assignments")
 }
 
@@ -2498,6 +2612,8 @@ model Timecard {
   @@index([projectId])
   @@index([cardDate])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("timecards")
 }
 
@@ -2532,6 +2648,8 @@ model TimecardEntry {
 
   @@index([timecardId])
   @@index([clockInAt])
+  deletedAt DateTime?
+
   @@map("timecard_entries")
 }
 
@@ -2548,6 +2666,8 @@ model PurchaseOrderStatusHistory {
 
   @@index([purchaseOrderId])
   @@index([createdAt])
+  deletedAt DateTime?
+
   @@map("purchase_order_status_history")
 }
 
@@ -2608,6 +2728,8 @@ model MaterialItem {
   @@index([barcode])
   @@index([category])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("material_items")
 }
 
@@ -2649,6 +2771,8 @@ model MaterialTransaction {
   @@index([materialItemId])
   @@index([transactionType])
   @@index([performedAt])
+  deletedAt DateTime?
+
   @@map("material_transactions")
 }
 
@@ -2682,6 +2806,8 @@ model VendorPerformanceLog {
   @@index([vendorId])
   @@index([category])
   @@index([loggedAt])
+  deletedAt DateTime?
+
   @@map("vendor_performance_logs")
 }
 
@@ -2728,6 +2854,8 @@ model FuelLog {
   @@index([projectId])
   @@index([fuelDate])
   @@index([fuelType])
+  deletedAt DateTime?
+
   @@map("fuel_logs")
 }
 
@@ -2772,6 +2900,8 @@ model MileageLog {
   @@index([projectId])
   @@index([tripDate])
   @@index([tripType])
+  deletedAt DateTime?
+
   @@map("mileage_logs")
 }
 
@@ -2797,6 +2927,8 @@ model BimModel {
 
   @@index([tenantId])
   @@index([projectId])
+  deletedAt DateTime?
+
   @@map("bim_models")
 }
 
@@ -2822,6 +2954,8 @@ model BimClash {
 
   @@index([bimModelId])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("bim_clashes")
 }
 
@@ -2865,6 +2999,8 @@ model ErpConnection {
   @@index([tenantId])
   @@index([provider])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("erp_connections")
 }
 
@@ -2910,6 +3046,8 @@ model ErpSyncLog {
   @@index([externalId])
   @@index([status])
   @@index([startedAt])
+  deletedAt DateTime?
+
   @@map("erp_sync_logs")
 }
 
@@ -2935,6 +3073,8 @@ model ErpEntityMapping {
   @@index([tenantId])
   @@index([erpConnectionId])
   @@index([entityType])
+  deletedAt DateTime?
+
   @@map("erp_entity_mappings")
 }
 
@@ -2980,6 +3120,8 @@ model RetainageRecord {
   @@index([subcontractorId])
   @@index([vendorId])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("retainage_records")
 }
 
@@ -3017,6 +3159,8 @@ model RetainageRelease {
   @@index([tenantId])
   @@index([retainageRecordId])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("retainage_releases")
 }
 
@@ -3060,6 +3204,8 @@ model CheckRun {
   @@index([tenantId])
   @@index([status])
   @@index([runDate])
+  deletedAt DateTime?
+
   @@map("check_runs")
 }
 
@@ -3103,6 +3249,8 @@ model CheckRunItem {
   @@index([checkRunId])
   @@index([payeeType, payeeId])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("check_run_items")
 }
 
@@ -3167,5 +3315,8 @@ model PerDiemRecord {
   @@index([workerId])
   @@index([startDate, endDate])
   @@index([status])
+  deletedAt DateTime?
+
   @@map("per_diem_records")
 }
+
