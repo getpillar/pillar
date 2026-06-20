@@ -1,4 +1,12 @@
 import type { PrismaClient } from "@pillar/database";
+import { Queue } from "bullmq";
+import type { ConnectionOptions } from "bullmq";
+import { createRedisConnection } from "../redis.js";
+
+const connection = createRedisConnection();
+export const backgroundQueue = new Queue("background-jobs", {
+  connection: connection as unknown as ConnectionOptions,
+});
 
 const defaultPreference = {
   inAppEnabled: true,
@@ -28,7 +36,19 @@ type NotifyInput = {
   preferenceKey?: NotificationPreferenceKey;
 };
 
-export async function notifyUsers(prisma: PrismaClient, input: NotifyInput) {
+export async function notifyUsers(_prisma: PrismaClient, input: NotifyInput) {
+  await backgroundQueue.add("process-notifications", input, {
+    removeOnComplete: true,
+    attempts: 3,
+    backoff: { type: "exponential", delay: 1000 },
+  });
+  return { queued: true };
+}
+
+export async function processNotificationsWork(
+  prisma: PrismaClient,
+  input: NotifyInput,
+) {
   const uniqueUserIds = Array.from(
     new Set(input.userIds.filter(Boolean)),
   ).filter((id) => id && id !== input.actorId);
