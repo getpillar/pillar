@@ -97,7 +97,7 @@ export async function buildApp() {
   app.setSerializerCompiler(serializerCompiler);
 
   // Setup AsyncLocalStorage for strict database tenant isolation
-  app.addHook("onRequest", (request, reply, done) => {
+  app.addHook("onRequest", (_request, _reply, done) => {
     tenantContext.run({ tenantId: undefined }, () => {
       done();
     });
