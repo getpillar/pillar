@@ -1,4 +1,15 @@
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: pillar-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - pillar-network
+
   postgres:
     image: postgres:16-alpine
     container_name: pillar-db
@@ -45,6 +56,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_started
     networks:
       - pillar-network
 
@@ -71,6 +84,8 @@ services:
 volumes:
   postgres_data:
     name: pillar-postgres-data
+  redis_data:
+    name: pillar-redis-data
 
 networks:
   pillar-network:
