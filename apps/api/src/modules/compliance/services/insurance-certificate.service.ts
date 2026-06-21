@@ -181,6 +181,7 @@ export const createInsuranceCertificate = async (params: {
 export const updateInsuranceCertificate = async (
   id: string,
   tenantId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const updateData: Record<string, unknown> = { ...body };

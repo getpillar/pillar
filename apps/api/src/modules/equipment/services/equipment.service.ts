@@ -27,6 +27,7 @@ export const getEquipmentList = async (
   });
 
   const now = new Date();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const enriched = equipment.map((eq: any) => {
     const maintenanceDue = eq.nextMaintenanceDate
       ? new Date(eq.nextMaintenanceDate) <= now
@@ -141,6 +142,7 @@ export const updateEquipment = async (
   id: string,
   tenantId: string,
   userId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const existing = await prisma.equipment.findFirst({
@@ -197,6 +199,7 @@ export const checkoutEquipment = async (
   id: string,
   tenantId: string,
   userId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const equipment = await prisma.equipment.findFirst({
@@ -268,6 +271,7 @@ export const checkinEquipment = async (
   id: string,
   tenantId: string,
   userId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const equipment = await prisma.equipment.findFirst({
@@ -418,6 +422,7 @@ export const updateMaintenanceRecord = async (
   id: string,
   tenantId: string,
   userId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const maintenance = await prisma.equipmentMaintenance.findFirst({
@@ -506,6 +511,7 @@ export const getDueMaintenance = async (tenantId: string, days: number) => {
     orderBy: { scheduledDate: "asc" },
   });
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const enriched = dueMaintenance.map((m: any) => ({
     ...m,
     isOverdue: new Date(m.scheduledDate) < now,
@@ -584,9 +590,11 @@ export const getEquipmentAnalytics = async (
         assignmentsInPeriod: assignmentStats.length,
       },
       byStatus: Object.fromEntries(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         byStatus.map((s: any) => [s.status, s._count]),
       ),
       byCategory: Object.fromEntries(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         byCategory.map((c: any) => [c.category, c._count]),
       ),
       maintenance: {

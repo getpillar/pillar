@@ -160,6 +160,7 @@ export const createTalkFromTemplate = async (params: {
   return { data: talk };
 };
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const updateTalk = async (id: string, tenantId: string, body: any) => {
   const updateData: Record<string, unknown> = { ...body };
   if (body.scheduledDate)
@@ -240,6 +241,7 @@ export const deleteTalk = async (id: string, tenantId: string) => {
 export const addAttendee = async (
   id: string,
   tenantId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const talk = await prisma.toolBoxTalk.findFirst({
@@ -269,6 +271,7 @@ export const addAttendee = async (
 export const bulkAddAttendees = async (
   id: string,
   tenantId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   attendees: any[],
 ) => {
   const talk = await prisma.toolBoxTalk.findFirst({

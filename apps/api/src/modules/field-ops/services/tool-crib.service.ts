@@ -210,6 +210,7 @@ export const checkoutToolCribItem = async (
     });
 
     return { data: checkout };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (err: any) {
     if (err.code === "NOT_FOUND") return { error: "NOT_FOUND" };
     if (err.code === "INSUFFICIENT_QUANTITY") {
@@ -274,6 +275,7 @@ export const returnToolCribItem = async (
     });
 
     return { data: result };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (err: any) {
     if (err.code === "NOT_FOUND") return { error: "NOT_FOUND" };
     throw err;

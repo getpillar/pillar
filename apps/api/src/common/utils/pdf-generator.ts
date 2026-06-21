@@ -14,8 +14,8 @@ const fonts = {
   },
 };
 
-// @ts-ignore - TS thinks this is a namespace instead of a constructor
-const PdfPrinter = PdfPrinterImport as any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const PdfPrinter = PdfPrinterImport as unknown as new (fonts: unknown) => any;
 const printer = new PdfPrinter(fonts);
 
 /**

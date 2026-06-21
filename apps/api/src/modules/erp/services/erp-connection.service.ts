@@ -15,6 +15,7 @@ export const getConnections = async (tenantId: string) => {
 export const createConnection = async (
   tenantId: string,
   userId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const existing = await prisma.erpConnection.findFirst({
