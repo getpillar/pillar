@@ -62,6 +62,8 @@ import { clientPortalRoutes } from "./modules/portals/routes/client-portal.route
 import { retainageRoutes } from "./modules/finance/routes/retainage.routes.js";
 import { checkRunRoutes } from "./modules/finance/routes/check-run.routes.js";
 import { perDiemRoutes } from "./modules/finance/routes/per-diem.routes.js";
+import { lienWaiverRoutes } from "./modules/finance/routes/lien-waiver.routes.js";
+import { ownerReportRoutes } from "./modules/reports/routes/owner-report.routes.js";
 import { insuranceCertificateRoutes } from "./modules/compliance/routes/insurance-certificate.routes.js";
 import { toolBoxTalkRoutes } from "./modules/compliance/routes/tool-box-talk.routes.js";
 import { workerCertificationRoutes } from "./modules/compliance/routes/worker-certification.routes.js";
@@ -252,6 +254,10 @@ export async function buildApp() {
       await instance.register(safetyIntelligenceRoutes, {
         prefix: "/safety-intelligence",
       });
+
+      // Financial Compliance & Reports
+      await instance.register(lienWaiverRoutes, { prefix: "/finance" });
+      await instance.register(ownerReportRoutes, { prefix: "/reports" });
 
       // ERP Integration
       await instance.register(erpConnectionRoutes, {
