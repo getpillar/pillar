@@ -37,12 +37,20 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    const cacheKey = `tenant:${tenantId}:project:${projectId}:retainage_summary`;
+    const cached = await fastify.cache.get(cacheKey);
+    if (cached) {
+      return reply.send({ success: true, data: cached, cached: true });
+    }
+
     const result = await RetainageService.getProjectRetainageSummary(
       projectId,
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    await fastify.cache.set(cacheKey, result.data, 60);
+
+    return reply.send({ success: true, data: result.data, cached: false });
   });
 
   fastify.get("/:id", async (request, reply) => {
