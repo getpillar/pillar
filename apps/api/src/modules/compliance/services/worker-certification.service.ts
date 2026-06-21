@@ -123,6 +123,7 @@ export const createCertification = async (params: {
 export const updateCertification = async (
   id: string,
   tenantId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const updateData: Record<string, unknown> = { ...body };

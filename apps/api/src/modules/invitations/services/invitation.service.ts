@@ -15,6 +15,7 @@ export const getPendingInvitations = async (tenantId: string) => {
 export const createInvitation = async (
   tenantId: string,
   userId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const existingMembership = await prisma.tenantMembership.findFirst({
@@ -100,7 +101,9 @@ export const validateInvitationToken = async (token: string) => {
 
 export const acceptInvitation = async (
   token: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   jwtSign: (payload: any, options: any) => string,
 ) => {
   const invitation = await prisma.invitation.findFirst({

@@ -217,6 +217,7 @@ export const createMileageLog = async (params: {
 export const updateMileageLog = async (
   id: string,
   tenantId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const existing = await prisma.mileageLog.findFirst({

@@ -249,6 +249,7 @@ export const createFuelLog = async (params: {
 export const updateFuelLog = async (
   id: string,
   tenantId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: any,
 ) => {
   const existing = await prisma.fuelLog.findFirst({ where: { id, tenantId } });

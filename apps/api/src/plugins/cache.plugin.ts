@@ -19,6 +19,7 @@ export const cachePlugin = fp(async (fastify, opts: CachePluginOptions) => {
         return data;
       }
     },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     set: async (key: string, value: any, ttlSeconds: number = defaultTTL) => {
       const stringValue = typeof value === "string" ? value : JSON.stringify(value);
       await redis.set(key, stringValue, "EX", ttlSeconds);
@@ -38,7 +39,9 @@ export const cachePlugin = fp(async (fastify, opts: CachePluginOptions) => {
 declare module "fastify" {
   interface FastifyInstance {
     cache: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       get: (key: string) => Promise<any>;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       set: (key: string, value: any, ttlSeconds?: number) => Promise<void>;
       del: (key: string) => Promise<void>;
       invalidateByPattern: (pattern: string) => Promise<void>;

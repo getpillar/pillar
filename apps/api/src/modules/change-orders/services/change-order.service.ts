@@ -110,6 +110,7 @@ export const createChangeOrder = async (params: {
   scheduleImpact?: boolean;
   drawingRef?: string;
   specSection?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   items?: any[];
   [key: string]: unknown;
 }) => {

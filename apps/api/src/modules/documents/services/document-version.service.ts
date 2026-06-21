@@ -34,6 +34,7 @@ export const createVersion = async (params: {
   mimeType?: string | null;
   sizeBytes?: number | null;
   changeNotes?: string | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   annotations?: any[];
 }) => {
   const { tenantId, userId, ...body } = params;
@@ -240,6 +241,7 @@ export const updateApproval = async (
     return { error: "NOT_FOUND" };
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const updateData: Record<string, any> = {
     status: data.status,
   };
