@@ -15,9 +15,18 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
 
     const query = capacityQuerySchema.parse(request.query);
 
+    const queryHash = Buffer.from(JSON.stringify(query)).toString("base64");
+    const cacheKey = `tenant:${tenantId}:labor:capacity_summary:${queryHash}`;
+    const cached = await fastify.cache.get(cacheKey);
+    if (cached) {
+      return reply.send({ success: true, data: cached, cached: true });
+    }
+
     const result = await CapacityService.getCapacitySummary(tenantId, query);
 
-    return reply.send({ success: true, data: result.data });
+    await fastify.cache.set(cacheKey, result.data, 60);
+
+    return reply.send({ success: true, data: result.data, cached: false });
   });
 
   fastify.get("/burnout-alerts", async (request, reply) => {

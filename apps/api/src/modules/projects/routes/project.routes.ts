@@ -152,9 +152,15 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Get project dashboard/summary
   fastify.get("/:id/dashboard", async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
 
-    const summary = await ProjectService.getProjectDashboard(id, tenantId!);
+    const cacheKey = `tenant:${tenantId}:project:${id}:dashboard`;
+    const cached = await fastify.cache.get(cacheKey);
+    if (cached) {
+      return reply.send({ success: true, data: cached, cached: true });
+    }
+
+    const summary = await ProjectService.getProjectDashboard(id, tenantId);
 
     if (!summary) {
       return reply.status(404).send({
@@ -163,9 +169,12 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    await fastify.cache.set(cacheKey, summary, 60);
+
     return reply.send({
       success: true,
       data: summary,
+      cached: false,
     });
   });
 };
