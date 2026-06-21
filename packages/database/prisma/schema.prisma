@@ -33,6 +33,8 @@ model Tenant {
   vendors                 Vendor[]
   workers                 Worker[]
   systemAuditLogs         SystemAuditLog[]
+  lienWaivers             LienWaiver[]
+  ownerWeeklyReports      OwnerWeeklyReport[]
 
   @@map("tenants")
 }
@@ -266,6 +268,8 @@ model Project {
   safetyRiskSnapshots   SafetyRiskSnapshot[]
   retainageRecords      RetainageRecord[]
   perDiemRecords        PerDiemRecord[]
+  lienWaivers           LienWaiver[]
+  ownerWeeklyReports    OwnerWeeklyReport[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -3343,5 +3347,49 @@ model SystemAuditLog {
   @@index([tenantId, model, recordId])
   @@index([createdAt])
   @@map("system_audit_logs")
+}
+
+// FINANCIAL COMPLIANCE
+
+model LienWaiver {
+  id         String   @id @default(uuid())
+  tenantId   String
+  projectId  String
+  vendorId   String?  
+  type       String   @db.VarChar(50) // CONDITIONAL, UNCONDITIONAL
+  status     String   @db.VarChar(50) // DRAFT, PENDING_SIGNATURE, SIGNED
+  amount     Float
+  documentUrl String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  deletedAt  DateTime?
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([status])
+  @@map("lien_waivers")
+}
+
+model OwnerWeeklyReport {
+  id         String   @id @default(uuid())
+  tenantId   String
+  projectId  String
+  status     String   @db.VarChar(50) // GENERATING, COMPLETED, FAILED
+  documentUrl String?
+  startDate  DateTime
+  endDate    DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  deletedAt  DateTime?
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("owner_weekly_reports")
 }
 
