@@ -1,5 +1,5 @@
 // @ts-expect-error - DefinitelyTyped does not provide types for this deep internal import
-import PdfPrinterImport from "pdfmake/src/printer.js";
+import PdfPrinterImport from "pdfmake/src/Printer.js";
 import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
 import fs from "fs";
 import path from "path";
