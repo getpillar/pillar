@@ -93,6 +93,9 @@ export async function buildApp() {
     logger:
       envToLogger[process.env.NODE_ENV as keyof typeof envToLogger] ?? true,
     genReqId: () => crypto.randomUUID(),
+    bodyLimit: process.env.MAX_BODY_SIZE
+      ? parseInt(process.env.MAX_BODY_SIZE, 10)
+      : 5 * 1024 * 1024, // Default to 5MB
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
