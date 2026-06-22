@@ -59,11 +59,13 @@ export const createCheckRun = async (params: {
 };
 
 export const addCheckRunItem = async (
-  id: string,
+  checkRunId: string,
   tenantId: string,
   data: Record<string, unknown>,
 ) => {
-  const run = await prisma.checkRun.findUnique({ where: { id, tenantId } });
+  const run = await prisma.checkRun.findUnique({
+    where: { id: checkRunId, tenantId },
+  });
   if (!run) {
     return { error: "NOT_FOUND" };
   }
@@ -71,7 +73,8 @@ export const addCheckRunItem = async (
   const item = await prisma.$transaction(async (tx) => {
     const newItem = await tx.checkRunItem.create({
       data: {
-        checkRunId: id,
+        checkRunId: checkRunId,
+        tenantId: tenantId,
         payeeType: String(data.payeeType),
         payeeId: String(data.payeeId),
         payeeName: String(data.payeeName),
@@ -87,14 +90,14 @@ export const addCheckRunItem = async (
       },
     });
 
-    const items = await tx.checkRunItem.findMany({ where: { checkRunId: id } });
+    const items = await tx.checkRunItem.findMany({ where: { checkRunId } });
     const totalAmount = items.reduce(
       (sum, item) => sum + Number(item.amount),
       0,
     );
 
     await tx.checkRun.update({
-      where: { id },
+      where: { id: checkRunId },
       data: { totalItems: items.length, totalAmount },
     });
 

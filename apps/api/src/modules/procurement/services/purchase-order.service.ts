@@ -116,6 +116,7 @@ export const createPurchaseOrder = async (params: {
           ? {
               create: items.map((item) => ({
                 ...item,
+                tenantId,
                 totalCost: item.quantity * item.unitCost,
               })),
             }
@@ -215,6 +216,7 @@ export const addPurchaseOrderItem = async (
     const item = await tx.purchaseOrderItem.create({
       data: {
         ...data,
+        tenantId,
         description: String(data.description),
         category: String(data.category),
         quantity: Number(data.quantity),

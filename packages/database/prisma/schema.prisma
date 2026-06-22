@@ -1596,6 +1596,7 @@ model ChangeOrder {
 
 model ChangeOrderItem {
   id            String  @id @default(uuid())
+  tenantId      String
   changeOrderId String
   budgetItemId  String? // Optional link to existing budget item
 
@@ -1614,6 +1615,7 @@ model ChangeOrderItem {
   changeOrder ChangeOrder @relation(fields: [changeOrderId], references: [id], onDelete: Cascade)
   budgetItem  BudgetItem? @relation(fields: [budgetItemId], references: [id])
 
+  @@index([tenantId])
   @@index([changeOrderId])
   @@index([budgetItemId])
   deletedAt DateTime?
@@ -2275,6 +2277,7 @@ model PurchaseOrder {
 
 model PurchaseOrderItem {
   id              String @id @default(uuid())
+  tenantId        String
   purchaseOrderId String
 
   // Line Item
@@ -2297,6 +2300,7 @@ model PurchaseOrderItem {
 
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId])
   @@index([purchaseOrderId])
   deletedAt DateTime?
 
@@ -2625,6 +2629,7 @@ model Timecard {
 
 model TimecardEntry {
   id         String @id @default(uuid())
+  tenantId   String
   timecardId String
 
   // Clock events
@@ -2652,7 +2657,9 @@ model TimecardEntry {
 
   timecard Timecard @relation(fields: [timecardId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId])
   @@index([timecardId])
+  @@index([entryType])
   @@index([clockInAt])
   deletedAt DateTime?
 
@@ -3217,6 +3224,7 @@ model CheckRun {
 
 model CheckRunItem {
   id         String @id @default(uuid())
+  tenantId   String
   checkRunId String
 
   // Payee
@@ -3252,6 +3260,7 @@ model CheckRunItem {
 
   checkRun CheckRun @relation(fields: [checkRunId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId])
   @@index([checkRunId])
   @@index([payeeType, payeeId])
   @@index([status])

@@ -173,6 +173,7 @@ export const createChangeOrder = async (params: {
       await tx.changeOrderItem.createMany({
         data: items.map((item) => ({
           changeOrderId: co.id,
+          tenantId,
           category: item.category,
           description: item.description,
           quantity: item.quantity ?? 1,
@@ -370,6 +371,7 @@ export const addChangeOrderItem = async (
   const item = await prisma.changeOrderItem.create({
     data: {
       changeOrderId: id,
+      tenantId,
       category: data.category,
       description: data.description,
       quantity,
