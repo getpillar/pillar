@@ -93,6 +93,7 @@ export const clockIn = async (params: {
   const entry = await prisma.timecardEntry.create({
     data: {
       timecardId: timecard.id,
+      tenantId,
       clockInAt: new Date(),
       clockInLat: latitude,
       clockInLng: longitude,
