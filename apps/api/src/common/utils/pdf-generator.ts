@@ -1,8 +1,10 @@
-import PdfPrinterImport from "pdfmake";
+// @ts-expect-error - DefinitelyTyped does not provide types for this deep internal import
+import PdfPrinterImport from "pdfmake/src/printer.js";
 import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
 import fs from "fs";
 import path from "path";
 import os from "os";
+import type { Readable } from "stream";
 
 // Define fonts for pdfmake
 const fonts = {
@@ -14,8 +16,14 @@ const fonts = {
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const PdfPrinter = PdfPrinterImport as unknown as new (fonts: unknown) => any;
+interface IPdfDocument extends Readable {
+  end(): void;
+}
+
+const ActualPdfPrinterImport = (PdfPrinterImport as { default?: unknown }).default || PdfPrinterImport;
+const PdfPrinter = ActualPdfPrinterImport as unknown as new (fonts: unknown) => {
+  createPdfKitDocument(docDefinition: TDocumentDefinitions): IPdfDocument;
+};
 const printer = new PdfPrinter(fonts);
 
 /**
