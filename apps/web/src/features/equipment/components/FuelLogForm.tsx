@@ -27,14 +27,20 @@ export const FuelLogForm: React.FC<FuelLogFormProps> = ({
 
   const estimatedCo2 =
     gallons && !isNaN(parseFloat(gallons))
-      ? (parseFloat(gallons) * (EMISSION_FACTORS[fuelType as keyof typeof EMISSION_FACTORS] ?? 0)).toFixed(1)
+      ? (
+          parseFloat(gallons) *
+          (EMISSION_FACTORS[fuelType as keyof typeof EMISSION_FACTORS] ?? 0)
+        ).toFixed(1)
       : null;
 
   const mutation = useMutation({
-    mutationFn: (data: CreateFuelLogInput) => fuelMileageApi.createFuelLog(data),
+    mutationFn: (data: CreateFuelLogInput) =>
+      fuelMileageApi.createFuelLog(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["fuel-logs", equipmentId] });
-      queryClient.invalidateQueries({ queryKey: ["fuel-summary", equipmentId] });
+      queryClient.invalidateQueries({
+        queryKey: ["fuel-summary", equipmentId],
+      });
       if (onSuccess) onSuccess();
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -61,7 +67,8 @@ export const FuelLogForm: React.FC<FuelLogFormProps> = ({
       receiptUrl: (fd.get("receiptUrl") as string) || undefined,
       meterReading: meter ? parseFloat(meter) : undefined,
       meterUnit: (fd.get("meterUnit") as "hours" | "miles") || undefined,
-      fuelSource: (fd.get("fuelSource") as CreateFuelLogInput["fuelSource"]) ?? "on_site",
+      fuelSource:
+        (fd.get("fuelSource") as CreateFuelLogInput["fuelSource"]) ?? "on_site",
       vendorName: (fd.get("vendorName") as string) || undefined,
       notes: (fd.get("notes") as string) || undefined,
     });
@@ -131,18 +138,39 @@ export const FuelLogForm: React.FC<FuelLogFormProps> = ({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className={LABEL_CLS}>Cost / Gallon ($)</label>
-          <input name="costPerGallon" type="number" step="0.001" min="0" placeholder="e.g. 4.299" className={INPUT_CLS} />
+          <input
+            name="costPerGallon"
+            type="number"
+            step="0.001"
+            min="0"
+            placeholder="e.g. 4.299"
+            className={INPUT_CLS}
+          />
         </div>
         <div>
           <label className={LABEL_CLS}>Total Cost ($)</label>
-          <input name="totalCost" type="number" step="0.01" min="0" placeholder="e.g. 215.00" className={INPUT_CLS} />
+          <input
+            name="totalCost"
+            type="number"
+            step="0.01"
+            min="0"
+            placeholder="e.g. 215.00"
+            className={INPUT_CLS}
+          />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className={LABEL_CLS}>Meter Reading</label>
-          <input name="meterReading" type="number" step="0.1" min="0" placeholder="e.g. 1250" className={INPUT_CLS} />
+          <input
+            name="meterReading"
+            type="number"
+            step="0.1"
+            min="0"
+            placeholder="e.g. 1250"
+            className={INPUT_CLS}
+          />
         </div>
         <div>
           <label className={LABEL_CLS}>Meter Unit</label>
@@ -156,17 +184,32 @@ export const FuelLogForm: React.FC<FuelLogFormProps> = ({
 
       <div>
         <label className={LABEL_CLS}>Vendor / Station Name</label>
-        <input name="vendorName" type="text" placeholder="e.g. Love's Travel Stop" className={INPUT_CLS} />
+        <input
+          name="vendorName"
+          type="text"
+          placeholder="e.g. Love's Travel Stop"
+          className={INPUT_CLS}
+        />
       </div>
 
       <div>
         <label className={LABEL_CLS}>Receipt URL</label>
-        <input name="receiptUrl" type="url" placeholder="https://..." className={INPUT_CLS} />
+        <input
+          name="receiptUrl"
+          type="url"
+          placeholder="https://..."
+          className={INPUT_CLS}
+        />
       </div>
 
       <div>
         <label className={LABEL_CLS}>Notes</label>
-        <textarea name="notes" rows={2} className={INPUT_CLS} placeholder="Any additional context..." />
+        <textarea
+          name="notes"
+          rows={2}
+          className={INPUT_CLS}
+          placeholder="Any additional context..."
+        />
       </div>
 
       <div className="flex justify-end gap-3 pt-3 border-t border-[#1A1A1A]">

@@ -1,6 +1,9 @@
 import { prisma } from "@pillar/database";
 
-export const getUtilityLocates = async (projectId: string, tenantId: string) => {
+export const getUtilityLocates = async (
+  projectId: string,
+  tenantId: string,
+) => {
   const locates = await prisma.utilityLocate.findMany({
     where: {
       projectId,
@@ -52,7 +55,9 @@ export const createUtilityLocate = async (params: {
       tenantId,
       ticketNumber: params.ticketNumber,
       requestedById: userId,
-      requestedAt: body.requestedAt ? new Date(body.requestedAt as string) : null,
+      requestedAt: body.requestedAt
+        ? new Date(body.requestedAt as string)
+        : null,
       expiresAt: body.expiresAt ? new Date(body.expiresAt as string) : null,
     },
     include: {
@@ -75,7 +80,9 @@ export const updateUtilityLocate = async (
       : null;
   }
   if (data.expiresAt !== undefined) {
-    updateData.expiresAt = data.expiresAt ? new Date(data.expiresAt as string) : null;
+    updateData.expiresAt = data.expiresAt
+      ? new Date(data.expiresAt as string)
+      : null;
   }
 
   const result = await prisma.utilityLocate.updateMany({

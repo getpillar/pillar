@@ -1,12 +1,27 @@
 import { z } from "zod";
 
-export const RetainageStatusSchema = z.enum(["held", "partially_released", "released", "forfeited"]);
+export const RetainageStatusSchema = z.enum([
+  "held",
+  "partially_released",
+  "released",
+  "forfeited",
+]);
 export type RetainageStatus = z.infer<typeof RetainageStatusSchema>;
 
-export const ReleaseReasonSchema = z.enum(["substantial_completion", "final_completion", "partial_release", "contract_closeout"]);
+export const ReleaseReasonSchema = z.enum([
+  "substantial_completion",
+  "final_completion",
+  "partial_release",
+  "contract_closeout",
+]);
 export type ReleaseReason = z.infer<typeof ReleaseReasonSchema>;
 
-export const ReleaseStatusSchema = z.enum(["pending", "approved", "rejected", "paid"]);
+export const ReleaseStatusSchema = z.enum([
+  "pending",
+  "approved",
+  "rejected",
+  "paid",
+]);
 export type ReleaseStatus = z.infer<typeof ReleaseStatusSchema>;
 
 export const ReleaseConditionSchema = z.object({
@@ -24,22 +39,22 @@ export interface RetainageRecordDTO {
   subcontractorId: string | null;
   vendorId: string | null;
   paymentApplicationId: string | null;
-  
+
   retainagePercent: number | string;
   grossAmount: number | string;
   retainedAmount: number | string;
   releasedAmount: number | string;
   balanceHeld: number | string;
-  
+
   periodFrom: Date | string;
   periodTo: Date | string;
-  
+
   status: string; // RetainageStatus
   notes: string | null;
   createdBy: string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
-  
+
   releases?: RetainageReleaseDTO[];
 }
 
@@ -47,11 +62,11 @@ export interface RetainageReleaseDTO {
   id: string;
   tenantId: string;
   retainageRecordId: string;
-  
+
   releaseAmount: number | string;
   releaseDate: Date | string;
   releaseReason: string; // ReleaseReason
-  
+
   status: string; // ReleaseStatus
   requestedBy: string;
   requestedAt: Date | string;
@@ -59,7 +74,7 @@ export interface RetainageReleaseDTO {
   approvedAt: Date | string | null;
   paidAt: Date | string | null;
   checkNumber: string | null;
-  
+
   conditions: unknown; // ReleaseCondition[]
   notes: string | null;
   createdAt: Date | string;
@@ -84,7 +99,9 @@ export const CreateRetainageRecordSchema = z.object({
   periodTo: z.string(),
   notes: z.string().optional(),
 });
-export type CreateRetainageRecordPayload = z.infer<typeof CreateRetainageRecordSchema>;
+export type CreateRetainageRecordPayload = z.infer<
+  typeof CreateRetainageRecordSchema
+>;
 
 export const RequestRetainageReleaseSchema = z.object({
   releaseAmount: z.number().min(0.01),
@@ -93,7 +110,9 @@ export const RequestRetainageReleaseSchema = z.object({
   notes: z.string().optional(),
   conditions: z.array(ReleaseConditionSchema).optional(),
 });
-export type RequestRetainageReleasePayload = z.infer<typeof RequestRetainageReleaseSchema>;
+export type RequestRetainageReleasePayload = z.infer<
+  typeof RequestRetainageReleaseSchema
+>;
 
 export const UpdateRetainageReleaseSchema = z.object({
   status: ReleaseStatusSchema.optional(),
@@ -102,4 +121,6 @@ export const UpdateRetainageReleaseSchema = z.object({
   paidAt: z.string().optional(),
   conditions: z.array(ReleaseConditionSchema).optional(),
 });
-export type UpdateRetainageReleasePayload = z.infer<typeof UpdateRetainageReleaseSchema>;
+export type UpdateRetainageReleasePayload = z.infer<
+  typeof UpdateRetainageReleaseSchema
+>;

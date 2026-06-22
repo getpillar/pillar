@@ -28,7 +28,10 @@ export const MileageLogForm: React.FC<MileageLogFormProps> = ({
   const irsRate = DEFAULT_IRS_RATE;
 
   const totalMiles =
-    odomStart && odomEnd && !isNaN(parseFloat(odomStart)) && !isNaN(parseFloat(odomEnd))
+    odomStart &&
+    odomEnd &&
+    !isNaN(parseFloat(odomStart)) &&
+    !isNaN(parseFloat(odomEnd))
       ? Math.max(0, parseFloat(odomEnd) - parseFloat(odomStart))
       : null;
 
@@ -38,15 +41,20 @@ export const MileageLogForm: React.FC<MileageLogFormProps> = ({
       : null;
 
   const mutation = useMutation({
-    mutationFn: (data: CreateMileageLogInput) => fuelMileageApi.createMileageLog(data),
+    mutationFn: (data: CreateMileageLogInput) =>
+      fuelMileageApi.createMileageLog(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mileage-logs", equipmentId] });
+      queryClient.invalidateQueries({
+        queryKey: ["mileage-logs", equipmentId],
+      });
       queryClient.invalidateQueries({ queryKey: ["mileage-summary"] });
       if (onSuccess) onSuccess();
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     onError: (err: any) => {
-      alert(err?.response?.data?.error?.message || "Failed to save mileage log");
+      alert(
+        err?.response?.data?.error?.message || "Failed to save mileage log",
+      );
     },
   });
 
@@ -64,7 +72,8 @@ export const MileageLogForm: React.FC<MileageLogFormProps> = ({
       toLocation: (fd.get("toLocation") as string) || undefined,
       isRoundTrip: fd.get("isRoundTrip") === "on",
       irsRate,
-      tripType: (fd.get("tripType") as CreateMileageLogInput["tripType"]) ?? "business",
+      tripType:
+        (fd.get("tripType") as CreateMileageLogInput["tripType"]) ?? "business",
       notes: (fd.get("notes") as string) || undefined,
     });
   };
@@ -144,11 +153,15 @@ export const MileageLogForm: React.FC<MileageLogFormProps> = ({
         <div className="bg-[#111] border border-[#1A1A1A] rounded p-3 text-sm space-y-1">
           <div className="flex justify-between">
             <span className="text-gray-400">Total Miles</span>
-            <span className="text-white font-medium">{totalMiles.toFixed(1)} mi</span>
+            <span className="text-white font-medium">
+              {totalMiles.toFixed(1)} mi
+            </span>
           </div>
           {deduction && (
             <div className="flex justify-between">
-              <span className="text-gray-400">IRS Deduction @ ${irsRate}/mi</span>
+              <span className="text-gray-400">
+                IRS Deduction @ ${irsRate}/mi
+              </span>
               <span className="text-green-400 font-medium">${deduction}</span>
             </div>
           )}
@@ -158,11 +171,21 @@ export const MileageLogForm: React.FC<MileageLogFormProps> = ({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className={LABEL_CLS}>From Location</label>
-          <input name="fromLocation" type="text" placeholder="e.g. Office" className={INPUT_CLS} />
+          <input
+            name="fromLocation"
+            type="text"
+            placeholder="e.g. Office"
+            className={INPUT_CLS}
+          />
         </div>
         <div>
           <label className={LABEL_CLS}>To Location</label>
-          <input name="toLocation" type="text" placeholder="e.g. Job Site" className={INPUT_CLS} />
+          <input
+            name="toLocation"
+            type="text"
+            placeholder="e.g. Job Site"
+            className={INPUT_CLS}
+          />
         </div>
       </div>
 
@@ -173,12 +196,19 @@ export const MileageLogForm: React.FC<MileageLogFormProps> = ({
           type="checkbox"
           className="w-4 h-4 accent-[#A68B5B]"
         />
-        <label htmlFor="isRoundTrip" className="text-sm text-gray-300">Round trip</label>
+        <label htmlFor="isRoundTrip" className="text-sm text-gray-300">
+          Round trip
+        </label>
       </div>
 
       <div>
         <label className={LABEL_CLS}>Notes</label>
-        <textarea name="notes" rows={2} className={INPUT_CLS} placeholder="Any additional context..." />
+        <textarea
+          name="notes"
+          rows={2}
+          className={INPUT_CLS}
+          placeholder="Any additional context..."
+        />
       </div>
 
       <div className="flex justify-end gap-3 pt-3 border-t border-[#1A1A1A]">

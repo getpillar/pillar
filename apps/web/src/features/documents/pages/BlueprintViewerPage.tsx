@@ -13,7 +13,7 @@ export default function BlueprintViewerPage() {
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [numPages, setNumPages] = useState(1);
-  
+
   const { getCachedBlob, isOffline } = useOfflineBlueprints();
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export default function BlueprintViewerPage() {
         setPdfBlob(null);
         return;
       }
-      
+
       const cached = await getCachedBlob(selectedDocId);
       if (cached) {
         setPdfBlob(cached);
@@ -50,10 +50,10 @@ export default function BlueprintViewerPage() {
   return (
     <div className="flex flex-col h-screen bg-[#0A0A0A] overflow-hidden">
       <OfflineBanner />
-      
+
       <div className="flex flex-1 overflow-hidden">
-        <BlueprintSidebar 
-          projectId={projectId} 
+        <BlueprintSidebar
+          projectId={projectId}
           selectedDocId={selectedDocId}
           onSelectDoc={(id) => {
             setSelectedDocId(id);
@@ -63,15 +63,15 @@ export default function BlueprintViewerPage() {
 
         <div className="flex-1 relative flex flex-col">
           <div className="flex-1 relative overflow-hidden bg-[#111111]">
-            <PdfCanvas 
-              blob={pdfBlob} 
-              pageNumber={pageNumber} 
-              onNumPages={setNumPages} 
+            <PdfCanvas
+              blob={pdfBlob}
+              pageNumber={pageNumber}
+              onNumPages={setNumPages}
               scale={1}
             />
             {selectedDocId && pdfBlob && (
-              <PinOverlay 
-                documentVersionId={selectedDocId} 
+              <PinOverlay
+                documentVersionId={selectedDocId}
                 pageNumber={pageNumber}
               />
             )}
@@ -82,7 +82,7 @@ export default function BlueprintViewerPage() {
             <div className="h-12 bg-[#0A0A0A] border-t border-[#1A1A1A] flex items-center justify-center gap-4 px-4 z-10">
               <button
                 disabled={pageNumber <= 1}
-                onClick={() => setPageNumber(p => p - 1)}
+                onClick={() => setPageNumber((p) => p - 1)}
                 className="p-1 text-[#718096] hover:text-white disabled:opacity-50"
               >
                 <ChevronLeft className="h-5 w-5" />
@@ -92,7 +92,7 @@ export default function BlueprintViewerPage() {
               </span>
               <button
                 disabled={pageNumber >= numPages}
-                onClick={() => setPageNumber(p => p + 1)}
+                onClick={() => setPageNumber((p) => p + 1)}
                 className="p-1 text-[#718096] hover:text-white disabled:opacity-50"
               >
                 <ChevronRight className="h-5 w-5" />

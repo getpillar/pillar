@@ -44,7 +44,14 @@ export const createProjectUpdate = async (params: {
   body: string;
   audience?: string;
 }) => {
-  const { projectId, tenantId, userId, title, body, audience = "internal" } = params;
+  const {
+    projectId,
+    tenantId,
+    userId,
+    title,
+    body,
+    audience = "internal",
+  } = params;
 
   const membership = await prisma.tenantMembership.findFirst({
     where: { tenantId, userId },

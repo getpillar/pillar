@@ -39,12 +39,28 @@ export function EmissionsChart({ data }: EmissionsChartProps) {
 
   return (
     <ResponsiveContainer width="100%" height={220}>
-      <BarChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+      <BarChart
+        data={chartData}
+        margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+      >
         <CartesianGrid strokeDasharray="3 3" stroke="#1A1A1A" />
-        <XAxis dataKey="name" tick={{ fill: "#9CA3AF", fontSize: 12 }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fill: "#9CA3AF", fontSize: 12 }} axisLine={false} tickLine={false} />
+        <XAxis
+          dataKey="name"
+          tick={{ fill: "#9CA3AF", fontSize: 12 }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          tick={{ fill: "#9CA3AF", fontSize: 12 }}
+          axisLine={false}
+          tickLine={false}
+        />
         <Tooltip
-          contentStyle={{ background: "#111", border: "1px solid #1A1A1A", color: "#fff" }}
+          contentStyle={{
+            background: "#111",
+            border: "1px solid #1A1A1A",
+            color: "#fff",
+          }}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           content={({ payload }: any) => {
             if (!payload?.length) return null;
@@ -52,7 +68,9 @@ export function EmissionsChart({ data }: EmissionsChartProps) {
             return (
               <div className="bg-[#111] border border-[#1A1A1A] rounded p-2 text-xs text-white space-y-1">
                 <div className="font-medium">{d?.name}</div>
-                <div>CO₂: <span className="text-red-400">{d?.co2} lbs</span></div>
+                <div>
+                  CO₂: <span className="text-red-400">{d?.co2} lbs</span>
+                </div>
                 <div>Gallons: {d?.gallons}</div>
               </div>
             );

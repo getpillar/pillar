@@ -6,27 +6,57 @@ import { purchaseOrderApi, vendorApi } from "@/lib/api/procurement.api";
 import { PageHeader, StatusBadge, LoadingSpinner } from "@/components/ui";
 import { format } from "date-fns";
 
-const Button = ({ children, className, variant, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
-  <button className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${variant === 'outline' ? 'border border-[#1A1A1A] text-white hover:bg-[#1A1A1A]' : 'bg-[#A68B5B] text-black hover:bg-[#8A7048]'} ${className || ""}`} {...props}>{children}</button>
+const Button = ({
+  children,
+  className,
+  variant,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: string;
+  size?: string;
+}) => (
+  <button
+    className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${variant === "outline" ? "border border-[#1A1A1A] text-white hover:bg-[#1A1A1A]" : "bg-[#A68B5B] text-black hover:bg-[#8A7048]"} ${className || ""}`}
+    {...props}
+  >
+    {children}
+  </button>
 );
-const Input = ({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) => (
-  <input className={`w-full px-4 py-2 bg-transparent border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 ${className || ""}`} {...props} />
+const Input = ({
+  className,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement>) => (
+  <input
+    className={`w-full px-4 py-2 bg-transparent border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 ${className || ""}`}
+    {...props}
+  />
 );
 
-const Modal = ({ isOpen, onClose, title, children }: { isOpen: boolean; onClose: () => void; title: string; children: React.ReactNode }) => {
+const Modal = ({
+  isOpen,
+  onClose,
+  title,
+  children,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+}) => {
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex justify-between items-center p-4 border-b">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+          <button
+            onClick={onClose}
+            className="text-gray-500 hover:text-gray-700"
+          >
             <XCircle className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-4 overflow-y-auto">
-          {children}
-        </div>
+        <div className="p-4 overflow-y-auto">{children}</div>
       </div>
     </div>
   );
@@ -41,7 +71,8 @@ export function PurchaseOrdersPage() {
 
   const { data: pos = [], isLoading } = useQuery({
     queryKey: ["purchase-orders", projectId, statusFilter],
-    queryFn: () => purchaseOrderApi.getPurchaseOrders(projectId!, statusFilter || undefined),
+    queryFn: () =>
+      purchaseOrderApi.getPurchaseOrders(projectId!, statusFilter || undefined),
     enabled: !!projectId,
   });
 
@@ -53,34 +84,42 @@ export function PurchaseOrdersPage() {
   const createMutation = useMutation({
     mutationFn: purchaseOrderApi.createPurchaseOrder,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["purchase-orders", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: ["purchase-orders", projectId],
+      });
       setIsCreateModalOpen(false);
       alert("Purchase Order created successfully");
     },
     onError: (error: unknown) => {
-      alert((error as { response?: { data?: { error?: string } } }).response?.data?.error || "Failed to create PO");
+      alert(
+        (error as { response?: { data?: { error?: string } } }).response?.data
+          ?.error || "Failed to create PO",
+      );
     },
   });
 
-  const filteredPOs = pos.filter((po) =>
-    po.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    po.poNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    po.vendorName?.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredPOs = pos.filter(
+    (po) =>
+      po.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      po.poNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      po.vendorName?.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
   const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     const vendorId = formData.get("vendorId") as string;
-    const selectedVendor = vendors.find(v => v.id === vendorId);
+    const selectedVendor = vendors.find((v) => v.id === vendorId);
 
     createMutation.mutate({
       projectId: projectId!,
       title: formData.get("title") as string,
-      description: formData.get("description") as string || undefined,
+      description: (formData.get("description") as string) || undefined,
       vendorId: vendorId || undefined,
       vendorName: selectedVendor?.companyName || undefined,
-      requiredByDate: formData.get("requiredByDate") ? new Date(formData.get("requiredByDate") as string) : undefined,
+      requiredByDate: formData.get("requiredByDate")
+        ? new Date(formData.get("requiredByDate") as string)
+        : undefined,
       taxRate: 0,
       shippingCost: 0,
       currency: "USD",
@@ -96,15 +135,24 @@ export function PurchaseOrdersPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "draft": return "neutral";
-      case "submitted": return "warning";
-      case "approved": return "success";
-      case "sent": return "success";
-      case "partially_received": return "warning";
-      case "received": return "success";
-      case "closed": return "neutral";
-      case "void": return "danger";
-      default: return "neutral";
+      case "draft":
+        return "neutral";
+      case "submitted":
+        return "warning";
+      case "approved":
+        return "success";
+      case "sent":
+        return "success";
+      case "partially_received":
+        return "warning";
+      case "received":
+        return "success";
+      case "closed":
+        return "neutral";
+      case "void":
+        return "danger";
+      default:
+        return "neutral";
     }
   };
 
@@ -135,7 +183,9 @@ export function PurchaseOrdersPage() {
           <Input
             placeholder="Search POs by title, number, or vendor..."
             value={searchTerm}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setSearchTerm(e.target.value)
+            }
             className="pl-9"
           />
         </div>
@@ -161,7 +211,9 @@ export function PurchaseOrdersPage() {
               <th className="px-4 py-3 font-medium text-gray-700">Title</th>
               <th className="px-4 py-3 font-medium text-gray-700">Vendor</th>
               <th className="px-4 py-3 font-medium text-gray-700">Status</th>
-              <th className="px-4 py-3 font-medium text-gray-700 text-right">Amount</th>
+              <th className="px-4 py-3 font-medium text-gray-700 text-right">
+                Amount
+              </th>
               <th className="px-4 py-3 font-medium text-gray-700">Req. Date</th>
               <th className="px-4 py-3"></th>
             </tr>
@@ -171,15 +223,22 @@ export function PurchaseOrdersPage() {
               <tr key={po.id} className="hover:bg-gray-50">
                 <td className="px-4 py-3 font-medium">{po.poNumber}</td>
                 <td className="px-4 py-3">{po.title}</td>
-                <td className="px-4 py-3 text-gray-600">{po.vendorName || "—"}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  {po.vendorName || "—"}
+                </td>
                 <td className="px-4 py-3">
-                  <StatusBadge label={po.status} variant={getStatusColor(po.status)} />
+                  <StatusBadge
+                    label={po.status}
+                    variant={getStatusColor(po.status)}
+                  />
                 </td>
                 <td className="px-4 py-3 text-right font-medium">
                   {formatCurrency(Number(po.totalAmount))}
                 </td>
                 <td className="px-4 py-3 text-gray-600">
-                  {po.requiredByDate ? format(new Date(po.requiredByDate), "MMM d, yyyy") : "—"}
+                  {po.requiredByDate
+                    ? format(new Date(po.requiredByDate), "MMM d, yyyy")
+                    : "—"}
                 </td>
                 <td className="px-4 py-3 text-right">
                   <Link to={`/projects/${projectId}/purchase-orders/${po.id}`}>
@@ -208,24 +267,41 @@ export function PurchaseOrdersPage() {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
-            <Input name="title" required placeholder="e.g. Framing Lumber Order" />
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Title *
+            </label>
+            <Input
+              name="title"
+              required
+              placeholder="e.g. Framing Lumber Order"
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Vendor</label>
-            <select name="vendorId" className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white">
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Vendor
+            </label>
+            <select
+              name="vendorId"
+              className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white"
+            >
               <option value="">Select a vendor...</option>
-              {vendors.map(v => (
-                <option key={v.id} value={v.id}>{v.companyName}</option>
+              {vendors.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.companyName}
+                </option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Required By Date</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Required By Date
+            </label>
             <Input type="date" name="requiredByDate" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Description
+            </label>
             <textarea
               name="description"
               rows={3}
@@ -234,7 +310,11 @@ export function PurchaseOrdersPage() {
             />
           </div>
           <div className="pt-4 flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={() => setIsCreateModalOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsCreateModalOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={createMutation.isPending}>

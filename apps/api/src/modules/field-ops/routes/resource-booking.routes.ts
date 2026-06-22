@@ -97,7 +97,10 @@ export const resourceBookingRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await ResourceBookingService.deleteResourceBooking(id, tenantId);
+    const result = await ResourceBookingService.deleteResourceBooking(
+      id,
+      tenantId,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({

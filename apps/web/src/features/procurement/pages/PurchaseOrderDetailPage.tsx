@@ -1,34 +1,85 @@
 import React, { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Check, Printer, Send, Box, XCircle, Clock } from "lucide-react";
+import {
+  ArrowLeft,
+  Plus,
+  Check,
+  Printer,
+  Send,
+  Box,
+  XCircle,
+  Clock,
+} from "lucide-react";
 import { purchaseOrderApi } from "@/lib/api/procurement.api";
 import { StatusBadge, LoadingSpinner } from "@/components/ui";
 import { format } from "date-fns";
 
-const Card = ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <div className={`bg-[#0A0A0A] border border-[#1A1A1A] ${className || ""}`}>{children}</div>;
-const CardContent = ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <div className={`p-6 ${className || ""}`}>{children}</div>;
-const Button = ({ children, className, variant, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: string; size?: string }) => (
-  <button className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${variant === 'outline' ? 'border border-[#1A1A1A] text-white hover:bg-[#1A1A1A]' : 'bg-[#A68B5B] text-black hover:bg-[#8A7048]'} ${className || ""}`} {...props}>{children}</button>
+const Card = ({
+  children,
+  className,
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div className={`bg-[#0A0A0A] border border-[#1A1A1A] ${className || ""}`}>
+    {children}
+  </div>
 );
-const Input = ({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) => (
-  <input className={`w-full px-4 py-2 bg-transparent border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 ${className || ""}`} {...props} />
+const CardContent = ({
+  children,
+  className,
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div className={`p-6 ${className || ""}`}>{children}</div>
+);
+const Button = ({
+  children,
+  className,
+  variant,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: string;
+  size?: string;
+}) => (
+  <button
+    className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${variant === "outline" ? "border border-[#1A1A1A] text-white hover:bg-[#1A1A1A]" : "bg-[#A68B5B] text-black hover:bg-[#8A7048]"} ${className || ""}`}
+    {...props}
+  >
+    {children}
+  </button>
+);
+const Input = ({
+  className,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement>) => (
+  <input
+    className={`w-full px-4 py-2 bg-transparent border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 ${className || ""}`}
+    {...props}
+  />
 );
 
-const Modal = ({ isOpen, onClose, title, children }: { isOpen: boolean; onClose: () => void; title: string; children: React.ReactNode }) => {
+const Modal = ({
+  isOpen,
+  onClose,
+  title,
+  children,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+}) => {
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex justify-between items-center p-4 border-b">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+          <button
+            onClick={onClose}
+            className="text-gray-500 hover:text-gray-700"
+          >
             <XCircle className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-4 overflow-y-auto">
-          {children}
-        </div>
+        <div className="p-4 overflow-y-auto">{children}</div>
       </div>
     </div>
   );
@@ -54,7 +105,10 @@ export function PurchaseOrderDetailPage() {
       alert("Item added successfully");
     },
     onError: (error: unknown) => {
-      alert((error as { response?: { data?: { error?: string } } }).response?.data?.error || "Failed to add item");
+      alert(
+        (error as { response?: { data?: { error?: string } } }).response?.data
+          ?.error || "Failed to add item",
+      );
     },
   });
 
@@ -65,7 +119,10 @@ export function PurchaseOrderDetailPage() {
       alert("Status updated");
     },
     onError: (error: unknown) => {
-      alert((error as { response?: { data?: { error?: string } } }).response?.data?.error || "Failed to update status");
+      alert(
+        (error as { response?: { data?: { error?: string } } }).response?.data
+          ?.error || "Failed to update status",
+      );
     },
   });
 
@@ -77,7 +134,10 @@ export function PurchaseOrderDetailPage() {
       alert("Items received");
     },
     onError: (error: unknown) => {
-      alert((error as { response?: { data?: { error?: string } } }).response?.data?.error || "Failed to receive items");
+      alert(
+        (error as { response?: { data?: { error?: string } } }).response?.data
+          ?.error || "Failed to receive items",
+      );
     },
   });
 
@@ -113,8 +173,12 @@ export function PurchaseOrderDetailPage() {
   const handleReceive = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const itemsToReceive: { itemId: string; quantityReceived: number; notes?: string }[] = [];
-    
+    const itemsToReceive: {
+      itemId: string;
+      quantityReceived: number;
+      notes?: string;
+    }[] = [];
+
     po.items?.forEach((item: { id: string }) => {
       const qtyStr = formData.get(`qty_${item.id}`);
       if (qtyStr) {
@@ -123,7 +187,7 @@ export function PurchaseOrderDetailPage() {
           itemsToReceive.push({
             itemId: item.id,
             quantityReceived: qty,
-            notes: formData.get(`notes_${item.id}`) as string || undefined,
+            notes: (formData.get(`notes_${item.id}`) as string) || undefined,
           });
         }
       }
@@ -154,22 +218,39 @@ export function PurchaseOrderDetailPage() {
         </div>
         <div className="flex items-center gap-3">
           {po.status === "draft" && (
-            <Button onClick={() => statusMutation.mutate({ id: poId!, status: "submitted" })}>
+            <Button
+              onClick={() =>
+                statusMutation.mutate({ id: poId!, status: "submitted" })
+              }
+            >
               Submit for Approval
             </Button>
           )}
           {po.status === "submitted" && (
-            <Button onClick={() => statusMutation.mutate({ id: poId!, status: "approved" })} className="bg-green-600 hover:bg-green-700">
+            <Button
+              onClick={() =>
+                statusMutation.mutate({ id: poId!, status: "approved" })
+              }
+              className="bg-green-600 hover:bg-green-700"
+            >
               <Check className="mr-2 h-4 w-4" /> Approve PO
             </Button>
           )}
           {po.status === "approved" && (
-            <Button onClick={() => statusMutation.mutate({ id: poId!, status: "sent" })} className="bg-blue-600 hover:bg-blue-700">
+            <Button
+              onClick={() =>
+                statusMutation.mutate({ id: poId!, status: "sent" })
+              }
+              className="bg-blue-600 hover:bg-blue-700"
+            >
               <Send className="mr-2 h-4 w-4" /> Mark as Sent
             </Button>
           )}
           {canReceive && (
-            <Button onClick={() => setIsReceiveModalOpen(true)} className="bg-amber-600 hover:bg-amber-700">
+            <Button
+              onClick={() => setIsReceiveModalOpen(true)}
+              className="bg-amber-600 hover:bg-amber-700"
+            >
               <Box className="mr-2 h-4 w-4" /> Receive Items
             </Button>
           )}
@@ -185,40 +266,64 @@ export function PurchaseOrderDetailPage() {
             <CardContent className="p-6">
               <div className="flex justify-between items-start mb-6">
                 <div>
-                  <h1 className="text-2xl font-bold text-gray-900">{po.title}</h1>
+                  <h1 className="text-2xl font-bold text-gray-900">
+                    {po.title}
+                  </h1>
                   <p className="text-gray-500 mt-1">PO Number: {po.poNumber}</p>
                 </div>
-                <StatusBadge label={po.status} variant={
-                  po.status === 'draft' ? 'neutral' : 
-                  po.status === 'approved' ? 'success' : 
-                  po.status === 'sent' ? 'success' : 
-                  'neutral'
-                } />
+                <StatusBadge
+                  label={po.status}
+                  variant={
+                    po.status === "draft"
+                      ? "neutral"
+                      : po.status === "approved"
+                        ? "success"
+                        : po.status === "sent"
+                          ? "success"
+                          : "neutral"
+                  }
+                />
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-6 py-4 border-y">
                 <div>
                   <p className="text-sm text-gray-500">Order Date</p>
-                  <p className="font-medium">{po.orderDate ? format(new Date(po.orderDate), "MMM d, yyyy") : "—"}</p>
+                  <p className="font-medium">
+                    {po.orderDate
+                      ? format(new Date(po.orderDate), "MMM d, yyyy")
+                      : "—"}
+                  </p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Required By</p>
-                  <p className="font-medium">{po.requiredByDate ? format(new Date(po.requiredByDate), "MMM d, yyyy") : "—"}</p>
+                  <p className="font-medium">
+                    {po.requiredByDate
+                      ? format(new Date(po.requiredByDate), "MMM d, yyyy")
+                      : "—"}
+                  </p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Total Amount</p>
-                  <p className="font-medium text-blue-600">{formatCurrency(Number(po.totalAmount))}</p>
+                  <p className="font-medium text-blue-600">
+                    {formatCurrency(Number(po.totalAmount))}
+                  </p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Vendor</p>
-                  <p className="font-medium">{po.vendor?.companyName || po.vendorName || "—"}</p>
+                  <p className="font-medium">
+                    {po.vendor?.companyName || po.vendorName || "—"}
+                  </p>
                 </div>
               </div>
 
               {po.description && (
                 <div className="mt-6">
-                  <h3 className="text-sm font-medium text-gray-900 mb-2">Description / Notes</h3>
-                  <p className="text-gray-600 bg-gray-50 p-4 rounded-lg whitespace-pre-wrap">{po.description}</p>
+                  <h3 className="text-sm font-medium text-gray-900 mb-2">
+                    Description / Notes
+                  </h3>
+                  <p className="text-gray-600 bg-gray-50 p-4 rounded-lg whitespace-pre-wrap">
+                    {po.description}
+                  </p>
                 </div>
               )}
             </CardContent>
@@ -229,49 +334,92 @@ export function PurchaseOrderDetailPage() {
               <div className="flex items-center justify-between p-6 border-b">
                 <h3 className="font-semibold text-lg">Line Items</h3>
                 {canEditItems && (
-                  <Button variant="outline" size="sm" onClick={() => setIsAddItemModalOpen(true)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsAddItemModalOpen(true)}
+                  >
                     <Plus className="mr-2 h-4 w-4" /> Add Item
                   </Button>
                 )}
               </div>
-              
+
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-gray-50 border-b">
                     <tr>
-                      <th className="px-6 py-3 font-medium text-gray-700">Description</th>
-                      <th className="px-6 py-3 font-medium text-gray-700 text-right">Qty</th>
-                      <th className="px-6 py-3 font-medium text-gray-700 text-right">Unit Price</th>
-                      <th className="px-6 py-3 font-medium text-gray-700 text-right">Total</th>
-                      <th className="px-6 py-3 font-medium text-gray-700 text-center">Status</th>
+                      <th className="px-6 py-3 font-medium text-gray-700">
+                        Description
+                      </th>
+                      <th className="px-6 py-3 font-medium text-gray-700 text-right">
+                        Qty
+                      </th>
+                      <th className="px-6 py-3 font-medium text-gray-700 text-right">
+                        Unit Price
+                      </th>
+                      <th className="px-6 py-3 font-medium text-gray-700 text-right">
+                        Total
+                      </th>
+                      <th className="px-6 py-3 font-medium text-gray-700 text-center">
+                        Status
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {po.items?.map((item: { id: string; description: string; category: string; unit: string; quantity: number | string; unitCost: number | string; totalCost: number | string; quantityReceived: number | string; }) => (
-                      <tr key={item.id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4">
-                          <p className="font-medium text-gray-900">{item.description}</p>
-                          <p className="text-xs text-gray-500">{item.category}</p>
-                        </td>
-                        <td className="px-6 py-4 text-right">{item.quantity} {item.unit}</td>
-                        <td className="px-6 py-4 text-right">{formatCurrency(Number(item.unitCost))}</td>
-                        <td className="px-6 py-4 text-right font-medium">{formatCurrency(Number(item.totalCost))}</td>
-                        <td className="px-6 py-4 text-center">
-                          {Number(item.quantityReceived) === 0 ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">Pending</span>
-                          ) : Number(item.quantityReceived) < Number(item.quantity) ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800">
-                              {Number(item.quantityReceived)} Rcvd
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">Received</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {po.items?.map(
+                      (item: {
+                        id: string;
+                        description: string;
+                        category: string;
+                        unit: string;
+                        quantity: number | string;
+                        unitCost: number | string;
+                        totalCost: number | string;
+                        quantityReceived: number | string;
+                      }) => (
+                        <tr key={item.id} className="hover:bg-gray-50">
+                          <td className="px-6 py-4">
+                            <p className="font-medium text-gray-900">
+                              {item.description}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {item.category}
+                            </p>
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            {item.quantity} {item.unit}
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            {formatCurrency(Number(item.unitCost))}
+                          </td>
+                          <td className="px-6 py-4 text-right font-medium">
+                            {formatCurrency(Number(item.totalCost))}
+                          </td>
+                          <td className="px-6 py-4 text-center">
+                            {Number(item.quantityReceived) === 0 ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
+                                Pending
+                              </span>
+                            ) : Number(item.quantityReceived) <
+                              Number(item.quantity) ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800">
+                                {Number(item.quantityReceived)} Rcvd
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">
+                                Received
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ),
+                    )}
                     {(!po.items || po.items.length === 0) && (
                       <tr>
-                        <td colSpan={5} className="px-6 py-8 text-center text-gray-500">
+                        <td
+                          colSpan={5}
+                          className="px-6 py-8 text-center text-gray-500"
+                        >
                           No line items added yet.
                         </td>
                       </tr>
@@ -279,18 +427,39 @@ export function PurchaseOrderDetailPage() {
                   </tbody>
                   <tfoot className="bg-gray-50">
                     <tr>
-                      <td colSpan={3} className="px-6 py-3 text-right font-medium text-gray-700">Subtotal</td>
-                      <td className="px-6 py-3 text-right font-medium text-gray-900">{formatCurrency(Number(po.subtotal))}</td>
+                      <td
+                        colSpan={3}
+                        className="px-6 py-3 text-right font-medium text-gray-700"
+                      >
+                        Subtotal
+                      </td>
+                      <td className="px-6 py-3 text-right font-medium text-gray-900">
+                        {formatCurrency(Number(po.subtotal))}
+                      </td>
                       <td></td>
                     </tr>
                     <tr>
-                      <td colSpan={3} className="px-6 py-3 text-right font-medium text-gray-700">Tax</td>
-                      <td className="px-6 py-3 text-right font-medium text-gray-900">{formatCurrency(Number(po.taxAmount))}</td>
+                      <td
+                        colSpan={3}
+                        className="px-6 py-3 text-right font-medium text-gray-700"
+                      >
+                        Tax
+                      </td>
+                      <td className="px-6 py-3 text-right font-medium text-gray-900">
+                        {formatCurrency(Number(po.taxAmount))}
+                      </td>
                       <td></td>
                     </tr>
                     <tr>
-                      <td colSpan={3} className="px-6 py-3 text-right font-bold text-gray-900 text-lg">Total</td>
-                      <td className="px-6 py-3 text-right font-bold text-blue-600 text-lg">{formatCurrency(Number(po.totalAmount))}</td>
+                      <td
+                        colSpan={3}
+                        className="px-6 py-3 text-right font-bold text-gray-900 text-lg"
+                      >
+                        Total
+                      </td>
+                      <td className="px-6 py-3 text-right font-bold text-blue-600 text-lg">
+                        {formatCurrency(Number(po.totalAmount))}
+                      </td>
                       <td></td>
                     </tr>
                   </tfoot>
@@ -305,23 +474,41 @@ export function PurchaseOrderDetailPage() {
             <CardContent className="p-6">
               <h3 className="font-semibold text-lg mb-4">Status History</h3>
               <div className="space-y-4">
-                {po.statusHistory?.map((history: { id: string; toStatus: string; createdAt: string | Date; notes?: string | null }) => (
-                  <div key={history.id} className="relative pl-6 pb-4 border-l-2 border-gray-200 last:border-0 last:pb-0">
-                    <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-blue-100 border-2 border-white flex items-center justify-center">
-                      <div className="w-2 h-2 rounded-full bg-blue-500" />
+                {po.statusHistory?.map(
+                  (history: {
+                    id: string;
+                    toStatus: string;
+                    createdAt: string | Date;
+                    notes?: string | null;
+                  }) => (
+                    <div
+                      key={history.id}
+                      className="relative pl-6 pb-4 border-l-2 border-gray-200 last:border-0 last:pb-0"
+                    >
+                      <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-blue-100 border-2 border-white flex items-center justify-center">
+                        <div className="w-2 h-2 rounded-full bg-blue-500" />
+                      </div>
+                      <p className="text-sm font-medium text-gray-900">
+                        Changed to{" "}
+                        <span className="capitalize">
+                          {history.toStatus.replace("_", " ")}
+                        </span>
+                      </p>
+                      <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
+                        <Clock className="w-3 h-3" />
+                        {format(
+                          new Date(history.createdAt),
+                          "MMM d, yyyy h:mm a",
+                        )}
+                      </div>
+                      {history.notes && (
+                        <p className="text-sm text-gray-600 mt-2 bg-gray-50 p-2 rounded">
+                          {history.notes}
+                        </p>
+                      )}
                     </div>
-                    <p className="text-sm font-medium text-gray-900">
-                      Changed to <span className="capitalize">{history.toStatus.replace("_", " ")}</span>
-                    </p>
-                    <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
-                      <Clock className="w-3 h-3" />
-                      {format(new Date(history.createdAt), "MMM d, yyyy h:mm a")}
-                    </div>
-                    {history.notes && (
-                      <p className="text-sm text-gray-600 mt-2 bg-gray-50 p-2 rounded">{history.notes}</p>
-                    )}
-                  </div>
-                ))}
+                  ),
+                )}
               </div>
             </CardContent>
           </Card>
@@ -335,13 +522,24 @@ export function PurchaseOrderDetailPage() {
       >
         <form onSubmit={handleAddItem} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
-            <Input name="description" required placeholder="e.g. 2x4x8 SPF Lumber" />
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Description *
+            </label>
+            <Input
+              name="description"
+              required
+              placeholder="e.g. 2x4x8 SPF Lumber"
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-              <select name="category" className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Category
+              </label>
+              <select
+                name="category"
+                className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white"
+              >
                 <option value="materials">Materials</option>
                 <option value="equipment">Equipment</option>
                 <option value="supplies">Supplies</option>
@@ -349,22 +547,32 @@ export function PurchaseOrderDetailPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Unit</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Unit
+              </label>
               <Input name="unit" required placeholder="ea, lf, sf, etc." />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Quantity
+              </label>
               <Input type="number" step="0.01" name="quantity" required />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Unit Cost ($)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Unit Cost ($)
+              </label>
               <Input type="number" step="0.01" name="unitCost" required />
             </div>
           </div>
           <div className="pt-4 flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={() => setIsAddItemModalOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsAddItemModalOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={addItemMutation.isPending}>
@@ -380,41 +588,89 @@ export function PurchaseOrderDetailPage() {
         title="Receive Materials"
       >
         <form onSubmit={handleReceive} className="space-y-4">
-          <p className="text-sm text-gray-600 mb-4">Enter the quantities received for each line item. You can receive partial quantities.</p>
+          <p className="text-sm text-gray-600 mb-4">
+            Enter the quantities received for each line item. You can receive
+            partial quantities.
+          </p>
           <div className="space-y-4 max-h-[50vh] overflow-y-auto">
-            {po.items?.filter((item: { id: string; description: string; unit: string; quantity: number | string; quantityReceived: number | string }) => Number(item.quantityReceived) < Number(item.quantity)).map((item: { id: string; description: string; unit: string; quantity: number | string; quantityReceived: number | string }) => (
-              <div key={item.id} className="border p-4 rounded-lg bg-gray-50">
-                <div className="flex justify-between mb-2">
-                  <span className="font-medium text-sm">{item.description}</span>
-                  <span className="text-sm text-gray-500">
-                    {Number(item.quantityReceived)} / {Number(item.quantity)} {item.unit} Rcvd
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Qty Receiving Now</label>
-                    <Input 
-                      type="number" 
-                      step="0.01" 
-                      name={`qty_${item.id}`} 
-                      defaultValue={Number(item.quantity) - Number(item.quantityReceived)}
-                      max={Number(item.quantity) - Number(item.quantityReceived)}
-                      min="0"
-                    />
+            {po.items
+              ?.filter(
+                (item: {
+                  id: string;
+                  description: string;
+                  unit: string;
+                  quantity: number | string;
+                  quantityReceived: number | string;
+                }) => Number(item.quantityReceived) < Number(item.quantity),
+              )
+              .map(
+                (item: {
+                  id: string;
+                  description: string;
+                  unit: string;
+                  quantity: number | string;
+                  quantityReceived: number | string;
+                }) => (
+                  <div
+                    key={item.id}
+                    className="border p-4 rounded-lg bg-gray-50"
+                  >
+                    <div className="flex justify-between mb-2">
+                      <span className="font-medium text-sm">
+                        {item.description}
+                      </span>
+                      <span className="text-sm text-gray-500">
+                        {Number(item.quantityReceived)} /{" "}
+                        {Number(item.quantity)} {item.unit} Rcvd
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs text-gray-500 mb-1">
+                          Qty Receiving Now
+                        </label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          name={`qty_${item.id}`}
+                          defaultValue={
+                            Number(item.quantity) -
+                            Number(item.quantityReceived)
+                          }
+                          max={
+                            Number(item.quantity) -
+                            Number(item.quantityReceived)
+                          }
+                          min="0"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-500 mb-1">
+                          Notes (Optional)
+                        </label>
+                        <Input
+                          name={`notes_${item.id}`}
+                          placeholder="Condition, location..."
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Notes (Optional)</label>
-                    <Input name={`notes_${item.id}`} placeholder="Condition, location..." />
-                  </div>
-                </div>
-              </div>
-            ))}
+                ),
+              )}
           </div>
           <div className="pt-4 flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={() => setIsReceiveModalOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsReceiveModalOpen(false)}
+            >
               Cancel
             </Button>
-            <Button type="submit" disabled={receiveMutation.isPending} className="bg-amber-600 hover:bg-amber-700">
+            <Button
+              type="submit"
+              disabled={receiveMutation.isPending}
+              className="bg-amber-600 hover:bg-amber-700"
+            >
               {receiveMutation.isPending ? "Saving..." : "Confirm Received"}
             </Button>
           </div>

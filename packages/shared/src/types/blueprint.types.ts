@@ -10,7 +10,7 @@ export const blueprintCacheEntrySchema = z.object({
   storagePath: z.string(),
   mimeType: z.string().nullable(),
   sizeBytes: z.number().nullable(),
-  stampLabel: z.string().nullable(),        // "Approved for Construction"
+  stampLabel: z.string().nullable(), // "Approved for Construction"
   projectId: z.string().uuid(),
   projectName: z.string(),
   approvedAt: z.coerce.date().nullable(),
@@ -24,10 +24,10 @@ export const blueprintPinSchema = z.object({
   tenantId: z.string(),
   documentVersionId: z.string().uuid(),
   pageNumber: z.number().int().min(1),
-  xPercent: z.number().min(0).max(100),     // Position as % of page width
-  yPercent: z.number().min(0).max(100),     // Position as % of page height
+  xPercent: z.number().min(0).max(100), // Position as % of page width
+  yPercent: z.number().min(0).max(100), // Position as % of page height
   label: z.string().max(500),
-  color: z.string().max(7).optional(),      // Hex color, e.g. "#FF0000"
+  color: z.string().max(7).optional(), // Hex color, e.g. "#FF0000"
   createdBy: z.string().uuid(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),

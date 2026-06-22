@@ -2,11 +2,11 @@ import { z } from "zod";
 
 // ── Emission Factors (EPA standard) ─────────────────────────────────────────
 export const EMISSION_FACTORS = {
-  diesel: 22.38,    // lbs CO₂ per gallon
-  gasoline: 19.64,  // lbs CO₂ per gallon
-  propane: 12.68,   // lbs CO₂ per gallon
+  diesel: 22.38, // lbs CO₂ per gallon
+  gasoline: 19.64, // lbs CO₂ per gallon
+  propane: 12.68, // lbs CO₂ per gallon
   electric: 0,
-  hybrid: 9.82,     // approximate for hybrid at half diesel rate
+  hybrid: 9.82, // approximate for hybrid at half diesel rate
 } as const;
 
 export const DEFAULT_IRS_RATE = 0.67; // 2024 IRS standard mileage rate ($/mile)
@@ -36,7 +36,9 @@ export const createFuelLogSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const updateFuelLogSchema = createFuelLogSchema.partial().omit({ equipmentId: true });
+export const updateFuelLogSchema = createFuelLogSchema
+  .partial()
+  .omit({ equipmentId: true });
 
 export const fuelLogSchema = z.object({
   id: z.string().uuid(),
@@ -46,10 +48,18 @@ export const fuelLogSchema = z.object({
   fuelDate: z.string().or(z.date()),
   fuelType: z.string(),
   gallons: z.number().or(z.string().transform(Number)),
-  costPerGallon: z.number().or(z.string().transform(Number)).nullable().optional(),
+  costPerGallon: z
+    .number()
+    .or(z.string().transform(Number))
+    .nullable()
+    .optional(),
   totalCost: z.number().or(z.string().transform(Number)).nullable().optional(),
   receiptUrl: z.string().nullable().optional(),
-  meterReading: z.number().or(z.string().transform(Number)).nullable().optional(),
+  meterReading: z
+    .number()
+    .or(z.string().transform(Number))
+    .nullable()
+    .optional(),
   meterUnit: z.string().nullable().optional(),
   fuelSource: z.string(),
   vendorName: z.string().nullable().optional(),
@@ -71,7 +81,7 @@ export const fuelSummarySchema = z.object({
       gallons: z.number(),
       co2Pounds: z.number(),
       cost: z.number(),
-    })
+    }),
   ),
 });
 
@@ -94,7 +104,9 @@ export const createMileageLogSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const updateMileageLogSchema = createMileageLogSchema.partial().omit({ equipmentId: true });
+export const updateMileageLogSchema = createMileageLogSchema
+  .partial()
+  .omit({ equipmentId: true });
 
 export const mileageLogSchema = z.object({
   id: z.string().uuid(),
@@ -110,7 +122,11 @@ export const mileageLogSchema = z.object({
   toLocation: z.string().nullable().optional(),
   isRoundTrip: z.boolean(),
   irsRate: z.number().or(z.string().transform(Number)),
-  deductionAmount: z.number().or(z.string().transform(Number)).nullable().optional(),
+  deductionAmount: z
+    .number()
+    .or(z.string().transform(Number))
+    .nullable()
+    .optional(),
   tripType: z.string(),
   notes: z.string().nullable().optional(),
   loggedBy: z.string(),
@@ -129,7 +145,7 @@ export const mileageSummarySchema = z.object({
       miles: z.number(),
       deduction: z.number(),
       trips: z.number(),
-    })
+    }),
   ),
 });
 

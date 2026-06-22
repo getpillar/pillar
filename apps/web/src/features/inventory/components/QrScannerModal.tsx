@@ -7,17 +7,24 @@ interface QrScannerModalProps {
   onScan: (qrCode: string) => void;
 }
 
-export const QrScannerModal: React.FC<QrScannerModalProps> = ({ isOpen, onClose, onScan }) => {
+export const QrScannerModal: React.FC<QrScannerModalProps> = ({
+  isOpen,
+  onClose,
+  onScan,
+}) => {
   const [error, setError] = useState<string | null>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
       if (scannerRef.current) {
-        scannerRef.current.stop().then(() => {
-          scannerRef.current?.clear();
-          scannerRef.current = null;
-        }).catch(err => console.error("Failed to stop scanner", err));
+        scannerRef.current
+          .stop()
+          .then(() => {
+            scannerRef.current?.clear();
+            scannerRef.current = null;
+          })
+          .catch((err) => console.error("Failed to stop scanner", err));
       }
       return;
     }
@@ -41,11 +48,13 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({ isOpen, onClose,
           },
           (_errorMessage) => {
             // Ignored, occurs when QR code is not in frame
-          }
+          },
         );
       } catch (err) {
         console.error("Camera error", err);
-        setError("Unable to access camera. Please ensure you have granted camera permissions.");
+        setError(
+          "Unable to access camera. Please ensure you have granted camera permissions.",
+        );
       }
     };
 
@@ -54,10 +63,15 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({ isOpen, onClose,
 
     return () => {
       if (scannerRef.current) {
-        scannerRef.current.stop().then(() => {
-          scannerRef.current?.clear();
-          scannerRef.current = null;
-        }).catch(err => console.error("Cleanup: Failed to stop scanner", err));
+        scannerRef.current
+          .stop()
+          .then(() => {
+            scannerRef.current?.clear();
+            scannerRef.current = null;
+          })
+          .catch((err) =>
+            console.error("Cleanup: Failed to stop scanner", err),
+          );
       }
     };
   }, [isOpen, onScan, onClose]);
@@ -68,12 +82,30 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({ isOpen, onClose,
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4">
       <div className="w-full max-w-md bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg shadow-2xl overflow-hidden flex flex-col">
         <div className="flex justify-between items-center p-4 border-b border-[#1A1A1A]">
-          <h2 className="text-lg font-semibold text-white">Scan Material QR Code</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-white p-1">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          <h2 className="text-lg font-semibold text-white">
+            Scan Material QR Code
+          </h2>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-white p-1"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
           </button>
         </div>
-        
+
         <div className="p-4 relative min-h-[300px] flex items-center justify-center bg-black">
           {error ? (
             <div className="text-center text-red-500 p-4">{error}</div>
@@ -81,7 +113,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({ isOpen, onClose,
             <div id="qr-reader" className="w-full h-full"></div>
           )}
         </div>
-        
+
         <div className="p-4 bg-[#111] text-center text-sm text-gray-400">
           Point your camera at the material's QR code or barcode to scan.
         </div>

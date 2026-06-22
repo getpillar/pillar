@@ -8,12 +8,20 @@ export const erpApi = {
   },
 
   getConnection: async (id: string) => {
-    const res = await api.get<{ data: ErpConnection }>(`/erp/connections/${id}`);
+    const res = await api.get<{ data: ErpConnection }>(
+      `/erp/connections/${id}`,
+    );
     return res.data.data;
   },
 
-  createConnection: async (data: { provider: ErpProvider; displayName: string }) => {
-    const res = await api.post<{ data: ErpConnection }>("/erp/connections", data);
+  createConnection: async (data: {
+    provider: ErpProvider;
+    displayName: string;
+  }) => {
+    const res = await api.post<{ data: ErpConnection }>(
+      "/erp/connections",
+      data,
+    );
     return res.data.data;
   },
 
@@ -22,7 +30,9 @@ export const erpApi = {
   },
 
   syncConnection: async (id: string) => {
-    const res = await api.post<{ success: boolean; message: string }>(`/erp/connections/${id}/sync`);
+    const res = await api.post<{ success: boolean; message: string }>(
+      `/erp/connections/${id}/sync`,
+    );
     return res.data;
   },
 };

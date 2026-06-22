@@ -89,7 +89,11 @@ export const createVersion = async (params: {
   return { data: serialized };
 };
 
-export const checkoutDocument = async (documentId: string, tenantId: string, userId: string) => {
+export const checkoutDocument = async (
+  documentId: string,
+  tenantId: string,
+  userId: string,
+) => {
   const doc = await prisma.document.findFirst({
     where: { id: documentId, tenantId },
     include: {
@@ -123,7 +127,11 @@ export const checkoutDocument = async (documentId: string, tenantId: string, use
   return { data: updated };
 };
 
-export const checkinDocument = async (documentId: string, tenantId: string, userId: string) => {
+export const checkinDocument = async (
+  documentId: string,
+  tenantId: string,
+  userId: string,
+) => {
   const doc = await prisma.document.findFirst({
     where: { id: documentId, tenantId },
   });

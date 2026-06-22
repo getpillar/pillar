@@ -6,7 +6,7 @@ import { ZoomIn, ZoomOut, Maximize } from "lucide-react";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
-  import.meta.url
+  import.meta.url,
 ).toString();
 
 interface PdfCanvasProps {
@@ -16,7 +16,12 @@ interface PdfCanvasProps {
   scale?: number;
 }
 
-export function PdfCanvas({ blob, pageNumber, onNumPages, scale: initialScale = 1 }: PdfCanvasProps) {
+export function PdfCanvas({
+  blob,
+  pageNumber,
+  onNumPages,
+  scale: initialScale = 1,
+}: PdfCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(initialScale);
@@ -34,19 +39,19 @@ export function PdfCanvas({ blob, pageNumber, onNumPages, scale: initialScale = 
         const url = URL.createObjectURL(blob);
         const loadingTask = pdfjsLib.getDocument(url);
         const pdf = await loadingTask.promise;
-        
+
         if (!active) return;
         onNumPages(pdf.numPages);
-        
+
         const page = await pdf.getPage(Math.min(pageNumber, pdf.numPages));
         if (!active) return;
 
         const viewport = page.getViewport({ scale });
         const canvas = canvasRef.current;
         const context = canvas.getContext("2d");
-        
+
         if (!context) return;
-        
+
         canvas.height = viewport.height;
         canvas.width = viewport.width;
 
@@ -58,14 +63,17 @@ export function PdfCanvas({ blob, pageNumber, onNumPages, scale: initialScale = 
           canvasContext: context,
           viewport: viewport,
         } as unknown as RenderParameters;
-        
+
         renderTaskRef.current = page.render(renderContext);
         await renderTaskRef.current.promise;
         renderTaskRef.current = null;
-        
+
         URL.revokeObjectURL(url);
       } catch (err) {
-        if (err instanceof Error && err.name !== "RenderingCancelledException") {
+        if (
+          err instanceof Error &&
+          err.name !== "RenderingCancelledException"
+        ) {
           console.error("Error rendering PDF:", err);
           setError("Failed to load PDF");
         }
@@ -82,8 +90,8 @@ export function PdfCanvas({ blob, pageNumber, onNumPages, scale: initialScale = 
     };
   }, [blob, pageNumber, scale, onNumPages]);
 
-  const handleZoomIn = () => setScale(s => Math.min(s + 0.5, 5));
-  const handleZoomOut = () => setScale(s => Math.max(s - 0.5, 0.5));
+  const handleZoomIn = () => setScale((s) => Math.min(s + 0.5, 5));
+  const handleZoomOut = () => setScale((s) => Math.max(s - 0.5, 0.5));
   const handleResetZoom = () => setScale(initialScale);
 
   if (!blob) {
@@ -105,25 +113,39 @@ export function PdfCanvas({ blob, pageNumber, onNumPages, scale: initialScale = 
   return (
     <div className="relative w-full h-full flex flex-col bg-[#0A0A0A]">
       <div className="absolute top-4 right-4 z-10 flex items-center gap-2 bg-[#111111]/80 backdrop-blur-sm border border-[#1A1A1A] p-1 rounded">
-        <button onClick={handleZoomOut} className="p-1.5 text-[#718096] hover:text-white transition-colors" title="Zoom Out">
+        <button
+          onClick={handleZoomOut}
+          className="p-1.5 text-[#718096] hover:text-white transition-colors"
+          title="Zoom Out"
+        >
           <ZoomOut className="h-4 w-4" />
         </button>
-        <span className="text-xs text-white font-mono min-w-[3ch] text-center">{Math.round(scale * 100)}%</span>
-        <button onClick={handleZoomIn} className="p-1.5 text-[#718096] hover:text-white transition-colors" title="Zoom In">
+        <span className="text-xs text-white font-mono min-w-[3ch] text-center">
+          {Math.round(scale * 100)}%
+        </span>
+        <button
+          onClick={handleZoomIn}
+          className="p-1.5 text-[#718096] hover:text-white transition-colors"
+          title="Zoom In"
+        >
           <ZoomIn className="h-4 w-4" />
         </button>
         <div className="w-px h-4 bg-[#1A1A1A] mx-1" />
-        <button onClick={handleResetZoom} className="p-1.5 text-[#718096] hover:text-white transition-colors" title="Reset Zoom">
+        <button
+          onClick={handleResetZoom}
+          className="p-1.5 text-[#718096] hover:text-white transition-colors"
+          title="Reset Zoom"
+        >
           <Maximize className="h-4 w-4" />
         </button>
       </div>
-      
-      <div 
+
+      <div
         ref={containerRef}
         className="flex-1 overflow-auto bg-[#111111] flex items-center justify-center p-8"
       >
-        <canvas 
-          ref={canvasRef} 
+        <canvas
+          ref={canvasRef}
           className="shadow-2xl max-w-none transition-transform origin-center"
         />
       </div>

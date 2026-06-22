@@ -80,7 +80,7 @@ export const CreateFipChecklistSchema = z.object({
       z.object({
         title: z.string().min(1, "Item title is required"),
         description: z.string().optional(),
-      })
+      }),
     )
     .min(1, "At least one item is required"),
 });

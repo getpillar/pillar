@@ -44,7 +44,7 @@ const MOCK_GSA_RATES: Record<string, GsaRate> = {
     fiscalYear: 2026,
   },
   // Default CONUS rate for unlisted zips
-  "default": {
+  default: {
     zipCode: "default",
     city: "Standard CONUS",
     state: "",
@@ -62,7 +62,7 @@ export async function lookupGsaRate(zipCode: string): Promise<GsaRate> {
 
   // Match first 5 digits
   const shortZip = zipCode.substring(0, 5);
-  
+
   if (MOCK_GSA_RATES[shortZip]) {
     return MOCK_GSA_RATES[shortZip];
   }

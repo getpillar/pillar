@@ -93,7 +93,9 @@ export const createShiftAssignment = async (params: {
   });
 
   if (existing) {
-    if (timesOverlap(existing.startTime, existing.endTime, startTime, endTime)) {
+    if (
+      timesOverlap(existing.startTime, existing.endTime, startTime, endTime)
+    ) {
       return { error: "CONFLICT" };
     }
   }
@@ -195,12 +197,7 @@ export const bulkCreateShifts = async (params: {
     let skip = false;
     if (existing) {
       if (
-        timesOverlap(
-          existing.startTime,
-          existing.endTime,
-          startTime,
-          endTime,
-        )
+        timesOverlap(existing.startTime, existing.endTime, startTime, endTime)
       ) {
         skip = true;
       }

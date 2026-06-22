@@ -106,9 +106,7 @@ export const getSubcontractorInsuranceCertificates = async (
 
 export const getExpiringInsuranceCertificates = async (tenantId: string) => {
   const now = new Date();
-  const ninetyDaysFromNow = new Date(
-    now.getTime() + 90 * 24 * 60 * 60 * 1000,
-  );
+  const ninetyDaysFromNow = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
 
   const expiring = await prisma.insuranceCertificate.findMany({
     where: {

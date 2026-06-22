@@ -128,7 +128,8 @@ export const updateWeatherDelay = async (
   data: Record<string, unknown>,
 ) => {
   const updateData: Record<string, unknown> = { ...data };
-  if (typeof data.delayDate === 'string') updateData.delayDate = new Date(data.delayDate);
+  if (typeof data.delayDate === "string")
+    updateData.delayDate = new Date(data.delayDate);
 
   const result = await prisma.weatherDelay.updateMany({
     where: { id, tenantId },

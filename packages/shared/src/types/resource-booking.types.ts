@@ -29,34 +29,44 @@ export const ResourceBookingSchema = z.object({
   subcontractorId: z.string().uuid().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
-  
+
   // Optional relations
-  subcontractor: z.object({
-    id: z.string(),
-    companyName: z.string(),
-  }).optional().nullable(),
-  requestedBy: z.object({
-    id: z.string(),
-    name: z.string(),
-  }).optional().nullable(),
+  subcontractor: z
+    .object({
+      id: z.string(),
+      companyName: z.string(),
+    })
+    .optional()
+    .nullable(),
+  requestedBy: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+    })
+    .optional()
+    .nullable(),
 });
 
 export type ResourceBooking = z.infer<typeof ResourceBookingSchema>;
 
-export const CreateResourceBookingSchema = z.object({
-  projectId: z.string().uuid(),
-  resourceType: ResourceBookingTypeSchema,
-  title: z.string().min(1, "Title is required").max(255),
-  description: z.string().optional(),
-  startTime: z.string().datetime(),
-  endTime: z.string().datetime(),
-  subcontractorId: z.string().uuid().optional(),
-}).refine(data => new Date(data.endTime) > new Date(data.startTime), {
-  message: "End time must be after start time",
-  path: ["endTime"]
-});
+export const CreateResourceBookingSchema = z
+  .object({
+    projectId: z.string().uuid(),
+    resourceType: ResourceBookingTypeSchema,
+    title: z.string().min(1, "Title is required").max(255),
+    description: z.string().optional(),
+    startTime: z.string().datetime(),
+    endTime: z.string().datetime(),
+    subcontractorId: z.string().uuid().optional(),
+  })
+  .refine((data) => new Date(data.endTime) > new Date(data.startTime), {
+    message: "End time must be after start time",
+    path: ["endTime"],
+  });
 
-export type CreateResourceBookingInput = z.infer<typeof CreateResourceBookingSchema>;
+export type CreateResourceBookingInput = z.infer<
+  typeof CreateResourceBookingSchema
+>;
 
 export const UpdateResourceBookingSchema = z.object({
   resourceType: ResourceBookingTypeSchema.optional(),
@@ -68,4 +78,6 @@ export const UpdateResourceBookingSchema = z.object({
   subcontractorId: z.string().uuid().nullable().optional(),
 });
 
-export type UpdateResourceBookingInput = z.infer<typeof UpdateResourceBookingSchema>;
+export type UpdateResourceBookingInput = z.infer<
+  typeof UpdateResourceBookingSchema
+>;

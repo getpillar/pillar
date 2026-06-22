@@ -21,7 +21,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await MaterialService.getProjectMaterials(
       projectId,
       tenantId,
-      { category, status }
+      { category, status },
     );
 
     return reply.send({ data: result.data });
@@ -35,11 +35,11 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
 
       const result = await MaterialService.getInventorySummary(
         projectId,
-        tenantId
+        tenantId,
       );
 
       return reply.send({ data: result.data });
-    }
+    },
   );
 
   fastify.get<{ Params: { projectId: string } }>(
@@ -48,10 +48,13 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = request.params;
       const tenantId = request.tenantId as string;
 
-      const result = await MaterialService.getReorderAlerts(projectId, tenantId);
+      const result = await MaterialService.getReorderAlerts(
+        projectId,
+        tenantId,
+      );
 
       return reply.send({ data: result.data });
-    }
+    },
   );
 
   fastify.get<{ Params: { qrCode: string } }>(
@@ -60,31 +63,35 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const { qrCode } = request.params;
       const tenantId = request.tenantId as string;
 
-      const result = await MaterialService.getMaterialByQrCode(qrCode, tenantId);
+      const result = await MaterialService.getMaterialByQrCode(
+        qrCode,
+        tenantId,
+      );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({ error: { message: "Material not found" } });
+        return reply
+          .status(404)
+          .send({ error: { message: "Material not found" } });
       }
 
       return reply.send({ data: result.data });
-    }
+    },
   );
 
-  fastify.get<{ Params: { id: string } }>(
-    "/:id",
-    async (request, reply) => {
-      const { id } = request.params;
-      const tenantId = request.tenantId as string;
+  fastify.get<{ Params: { id: string } }>("/:id", async (request, reply) => {
+    const { id } = request.params;
+    const tenantId = request.tenantId as string;
 
-      const result = await MaterialService.getMaterialById(id, tenantId);
+    const result = await MaterialService.getMaterialById(id, tenantId);
 
-      if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({ error: { message: "Material not found" } });
-      }
-
-      return reply.send({ data: result.data });
+    if (result.error === "NOT_FOUND") {
+      return reply
+        .status(404)
+        .send({ error: { message: "Material not found" } });
     }
-  );
+
+    return reply.send({ data: result.data });
+  });
 
   fastify.post<{ Body: CreateMaterialItemInput }>(
     "/",
@@ -100,7 +107,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       return reply.status(201).send({ data: result.data });
-    }
+    },
   );
 
   fastify.patch<{ Params: { id: string }; Body: UpdateMaterialItemInput }>(
@@ -113,28 +120,29 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await MaterialService.updateMaterial(id, tenantId, data);
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({ error: { message: "Material not found" } });
+        return reply
+          .status(404)
+          .send({ error: { message: "Material not found" } });
       }
 
       return reply.send({ data: result.data });
-    }
+    },
   );
 
-  fastify.delete<{ Params: { id: string } }>(
-    "/:id",
-    async (request, reply) => {
-      const { id } = request.params;
-      const tenantId = request.tenantId as string;
+  fastify.delete<{ Params: { id: string } }>("/:id", async (request, reply) => {
+    const { id } = request.params;
+    const tenantId = request.tenantId as string;
 
-      const result = await MaterialService.deleteMaterial(id, tenantId);
+    const result = await MaterialService.deleteMaterial(id, tenantId);
 
-      if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({ error: { message: "Material not found" } });
-      }
-
-      return reply.status(204).send();
+    if (result.error === "NOT_FOUND") {
+      return reply
+        .status(404)
+        .send({ error: { message: "Material not found" } });
     }
-  );
+
+    return reply.status(204).send();
+  });
 
   fastify.post<{
     Params: { id: string };
@@ -149,11 +157,13 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       id,
       tenantId,
       userId,
-      body
+      body,
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({ error: { message: "Material not found" } });
+      return reply
+        .status(404)
+        .send({ error: { message: "Material not found" } });
     }
 
     return reply.status(201).send({ data: result.data });
@@ -165,9 +175,12 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = request.params;
       const tenantId = request.tenantId as string;
 
-      const result = await MaterialService.getMaterialTransactions(id, tenantId);
+      const result = await MaterialService.getMaterialTransactions(
+        id,
+        tenantId,
+      );
 
       return reply.send({ data: result.data });
-    }
+    },
   );
 };

@@ -146,7 +146,11 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await MeetingMinutesService.updateMeeting(id, tenantId, body);
+    const result = await MeetingMinutesService.updateMeeting(
+      id,
+      tenantId,
+      body,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({
@@ -257,7 +261,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({
         success: false,
-        error: { code: "NOT_FOUND", message: "Meeting or action item not found" },
+        error: {
+          code: "NOT_FOUND",
+          message: "Meeting or action item not found",
+        },
       });
     }
 
@@ -284,7 +291,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({
         success: false,
-        error: { code: "NOT_FOUND", message: "Meeting or action item not found" },
+        error: {
+          code: "NOT_FOUND",
+          message: "Meeting or action item not found",
+        },
       });
     }
 

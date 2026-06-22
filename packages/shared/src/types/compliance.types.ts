@@ -59,9 +59,17 @@ export type ComplianceEntityType =
   | "equipment_document"
   | "subcontractor_license";
 
-export type ComplianceAlertSeverity = "info" | "warning" | "critical" | "expired";
+export type ComplianceAlertSeverity =
+  | "info"
+  | "warning"
+  | "critical"
+  | "expired";
 
-export type ComplianceAlertStatus = "active" | "acknowledged" | "resolved" | "dismissed";
+export type ComplianceAlertStatus =
+  | "active"
+  | "acknowledged"
+  | "resolved"
+  | "dismissed";
 
 export interface ComplianceAlert {
   id: string;

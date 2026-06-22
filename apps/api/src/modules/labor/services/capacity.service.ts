@@ -2,7 +2,12 @@ import { prisma } from "@pillar/database";
 
 export const getCapacitySummary = async (
   tenantId: string,
-  query: { startDate: string; endDate: string; trade?: string; projectId?: string }
+  query: {
+    startDate: string;
+    endDate: string;
+    trade?: string;
+    projectId?: string;
+  },
 ) => {
   const startDate = new Date(query.startDate);
   const endDate = new Date(query.endDate);

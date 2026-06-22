@@ -216,7 +216,11 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await InspectionService.completeInspection(id, tenantId, body);
+    const result = await InspectionService.completeInspection(
+      id,
+      tenantId,
+      body,
+    );
 
     if (result.error === "INVALID_STATE") {
       return reply.status(400).send({

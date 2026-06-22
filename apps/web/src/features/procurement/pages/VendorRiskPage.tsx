@@ -8,10 +8,22 @@ import { vendorRiskApi } from "@/lib/api";
 // ── Risk badge ──────────────────────────────────────────────────────────────
 
 const RISK_CONFIG = {
-  low: { label: "Low Risk", classes: "bg-green-500/10 text-green-400 border-green-500/20" },
-  medium: { label: "Medium Risk", classes: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20" },
-  high: { label: "High Risk", classes: "bg-orange-500/10 text-orange-400 border-orange-500/20" },
-  critical: { label: "Critical", classes: "bg-red-500/10 text-red-400 border-red-500/20" },
+  low: {
+    label: "Low Risk",
+    classes: "bg-green-500/10 text-green-400 border-green-500/20",
+  },
+  medium: {
+    label: "Medium Risk",
+    classes: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
+  },
+  high: {
+    label: "High Risk",
+    classes: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+  },
+  critical: {
+    label: "Critical",
+    classes: "bg-red-500/10 text-red-400 border-red-500/20",
+  },
 } as const;
 
 type RiskCategory = keyof typeof RISK_CONFIG;
@@ -19,7 +31,9 @@ type RiskCategory = keyof typeof RISK_CONFIG;
 const RiskBadge = ({ category }: { category: string }) => {
   const cfg = RISK_CONFIG[(category as RiskCategory) ?? "low"];
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold ${cfg.classes}`}>
+    <span
+      className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold ${cfg.classes}`}
+    >
       {cfg.label}
     </span>
   );
@@ -29,13 +43,25 @@ const RiskBadge = ({ category }: { category: string }) => {
 
 const ScoreBar = ({ score }: { score: number | null }) => {
   const pct = score ?? 50;
-  const color = pct >= 80 ? "bg-green-500" : pct >= 60 ? "bg-yellow-500" : pct >= 40 ? "bg-orange-500" : "bg-red-500";
+  const color =
+    pct >= 80
+      ? "bg-green-500"
+      : pct >= 60
+        ? "bg-yellow-500"
+        : pct >= 40
+          ? "bg-orange-500"
+          : "bg-red-500";
   return (
     <div className="flex items-center gap-2">
       <div className="w-24 h-1.5 bg-[#1A1A1A] rounded-full overflow-hidden">
-        <div className={`h-full ${color} transition-all duration-500`} style={{ width: `${pct}%` }} />
+        <div
+          className={`h-full ${color} transition-all duration-500`}
+          style={{ width: `${pct}%` }}
+        />
       </div>
-      <span className="text-xs text-gray-400 w-8 text-right">{score !== null ? score.toFixed(0) : "—"}</span>
+      <span className="text-xs text-gray-400 w-8 text-right">
+        {score !== null ? score.toFixed(0) : "—"}
+      </span>
     </div>
   );
 };
@@ -53,11 +79,13 @@ export function VendorRiskPage() {
   const filtered = leaderboard.filter(
     (v) =>
       v.companyName.toLowerCase().includes(search.toLowerCase()) ||
-      (v.category || "").toLowerCase().includes(search.toLowerCase())
+      (v.category || "").toLowerCase().includes(search.toLowerCase()),
   );
 
   // Summary stats
-  const criticalCount = leaderboard.filter((v) => v.riskCategory === "critical").length;
+  const criticalCount = leaderboard.filter(
+    (v) => v.riskCategory === "critical",
+  ).length;
   const highCount = leaderboard.filter((v) => v.riskCategory === "high").length;
   const avgScore =
     leaderboard.length > 0
@@ -87,7 +115,9 @@ export function VendorRiskPage() {
           </div>
           <div>
             <div className="text-xs text-gray-500 mb-0.5">Total Vendors</div>
-            <div className="text-2xl font-bold text-white">{leaderboard.length}</div>
+            <div className="text-2xl font-bold text-white">
+              {leaderboard.length}
+            </div>
           </div>
         </div>
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-5 flex items-center gap-4">
@@ -96,7 +126,9 @@ export function VendorRiskPage() {
           </div>
           <div>
             <div className="text-xs text-gray-500 mb-0.5">Average Score</div>
-            <div className="text-2xl font-bold text-white">{avgScore.toFixed(1)}</div>
+            <div className="text-2xl font-bold text-white">
+              {avgScore.toFixed(1)}
+            </div>
           </div>
         </div>
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-5 flex items-center gap-4">
@@ -105,7 +137,9 @@ export function VendorRiskPage() {
           </div>
           <div>
             <div className="text-xs text-gray-500 mb-0.5">High Risk</div>
-            <div className="text-2xl font-bold text-orange-500">{highCount}</div>
+            <div className="text-2xl font-bold text-orange-500">
+              {highCount}
+            </div>
           </div>
         </div>
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-5 flex items-center gap-4">
@@ -114,7 +148,9 @@ export function VendorRiskPage() {
           </div>
           <div>
             <div className="text-xs text-gray-500 mb-0.5">Critical</div>
-            <div className="text-2xl font-bold text-red-500">{criticalCount}</div>
+            <div className="text-2xl font-bold text-red-500">
+              {criticalCount}
+            </div>
           </div>
         </div>
       </div>
@@ -122,7 +158,9 @@ export function VendorRiskPage() {
       {/* Leaderboard */}
       <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg overflow-hidden">
         <div className="p-4 bg-[#111] border-b border-[#1A1A1A] flex flex-col md:flex-row gap-3 justify-between items-center">
-          <h2 className="text-base font-semibold text-white">Vendor Leaderboard</h2>
+          <h2 className="text-base font-semibold text-white">
+            Vendor Leaderboard
+          </h2>
           <input
             type="text"
             placeholder="Search vendors..."
@@ -135,14 +173,30 @@ export function VendorRiskPage() {
           <table className="w-full text-left min-w-[700px]">
             <thead>
               <tr className="bg-[#0A0A0A]">
-                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">#</th>
-                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Vendor</th>
-                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Risk</th>
-                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Overall</th>
-                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Delivery</th>
-                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Quality</th>
-                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Pricing</th>
-                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Logs</th>
+                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                  #
+                </th>
+                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                  Vendor
+                </th>
+                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                  Risk
+                </th>
+                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                  Overall
+                </th>
+                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                  Delivery
+                </th>
+                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                  Quality
+                </th>
+                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                  Pricing
+                </th>
+                <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                  Logs
+                </th>
                 <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]"></th>
               </tr>
             </thead>
@@ -150,17 +204,28 @@ export function VendorRiskPage() {
               {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-10 text-center text-gray-500">
-                    {leaderboard.length === 0 ? "No vendors found. Add vendors and log performance events to see scores here." : "No matches."}
+                    {leaderboard.length === 0
+                      ? "No vendors found. Add vendors and log performance events to see scores here."
+                      : "No matches."}
                   </td>
                 </tr>
               ) : (
                 filtered.map((v, idx) => (
-                  <tr key={v.vendorId} className="border-b border-[#1A1A1A] hover:bg-[#111] transition-colors">
-                    <td className="py-3 px-4 text-sm text-gray-500 font-mono">{idx + 1}</td>
+                  <tr
+                    key={v.vendorId}
+                    className="border-b border-[#1A1A1A] hover:bg-[#111] transition-colors"
+                  >
+                    <td className="py-3 px-4 text-sm text-gray-500 font-mono">
+                      {idx + 1}
+                    </td>
                     <td className="py-3 px-4">
-                      <div className="font-medium text-white">{v.companyName}</div>
+                      <div className="font-medium text-white">
+                        {v.companyName}
+                      </div>
                       {v.category && (
-                        <div className="text-xs text-gray-500 capitalize">{v.category}</div>
+                        <div className="text-xs text-gray-500 capitalize">
+                          {v.category}
+                        </div>
                       )}
                     </td>
                     <td className="py-3 px-4">
@@ -168,7 +233,9 @@ export function VendorRiskPage() {
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-white">{v.overallScore.toFixed(1)}</span>
+                        <span className="text-sm font-bold text-white">
+                          {v.overallScore.toFixed(1)}
+                        </span>
                         <div className="w-16 h-1.5 bg-[#1A1A1A] rounded-full overflow-hidden">
                           <div
                             className={`h-full ${v.overallScore >= 80 ? "bg-green-500" : v.overallScore >= 60 ? "bg-yellow-500" : v.overallScore >= 40 ? "bg-orange-500" : "bg-red-500"}`}
@@ -177,10 +244,18 @@ export function VendorRiskPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 px-4"><ScoreBar score={v.deliveryScore} /></td>
-                    <td className="py-3 px-4"><ScoreBar score={v.qualityScore} /></td>
-                    <td className="py-3 px-4"><ScoreBar score={v.priceScore} /></td>
-                    <td className="py-3 px-4 text-sm text-gray-400">{v.totalLogs}</td>
+                    <td className="py-3 px-4">
+                      <ScoreBar score={v.deliveryScore} />
+                    </td>
+                    <td className="py-3 px-4">
+                      <ScoreBar score={v.qualityScore} />
+                    </td>
+                    <td className="py-3 px-4">
+                      <ScoreBar score={v.priceScore} />
+                    </td>
+                    <td className="py-3 px-4 text-sm text-gray-400">
+                      {v.totalLogs}
+                    </td>
                     <td className="py-3 px-4 text-right">
                       <Link
                         to={`/vendor-risk/${v.vendorId}`}

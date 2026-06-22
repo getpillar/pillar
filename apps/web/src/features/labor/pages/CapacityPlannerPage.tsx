@@ -9,7 +9,9 @@ import { format, addDays } from "date-fns";
 
 export const CapacityPlannerPage: React.FC = () => {
   const [startDate, setStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [endDate, setEndDate] = useState(format(addDays(new Date(), 7), "yyyy-MM-dd"));
+  const [endDate, setEndDate] = useState(
+    format(addDays(new Date(), 7), "yyyy-MM-dd"),
+  );
   const [projectId, setProjectId] = useState<string>("");
 
   const { data: summary, isLoading: isLoadingSummary } = useQuery({
@@ -31,20 +33,20 @@ export const CapacityPlannerPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-start">
-        <PageHeader 
-          title="Labor Capacity Planner" 
+        <PageHeader
+          title="Labor Capacity Planner"
           description="Optimize workforce allocation and prevent burnout across projects."
         />
         <div className="flex gap-4">
-          <input 
-            type="date" 
-            value={startDate} 
+          <input
+            type="date"
+            value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
             className="bg-[#1A1A1A] border border-[#333] text-white px-3 py-2 rounded"
           />
-          <input 
-            type="date" 
-            value={endDate} 
+          <input
+            type="date"
+            value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
             className="bg-[#1A1A1A] border border-[#333] text-white px-3 py-2 rounded"
           />
@@ -60,7 +62,9 @@ export const CapacityPlannerPage: React.FC = () => {
           ) : null}
 
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-white mb-4">Project Focus</h3>
+            <h3 className="text-lg font-semibold text-white mb-4">
+              Project Focus
+            </h3>
             <div className="mb-4">
               <input
                 type="text"
@@ -70,14 +74,17 @@ export const CapacityPlannerPage: React.FC = () => {
                 className="w-full bg-[#1A1A1A] border border-[#333] text-white px-4 py-2 rounded"
               />
             </div>
-            
-            {projectId && (
-              isLoadingShifts ? (
+
+            {projectId &&
+              (isLoadingShifts ? (
                 <LoadingSpinner />
               ) : shifts ? (
-                <ShiftCalendar shifts={shifts} startDate={startDate} endDate={endDate} />
-              ) : null
-            )}
+                <ShiftCalendar
+                  shifts={shifts}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              ) : null)}
           </div>
         </div>
 

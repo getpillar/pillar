@@ -19,7 +19,7 @@ export const NetworkStatus = () => {
     const handleOnline = async () => {
       setIsOffline(false);
       setIsSyncing(true);
-      
+
       try {
         await processSyncQueue(api);
         setPendingItems(0);
@@ -51,7 +51,9 @@ export const NetworkStatus = () => {
           <div className="flex flex-col">
             <span className="text-sm font-medium text-white">Offline Mode</span>
             <span className="text-xs text-[#A1A1AA]">
-              {pendingItems > 0 ? `${pendingItems} items queued` : "Changes will be saved locally"}
+              {pendingItems > 0
+                ? `${pendingItems} items queued`
+                : "Changes will be saved locally"}
             </span>
           </div>
         </>
@@ -62,7 +64,9 @@ export const NetworkStatus = () => {
           </div>
           <div className="flex flex-col">
             <span className="text-sm font-medium text-white">Syncing...</span>
-            <span className="text-xs text-[#A1A1AA]">Uploading local changes</span>
+            <span className="text-xs text-[#A1A1AA]">
+              Uploading local changes
+            </span>
           </div>
         </>
       ) : pendingItems > 0 ? (
@@ -72,9 +76,11 @@ export const NetworkStatus = () => {
           </div>
           <div className="flex flex-col">
             <span className="text-sm font-medium text-white">Sync Pending</span>
-            <span className="text-xs text-[#A1A1AA]">{pendingItems} items ready</span>
+            <span className="text-xs text-[#A1A1AA]">
+              {pendingItems} items ready
+            </span>
           </div>
-          <button 
+          <button
             onClick={() => {
               setIsSyncing(true);
               processSyncQueue(api).finally(() => setIsSyncing(false));

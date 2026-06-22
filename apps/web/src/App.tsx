@@ -105,12 +105,12 @@ const EquipmentPage = lazy(() =>
 const EquipmentDetailPage = lazy(() =>
   import("@/features/equipment/pages/EquipmentDetailPage").then((m) => ({
     default: m.EquipmentDetailPage,
-  }))
+  })),
 );
 const FuelMileagePage = lazy(() =>
   import("@/features/equipment/pages/FuelMileagePage").then((m) => ({
     default: m.FuelMileagePage,
-  }))
+  })),
 );
 const ExpensesPage = lazy(() =>
   import("@/features/budget/pages/ExpensesPage").then((m) => ({
@@ -259,75 +259,87 @@ const DocumentVersionsPage = lazy(() =>
     default: m.DocumentVersionsPage,
   })),
 );
-const BlueprintViewerPage = lazy(() =>
-  import("@/features/documents/pages/BlueprintViewerPage")
+const BlueprintViewerPage = lazy(
+  () => import("@/features/documents/pages/BlueprintViewerPage"),
 );
-const RevisionOverlayPage = lazy(() =>
-  import("@/features/documents/pages/RevisionOverlayPage")
+const RevisionOverlayPage = lazy(
+  () => import("@/features/documents/pages/RevisionOverlayPage"),
 );
 const VendorsPage = lazy(() =>
   import("@/features/procurement/pages/VendorsPage").then((m) => ({
     default: m.VendorsPage,
-  }))
+  })),
 );
 const VendorRiskPage = lazy(() =>
   import("@/features/procurement/pages/VendorRiskPage").then((m) => ({
     default: m.VendorRiskPage,
-  }))
+  })),
 );
 const VendorProfilePage = lazy(() =>
   import("@/features/procurement/pages/VendorProfilePage").then((m) => ({
     default: m.VendorProfilePage,
-  }))
+  })),
 );
 const PurchaseOrdersPage = lazy(() =>
   import("@/features/procurement/pages/PurchaseOrdersPage").then((m) => ({
     default: m.PurchaseOrdersPage,
-  }))
+  })),
 );
 const PurchaseOrderDetailPage = lazy(() =>
   import("@/features/procurement/pages/PurchaseOrderDetailPage").then((m) => ({
     default: m.PurchaseOrderDetailPage,
-  }))
+  })),
 );
 const BimViewerPage = lazy(() =>
   import("@/features/bim/pages/BimViewerPage").then((m) => ({
     default: m.BimViewerPage,
-  }))
+  })),
 );
 const InsuranceCertificatesPage = lazy(() =>
   import("@/features/compliance/pages/InsuranceCertificatesPage").then((m) => ({
     default: m.InsuranceCertificatesPage,
-  }))
+  })),
 );
 const ToolBoxTalksPage = lazy(() =>
   import("@/features/compliance/pages/ToolBoxTalksPage").then((m) => ({
     default: m.ToolBoxTalksPage,
-  }))
+  })),
 );
 const ComplianceDashboardPage = lazy(() =>
   import("@/features/compliance/pages/ComplianceDashboardPage").then((m) => ({
     default: m.ComplianceDashboardPage,
-  }))
+  })),
 );
 const SafetyIntelligencePage = lazy(() =>
   import("@/features/compliance/pages/SafetyIntelligencePage").then((m) => ({
     default: m.SafetyIntelligencePage,
-  }))
+  })),
 );
 const WorkerCertificationsPage = lazy(() =>
   import("@/features/compliance/pages/WorkerCertificationsPage").then((m) => ({
     default: m.WorkerCertificationsPage,
-  }))
+  })),
 );
 const ErpIntegrationPage = lazy(() =>
   import("@/features/settings/pages/ErpIntegrationPage").then((m) => ({
     default: m.ErpIntegrationPage,
-  }))
+  })),
 );
-const RetainagePage = lazy(() => import("./features/finance/pages/RetainagePage").then((m) => ({ default: m.RetainagePage })));
-const CheckRunsPage = lazy(() => import("./features/finance/pages/CheckRunsPage").then((m) => ({ default: m.CheckRunsPage })));
-const PerDiemPage = lazy(() => import("./features/finance/pages/PerDiemPage").then((m) => ({ default: m.PerDiemPage })));
+const RetainagePage = lazy(() =>
+  import("./features/finance/pages/RetainagePage").then((m) => ({
+    default: m.RetainagePage,
+  })),
+);
+const CheckRunsPage = lazy(() =>
+  import("./features/finance/pages/CheckRunsPage").then((m) => ({
+    default: m.CheckRunsPage,
+  })),
+);
+const PerDiemPage = lazy(() =>
+  import("./features/finance/pages/PerDiemPage").then((m) => ({
+    default: m.PerDiemPage,
+  })),
+);
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -462,8 +474,14 @@ export default function App() {
             {/* Equipment & Assets */}
             <Route path="/equipment" element={<EquipmentPage />} />
             <Route path="/equipment/:id" element={<EquipmentDetailPage />} />
-            <Route path="/equipment/:equipmentId/fuel-mileage" element={<FuelMileagePage />} />
-            <Route path="/projects/:projectId/fuel-mileage" element={<FuelMileagePage />} />
+            <Route
+              path="/equipment/:equipmentId/fuel-mileage"
+              element={<FuelMileagePage />}
+            />
+            <Route
+              path="/projects/:projectId/fuel-mileage"
+              element={<FuelMileagePage />}
+            />
 
             {/* Expenses & Financials */}
             <Route path="/expenses" element={<ExpensesPage />} />
@@ -527,12 +545,24 @@ export default function App() {
 
             {/* Compliance & Safety Programs */}
             <Route path="/compliance" element={<ComplianceDashboardPage />} />
-            <Route path="/safety-intelligence" element={<SafetyIntelligencePage />} />
+            <Route
+              path="/safety-intelligence"
+              element={<SafetyIntelligencePage />}
+            />
             <Route path="/settings/erp" element={<ErpIntegrationPage />} />
-            <Route path="/projects/:projectId/safety-intelligence" element={<SafetyIntelligencePage />} />
-            <Route path="/worker-certifications" element={<WorkerCertificationsPage />} />
-            
-            <Route path="/insurance-certificates" element={<InsuranceCertificatesPage />} />
+            <Route
+              path="/projects/:projectId/safety-intelligence"
+              element={<SafetyIntelligencePage />}
+            />
+            <Route
+              path="/worker-certifications"
+              element={<WorkerCertificationsPage />}
+            />
+
+            <Route
+              path="/insurance-certificates"
+              element={<InsuranceCertificatesPage />}
+            />
             <Route
               path="/projects/:projectId/insurance-certificates"
               element={<InsuranceCertificatesPage />}
@@ -574,7 +604,7 @@ export default function App() {
               path="/projects/:projectId/tool-crib"
               element={<ToolCribPage />}
             />
-            
+
             {/* Inventory & Material Tracking */}
             <Route
               path="/projects/:projectId/inventory"
@@ -628,7 +658,10 @@ export default function App() {
             {/* Procurement */}
             <Route path="/vendors" element={<VendorsPage />} />
             <Route path="/vendor-risk" element={<VendorRiskPage />} />
-            <Route path="/vendor-risk/:vendorId" element={<VendorProfilePage />} />
+            <Route
+              path="/vendor-risk/:vendorId"
+              element={<VendorProfilePage />}
+            />
             <Route
               path="/projects/:projectId/purchase-orders"
               element={<PurchaseOrdersPage />}
@@ -642,7 +675,10 @@ export default function App() {
             <Route path="finance/retainage" element={<RetainagePage />} />
             <Route path="finance/check-runs" element={<CheckRunsPage />} />
             <Route path="finance/per-diem" element={<PerDiemPage />} />
-            <Route path="projects/:projectId/per-diem" element={<PerDiemPage />} />
+            <Route
+              path="projects/:projectId/per-diem"
+              element={<PerDiemPage />}
+            />
             <Route
               path="/projects/:projectId/retainage"
               element={<RetainagePage />}

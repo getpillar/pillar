@@ -16,14 +16,11 @@ export const complianceApi = {
     api.delete(`/worker-certifications/${id}`),
 
   // Unified Compliance Dashboard & Alerts
-  getDashboardSummary: () =>
-    api.get("/compliance/dashboard"),
+  getDashboardSummary: () => api.get("/compliance/dashboard"),
   getAlerts: (params?: Record<string, string>) =>
     api.get("/compliance/alerts", { params }),
   acknowledgeAlert: (id: string) =>
     api.post(`/compliance/alerts/${id}/acknowledge`),
-  dismissAlert: (id: string) =>
-    api.post(`/compliance/alerts/${id}/dismiss`),
-  triggerScan: () =>
-    api.post("/compliance/scan"),
+  dismissAlert: (id: string) => api.post(`/compliance/alerts/${id}/dismiss`),
+  triggerScan: () => api.post("/compliance/scan"),
 };

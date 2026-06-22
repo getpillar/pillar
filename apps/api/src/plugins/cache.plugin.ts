@@ -21,7 +21,8 @@ export const cachePlugin = fp(async (fastify, opts: CachePluginOptions) => {
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     set: async (key: string, value: any, ttlSeconds: number = defaultTTL) => {
-      const stringValue = typeof value === "string" ? value : JSON.stringify(value);
+      const stringValue =
+        typeof value === "string" ? value : JSON.stringify(value);
       await redis.set(key, stringValue, "EX", ttlSeconds);
     },
     del: async (key: string) => {
@@ -32,7 +33,7 @@ export const cachePlugin = fp(async (fastify, opts: CachePluginOptions) => {
       if (keys.length > 0) {
         await redis.del(...keys);
       }
-    }
+    },
   });
 });
 

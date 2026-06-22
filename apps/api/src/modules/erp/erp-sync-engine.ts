@@ -6,7 +6,7 @@ export class ErpSyncEngine {
 
   async syncConnection(connectionId: string): Promise<void> {
     const connection = await this.prisma.erpConnection.findUnique({
-      where: { id: connectionId }
+      where: { id: connectionId },
     });
 
     if (!connection) {
@@ -14,7 +14,7 @@ export class ErpSyncEngine {
     }
 
     const adapter = createErpAdapter(connection);
-    
+
     // Log start
     const syncLog = await this.prisma.erpSyncLog.create({
       data: {
@@ -23,8 +23,8 @@ export class ErpSyncEngine {
         syncType: "manual",
         direction: "push",
         entityType: "expense",
-        status: "in_progress"
-      }
+        status: "in_progress",
+      },
     });
 
     try {
@@ -37,7 +37,7 @@ export class ErpSyncEngine {
         data: {
           status: "success",
           completedAt: new Date(),
-        }
+        },
       });
 
       await this.prisma.erpConnection.update({
@@ -46,8 +46,8 @@ export class ErpSyncEngine {
           lastSyncAt: new Date(),
           lastSyncStatus: "success",
           lastSyncItemCount: 1,
-          lastSyncErrorCount: 0
-        }
+          lastSyncErrorCount: 0,
+        },
       });
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : "Unknown error";
@@ -57,7 +57,7 @@ export class ErpSyncEngine {
           status: "failed",
           errorMessage,
           completedAt: new Date(),
-        }
+        },
       });
 
       await this.prisma.erpConnection.update({
@@ -65,10 +65,10 @@ export class ErpSyncEngine {
         data: {
           lastSyncAt: new Date(),
           lastSyncStatus: "failed",
-          lastSyncErrorCount: 1
-        }
+          lastSyncErrorCount: 1,
+        },
       });
-      
+
       throw err;
     }
   }

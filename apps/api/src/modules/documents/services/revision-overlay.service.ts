@@ -54,7 +54,10 @@ export const getComparisonVersions = async (
   };
 };
 
-export const getDocumentVersions = async (documentId: string, tenantId: string) => {
+export const getDocumentVersions = async (
+  documentId: string,
+  tenantId: string,
+) => {
   const doc = await prisma.document.findFirst({
     where: { id: documentId, tenantId },
   });

@@ -39,19 +39,28 @@ export default function RevisionOverlayPage() {
 
   const compareQuery = useQuery({
     queryKey: ["revision-compare", documentId, versionA, versionB],
-    queryFn: () => revisionOverlayApi.compare(documentId!, versionA!, versionB!).then(r => r.data.data),
+    queryFn: () =>
+      revisionOverlayApi
+        .compare(documentId!, versionA!, versionB!)
+        .then((r) => r.data.data),
     enabled: !!documentId && !!versionA && !!versionB,
   });
 
   // Fetch initial versions if none selected
   const versionsQuery = useQuery({
     queryKey: ["document-versions", documentId],
-    queryFn: () => revisionOverlayApi.listVersions(documentId!).then(r => r.data.data),
+    queryFn: () =>
+      revisionOverlayApi.listVersions(documentId!).then((r) => r.data.data),
     enabled: !!documentId && !versionA && !versionB,
   });
 
   useEffect(() => {
-    if (versionsQuery.data && versionsQuery.data.length >= 2 && !versionA && !versionB) {
+    if (
+      versionsQuery.data &&
+      versionsQuery.data.length >= 2 &&
+      !versionA &&
+      !versionB
+    ) {
       // Auto-select the two most recent versions
       setVersionB(versionsQuery.data[0].versionNumber);
       setVersionA(versionsQuery.data[1].versionNumber);
@@ -62,7 +71,10 @@ export default function RevisionOverlayPage() {
     return (
       <div className="h-screen bg-[#0A0A0A] flex flex-col items-center justify-center text-[#4A5568]">
         <p>Invalid Document Reference</p>
-        <button onClick={() => navigate(-1)} className="mt-4 text-[#A68B5B] hover:underline">
+        <button
+          onClick={() => navigate(-1)}
+          className="mt-4 text-[#A68B5B] hover:underline"
+        >
           Go Back
         </button>
       </div>
@@ -71,17 +83,24 @@ export default function RevisionOverlayPage() {
 
   // Get URLs - using the mock storage paths for this implementation
   // In a real implementation these would be presigned URLs or API endpoints
-  const verAUrl = compareQuery.data?.versionA.storagePath ? `/api/v1/files/${compareQuery.data.versionA.storagePath}` : null;
-  const verBUrl = compareQuery.data?.versionB.storagePath ? `/api/v1/files/${compareQuery.data.versionB.storagePath}` : null;
+  const verAUrl = compareQuery.data?.versionA.storagePath
+    ? `/api/v1/files/${compareQuery.data.versionA.storagePath}`
+    : null;
+  const verBUrl = compareQuery.data?.versionB.storagePath
+    ? `/api/v1/files/${compareQuery.data.versionB.storagePath}`
+    : null;
 
   return (
     <div className="h-screen flex flex-col bg-[#0A0A0A] overflow-hidden">
-      
       {/* Header */}
       <header className="h-16 border-b border-[#1A1A1A] bg-[#111111] flex items-center justify-between px-6 shrink-0">
         <div className="flex items-center gap-4">
-          <button 
-            onClick={() => navigate(`/projects/${projectId}/document-versions?documentId=${documentId}`)}
+          <button
+            onClick={() =>
+              navigate(
+                `/projects/${projectId}/document-versions?documentId=${documentId}`,
+              )
+            }
             className="p-1.5 text-[#718096] hover:text-white transition-colors"
           >
             <ArrowLeft className="h-5 w-5" />
@@ -89,7 +108,9 @@ export default function RevisionOverlayPage() {
           <div className="w-px h-6 bg-[#1A1A1A]" />
           <div>
             <h1 className="text-white font-medium">Plan Revision Overlay</h1>
-            <p className="text-xs text-[#718096]">{compareQuery.data?.documentName || "Loading..."}</p>
+            <p className="text-xs text-[#718096]">
+              {compareQuery.data?.documentName || "Loading..."}
+            </p>
           </div>
         </div>
 
@@ -97,7 +118,7 @@ export default function RevisionOverlayPage() {
           {/* Page Navigation */}
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setPageNumber(p => Math.max(1, p - 1))}
+              onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
               disabled={pageNumber <= 1}
               className="p-1 text-[#718096] hover:text-white disabled:opacity-50"
             >
@@ -107,14 +128,14 @@ export default function RevisionOverlayPage() {
               P{pageNumber}
             </span>
             <button
-              onClick={() => setPageNumber(p => p + 1)}
+              onClick={() => setPageNumber((p) => p + 1)}
               className="p-1 text-[#718096] hover:text-white"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
-          
-          <VersionSelector 
+
+          <VersionSelector
             documentId={documentId}
             versionA={versionA}
             versionB={versionB}
@@ -125,7 +146,7 @@ export default function RevisionOverlayPage() {
       </header>
 
       {/* Main Content Area */}
-      <DiffViewport 
+      <DiffViewport
         versionAUrl={verAUrl}
         versionBUrl={verBUrl}
         pageNumber={pageNumber}
@@ -135,16 +156,15 @@ export default function RevisionOverlayPage() {
       />
 
       {/* Footer Controls */}
-      <DiffControls 
+      <DiffControls
         options={options}
         onOptionsChange={setOptions}
         stats={stats}
         scale={scale}
-        onZoomIn={() => setScale(s => Math.min(s + 0.5, 5))}
-        onZoomOut={() => setScale(s => Math.max(s - 0.5, 0.5))}
+        onZoomIn={() => setScale((s) => Math.min(s + 0.5, 5))}
+        onZoomOut={() => setScale((s) => Math.max(s - 0.5, 0.5))}
         onResetZoom={() => setScale(1)}
       />
-
     </div>
   );
 }

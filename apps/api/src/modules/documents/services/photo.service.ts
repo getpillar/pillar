@@ -174,7 +174,11 @@ export const bulkUploadPhotos = async (params: {
   return { data: { count: created.count } };
 };
 
-export const updatePhoto = async (id: string, tenantId: string, data: Record<string, unknown>) => {
+export const updatePhoto = async (
+  id: string,
+  tenantId: string,
+  data: Record<string, unknown>,
+) => {
   const result = await prisma.photo.updateMany({
     where: { id, tenantId },
     data,

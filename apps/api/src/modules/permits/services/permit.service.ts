@@ -67,8 +67,12 @@ export const createPermit = async (params: {
       tenantId,
       projectId: params.projectId,
       permitType: params.permitType,
-      submittedAt: body.submittedAt ? new Date(body.submittedAt as string) : undefined,
-      expiresAt: body.expiresAt ? new Date(body.expiresAt as string) : undefined,
+      submittedAt: body.submittedAt
+        ? new Date(body.submittedAt as string)
+        : undefined,
+      expiresAt: body.expiresAt
+        ? new Date(body.expiresAt as string)
+        : undefined,
     },
   });
 
@@ -82,8 +86,10 @@ export const updatePermit = async (
 ) => {
   const updateData: Record<string, unknown> = { ...body };
 
-  if (body.submittedAt) updateData.submittedAt = new Date(body.submittedAt as string);
-  if (body.approvedAt) updateData.approvedAt = new Date(body.approvedAt as string);
+  if (body.submittedAt)
+    updateData.submittedAt = new Date(body.submittedAt as string);
+  if (body.approvedAt)
+    updateData.approvedAt = new Date(body.approvedAt as string);
   if (body.expiresAt) updateData.expiresAt = new Date(body.expiresAt as string);
 
   if (body.status === "under_review") {

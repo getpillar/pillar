@@ -30,7 +30,13 @@ export const vendorApi = {
     return res.data.data;
   },
 
-  updateVendor: async ({ id, data }: { id: string; data: UpdateVendorInput }) => {
+  updateVendor: async ({
+    id,
+    data,
+  }: {
+    id: string;
+    data: UpdateVendorInput;
+  }) => {
     const res = await api.patch<{ data: Vendor }>(`/vendors/${id}`, data);
     return res.data.data;
   },
@@ -46,24 +52,41 @@ export const vendorApi = {
 
 export const purchaseOrderApi = {
   getPurchaseOrders: async (projectId: string, status?: string) => {
-    const res = await api.get<{ data: PurchaseOrder[] }>(`/purchase-orders/projects/${projectId}`, {
-      params: { status },
-    });
+    const res = await api.get<{ data: PurchaseOrder[] }>(
+      `/purchase-orders/projects/${projectId}`,
+      {
+        params: { status },
+      },
+    );
     return res.data.data;
   },
 
   getPurchaseOrder: async (id: string) => {
-    const res = await api.get<{ data: PurchaseOrder }>(`/purchase-orders/${id}`);
+    const res = await api.get<{ data: PurchaseOrder }>(
+      `/purchase-orders/${id}`,
+    );
     return res.data.data;
   },
 
   createPurchaseOrder: async (data: CreatePurchaseOrderInput) => {
-    const res = await api.post<{ data: PurchaseOrder }>("/purchase-orders", data);
+    const res = await api.post<{ data: PurchaseOrder }>(
+      "/purchase-orders",
+      data,
+    );
     return res.data.data;
   },
 
-  updatePurchaseOrder: async ({ id, data }: { id: string; data: UpdatePurchaseOrderInput }) => {
-    const res = await api.patch<{ data: PurchaseOrder }>(`/purchase-orders/${id}`, data);
+  updatePurchaseOrder: async ({
+    id,
+    data,
+  }: {
+    id: string;
+    data: UpdatePurchaseOrderInput;
+  }) => {
+    const res = await api.patch<{ data: PurchaseOrder }>(
+      `/purchase-orders/${id}`,
+      data,
+    );
     return res.data.data;
   },
 
@@ -71,19 +94,50 @@ export const purchaseOrderApi = {
     await api.delete(`/purchase-orders/${id}`);
   },
 
-  changeStatus: async ({ id, status, notes }: { id: string; status: string; notes?: string }) => {
-    const res = await api.post<{ data: PurchaseOrder }>(`/purchase-orders/${id}/status`, { status, notes });
+  changeStatus: async ({
+    id,
+    status,
+    notes,
+  }: {
+    id: string;
+    status: string;
+    notes?: string;
+  }) => {
+    const res = await api.post<{ data: PurchaseOrder }>(
+      `/purchase-orders/${id}/status`,
+      { status, notes },
+    );
     return res.data.data;
   },
 
   // Items
-  addItem: async ({ id, data }: { id: string; data: Omit<CreatePurchaseOrderItemInput, "purchaseOrderId"> }) => {
-    const res = await api.post<{ data: unknown }>(`/purchase-orders/${id}/items`, data);
+  addItem: async ({
+    id,
+    data,
+  }: {
+    id: string;
+    data: Omit<CreatePurchaseOrderItemInput, "purchaseOrderId">;
+  }) => {
+    const res = await api.post<{ data: unknown }>(
+      `/purchase-orders/${id}/items`,
+      data,
+    );
     return res.data.data;
   },
 
-  updateItem: async ({ id, itemId, data }: { id: string; itemId: string; data: UpdatePurchaseOrderItemInput }) => {
-    const res = await api.patch<{ data: unknown }>(`/purchase-orders/${id}/items/${itemId}`, data);
+  updateItem: async ({
+    id,
+    itemId,
+    data,
+  }: {
+    id: string;
+    itemId: string;
+    data: UpdatePurchaseOrderItemInput;
+  }) => {
+    const res = await api.patch<{ data: unknown }>(
+      `/purchase-orders/${id}/items/${itemId}`,
+      data,
+    );
     return res.data.data;
   },
 
@@ -92,8 +146,17 @@ export const purchaseOrderApi = {
   },
 
   // Receiving
-  receiveItems: async ({ id, items }: { id: string; items: { itemId: string; quantityReceived: number; notes?: string }[] }) => {
-    const res = await api.post<{ data: PurchaseOrder }>(`/purchase-orders/${id}/receive`, { items });
+  receiveItems: async ({
+    id,
+    items,
+  }: {
+    id: string;
+    items: { itemId: string; quantityReceived: number; notes?: string }[];
+  }) => {
+    const res = await api.post<{ data: PurchaseOrder }>(
+      `/purchase-orders/${id}/receive`,
+      { items },
+    );
     return res.data.data;
   },
 };

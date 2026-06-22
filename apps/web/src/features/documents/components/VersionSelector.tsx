@@ -15,11 +15,12 @@ export function VersionSelector({
   versionA,
   versionB,
   onVersionAChange,
-  onVersionBChange
+  onVersionBChange,
 }: VersionSelectorProps) {
   const versionsQuery = useQuery({
     queryKey: ["document-versions", documentId],
-    queryFn: () => revisionOverlayApi.listVersions(documentId).then(r => r.data.data),
+    queryFn: () =>
+      revisionOverlayApi.listVersions(documentId).then((r) => r.data.data),
     enabled: !!documentId,
   });
 
@@ -29,7 +30,9 @@ export function VersionSelector({
     <div className="flex items-center gap-4 bg-[#111111] p-3 border border-[#1A1A1A] rounded">
       <div className="flex items-center gap-2 border-r border-[#1A1A1A] pr-4">
         <Layers className="h-4 w-4 text-[#A68B5B]" />
-        <span className="text-sm font-medium text-white uppercase tracking-wider">Compare</span>
+        <span className="text-sm font-medium text-white uppercase tracking-wider">
+          Compare
+        </span>
       </div>
 
       <div className="flex items-center gap-2">
@@ -39,10 +42,13 @@ export function VersionSelector({
           onChange={(e) => onVersionAChange(Number(e.target.value))}
           className="bg-[#0A0A0A] border border-[#1A1A1A] text-sm text-white px-2 py-1 rounded focus:outline-none focus:border-[#A68B5B]"
         >
-          <option value="" disabled>Select version</option>
+          <option value="" disabled>
+            Select version
+          </option>
           {versions.map((v) => (
             <option key={v.id} value={v.versionNumber}>
-              Version {v.versionNumber} ({new Date(v.createdAt).toLocaleDateString()})
+              Version {v.versionNumber} (
+              {new Date(v.createdAt).toLocaleDateString()})
             </option>
           ))}
         </select>
@@ -57,10 +63,13 @@ export function VersionSelector({
           onChange={(e) => onVersionBChange(Number(e.target.value))}
           className="bg-[#0A0A0A] border border-[#1A1A1A] text-sm text-white px-2 py-1 rounded focus:outline-none focus:border-[#A68B5B]"
         >
-          <option value="" disabled>Select version</option>
+          <option value="" disabled>
+            Select version
+          </option>
           {versions.map((v) => (
             <option key={v.id} value={v.versionNumber}>
-              Version {v.versionNumber} ({new Date(v.createdAt).toLocaleDateString()})
+              Version {v.versionNumber} (
+              {new Date(v.createdAt).toLocaleDateString()})
             </option>
           ))}
         </select>

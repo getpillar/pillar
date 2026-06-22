@@ -1,4 +1,9 @@
-import type { ErpAdapter, ExternalExpense, ExternalPO, ExternalAccount } from "./erp-adapter.interface.js";
+import type {
+  ErpAdapter,
+  ExternalExpense,
+  ExternalPO,
+  ExternalAccount,
+} from "./erp-adapter.interface.js";
 import type { ErpConnection } from "@pillar/database";
 
 export class QuickBooksAdapter implements ErpAdapter {
@@ -37,7 +42,7 @@ export class QuickBooksAdapter implements ErpAdapter {
       { id: "100", name: "Checking", type: "Bank" },
       { id: "200", name: "Accounts Payable", type: "Liability" },
       { id: "500", name: "Materials", type: "Expense" },
-      { id: "501", name: "Labor", type: "Expense" }
+      { id: "501", name: "Labor", type: "Expense" },
     ];
   }
 

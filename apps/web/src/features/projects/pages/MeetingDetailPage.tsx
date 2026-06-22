@@ -17,13 +17,23 @@ import {
 import { meetingsApi } from "@/lib/api";
 import { StatusBadge } from "@/components/ui";
 import { MEETING_STATUS_VARIANT } from "@/lib/constants";
-import type { MeetingMinutes, MeetingActionItem, MeetingAttendee, ActionItemPriority } from "@pillar/shared";
+import type {
+  MeetingMinutes,
+  MeetingActionItem,
+  MeetingAttendee,
+  ActionItemPriority,
+} from "@pillar/shared";
 
 export function MeetingDetailPage() {
-  const { projectId, meetingId } = useParams<{ projectId: string; meetingId: string }>();
+  const { projectId, meetingId } = useParams<{
+    projectId: string;
+    meetingId: string;
+  }>();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"notes" | "attendees" | "actions">("notes");
-  
+  const [activeTab, setActiveTab] = useState<"notes" | "attendees" | "actions">(
+    "notes",
+  );
+
   // Forms
   const [showAddAction, setShowAddAction] = useState(false);
   const [actionForm, setActionForm] = useState({
@@ -62,14 +72,16 @@ export function MeetingDetailPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (updateData: Record<string, unknown>) => meetingsApi.update(meetingId!, updateData),
+    mutationFn: (updateData: Record<string, unknown>) =>
+      meetingsApi.update(meetingId!, updateData),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
     },
   });
 
   const addActionMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => meetingsApi.createActionItem(meetingId!, data),
+    mutationFn: (data: Record<string, unknown>) =>
+      meetingsApi.createActionItem(meetingId!, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
       setShowAddAction(false);
@@ -78,15 +90,21 @@ export function MeetingDetailPage() {
   });
 
   const updateActionMutation = useMutation({
-    mutationFn: ({ actionId, data }: { actionId: string; data: Record<string, unknown> }) => 
-      meetingsApi.updateActionItem(meetingId!, actionId, data),
+    mutationFn: ({
+      actionId,
+      data,
+    }: {
+      actionId: string;
+      data: Record<string, unknown>;
+    }) => meetingsApi.updateActionItem(meetingId!, actionId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
     },
   });
 
   const deleteActionMutation = useMutation({
-    mutationFn: (actionId: string) => meetingsApi.deleteActionItem(meetingId!, actionId),
+    mutationFn: (actionId: string) =>
+      meetingsApi.deleteActionItem(meetingId!, actionId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
     },
@@ -128,7 +146,10 @@ export function MeetingDetailPage() {
   };
 
   const handleAddAttendee = () => {
-    const newAttendees = [...(meeting.attendees || []), { ...attendeeForm, isPresent: true }];
+    const newAttendees = [
+      ...(meeting.attendees || []),
+      { ...attendeeForm, isPresent: true },
+    ];
     updateMutation.mutate({ attendees: newAttendees });
     setShowAddAttendee(false);
     setAttendeeForm({ name: "", company: "", role: "", email: "" });
@@ -167,7 +188,7 @@ export function MeetingDetailPage() {
               {meeting.title}
             </h1>
           </div>
-          
+
           {meeting.status === "draft" && (
             <button
               onClick={() => publishMutation.mutate()}
@@ -187,7 +208,8 @@ export function MeetingDetailPage() {
           {(meeting.startTime || meeting.endTime) && (
             <div className="flex items-center gap-2 text-sm text-[#E1E1E1]">
               <Clock className="h-4 w-4 text-[#4A5568]" />
-              {meeting.startTime} {meeting.endTime ? `- ${meeting.endTime}` : ""}
+              {meeting.startTime}{" "}
+              {meeting.endTime ? `- ${meeting.endTime}` : ""}
             </div>
           )}
           {meeting.location && (
@@ -241,9 +263,11 @@ export function MeetingDetailPage() {
         <div className="space-y-6">
           <div className="bg-[#0A0A0A] border border-[#1A1A1A]">
             <div className="p-4 border-b border-[#1A1A1A] flex justify-between items-center">
-              <h3 className="text-sm font-medium text-white uppercase tracking-wider">Agenda</h3>
+              <h3 className="text-sm font-medium text-white uppercase tracking-wider">
+                Agenda
+              </h3>
               {meeting.status === "draft" && (
-                <button 
+                <button
                   onClick={handleSaveNotes}
                   className="text-xs text-[#A68B5B] hover:text-white transition-colors"
                 >
@@ -257,11 +281,17 @@ export function MeetingDetailPage() {
                   className="w-full h-32 bg-transparent text-sm text-[#E1E1E1] focus:outline-none resize-none placeholder-[#4A5568]"
                   placeholder="Enter meeting agenda..."
                   defaultValue={meeting.agenda || ""}
-                  onChange={(e) => setNotesForm({ ...notesForm, agenda: e.target.value })}
+                  onChange={(e) =>
+                    setNotesForm({ ...notesForm, agenda: e.target.value })
+                  }
                 />
               ) : (
                 <p className="text-sm text-[#E1E1E1] whitespace-pre-line">
-                  {meeting.agenda || <span className="text-[#4A5568] italic">No agenda provided.</span>}
+                  {meeting.agenda || (
+                    <span className="text-[#4A5568] italic">
+                      No agenda provided.
+                    </span>
+                  )}
                 </p>
               )}
             </div>
@@ -269,9 +299,11 @@ export function MeetingDetailPage() {
 
           <div className="bg-[#0A0A0A] border border-[#1A1A1A]">
             <div className="p-4 border-b border-[#1A1A1A] flex justify-between items-center">
-              <h3 className="text-sm font-medium text-white uppercase tracking-wider">Meeting Notes</h3>
+              <h3 className="text-sm font-medium text-white uppercase tracking-wider">
+                Meeting Notes
+              </h3>
               {meeting.status === "draft" && (
-                <button 
+                <button
                   onClick={handleSaveNotes}
                   className="text-xs text-[#A68B5B] hover:text-white transition-colors"
                 >
@@ -285,11 +317,17 @@ export function MeetingDetailPage() {
                   className="w-full h-64 bg-transparent text-sm text-[#E1E1E1] focus:outline-none resize-none placeholder-[#4A5568]"
                   placeholder="Enter meeting notes and discussion points..."
                   defaultValue={meeting.notes || ""}
-                  onChange={(e) => setNotesForm({ ...notesForm, notes: e.target.value })}
+                  onChange={(e) =>
+                    setNotesForm({ ...notesForm, notes: e.target.value })
+                  }
                 />
               ) : (
                 <p className="text-sm text-[#E1E1E1] whitespace-pre-line">
-                  {meeting.notes || <span className="text-[#4A5568] italic">No notes recorded.</span>}
+                  {meeting.notes || (
+                    <span className="text-[#4A5568] italic">
+                      No notes recorded.
+                    </span>
+                  )}
                 </p>
               )}
             </div>
@@ -301,8 +339,10 @@ export function MeetingDetailPage() {
       {activeTab === "attendees" && (
         <div className="bg-[#0A0A0A] border border-[#1A1A1A]">
           <div className="p-4 border-b border-[#1A1A1A] flex items-center justify-between">
-            <h3 className="text-sm font-medium text-white uppercase tracking-wider">Attendee Roll Call</h3>
-            {meeting.status === 'draft' && (
+            <h3 className="text-sm font-medium text-white uppercase tracking-wider">
+              Attendee Roll Call
+            </h3>
+            {meeting.status === "draft" && (
               <button
                 onClick={() => setShowAddAttendee(true)}
                 className="flex items-center gap-2 px-3 py-1.5 border border-[#A68B5B] text-[#A68B5B] text-[10px] font-medium uppercase hover:bg-[#A68B5B] hover:text-[#0A0A0A] transition-colors"
@@ -312,7 +352,7 @@ export function MeetingDetailPage() {
               </button>
             )}
           </div>
-          {(!meeting.attendees || meeting.attendees.length === 0) ? (
+          {!meeting.attendees || meeting.attendees.length === 0 ? (
             <div className="p-8 text-center text-sm text-[#4A5568]">
               No attendees logged.
             </div>
@@ -320,25 +360,36 @@ export function MeetingDetailPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-[#111111] border-b border-[#1A1A1A] text-[#4A5568]">
                 <tr>
-                  <th className="px-6 py-3 font-medium uppercase text-xs">Name</th>
-                  <th className="px-6 py-3 font-medium uppercase text-xs">Company/Role</th>
-                  <th className="px-6 py-3 font-medium uppercase text-xs text-center">Status</th>
+                  <th className="px-6 py-3 font-medium uppercase text-xs">
+                    Name
+                  </th>
+                  <th className="px-6 py-3 font-medium uppercase text-xs">
+                    Company/Role
+                  </th>
+                  <th className="px-6 py-3 font-medium uppercase text-xs text-center">
+                    Status
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1A1A1A]">
                 {meeting.attendees.map((a: MeetingAttendee, i) => (
-                  <tr key={i} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="px-6 py-4 text-white font-medium">{a.name}</td>
+                  <tr
+                    key={i}
+                    className="hover:bg-white/[0.02] transition-colors"
+                  >
+                    <td className="px-6 py-4 text-white font-medium">
+                      {a.name}
+                    </td>
                     <td className="px-6 py-4 text-[#718096]">
                       {a.company} {a.role ? `(${a.role})` : ""}
                     </td>
                     <td className="px-6 py-4 text-center">
                       <button
                         onClick={() => toggleAttendeePresence(i)}
-                        disabled={meeting.status !== 'draft'}
+                        disabled={meeting.status !== "draft"}
                         className={`inline-flex items-center gap-1 text-xs uppercase tracking-wider transition-colors ${
-                          a.isPresent 
-                            ? "text-[#4A9079] hover:text-[#4A9079]/80" 
+                          a.isPresent
+                            ? "text-[#4A9079] hover:text-[#4A9079]/80"
                             : "text-[#9E534F] hover:text-[#9E534F]/80"
                         } disabled:cursor-default`}
                       >
@@ -352,7 +403,7 @@ export function MeetingDetailPage() {
                       </button>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      {meeting.status === 'draft' && (
+                      {meeting.status === "draft" && (
                         <button
                           onClick={() => handleRemoveAttendee(i)}
                           className="text-[#4A5568] hover:text-[#9E534F] transition-colors"
@@ -373,7 +424,9 @@ export function MeetingDetailPage() {
       {activeTab === "actions" && (
         <div className="space-y-4">
           <div className="flex justify-between items-end mb-4">
-            <h3 className="text-sm font-medium text-white uppercase tracking-wider">Open Action Items</h3>
+            <h3 className="text-sm font-medium text-white uppercase tracking-wider">
+              Open Action Items
+            </h3>
             {meeting.status !== "approved" && (
               <button
                 onClick={() => setShowAddAction(true)}
@@ -392,15 +445,25 @@ export function MeetingDetailPage() {
           ) : (
             <div className="grid gap-3">
               {meeting.actionItems.map((item: MeetingActionItem) => (
-                <div key={item.id} className="bg-[#0A0A0A] border border-[#1A1A1A] p-5 flex items-start gap-4 hover:border-[#2A2A2A] transition-colors">
+                <div
+                  key={item.id}
+                  className="bg-[#0A0A0A] border border-[#1A1A1A] p-5 flex items-start gap-4 hover:border-[#2A2A2A] transition-colors"
+                >
                   <div className="mt-1">
                     <select
                       value={item.status}
-                      onChange={(e) => updateActionMutation.mutate({ actionId: item.id, data: { status: e.target.value }})}
+                      onChange={(e) =>
+                        updateActionMutation.mutate({
+                          actionId: item.id,
+                          data: { status: e.target.value },
+                        })
+                      }
                       className={`text-xs uppercase font-medium tracking-wider outline-none cursor-pointer border-none bg-transparent ${
-                        item.status === 'completed' ? 'text-[#4A9079]' :
-                        item.status === 'in_progress' ? 'text-[#A68B5B]' :
-                        'text-[#718096]'
+                        item.status === "completed"
+                          ? "text-[#4A9079]"
+                          : item.status === "in_progress"
+                            ? "text-[#A68B5B]"
+                            : "text-[#718096]"
                       }`}
                     >
                       <option value="open">Open</option>
@@ -409,9 +472,11 @@ export function MeetingDetailPage() {
                       <option value="cancelled">Cancelled</option>
                     </select>
                   </div>
-                  
+
                   <div className="flex-1">
-                    <p className={`text-sm ${item.status === 'completed' ? 'text-[#4A5568] line-through' : 'text-[#E1E1E1]'}`}>
+                    <p
+                      className={`text-sm ${item.status === "completed" ? "text-[#4A5568] line-through" : "text-[#E1E1E1]"}`}
+                    >
                       {item.description}
                     </p>
                     <div className="flex items-center gap-4 mt-3 text-xs">
@@ -420,7 +485,9 @@ export function MeetingDetailPage() {
                           {item.assigneeName}
                         </span>
                       )}
-                      <span className={`uppercase tracking-wider ${item.priority === 'high' ? 'text-[#9E534F]' : 'text-[#718096]'}`}>
+                      <span
+                        className={`uppercase tracking-wider ${item.priority === "high" ? "text-[#9E534F]" : "text-[#718096]"}`}
+                      >
                         {item.priority} Priority
                       </span>
                       {item.completedAt && (
@@ -433,7 +500,8 @@ export function MeetingDetailPage() {
 
                   <button
                     onClick={() => {
-                      if (confirm("Delete this action item?")) deleteActionMutation.mutate(item.id);
+                      if (confirm("Delete this action item?"))
+                        deleteActionMutation.mutate(item.id);
                     }}
                     className="p-2 text-[#4A5568] hover:text-[#9E534F] transition-colors"
                   >
@@ -452,49 +520,71 @@ export function MeetingDetailPage() {
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] w-full max-w-md">
             <div className="px-6 py-4 border-b border-[#1A1A1A] flex justify-between items-center">
               <h2 className="text-white font-medium">Add Attendee</h2>
-              <button onClick={() => setShowAddAttendee(false)} className="text-[#4A5568] hover:text-white">
+              <button
+                onClick={() => setShowAddAttendee(false)}
+                className="text-[#4A5568] hover:text-white"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Full Name *</label>
+                <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">
+                  Full Name *
+                </label>
                 <input
                   type="text"
                   value={attendeeForm.name}
-                  onChange={(e) => setAttendeeForm({ ...attendeeForm, name: e.target.value })}
+                  onChange={(e) =>
+                    setAttendeeForm({ ...attendeeForm, name: e.target.value })
+                  }
                   className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B]"
                   placeholder="e.g. Michael Scott"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Company</label>
+                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">
+                    Company
+                  </label>
                   <input
                     type="text"
                     value={attendeeForm.company}
-                    onChange={(e) => setAttendeeForm({ ...attendeeForm, company: e.target.value })}
+                    onChange={(e) =>
+                      setAttendeeForm({
+                        ...attendeeForm,
+                        company: e.target.value,
+                      })
+                    }
                     className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B]"
                     placeholder="e.g. Dunder Mifflin"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Role</label>
+                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">
+                    Role
+                  </label>
                   <input
                     type="text"
                     value={attendeeForm.role}
-                    onChange={(e) => setAttendeeForm({ ...attendeeForm, role: e.target.value })}
+                    onChange={(e) =>
+                      setAttendeeForm({ ...attendeeForm, role: e.target.value })
+                    }
                     className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B]"
                     placeholder="e.g. Manager"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Email Address</label>
+                <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">
+                  Email Address
+                </label>
                 <input
                   type="email"
                   value={attendeeForm.email}
-                  onChange={(e) => setAttendeeForm({ ...attendeeForm, email: e.target.value })}
+                  onChange={(e) =>
+                    setAttendeeForm({ ...attendeeForm, email: e.target.value })
+                  }
                   className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B]"
                   placeholder="mscott@dundermifflin.com"
                 />
@@ -525,16 +615,26 @@ export function MeetingDetailPage() {
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] w-full max-w-lg">
             <div className="px-6 py-4 border-b border-[#1A1A1A] flex justify-between items-center">
               <h2 className="text-white font-medium">Add Action Item</h2>
-              <button onClick={() => setShowAddAction(false)} className="text-[#4A5568] hover:text-white">
+              <button
+                onClick={() => setShowAddAction(false)}
+                className="text-[#4A5568] hover:text-white"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Description *</label>
+                <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">
+                  Description *
+                </label>
                 <textarea
                   value={actionForm.description}
-                  onChange={(e) => setActionForm({ ...actionForm, description: e.target.value })}
+                  onChange={(e) =>
+                    setActionForm({
+                      ...actionForm,
+                      description: e.target.value,
+                    })
+                  }
                   rows={3}
                   className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] resize-none"
                   placeholder="What needs to be done..."
@@ -542,20 +642,34 @@ export function MeetingDetailPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Assignee Name</label>
+                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">
+                    Assignee Name
+                  </label>
                   <input
                     type="text"
                     value={actionForm.assigneeName}
-                    onChange={(e) => setActionForm({ ...actionForm, assigneeName: e.target.value })}
+                    onChange={(e) =>
+                      setActionForm({
+                        ...actionForm,
+                        assigneeName: e.target.value,
+                      })
+                    }
                     className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B]"
                     placeholder="e.g. John Doe (Subcontractor)"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">Priority</label>
+                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">
+                    Priority
+                  </label>
                   <select
                     value={actionForm.priority}
-                    onChange={(e) => setActionForm({ ...actionForm, priority: e.target.value as ActionItemPriority })}
+                    onChange={(e) =>
+                      setActionForm({
+                        ...actionForm,
+                        priority: e.target.value as ActionItemPriority,
+                      })
+                    }
                     className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm uppercase focus:outline-none focus:border-[#A68B5B]"
                   >
                     <option value="low">Low</option>
@@ -574,7 +688,9 @@ export function MeetingDetailPage() {
               </button>
               <button
                 onClick={handleCreateAction}
-                disabled={!actionForm.description || addActionMutation.isPending}
+                disabled={
+                  !actionForm.description || addActionMutation.isPending
+                }
                 className="px-5 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium uppercase tracking-wider disabled:opacity-50"
               >
                 {addActionMutation.isPending ? "Adding..." : "Add Item"}

@@ -83,10 +83,7 @@ export const getAnalyticsSummary = async (tenantId: string) => {
   });
 
   const totalBudget = projectSummaries.reduce((s, p) => s + p.budget, 0);
-  const totalEstimated = projectSummaries.reduce(
-    (s, p) => s + p.estimated,
-    0,
-  );
+  const totalEstimated = projectSummaries.reduce((s, p) => s + p.estimated, 0);
   const totalActual = projectSummaries.reduce((s, p) => s + p.actual, 0);
 
   const expenseByCategory = expenses.map((e) => ({

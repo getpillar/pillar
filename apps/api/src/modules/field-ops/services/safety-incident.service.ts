@@ -138,7 +138,10 @@ export const updateSafetyIncident = async (
   return { data: updated };
 };
 
-export const investigateSafetyIncident = async (id: string, tenantId: string) => {
+export const investigateSafetyIncident = async (
+  id: string,
+  tenantId: string,
+) => {
   const result = await prisma.safetyIncident.updateMany({
     where: {
       id,
@@ -169,7 +172,11 @@ export const investigateSafetyIncident = async (id: string, tenantId: string) =>
 export const resolveSafetyIncident = async (
   id: string,
   tenantId: string,
-  data: { rootCause: string; correctiveAction: string; preventiveAction?: string },
+  data: {
+    rootCause: string;
+    correctiveAction: string;
+    preventiveAction?: string;
+  },
 ) => {
   const result = await prisma.safetyIncident.updateMany({
     where: {

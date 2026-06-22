@@ -30,4 +30,3 @@ export const documentVersionApi = {
   updateApproval: (id: string, data: Record<string, unknown>) =>
     api.patch(`/document-versions/approvals/${id}`, data),
 };
-

@@ -1,9 +1,6 @@
 import { prisma } from "@pillar/database";
 
-export const getDumpsterSwaps = async (
-  projectId: string,
-  tenantId: string,
-) => {
+export const getDumpsterSwaps = async (projectId: string, tenantId: string) => {
   const swaps = await prisma.dumpsterSwap.findMany({
     where: { projectId, tenantId },
     include: {

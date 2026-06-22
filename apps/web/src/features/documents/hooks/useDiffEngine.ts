@@ -1,5 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { DiffWorkerInput, DiffWorkerOutput } from "../workers/diffEngine.worker";
+import type {
+  DiffWorkerInput,
+  DiffWorkerOutput,
+} from "../workers/diffEngine.worker";
 
 export function useDiffEngine() {
   const workerRef = useRef<Worker | null>(null);
@@ -10,7 +13,7 @@ export function useDiffEngine() {
     // Initialize Web Worker
     workerRef.current = new Worker(
       new URL("../workers/diffEngine.worker.ts", import.meta.url),
-      { type: "module" }
+      { type: "module" },
     );
 
     workerRef.current.onmessage = (e: MessageEvent<DiffWorkerOutput>) => {

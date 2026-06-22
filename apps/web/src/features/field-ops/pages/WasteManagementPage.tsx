@@ -43,7 +43,14 @@ const DISPOSAL_METHODS = [
   "other",
 ] as const;
 
-const DUMPSTER_SIZES = ["10yd", "15yd", "20yd", "30yd", "40yd", "other"] as const;
+const DUMPSTER_SIZES = [
+  "10yd",
+  "15yd",
+  "20yd",
+  "30yd",
+  "40yd",
+  "other",
+] as const;
 
 const FILTER_TABS = [
   { value: "", label: "All" },
@@ -54,7 +61,10 @@ const FILTER_TABS = [
   { value: "compost", label: "Compost" },
 ];
 
-const DISPOSAL_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
+const DISPOSAL_VARIANT: Record<
+  string,
+  "success" | "warning" | "danger" | "neutral"
+> = {
   recycling: "success",
   donation: "success",
   compost: "success",
@@ -121,7 +131,8 @@ export function WasteManagementPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (payload: Record<string, unknown>) => wasteManagementApi.create(payload),
+    mutationFn: (payload: Record<string, unknown>) =>
+      wasteManagementApi.create(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk });
       setShowCreate(false);
@@ -152,7 +163,9 @@ export function WasteManagementPage() {
       dumpsterSize: form.dumpsterSize,
       wasteType: form.wasteType,
       disposalMethod: form.disposalMethod,
-      estimatedTons: form.estimatedTons ? Number(form.estimatedTons) : undefined,
+      estimatedTons: form.estimatedTons
+        ? Number(form.estimatedTons)
+        : undefined,
       actualTons: form.actualTons ? Number(form.actualTons) : undefined,
       cost: form.cost ? Number(form.cost) : undefined,
       ticketNumber: form.ticketNumber || undefined,
@@ -253,7 +266,9 @@ export function WasteManagementPage() {
       {/* Swaps List */}
       {swaps.length === 0 ? (
         <EmptyState
-          icon={<Recycle className="h-6 w-6 text-[#4A5568]" strokeWidth={1.5} />}
+          icon={
+            <Recycle className="h-6 w-6 text-[#4A5568]" strokeWidth={1.5} />
+          }
           title="No dumpster swaps logged"
           description="Start tracking waste disposal by logging your first dumpster swap."
           action={
@@ -299,7 +314,9 @@ export function WasteManagementPage() {
                           {swap.swapNumber}
                         </span>
                         <StatusBadge
-                          variant={DISPOSAL_VARIANT[swap.disposalMethod] ?? "neutral"}
+                          variant={
+                            DISPOSAL_VARIANT[swap.disposalMethod] ?? "neutral"
+                          }
                           label={formatLabel(swap.disposalMethod)}
                         />
                         <span className="text-[10px] text-[#4A5568] px-2 py-0.5 border border-[#1A1A1A]">
@@ -310,7 +327,10 @@ export function WasteManagementPage() {
                       <p className="text-sm text-white mt-1">
                         {formatLabel(swap.wasteType)}
                         {swap.haulerCompany && (
-                          <span className="text-[#718096]"> · {swap.haulerCompany}</span>
+                          <span className="text-[#718096]">
+                            {" "}
+                            · {swap.haulerCompany}
+                          </span>
                         )}
                       </p>
 
@@ -328,7 +348,8 @@ export function WasteManagementPage() {
                         )}
                         {swap.cost != null && (
                           <span className="flex items-center gap-1.5">
-                            <DollarSign className="h-3 w-3" />${Number(swap.cost).toLocaleString()}
+                            <DollarSign className="h-3 w-3" />$
+                            {Number(swap.cost).toLocaleString()}
                           </span>
                         )}
                         {swap.ticketNumber && (
@@ -396,7 +417,9 @@ export function WasteManagementPage() {
                   <input
                     type="date"
                     value={form.swapDate}
-                    onChange={(e) => setForm({ ...form, swapDate: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, swapDate: e.target.value })
+                    }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   />
                 </div>
@@ -407,7 +430,9 @@ export function WasteManagementPage() {
                   <input
                     type="text"
                     value={form.haulerCompany}
-                    onChange={(e) => setForm({ ...form, haulerCompany: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, haulerCompany: e.target.value })
+                    }
                     placeholder="e.g., Waste Management"
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
                   />
@@ -422,7 +447,9 @@ export function WasteManagementPage() {
                   </label>
                   <select
                     value={form.dumpsterSize}
-                    onChange={(e) => setForm({ ...form, dumpsterSize: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, dumpsterSize: e.target.value })
+                    }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   >
                     {DUMPSTER_SIZES.map((s) => (
@@ -438,7 +465,9 @@ export function WasteManagementPage() {
                   </label>
                   <select
                     value={form.wasteType}
-                    onChange={(e) => setForm({ ...form, wasteType: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, wasteType: e.target.value })
+                    }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   >
                     {WASTE_TYPES.map((t) => (
@@ -454,7 +483,9 @@ export function WasteManagementPage() {
                   </label>
                   <select
                     value={form.disposalMethod}
-                    onChange={(e) => setForm({ ...form, disposalMethod: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, disposalMethod: e.target.value })
+                    }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   >
                     {DISPOSAL_METHODS.map((m) => (
@@ -477,7 +508,9 @@ export function WasteManagementPage() {
                     step="0.01"
                     min="0"
                     value={form.estimatedTons}
-                    onChange={(e) => setForm({ ...form, estimatedTons: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, estimatedTons: e.target.value })
+                    }
                     placeholder="0.00"
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
                   />
@@ -491,7 +524,9 @@ export function WasteManagementPage() {
                     step="0.01"
                     min="0"
                     value={form.actualTons}
-                    onChange={(e) => setForm({ ...form, actualTons: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, actualTons: e.target.value })
+                    }
                     placeholder="0.00"
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
                   />
@@ -521,7 +556,9 @@ export function WasteManagementPage() {
                   <input
                     type="text"
                     value={form.ticketNumber}
-                    onChange={(e) => setForm({ ...form, ticketNumber: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, ticketNumber: e.target.value })
+                    }
                     placeholder="Manifest number"
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
                   />
@@ -533,7 +570,9 @@ export function WasteManagementPage() {
                   <input
                     type="text"
                     value={form.location}
-                    onChange={(e) => setForm({ ...form, location: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, location: e.target.value })
+                    }
                     placeholder="e.g., North lot"
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
                   />
@@ -592,7 +631,9 @@ function SummaryCard({
       <div className="flex items-center gap-3">
         <div
           className={`w-10 h-10 border flex items-center justify-center ${
-            accent ? "border-[#4A9079] text-[#4A9079]" : "border-[#2A2A2A] text-[#4A5568]"
+            accent
+              ? "border-[#4A9079] text-[#4A9079]"
+              : "border-[#2A2A2A] text-[#4A5568]"
           }`}
         >
           <Icon className="h-5 w-5" strokeWidth={1.5} />

@@ -67,7 +67,10 @@ export const registerUser = async ({
   return { data: result };
 };
 
-export const loginUser = async ({ email, password }: Record<string, string>) => {
+export const loginUser = async ({
+  email,
+  password,
+}: Record<string, string>) => {
   const user = await prisma.user.findUnique({
     where: { email },
     include: { memberships: { include: { tenant: true } } },
@@ -103,7 +106,11 @@ export const verifyRefreshToken = async (hashedToken: string) => {
     where: { token: hashedToken },
   });
 
-  if (!storedToken || storedToken.revokedAt || storedToken.expiresAt < new Date()) {
+  if (
+    !storedToken ||
+    storedToken.revokedAt ||
+    storedToken.expiresAt < new Date()
+  ) {
     return { error: "INVALID_TOKEN" };
   }
 

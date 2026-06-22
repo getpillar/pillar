@@ -8,9 +8,14 @@ interface QrCodeLabelProps {
   size?: number;
 }
 
-export const QrCodeLabel: React.FC<QrCodeLabelProps> = ({ qrCode, sku, name, size = 128 }) => {
+export const QrCodeLabel: React.FC<QrCodeLabelProps> = ({
+  qrCode,
+  sku,
+  name,
+  size = 128,
+}) => {
   const handlePrint = () => {
-    const printWindow = window.open('', '', 'width=600,height=600');
+    const printWindow = window.open("", "", "width=600,height=600");
     if (printWindow) {
       printWindow.document.write(`
         <html>
@@ -42,14 +47,17 @@ export const QrCodeLabel: React.FC<QrCodeLabelProps> = ({ qrCode, sku, name, siz
 
   return (
     <div className="flex flex-col items-center p-4 bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg">
-      <div id={`qr-svg-wrapper-${qrCode}`} className="bg-white p-2 rounded mb-3">
+      <div
+        id={`qr-svg-wrapper-${qrCode}`}
+        className="bg-white p-2 rounded mb-3"
+      >
         <QRCodeSVG value={qrCode} size={size} />
       </div>
       <div className="text-center">
         <div className="font-bold text-white text-lg">{sku}</div>
         <div className="text-gray-400 text-sm">{name}</div>
       </div>
-      <button 
+      <button
         onClick={handlePrint}
         className="mt-4 px-4 py-2 bg-[#1A1A1A] hover:bg-[#333] text-white text-sm font-medium rounded transition-colors"
       >

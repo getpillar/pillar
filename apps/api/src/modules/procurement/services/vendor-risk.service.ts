@@ -19,9 +19,7 @@ function weightedAvg(entries: ScoreEntry[]): number | null {
   return sum / total;
 }
 
-function riskCategory(
-  overall: number,
-): "low" | "medium" | "high" | "critical" {
+function riskCategory(overall: number): "low" | "medium" | "high" | "critical" {
   if (overall >= 80) return "low";
   if (overall >= 60) return "medium";
   if (overall >= 40) return "high";
@@ -166,7 +164,9 @@ export const createVendorLog = async (params: {
     data: {
       tenantId,
       vendorId,
-      purchaseOrderId: body.purchaseOrderId ? String(body.purchaseOrderId) : null,
+      purchaseOrderId: body.purchaseOrderId
+        ? String(body.purchaseOrderId)
+        : null,
       category: String(body.category),
       score: Number(body.score),
       weight: body.weight ? Number(body.weight) : 1,

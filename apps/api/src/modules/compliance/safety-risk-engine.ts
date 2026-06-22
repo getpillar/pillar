@@ -4,11 +4,13 @@ export async function generateSafetyRiskSnapshot(
   prisma: PrismaClient,
   tenantId: string,
   projectId: string,
-  periodDays: number = 30
+  periodDays: number = 30,
 ) {
   const now = new Date();
   const periodEnd = new Date(now);
-  const periodStart = new Date(now.getTime() - periodDays * 24 * 60 * 60 * 1000);
+  const periodStart = new Date(
+    now.getTime() - periodDays * 24 * 60 * 60 * 1000,
+  );
 
   // 1. Fetch safety incidents in period
   const incidents = await prisma.safetyIncident.findMany({
@@ -51,12 +53,16 @@ export async function generateSafetyRiskSnapshot(
     totalRestrictedDays += incident.restrictedDays || 0;
 
     if (incident.weather) {
-      weatherCount[incident.weather] = (weatherCount[incident.weather] || 0) + 1;
+      weatherCount[incident.weather] =
+        (weatherCount[incident.weather] || 0) + 1;
     }
   }
 
   // Cap score at 100
-  const overallRiskScore = Math.min(100, Math.max(0, baseRiskScore * (30 / periodDays)));
+  const overallRiskScore = Math.min(
+    100,
+    Math.max(0, baseRiskScore * (30 / periodDays)),
+  );
 
   // Calculate TRIR (assume 160 hours per worker per month for simplicity if timecards aren't fully populated)
   // Let's check timecards for real hours if possible.
@@ -67,7 +73,7 @@ export async function generateSafetyRiskSnapshot(
       cardDate: { gte: periodStart, lte: periodEnd },
     },
   });
-  
+
   let totalHours = 0;
   for (const tc of timecards) {
     totalHours += Number(tc.totalHours || 0);
@@ -117,20 +123,24 @@ export async function generateSafetyRiskSnapshot(
     recommendations.push({
       priority: "critical",
       action: "Conduct Safety Stand-Down",
-      reason: "High risk score or lost time incident detected in recent period.",
+      reason:
+        "High risk score or lost time incident detected in recent period.",
     });
   }
   if (nearMissCount > 0) {
     recommendations.push({
       priority: "medium",
       action: "Review Near Miss Logs",
-      reason: "Identify root causes of near misses before they become recordables.",
+      reason:
+        "Identify root causes of near misses before they become recordables.",
     });
   }
 
   // Trend detection
   // Compare to previous period
-  const prevPeriodStart = new Date(periodStart.getTime() - periodDays * 24 * 60 * 60 * 1000);
+  const prevPeriodStart = new Date(
+    periodStart.getTime() - periodDays * 24 * 60 * 60 * 1000,
+  );
   const prevIncidents = await prisma.safetyIncident.count({
     where: {
       projectId,
@@ -147,7 +157,9 @@ export async function generateSafetyRiskSnapshot(
   }
 
   const weatherCorrelation = {
-    highRiskWeather: Object.keys(weatherCount).filter(w => weatherCount[w] >= 2),
+    highRiskWeather: Object.keys(weatherCount).filter(
+      (w) => weatherCount[w] >= 2,
+    ),
     incidentsByWeather: weatherCount,
   };
 

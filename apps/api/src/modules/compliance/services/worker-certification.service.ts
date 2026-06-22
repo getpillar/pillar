@@ -47,9 +47,7 @@ export const getCertificationById = async (id: string, tenantId: string) => {
 
 export const getExpiringCertifications = async (tenantId: string) => {
   const now = new Date();
-  const ninetyDaysFromNow = new Date(
-    now.getTime() + 90 * 24 * 60 * 60 * 1000,
-  );
+  const ninetyDaysFromNow = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
 
   const certs = await prisma.workerCertification.findMany({
     where: {

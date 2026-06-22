@@ -27,21 +27,27 @@ export const vendorPerformanceLogSchema = z.object({
   weight: z.number().or(z.string().transform(Number)),
   notes: z.string().nullable().optional(),
   daysVariance: z.number().int().nullable().optional(),
-  amountVariance: z.number().or(z.string().transform(Number)).nullable().optional(),
+  amountVariance: z
+    .number()
+    .or(z.string().transform(Number))
+    .nullable()
+    .optional(),
   loggedBy: z.string(),
   loggedAt: z.string().or(z.date()),
 });
 
-export const createVendorPerformanceLogSchema = vendorPerformanceLogSchema.pick({
-  vendorId: true,
-  purchaseOrderId: true,
-  category: true,
-  score: true,
-  weight: true,
-  notes: true,
-  daysVariance: true,
-  amountVariance: true,
-});
+export const createVendorPerformanceLogSchema = vendorPerformanceLogSchema.pick(
+  {
+    vendorId: true,
+    purchaseOrderId: true,
+    category: true,
+    score: true,
+    weight: true,
+    notes: true,
+    daysVariance: true,
+    amountVariance: true,
+  },
+);
 
 // ── Risk Profile ─────────────────────────────────────────────────────────────
 
@@ -95,8 +101,12 @@ export const vendorLeaderboardEntrySchema = z.object({
 
 export type PerformanceCategory = z.infer<typeof performanceCategorySchema>;
 export type VendorPerformanceLog = z.infer<typeof vendorPerformanceLogSchema>;
-export type CreateVendorPerformanceLogInput = z.infer<typeof createVendorPerformanceLogSchema>;
+export type CreateVendorPerformanceLogInput = z.infer<
+  typeof createVendorPerformanceLogSchema
+>;
 export type VendorRiskProfile = z.infer<typeof vendorRiskProfileSchema>;
 export type ConcentrationRisk = z.infer<typeof concentrationRiskSchema>;
 export type ConcentrationVendor = z.infer<typeof concentrationVendorSchema>;
-export type VendorLeaderboardEntry = z.infer<typeof vendorLeaderboardEntrySchema>;
+export type VendorLeaderboardEntry = z.infer<
+  typeof vendorLeaderboardEntrySchema
+>;

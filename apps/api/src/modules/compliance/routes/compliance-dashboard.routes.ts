@@ -15,9 +15,8 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
       });
     }
 
-    const result = await ComplianceDashboardService.getDashboardSummary(
-      tenantId,
-    );
+    const result =
+      await ComplianceDashboardService.getDashboardSummary(tenantId);
 
     return reply.send({ success: true, data: result.data });
   });

@@ -39,7 +39,14 @@ export const getProjectActivity = async (params: {
   page?: string;
   limit?: string;
 }) => {
-  const { projectId, tenantId, entityType, action, page = "1", limit = "50" } = params;
+  const {
+    projectId,
+    tenantId,
+    entityType,
+    action,
+    page = "1",
+    limit = "50",
+  } = params;
 
   const where = {
     projectId,
@@ -78,7 +85,10 @@ export const getProjectActivity = async (params: {
   };
 };
 
-export const getRecentTenantActivity = async (tenantId: string, limit = "20") => {
+export const getRecentTenantActivity = async (
+  tenantId: string,
+  limit = "20",
+) => {
   const activities = await prisma.activityLog.findMany({
     where: { tenantId },
     take: Math.min(parseInt(limit), 100),

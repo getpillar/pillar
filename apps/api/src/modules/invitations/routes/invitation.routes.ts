@@ -1,8 +1,4 @@
-import type {
-  FastifyPluginAsync,
-  FastifyRequest,
-  FastifyReply,
-} from "fastify";
+import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import { requireRole } from "../../../plugins/authorize.plugin.js";
@@ -12,8 +8,6 @@ const createInvitationSchema = z.object({
   email: z.string().email(),
   role: z.enum(["admin", "manager", "member", "viewer", "client"]),
 });
-
-
 
 export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
   const authHook = async (request: FastifyRequest, reply: FastifyReply) => {

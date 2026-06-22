@@ -18,7 +18,9 @@ export type WorkerSkill = z.infer<typeof workerSkillSchema>;
 
 export const createWorkerSkillSchema = z.object({
   skillName: z.string().min(1, "Skill name is required"),
-  proficiency: z.enum(["beginner", "intermediate", "advanced", "expert"]).default("intermediate"),
+  proficiency: z
+    .enum(["beginner", "intermediate", "advanced", "expert"])
+    .default("intermediate"),
   certRequired: z.boolean().default(false),
 });
 
@@ -107,8 +109,12 @@ export const createShiftAssignmentSchema = z.object({
   workerId: z.string().min(1, "Worker ID is required"),
   projectId: z.string().min(1, "Project ID is required"),
   shiftDate: z.string(),
-  startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format must be HH:MM"),
-  endTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format must be HH:MM"),
+  startTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format must be HH:MM"),
+  endTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format must be HH:MM"),
   hoursScheduled: z.number().min(0.5),
   shiftType: z.string().default("regular"),
   taskDescription: z.string().optional(),
@@ -116,20 +122,30 @@ export const createShiftAssignmentSchema = z.object({
   notes: z.string().optional(),
 });
 
-export type CreateShiftAssignmentInput = z.infer<typeof createShiftAssignmentSchema>;
+export type CreateShiftAssignmentInput = z.infer<
+  typeof createShiftAssignmentSchema
+>;
 
-export const updateShiftAssignmentSchema = createShiftAssignmentSchema.partial().extend({
-  hoursActual: z.number().optional(),
-});
+export const updateShiftAssignmentSchema = createShiftAssignmentSchema
+  .partial()
+  .extend({
+    hoursActual: z.number().optional(),
+  });
 
-export type UpdateShiftAssignmentInput = z.infer<typeof updateShiftAssignmentSchema>;
+export type UpdateShiftAssignmentInput = z.infer<
+  typeof updateShiftAssignmentSchema
+>;
 
 export const bulkCreateShiftSchema = z.object({
   workerIds: z.array(z.string()).min(1),
   projectId: z.string().min(1),
   shiftDate: z.string(),
-  startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format must be HH:MM"),
-  endTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format must be HH:MM"),
+  startTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format must be HH:MM"),
+  endTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format must be HH:MM"),
   hoursScheduled: z.number().min(0.5),
   shiftType: z.string().default("regular"),
   taskDescription: z.string().optional(),
@@ -159,7 +175,7 @@ export const capacitySummarySchema = z.object({
       projectName: z.string(),
       workersAssigned: z.number(),
       hoursScheduled: z.number(),
-    })
+    }),
   ),
 });
 

@@ -88,10 +88,11 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       });
     }
 
-    const result = await InsuranceCertificateService.getInsuranceCertificateById(
-      id,
-      tenantId,
-    );
+    const result =
+      await InsuranceCertificateService.getInsuranceCertificateById(
+        id,
+        tenantId,
+      );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({
@@ -117,10 +118,11 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       });
     }
 
-    const result = await InsuranceCertificateService.getProjectInsuranceCertificates(
-      projectId,
-      tenantId,
-    );
+    const result =
+      await InsuranceCertificateService.getProjectInsuranceCertificates(
+        projectId,
+        tenantId,
+      );
 
     return reply.send({
       success: true,
@@ -141,10 +143,11 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       });
     }
 
-    const result = await InsuranceCertificateService.getSubcontractorInsuranceCertificates(
-      subcontractorId,
-      tenantId,
-    );
+    const result =
+      await InsuranceCertificateService.getSubcontractorInsuranceCertificates(
+        subcontractorId,
+        tenantId,
+      );
 
     return reply.send({
       success: true,
@@ -162,9 +165,10 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       });
     }
 
-    const result = await InsuranceCertificateService.getExpiringInsuranceCertificates(
-      tenantId,
-    );
+    const result =
+      await InsuranceCertificateService.getExpiringInsuranceCertificates(
+        tenantId,
+      );
 
     return reply.send({
       success: true,
@@ -184,11 +188,13 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
 
     const body = createCertificateSchema.parse(request.body);
 
-    const result = await InsuranceCertificateService.createInsuranceCertificate({
-      ...body,
-      tenantId,
-      userId: request.userId,
-    });
+    const result = await InsuranceCertificateService.createInsuranceCertificate(
+      {
+        ...body,
+        tenantId,
+        userId: request.userId,
+      },
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({
@@ -271,10 +277,11 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       });
     }
 
-    const result = await InsuranceCertificateService.requestInsuranceCertificateRenewal(
-      id,
-      tenantId,
-    );
+    const result =
+      await InsuranceCertificateService.requestInsuranceCertificateRenewal(
+        id,
+        tenantId,
+      );
 
     if (result.error === "INVALID_STATE") {
       return reply.status(400).send({

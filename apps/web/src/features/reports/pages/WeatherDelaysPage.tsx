@@ -50,10 +50,7 @@ const WEATHER_ICONS: Record<string, React.ReactNode> = {
   other: <CloudRain className="h-4 w-4" />,
 };
 
-const FILTER_TABS = [
-  { value: "", label: "All" },
-  ...WEATHER_TYPES,
-];
+const FILTER_TABS = [{ value: "", label: "All" }, ...WEATHER_TYPES];
 
 interface CreateForm {
   delayDate: string;
@@ -119,8 +116,7 @@ export function WeatherDelaysPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
-      weatherDelayApi.create(data),
+    mutationFn: (data: Record<string, unknown>) => weatherDelayApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["weather-delays", projectId],
@@ -263,7 +259,7 @@ export function WeatherDelaysPage() {
                   {WEATHER_ICONS[type] || WEATHER_ICONS.other}
                 </span>
                 <span className="text-xs text-white font-medium capitalize">
-                  {WEATHER_TYPES.find(t => t.value === type)?.label || type}
+                  {WEATHER_TYPES.find((t) => t.value === type)?.label || type}
                 </span>
                 <span className="text-[10px] text-[#4A5568] font-mono">
                   {data.count}× · {data.hoursLost.toFixed(1)}h

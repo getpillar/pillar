@@ -61,27 +61,27 @@ export type CreateSubmittalInput = z.infer<typeof createSubmittalSchema>;
 export const updateSubmittalSchema = z.object({
   title: z.string().optional(),
   description: z.string().nullable().optional(),
-  type: z.enum(["product_data", "shop_drawing", "sample", "mockup", "other"]).optional(),
+  type: z
+    .enum(["product_data", "shop_drawing", "sample", "mockup", "other"])
+    .optional(),
   specSection: z.string().nullable().optional(),
-  status: z.enum([
-    "draft",
-    "open",
-    "under_review",
-    "approved",
-    "approved_as_noted",
-    "revise_and_resubmit",
-    "rejected",
-    "closed",
-  ]).optional(),
+  status: z
+    .enum([
+      "draft",
+      "open",
+      "under_review",
+      "approved",
+      "approved_as_noted",
+      "revise_and_resubmit",
+      "rejected",
+      "closed",
+    ])
+    .optional(),
   priority: z.enum(["low", "normal", "high", "urgent"]).optional(),
   assignedToId: z.string().uuid().nullable().optional(),
-  ballInCourt: z.enum([
-    "contractor",
-    "architect",
-    "engineer",
-    "owner",
-    "consultant",
-  ]).optional(),
+  ballInCourt: z
+    .enum(["contractor", "architect", "engineer", "owner", "consultant"])
+    .optional(),
   dueDate: z.coerce.date().optional(),
   officialResponse: z.string().nullable().optional(),
 });

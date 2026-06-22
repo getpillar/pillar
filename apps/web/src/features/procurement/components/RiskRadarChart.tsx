@@ -27,7 +27,10 @@ export const RiskRadarChart: React.FC<RiskRadarChartProps> = ({
 
   return (
     <ResponsiveContainer width="100%" height={220}>
-      <RadarChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
+      <RadarChart
+        data={data}
+        margin={{ top: 10, right: 20, bottom: 10, left: 20 }}
+      >
         <PolarGrid stroke="#2A2A2A" />
         <PolarAngleAxis
           dataKey="subject"
@@ -42,9 +45,16 @@ export const RiskRadarChart: React.FC<RiskRadarChartProps> = ({
           dot={{ r: 4, fill: "#A68B5B" }}
         />
         <Tooltip
-          contentStyle={{ background: "#111", border: "1px solid #1A1A1A", color: "#fff" }}
+          contentStyle={{
+            background: "#111",
+            border: "1px solid #1A1A1A",
+            color: "#fff",
+          }}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          formatter={(value: any) => [`${Number(value).toFixed(1)} / 100`, "Score"]}
+          formatter={(value: any) => [
+            `${Number(value).toFixed(1)} / 100`,
+            "Score",
+          ]}
         />
       </RadarChart>
     </ResponsiveContainer>

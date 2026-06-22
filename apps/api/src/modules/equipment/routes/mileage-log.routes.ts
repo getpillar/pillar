@@ -135,11 +135,9 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
     }
 
     if (result.error === "INVALID_MILEAGE") {
-      return reply
-        .status(400)
-        .send({
-          error: { message: "odometerEnd must be greater than odometerStart" },
-        });
+      return reply.status(400).send({
+        error: { message: "odometerEnd must be greater than odometerStart" },
+      });
     }
 
     return reply.status(201).send({ data: result.data });

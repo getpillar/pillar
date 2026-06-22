@@ -11,7 +11,7 @@ import {
   XCircle,
   Clock,
   AlertTriangle,
-  Building
+  Building,
 } from "lucide-react";
 import { utilityLocateApi } from "@/lib/api";
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
@@ -24,7 +24,10 @@ const STATUS_TABS = [
   { value: "expired", label: "Expired" },
 ];
 
-const UTILITY_LOCATE_STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
+const UTILITY_LOCATE_STATUS_VARIANT: Record<
+  string,
+  "success" | "warning" | "danger" | "neutral"
+> = {
   pending: "neutral",
   marked: "success",
   cleared: "neutral",
@@ -61,9 +64,12 @@ export function UtilityLocatesPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => utilityLocateApi.create(data),
+    mutationFn: (data: Record<string, unknown>) =>
+      utilityLocateApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["utility-locates", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: ["utility-locates", projectId],
+      });
       setShowCreate(false);
       setForm(defaultForm);
     },
@@ -73,7 +79,9 @@ export function UtilityLocatesPage() {
     mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
       utilityLocateApi.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["utility-locates", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: ["utility-locates", projectId],
+      });
     },
   });
 
@@ -96,9 +104,12 @@ export function UtilityLocatesPage() {
   };
 
   const getResultIcon = (status: string) => {
-    if (status === "marked") return <CheckCircle className="h-4 w-4 text-[#4A9079]" />;
-    if (status === "cleared") return <CheckCircle className="h-4 w-4 text-[#4A5568]" />;
-    if (status === "expired") return <XCircle className="h-4 w-4 text-[#9E534F]" />;
+    if (status === "marked")
+      return <CheckCircle className="h-4 w-4 text-[#4A9079]" />;
+    if (status === "cleared")
+      return <CheckCircle className="h-4 w-4 text-[#4A5568]" />;
+    if (status === "expired")
+      return <XCircle className="h-4 w-4 text-[#9E534F]" />;
     return <Clock className="h-4 w-4 text-[#A68B5B]" />;
   };
 
@@ -188,20 +199,21 @@ export function UtilityLocatesPage() {
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-start gap-4 flex-1">
-                    <div className="mt-0.5">
-                      {getResultIcon(locate.status)}
-                    </div>
+                    <div className="mt-0.5">{getResultIcon(locate.status)}</div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-3 mb-1">
                         <span className="text-[10px] text-[#4A5568] font-mono">
                           TICKET #{locate.ticketNumber}
                         </span>
                         <StatusBadge
-                          variant={UTILITY_LOCATE_STATUS_VARIANT[locate.status] ?? "neutral"}
+                          variant={
+                            UTILITY_LOCATE_STATUS_VARIANT[locate.status] ??
+                            "neutral"
+                          }
                           label={locate.status.replace(/_/g, " ")}
                         />
                       </div>
-                      
+
                       <div className="flex flex-wrap gap-4 text-xs text-[#718096] mt-3">
                         {locate.utilityCompany && (
                           <span className="flex items-center gap-1.5">
@@ -212,13 +224,15 @@ export function UtilityLocatesPage() {
                         {locate.requestedAt && (
                           <span className="flex items-center gap-1.5">
                             <Calendar className="h-3 w-3" />
-                            Requested: {new Date(locate.requestedAt).toLocaleDateString()}
+                            Requested:{" "}
+                            {new Date(locate.requestedAt).toLocaleDateString()}
                           </span>
                         )}
                         {locate.expiresAt && (
                           <span className="flex items-center gap-1.5">
                             <AlertTriangle className="h-3 w-3" />
-                            Expires: {new Date(locate.expiresAt).toLocaleDateString()}
+                            Expires:{" "}
+                            {new Date(locate.expiresAt).toLocaleDateString()}
                           </span>
                         )}
                       </div>
@@ -234,13 +248,23 @@ export function UtilityLocatesPage() {
                   {["pending"].includes(locate.status) && (
                     <div className="flex gap-2">
                       <button
-                        onClick={() => updateMutation.mutate({ id: locate.id, data: { status: "marked" } })}
+                        onClick={() =>
+                          updateMutation.mutate({
+                            id: locate.id,
+                            data: { status: "marked" },
+                          })
+                        }
                         className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#4A9079] border border-[#4A9079]/30 hover:bg-[#4A9079]/10 transition-colors"
                       >
                         Marked
                       </button>
                       <button
-                        onClick={() => updateMutation.mutate({ id: locate.id, data: { status: "cleared" } })}
+                        onClick={() =>
+                          updateMutation.mutate({
+                            id: locate.id,
+                            data: { status: "cleared" },
+                          })
+                        }
                         className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#4A5568] border border-[#4A5568]/30 hover:bg-[#4A5568]/10 transition-colors"
                       >
                         Cleared
@@ -250,7 +274,12 @@ export function UtilityLocatesPage() {
                   {["marked", "cleared"].includes(locate.status) && (
                     <div className="flex gap-2">
                       <button
-                        onClick={() => updateMutation.mutate({ id: locate.id, data: { status: "expired" } })}
+                        onClick={() =>
+                          updateMutation.mutate({
+                            id: locate.id,
+                            data: { status: "expired" },
+                          })
+                        }
                         className="px-3 py-1 text-[10px] uppercase tracking-wider text-[#9E534F] border border-[#9E534F]/30 hover:bg-[#9E534F]/10 transition-colors"
                       >
                         Set Expired
@@ -285,7 +314,9 @@ export function UtilityLocatesPage() {
                 <input
                   type="text"
                   value={form.ticketNumber}
-                  onChange={(e) => setForm({ ...form, ticketNumber: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, ticketNumber: e.target.value })
+                  }
                   placeholder="e.g., 20241015-001"
                   className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
                 />
@@ -297,7 +328,9 @@ export function UtilityLocatesPage() {
                 <input
                   type="text"
                   value={form.utilityCompany}
-                  onChange={(e) => setForm({ ...form, utilityCompany: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, utilityCompany: e.target.value })
+                  }
                   placeholder="e.g., USIC, PG&E"
                   className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
                 />
@@ -310,7 +343,9 @@ export function UtilityLocatesPage() {
                   <input
                     type="date"
                     value={form.requestedAt}
-                    onChange={(e) => setForm({ ...form, requestedAt: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, requestedAt: e.target.value })
+                    }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   />
                 </div>
@@ -321,7 +356,9 @@ export function UtilityLocatesPage() {
                   <input
                     type="date"
                     value={form.expiresAt}
-                    onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, expiresAt: e.target.value })
+                    }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   />
                 </div>

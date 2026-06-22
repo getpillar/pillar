@@ -61,13 +61,17 @@ export const updateResourceBooking = async (
   data: Record<string, unknown>,
 ) => {
   const updateData: Record<string, unknown> = {};
-  if (data.resourceType !== undefined) updateData.resourceType = data.resourceType;
+  if (data.resourceType !== undefined)
+    updateData.resourceType = data.resourceType;
   if (data.title !== undefined) updateData.title = data.title;
   if (data.description !== undefined) updateData.description = data.description;
   if (data.status !== undefined) updateData.status = data.status;
-  if (data.subcontractorId !== undefined) updateData.subcontractorId = data.subcontractorId;
-  if (data.startTime !== undefined) updateData.startTime = new Date(data.startTime as string);
-  if (data.endTime !== undefined) updateData.endTime = new Date(data.endTime as string);
+  if (data.subcontractorId !== undefined)
+    updateData.subcontractorId = data.subcontractorId;
+  if (data.startTime !== undefined)
+    updateData.startTime = new Date(data.startTime as string);
+  if (data.endTime !== undefined)
+    updateData.endTime = new Date(data.endTime as string);
 
   const result = await prisma.resourceBooking.updateMany({
     where: { id, tenantId },
