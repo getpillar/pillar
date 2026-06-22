@@ -3,8 +3,8 @@ import { z } from "zod";
 // ── Revision Comparison Request ──────────────────────────────────────────────
 export const revisionComparisonSchema = z.object({
   documentId: z.string().uuid(),
-  versionA: z.number().int().min(1),    // "Old" version number
-  versionB: z.number().int().min(1),    // "New" version number
+  versionA: z.number().int().min(1), // "Old" version number
+  versionB: z.number().int().min(1), // "New" version number
   pageNumber: z.number().int().min(1).default(1),
 });
 
@@ -23,10 +23,12 @@ export const versionPairSchema = z.object({
     sizeBytes: z.number().nullable(),
     changeNotes: z.string().nullable(),
     createdAt: z.coerce.date(),
-    uploader: z.object({
-      id: z.string(),
-      name: z.string(),
-    }).nullable(),
+    uploader: z
+      .object({
+        id: z.string(),
+        name: z.string(),
+      })
+      .nullable(),
   }),
   versionB: z.object({
     id: z.string().uuid(),
@@ -37,10 +39,12 @@ export const versionPairSchema = z.object({
     sizeBytes: z.number().nullable(),
     changeNotes: z.string().nullable(),
     createdAt: z.coerce.date(),
-    uploader: z.object({
-      id: z.string(),
-      name: z.string(),
-    }).nullable(),
+    uploader: z
+      .object({
+        id: z.string(),
+        name: z.string(),
+      })
+      .nullable(),
   }),
 });
 

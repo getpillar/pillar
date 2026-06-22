@@ -7,7 +7,9 @@ export const SiteLogisticsMarkerTypeSchema = z.enum([
   "restroom",
 ]);
 
-export type SiteLogisticsMarkerType = z.infer<typeof SiteLogisticsMarkerTypeSchema>;
+export type SiteLogisticsMarkerType = z.infer<
+  typeof SiteLogisticsMarkerTypeSchema
+>;
 
 export const SiteLogisticsMarkerSchema = z.object({
   id: z.string(),
@@ -37,7 +39,9 @@ export const CreateSiteLogisticsPlanSchema = z.object({
   name: z.string().min(1, "Name is required").max(255),
 });
 
-export type CreateSiteLogisticsPlanInput = z.infer<typeof CreateSiteLogisticsPlanSchema>;
+export type CreateSiteLogisticsPlanInput = z.infer<
+  typeof CreateSiteLogisticsPlanSchema
+>;
 
 export const UpdateSiteLogisticsPlanSchema = z.object({
   name: z.string().min(1).max(255).optional(),
@@ -45,4 +49,6 @@ export const UpdateSiteLogisticsPlanSchema = z.object({
   markers: z.array(SiteLogisticsMarkerSchema).optional(),
 });
 
-export type UpdateSiteLogisticsPlanInput = z.infer<typeof UpdateSiteLogisticsPlanSchema>;
+export type UpdateSiteLogisticsPlanInput = z.infer<
+  typeof UpdateSiteLogisticsPlanSchema
+>;

@@ -138,7 +138,7 @@ export function MeetingMinutesPage() {
                 <h3 className="text-base font-medium text-white group-hover:text-[#A68B5B] transition-colors line-clamp-1">
                   {meeting.title}
                 </h3>
-                
+
                 <div className="flex items-center gap-2 mt-2">
                   <span className="text-xs px-2 py-0.5 bg-[#111111] text-[#718096] uppercase tracking-wider">
                     {meeting.meetingType}
@@ -153,7 +153,8 @@ export function MeetingMinutesPage() {
                   {(meeting.startTime || meeting.endTime) && (
                     <div className="flex items-center gap-2 text-xs text-[#718096]">
                       <Clock className="h-3.5 w-3.5" />
-                      {meeting.startTime} {meeting.endTime ? `- ${meeting.endTime}` : ""}
+                      {meeting.startTime}{" "}
+                      {meeting.endTime ? `- ${meeting.endTime}` : ""}
                     </div>
                   )}
                 </div>
@@ -165,9 +166,16 @@ export function MeetingMinutesPage() {
                     <Users className="h-3.5 w-3.5" />
                     {meeting.attendees ? meeting.attendees.length : 0}
                   </span>
-                  <span className="flex items-center gap-1.5" title="Open Action Items">
+                  <span
+                    className="flex items-center gap-1.5"
+                    title="Open Action Items"
+                  >
                     <CheckCircle className="h-3.5 w-3.5" />
-                    {(meeting as MeetingMinutes & { _count?: { actionItems?: number } })._count?.actionItems ?? 0}
+                    {(
+                      meeting as MeetingMinutes & {
+                        _count?: { actionItems?: number };
+                      }
+                    )._count?.actionItems ?? 0}
                   </span>
                 </div>
                 <ArrowRight className="h-4 w-4 text-[#4A5568] group-hover:text-[#A68B5B] transition-colors" />
@@ -212,7 +220,10 @@ export function MeetingMinutesPage() {
                   <select
                     value={form.meetingType}
                     onChange={(e) =>
-                      setForm({ ...form, meetingType: e.target.value as MeetingType })
+                      setForm({
+                        ...form,
+                        meetingType: e.target.value as MeetingType,
+                      })
                     }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors uppercase"
                   >
@@ -244,7 +255,9 @@ export function MeetingMinutesPage() {
                   <input
                     type="time"
                     value={form.startTime}
-                    onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, startTime: e.target.value })
+                    }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   />
                 </div>
@@ -255,7 +268,9 @@ export function MeetingMinutesPage() {
                   <input
                     type="time"
                     value={form.endTime}
-                    onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, endTime: e.target.value })
+                    }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   />
                 </div>
@@ -268,7 +283,9 @@ export function MeetingMinutesPage() {
                 <input
                   type="text"
                   value={form.location}
-                  onChange={(e) => setForm({ ...form, location: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, location: e.target.value })
+                  }
                   placeholder="e.g., Jobsite Trailer or Zoom Link"
                   className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                 />

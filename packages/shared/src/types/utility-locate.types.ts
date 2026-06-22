@@ -7,7 +7,7 @@ export const UtilityLocateSchema = z.object({
   ticketNumber: z.string().min(1, "Ticket number is required"),
   utilityCompany: z.string().nullable().optional(),
   requestedAt: z.string().nullable().optional(), // ISO date string
-  expiresAt: z.string().nullable().optional(),   // ISO date string
+  expiresAt: z.string().nullable().optional(), // ISO date string
   status: z.enum(["pending", "marked", "cleared", "expired"]),
   notes: z.string().nullable().optional(),
   requestedById: z.string().uuid().nullable().optional(),
@@ -28,8 +28,13 @@ export const CreateUtilityLocateSchema = UtilityLocateSchema.pick({
   status: z.enum(["pending", "marked", "cleared", "expired"]).optional(),
 });
 
-export type CreateUtilityLocateInput = z.infer<typeof CreateUtilityLocateSchema>;
+export type CreateUtilityLocateInput = z.infer<
+  typeof CreateUtilityLocateSchema
+>;
 
-export const UpdateUtilityLocateSchema = CreateUtilityLocateSchema.partial().omit({ projectId: true });
+export const UpdateUtilityLocateSchema =
+  CreateUtilityLocateSchema.partial().omit({ projectId: true });
 
-export type UpdateUtilityLocateInput = z.infer<typeof UpdateUtilityLocateSchema>;
+export type UpdateUtilityLocateInput = z.infer<
+  typeof UpdateUtilityLocateSchema
+>;

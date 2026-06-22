@@ -105,9 +105,8 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
       });
     }
 
-    const result = await WorkerCertificationService.getExpiringCertifications(
-      tenantId,
-    );
+    const result =
+      await WorkerCertificationService.getExpiringCertifications(tenantId);
 
     return reply.send({
       success: true,

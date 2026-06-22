@@ -154,7 +154,11 @@ export const punchListRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await PunchListService.updatePunchListItem(id, tenantId, body);
+    const result = await PunchListService.updatePunchListItem(
+      id,
+      tenantId,
+      body,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({
@@ -209,7 +213,11 @@ export const punchListRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await PunchListService.verifyPunchListItem(id, tenantId, userId);
+    const result = await PunchListService.verifyPunchListItem(
+      id,
+      tenantId,
+      userId,
+    );
 
     if (result.error === "INVALID_STATE") {
       return reply.status(400).send({

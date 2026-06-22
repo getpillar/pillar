@@ -15,7 +15,7 @@ export const getCheckRuns = async (tenantId: string) => {
 export const getCheckRunById = async (id: string, tenantId: string) => {
   const run = await prisma.checkRun.findUnique({
     where: { id, tenantId },
-    include: { items: true },
+    include: { items: { where: { deletedAt: null } } },
   });
 
   if (!run) {
@@ -38,10 +38,9 @@ export const createCheckRun = async (params: {
   const { tenantId, userId } = params;
 
   const count = await prisma.checkRun.count({ where: { tenantId } });
-  const runNumber = `CR-${new Date().getFullYear()}-${String(count + 1).padStart(
-    3,
-    "0",
-  )}`;
+  const runNumber = `CR-${new Date().getFullYear()}-${String(
+    count + 1,
+  ).padStart(3, "0")}`;
 
   const run = await prisma.checkRun.create({
     data: {
@@ -82,7 +81,9 @@ export const addCheckRunItem = async (
         memo: data.memo ? String(data.memo) : undefined,
         sourceType: data.sourceType ? String(data.sourceType) : undefined,
         sourceId: data.sourceId ? String(data.sourceId) : undefined,
-        invoiceNumbers: data.invoiceNumbers ? String(data.invoiceNumbers) : undefined,
+        invoiceNumbers: data.invoiceNumbers
+          ? String(data.invoiceNumbers)
+          : undefined,
       },
     });
 

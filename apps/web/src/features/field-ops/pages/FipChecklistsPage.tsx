@@ -44,7 +44,10 @@ const FILTER_TABS = [
   { value: "needs_correction", label: "Needs Correction" },
 ];
 
-const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
+const STATUS_VARIANT: Record<
+  string,
+  "success" | "warning" | "danger" | "neutral"
+> = {
   draft: "neutral",
   in_progress: "warning",
   passed: "success",
@@ -96,7 +99,8 @@ export function FipChecklistsPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: [...qk, filter],
-    queryFn: () => fipChecklistApi.listByProject(projectId!, { status: filter }),
+    queryFn: () =>
+      fipChecklistApi.listByProject(projectId!, { status: filter }),
     enabled: !!projectId,
   });
 
@@ -107,7 +111,8 @@ export function FipChecklistsPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (payload: Record<string, unknown>) => fipChecklistApi.create(payload),
+    mutationFn: (payload: Record<string, unknown>) =>
+      fipChecklistApi.create(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk });
       setShowCreate(false);
@@ -166,10 +171,17 @@ export function FipChecklistsPage() {
   };
 
   const addItem = () => {
-    setForm({ ...form, items: [...form.items, { title: "", description: "" }] });
+    setForm({
+      ...form,
+      items: [...form.items, { title: "", description: "" }],
+    });
   };
 
-  const updateItem = (index: number, field: keyof CreateFormItem, value: string) => {
+  const updateItem = (
+    index: number,
+    field: keyof CreateFormItem,
+    value: string,
+  ) => {
     const newItems = [...form.items];
     newItems[index][field] = value;
     setForm({ ...form, items: newItems });
@@ -267,7 +279,12 @@ export function FipChecklistsPage() {
       {/* Checklists List */}
       {checklists.length === 0 ? (
         <EmptyState
-          icon={<ClipboardCheck className="h-6 w-6 text-[#4A5568]" strokeWidth={1.5} />}
+          icon={
+            <ClipboardCheck
+              className="h-6 w-6 text-[#4A5568]"
+              strokeWidth={1.5}
+            />
+          }
           title="No FIP checklists found"
           description="Create your first First-In-Place checklist to establish quality standards."
           action={
@@ -285,7 +302,8 @@ export function FipChecklistsPage() {
             const isExpanded = expandedId === checklist.id;
             const isCompleteable =
               checklist.stats.pending === 0 &&
-              (checklist.status === "draft" || checklist.status === "in_progress");
+              (checklist.status === "draft" ||
+                checklist.status === "in_progress");
 
             return (
               <div
@@ -295,7 +313,9 @@ export function FipChecklistsPage() {
                 {/* Header Row (Clickable to expand) */}
                 <div
                   className="p-5 flex items-start justify-between gap-4 cursor-pointer hover:bg-[#111111]"
-                  onClick={() => setExpandedId(isExpanded ? null : checklist.id)}
+                  onClick={() =>
+                    setExpandedId(isExpanded ? null : checklist.id)
+                  }
                 >
                   <div className="flex items-start gap-4 flex-1">
                     <div className="mt-0.5">
@@ -313,7 +333,9 @@ export function FipChecklistsPage() {
                           {checklist.checklistNumber}
                         </span>
                         <StatusBadge
-                          variant={STATUS_VARIANT[checklist.status] ?? "neutral"}
+                          variant={
+                            STATUS_VARIANT[checklist.status] ?? "neutral"
+                          }
                           label={formatLabel(checklist.status)}
                         />
                         <span className="text-[10px] text-[#4A5568] px-2 py-0.5 border border-[#1A1A1A]">
@@ -328,7 +350,8 @@ export function FipChecklistsPage() {
                       <div className="flex flex-wrap gap-4 text-xs text-[#718096]">
                         <span className="flex items-center gap-1.5">
                           <ClipboardCheck className="h-3 w-3" />
-                          {checklist.stats.passed} / {checklist.stats.total} Passed
+                          {checklist.stats.passed} / {checklist.stats.total}{" "}
+                          Passed
                         </span>
                         {checklist.stats.failed > 0 && (
                           <span className="flex items-center gap-1.5 text-[#9E534F]">
@@ -376,7 +399,9 @@ export function FipChecklistsPage() {
                           <span className="uppercase tracking-wider opacity-70 block mb-1 text-[10px]">
                             Drawing Ref
                           </span>
-                          <span className="text-[#E1E1E1]">{checklist.drawingRef}</span>
+                          <span className="text-[#E1E1E1]">
+                            {checklist.drawingRef}
+                          </span>
                         </div>
                       )}
                       {checklist.specSection && (
@@ -384,14 +409,18 @@ export function FipChecklistsPage() {
                           <span className="uppercase tracking-wider opacity-70 block mb-1 text-[10px]">
                             Spec Section
                           </span>
-                          <span className="text-[#E1E1E1]">{checklist.specSection}</span>
+                          <span className="text-[#E1E1E1]">
+                            {checklist.specSection}
+                          </span>
                         </div>
                       )}
                       <div>
                         <span className="uppercase tracking-wider opacity-70 block mb-1 text-[10px]">
                           Created By
                         </span>
-                        <span className="text-[#E1E1E1]">{checklist.creator.name}</span>
+                        <span className="text-[#E1E1E1]">
+                          {checklist.creator.name}
+                        </span>
                       </div>
                       {checklist.inspectedAt && checklist.inspector && (
                         <div>
@@ -399,14 +428,18 @@ export function FipChecklistsPage() {
                             Inspected On
                           </span>
                           <span className="text-[#E1E1E1]">
-                            {new Date(checklist.inspectedAt).toLocaleDateString()} by{" "}
-                            {checklist.inspector.name}
+                            {new Date(
+                              checklist.inspectedAt,
+                            ).toLocaleDateString()}{" "}
+                            by {checklist.inspector.name}
                           </span>
                         </div>
                       )}
                     </div>
 
-                    <h4 className="text-sm font-medium text-white mb-3">Inspection Items</h4>
+                    <h4 className="text-sm font-medium text-white mb-3">
+                      Inspection Items
+                    </h4>
                     <div className="space-y-2">
                       {checklist.items?.map((item: FipChecklistItem) => (
                         <div
@@ -414,12 +447,16 @@ export function FipChecklistsPage() {
                           className="flex items-center justify-between p-3 border border-[#1A1A1A] bg-[#0A0A0A]"
                         >
                           <div className="flex-1">
-                            <p className="text-sm text-[#E1E1E1]">{item.title}</p>
+                            <p className="text-sm text-[#E1E1E1]">
+                              {item.title}
+                            </p>
                             {item.description && (
-                              <p className="text-xs text-[#718096] mt-1">{item.description}</p>
+                              <p className="text-xs text-[#718096] mt-1">
+                                {item.description}
+                              </p>
                             )}
                           </div>
-                          
+
                           {/* Item Actions */}
                           <div className="flex items-center gap-1 ml-4 bg-[#111111] p-1 border border-[#1A1A1A]">
                             <button
@@ -504,7 +541,9 @@ export function FipChecklistsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] w-full max-w-3xl max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#1A1A1A] shrink-0">
-              <h2 className="text-white font-medium">New First-In-Place Checklist</h2>
+              <h2 className="text-white font-medium">
+                New First-In-Place Checklist
+              </h2>
               <button
                 onClick={() => setShowCreate(false)}
                 className="text-[#4A5568] hover:text-white transition-colors"
@@ -512,7 +551,7 @@ export function FipChecklistsPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            
+
             <div className="p-6 overflow-y-auto flex-1">
               <div className="space-y-6">
                 {/* Metadata Section */}
@@ -521,7 +560,7 @@ export function FipChecklistsPage() {
                     <FileText className="h-4 w-4" />
                     Checklist Details
                   </h3>
-                  
+
                   <div className="space-y-4">
                     <div>
                       <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">
@@ -530,7 +569,9 @@ export function FipChecklistsPage() {
                       <input
                         type="text"
                         value={form.title}
-                        onChange={(e) => setForm({ ...form, title: e.target.value })}
+                        onChange={(e) =>
+                          setForm({ ...form, title: e.target.value })
+                        }
                         placeholder="e.g., Framing Mockup Room 205"
                         className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                       />
@@ -543,7 +584,9 @@ export function FipChecklistsPage() {
                         </label>
                         <select
                           value={form.trade}
-                          onChange={(e) => setForm({ ...form, trade: e.target.value })}
+                          onChange={(e) =>
+                            setForm({ ...form, trade: e.target.value })
+                          }
                           className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                         >
                           {FIP_TRADES.map((t) => (
@@ -560,7 +603,9 @@ export function FipChecklistsPage() {
                         <input
                           type="text"
                           value={form.location}
-                          onChange={(e) => setForm({ ...form, location: e.target.value })}
+                          onChange={(e) =>
+                            setForm({ ...form, location: e.target.value })
+                          }
                           placeholder="e.g., Level 2, Northeast Corner"
                           className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                         />
@@ -575,7 +620,9 @@ export function FipChecklistsPage() {
                         <input
                           type="text"
                           value={form.drawingRef}
-                          onChange={(e) => setForm({ ...form, drawingRef: e.target.value })}
+                          onChange={(e) =>
+                            setForm({ ...form, drawingRef: e.target.value })
+                          }
                           placeholder="e.g., A-102"
                           className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                         />
@@ -587,7 +634,9 @@ export function FipChecklistsPage() {
                         <input
                           type="text"
                           value={form.specSection}
-                          onChange={(e) => setForm({ ...form, specSection: e.target.value })}
+                          onChange={(e) =>
+                            setForm({ ...form, specSection: e.target.value })
+                          }
                           placeholder="e.g., 09 29 00"
                           className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                         />
@@ -620,14 +669,18 @@ export function FipChecklistsPage() {
                           <input
                             type="text"
                             value={item.title}
-                            onChange={(e) => updateItem(index, "title", e.target.value)}
+                            onChange={(e) =>
+                              updateItem(index, "title", e.target.value)
+                            }
                             placeholder={`Item ${index + 1} requirement...`}
                             className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                           />
                           <input
                             type="text"
                             value={item.description}
-                            onChange={(e) => updateItem(index, "description", e.target.value)}
+                            onChange={(e) =>
+                              updateItem(index, "description", e.target.value)
+                            }
                             placeholder="Optional acceptance criteria..."
                             className="w-full px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-[#718096] text-xs focus:outline-none focus:border-[#A68B5B] transition-colors"
                           />
@@ -644,7 +697,7 @@ export function FipChecklistsPage() {
                 </div>
               </div>
             </div>
-            
+
             <div className="flex justify-end gap-3 px-6 py-4 border-t border-[#1A1A1A] shrink-0">
               <button
                 onClick={() => setShowCreate(false)}
@@ -654,7 +707,11 @@ export function FipChecklistsPage() {
               </button>
               <button
                 onClick={handleCreate}
-                disabled={!form.title || !form.items[0].title || createMutation.isPending}
+                disabled={
+                  !form.title ||
+                  !form.items[0].title ||
+                  createMutation.isPending
+                }
                 className="px-5 py-2.5 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium uppercase tracking-wider hover:bg-[#B89C6C] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {createMutation.isPending ? "Creating..." : "Create Checklist"}

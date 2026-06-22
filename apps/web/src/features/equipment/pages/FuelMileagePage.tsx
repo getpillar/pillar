@@ -51,7 +51,10 @@ const TRIP_BADGE: Record<string, string> = {
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 export function FuelMileagePage() {
-  const { equipmentId, projectId } = useParams<{ equipmentId?: string; projectId?: string }>();
+  const { equipmentId, projectId } = useParams<{
+    equipmentId?: string;
+    projectId?: string;
+  }>();
   const [activeTab, setActiveTab] = useState<"fuel" | "mileage">("fuel");
   const [showFuelForm, setShowFuelForm] = useState(false);
   const [showMileageForm, setShowMileageForm] = useState(false);
@@ -100,14 +103,20 @@ export function FuelMileagePage() {
   const trendMap = new Map<string, { gallons: number; cost: number }>();
   for (const log of fuelLogs) {
     const d = new Date(log.fuelDate);
-    const key = d.toLocaleString("default", { month: "short", year: "2-digit" });
+    const key = d.toLocaleString("default", {
+      month: "short",
+      year: "2-digit",
+    });
     const existing = trendMap.get(key) ?? { gallons: 0, cost: 0 };
     trendMap.set(key, {
       gallons: existing.gallons + Number(log.gallons),
       cost: existing.cost + Number(log.totalCost ?? 0),
     });
   }
-  const trendData = Array.from(trendMap.entries()).map(([month, v]) => ({ month, ...v }));
+  const trendData = Array.from(trendMap.entries()).map(([month, v]) => ({
+    month,
+    ...v,
+  }));
 
   const isLoading = fuelLogsQuery.isLoading || mileageLogsQuery.isLoading;
 
@@ -182,11 +191,15 @@ export function FuelMileagePage() {
           {(fuelSummary?.byFuelType?.length ?? 0) > 0 && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-5">
-                <h3 className="text-sm font-semibold text-white mb-4">CO₂ by Fuel Type</h3>
+                <h3 className="text-sm font-semibold text-white mb-4">
+                  CO₂ by Fuel Type
+                </h3>
                 <EmissionsChart data={fuelSummary?.byFuelType ?? []} />
               </div>
               <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-5">
-                <h3 className="text-sm font-semibold text-white mb-4">Monthly Consumption Trend</h3>
+                <h3 className="text-sm font-semibold text-white mb-4">
+                  Monthly Consumption Trend
+                </h3>
                 <ConsumptionTrend data={trendData} />
               </div>
             </div>
@@ -200,7 +213,11 @@ export function FuelMileagePage() {
                 onClick={() => setShowFuelForm(!showFuelForm)}
                 className="flex items-center gap-2 px-3 py-1.5 bg-[#A68B5B] text-black rounded text-sm font-medium hover:bg-[#8A7048] transition-colors"
               >
-                {showFuelForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {showFuelForm ? (
+                  <X className="w-4 h-4" />
+                ) : (
+                  <Plus className="w-4 h-4" />
+                )}
                 {showFuelForm ? "Cancel" : "Log Fuel"}
               </button>
             </div>
@@ -220,37 +237,66 @@ export function FuelMileagePage() {
               <table className="w-full text-left min-w-[650px]">
                 <thead>
                   <tr className="bg-[#0A0A0A]">
-                    {["Date", "Type", "Gallons", "Cost", "CO₂ (lbs)", "Source", "Meter"].map((h) => (
-                      <th key={h} className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">{h}</th>
+                    {[
+                      "Date",
+                      "Type",
+                      "Gallons",
+                      "Cost",
+                      "CO₂ (lbs)",
+                      "Source",
+                      "Meter",
+                    ].map((h) => (
+                      <th
+                        key={h}
+                        className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]"
+                      >
+                        {h}
+                      </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {fuelLogs.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-10 text-center text-gray-500 text-sm">
+                      <td
+                        colSpan={7}
+                        className="py-10 text-center text-gray-500 text-sm"
+                      >
                         No fuel logs yet. Click "Log Fuel" to get started.
                       </td>
                     </tr>
                   ) : (
                     fuelLogs.map((log) => (
-                      <tr key={log.id} className="border-b border-[#1A1A1A] hover:bg-[#111] transition-colors">
+                      <tr
+                        key={log.id}
+                        className="border-b border-[#1A1A1A] hover:bg-[#111] transition-colors"
+                      >
                         <td className="py-3 px-4 text-sm text-gray-300">
                           {new Date(log.fuelDate).toLocaleDateString()}
                         </td>
-                        <td className="py-3 px-4 text-sm text-white capitalize">{log.fuelType}</td>
-                        <td className="py-3 px-4 text-sm text-white font-mono">{Number(log.gallons).toFixed(1)}</td>
+                        <td className="py-3 px-4 text-sm text-white capitalize">
+                          {log.fuelType}
+                        </td>
+                        <td className="py-3 px-4 text-sm text-white font-mono">
+                          {Number(log.gallons).toFixed(1)}
+                        </td>
                         <td className="py-3 px-4 text-sm text-green-400">
-                          {log.totalCost ? `$${Number(log.totalCost).toFixed(2)}` : "—"}
+                          {log.totalCost
+                            ? `$${Number(log.totalCost).toFixed(2)}`
+                            : "—"}
                         </td>
                         <td className="py-3 px-4 text-sm text-red-400">
-                          {log.co2Pounds ? Number(log.co2Pounds).toFixed(1) : "—"}
+                          {log.co2Pounds
+                            ? Number(log.co2Pounds).toFixed(1)
+                            : "—"}
                         </td>
                         <td className="py-3 px-4 text-sm text-gray-400 capitalize">
                           {log.fuelSource.replace(/_/g, " ")}
                         </td>
                         <td className="py-3 px-4 text-sm text-gray-400">
-                          {log.meterReading ? `${Number(log.meterReading).toFixed(0)} ${log.meterUnit ?? ""}` : "—"}
+                          {log.meterReading
+                            ? `${Number(log.meterReading).toFixed(0)} ${log.meterUnit ?? ""}`
+                            : "—"}
                         </td>
                       </tr>
                     ))
@@ -300,24 +346,47 @@ export function FuelMileagePage() {
           {(mileageSummary?.byMonth?.length ?? 0) > 0 && (
             <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg overflow-hidden">
               <div className="p-4 border-b border-[#1A1A1A]">
-                <h3 className="text-sm font-semibold text-white">{year} Monthly Deduction Summary</h3>
+                <h3 className="text-sm font-semibold text-white">
+                  {year} Monthly Deduction Summary
+                </h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left min-w-[400px]">
                   <thead>
                     <tr className="bg-[#111]">
-                      {["Month", "Business Miles", "IRS Deduction", "Trips"].map((h) => (
-                        <th key={h} className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">{h}</th>
+                      {[
+                        "Month",
+                        "Business Miles",
+                        "IRS Deduction",
+                        "Trips",
+                      ].map((h) => (
+                        <th
+                          key={h}
+                          className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]"
+                        >
+                          {h}
+                        </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {mileageSummary?.byMonth.map((row) => (
-                      <tr key={row.month} className="border-b border-[#1A1A1A] hover:bg-[#111]">
-                        <td className="py-3 px-4 text-sm text-gray-300">{row.month}</td>
-                        <td className="py-3 px-4 text-sm text-white font-mono">{row.miles.toFixed(1)} mi</td>
-                        <td className="py-3 px-4 text-sm text-green-400">${row.deduction.toFixed(2)}</td>
-                        <td className="py-3 px-4 text-sm text-gray-400">{row.trips}</td>
+                      <tr
+                        key={row.month}
+                        className="border-b border-[#1A1A1A] hover:bg-[#111]"
+                      >
+                        <td className="py-3 px-4 text-sm text-gray-300">
+                          {row.month}
+                        </td>
+                        <td className="py-3 px-4 text-sm text-white font-mono">
+                          {row.miles.toFixed(1)} mi
+                        </td>
+                        <td className="py-3 px-4 text-sm text-green-400">
+                          ${row.deduction.toFixed(2)}
+                        </td>
+                        <td className="py-3 px-4 text-sm text-gray-400">
+                          {row.trips}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -334,7 +403,11 @@ export function FuelMileagePage() {
                 onClick={() => setShowMileageForm(!showMileageForm)}
                 className="flex items-center gap-2 px-3 py-1.5 bg-[#A68B5B] text-black rounded text-sm font-medium hover:bg-[#8A7048] transition-colors"
               >
-                {showMileageForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {showMileageForm ? (
+                  <X className="w-4 h-4" />
+                ) : (
+                  <Plus className="w-4 h-4" />
+                )}
                 {showMileageForm ? "Cancel" : "Log Trip"}
               </button>
             </div>
@@ -354,38 +427,64 @@ export function FuelMileagePage() {
               <table className="w-full text-left min-w-[700px]">
                 <thead>
                   <tr className="bg-[#0A0A0A]">
-                    {["Date", "Purpose", "Type", "Miles", "Deduction", "Route"].map((h) => (
-                      <th key={h} className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">{h}</th>
+                    {[
+                      "Date",
+                      "Purpose",
+                      "Type",
+                      "Miles",
+                      "Deduction",
+                      "Route",
+                    ].map((h) => (
+                      <th
+                        key={h}
+                        className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]"
+                      >
+                        {h}
+                      </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {mileageLogs.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-gray-500 text-sm">
+                      <td
+                        colSpan={6}
+                        className="py-10 text-center text-gray-500 text-sm"
+                      >
                         No mileage logs yet. Click "Log Trip" to start tracking.
                       </td>
                     </tr>
                   ) : (
                     mileageLogs.map((log) => (
-                      <tr key={log.id} className="border-b border-[#1A1A1A] hover:bg-[#111] transition-colors">
+                      <tr
+                        key={log.id}
+                        className="border-b border-[#1A1A1A] hover:bg-[#111] transition-colors"
+                      >
                         <td className="py-3 px-4 text-sm text-gray-300">
                           {new Date(log.tripDate).toLocaleDateString()}
                         </td>
-                        <td className="py-3 px-4 text-sm text-white max-w-[200px] truncate">{log.purpose}</td>
+                        <td className="py-3 px-4 text-sm text-white max-w-[200px] truncate">
+                          {log.purpose}
+                        </td>
                         <td className="py-3 px-4">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold capitalize ${TRIP_BADGE[log.tripType] ?? TRIP_BADGE.personal}`}>
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold capitalize ${TRIP_BADGE[log.tripType] ?? TRIP_BADGE.personal}`}
+                          >
                             {log.tripType}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-sm text-white font-mono">{Number(log.totalMiles).toFixed(1)} mi</td>
+                        <td className="py-3 px-4 text-sm text-white font-mono">
+                          {Number(log.totalMiles).toFixed(1)} mi
+                        </td>
                         <td className="py-3 px-4 text-sm text-green-400">
-                          {log.deductionAmount ? `$${Number(log.deductionAmount).toFixed(2)}` : "—"}
+                          {log.deductionAmount
+                            ? `$${Number(log.deductionAmount).toFixed(2)}`
+                            : "—"}
                         </td>
                         <td className="py-3 px-4 text-sm text-gray-400">
                           {log.fromLocation && log.toLocation
                             ? `${log.fromLocation} → ${log.toLocation}`
-                            : log.fromLocation ?? log.toLocation ?? "—"}
+                            : (log.fromLocation ?? log.toLocation ?? "—")}
                         </td>
                       </tr>
                     ))

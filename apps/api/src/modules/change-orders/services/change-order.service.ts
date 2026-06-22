@@ -44,6 +44,7 @@ export const getProjectChangeOrders = async (
             select: { id: true, category: true, description: true },
           },
         },
+        where: { deletedAt: null },
       },
     },
     orderBy: { createdAt: "desc" },
@@ -86,6 +87,7 @@ export const getChangeOrderById = async (id: string, tenantId: string) => {
           },
         },
         orderBy: { createdAt: "asc" },
+        where: { deletedAt: null },
       },
     },
   });
@@ -147,14 +149,22 @@ export const createChangeOrder = async (params: {
         projectId,
         coNumber,
         title: params.title,
-        description: params.description ? String(params.description) : undefined,
+        description: params.description
+          ? String(params.description)
+          : undefined,
         reason: params.reason ? String(params.reason) : undefined,
         priority: params.priority ? String(params.priority) : "medium",
-        estimatedCost: params.estimatedCost ? Number(params.estimatedCost) : undefined,
-        scheduleDays: params.scheduleDays ? Number(params.scheduleDays) : undefined,
+        estimatedCost: params.estimatedCost
+          ? Number(params.estimatedCost)
+          : undefined,
+        scheduleDays: params.scheduleDays
+          ? Number(params.scheduleDays)
+          : undefined,
         scheduleImpact: Boolean(params.scheduleImpact),
         drawingRef: params.drawingRef ? String(params.drawingRef) : undefined,
-        specSection: params.specSection ? String(params.specSection) : undefined,
+        specSection: params.specSection
+          ? String(params.specSection)
+          : undefined,
         requestedBy: userId,
       },
     });
@@ -178,7 +188,7 @@ export const createChangeOrder = async (params: {
       where: { id: co.id },
       include: {
         requester: { select: { id: true, name: true } },
-        items: true,
+        items: { where: { deletedAt: null } },
       },
     });
   });
@@ -209,7 +219,7 @@ export const updateChangeOrder = async (
     include: {
       requester: { select: { id: true, name: true } },
       approvedBy: { select: { id: true, name: true } },
-      items: true,
+      items: { where: { deletedAt: null } },
     },
   });
 
@@ -230,7 +240,7 @@ export const submitChangeOrder = async (id: string, tenantId: string) => {
     where: { id },
     include: {
       requester: { select: { id: true, name: true } },
-      items: true,
+      items: { where: { deletedAt: null } },
     },
   });
 
@@ -245,7 +255,7 @@ export const approveChangeOrder = async (
 ) => {
   const existing = await prisma.changeOrder.findFirst({
     where: { id, tenantId, status: { in: ["submitted", "under_review"] } },
-    include: { items: true },
+    include: { items: { where: { deletedAt: null } } },
   });
 
   if (!existing) {
@@ -283,7 +293,7 @@ export const approveChangeOrder = async (
     include: {
       requester: { select: { id: true, name: true } },
       approvedBy: { select: { id: true, name: true } },
-      items: true,
+      items: { where: { deletedAt: null } },
     },
   });
 
@@ -316,7 +326,7 @@ export const rejectChangeOrder = async (
     include: {
       requester: { select: { id: true, name: true } },
       approvedBy: { select: { id: true, name: true } },
-      items: true,
+      items: { where: { deletedAt: null } },
     },
   });
 

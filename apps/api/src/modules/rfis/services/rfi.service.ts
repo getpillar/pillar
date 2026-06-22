@@ -90,13 +90,16 @@ export const getRFIById = async (id: string, tenantId: string) => {
       responses: {
         include: { responder: { select: { id: true, name: true } } },
         orderBy: { createdAt: "asc" },
+        where: { deletedAt: null },
       },
       attachments: {
         include: { uploader: { select: { id: true, name: true } } },
         orderBy: { createdAt: "desc" },
+        where: { deletedAt: null },
       },
       distributions: {
         include: { user: { select: { id: true, name: true, email: true } } },
+        where: { deletedAt: null },
       },
     },
   });
@@ -192,7 +195,8 @@ export const createRFI = async (params: {
     title: `RFI-${rfi.rfiNumber}: ${body.subject}`,
     message: "New RFI requires your attention.",
     link: `/projects/${body.projectId}`,
-    priority: (rfi.priority as "low" | "normal" | "high" | "urgent") || "normal",
+    priority:
+      (rfi.priority as "low" | "normal" | "high" | "urgent") || "normal",
     preferenceKey: "notifyRfiAssigned",
   });
 
@@ -222,9 +226,10 @@ export const updateRFI = async (
     updateData.dateRequired = new Date(data.dateRequired);
   }
 
-  const { distributionUserIds, ...dataWithoutDistribution } = updateData as Record<string, unknown> & {
-    distributionUserIds?: string[];
-  };
+  const { distributionUserIds, ...dataWithoutDistribution } =
+    updateData as Record<string, unknown> & {
+      distributionUserIds?: string[];
+    };
 
   const updated = await prisma.$transaction(async (tx) => {
     if (distributionUserIds !== undefined) {
@@ -265,7 +270,11 @@ export const updateRFI = async (
   return { data: updated };
 };
 
-export const submitRFI = async (id: string, tenantId: string, userId: string) => {
+export const submitRFI = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+) => {
   const rfi = await prisma.rFI.findFirst({
     where: { id, tenantId },
   });
@@ -371,7 +380,8 @@ export const respondToRFI = async (
       ? "Official response posted."
       : "New comment added.",
     link: `/projects/${rfi.projectId}`,
-    priority: (rfi.priority as "low" | "normal" | "high" | "urgent") || "normal",
+    priority:
+      (rfi.priority as "low" | "normal" | "high" | "urgent") || "normal",
     preferenceKey: "notifyRfiResponse",
   });
 

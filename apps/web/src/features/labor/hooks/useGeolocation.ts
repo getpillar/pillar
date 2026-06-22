@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect } from "react";
 
 export interface GeolocationState {
   latitude: number | null;
@@ -19,10 +19,13 @@ export function useGeolocation() {
 
   useEffect(() => {
     if (!navigator.geolocation) {
-      setState(s => ({ ...s, error: 'Geolocation is not supported by your browser', loading: false }));
+      setState((s) => ({
+        ...s,
+        error: "Geolocation is not supported by your browser",
+        loading: false,
+      }));
       return;
     }
-
 
     let isMounted = true;
 
@@ -40,7 +43,7 @@ export function useGeolocation() {
 
     const onError = (error: GeolocationPositionError) => {
       if (isMounted) {
-        setState(s => ({ ...s, error: error.message, loading: false }));
+        setState((s) => ({ ...s, error: error.message, loading: false }));
       }
     };
 

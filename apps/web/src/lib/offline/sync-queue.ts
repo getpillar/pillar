@@ -22,7 +22,9 @@ const SYNC_QUEUE_KEY = "pillar-sync-queue";
  * Adds an API operation to the IndexedDB sync queue.
  * Useful when the device is offline or when an optimistic update fails due to network.
  */
-export async function enqueueSyncOperation(op: Omit<SyncOperation, "id" | "createdAt" | "retryCount">) {
+export async function enqueueSyncOperation(
+  op: Omit<SyncOperation, "id" | "createdAt" | "retryCount">,
+) {
   const newOp: SyncOperation = {
     ...op,
     id: uuidv4(),
@@ -82,7 +84,9 @@ export async function incrementRetryCount(id: string) {
  * Processes the queue sequentially.
  * Used when the application comes back online.
  */
-export async function processSyncQueue(apiClient: import("axios").AxiosInstance) {
+export async function processSyncQueue(
+  apiClient: import("axios").AxiosInstance,
+) {
   const queue = await getSyncQueue();
   if (queue.length === 0) return;
 
@@ -99,13 +103,17 @@ export async function processSyncQueue(apiClient: import("axios").AxiosInstance)
       if (op.fileData) {
         const formData = new FormData();
         // Append JSON data if any
-        if (op.data && typeof op.data === 'object') {
+        if (op.data && typeof op.data === "object") {
           const dataObj = op.data as Record<string, string | Blob>;
           Object.keys(dataObj).forEach((key) => {
             formData.append(key, dataObj[key]);
           });
         }
-        formData.append(op.fileData.fieldName, op.fileData.blob, op.fileData.fileName);
+        formData.append(
+          op.fileData.fieldName,
+          op.fileData.blob,
+          op.fileData.fileName,
+        );
         requestData = formData;
       }
 
@@ -120,13 +128,19 @@ export async function processSyncQueue(apiClient: import("axios").AxiosInstance)
       await dequeueSyncOperation(op.id);
     } catch (error: unknown) {
       console.error(`Failed to sync operation ${op.id}`, error);
-      
+
       const err = error as import("axios").AxiosError;
-      
+
       // If it's a 4xx error (e.g. bad request), we probably shouldn't retry it blindly,
       // but for network errors (no response), we increment and keep it.
-      if (err.response && err.response.status >= 400 && err.response.status < 500) {
-        console.warn(`Operation ${op.id} failed with ${err.response.status}, removing from queue.`);
+      if (
+        err.response &&
+        err.response.status >= 400 &&
+        err.response.status < 500
+      ) {
+        console.warn(
+          `Operation ${op.id} failed with ${err.response.status}, removing from queue.`,
+        );
         await dequeueSyncOperation(op.id);
       } else {
         await incrementRetryCount(op.id);

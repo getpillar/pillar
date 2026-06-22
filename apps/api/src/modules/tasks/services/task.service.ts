@@ -64,8 +64,10 @@ export const updateTask = async (
   }
 
   const updateData: Record<string, unknown> = { ...data };
-  if (typeof data.startDate === 'string') updateData.startDate = new Date(data.startDate);
-  if (typeof data.dueDate === 'string') updateData.dueDate = new Date(data.dueDate);
+  if (typeof data.startDate === "string")
+    updateData.startDate = new Date(data.startDate);
+  if (typeof data.dueDate === "string")
+    updateData.dueDate = new Date(data.dueDate);
   if (data.status === "completed") updateData.completedAt = new Date();
 
   const task = await prisma.task.update({

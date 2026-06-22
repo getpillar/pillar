@@ -113,11 +113,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
           .send({ error: "Invalid payload", details: parsed.error });
       }
 
-      const result = await BimService.createBimClash(
-        id,
-        userId,
-        parsed.data,
-      );
+      const result = await BimService.createBimClash(id, userId, parsed.data);
 
       return reply.status(201).send(result.data);
     },

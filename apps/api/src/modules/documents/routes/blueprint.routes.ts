@@ -93,7 +93,11 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await BlueprintService.updateBlueprintPin(id, tenantId, data);
+    const result = await BlueprintService.updateBlueprintPin(
+      id,
+      tenantId,
+      data,
+    );
 
     return reply.send({ success: true, data: result.data });
   });

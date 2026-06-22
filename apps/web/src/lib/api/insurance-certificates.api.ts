@@ -3,20 +3,17 @@ import { api } from "./core";
 export const insuranceCertificateApi = {
   list: (params?: Record<string, string>) =>
     api.get("/insurance-certificates", { params }),
-  get: (id: string) =>
-    api.get(`/insurance-certificates/${id}`),
+  get: (id: string) => api.get(`/insurance-certificates/${id}`),
   getByProject: (projectId: string) =>
     api.get(`/insurance-certificates/project/${projectId}`),
   getBySubcontractor: (subcontractorId: string) =>
     api.get(`/insurance-certificates/subcontractor/${subcontractorId}`),
-  getExpiring: () =>
-    api.get("/insurance-certificates/expiring"),
+  getExpiring: () => api.get("/insurance-certificates/expiring"),
   create: (data: Record<string, unknown>) =>
     api.post("/insurance-certificates", data),
   update: (id: string, data: Record<string, unknown>) =>
     api.patch(`/insurance-certificates/${id}`, data),
-  delete: (id: string) =>
-    api.delete(`/insurance-certificates/${id}`),
+  delete: (id: string) => api.delete(`/insurance-certificates/${id}`),
   requestRenewal: (id: string) =>
     api.post(`/insurance-certificates/${id}/request-renewal`),
 };

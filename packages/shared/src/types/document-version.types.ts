@@ -29,7 +29,9 @@ export const createDocumentVersionSchema = z.object({
   annotations: z.any().optional().default([]),
 });
 
-export type CreateDocumentVersionInput = z.infer<typeof createDocumentVersionSchema>;
+export type CreateDocumentVersionInput = z.infer<
+  typeof createDocumentVersionSchema
+>;
 
 // ── Document Approval ────────────────────────────────────────────────────────
 
@@ -73,7 +75,9 @@ export const createDocumentApprovalSchema = z.object({
   reviewerRole: z.string().optional().nullable(),
 });
 
-export type CreateDocumentApprovalInput = z.infer<typeof createDocumentApprovalSchema>;
+export type CreateDocumentApprovalInput = z.infer<
+  typeof createDocumentApprovalSchema
+>;
 
 export const updateDocumentApprovalSchema = z.object({
   status: z.enum(APPROVAL_STATUSES),
@@ -81,4 +85,6 @@ export const updateDocumentApprovalSchema = z.object({
   stampLabel: z.string().nullable().optional(),
 });
 
-export type UpdateDocumentApprovalInput = z.infer<typeof updateDocumentApprovalSchema>;
+export type UpdateDocumentApprovalInput = z.infer<
+  typeof updateDocumentApprovalSchema
+>;

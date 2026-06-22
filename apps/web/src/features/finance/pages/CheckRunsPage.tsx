@@ -1,12 +1,5 @@
-
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { 
-
-  Plus, 
-  CheckCircle2, 
-  Printer, 
-  PlayCircle
-} from "lucide-react";
+import { Plus, CheckCircle2, Printer, PlayCircle } from "lucide-react";
 import { checkRunsApi } from "@/lib/api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
@@ -55,12 +48,14 @@ export function CheckRunsPage() {
 
   const approveMutation = useMutation({
     mutationFn: checkRunsApi.approveRun,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["check-runs"] }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["check-runs"] }),
   });
 
   const processMutation = useMutation({
     mutationFn: checkRunsApi.processRun,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["check-runs"] }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["check-runs"] }),
   });
 
   if (isLoading) return <LoadingSpinner />;
@@ -72,11 +67,13 @@ export function CheckRunsPage() {
         description="Process and approve bulk vendor payments"
         actions={
           <button
-            onClick={() => createRunMutation.mutate({
-              title: `AP Run - ${new Date().toLocaleDateString()}`,
-              runDate: new Date().toISOString(),
-              paymentMethod: "check",
-            })}
+            onClick={() =>
+              createRunMutation.mutate({
+                title: `AP Run - ${new Date().toLocaleDateString()}`,
+                runDate: new Date().toISOString(),
+                paymentMethod: "check",
+              })
+            }
             disabled={createRunMutation.isPending}
             className="inline-flex items-center justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
           >
@@ -88,23 +85,36 @@ export function CheckRunsPage() {
 
       <div className="grid gap-6 md:grid-cols-4">
         {runs?.data?.map((run: CheckRunDTO) => (
-          <div key={run.id} className="rounded-lg border bg-white shadow-sm overflow-hidden flex flex-col">
+          <div
+            key={run.id}
+            className="rounded-lg border bg-white shadow-sm overflow-hidden flex flex-col"
+          >
             <div className="border-b p-4 bg-gray-50 flex justify-between items-center">
               <div>
                 <h4 className="font-semibold text-gray-900">{run.runNumber}</h4>
-                <p className="text-xs text-gray-500">{new Date(run.runDate).toLocaleDateString()}</p>
+                <p className="text-xs text-gray-500">
+                  {new Date(run.runDate).toLocaleDateString()}
+                </p>
               </div>
-              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                run.status === "approved" ? "bg-green-100 text-green-800" :
-                run.status === "processing" ? "bg-blue-100 text-blue-800" :
-                "bg-yellow-100 text-yellow-800"
-              }`}>
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                  run.status === "approved"
+                    ? "bg-green-100 text-green-800"
+                    : run.status === "processing"
+                      ? "bg-blue-100 text-blue-800"
+                      : "bg-yellow-100 text-yellow-800"
+                }`}
+              >
                 {run.status.toUpperCase()}
               </span>
             </div>
             <div className="p-4 flex-1">
-              <p className="text-sm font-medium text-gray-700 mb-1">{run.title}</p>
-              <p className="text-xs text-gray-500 mb-4">{run.totalItems} Items • {run.paymentMethod}</p>
+              <p className="text-sm font-medium text-gray-700 mb-1">
+                {run.title}
+              </p>
+              <p className="text-xs text-gray-500 mb-4">
+                {run.totalItems} Items • {run.paymentMethod}
+              </p>
               <h3 className="text-2xl font-bold text-gray-900">
                 {formatCurrency(Number(run.totalAmount))}
               </h3>
@@ -146,7 +156,9 @@ export function CheckRunsPage() {
       <div className="rounded-lg border bg-white shadow-sm mt-8">
         <div className="border-b px-6 py-4">
           <h3 className="text-lg font-medium">Pending Payables Queue</h3>
-          <p className="text-sm text-gray-500">Approved items waiting to be added to a check run</p>
+          <p className="text-sm text-gray-500">
+            Approved items waiting to be added to a check run
+          </p>
         </div>
         <div className="p-6">
           {pendingPayables?.data && pendingPayables.data.length > 0 ? (
@@ -154,19 +166,35 @@ export function CheckRunsPage() {
               <table className="min-w-full divide-y divide-gray-200">
                 <thead>
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payee</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Payee
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Source
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Description
+                    </th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Amount
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {pendingPayables.data.map((item: any) => (
                     <tr key={item.sourceId}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.payeeName}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.sourceType.replace("_", " ")}</td>
-                      <td className="px-6 py-4 text-sm text-gray-500">{item.description}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">{formatCurrency(item.amount)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        {item.payeeName}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {item.sourceType.replace("_", " ")}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-500">
+                        {item.description}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">
+                        {formatCurrency(item.amount)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -10,9 +10,14 @@ interface VersionListItem {
 
 export const revisionOverlayApi = {
   compare: (documentId: string, versionA: number, versionB: number) =>
-    api.get<{ success: boolean; data: VersionPair }>(`/revision-overlay/documents/${documentId}/compare`, {
-      params: { versionA, versionB },
-    }),
+    api.get<{ success: boolean; data: VersionPair }>(
+      `/revision-overlay/documents/${documentId}/compare`,
+      {
+        params: { versionA, versionB },
+      },
+    ),
   listVersions: (documentId: string) =>
-    api.get<{ success: boolean; data: VersionListItem[] }>(`/revision-overlay/documents/${documentId}/versions`),
+    api.get<{ success: boolean; data: VersionListItem[] }>(
+      `/revision-overlay/documents/${documentId}/versions`,
+    ),
 };

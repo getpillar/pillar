@@ -168,7 +168,11 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await WeatherDelayService.updateWeatherDelay(id, tenantId, body);
+    const result = await WeatherDelayService.updateWeatherDelay(
+      id,
+      tenantId,
+      body,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({

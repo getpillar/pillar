@@ -68,7 +68,10 @@ export function VendorProfilePage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link to="/vendor-risk" className="text-sm text-gray-400 hover:text-white flex items-center gap-1 mb-4">
+        <Link
+          to="/vendor-risk"
+          className="text-sm text-gray-400 hover:text-white flex items-center gap-1 mb-4"
+        >
           ← Back to Risk Dashboard
         </Link>
         <div className="flex flex-col md:flex-row justify-between items-start gap-4">
@@ -97,7 +100,9 @@ export function VendorProfilePage() {
       {/* Log Form */}
       {isLogFormOpen && (
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-6">
-          <h3 className="text-base font-semibold text-white mb-4">Log Performance Event</h3>
+          <h3 className="text-base font-semibold text-white mb-4">
+            Log Performance Event
+          </h3>
           <PerformanceLogForm
             vendorId={vendorId!}
             onSuccess={() => setIsLogFormOpen(false)}
@@ -111,8 +116,12 @@ export function VendorProfilePage() {
         <div className="lg:col-span-1 space-y-4">
           {/* Overall risk badge */}
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-6 text-center">
-            <div className="text-4xl font-bold text-white mb-1">{profile.overallScore.toFixed(1)}</div>
-            <div className="text-xs text-gray-500 mb-3">Overall Score / 100</div>
+            <div className="text-4xl font-bold text-white mb-1">
+              {profile.overallScore.toFixed(1)}
+            </div>
+            <div className="text-xs text-gray-500 mb-3">
+              Overall Score / 100
+            </div>
             <span
               className={`inline-flex items-center px-3 py-1 rounded border text-sm font-semibold ${
                 RISK_BADGE[profile.riskCategory] ?? RISK_BADGE.low
@@ -126,8 +135,16 @@ export function VendorProfilePage() {
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-5 space-y-4">
             {(
               [
-                { label: "Delivery", value: profile.deliveryScore, weight: "40%" },
-                { label: "Quality", value: profile.qualityScore, weight: "35%" },
+                {
+                  label: "Delivery",
+                  value: profile.deliveryScore,
+                  weight: "40%",
+                },
+                {
+                  label: "Quality",
+                  value: profile.qualityScore,
+                  weight: "35%",
+                },
                 { label: "Pricing", value: profile.priceScore, weight: "25%" },
               ] as const
             ).map(({ label, value, weight }) => (
@@ -152,7 +169,9 @@ export function VendorProfilePage() {
                     />
                   </div>
                   <span className="text-white text-sm font-mono w-8 text-right">
-                    {value !== null && value !== undefined ? value.toFixed(0) : "—"}
+                    {value !== null && value !== undefined
+                      ? value.toFixed(0)
+                      : "—"}
                   </span>
                 </div>
               </div>
@@ -161,11 +180,17 @@ export function VendorProfilePage() {
 
           {/* Stats */}
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-5">
-            <div className="text-xs text-gray-500 mb-1">Total Events Logged</div>
-            <div className="text-2xl font-bold text-white">{profile.totalLogs}</div>
+            <div className="text-xs text-gray-500 mb-1">
+              Total Events Logged
+            </div>
+            <div className="text-2xl font-bold text-white">
+              {profile.totalLogs}
+            </div>
             {profile.lastLoggedAt && (
               <>
-                <div className="text-xs text-gray-500 mt-3 mb-1">Last Event</div>
+                <div className="text-xs text-gray-500 mt-3 mb-1">
+                  Last Event
+                </div>
                 <div className="text-sm text-gray-300">
                   {new Date(profile.lastLoggedAt).toLocaleDateString()}
                 </div>
@@ -177,7 +202,9 @@ export function VendorProfilePage() {
         {/* Radar chart + log history */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg p-6">
-            <h3 className="text-base font-semibold text-white mb-4">Performance Radar</h3>
+            <h3 className="text-base font-semibold text-white mb-4">
+              Performance Radar
+            </h3>
             <RiskRadarChart
               deliveryScore={profile.deliveryScore}
               qualityScore={profile.qualityScore}
@@ -199,23 +226,40 @@ export function VendorProfilePage() {
                 <table className="w-full text-left min-w-[500px]">
                   <thead>
                     <tr className="bg-[#111]">
-                      <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Date</th>
-                      <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Category</th>
-                      <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Score</th>
-                      <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Weight</th>
-                      <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">Notes</th>
+                      <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                        Date
+                      </th>
+                      <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                        Category
+                      </th>
+                      <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                        Score
+                      </th>
+                      <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                        Weight
+                      </th>
+                      <th className="py-3 px-4 text-xs text-gray-400 font-medium uppercase border-b border-[#1A1A1A]">
+                        Notes
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {!logsData?.data?.length ? (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-gray-500">
-                          No events logged yet. Click "Log Event" to get started.
+                        <td
+                          colSpan={5}
+                          className="py-8 text-center text-gray-500"
+                        >
+                          No events logged yet. Click "Log Event" to get
+                          started.
                         </td>
                       </tr>
                     ) : (
                       logsData.data.map((log) => (
-                        <tr key={log.id} className="border-b border-[#1A1A1A] hover:bg-[#111]">
+                        <tr
+                          key={log.id}
+                          className="border-b border-[#1A1A1A] hover:bg-[#111]"
+                        >
                           <td className="py-3 px-4 text-sm text-gray-300">
                             {new Date(log.loggedAt).toLocaleDateString()}
                           </td>
@@ -228,8 +272,12 @@ export function VendorProfilePage() {
                               {log.category.replace(/_/g, " ")}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-sm font-bold text-white">{log.score}</td>
-                          <td className="py-3 px-4 text-sm text-gray-400">×{Number(log.weight)}</td>
+                          <td className="py-3 px-4 text-sm font-bold text-white">
+                            {log.score}
+                          </td>
+                          <td className="py-3 px-4 text-sm text-gray-400">
+                            ×{Number(log.weight)}
+                          </td>
                           <td className="py-3 px-4 text-sm text-gray-400 max-w-[200px] truncate">
                             {log.notes ?? "—"}
                           </td>

@@ -7,7 +7,7 @@ export const getProjectRetainageRecords = async (
   const records = await prisma.retainageRecord.findMany({
     where: { projectId, tenantId },
     include: {
-      releases: true,
+      releases: { where: { deletedAt: null } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -43,6 +43,7 @@ export const getRetainageRecordById = async (id: string, tenantId: string) => {
     include: {
       releases: {
         orderBy: { createdAt: "desc" },
+        where: { deletedAt: null },
       },
     },
   });

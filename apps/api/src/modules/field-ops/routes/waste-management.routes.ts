@@ -142,7 +142,10 @@ export const wasteManagementRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await WasteManagementService.deleteDumpsterSwap(id, tenantId);
+    const result = await WasteManagementService.deleteDumpsterSwap(
+      id,
+      tenantId,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({

@@ -76,6 +76,7 @@ export const getSubcontractorById = async (id: string, tenantId: string) => {
         },
         orderBy: { createdAt: "desc" },
         take: 20,
+        where: { deletedAt: null },
       },
     },
   });
@@ -121,12 +122,14 @@ export const updateSubcontractor = async (
     where: { id, tenantId },
     data: {
       ...data,
-      licenseExpiry: typeof data.licenseExpiry === 'string'
-        ? new Date(data.licenseExpiry)
-        : undefined,
-      insuranceExpiry: typeof data.insuranceExpiry === 'string'
-        ? new Date(data.insuranceExpiry)
-        : undefined,
+      licenseExpiry:
+        typeof data.licenseExpiry === "string"
+          ? new Date(data.licenseExpiry)
+          : undefined,
+      insuranceExpiry:
+        typeof data.insuranceExpiry === "string"
+          ? new Date(data.insuranceExpiry)
+          : undefined,
     },
   });
 

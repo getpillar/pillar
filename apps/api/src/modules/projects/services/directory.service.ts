@@ -1,6 +1,9 @@
 import { prisma } from "@pillar/database";
 
-export const getProjectDirectory = async (projectId: string, tenantId: string) => {
+export const getProjectDirectory = async (
+  projectId: string,
+  tenantId: string,
+) => {
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId },
   });

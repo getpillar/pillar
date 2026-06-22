@@ -156,7 +156,11 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await DailyReportService.updateDailyReport(id, tenantId, body);
+    const result = await DailyReportService.updateDailyReport(
+      id,
+      tenantId,
+      body,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({
@@ -180,7 +184,11 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await DailyReportService.signOffDailyReport(id, tenantId, userId);
+    const result = await DailyReportService.signOffDailyReport(
+      id,
+      tenantId,
+      userId,
+    );
 
     if (result.error === "FORBIDDEN") {
       return reply.status(403).send({

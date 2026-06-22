@@ -1,6 +1,9 @@
 import { prisma } from "@pillar/database";
 
-export const getApprovedBlueprints = async (projectId: string, tenantId: string) => {
+export const getApprovedBlueprints = async (
+  projectId: string,
+  tenantId: string,
+) => {
   const approvedVersions = await prisma.documentVersion.findMany({
     where: {
       tenantId,
@@ -29,6 +32,7 @@ export const getApprovedBlueprints = async (projectId: string, tenantId: string)
                 contains: "Approved",
                 mode: "insensitive",
               },
+              deletedAt: null,
             },
             orderBy: {
               reviewedAt: "desc",
@@ -61,7 +65,10 @@ export const getApprovedBlueprints = async (projectId: string, tenantId: string)
   return { data: formatted };
 };
 
-export const getBlueprintPins = async (documentVersionId: string, tenantId: string) => {
+export const getBlueprintPins = async (
+  documentVersionId: string,
+  tenantId: string,
+) => {
   const pins = await prisma.blueprintPin.findMany({
     where: {
       tenantId,

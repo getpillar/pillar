@@ -1,40 +1,82 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Building2, Phone, Mail, FileText, XCircle } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Building2,
+  Phone,
+  Mail,
+  FileText,
+  XCircle,
+} from "lucide-react";
 import { vendorApi } from "@/lib/api/procurement.api";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 import { CreateVendorInput } from "@pillar/shared";
 
-const Card = ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <div className={`bg-[#0A0A0A] border border-[#1A1A1A] ${className || ""}`}>{children}</div>;
-const CardContent = ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <div className={`p-6 ${className || ""}`}>{children}</div>;
+const Card = ({
+  children,
+  className,
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div className={`bg-[#0A0A0A] border border-[#1A1A1A] ${className || ""}`}>
+    {children}
+  </div>
+);
+const CardContent = ({
+  children,
+  className,
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div className={`p-6 ${className || ""}`}>{children}</div>
+);
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "outline" | "default";
   size?: "sm" | "md" | "lg";
 }
 const Button = ({ children, className, variant, ...props }: ButtonProps) => (
-  <button className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${variant === 'outline' ? 'border border-[#1A1A1A] text-white hover:bg-[#1A1A1A]' : 'bg-[#A68B5B] text-black hover:bg-[#8A7048]'} ${className || ""}`} {...props}>{children}</button>
+  <button
+    className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${variant === "outline" ? "border border-[#1A1A1A] text-white hover:bg-[#1A1A1A]" : "bg-[#A68B5B] text-black hover:bg-[#8A7048]"} ${className || ""}`}
+    {...props}
+  >
+    {children}
+  </button>
 );
 
-const Input = ({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) => (
-  <input className={`w-full px-4 py-2 bg-transparent border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 ${className || ""}`} {...props} />
+const Input = ({
+  className,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement>) => (
+  <input
+    className={`w-full px-4 py-2 bg-transparent border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 ${className || ""}`}
+    {...props}
+  />
 );
 
 // Basic Modal component (assuming standard UI structure)
-const Modal = ({ isOpen, onClose, title, children }: { isOpen: boolean; onClose: () => void; title: string; children: React.ReactNode }) => {
+const Modal = ({
+  isOpen,
+  onClose,
+  title,
+  children,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+}) => {
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex justify-between items-center p-4 border-b">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+          <button
+            onClick={onClose}
+            className="text-gray-500 hover:text-gray-700"
+          >
             <XCircle className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-4 overflow-y-auto">
-          {children}
-        </div>
+        <div className="p-4 overflow-y-auto">{children}</div>
       </div>
     </div>
   );
@@ -58,13 +100,17 @@ export function VendorsPage() {
       alert("Vendor created successfully");
     },
     onError: (error: unknown) => {
-      alert((error as { response?: { data?: { error?: string } } }).response?.data?.error || "Failed to create vendor");
+      alert(
+        (error as { response?: { data?: { error?: string } } }).response?.data
+          ?.error || "Failed to create vendor",
+      );
     },
   });
 
-  const filteredVendors = vendors.filter((v) =>
-    v.companyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    v.category?.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredVendors = vendors.filter(
+    (v) =>
+      v.companyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      v.category?.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
   const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
@@ -72,10 +118,10 @@ export function VendorsPage() {
     const formData = new FormData(e.currentTarget);
     const data: CreateVendorInput = {
       companyName: formData.get("companyName") as string,
-      contactName: formData.get("contactName") as string || undefined,
-      email: formData.get("email") as string || undefined,
-      phone: formData.get("phone") as string || undefined,
-      category: formData.get("category") as string || undefined,
+      contactName: (formData.get("contactName") as string) || undefined,
+      email: (formData.get("email") as string) || undefined,
+      phone: (formData.get("phone") as string) || undefined,
+      category: (formData.get("category") as string) || undefined,
       paymentTerms: (formData.get("paymentTerms") as string) || "net_30",
       isActive: true,
     };
@@ -109,7 +155,9 @@ export function VendorsPage() {
           <Input
             placeholder="Search vendors..."
             value={searchTerm}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              setSearchTerm(e.target.value)
+            }
             className="pl-9"
           />
         </div>
@@ -117,7 +165,10 @@ export function VendorsPage() {
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {filteredVendors.map((vendor) => (
-          <Card key={vendor.id} className="hover:border-blue-200 transition-colors">
+          <Card
+            key={vendor.id}
+            className="hover:border-blue-200 transition-colors"
+          >
             <CardContent className="p-6">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
@@ -125,8 +176,12 @@ export function VendorsPage() {
                     <Building2 className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900 line-clamp-1">{vendor.companyName}</h3>
-                    <p className="text-sm text-gray-500">{vendor.category || "General Supplier"}</p>
+                    <h3 className="font-semibold text-gray-900 line-clamp-1">
+                      {vendor.companyName}
+                    </h3>
+                    <p className="text-sm text-gray-500">
+                      {vendor.category || "General Supplier"}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -140,7 +195,10 @@ export function VendorsPage() {
                 {vendor.email && (
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <Mail className="w-4 h-4 text-gray-400" />
-                    <a href={`mailto:${vendor.email}`} className="hover:text-blue-600 transition-colors">
+                    <a
+                      href={`mailto:${vendor.email}`}
+                      className="hover:text-blue-600 transition-colors"
+                    >
                       {vendor.email}
                     </a>
                   </div>
@@ -148,19 +206,26 @@ export function VendorsPage() {
                 {vendor.phone && (
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <Phone className="w-4 h-4 text-gray-400" />
-                    <a href={`tel:${vendor.phone}`} className="hover:text-blue-600 transition-colors">
+                    <a
+                      href={`tel:${vendor.phone}`}
+                      className="hover:text-blue-600 transition-colors"
+                    >
                       {vendor.phone}
                     </a>
                   </div>
                 )}
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <FileText className="w-4 h-4 text-gray-400" />
-                  <span>Terms: {vendor.paymentTerms.replace("_", " ").toUpperCase()}</span>
+                  <span>
+                    Terms: {vendor.paymentTerms.replace("_", " ").toUpperCase()}
+                  </span>
                 </div>
               </div>
 
               <div className="mt-6 pt-4 border-t flex justify-end gap-2">
-                <Button variant="outline" size="sm">Edit</Button>
+                <Button variant="outline" size="sm">
+                  Edit
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -179,40 +244,65 @@ export function VendorsPage() {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Company Name *</label>
-            <Input name="companyName" required placeholder="Acme Building Supplies" />
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Company Name *
+            </label>
+            <Input
+              name="companyName"
+              required
+              placeholder="Acme Building Supplies"
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Contact Name</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Contact Name
+            </label>
             <Input name="contactName" placeholder="John Doe" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Email
+              </label>
               <Input type="email" name="email" placeholder="john@acme.com" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Phone
+              </label>
               <Input name="phone" placeholder="(555) 123-4567" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Category
+              </label>
               <Input name="category" placeholder="Lumber, Concrete, etc." />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Payment Terms</label>
-              <select name="paymentTerms" className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Payment Terms
+              </label>
+              <select
+                name="paymentTerms"
+                className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white"
+              >
                 <option value="cod">COD</option>
                 <option value="net_15">Net 15</option>
-                <option value="net_30" selected>Net 30</option>
+                <option value="net_30" selected>
+                  Net 30
+                </option>
                 <option value="net_60">Net 60</option>
               </select>
             </div>
           </div>
           <div className="pt-4 flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={() => setIsCreateModalOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsCreateModalOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={createMutation.isPending}>

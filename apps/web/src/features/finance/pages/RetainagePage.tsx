@@ -1,8 +1,13 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { 
-  Building2, Wallet, FileText, CheckCircle2, Check, Plus 
+import {
+  Building2,
+  Wallet,
+  FileText,
+  CheckCircle2,
+  Check,
+  Plus,
 } from "lucide-react";
 import { retainageApi } from "@/lib/api";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -66,7 +71,9 @@ export function RetainagePage() {
               <Wallet className="h-6 w-6" />
             </div>
             <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">Total Retained</p>
+              <p className="text-sm font-medium text-gray-500">
+                Total Retained
+              </p>
               <h3 className="text-2xl font-bold text-gray-900">
                 {formatCurrency(summary?.data.totalHeld || 0)}
               </h3>
@@ -79,7 +86,9 @@ export function RetainagePage() {
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">Total Released</p>
+              <p className="text-sm font-medium text-gray-500">
+                Total Released
+              </p>
               <h3 className="text-2xl font-bold text-gray-900">
                 {formatCurrency(summary?.data.totalReleased || 0)}
               </h3>
@@ -92,7 +101,9 @@ export function RetainagePage() {
               <Building2 className="h-6 w-6" />
             </div>
             <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">Current Balance Held</p>
+              <p className="text-sm font-medium text-gray-500">
+                Current Balance Held
+              </p>
               <h3 className="text-2xl font-bold text-gray-900">
                 {formatCurrency(summary?.data.currentBalance || 0)}
               </h3>
@@ -149,14 +160,18 @@ export function RetainagePage() {
                   {records?.data.map((record) => (
                     <tr key={record.id} className="hover:bg-gray-50">
                       <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-gray-900">
-                        {record.subcontractorId ? `Subcontractor ${record.subcontractorId.slice(0, 8)}` : "Unknown Vendor"}
+                        {record.subcontractorId
+                          ? `Subcontractor ${record.subcontractorId.slice(0, 8)}`
+                          : "Unknown Vendor"}
                       </td>
                       <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
                         {formatCurrency(Number(record.grossAmount))}
                       </td>
                       <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
                         {formatCurrency(Number(record.retainedAmount))}
-                        <span className="ml-1 text-xs text-gray-400">({record.retainagePercent}%)</span>
+                        <span className="ml-1 text-xs text-gray-400">
+                          ({record.retainagePercent}%)
+                        </span>
                       </td>
                       <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
                         {formatCurrency(Number(record.releasedAmount))}
@@ -165,13 +180,15 @@ export function RetainagePage() {
                         {formatCurrency(Number(record.balanceHeld))}
                       </td>
                       <td className="whitespace-nowrap px-6 py-4 text-sm">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          record.status === "held"
-                            ? "bg-blue-100 text-blue-800"
-                            : record.status === "released"
-                            ? "bg-green-100 text-green-800"
-                            : "bg-yellow-100 text-yellow-800"
-                        }`}>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            record.status === "held"
+                              ? "bg-blue-100 text-blue-800"
+                              : record.status === "released"
+                                ? "bg-green-100 text-green-800"
+                                : "bg-yellow-100 text-yellow-800"
+                          }`}
+                        >
                           {record.status.replace("_", " ").toUpperCase()}
                         </span>
                       </td>
@@ -202,37 +219,56 @@ export function RetainagePage() {
           </div>
           <div className="p-6">
             {(() => {
-              const selectedRecord = records?.data.find((r) => r.id === selectedRecordId);
-              if (!selectedRecord || !selectedRecord.releases || selectedRecord.releases.length === 0) {
-                return <p className="text-sm text-gray-500">No release history for this record.</p>;
+              const selectedRecord = records?.data.find(
+                (r) => r.id === selectedRecordId,
+              );
+              if (
+                !selectedRecord ||
+                !selectedRecord.releases ||
+                selectedRecord.releases.length === 0
+              ) {
+                return (
+                  <p className="text-sm text-gray-500">
+                    No release history for this record.
+                  </p>
+                );
               }
               return (
                 <div className="space-y-4">
                   {selectedRecord.releases.map((release) => (
-                    <div key={release.id} className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0">
+                    <div
+                      key={release.id}
+                      className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0"
+                    >
                       <div>
                         <div className="flex items-center space-x-2">
                           <span className="font-medium text-gray-900">
                             {formatCurrency(Number(release.releaseAmount))}
                           </span>
-                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                            release.status === "pending"
-                              ? "bg-yellow-100 text-yellow-800"
-                              : release.status === "approved"
-                              ? "bg-green-100 text-green-800"
-                              : "bg-gray-100 text-gray-800"
-                          }`}>
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                              release.status === "pending"
+                                ? "bg-yellow-100 text-yellow-800"
+                                : release.status === "approved"
+                                  ? "bg-green-100 text-green-800"
+                                  : "bg-gray-100 text-gray-800"
+                            }`}
+                          >
                             {release.status.toUpperCase()}
                           </span>
                         </div>
                         <p className="mt-1 text-sm text-gray-500">
-                          Requested for: {release.releaseReason.replace("_", " ")} on {new Date(release.releaseDate).toLocaleDateString()}
+                          Requested for:{" "}
+                          {release.releaseReason.replace("_", " ")} on{" "}
+                          {new Date(release.releaseDate).toLocaleDateString()}
                         </p>
                       </div>
                       {release.status === "pending" && (
                         <button
                           className="inline-flex items-center justify-center rounded-md border border-transparent bg-blue-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-                          onClick={() => approveReleaseMutation.mutate(release.id)}
+                          onClick={() =>
+                            approveReleaseMutation.mutate(release.id)
+                          }
                           disabled={approveReleaseMutation.isPending}
                         >
                           <Check className="mr-2 h-4 w-4" /> Approve
@@ -246,7 +282,6 @@ export function RetainagePage() {
           </div>
         </div>
       )}
-
     </div>
   );
 }

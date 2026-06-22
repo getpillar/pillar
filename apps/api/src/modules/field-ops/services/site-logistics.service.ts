@@ -12,7 +12,10 @@ export const getSiteLogisticsPlans = async (
   return { data: plans };
 };
 
-export const getSiteLogisticsPlanById = async (id: string, tenantId: string) => {
+export const getSiteLogisticsPlanById = async (
+  id: string,
+  tenantId: string,
+) => {
   const plan = await prisma.siteLogisticsPlan.findFirst({
     where: { id, tenantId },
   });

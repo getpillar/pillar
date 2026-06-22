@@ -34,6 +34,7 @@ export const getBimModelById = async (id: string) => {
           },
         },
         orderBy: { createdAt: "desc" },
+        where: { deletedAt: null },
       },
     },
   });

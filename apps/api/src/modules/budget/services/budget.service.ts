@@ -6,7 +6,7 @@ export const getBudgetAnalytics = async (
 ) => {
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId },
-    include: { budgetItems: true },
+    include: { budgetItems: { where: { deletedAt: null } } },
   });
 
   if (!project) {
@@ -24,7 +24,9 @@ export const getBudgetAnalytics = async (
   );
   const totalVariance = totalEstimated - totalActual;
   const variancePercent =
-    totalEstimated > 0 ? ((totalVariance / totalEstimated) * 100).toFixed(2) : 0;
+    totalEstimated > 0
+      ? ((totalVariance / totalEstimated) * 100).toFixed(2)
+      : 0;
 
   const byCategory: Record<
     string,

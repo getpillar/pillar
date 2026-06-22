@@ -1,7 +1,10 @@
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { vendorRiskApi } from "@/lib/api";
-import type { CreateVendorPerformanceLogInput, PerformanceCategory } from "@pillar/shared";
+import type {
+  CreateVendorPerformanceLogInput,
+  PerformanceCategory,
+} from "@pillar/shared";
 
 interface PerformanceLogFormProps {
   vendorId: string;
@@ -9,19 +12,35 @@ interface PerformanceLogFormProps {
   onCancel: () => void;
 }
 
-const CATEGORIES: { value: PerformanceCategory; label: string; group: string }[] = [
+const CATEGORIES: {
+  value: PerformanceCategory;
+  label: string;
+  group: string;
+}[] = [
   { group: "Delivery", value: "delivery_on_time", label: "On Time" },
   { group: "Delivery", value: "delivery_early", label: "Early" },
   { group: "Delivery", value: "delivery_late", label: "Late" },
-  { group: "Delivery", value: "delivery_incomplete", label: "Incomplete / Short" },
+  {
+    group: "Delivery",
+    value: "delivery_incomplete",
+    label: "Incomplete / Short",
+  },
   { group: "Quality", value: "quality_pass", label: "Pass" },
   { group: "Quality", value: "quality_fail", label: "Fail" },
   { group: "Quality", value: "quality_incident", label: "Incident / Defect" },
   { group: "Pricing", value: "price_competitive", label: "Competitive" },
   { group: "Pricing", value: "price_above_market", label: "Above Market" },
   { group: "Pricing", value: "price_below_market", label: "Below Market" },
-  { group: "Communication", value: "communication_responsive", label: "Responsive" },
-  { group: "Communication", value: "communication_unresponsive", label: "Unresponsive" },
+  {
+    group: "Communication",
+    value: "communication_responsive",
+    label: "Responsive",
+  },
+  {
+    group: "Communication",
+    value: "communication_unresponsive",
+    label: "Unresponsive",
+  },
 ];
 
 // Default scores for each category — reduce cognitive load for field workers
@@ -46,7 +65,8 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
   onCancel,
 }) => {
   const queryClient = useQueryClient();
-  const [selectedCategory, setSelectedCategory] = React.useState<PerformanceCategory>("delivery_on_time");
+  const [selectedCategory, setSelectedCategory] =
+    React.useState<PerformanceCategory>("delivery_on_time");
 
   const mutation = useMutation({
     mutationFn: (data: Omit<CreateVendorPerformanceLogInput, "vendorId">) =>
@@ -71,7 +91,9 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
       score: Number(fd.get("score")),
       weight: Number(fd.get("weight") || 1),
       notes: (fd.get("notes") as string) || undefined,
-      daysVariance: fd.get("daysVariance") ? Number(fd.get("daysVariance")) : undefined,
+      daysVariance: fd.get("daysVariance")
+        ? Number(fd.get("daysVariance"))
+        : undefined,
       purchaseOrderId: (fd.get("purchaseOrderId") as string) || undefined,
     });
   };
@@ -80,11 +102,15 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* Category */}
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">Event Category *</label>
+        <label className="block text-sm font-medium text-gray-300 mb-1">
+          Event Category *
+        </label>
         <select
           name="category"
           value={selectedCategory}
-          onChange={(e) => setSelectedCategory(e.target.value as PerformanceCategory)}
+          onChange={(e) =>
+            setSelectedCategory(e.target.value as PerformanceCategory)
+          }
           className="w-full bg-[#1A1A1A] border border-[#333] text-white px-3 py-2 rounded focus:outline-none focus:border-[#A68B5B] text-sm"
         >
           {["Delivery", "Quality", "Pricing", "Communication"].map((group) => (
@@ -122,7 +148,9 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
       <div className="grid grid-cols-2 gap-4">
         {/* Weight */}
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">Weight</label>
+          <label className="block text-sm font-medium text-gray-300 mb-1">
+            Weight
+          </label>
           <select
             name="weight"
             defaultValue="1"
@@ -138,7 +166,9 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
         {/* Days Variance (only meaningful for delivery) */}
         {selectedCategory.startsWith("delivery_") && (
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Days Variance</label>
+            <label className="block text-sm font-medium text-gray-300 mb-1">
+              Days Variance
+            </label>
             <input
               name="daysVariance"
               type="number"
@@ -151,7 +181,9 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
 
       {/* PO reference */}
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">PO Reference (optional)</label>
+        <label className="block text-sm font-medium text-gray-300 mb-1">
+          PO Reference (optional)
+        </label>
         <input
           name="purchaseOrderId"
           type="text"
@@ -162,7 +194,9 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
 
       {/* Notes */}
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">Notes</label>
+        <label className="block text-sm font-medium text-gray-300 mb-1">
+          Notes
+        </label>
         <textarea
           name="notes"
           rows={2}

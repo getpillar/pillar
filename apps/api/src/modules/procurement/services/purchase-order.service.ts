@@ -49,9 +49,11 @@ export const getPurchaseOrderById = async (id: string, tenantId: string) => {
     include: {
       items: {
         orderBy: { sortOrder: "asc" },
+        where: { deletedAt: null },
       },
       statusHistory: {
         orderBy: { createdAt: "desc" },
+        where: { deletedAt: null },
       },
       vendor: true,
       requester: {
@@ -120,7 +122,7 @@ export const createPurchaseOrder = async (params: {
           : undefined,
       },
       include: {
-        items: true,
+        items: { where: { deletedAt: null } },
       },
     });
 
@@ -147,7 +149,7 @@ export const updatePurchaseOrder = async (
 ) => {
   const existing = await prisma.purchaseOrder.findUnique({
     where: { id, tenantId },
-    include: { items: true },
+    include: { items: { where: { deletedAt: null } } },
   });
 
   if (!existing) {
@@ -157,9 +159,7 @@ export const updatePurchaseOrder = async (
   const subtotal = existing.subtotal;
   const taxRate = data.taxRate !== undefined ? data.taxRate : existing.taxRate;
   const shippingCost =
-    data.shippingCost !== undefined
-      ? data.shippingCost
-      : existing.shippingCost;
+    data.shippingCost !== undefined ? data.shippingCost : existing.shippingCost;
 
   const taxAmount = Number(subtotal) * Number(taxRate);
   const totalAmount = Number(subtotal) + taxAmount + Number(shippingCost);
@@ -227,8 +227,7 @@ export const addPurchaseOrderItem = async (
 
     const newSubtotal = Number(existing.subtotal) + totalCost;
     const taxAmount = newSubtotal * Number(existing.taxRate);
-    const totalAmount =
-      newSubtotal + taxAmount + Number(existing.shippingCost);
+    const totalAmount = newSubtotal + taxAmount + Number(existing.shippingCost);
 
     await tx.purchaseOrder.update({
       where: { id },
@@ -410,7 +409,7 @@ export const receivePurchaseOrderItems = async (
 ) => {
   const po = await prisma.purchaseOrder.findUnique({
     where: { id, tenantId },
-    include: { items: true },
+    include: { items: { where: { deletedAt: null } } },
   });
 
   if (!po) {
@@ -500,8 +499,11 @@ export const receivePurchaseOrderItems = async (
     return tx.purchaseOrder.findUnique({
       where: { id },
       include: {
-        items: true,
-        statusHistory: { orderBy: { createdAt: "desc" } },
+        items: { where: { deletedAt: null } },
+        statusHistory: {
+          orderBy: { createdAt: "desc" },
+          where: { deletedAt: null },
+        },
       },
     });
   });

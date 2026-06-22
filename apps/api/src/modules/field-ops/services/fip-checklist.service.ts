@@ -22,6 +22,7 @@ export const getFipChecklists = async (
       },
       items: {
         select: { result: true },
+        where: { deletedAt: null },
       },
     },
     orderBy: { createdAt: "desc" },
@@ -88,6 +89,7 @@ export const getFipChecklistById = async (id: string, tenantId: string) => {
       inspector: { select: { name: true } },
       items: {
         orderBy: { sortOrder: "asc" },
+        where: { deletedAt: null },
       },
     },
   });
@@ -140,7 +142,7 @@ export const createFipChecklist = async (params: {
         },
       },
       include: {
-        items: true,
+        items: { where: { deletedAt: null } },
       },
     });
     return created;
@@ -230,7 +232,7 @@ export const completeFipChecklist = async (
       tenantId,
     },
     include: {
-      items: true,
+      items: { where: { deletedAt: null } },
     },
   });
 

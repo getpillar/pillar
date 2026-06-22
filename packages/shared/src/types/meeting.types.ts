@@ -38,7 +38,11 @@ export interface MeetingMinutes {
   actionItems?: MeetingActionItem[];
 }
 
-export type ActionItemStatus = "open" | "in_progress" | "completed" | "cancelled";
+export type ActionItemStatus =
+  | "open"
+  | "in_progress"
+  | "completed"
+  | "cancelled";
 export type ActionItemPriority = "low" | "medium" | "high";
 
 export interface MeetingActionItem {

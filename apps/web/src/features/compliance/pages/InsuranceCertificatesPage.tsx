@@ -94,8 +94,12 @@ export function InsuranceCertificatesPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Insurance Certificates</h2>
-          <p className="text-sm text-gray-500">Track and manage subcontractor COIs</p>
+          <h2 className="text-xl font-bold text-gray-900">
+            Insurance Certificates
+          </h2>
+          <p className="text-sm text-gray-500">
+            Track and manage subcontractor COIs
+          </p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
@@ -111,8 +115,12 @@ export function InsuranceCertificatesPage() {
       ) : certificates.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
           <ShieldCheck className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-          <h3 className="font-medium text-gray-900">No insurance certificates</h3>
-          <p className="text-gray-500">Add a COI to start tracking compliance.</p>
+          <h3 className="font-medium text-gray-900">
+            No insurance certificates
+          </h3>
+          <p className="text-gray-500">
+            Add a COI to start tracking compliance.
+          </p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -133,8 +141,12 @@ export function InsuranceCertificatesPage() {
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-start gap-3">
-                    <div className={`p-2 rounded-lg ${config.color.split(" ")[0]} bg-opacity-50`}>
-                       <StatusIcon className={`h-5 w-5 ${config.color.split(" ")[1]}`} />
+                    <div
+                      className={`p-2 rounded-lg ${config.color.split(" ")[0]} bg-opacity-50`}
+                    >
+                      <StatusIcon
+                        className={`h-5 w-5 ${config.color.split(" ")[1]}`}
+                      />
                     </div>
                     <div>
                       <h3 className="font-semibold text-gray-900 capitalize">
@@ -142,10 +154,14 @@ export function InsuranceCertificatesPage() {
                       </h3>
                       <div className="text-sm text-gray-500 mt-1 flex items-center gap-2">
                         <Building2 className="h-4 w-4" />
-                        <span>{cert.subcontractor?.companyName || "Unknown Subcontractor"}</span>
+                        <span>
+                          {cert.subcontractor?.companyName ||
+                            "Unknown Subcontractor"}
+                        </span>
                       </div>
                       <p className="text-sm text-gray-500 mt-1">
-                        Policy: {cert.policyNumber} &bull; Insurer: {cert.insurer}
+                        Policy: {cert.policyNumber} &bull; Insurer:{" "}
+                        {cert.insurer}
                       </p>
                     </div>
                   </div>
@@ -183,7 +199,8 @@ export function InsuranceCertificatesPage() {
                   </div>
                   {cert.project && (
                     <div className="text-right text-gray-600">
-                      Project: <span className="font-medium">{cert.project.name}</span>
+                      Project:{" "}
+                      <span className="font-medium">{cert.project.name}</span>
                     </div>
                   )}
                 </div>
@@ -197,7 +214,9 @@ export function InsuranceCertificatesPage() {
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl w-full max-w-xl p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Add Insurance Certificate</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-4">
+              Add Insurance Certificate
+            </h2>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -210,7 +229,9 @@ export function InsuranceCertificatesPage() {
                   insurer: formData.get("insurer"),
                   effectiveDate: formData.get("effectiveDate"),
                   expirationDate: formData.get("expirationDate"),
-                  coverageAmount: formData.get("coverageAmount") ? Number(formData.get("coverageAmount")) : undefined,
+                  coverageAmount: formData.get("coverageAmount")
+                    ? Number(formData.get("coverageAmount"))
+                    : undefined,
                 });
               }}
             >
@@ -225,14 +246,16 @@ export function InsuranceCertificatesPage() {
                     className="w-full px-4 py-2 border border-gray-200 rounded-lg"
                   >
                     <option value="">Select subcontractor</option>
-                    {subcontractors.map((sub: { id: string; companyName: string }) => (
-                      <option key={sub.id} value={sub.id}>
-                        {sub.companyName}
-                      </option>
-                    ))}
+                    {subcontractors.map(
+                      (sub: { id: string; companyName: string }) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.companyName}
+                        </option>
+                      ),
+                    )}
                   </select>
                 </div>
-                
+
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -244,11 +267,15 @@ export function InsuranceCertificatesPage() {
                       className="w-full px-4 py-2 border border-gray-200 rounded-lg"
                     >
                       <option value="">Select type</option>
-                      <option value="general_liability">General Liability</option>
+                      <option value="general_liability">
+                        General Liability
+                      </option>
                       <option value="workers_comp">Workers Comp</option>
                       <option value="auto_liability">Auto Liability</option>
                       <option value="umbrella">Umbrella</option>
-                      <option value="professional_liability">Professional Liability</option>
+                      <option value="professional_liability">
+                        Professional Liability
+                      </option>
                       <option value="builders_risk">Builders Risk</option>
                       <option value="other">Other</option>
                     </select>

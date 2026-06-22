@@ -21,21 +21,27 @@ api.interceptors.response.use(
     if (!error.response && error.config) {
       const config = error.config;
       const method = config.method?.toUpperCase();
-      
+
       // If it's a mutating request, queue it for background sync
       if (["POST", "PUT", "PATCH", "DELETE"].includes(method || "")) {
-        console.warn("[Offline Sync] Queuing failed mutation:", method, config.url);
-        
+        console.warn(
+          "[Offline Sync] Queuing failed mutation:",
+          method,
+          config.url,
+        );
+
         let fileData;
         if (config.data instanceof FormData) {
           // Simplistic FormData extraction for offline syncing.
           // In a production app, we would iterate entries and extract the Blob/File.
-          for (const [key, value] of (config.data as unknown as FormData).entries()) {
+          for (const [key, value] of (
+            config.data as unknown as FormData
+          ).entries()) {
             if (typeof value !== "string") {
               fileData = {
                 blob: value as Blob,
                 fieldName: key,
-                fileName: (value as File).name || 'offline-file'
+                fileName: (value as File).name || "offline-file",
               };
             }
           }
@@ -46,11 +52,13 @@ api.interceptors.response.use(
           method: method as "POST" | "PUT" | "PATCH" | "DELETE",
           headers: config.headers as Record<string, string>,
           data: config.data instanceof FormData ? undefined : config.data,
-          fileData
+          fileData,
         });
 
         // Resolve optimistically to prevent UI from throwing an error
-        return Promise.resolve({ data: { success: true, offline: true, _optimistic: true } });
+        return Promise.resolve({
+          data: { success: true, offline: true, _optimistic: true },
+        });
       }
     }
 
@@ -77,4 +85,3 @@ api.interceptors.response.use(
     return Promise.reject(error);
   },
 );
-

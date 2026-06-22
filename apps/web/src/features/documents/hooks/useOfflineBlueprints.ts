@@ -14,18 +14,18 @@ export function useOfflineBlueprints() {
     try {
       const metaKeys = await idb.keys(idb.createStore(META_STORE, META_STORE));
       const store = idb.createStore(META_STORE, META_STORE);
-      
+
       const entries: BlueprintCacheEntry[] = [];
       let totalBytes = 0;
-      
+
       for (const key of metaKeys) {
-        const entry = await idb.get(key, store) as BlueprintCacheEntry;
+        const entry = (await idb.get(key, store)) as BlueprintCacheEntry;
         if (entry) {
           entries.push(entry);
           totalBytes += entry.sizeBytes || 0;
         }
       }
-      
+
       setCachedEntries(entries);
       setTotalCacheBytes(totalBytes);
     } catch (err) {
@@ -48,18 +48,21 @@ export function useOfflineBlueprints() {
     };
   }, [refreshCacheInfo]);
 
-  const cacheBlueprint = async (entry: BlueprintCacheEntry, fileUrl: string) => {
+  const cacheBlueprint = async (
+    entry: BlueprintCacheEntry,
+    fileUrl: string,
+  ) => {
     try {
       const response = await fetch(fileUrl);
       if (!response.ok) throw new Error("Failed to fetch PDF blob");
       const blob = await response.blob();
-      
+
       const metaStore = idb.createStore(META_STORE, META_STORE);
       const blobStore = idb.createStore(BLOB_STORE, BLOB_STORE);
-      
+
       await idb.set(entry.documentVersionId, entry, metaStore);
       await idb.set(entry.documentVersionId, blob, blobStore);
-      
+
       await refreshCacheInfo();
       return true;
     } catch (err) {
@@ -68,7 +71,9 @@ export function useOfflineBlueprints() {
     }
   };
 
-  const getCachedBlob = async (documentVersionId: string): Promise<Blob | null> => {
+  const getCachedBlob = async (
+    documentVersionId: string,
+  ): Promise<Blob | null> => {
     try {
       const blobStore = idb.createStore(BLOB_STORE, BLOB_STORE);
       return (await idb.get(documentVersionId, blobStore)) || null;
@@ -82,10 +87,10 @@ export function useOfflineBlueprints() {
     try {
       const metaStore = idb.createStore(META_STORE, META_STORE);
       const blobStore = idb.createStore(BLOB_STORE, BLOB_STORE);
-      
+
       await idb.del(documentVersionId, metaStore);
       await idb.del(documentVersionId, blobStore);
-      
+
       await refreshCacheInfo();
     } catch (err) {
       console.error("Failed to remove cached blueprint", err);
@@ -93,7 +98,7 @@ export function useOfflineBlueprints() {
   };
 
   const isCached = (documentVersionId: string) => {
-    return cachedEntries.some(e => e.documentVersionId === documentVersionId);
+    return cachedEntries.some((e) => e.documentVersionId === documentVersionId);
   };
 
   return {
@@ -104,6 +109,6 @@ export function useOfflineBlueprints() {
     getCachedBlob,
     removeCachedBlueprint,
     isCached,
-    refreshCacheInfo
+    refreshCacheInfo,
   };
 }

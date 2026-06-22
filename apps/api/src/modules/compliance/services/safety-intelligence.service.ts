@@ -5,7 +5,11 @@ export const createSafetySnapshot = async (
   projectId: string,
   tenantId: string,
 ) => {
-  const snapshot = await generateSafetyRiskSnapshot(prisma, tenantId, projectId);
+  const snapshot = await generateSafetyRiskSnapshot(
+    prisma,
+    tenantId,
+    projectId,
+  );
   return { data: snapshot };
 };
 

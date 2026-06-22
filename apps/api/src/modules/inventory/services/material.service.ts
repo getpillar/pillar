@@ -1,11 +1,15 @@
 import { prisma } from "@pillar/database";
 import crypto from "crypto";
-import { CreateMaterialItemInput, UpdateMaterialItemInput, CreateMaterialTransactionInput } from "@pillar/shared";
+import {
+  CreateMaterialItemInput,
+  UpdateMaterialItemInput,
+  CreateMaterialTransactionInput,
+} from "@pillar/shared";
 
 export const getProjectMaterials = async (
   projectId: string,
   tenantId: string,
-  query: { category?: string; status?: string }
+  query: { category?: string; status?: string },
 ) => {
   const { category, status } = query;
 
@@ -23,7 +27,10 @@ export const getProjectMaterials = async (
   return { data: items };
 };
 
-export const getInventorySummary = async (projectId: string, tenantId: string) => {
+export const getInventorySummary = async (
+  projectId: string,
+  tenantId: string,
+) => {
   const items = await prisma.materialItem.findMany({
     where: { projectId, tenantId, isActive: true },
   });
@@ -43,14 +50,14 @@ export const getInventorySummary = async (projectId: string, tenantId: string) =
   const totalItems = items.length;
   const totalValue = items.reduce(
     (sum, item) => sum + (item.totalValue?.toNumber() || 0),
-    0
+    0,
   );
   const lowStockCount = items.filter(
-    (item) => item.status === "low_stock" || item.status === "out_of_stock"
+    (item) => item.status === "low_stock" || item.status === "out_of_stock",
   ).length;
   const wasteThisMonth = wasteTransactions.reduce(
     (sum, tx) => sum + Math.abs(tx.quantity.toNumber()),
-    0
+    0,
   );
 
   return {
@@ -87,7 +94,13 @@ export const getMaterialByQrCode = async (qrCode: string, tenantId: string) => {
 export const getMaterialById = async (id: string, tenantId: string) => {
   const item = await prisma.materialItem.findFirst({
     where: { id, tenantId },
-    include: { transactions: { orderBy: { performedAt: "desc" }, take: 10 } },
+    include: {
+      transactions: {
+        orderBy: { performedAt: "desc" },
+        take: 10,
+        where: { deletedAt: null },
+      },
+    },
   });
 
   if (!item) {
@@ -121,7 +134,7 @@ export const createMaterial = async (params: {
 export const updateMaterial = async (
   id: string,
   tenantId: string,
-  data: UpdateMaterialItemInput
+  data: UpdateMaterialItemInput,
 ) => {
   const existing = await prisma.materialItem.findFirst({
     where: { id, tenantId },
@@ -160,7 +173,7 @@ export const logMaterialTransaction = async (
   id: string,
   tenantId: string,
   userId: string,
-  body: CreateMaterialTransactionInput
+  body: CreateMaterialTransactionInput,
 ) => {
   try {
     const transaction = await prisma.$transaction(async (tx) => {
@@ -222,10 +235,7 @@ export const logMaterialTransaction = async (
   }
 };
 
-export const getMaterialTransactions = async (
-  id: string,
-  tenantId: string
-) => {
+export const getMaterialTransactions = async (id: string, tenantId: string) => {
   const transactions = await prisma.materialTransaction.findMany({
     where: { materialItemId: id, tenantId },
     orderBy: { performedAt: "desc" },

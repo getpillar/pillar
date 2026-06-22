@@ -145,7 +145,10 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await SafetyIncidentService.getSafetyIncidentById(id, tenantId);
+    const result = await SafetyIncidentService.getSafetyIncidentById(
+      id,
+      tenantId,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({
@@ -198,7 +201,11 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await SafetyIncidentService.updateSafetyIncident(id, tenantId, body);
+    const result = await SafetyIncidentService.updateSafetyIncident(
+      id,
+      tenantId,
+      body,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({
@@ -221,7 +228,10 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await SafetyIncidentService.investigateSafetyIncident(id, tenantId);
+    const result = await SafetyIncidentService.investigateSafetyIncident(
+      id,
+      tenantId,
+    );
 
     if (result.error === "INVALID_STATE") {
       return reply.status(400).send({
@@ -278,7 +288,10 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await SafetyIncidentService.deleteSafetyIncident(id, tenantId);
+    const result = await SafetyIncidentService.deleteSafetyIncident(
+      id,
+      tenantId,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({

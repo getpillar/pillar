@@ -16,12 +16,24 @@ export const ShiftCalendar: React.FC<ShiftCalendarProps> = ({ shifts }) => {
         <table className="w-full text-left border-collapse">
           <thead>
             <tr>
-              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">Worker</th>
-              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">Project</th>
-              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">Date</th>
-              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">Time</th>
-              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">Hours</th>
-              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">Status</th>
+              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                Worker
+              </th>
+              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                Project
+              </th>
+              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                Date
+              </th>
+              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                Time
+              </th>
+              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                Hours
+              </th>
+              <th className="border-b border-[#1A1A1A] py-3 px-4 text-xs font-medium text-gray-400 uppercase">
+                Status
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -32,20 +44,38 @@ export const ShiftCalendar: React.FC<ShiftCalendarProps> = ({ shifts }) => {
                 </td>
               </tr>
             ) : (
-              shifts.map(shift => (
-                <tr key={shift.id} className="border-b border-[#1A1A1A] hover:bg-[#111]">
-                  <td className="py-3 px-4 text-sm text-white">{shift.worker?.name || shift.workerId}</td>
-                  <td className="py-3 px-4 text-sm text-gray-300">{shift.project?.name || shift.projectId}</td>
-                  <td className="py-3 px-4 text-sm text-gray-300">{new Date(shift.shiftDate).toLocaleDateString()}</td>
-                  <td className="py-3 px-4 text-sm text-gray-300">{shift.startTime} - {shift.endTime}</td>
-                  <td className="py-3 px-4 text-sm text-gray-300">{shift.hoursScheduled}</td>
+              shifts.map((shift) => (
+                <tr
+                  key={shift.id}
+                  className="border-b border-[#1A1A1A] hover:bg-[#111]"
+                >
+                  <td className="py-3 px-4 text-sm text-white">
+                    {shift.worker?.name || shift.workerId}
+                  </td>
+                  <td className="py-3 px-4 text-sm text-gray-300">
+                    {shift.project?.name || shift.projectId}
+                  </td>
+                  <td className="py-3 px-4 text-sm text-gray-300">
+                    {new Date(shift.shiftDate).toLocaleDateString()}
+                  </td>
+                  <td className="py-3 px-4 text-sm text-gray-300">
+                    {shift.startTime} - {shift.endTime}
+                  </td>
+                  <td className="py-3 px-4 text-sm text-gray-300">
+                    {shift.hoursScheduled}
+                  </td>
                   <td className="py-3 px-4">
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                      shift.status === 'scheduled' ? 'bg-blue-500/10 text-blue-400' :
-                      shift.status === 'in_progress' ? 'bg-yellow-500/10 text-yellow-400' :
-                      shift.status === 'completed' ? 'bg-green-500/10 text-green-400' :
-                      'bg-gray-500/10 text-gray-400'
-                    }`}>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+                        shift.status === "scheduled"
+                          ? "bg-blue-500/10 text-blue-400"
+                          : shift.status === "in_progress"
+                            ? "bg-yellow-500/10 text-yellow-400"
+                            : shift.status === "completed"
+                              ? "bg-green-500/10 text-green-400"
+                              : "bg-gray-500/10 text-gray-400"
+                      }`}
+                    >
                       {shift.status.replace("_", " ")}
                     </span>
                   </td>

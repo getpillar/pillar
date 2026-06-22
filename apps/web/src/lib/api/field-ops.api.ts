@@ -46,55 +46,73 @@ export const safetyIncidentApi = {
 
 // Utility Locate API
 export const utilityLocateApi = {
-  listByProject: (projectId: string) => api.get(`/utility-locates/projects/${projectId}`),
+  listByProject: (projectId: string) =>
+    api.get(`/utility-locates/projects/${projectId}`),
   get: (id: string) => api.get(`/utility-locates/${id}`),
   create: (data: Record<string, unknown>) => api.post("/utility-locates", data),
-  update: (id: string, data: Record<string, unknown>) => api.patch(`/utility-locates/${id}`, data),
+  update: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/utility-locates/${id}`, data),
   delete: (id: string) => api.delete(`/utility-locates/${id}`),
 };
 
 // Site Logistics API
 export const siteLogisticsApi = {
-  listByProject: (projectId: string) => api.get(`/site-logistics/projects/${projectId}`),
+  listByProject: (projectId: string) =>
+    api.get(`/site-logistics/projects/${projectId}`),
   get: (id: string) => api.get(`/site-logistics/${id}`),
   create: (data: Record<string, unknown>) => api.post("/site-logistics", data),
-  update: (id: string, data: Record<string, unknown>) => api.patch(`/site-logistics/${id}`, data),
+  update: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/site-logistics/${id}`, data),
   delete: (id: string) => api.delete(`/site-logistics/${id}`),
 };
 
 // Resource Booking API
 export const resourceBookingApi = {
-  listByProject: (projectId: string) => api.get(`/resource-bookings/projects/${projectId}`),
-  create: (data: Record<string, unknown>) => api.post("/resource-bookings", data),
-  update: (id: string, data: Record<string, unknown>) => api.patch(`/resource-bookings/${id}`, data),
+  listByProject: (projectId: string) =>
+    api.get(`/resource-bookings/projects/${projectId}`),
+  create: (data: Record<string, unknown>) =>
+    api.post("/resource-bookings", data),
+  update: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/resource-bookings/${id}`, data),
   delete: (id: string) => api.delete(`/resource-bookings/${id}`),
 };
 
 // Tool Crib & Key Management API
 export const toolCribApi = {
-  listByProject: (projectId: string) => api.get(`/tool-crib/projects/${projectId}`),
+  listByProject: (projectId: string) =>
+    api.get(`/tool-crib/projects/${projectId}`),
   get: (id: string) => api.get(`/tool-crib/${id}`),
   create: (data: Record<string, unknown>) => api.post("/tool-crib", data),
-  update: (id: string, data: Record<string, unknown>) => api.patch(`/tool-crib/${id}`, data),
+  update: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/tool-crib/${id}`, data),
   delete: (id: string) => api.delete(`/tool-crib/${id}`),
-  checkout: (id: string, data: Record<string, unknown>) => api.post(`/tool-crib/${id}/checkout`, data),
-  returnItem: (id: string, data: Record<string, unknown>) => api.post(`/tool-crib/${id}/return`, data),
+  checkout: (id: string, data: Record<string, unknown>) =>
+    api.post(`/tool-crib/${id}/checkout`, data),
+  returnItem: (id: string, data: Record<string, unknown>) =>
+    api.post(`/tool-crib/${id}/return`, data),
   history: (id: string) => api.get(`/tool-crib/${id}/history`),
 };
 
 // Waste Management & Dumpster Tracking API
 export const wasteManagementApi = {
-  listByProject: (projectId: string) => api.get(`/waste-management/projects/${projectId}`),
-  summary: (projectId: string) => api.get(`/waste-management/projects/${projectId}/summary`),
+  listByProject: (projectId: string) =>
+    api.get(`/waste-management/projects/${projectId}`),
+  summary: (projectId: string) =>
+    api.get(`/waste-management/projects/${projectId}/summary`),
   get: (id: string) => api.get(`/waste-management/${id}`),
-  create: (data: Record<string, unknown>) => api.post("/waste-management", data),
-  update: (id: string, data: Record<string, unknown>) => api.patch(`/waste-management/${id}`, data),
+  create: (data: Record<string, unknown>) =>
+    api.post("/waste-management", data),
+  update: (id: string, data: Record<string, unknown>) =>
+    api.patch(`/waste-management/${id}`, data),
   delete: (id: string) => api.delete(`/waste-management/${id}`),
 };
 
 // FIP Checklist API
 export const fipChecklistApi = {
-  listByProject: (projectId: string, params?: { status?: string; trade?: string }) => {
+  listByProject: (
+    projectId: string,
+    params?: { status?: string; trade?: string },
+  ) => {
     return api.get(`/fip-checklists/projects/${projectId}`, { params });
   },
   summary: (projectId: string) => {
@@ -109,7 +127,11 @@ export const fipChecklistApi = {
   update: (id: string, data: Record<string, unknown>) => {
     return api.patch(`/fip-checklists/${id}`, data);
   },
-  updateItem: (checklistId: string, itemId: string, data: Record<string, unknown>) => {
+  updateItem: (
+    checklistId: string,
+    itemId: string,
+    data: Record<string, unknown>,
+  ) => {
     return api.patch(`/fip-checklists/${checklistId}/items/${itemId}`, data);
   },
   complete: (id: string) => {

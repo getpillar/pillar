@@ -10,7 +10,7 @@ import type {
   UpdateShiftAssignmentInput,
   BulkCreateShiftInput,
   CapacitySummary,
-  BurnoutAlert
+  BurnoutAlert,
 } from "@pillar/shared";
 
 // ============================================================================
@@ -19,7 +19,9 @@ import type {
 
 export const workerApi = {
   getWorkers: async (filters?: { trade?: string }) => {
-    const res = await api.get<{ data: Worker[] }>("/workers", { params: filters });
+    const res = await api.get<{ data: Worker[] }>("/workers", {
+      params: filters,
+    });
     return res.data.data;
   },
 
@@ -33,7 +35,13 @@ export const workerApi = {
     return res.data.data;
   },
 
-  updateWorker: async ({ id, data }: { id: string; data: UpdateWorkerInput }) => {
+  updateWorker: async ({
+    id,
+    data,
+  }: {
+    id: string;
+    data: UpdateWorkerInput;
+  }) => {
     const res = await api.patch<{ data: Worker }>(`/workers/${id}`, data);
     return res.data.data;
   },
@@ -42,8 +50,17 @@ export const workerApi = {
     await api.delete(`/workers/${id}`);
   },
 
-  addSkill: async ({ id, data }: { id: string; data: CreateWorkerSkillInput }) => {
-    const res = await api.post<{ data: WorkerSkill }>(`/workers/${id}/skills`, data);
+  addSkill: async ({
+    id,
+    data,
+  }: {
+    id: string;
+    data: CreateWorkerSkillInput;
+  }) => {
+    const res = await api.post<{ data: WorkerSkill }>(
+      `/workers/${id}/skills`,
+      data,
+    );
     return res.data.data;
   },
 
@@ -57,13 +74,25 @@ export const workerApi = {
 // ============================================================================
 
 export const shiftApi = {
-  getProjectShifts: async (projectId: string, filters?: { startDate?: string; endDate?: string }) => {
-    const res = await api.get<{ data: ShiftAssignment[] }>(`/shifts/projects/${projectId}`, { params: filters });
+  getProjectShifts: async (
+    projectId: string,
+    filters?: { startDate?: string; endDate?: string },
+  ) => {
+    const res = await api.get<{ data: ShiftAssignment[] }>(
+      `/shifts/projects/${projectId}`,
+      { params: filters },
+    );
     return res.data.data;
   },
 
-  getWorkerShifts: async (workerId: string, filters?: { startDate?: string; endDate?: string }) => {
-    const res = await api.get<{ data: ShiftAssignment[] }>(`/shifts/workers/${workerId}`, { params: filters });
+  getWorkerShifts: async (
+    workerId: string,
+    filters?: { startDate?: string; endDate?: string },
+  ) => {
+    const res = await api.get<{ data: ShiftAssignment[] }>(
+      `/shifts/workers/${workerId}`,
+      { params: filters },
+    );
     return res.data.data;
   },
 
@@ -72,8 +101,17 @@ export const shiftApi = {
     return res.data.data;
   },
 
-  updateShift: async ({ id, data }: { id: string; data: UpdateShiftAssignmentInput }) => {
-    const res = await api.patch<{ data: ShiftAssignment }>(`/shifts/${id}`, data);
+  updateShift: async ({
+    id,
+    data,
+  }: {
+    id: string;
+    data: UpdateShiftAssignmentInput;
+  }) => {
+    const res = await api.patch<{ data: ShiftAssignment }>(
+      `/shifts/${id}`,
+      data,
+    );
     return res.data.data;
   },
 
@@ -92,18 +130,29 @@ export const shiftApi = {
 // ============================================================================
 
 export const capacityApi = {
-  getSummary: async (query: { startDate: string; endDate: string; projectId?: string; trade?: string }) => {
-    const res = await api.get<{ data: CapacitySummary }>("/capacity/summary", { params: query });
+  getSummary: async (query: {
+    startDate: string;
+    endDate: string;
+    projectId?: string;
+    trade?: string;
+  }) => {
+    const res = await api.get<{ data: CapacitySummary }>("/capacity/summary", {
+      params: query,
+    });
     return res.data.data;
   },
 
   getBurnoutAlerts: async () => {
-    const res = await api.get<{ data: BurnoutAlert[] }>("/capacity/burnout-alerts");
+    const res = await api.get<{ data: BurnoutAlert[] }>(
+      "/capacity/burnout-alerts",
+    );
     return res.data.data;
   },
 
   getAvailability: async (date: string, trade?: string) => {
-    const res = await api.get<{ data: unknown[] }>("/capacity/availability", { params: { date, trade } });
+    const res = await api.get<{ data: unknown[] }>("/capacity/availability", {
+      params: { date, trade },
+    });
     return res.data.data;
   },
 };

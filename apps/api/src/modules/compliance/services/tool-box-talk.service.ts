@@ -57,6 +57,7 @@ export const getTalkById = async (id: string, tenantId: string) => {
       project: { select: { id: true, name: true } },
       attendees: {
         orderBy: { signedInAt: "asc" },
+        where: { deletedAt: null },
       },
     },
   });
@@ -292,10 +293,7 @@ export const bulkAddAttendees = async (
   return { data: { count: created.count } };
 };
 
-export const removeAttendee = async (
-  id: string,
-  attendeeId: string,
-) => {
+export const removeAttendee = async (id: string, attendeeId: string) => {
   const result = await prisma.toolBoxTalkAttendee.deleteMany({
     where: { id: attendeeId, toolBoxTalkId: id },
   });

@@ -10,7 +10,7 @@ export const getSubmittals = async (projectId: string, tenantId: string) => {
       assignedTo: { select: { id: true, name: true, avatarUrl: true } },
       creator: { select: { id: true, name: true, avatarUrl: true } },
       reviewedBy: { select: { id: true, name: true, avatarUrl: true } },
-      attachments: true,
+      attachments: { where: { deletedAt: null } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -30,6 +30,7 @@ export const getSubmittalById = async (id: string, tenantId: string) => {
         include: {
           uploader: { select: { id: true, name: true } },
         },
+        where: { deletedAt: null },
       },
     },
   });
@@ -87,7 +88,7 @@ export const createSubmittal = async (params: {
       assignedTo: { select: { id: true, name: true, avatarUrl: true } },
       creator: { select: { id: true, name: true, avatarUrl: true } },
       reviewedBy: { select: { id: true, name: true, avatarUrl: true } },
-      attachments: true,
+      attachments: { where: { deletedAt: null } },
     },
   });
 
@@ -115,13 +116,24 @@ export const updateSubmittal = async (
   if (data.specSection !== undefined) updateData.specSection = data.specSection;
   if (data.status !== undefined) updateData.status = data.status;
   if (data.priority !== undefined) updateData.priority = data.priority;
-  if (data.assignedToId !== undefined) updateData.assignedToId = data.assignedToId;
+  if (data.assignedToId !== undefined)
+    updateData.assignedToId = data.assignedToId;
   if (data.ballInCourt !== undefined) updateData.ballInCourt = data.ballInCourt;
-  if (data.dueDate !== undefined) updateData.dueDate = data.dueDate ? new Date(data.dueDate as string | number | Date) : null;
-  if (data.officialResponse !== undefined) updateData.officialResponse = data.officialResponse;
+  if (data.dueDate !== undefined)
+    updateData.dueDate = data.dueDate
+      ? new Date(data.dueDate as string | number | Date)
+      : null;
+  if (data.officialResponse !== undefined)
+    updateData.officialResponse = data.officialResponse;
 
   if (data.status && data.status !== existing.status) {
-    const reviewStatuses = ["approved", "approved_as_noted", "rejected", "revise_and_resubmit", "closed"];
+    const reviewStatuses = [
+      "approved",
+      "approved_as_noted",
+      "rejected",
+      "revise_and_resubmit",
+      "closed",
+    ];
     if (reviewStatuses.includes(data.status as string)) {
       updateData.dateReviewed = new Date();
       updateData.reviewedById = userId;
@@ -138,7 +150,7 @@ export const updateSubmittal = async (
       assignedTo: { select: { id: true, name: true, avatarUrl: true } },
       creator: { select: { id: true, name: true, avatarUrl: true } },
       reviewedBy: { select: { id: true, name: true, avatarUrl: true } },
-      attachments: true,
+      attachments: { where: { deletedAt: null } },
     },
   });
 

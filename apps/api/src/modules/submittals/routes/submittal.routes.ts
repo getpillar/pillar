@@ -4,10 +4,7 @@ import {
   idParamSchema,
   projectIdParamSchema,
 } from "../../../common/schemas/common.schema.js";
-import {
-  createSubmittalSchema,
-  updateSubmittalSchema,
-} from "@pillar/shared";
+import { createSubmittalSchema, updateSubmittalSchema } from "@pillar/shared";
 import * as SubmittalService from "../services/submittal.service.js";
 
 export const submittalRoutes: FastifyPluginAsync = async (fastify) => {

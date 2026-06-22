@@ -10,7 +10,9 @@ export function createErpAdapter(connection: ErpConnection): ErpAdapter {
     case "procore":
     case "xero":
     case "custom":
-      throw new Error(`Provider ${connection.provider} is not fully implemented yet.`);
+      throw new Error(
+        `Provider ${connection.provider} is not fully implemented yet.`,
+      );
     default:
       throw new Error(`Unknown provider ${connection.provider}`);
   }

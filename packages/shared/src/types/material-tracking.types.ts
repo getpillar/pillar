@@ -13,13 +13,23 @@ export const materialItemSchema = z.object({
   unitOfMeasure: z.string().min(1),
   quantityOnHand: z.number().or(z.string().transform(Number)),
   quantityReserved: z.number().or(z.string().transform(Number)),
-  minimumStock: z.number().or(z.string().transform(Number)).nullable().optional(),
+  minimumStock: z
+    .number()
+    .or(z.string().transform(Number))
+    .nullable()
+    .optional(),
   unitCost: z.number().or(z.string().transform(Number)).nullable().optional(),
   totalValue: z.number().or(z.string().transform(Number)).nullable().optional(),
   storageLocation: z.string().nullable().optional(),
   vendorId: z.string().uuid().nullable().optional(),
   purchaseOrderId: z.string().uuid().nullable().optional(),
-  status: z.enum(["in_stock", "low_stock", "out_of_stock", "on_order", "discontinued"]),
+  status: z.enum([
+    "in_stock",
+    "low_stock",
+    "out_of_stock",
+    "on_order",
+    "discontinued",
+  ]),
   notes: z.string().nullable().optional(),
   isActive: z.boolean(),
   createdBy: z.string().nullable().optional(),
@@ -27,20 +37,22 @@ export const materialItemSchema = z.object({
   updatedAt: z.string().or(z.date()),
 });
 
-export const createMaterialItemSchema = materialItemSchema.omit({
-  id: true,
-  tenantId: true,
-  quantityOnHand: true,
-  quantityReserved: true,
-  totalValue: true,
-  status: true,
-  isActive: true,
-  createdBy: true,
-  createdAt: true,
-  updatedAt: true,
-}).extend({
-  qrCode: z.string().optional(),
-});
+export const createMaterialItemSchema = materialItemSchema
+  .omit({
+    id: true,
+    tenantId: true,
+    quantityOnHand: true,
+    quantityReserved: true,
+    totalValue: true,
+    status: true,
+    isActive: true,
+    createdBy: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    qrCode: z.string().optional(),
+  });
 
 export const updateMaterialItemSchema = createMaterialItemSchema.partial();
 
@@ -48,7 +60,14 @@ export const materialTransactionSchema = z.object({
   id: z.string().uuid(),
   tenantId: z.string().uuid(),
   materialItemId: z.string().uuid(),
-  transactionType: z.enum(["delivery", "usage", "return", "waste", "adjustment", "transfer"]),
+  transactionType: z.enum([
+    "delivery",
+    "usage",
+    "return",
+    "waste",
+    "adjustment",
+    "transfer",
+  ]),
   quantity: z.number().or(z.string().transform(Number)),
   previousQty: z.number().or(z.string().transform(Number)),
   newQty: z.number().or(z.string().transform(Number)),
@@ -85,5 +104,7 @@ export type MaterialItem = z.infer<typeof materialItemSchema>;
 export type CreateMaterialItemInput = z.infer<typeof createMaterialItemSchema>;
 export type UpdateMaterialItemInput = z.infer<typeof updateMaterialItemSchema>;
 export type MaterialTransaction = z.infer<typeof materialTransactionSchema>;
-export type CreateMaterialTransactionInput = z.infer<typeof createMaterialTransactionSchema>;
+export type CreateMaterialTransactionInput = z.infer<
+  typeof createMaterialTransactionSchema
+>;
 export type InventorySummary = z.infer<typeof inventorySummarySchema>;

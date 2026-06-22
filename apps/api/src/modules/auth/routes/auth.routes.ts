@@ -3,7 +3,10 @@ import { z } from "zod";
 import rateLimit from "@fastify/rate-limit";
 import { RateLimiter } from "../../../common/utils/rate-limiter.util.js";
 import { TTLCache } from "../../../common/utils/cache.util.js";
-import { hashToken, issueRefreshToken } from "../../../common/utils/token.util.js";
+import {
+  hashToken,
+  issueRefreshToken,
+} from "../../../common/utils/token.util.js";
 import * as AuthService from "../services/auth.service.js";
 import type { UserWithMemberships } from "../services/auth.service.js";
 
@@ -229,14 +232,14 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (!user) {
         const result = await AuthService.getUserProfile(userId);
-        
+
         if (result.error === "USER_NOT_FOUND" || !result.data) {
           return reply.status(404).send({
             success: false,
             error: { code: "USER_NOT_FOUND", message: "User not found" },
           });
         }
-        
+
         user = result.data;
         userProfileCache.set(userId, user);
       }

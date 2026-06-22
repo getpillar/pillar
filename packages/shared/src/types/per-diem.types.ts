@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-export const PerDiemStatusSchema = z.enum(["calculated", "submitted", "approved", "paid", "void"]);
+export const PerDiemStatusSchema = z.enum([
+  "calculated",
+  "submitted",
+  "approved",
+  "paid",
+  "void",
+]);
 export type PerDiemStatus = z.infer<typeof PerDiemStatusSchema>;
 
 export interface GsaPerDiemRate {
@@ -64,7 +70,9 @@ export const CreatePerDiemRecordSchema = z.object({
   homeZip: z.string().optional(),
   notes: z.string().optional(),
 });
-export type CreatePerDiemRecordPayload = z.infer<typeof CreatePerDiemRecordSchema>;
+export type CreatePerDiemRecordPayload = z.infer<
+  typeof CreatePerDiemRecordSchema
+>;
 
 export const BulkCreatePerDiemSchema = z.object({
   records: z.array(CreatePerDiemRecordSchema),

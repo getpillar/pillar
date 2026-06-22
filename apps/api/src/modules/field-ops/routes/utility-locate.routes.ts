@@ -40,7 +40,10 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await UtilityLocateService.getUtilityLocateById(id, tenantId);
+    const result = await UtilityLocateService.getUtilityLocateById(
+      id,
+      tenantId,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({
@@ -96,7 +99,11 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const result = await UtilityLocateService.updateUtilityLocate(id, tenantId, body);
+    const result = await UtilityLocateService.updateUtilityLocate(
+      id,
+      tenantId,
+      body,
+    );
 
     if (result.error === "NOT_FOUND") {
       return reply.status(404).send({

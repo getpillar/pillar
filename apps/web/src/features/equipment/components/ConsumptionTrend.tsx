@@ -32,10 +32,23 @@ export function ConsumptionTrend({ data }: ConsumptionTrendProps) {
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="#1A1A1A" />
-        <XAxis dataKey="month" tick={{ fill: "#9CA3AF", fontSize: 12 }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fill: "#9CA3AF", fontSize: 12 }} axisLine={false} tickLine={false} />
+        <XAxis
+          dataKey="month"
+          tick={{ fill: "#9CA3AF", fontSize: 12 }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          tick={{ fill: "#9CA3AF", fontSize: 12 }}
+          axisLine={false}
+          tickLine={false}
+        />
         <Tooltip
-          contentStyle={{ background: "#111", border: "1px solid #1A1A1A", color: "#fff" }}
+          contentStyle={{
+            background: "#111",
+            border: "1px solid #1A1A1A",
+            color: "#fff",
+          }}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           content={({ payload }: any) => {
             if (!payload?.length) return null;
@@ -43,8 +56,16 @@ export function ConsumptionTrend({ data }: ConsumptionTrendProps) {
             return (
               <div className="bg-[#111] border border-[#1A1A1A] rounded p-2 text-xs text-white space-y-1">
                 <div className="font-medium">{d?.month}</div>
-                <div>Gallons: <span className="text-[#A68B5B]">{d?.gallons?.toFixed(1)}</span></div>
-                <div>Cost: <span className="text-green-400">${d?.cost?.toFixed(2)}</span></div>
+                <div>
+                  Gallons:{" "}
+                  <span className="text-[#A68B5B]">
+                    {d?.gallons?.toFixed(1)}
+                  </span>
+                </div>
+                <div>
+                  Cost:{" "}
+                  <span className="text-green-400">${d?.cost?.toFixed(2)}</span>
+                </div>
               </div>
             );
           }}

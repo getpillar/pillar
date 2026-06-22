@@ -50,7 +50,7 @@ export const uploadPdfToS3Mock = async (
   // but we can write to the OS temp directory just so the file actually exists locally if needed for debugging
   const tmpPath = path.join(os.tmpdir(), filename);
   fs.writeFileSync(tmpPath, buffer);
-  
+
   // Return a realistic looking S3 URL
   return `https://pillar-saas-documents-prod.s3.us-east-1.amazonaws.com/waivers/${filename}`;
 };

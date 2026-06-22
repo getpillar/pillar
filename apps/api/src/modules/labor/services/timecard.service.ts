@@ -28,8 +28,15 @@ export const clockIn = async (params: {
   accuracy?: number;
   entryType: string;
 }) => {
-  const { tenantId, projectId, workerId, latitude, longitude, accuracy, entryType } =
-    params;
+  const {
+    tenantId,
+    projectId,
+    workerId,
+    latitude,
+    longitude,
+    accuracy,
+    entryType,
+  } = params;
 
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId },
@@ -184,7 +191,7 @@ export const getProjectTimecards = async (
     where: { projectId, tenantId },
     include: {
       worker: true,
-      entries: { orderBy: { clockInAt: "asc" } },
+      entries: { orderBy: { clockInAt: "asc" }, where: { deletedAt: null } },
     },
     orderBy: { cardDate: "desc" },
   });

@@ -3,13 +3,27 @@ import { z } from "zod";
 export const PaymentMethodSchema = z.enum(["check", "ach", "wire_transfer"]);
 export type PaymentMethod = z.infer<typeof PaymentMethodSchema>;
 
-export const CheckRunStatusSchema = z.enum(["draft", "review", "approved", "processing", "completed", "void"]);
+export const CheckRunStatusSchema = z.enum([
+  "draft",
+  "review",
+  "approved",
+  "processing",
+  "completed",
+  "void",
+]);
 export type CheckRunStatus = z.infer<typeof CheckRunStatusSchema>;
 
 export const PayeeTypeSchema = z.enum(["vendor", "subcontractor", "worker"]);
 export type PayeeType = z.infer<typeof PayeeTypeSchema>;
 
-export const CheckRunItemStatusSchema = z.enum(["pending", "printed", "mailed", "cleared", "void", "returned"]);
+export const CheckRunItemStatusSchema = z.enum([
+  "pending",
+  "printed",
+  "mailed",
+  "cleared",
+  "void",
+  "returned",
+]);
 export type CheckRunItemStatus = z.infer<typeof CheckRunItemStatusSchema>;
 
 export interface CheckRunDTO {
@@ -87,7 +101,9 @@ export const UpdateCheckRunItemSchema = z.object({
   status: CheckRunItemStatusSchema.optional(),
   invoiceNumbers: z.string().optional(),
 });
-export type UpdateCheckRunItemPayload = z.infer<typeof UpdateCheckRunItemSchema>;
+export type UpdateCheckRunItemPayload = z.infer<
+  typeof UpdateCheckRunItemSchema
+>;
 
 export const BulkAddItemsSchema = z.object({
   items: z.array(AddCheckRunItemSchema),

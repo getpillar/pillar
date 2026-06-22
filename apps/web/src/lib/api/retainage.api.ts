@@ -1,10 +1,10 @@
 import { api } from "./core";
-import type { 
-  RetainageRecordDTO, 
-  RetainageSummary, 
+import type {
+  RetainageRecordDTO,
+  RetainageSummary,
   RetainageReleaseDTO,
   CreateRetainageRecordPayload,
-  RequestRetainageReleasePayload
+  RequestRetainageReleasePayload,
 } from "@pillar/shared";
 
 export const retainageApi = {
@@ -14,8 +14,7 @@ export const retainageApi = {
   getProjectSummary: (projectId: string) =>
     api.get<RetainageSummary>(`/retainage/project/${projectId}/summary`),
 
-  getRecord: (id: string) =>
-    api.get<RetainageRecordDTO>(`/retainage/${id}`),
+  getRecord: (id: string) => api.get<RetainageRecordDTO>(`/retainage/${id}`),
 
   createRecord: (data: CreateRetainageRecordPayload) =>
     api.post<RetainageRecordDTO>("/retainage", data),
@@ -27,5 +26,8 @@ export const retainageApi = {
     api.post<RetainageReleaseDTO>(`/retainage/releases/${releaseId}/approve`),
 
   markReleasePaid: (releaseId: string, data: { checkNumber?: string }) =>
-    api.post<RetainageReleaseDTO>(`/retainage/releases/${releaseId}/mark-paid`, data),
+    api.post<RetainageReleaseDTO>(
+      `/retainage/releases/${releaseId}/mark-paid`,
+      data,
+    ),
 };

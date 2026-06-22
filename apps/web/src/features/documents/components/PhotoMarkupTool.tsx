@@ -85,10 +85,12 @@ export function PhotoMarkupTool({
     }
   }, [image]);
 
-  const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+  const handleMouseDown = (
+    e: Konva.KonvaEventObject<MouseEvent | TouchEvent>,
+  ) => {
     const stage = e.target.getStage();
     if (!stage) return;
-    
+
     if (currentTool === "text") {
       const pos = stage.getPointerPosition();
       if (!pos) return;
@@ -130,7 +132,9 @@ export function PhotoMarkupTool({
     });
   };
 
-  const handleMouseMove = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+  const handleMouseMove = (
+    e: Konva.KonvaEventObject<MouseEvent | TouchEvent>,
+  ) => {
     if (!isDrawing || !newAnnotation) return;
     const stage = e.target.getStage();
     if (!stage) return;

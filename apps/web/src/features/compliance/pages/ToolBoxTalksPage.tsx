@@ -95,7 +95,9 @@ export function ToolBoxTalksPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-bold text-gray-900">Tool-Box Talks</h2>
-          <p className="text-sm text-gray-500">Schedule and manage safety meetings</p>
+          <p className="text-sm text-gray-500">
+            Schedule and manage safety meetings
+          </p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
@@ -112,7 +114,9 @@ export function ToolBoxTalksPage() {
         <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
           <BookOpen className="h-12 w-12 text-gray-300 mx-auto mb-4" />
           <h3 className="font-medium text-gray-900">No Tool-Box Talks</h3>
-          <p className="text-gray-500">Schedule a new safety meeting to get started.</p>
+          <p className="text-gray-500">
+            Schedule a new safety meeting to get started.
+          </p>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -168,8 +172,10 @@ export function ToolBoxTalksPage() {
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Schedule Tool-Box Talk</h2>
-            
+            <h2 className="text-xl font-bold text-gray-900 mb-4">
+              Schedule Tool-Box Talk
+            </h2>
+
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -201,11 +207,17 @@ export function ToolBoxTalksPage() {
                     className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50"
                   >
                     <option value="">-- Choose a safety topic --</option>
-                    {templates.map((t: { topic: string; title: string; durationMins: number }) => (
-                      <option key={t.topic} value={t.topic}>
-                        {t.title} ({t.durationMins} mins)
-                      </option>
-                    ))}
+                    {templates.map(
+                      (t: {
+                        topic: string;
+                        title: string;
+                        durationMins: number;
+                      }) => (
+                        <option key={t.topic} value={t.topic}>
+                          {t.title} ({t.durationMins} mins)
+                        </option>
+                      ),
+                    )}
                   </select>
                 </div>
 
@@ -213,12 +225,21 @@ export function ToolBoxTalksPage() {
                   <div className="bg-blue-50 border border-blue-100 p-4 rounded-lg flex gap-3">
                     <FileText className="h-5 w-5 text-blue-600 shrink-0" />
                     <p className="text-sm text-blue-800">
-                      This will automatically populate the talk with our standard safety script for 
-                      {" "} <span className="font-semibold">{templates.find((t: { topic: string; title: string }) => t.topic === selectedTemplate)?.title}</span>.
+                      This will automatically populate the talk with our
+                      standard safety script for{" "}
+                      <span className="font-semibold">
+                        {
+                          templates.find(
+                            (t: { topic: string; title: string }) =>
+                              t.topic === selectedTemplate,
+                          )?.title
+                        }
+                      </span>
+                      .
                     </p>
                   </div>
                 )}
-                
+
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -228,7 +249,7 @@ export function ToolBoxTalksPage() {
                       name="scheduledDate"
                       type="date"
                       required
-                      defaultValue={new Date().toISOString().split('T')[0]}
+                      defaultValue={new Date().toISOString().split("T")[0]}
                       className="w-full px-4 py-2 border border-gray-200 rounded-lg"
                     />
                   </div>
@@ -266,10 +287,14 @@ export function ToolBoxTalksPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={createFromTemplateMutation.isPending || !selectedTemplate}
+                  disabled={
+                    createFromTemplateMutation.isPending || !selectedTemplate
+                  }
                   className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
                 >
-                  {createFromTemplateMutation.isPending ? "Scheduling..." : "Schedule Talk"}
+                  {createFromTemplateMutation.isPending
+                    ? "Scheduling..."
+                    : "Schedule Talk"}
                 </button>
               </div>
             </form>

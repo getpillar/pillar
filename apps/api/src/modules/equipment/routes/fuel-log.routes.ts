@@ -118,7 +118,9 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
       const result = await FuelLogService.getFuelLogById(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({ error: { message: "Fuel log not found" } });
+        return reply
+          .status(404)
+          .send({ error: { message: "Fuel log not found" } });
       }
 
       return reply.send({ data: result.data });
@@ -137,7 +139,9 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({ error: { message: "Equipment not found" } });
+      return reply
+        .status(404)
+        .send({ error: { message: "Equipment not found" } });
     }
 
     return reply.status(201).send({ data: result.data });
@@ -154,7 +158,9 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
       const result = await FuelLogService.updateFuelLog(id, tenantId, body);
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({ error: { message: "Fuel log not found" } });
+        return reply
+          .status(404)
+          .send({ error: { message: "Fuel log not found" } });
       }
 
       return reply.send({ data: result.data });
@@ -171,7 +177,9 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
       const result = await FuelLogService.deleteFuelLog(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({ error: { message: "Fuel log not found" } });
+        return reply
+          .status(404)
+          .send({ error: { message: "Fuel log not found" } });
       }
 
       return reply.status(204).send();
