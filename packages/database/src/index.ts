@@ -1,5 +1,6 @@
 export { PrismaClient } from "@prisma/client";
 export * from "@prisma/client";
+export * from "./crypto.js";
 
 import { PrismaClient, Prisma } from "@prisma/client";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -129,7 +130,62 @@ const myExtension = Prisma.defineExtension({
         }
 
         // Execute original query
-        const result = await (basePrisma as any)[model][opToRun](queryArgs);
+        let result: any;
+
+        // Field-Level Encryption Pre-hook (ErpConnection writes)
+        if (model === "ErpConnection") {
+          const { encryptField } = await import("./crypto.js");
+          if (operation === "create" || operation === "update") {
+            if (queryArgs.data?.credentials) {
+              queryArgs.data.credentials = encryptField(
+                queryArgs.data.credentials as string,
+              );
+            }
+            if (queryArgs.data?.refreshToken) {
+              queryArgs.data.refreshToken = encryptField(
+                queryArgs.data.refreshToken as string,
+              );
+            }
+            if (queryArgs.data?.webhookSecret) {
+              queryArgs.data.webhookSecret = encryptField(
+                queryArgs.data.webhookSecret as string,
+              );
+            }
+          } else if (operation === "createMany" || operation === "updateMany") {
+            const processData = (d: any) => {
+              if (d.credentials) d.credentials = encryptField(d.credentials);
+              if (d.refreshToken) d.refreshToken = encryptField(d.refreshToken);
+              if (d.webhookSecret)
+                d.webhookSecret = encryptField(d.webhookSecret);
+            };
+            if (Array.isArray(queryArgs.data)) {
+              queryArgs.data.forEach(processData);
+            } else if (queryArgs.data) {
+              processData(queryArgs.data);
+            }
+          }
+        }
+
+        result = await (basePrisma as any)[model][opToRun](queryArgs);
+
+        // Field-Level Encryption Post-hook (ErpConnection reads)
+        if (model === "ErpConnection" && result) {
+          const { decryptField } = await import("./crypto.js");
+          const processRecord = (record: any) => {
+            if (record?.credentials)
+              record.credentials = decryptField(record.credentials);
+            if (record?.refreshToken)
+              record.refreshToken = decryptField(record.refreshToken);
+            if (record?.webhookSecret)
+              record.webhookSecret = decryptField(record.webhookSecret);
+          };
+
+          if (Array.isArray(result)) {
+            result.forEach(processRecord);
+          } else {
+            processRecord(result);
+          }
+        }
 
         // Universal Audit Logging (Post)
         if (isAuditable && isMutation) {

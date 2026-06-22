@@ -2989,7 +2989,7 @@ model ErpConnection {
   credentials    String? @db.Text // Encrypted JSON blob
   refreshToken   String? @db.Text // Encrypted
   tokenExpiresAt DateTime?
-  webhookSecret  String? @db.VarChar(255)
+  webhookSecret  String? @db.Text
 
   // Configuration
   syncConfig Json @default("{}")
