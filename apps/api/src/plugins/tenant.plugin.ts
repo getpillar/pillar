@@ -13,12 +13,19 @@ const PUBLIC_PATHS = [
   "/api/v1/client/portal",
 ];
 
+interface CachedMembership {
+  role: string;
+  permissions: string[];
+}
+
 // Cache valid tenant memberships for 5 minutes to prevent DB hammering
-const membershipCache = new TTLCache<boolean>(5 * 60 * 1000);
+const membershipCache = new TTLCache<CachedMembership>(5 * 60 * 1000);
 
 const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
   fastify.decorateRequest("tenantId", undefined);
   fastify.decorateRequest("userId", undefined);
+  fastify.decorateRequest("userRole", undefined);
+  fastify.decorateRequest("userPermissions", undefined);
 
   fastify.addHook("preHandler", async (request, reply) => {
     // Skip for public routes — match exact path or path segment boundary
@@ -37,42 +44,49 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
       }>();
       request.userId = decoded.sub;
 
-      // If a tenant header is provided and differs from the JWT tenant,
-      // verify the user actually has membership in the target tenant.
       const tenantHeader = request.headers["x-tenant-id"] as string | undefined;
 
-      if (tenantHeader && tenantHeader !== decoded.tenantId) {
-        const cacheKey = `${decoded.sub}:${tenantHeader}`;
-        let isMember = membershipCache.get(cacheKey);
+      // The active tenant is either passed explicitly via header or inferred from JWT
+      const activeTenantId = tenantHeader || decoded.tenantId;
 
-        if (isMember === undefined) {
-          const membership = await fastify.prisma.tenantMembership.findUnique({
-            where: {
-              tenantId_userId: {
-                tenantId: tenantHeader,
-                userId: decoded.sub,
-              },
+      const cacheKey = `${decoded.sub}:${activeTenantId}`;
+      let membershipData = membershipCache.get(cacheKey);
+
+      if (!membershipData) {
+        const membership = await fastify.prisma.tenantMembership.findUnique({
+          where: {
+            tenantId_userId: {
+              tenantId: activeTenantId,
+              userId: decoded.sub,
             },
-          });
+          },
+        });
 
-          isMember = !!membership;
-          if (isMember) {
-            membershipCache.set(cacheKey, true);
-          }
+        if (membership) {
+          membershipData = {
+            role: membership.role,
+            permissions:
+              typeof membership.permissions === "string"
+                ? JSON.parse(membership.permissions)
+                : (membership.permissions as string[]),
+          };
+          membershipCache.set(cacheKey, membershipData);
         }
-
-        if (!isMember) {
-          return reply.status(403).send({
-            success: false,
-            error: {
-              code: "FORBIDDEN",
-              message: "No access to the requested tenant",
-            },
-          });
-        }
-
-        request.tenantId = tenantHeader;
       }
+
+      if (!membershipData) {
+        return reply.status(403).send({
+          success: false,
+          error: {
+            code: "FORBIDDEN",
+            message: "No access to the requested tenant",
+          },
+        });
+      }
+
+      request.tenantId = activeTenantId;
+      request.userRole = membershipData.role;
+      request.userPermissions = membershipData.permissions;
 
       // Sync the resolved tenant ID and user ID to the global Prisma AsyncLocalStorage context
       const store = tenantContext.getStore();
