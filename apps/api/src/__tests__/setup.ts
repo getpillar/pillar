@@ -1,5 +1,9 @@
 import { vi } from "vitest";
 
+// Populate required environment variables for CI pipelines where .env is missing
+process.env.JWT_SECRET = process.env.JWT_SECRET || "test-jwt-secret-do-not-use-in-production";
+process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || "0000000000000000000000000000000000000000000000000000000000000000";
+
 // Mock ioredis to prevent actual connections during tests
 vi.mock("ioredis", () => {
   class RedisMock {
