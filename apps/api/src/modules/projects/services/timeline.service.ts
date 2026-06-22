@@ -35,7 +35,7 @@ export const getTimelineData = async (projectId: string, tenantId: string) => {
       color: true,
       assignee: { select: { id: true, name: true } },
       subcontractor: { select: { id: true, companyName: true } },
-      subtasks: { select: { id: true } },
+      subtasks: { select: { id: true }, where: { deletedAt: null } },
     },
     orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }],
   });
@@ -67,7 +67,9 @@ export const getTimelineData = async (projectId: string, tenantId: string) => {
   const projectStart =
     allDates.length > 0 ? new Date(Math.min(...allDates)) : project.startDate;
   const projectEnd =
-    allDates.length > 0 ? new Date(Math.max(...allDates)) : project.estimatedEnd;
+    allDates.length > 0
+      ? new Date(Math.max(...allDates))
+      : project.estimatedEnd;
 
   return {
     data: {
@@ -121,7 +123,7 @@ export const updateTaskDates = async (params: {
   const updated = await prisma.task.findFirst({
     where: { id: taskId },
   });
-  
+
   return { data: updated };
 };
 

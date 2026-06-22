@@ -8,7 +8,14 @@ export const getDailyReports = async (params: {
   page?: number;
   limit?: number;
 }) => {
-  const { projectId, tenantId, startDate, endDate, page = 1, limit = 20 } = params;
+  const {
+    projectId,
+    tenantId,
+    startDate,
+    endDate,
+    page = 1,
+    limit = 20,
+  } = params;
 
   const where = {
     projectId,
@@ -29,6 +36,7 @@ export const getDailyReports = async (params: {
         author: { select: { name: true, avatarUrl: true } },
         photos: {
           select: { id: true, url: true, thumbnailUrl: true, category: true },
+          where: { deletedAt: null },
         },
       },
     }),
@@ -53,7 +61,7 @@ export const getDailyReportById = async (id: string, tenantId: string) => {
     where: { id, tenantId },
     include: {
       author: { select: { id: true, name: true, avatarUrl: true } },
-      photos: true,
+      photos: { where: { deletedAt: null } },
       project: { select: { id: true, name: true } },
     },
   });

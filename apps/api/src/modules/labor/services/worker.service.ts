@@ -4,7 +4,7 @@ export const getWorkers = async (tenantId: string) => {
   const workers = await prisma.worker.findMany({
     where: { tenantId, isActive: true },
     include: {
-      skills: true,
+      skills: { where: { deletedAt: null } },
     },
     orderBy: [{ createdAt: "desc" }],
   });
@@ -16,10 +16,11 @@ export const getWorkerById = async (id: string, tenantId: string) => {
   const worker = await prisma.worker.findFirst({
     where: { id, tenantId },
     include: {
-      skills: true,
+      skills: { where: { deletedAt: null } },
       shifts: {
         where: {
           shiftDate: { gte: new Date() },
+          deletedAt: null,
         },
         orderBy: { shiftDate: "asc" },
         take: 10,
@@ -61,7 +62,7 @@ export const updateWorker = async (
 
   const updated = await prisma.worker.findFirst({
     where: { id },
-    include: { skills: true },
+    include: { skills: { where: { deletedAt: null } } },
   });
 
   return { data: updated };

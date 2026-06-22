@@ -9,7 +9,10 @@ export const getMeetings = async (projectId: string, tenantId: string) => {
         select: { actionItems: true },
       },
       actionItems: {
-        where: { status: { notIn: ["completed", "cancelled"] } },
+        where: {
+          status: { notIn: ["completed", "cancelled"] },
+          deletedAt: null,
+        },
         select: { id: true },
       },
     },
@@ -30,6 +33,7 @@ export const getMeetingById = async (id: string, tenantId: string) => {
           assignee: { select: { id: true, name: true } },
         },
         orderBy: { createdAt: "asc" },
+        where: { deletedAt: null },
       },
     },
   });
@@ -87,12 +91,12 @@ export const createMeeting = async (params: {
         tenantId,
         meetingNumber,
         date: new Date(rest.date),
-        attendees: (attendees as unknown) as Prisma.InputJsonValue,
+        attendees: attendees as unknown as Prisma.InputJsonValue,
         createdBy: userId,
       },
       include: {
         creator: { select: { id: true, name: true } },
-        actionItems: true,
+        actionItems: { where: { deletedAt: null } },
       },
     });
   });
@@ -100,7 +104,11 @@ export const createMeeting = async (params: {
   return { data: meeting };
 };
 
-export const updateMeeting = async (id: string, tenantId: string, data: Record<string, unknown>) => {
+export const updateMeeting = async (
+  id: string,
+  tenantId: string,
+  data: Record<string, unknown>,
+) => {
   const updateData: Record<string, unknown> = { ...data };
   if (typeof data.date === "string") updateData.date = new Date(data.date);
 
@@ -122,6 +130,7 @@ export const updateMeeting = async (id: string, tenantId: string, data: Record<s
           assignee: { select: { id: true, name: true } },
         },
         orderBy: { createdAt: "asc" },
+        where: { deletedAt: null },
       },
     },
   });
@@ -202,7 +211,8 @@ export const updateActionItem = async (
   }
 
   const updateData: Record<string, unknown> = { ...data };
-  if (typeof data.dueDate === "string") updateData.dueDate = new Date(data.dueDate);
+  if (typeof data.dueDate === "string")
+    updateData.dueDate = new Date(data.dueDate);
 
   if (data.status === "completed") {
     updateData.completedAt = new Date();

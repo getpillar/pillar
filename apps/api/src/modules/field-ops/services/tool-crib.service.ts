@@ -1,15 +1,12 @@
 import { prisma } from "@pillar/database";
 
-export const getToolCribItems = async (
-  projectId: string,
-  tenantId: string,
-) => {
+export const getToolCribItems = async (projectId: string, tenantId: string) => {
   const items = await prisma.toolCribItem.findMany({
     where: { projectId, tenantId, isActive: true },
     include: {
       creator: { select: { id: true, name: true } },
       checkouts: {
-        where: { returnedAt: null },
+        where: { returnedAt: null, deletedAt: null },
         include: {
           checkedOutBy: { select: { id: true, name: true } },
         },
@@ -35,6 +32,7 @@ export const getToolCribItemById = async (id: string, tenantId: string) => {
         },
         orderBy: { checkedOutAt: "desc" },
         take: 50,
+        where: { deletedAt: null },
       },
     },
   });
@@ -106,7 +104,8 @@ export const updateToolCribItem = async (
       return { error: "NOT_FOUND" };
     }
 
-    const checkedOut = Number(existing.quantity) - Number(existing.availableQty);
+    const checkedOut =
+      Number(existing.quantity) - Number(existing.availableQty);
     if (newQty < checkedOut) {
       return { error: "INVALID_QUANTITY", checkedOut };
     }
@@ -177,10 +176,10 @@ export const checkoutToolCribItem = async (
       }
 
       if (item.availableQty < data.quantity) {
-        throw Object.assign(
-          new Error("Insufficient quantity"),
-          { code: "INSUFFICIENT_QUANTITY", availableQty: item.availableQty },
-        );
+        throw Object.assign(new Error("Insufficient quantity"), {
+          code: "INSUFFICIENT_QUANTITY",
+          availableQty: item.availableQty,
+        });
       }
 
       await tx.toolCribItem.update({
@@ -210,7 +209,7 @@ export const checkoutToolCribItem = async (
     });
 
     return { data: checkout };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (err: any) {
     if (err.code === "NOT_FOUND") return { error: "NOT_FOUND" };
     if (err.code === "INSUFFICIENT_QUANTITY") {
@@ -275,7 +274,7 @@ export const returnToolCribItem = async (
     });
 
     return { data: result };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (err: any) {
     if (err.code === "NOT_FOUND") return { error: "NOT_FOUND" };
     throw err;

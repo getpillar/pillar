@@ -46,6 +46,7 @@ export const getConnectionById = async (id: string, tenantId: string) => {
       syncLogs: {
         take: 10,
         orderBy: { startedAt: "desc" },
+        where: { deletedAt: null },
       },
     },
   });

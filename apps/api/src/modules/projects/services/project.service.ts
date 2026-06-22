@@ -43,7 +43,10 @@ export const getProjectById = async (id: string, tenantId: string) => {
   return prisma.project.findFirst({
     where: { id, tenantId },
     include: {
-      tasks: { where: { parentId: null }, orderBy: { sortOrder: "asc" } },
+      tasks: {
+        where: { parentId: null, deletedAt: null },
+        orderBy: { sortOrder: "asc" },
+      },
       _count: { select: { tasks: true, documents: true, permits: true } },
     },
   });
@@ -66,7 +69,7 @@ export const createProject = async (params: {
   currency?: string;
 }) => {
   const { tenantId, userId, startDate, estimatedEnd, ...rest } = params;
-  
+
   return prisma.project.create({
     data: {
       ...rest,

@@ -101,6 +101,7 @@ export const getProjectProgress = async (token: string) => {
           progressPercent: true,
           dueDate: true,
         },
+        where: { deletedAt: null },
       },
     },
   });
@@ -214,10 +215,7 @@ export const getProjectTimeline = async (token: string) => {
   return { data: tasks };
 };
 
-export const getProjectUpdates = async (
-  token: string,
-  limit: number = 20,
-) => {
+export const getProjectUpdates = async (token: string, limit: number = 20) => {
   const project = await prisma.project.findFirst({
     where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
     select: { id: true, tenantId: true },

@@ -23,149 +23,151 @@ if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = basePrisma;
 }
 
-// Generate the list of soft-deletable models from DMMF dynamically
+// Minimal DMMF introspection - cache models once at startup
 const softDeletableModels = Prisma.dmmf.datamodel.models
   .filter((m) => m.fields.some((f) => f.name === "deletedAt"))
   .map((m) => m.name);
 
-// Generate the list of tenant-isolated models
 const tenantModels = Prisma.dmmf.datamodel.models
   .filter((m) => m.fields.some((f) => f.name === "tenantId"))
   .map((m) => m.name);
 
-// Global Soft Delete & Tenant Isolation Middleware
-basePrisma.$use(async (params, next) => {
-  const store = tenantContext.getStore();
-  const tenantId = store?.tenantId;
+const myExtension = Prisma.defineExtension({
+  query: {
+    $allModels: {
+      async $allOperations(params: any) {
+        const { model, operation, args } = params;
+        const store = tenantContext.getStore();
+        const tenantId = store?.tenantId;
 
-  // 1. Tenant Data Isolation Enforcement
-  if (tenantId && params.model && tenantModels.includes(params.model)) {
-    if (params.action === "create") {
-      if (!params.args.data) params.args.data = {};
-      params.args.data.tenantId = tenantId;
-    }
-    if (params.action === "createMany") {
-      if (Array.isArray(params.args.data)) {
-        params.args.data.forEach((d: any) => (d.tenantId = tenantId));
-      } else if (params.args.data) {
-        params.args.data.tenantId = tenantId;
-      }
-    }
-    if (
-      [
-        "findMany",
-        "findFirst",
-        "count",
-        "aggregate",
-        "updateMany",
-        "deleteMany",
-        "update",
-        "delete",
-        "findUnique",
-        "findUniqueOrThrow",
-        "findFirstOrThrow",
-      ].includes(params.action)
-    ) {
-      if (
-        params.action === "findUnique" ||
-        params.action === "findUniqueOrThrow"
-      ) {
-        params.action =
-          params.action === "findUnique" ? "findFirst" : "findFirstOrThrow";
-      }
-      if (!params.args) params.args = {};
-      if (!params.args.where) params.args.where = {};
-      params.args.where.tenantId = tenantId;
-    }
-  }
+        // Ensure args and args.where exist
+        const queryArgs = args || {};
+        if (queryArgs) {
+          queryArgs.where = queryArgs.where || {};
+        }
 
-  // 2. Global Soft Delete Enforcement
-  if (params.model && softDeletableModels.includes(params.model)) {
-    if (params.action === "delete") {
-      params.action = "update";
-      params.args.data = { deletedAt: new Date() };
-    }
-    if (params.action === "deleteMany") {
-      params.action = "updateMany";
-      if (params.args.data !== undefined) {
-        params.args.data.deletedAt = new Date();
-      } else {
-        params.args.data = { deletedAt: new Date() };
-      }
-    }
-    if (
-      ["findMany", "findFirst", "count", "aggregate"].includes(params.action)
-    ) {
-      if (!params.args) params.args = {};
-      if (!params.args.where) params.args.where = {};
-      if (params.args.where.deletedAt === undefined) {
-        params.args.where.deletedAt = null;
-      }
-    }
-    if (["findUnique", "findUniqueOrThrow"].includes(params.action)) {
-      params.action =
-        params.action === "findUnique" ? "findFirst" : "findFirstOrThrow";
-      if (!params.args) params.args = {};
-      if (!params.args.where) params.args.where = {};
-      if (params.args.where.deletedAt === undefined) {
-        params.args.where.deletedAt = null;
-      }
-    }
-  }
+        // Tenant Data Isolation Enforcement
+        if (tenantId && tenantModels.includes(model)) {
+          if (operation === "create") {
+            queryArgs.data = queryArgs.data || {};
+            queryArgs.data.tenantId = tenantId;
+          } else if (operation === "createMany") {
+            if (Array.isArray(queryArgs.data)) {
+              queryArgs.data.forEach((d: any) => (d.tenantId = tenantId));
+            } else if (queryArgs.data) {
+              queryArgs.data.tenantId = tenantId;
+            }
+          } else if (
+            [
+              "findMany",
+              "findFirst",
+              "count",
+              "aggregate",
+              "updateMany",
+              "deleteMany",
+              "update",
+              "delete",
+              "findUnique",
+              "findUniqueOrThrow",
+              "findFirstOrThrow",
+            ].includes(operation)
+          ) {
+            queryArgs.where.tenantId = tenantId;
+          }
+        }
 
-  // Universal Audit Logging
-  let oldData: any = null;
-  const isMutation = ["create", "update", "delete"].includes(params.action);
-  const isAuditable =
-    tenantId &&
-    params.model &&
-    (params.model as string) !== "SystemAuditLog" &&
-    (params.model as string) !== "ActivityLog";
+        let opToRun = operation;
+        if (["findUnique", "findUniqueOrThrow"].includes(operation)) {
+          opToRun =
+            operation === "findUnique" ? "findFirst" : "findFirstOrThrow";
+        }
 
-  if (isAuditable && isMutation) {
-    if (
-      ["update", "delete"].includes(params.action) &&
-      params.args?.where?.id
-    ) {
-      try {
-        oldData = await (basePrisma as any)[params.model as string].findUnique({
-          where: params.args.where,
-        });
-      } catch (e) {}
-    }
-  }
+        // Global Soft Delete Enforcement (Root Queries)
+        if (softDeletableModels.includes(model)) {
+          if (operation === "delete") {
+            opToRun = "update";
+            queryArgs.data = { deletedAt: new Date() };
+          } else if (operation === "deleteMany") {
+            opToRun = "updateMany";
+            queryArgs.data = queryArgs.data || {};
+            queryArgs.data.deletedAt = new Date();
+          } else if (
+            [
+              "findMany",
+              "findFirst",
+              "count",
+              "aggregate",
+              "findFirstOrThrow",
+              "findUnique",
+              "findUniqueOrThrow",
+            ].includes(operation)
+          ) {
+            if (queryArgs.where.deletedAt === undefined) {
+              queryArgs.where.deletedAt = null;
+            }
+          }
+        }
 
-  const result = await next(params);
+        // Universal Audit Logging (Pre)
+        let oldData: any = null;
+        const isMutation = ["create", "update", "delete"].includes(operation);
+        const isAuditable =
+          tenantId && model !== "SystemAuditLog" && model !== "ActivityLog";
 
-  if (isAuditable && isMutation) {
-    try {
-      let newData: any = null;
-      let recordId = "bulk";
+        if (
+          isAuditable &&
+          isMutation &&
+          ["update", "delete"].includes(operation)
+        ) {
+          if (queryArgs.where?.id) {
+            try {
+              oldData = await (basePrisma as any)[model].findUnique({
+                where: { id: queryArgs.where.id },
+              });
+            } catch (e) {}
+          }
+        }
 
-      if (["create", "update"].includes(params.action)) {
-        newData = result;
-        recordId = result?.id || "unknown";
-      } else if (params.action === "delete") {
-        recordId = oldData?.id || params.args?.where?.id || "unknown";
-      }
+        // Execute original query
+        const result = await (basePrisma as any)[model][opToRun](queryArgs);
 
-      (basePrisma as any).systemAuditLog
-        .create({
-          data: {
-            tenantId,
-            userId: store?.userId || null,
-            action: params.action,
-            model: params.model as string,
-            recordId,
-            oldData: oldData ? JSON.parse(JSON.stringify(oldData)) : null,
-            newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
-          },
-        })
-        .catch((e: any) => console.error("Audit log failed to write:", e));
-    } catch (e) {}
-  }
+        // Universal Audit Logging (Post)
+        if (isAuditable && isMutation) {
+          try {
+            let newData: any = null;
+            let recordId = "bulk";
 
-  return result;
+            if (["create", "update"].includes(operation)) {
+              newData = result;
+              recordId = result?.id || "unknown";
+            } else if (operation === "delete") {
+              recordId = oldData?.id || queryArgs.where?.id || "unknown";
+            }
+
+            (basePrisma as any).systemAuditLog
+              .create({
+                data: {
+                  tenantId,
+                  userId: store?.userId || null,
+                  action: operation,
+                  model,
+                  recordId,
+                  oldData: oldData ? JSON.parse(JSON.stringify(oldData)) : null,
+                  newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
+                },
+              })
+              .catch((e: any) =>
+                console.error("Audit log failed to write:", e),
+              );
+          } catch (e) {}
+        }
+
+        return result;
+      },
+    },
+  },
 });
 
-export const prisma = basePrisma;
+export const prisma = basePrisma.$extends(
+  myExtension,
+) as unknown as PrismaClient;

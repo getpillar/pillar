@@ -56,6 +56,7 @@ export const getEquipmentById = async (id: string, tenantId: string) => {
           assignedTo: { select: { id: true, name: true } },
           project: { select: { id: true, name: true } },
         },
+        where: { deletedAt: null },
       },
       maintenanceRecords: {
         take: 10,
@@ -63,12 +64,14 @@ export const getEquipmentById = async (id: string, tenantId: string) => {
         include: {
           performedBy: { select: { id: true, name: true } },
         },
+        where: { deletedAt: null },
       },
       documents: {
         orderBy: { createdAt: "desc" },
         include: {
           uploadedBy: { select: { id: true, name: true } },
         },
+        where: { deletedAt: null },
       },
     },
   });
@@ -105,14 +108,24 @@ export const createEquipment = async (params: {
       manufacturer: body.manufacturer ? String(body.manufacturer) : undefined,
       model: String(body.model),
       serialNumber: body.serialNumber ? String(body.serialNumber) : undefined,
-      purchaseDate: body.purchaseDate ? new Date(body.purchaseDate as string) : undefined,
-      purchasePrice: body.purchasePrice ? Number(body.purchasePrice) : undefined,
+      purchaseDate: body.purchaseDate
+        ? new Date(body.purchaseDate as string)
+        : undefined,
+      purchasePrice: body.purchasePrice
+        ? Number(body.purchasePrice)
+        : undefined,
       warrantyExpiry: body.warrantyExpiry
         ? new Date(body.warrantyExpiry as string)
         : undefined,
-      depreciationRate: body.depreciationRate ? Number(body.depreciationRate) : undefined,
-      storageLocation: body.storageLocation ? String(body.storageLocation) : undefined,
-      maintenanceIntervalDays: body.maintenanceIntervalDays ? Number(body.maintenanceIntervalDays) : undefined,
+      depreciationRate: body.depreciationRate
+        ? Number(body.depreciationRate)
+        : undefined,
+      storageLocation: body.storageLocation
+        ? String(body.storageLocation)
+        : undefined,
+      maintenanceIntervalDays: body.maintenanceIntervalDays
+        ? Number(body.maintenanceIntervalDays)
+        : undefined,
       meterReading: body.meterReading ? Number(body.meterReading) : undefined,
       meterUnit: body.meterUnit ? String(body.meterUnit) : undefined,
       imageUrl: body.imageUrl ? String(body.imageUrl) : undefined,
@@ -388,7 +401,9 @@ export const scheduleMaintenance = async (params: {
       scheduledDate: new Date(body.scheduledDate as string),
       dueDate: body.dueDate ? new Date(body.dueDate as string) : undefined,
       vendor: body.vendor ? String(body.vendor) : undefined,
-      workOrderNumber: body.workOrderNumber ? String(body.workOrderNumber) : undefined,
+      workOrderNumber: body.workOrderNumber
+        ? String(body.workOrderNumber)
+        : undefined,
     },
     include: {
       equipment: { select: { id: true, assetTag: true, name: true } },
