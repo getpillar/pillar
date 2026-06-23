@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { createFuelLogSchema, updateFuelLogSchema } from "@pillar/shared";
 import { z } from "zod";
 import * as FuelLogService from "../services/fuel-log.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 export async function fuelLogRoutes(fastify: FastifyInstance) {
   fastify.get(
@@ -169,7 +170,10 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
 
   fastify.delete(
     "/:id",
-    { schema: { params: z.object({ id: z.string().uuid() }) } },
+    {
+      schema: { params: z.object({ id: z.string().uuid() }) },
+      preHandler: requireRoles(["owner", "admin"]),
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;

@@ -4,6 +4,7 @@ import {
   idParamSchema,
   projectIdParamSchema,
 } from "../../../common/schemas/common.schema.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import * as ExpenseService from "../services/expense.service.js";
 
 const createExpenseSchema = z.object({
@@ -146,7 +147,10 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 
@@ -169,7 +173,10 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.post("/:id/approve", async (request, reply) => {
+  fastify.post(
+    "/:id/approve",
+    { preHandler: requireRoles(["owner", "admin", "manager"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
     const userId = request.userId;
@@ -196,7 +203,10 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/:id/reject", async (request, reply) => {
+  fastify.post(
+    "/:id/reject",
+    { preHandler: requireRoles(["owner", "admin", "manager"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 

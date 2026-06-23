@@ -5,6 +5,7 @@ import {
   projectIdParamSchema,
 } from "../../../common/schemas/common.schema.js";
 import { createSubmittalSchema, updateSubmittalSchema } from "@pillar/shared";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import * as SubmittalService from "../services/submittal.service.js";
 
 export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
@@ -107,7 +108,10 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 

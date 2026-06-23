@@ -7,6 +7,7 @@ import {
   updatePurchaseOrderItemSchema,
 } from "@pillar/shared";
 import * as PurchaseOrderService from "../services/purchase-order.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/projects/:projectId", async (request, reply) => {
@@ -106,7 +107,10 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = request.params as { id: string };
     const tenantId = request.tenantId;
 
@@ -203,7 +207,10 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id/items/:itemId", async (request, reply) => {
+  fastify.delete(
+    "/:id/items/:itemId",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id, itemId } = request.params as { id: string; itemId: string };
     const tenantId = request.tenantId;
 

@@ -5,6 +5,7 @@ import {
   updateBlueprintPinSchema,
 } from "@pillar/shared";
 import * as BlueprintService from "../services/blueprint.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 const projectIdParamSchema = z.object({
   projectId: z.string().uuid("Invalid project ID"),
@@ -102,7 +103,10 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/pins/:id", async (request, reply) => {
+  fastify.delete(
+    "/pins/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = pinIdParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 

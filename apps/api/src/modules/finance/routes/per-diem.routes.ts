@@ -4,6 +4,7 @@ import {
   CreatePerDiemRecordSchema,
 } from "@pillar/shared";
 import * as PerDiemService from "../services/per-diem.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/rates/:zipCode", async (request, reply) => {
@@ -122,7 +123,10 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = request.params as { id: string };
     const tenantId = request.tenantId;
 

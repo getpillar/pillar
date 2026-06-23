@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as SubcontractorService from "../services/subcontractor.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 const createSubcontractorSchema = z.object({
   companyName: z.string().min(1),
@@ -173,7 +174,10 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 

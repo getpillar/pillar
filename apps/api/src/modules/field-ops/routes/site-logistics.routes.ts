@@ -8,6 +8,7 @@ import {
   UpdateSiteLogisticsPlanSchema,
 } from "@pillar/shared";
 import * as SiteLogisticsService from "../services/site-logistics.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/projects/:projectId", async (request, reply) => {
@@ -110,7 +111,10 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 

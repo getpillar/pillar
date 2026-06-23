@@ -7,6 +7,7 @@ import {
   updateDocumentApprovalSchema,
 } from "@pillar/shared";
 import * as DocumentVersionService from "../services/document-version.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 const documentIdParamSchema = z.object({
   documentId: z.string().uuid("Invalid document ID"),
@@ -154,7 +155,10 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/versions/:id", async (request, reply) => {
+  fastify.delete(
+    "/versions/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 

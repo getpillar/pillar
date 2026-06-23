@@ -6,6 +6,7 @@ import {
   createWorkerSkillSchema,
 } from "@pillar/shared";
 import * as WorkerService from "../services/worker.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 export const workerRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", async (request, reply) => {
@@ -90,7 +91,10 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 
@@ -137,7 +141,10 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id/skills/:skillId", async (request, reply) => {
+  fastify.delete(
+    "/:id/skills/:skillId",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const { skillId } = request.params as { skillId: string };
     const tenantId = request.tenantId;
