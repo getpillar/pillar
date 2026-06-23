@@ -18,16 +18,40 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: pillar
+    command: ["postgres", "-c", "wal_level=replica", "-c", "archive_mode=on", "-c", "archive_command=cp %p /var/lib/postgresql/archive/%f", "-c", "archive_timeout=60s"]
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - postgres_archive:/var/lib/postgresql/archive
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d pillar"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
+    networks:
+      - pillar-network
+
+  db-backup:
+    image: prodrigestivill/postgres-backup-local
+    container_name: pillar-db-backup
+    restart: always
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_DB=pillar
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - SCHEDULE=@daily
+      - BACKUP_KEEP_DAYS=7
+      - BACKUP_KEEP_WEEKS=4
+      - BACKUP_KEEP_MONTHS=6
+      - HEALTHCHECK_PORT=8080
+    volumes:
+      - postgres_backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - pillar-network
 
@@ -84,6 +108,10 @@ services:
 volumes:
   postgres_data:
     name: pillar-postgres-data
+  postgres_archive:
+    name: pillar-postgres-archive
+  postgres_backups:
+    name: pillar-postgres-backups
   redis_data:
     name: pillar-redis-data
 
