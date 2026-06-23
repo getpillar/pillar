@@ -12,6 +12,8 @@ export * from "./budget.api";
 export * from "./documents.api";
 export * from "./field-ops.api";
 export * from "./change-orders.api";
+export * from "./analytics.api";
+export * from "./search.api";
 export * from "./reports.api";
 export * from "./procurement.api";
 export * from "./labor.api";
