@@ -101,11 +101,25 @@ export async function buildApp() {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  // Setup AsyncLocalStorage for strict database tenant isolation
+  // Setup AsyncLocalStorage for strict database tenant isolation and telemetry
   app.addHook("onRequest", (_request, _reply, done) => {
-    tenantContext.run({ tenantId: undefined, userId: undefined }, () => {
+    tenantContext.run({ 
+      tenantId: undefined, 
+      userId: undefined,
+      telemetry: { queryCount: 0, slowQueries: 0, querySignatures: {} }
+    }, () => {
       done();
     });
+  });
+
+  app.addHook("onResponse", (request, _reply, done) => {
+    const store = tenantContext.getStore();
+    if (store?.telemetry && store.telemetry.queryCount > 0) {
+      request.log.info(
+        `[DB Telemetry] ${request.method} ${request.routeOptions.url} - Queries: ${store.telemetry.queryCount}, Slow: ${store.telemetry.slowQueries}`
+      );
+    }
+    done();
   });
 
   // Register plugins

@@ -5,9 +5,16 @@ export * from "./crypto.js";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { AsyncLocalStorage } from "node:async_hooks";
 
+export interface RequestTelemetry {
+  queryCount: number;
+  slowQueries: number;
+  querySignatures: Record<string, number>;
+}
+
 export const tenantContext = new AsyncLocalStorage<{
   tenantId?: string;
   userId?: string;
+  telemetry?: RequestTelemetry;
 }>();
 
 const globalForPrisma = globalThis as unknown as {
@@ -40,6 +47,7 @@ const myExtension = Prisma.defineExtension({
         const { model, operation, args } = params;
         const store = tenantContext.getStore();
         const tenantId = store?.tenantId;
+        const telemetry = store?.telemetry;
 
         // Ensure args and args.where exist
         const queryArgs = args || {};
@@ -166,7 +174,26 @@ const myExtension = Prisma.defineExtension({
           }
         }
 
+        const startTime = Date.now();
         result = await (basePrisma as any)[model][opToRun](queryArgs);
+        const duration = Date.now() - startTime;
+
+        // Telemetry & N+1 Detection
+        if (telemetry && model && operation) {
+          telemetry.queryCount++;
+          
+          if (duration > 200) {
+            telemetry.slowQueries++;
+            console.warn(`[Slow Query] ${model}.${operation} took ${duration}ms`);
+          }
+
+          const signature = `${model}.${operation}`;
+          telemetry.querySignatures[signature] = (telemetry.querySignatures[signature] || 0) + 1;
+          
+          if (telemetry.querySignatures[signature] === 15) {
+            console.warn(`[N+1 Anomaly] High query volume detected: ${signature} has executed 15 times in the current request. Use 'include' or batch fetching.`);
+          }
+        }
 
         // Field-Level Encryption Post-hook (ErpConnection reads)
         if (model === "ErpConnection" && result) {
