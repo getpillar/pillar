@@ -218,8 +218,9 @@ model Project {
 
   coverImage String?  @db.VarChar(500)
   createdBy  String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
 
   tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   creator                 User?                    @relation("ProjectCreator", fields: [createdBy], references: [id])
@@ -274,7 +275,8 @@ model Project {
   @@unique([id, tenantId])
   @@index([tenantId])
   @@index([status])
-  deletedAt DateTime?
+  @@index([deletedAt])
+  @@index([tenantId, deletedAt])
 
   @@map("projects")
 }
