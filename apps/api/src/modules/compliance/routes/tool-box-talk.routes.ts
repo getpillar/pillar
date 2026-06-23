@@ -5,6 +5,7 @@ import {
   projectIdParamSchema,
 } from "../../../common/schemas/common.schema.js";
 import * as ToolBoxTalkService from "../services/tool-box-talk.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 const topicEnum = z.enum([
   "fall_protection",
@@ -274,7 +275,10 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 
@@ -359,7 +363,10 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id/attendees/:attendeeId", async (request, reply) => {
+  fastify.delete(
+    "/:id/attendees/:attendeeId",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const { attendeeId } = z
       .object({ attendeeId: z.string().uuid() })

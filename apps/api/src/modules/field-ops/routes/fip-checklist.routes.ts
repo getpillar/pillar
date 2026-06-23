@@ -6,6 +6,7 @@ import {
   UpdateFipChecklistItemSchema,
 } from "@pillar/shared";
 import * as FipChecklistService from "../services/fip-checklist.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 const getFipChecklistsQuerySchema = z.object({
   status: z.string().optional(),
@@ -205,7 +206,10 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = request.params as { id: string };
     const tenantId = (request.user as { tenantId: string }).tenantId;
 

@@ -5,6 +5,7 @@ import {
   projectIdParamSchema,
 } from "../../../common/schemas/common.schema.js";
 import * as ChangeOrderService from "../services/change-order.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 const createChangeOrderSchema = z.object({
   projectId: z.string().uuid(),
@@ -330,7 +331,10 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id/items/:itemId", async (request, reply) => {
+  fastify.delete(
+    "/:id/items/:itemId",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const { itemId } = z
       .object({ itemId: z.string().uuid() })
@@ -370,7 +374,10 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 

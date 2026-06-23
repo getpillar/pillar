@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ErpConnectionService from "../services/erp-connection.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 const createConnectionSchema = z.object({
   provider: z.enum([
@@ -82,7 +83,10 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const tenantId = request.tenantId;
     const { id } = idParamSchema.parse(request.params);
 

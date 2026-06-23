@@ -8,6 +8,7 @@ import {
   CreateMaterialTransactionInput,
 } from "@pillar/shared";
 import * as MaterialService from "../services/material.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 export const materialRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{
@@ -129,20 +130,24 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.delete<{ Params: { id: string } }>("/:id", async (request, reply) => {
-    const { id } = request.params;
-    const tenantId = request.tenantId as string;
+  fastify.delete<{ Params: { id: string } }>(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
+      const { id } = request.params;
+      const tenantId = request.tenantId as string;
 
-    const result = await MaterialService.deleteMaterial(id, tenantId);
+      const result = await MaterialService.deleteMaterial(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return reply
-        .status(404)
-        .send({ error: { message: "Material not found" } });
-    }
+      if (result.error === "NOT_FOUND") {
+        return reply
+          .status(404)
+          .send({ error: { message: "Material not found" } });
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
   fastify.post<{
     Params: { id: string };

@@ -5,6 +5,7 @@ import {
   projectIdParamSchema,
 } from "../../../common/schemas/common.schema.js";
 import * as MeetingMinutesService from "../services/meeting-minutes.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 const attendeeSchema = z.object({
   name: z.string(),
@@ -162,7 +163,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 
@@ -271,7 +275,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id/actions/:actionId", async (request, reply) => {
+  fastify.delete(
+    "/:id/actions/:actionId",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id, actionId } = meetingActionIdParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 

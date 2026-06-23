@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createVendorSchema, updateVendorSchema } from "@pillar/shared";
 import * as VendorService from "../services/vendor.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", async (request, reply) => {
@@ -96,7 +97,10 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = request.params as { id: string };
     const tenantId = request.tenantId;
 

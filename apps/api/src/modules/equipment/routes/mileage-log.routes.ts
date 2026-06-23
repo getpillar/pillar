@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { createMileageLogSchema, updateMileageLogSchema } from "@pillar/shared";
 import { z } from "zod";
 import * as MileageLogService from "../services/mileage-log.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 export async function mileageLogRoutes(fastify: FastifyInstance) {
   fastify.get(
@@ -169,7 +170,10 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
 
   fastify.delete(
     "/:id",
-    { schema: { params: z.object({ id: z.string().uuid() }) } },
+    {
+      schema: { params: z.object({ id: z.string().uuid() }) },
+      preHandler: requireRoles(["owner", "admin"]),
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;

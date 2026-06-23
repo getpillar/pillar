@@ -9,6 +9,7 @@ import {
   bulkCreateShiftSchema,
 } from "@pillar/shared";
 import * as ShiftService from "../services/shift.service.js";
+import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
 export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/projects/:projectId", async (request, reply) => {
@@ -111,7 +112,10 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id", async (request, reply) => {
+  fastify.delete(
+    "/:id",
+    { preHandler: requireRoles(["owner", "admin"]) },
+    async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
 
