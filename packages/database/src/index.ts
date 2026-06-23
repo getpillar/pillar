@@ -44,7 +44,7 @@ const myExtension = Prisma.defineExtension({
   query: {
     $allModels: {
       async $allOperations(params: any) {
-        const { model, operation, args } = params;
+        const { model, operation, args, query } = params;
         const store = tenantContext.getStore();
         const tenantId = store?.tenantId;
         const telemetry = store?.telemetry;
@@ -97,8 +97,16 @@ const myExtension = Prisma.defineExtension({
           }
         }
 
+        // Only rewrite findUnique → findFirst for tenant-scoped models where
+        // we injected tenantId into the where clause (tenantId is not part of
+        // the @id / @@unique constraint, so findUnique would reject it).
+        // Non-tenant models keep their original findUnique semantics.
         let opToRun = operation;
-        if (["findUnique", "findUniqueOrThrow"].includes(operation)) {
+        const needsFindRewrite =
+          ["findUnique", "findUniqueOrThrow"].includes(operation) &&
+          tenantId &&
+          tenantModels.includes(model);
+        if (needsFindRewrite) {
           opToRun =
             operation === "findUnique" ? "findFirst" : "findFirstOrThrow";
         }
@@ -142,19 +150,27 @@ const myExtension = Prisma.defineExtension({
         ) {
           if (queryArgs.where?.id) {
             try {
-              oldData = await (basePrisma as any)[model].findUnique({
-                where: { id: queryArgs.where.id },
+              // Include tenantId in the audit pre-fetch to prevent cross-tenant
+              // data from leaking into audit log snapshots.
+              const auditWhere: Record<string, unknown> = {
+                id: queryArgs.where.id,
+              };
+              if (tenantId && tenantModels.includes(model)) {
+                auditWhere.tenantId = tenantId;
+              }
+              oldData = await (basePrisma as any)[model].findFirst({
+                where: auditWhere,
               });
             } catch (e) {}
           }
         }
 
-        // Execute original query or rewritten query
-        // For operations that are completely rewritten (e.g. delete -> update),
-        // we use basePrisma to execute the new operation type.
-        // For others, we still use basePrisma to maintain consistent interception
-        // semantics built around this file, though 'query(args)' is preferred for chaining.
+        // Execute the query. Prefer the extension continuation function `query(args)`
+        // to preserve the Prisma extension chain. Fall back to basePrisma only when
+        // the operation type was rewritten (e.g. delete→update for soft deletes,
+        // findUnique→findFirst for tenant-scoped models).
         let result: any;
+        const operationWasRewritten = opToRun !== operation;
 
         // Field-Level Encryption Pre-hook (ErpConnection writes)
         if (model === "ErpConnection") {
@@ -191,7 +207,15 @@ const myExtension = Prisma.defineExtension({
         }
 
         const startTime = Date.now();
-        result = await (basePrisma as any)[model][opToRun](queryArgs);
+        if (operationWasRewritten) {
+          // Operation type changed (e.g. delete→update, findUnique→findFirst).
+          // We must use basePrisma directly since query() is bound to the
+          // original operation type.
+          result = await (basePrisma as any)[model][opToRun](queryArgs);
+        } else {
+          // Use the extension continuation to preserve the chain.
+          result = await query(queryArgs);
+        }
         const duration = Date.now() - startTime;
 
         // Telemetry & N+1 Detection
