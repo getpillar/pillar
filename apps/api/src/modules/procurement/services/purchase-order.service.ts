@@ -1,11 +1,9 @@
 import { prisma } from "@pillar/database";
 import type { CreatePurchaseOrderItemInput } from "@pillar/shared";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
-const generatePONumber = async (tenantId: string, projectId: string) => {
-  const count = await prisma.purchaseOrder.count({
-    where: { tenantId, projectId },
-  });
-  return `PO-${(count + 1).toString().padStart(3, "0")}`;
+const generatePONumber = async (_tenantId: string, projectId: string) => {
+  return generateSequence(prisma, projectId, "PO", "PO", 3);
 };
 
 export const getPurchaseOrders = async (

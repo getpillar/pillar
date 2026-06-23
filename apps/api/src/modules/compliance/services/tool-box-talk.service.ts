@@ -1,17 +1,9 @@
 import { prisma } from "@pillar/database";
 import { TOOL_BOX_TALK_TEMPLATES } from "../tool-box-talk-templates.js";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 async function getNextTalkNumber(projectId: string): Promise<string> {
-  const lastTalk = await prisma.toolBoxTalk.findFirst({
-    where: { projectId },
-    orderBy: { createdAt: "desc" },
-    select: { talkNumber: true },
-  });
-
-  if (!lastTalk) return "TBT-001";
-
-  const lastNum = parseInt(lastTalk.talkNumber.replace("TBT-", ""), 10);
-  return `TBT-${String(lastNum + 1).padStart(3, "0")}`;
+  return generateSequence(prisma, projectId, "TOOL_BOX_TALK", "TBT", 3);
 }
 
 export const getTemplates = async () => {

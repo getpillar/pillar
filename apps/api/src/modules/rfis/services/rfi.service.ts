@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { notifyUsers } from "../../../common/utils/notifications.js";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 import type { Prisma } from "@pillar/database";
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -19,18 +20,7 @@ async function generateRFINumber(
   tx: Prisma.TransactionClient,
   projectId: string,
 ): Promise<string> {
-  const lastRFI = await tx.rFI.findFirst({
-    where: { projectId },
-    orderBy: { rfiNumber: "desc" },
-    select: { rfiNumber: true },
-  });
-
-  if (!lastRFI) {
-    return "001";
-  }
-
-  const lastNum = parseInt(lastRFI.rfiNumber, 10);
-  return (lastNum + 1).toString().padStart(3, "0");
+  return generateSequence(tx, projectId, "RFI", "", 3);
 }
 
 export const getRFIs = async (params: {

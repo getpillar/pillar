@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 export const getFipChecklists = async (
   projectId: string,
@@ -115,13 +116,12 @@ export const createFipChecklist = async (params: {
 }) => {
   const { tenantId, userId, projectId, items, ...body } = params;
 
-  const count = await prisma.fipChecklist.count({
-    where: {
-      projectId,
-      tenantId,
-    },
-  });
-  const checklistNumber = `FIP-${String(count + 1).padStart(3, "0")}`;
+  const checklistNumber = await generateSequence(
+    prisma,
+    projectId,
+    "FIP_CHECKLIST",
+    "FIP",
+  );
 
   const checklist = await prisma.$transaction(async (tx) => {
     const created = await tx.fipChecklist.create({
