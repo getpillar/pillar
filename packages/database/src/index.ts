@@ -60,11 +60,23 @@ const myExtension = Prisma.defineExtension({
           if (operation === "create") {
             queryArgs.data = queryArgs.data || {};
             queryArgs.data.tenantId = tenantId;
-          } else if (operation === "createMany") {
+          } else if (
+            operation === "createMany" ||
+            operation === "createManyAndReturn"
+          ) {
             if (Array.isArray(queryArgs.data)) {
               queryArgs.data.forEach((d: any) => (d.tenantId = tenantId));
             } else if (queryArgs.data) {
               queryArgs.data.tenantId = tenantId;
+            }
+          } else if (operation === "upsert") {
+            queryArgs.where.tenantId = tenantId;
+            if (queryArgs.create) {
+              queryArgs.create.tenantId = tenantId;
+            }
+            if (queryArgs.update) {
+              // Usually not needed for update if injected in where, but safe
+              // queryArgs.update.tenantId = tenantId;
             }
           } else if (
             [
@@ -137,7 +149,11 @@ const myExtension = Prisma.defineExtension({
           }
         }
 
-        // Execute original query
+        // Execute original query or rewritten query
+        // For operations that are completely rewritten (e.g. delete -> update),
+        // we use basePrisma to execute the new operation type.
+        // For others, we still use basePrisma to maintain consistent interception
+        // semantics built around this file, though 'query(args)' is preferred for chaining.
         let result: any;
 
         // Field-Level Encryption Pre-hook (ErpConnection writes)
