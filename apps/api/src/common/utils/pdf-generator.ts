@@ -20,8 +20,11 @@ interface IPdfDocument extends Readable {
   end(): void;
 }
 
-const ActualPdfPrinterImport = (PdfPrinterImport as { default?: unknown }).default || PdfPrinterImport;
-const PdfPrinter = ActualPdfPrinterImport as unknown as new (fonts: unknown) => {
+const ActualPdfPrinterImport =
+  (PdfPrinterImport as { default?: unknown }).default || PdfPrinterImport;
+const PdfPrinter = ActualPdfPrinterImport as unknown as new (
+  fonts: unknown,
+) => {
   createPdfKitDocument(docDefinition: TDocumentDefinitions): IPdfDocument;
 };
 const printer = new PdfPrinter(fonts);
