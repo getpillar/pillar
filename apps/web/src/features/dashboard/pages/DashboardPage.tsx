@@ -186,11 +186,18 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     return (
       <div className="bg-[#0A0A0A] border border-[#2A2A2A] p-3 shadow-xl">
-        <p className="text-[#A68B5B] text-xs font-medium mb-2 uppercase tracking-wider">{label}</p>
+        <p className="text-[#A68B5B] text-xs font-medium mb-2 uppercase tracking-wider">
+          {label}
+        </p>
         {payload.map((entry: any, index: number) => (
-          <div key={index} className="flex items-center gap-4 justify-between mb-1 last:mb-0">
+          <div
+            key={index}
+            className="flex items-center gap-4 justify-between mb-1 last:mb-0"
+          >
             <span className="text-[#888888] text-sm">{entry.name}:</span>
-            <span className="text-white font-medium text-sm">{formatCurrency(entry.value)}</span>
+            <span className="text-white font-medium text-sm">
+              {formatCurrency(entry.value)}
+            </span>
           </div>
         ))}
       </div>
@@ -253,7 +260,11 @@ export function DashboardPage() {
           icon={FolderKanban}
           label="Total Projects"
           value={overview.totalProjects}
-          change={overview.activeProjects > 0 ? `${overview.activeProjects} active` : ""}
+          change={
+            overview.activeProjects > 0
+              ? `${overview.activeProjects} active`
+              : ""
+          }
           changeType="neutral"
         />
         <MetricCard
@@ -273,7 +284,9 @@ export function DashboardPage() {
           label="Overall Utilization"
           value={`${overview.overallUtilization}%`}
           change={overview.overallUtilization > 90 ? "High" : "Optimal"}
-          changeType={overview.overallUtilization > 90 ? "negative" : "positive"}
+          changeType={
+            overview.overallUtilization > 90 ? "negative" : "positive"
+          }
         />
       </div>
 
@@ -349,24 +362,28 @@ export function DashboardPage() {
               Recent Expenses
             </h3>
             {isLoading ? (
-              <div className="py-4 text-center text-[#4A5568] text-sm">Loading...</div>
+              <div className="py-4 text-center text-[#4A5568] text-sm">
+                Loading...
+              </div>
             ) : recentExpenses.length > 0 ? (
               <div className="max-h-[300px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-[#2A2A2A] scrollbar-track-transparent">
                 {recentExpenses.map((expense: any) => (
-                  <ActivityItem 
-                    key={expense.id} 
+                  <ActivityItem
+                    key={expense.id}
                     activity={{
                       id: expense.id,
                       description: expense.vendor || expense.category,
                       time: expense.date,
                       projectName: expense.projectName,
-                      amount: expense.amount
-                    }} 
+                      amount: expense.amount,
+                    }}
                   />
                 ))}
               </div>
             ) : (
-               <div className="py-4 text-[#4A5568] text-sm">No recent expenses found.</div>
+              <div className="py-4 text-[#4A5568] text-sm">
+                No recent expenses found.
+              </div>
             )}
           </div>
         </div>
@@ -396,10 +413,12 @@ export function DashboardPage() {
               </span>
             </div>
           </div>
-          
+
           <div className="h-72 w-full">
             {isLoading ? (
-               <div className="h-full flex items-center justify-center text-[#4A5568]">Loading Chart Data...</div>
+              <div className="h-full flex items-center justify-center text-[#4A5568]">
+                Loading Chart Data...
+              </div>
             ) : budgetByCategory.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -408,34 +427,57 @@ export function DashboardPage() {
                   barSize={32}
                   barGap={8}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1A1A1A" vertical={false} />
-                  <XAxis 
-                    dataKey="category" 
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#1A1A1A"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="category"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: '#4A5568', fontSize: 12 }}
+                    tick={{ fill: "#4A5568", fontSize: 12 }}
                     dy={16}
                   />
-                  <YAxis 
+                  <YAxis
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: '#4A5568', fontSize: 12 }}
-                    tickFormatter={(value) => `$${value >= 1000 ? (value / 1000).toFixed(0) + 'k' : value}`}
+                    tick={{ fill: "#4A5568", fontSize: 12 }}
+                    tickFormatter={(value) =>
+                      `$${value >= 1000 ? (value / 1000).toFixed(0) + "k" : value}`
+                    }
                     dx={-16}
                   />
-                  <Tooltip content={<CustomTooltip />} cursor={{ fill: '#151515' }} />
-                  <Bar dataKey="actual" name="Actual Cost" radius={[4, 4, 0, 0]}>
-                    {
-                      budgetByCategory.map((entry: any, index: number) => (
-                        <Cell key={`cell-${index}`} fill={entry.actual > entry.estimated ? '#9E534F' : '#A68B5B'} />
-                      ))
-                    }
+                  <Tooltip
+                    content={<CustomTooltip />}
+                    cursor={{ fill: "#151515" }}
+                  />
+                  <Bar
+                    dataKey="actual"
+                    name="Actual Cost"
+                    radius={[4, 4, 0, 0]}
+                  >
+                    {budgetByCategory.map((entry: any, index: number) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={
+                          entry.actual > entry.estimated ? "#9E534F" : "#A68B5B"
+                        }
+                      />
+                    ))}
                   </Bar>
-                  <Bar dataKey="estimated" name="Estimated Cost" fill="#2A2A2A" radius={[4, 4, 0, 0]} />
+                  <Bar
+                    dataKey="estimated"
+                    name="Estimated Cost"
+                    fill="#2A2A2A"
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-               <div className="h-full flex items-center justify-center text-[#4A5568]">No budget data available to visualize.</div>
+              <div className="h-full flex items-center justify-center text-[#4A5568]">
+                No budget data available to visualize.
+              </div>
             )}
           </div>
         </div>

@@ -120,11 +120,7 @@ export const searchService = {
         users: formattedUsers,
       },
       // Flat list for easy rendering in the combobox if desired
-      flatResults: [
-        ...formattedProjects,
-        ...formattedTasks,
-        ...formattedUsers,
-      ],
+      flatResults: [...formattedProjects, ...formattedTasks, ...formattedUsers],
       total: projects.length + tasks.length + users.length,
     };
   },
