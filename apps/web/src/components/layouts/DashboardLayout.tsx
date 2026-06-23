@@ -6,7 +6,6 @@ import {
   Settings,
   LogOut,
   Clock,
-  Search,
   Bell,
   BarChart3,
   FileText,
@@ -23,6 +22,7 @@ import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { useQuery } from "@tanstack/react-query";
 import { notificationsApi } from "@/lib/api";
 import { NetworkStatus } from "../ui/NetworkStatus";
+import { CommandPalette } from "../ui/CommandPalette";
 
 const navItems = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
@@ -190,12 +190,7 @@ export function DashboardLayout() {
         <header className="h-16 bg-[#0A0A0A] border-b border-[#1A1A1A] flex items-center justify-between px-8">
           {/* Search */}
           <div className="relative w-80">
-            <Search className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-[#4A5568]" />
-            <input
-              type="text"
-              placeholder="Search projects, reports..."
-              className="w-full h-10 pl-8 pr-4 bg-transparent border-0 border-b border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors duration-500"
-            />
+            <CommandPalette />
           </div>
 
           {/* Right side actions */}

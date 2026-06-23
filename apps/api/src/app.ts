@@ -58,6 +58,7 @@ import bimRoutes from "./modules/bim/routes/bim.routes.js";
 import { notificationRoutes } from "./modules/notifications/routes/notification.routes.js";
 import { invitationRoutes } from "./modules/invitations/routes/invitation.routes.js";
 import { analyticsRoutes } from "./modules/analytics/routes/analytics.routes.js";
+import { searchRoutes } from "./modules/search/routes/search.routes.js";
 import { clientPortalRoutes } from "./modules/portals/routes/client-portal.routes.js";
 import { retainageRoutes } from "./modules/finance/routes/retainage.routes.js";
 import { checkRunRoutes } from "./modules/finance/routes/check-run.routes.js";
@@ -219,6 +220,9 @@ export async function buildApp() {
 
       // Analytics
       await instance.register(analyticsRoutes, { prefix: "/analytics" });
+
+      // Global Search
+      await instance.register(searchRoutes, { prefix: "/search" });
 
       // Documents & Submittals
       await instance.register(documentRoutes, { prefix: "/documents" });
