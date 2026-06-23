@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 export const getPunchListItems = async (
   projectId: string,
@@ -69,10 +70,12 @@ export const createPunchListItem = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const count = await prisma.punchListItem.count({
-    where: { projectId: body.projectId },
-  });
-  const itemNumber = `PL-${String(count + 1).padStart(3, "0")}`;
+  const itemNumber = await generateSequence(
+    prisma,
+    body.projectId,
+    "PUNCH_LIST",
+    "PL",
+  );
 
   const item = await prisma.punchListItem.create({
     data: {

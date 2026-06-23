@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 export const validateBudgetItemIds = async (
   tenantId: string,
@@ -137,10 +138,12 @@ export const createChangeOrder = async (params: {
     return { error: "INVALID_BUDGET_ITEM" };
   }
 
-  const count = await prisma.changeOrder.count({
-    where: { projectId },
-  });
-  const coNumber = `CO-${String(count + 1).padStart(3, "0")}`;
+  const coNumber = await generateSequence(
+    prisma,
+    projectId,
+    "CHANGE_ORDER",
+    "CO",
+  );
 
   const changeOrder = await prisma.$transaction(async (tx) => {
     const co = await tx.changeOrder.create({

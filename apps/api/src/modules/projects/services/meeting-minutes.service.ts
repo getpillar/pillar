@@ -1,4 +1,5 @@
 import { prisma, Prisma } from "@pillar/database";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 export const getMeetings = async (projectId: string, tenantId: string) => {
   const meetings = await prisma.meetingMinutes.findMany({
@@ -77,12 +78,12 @@ export const createMeeting = async (params: {
   }
 
   const meeting = await prisma.$transaction(async (tx) => {
-    const count = await tx.meetingMinutes.count({
-      where: { projectId, tenantId },
-    });
-
-    const nextNumber = count + 1;
-    const meetingNumber = `MTG-${nextNumber.toString().padStart(3, "0")}`;
+    const meetingNumber = await generateSequence(
+      tx,
+      projectId,
+      "MEETING",
+      "MTG",
+    );
 
     return tx.meetingMinutes.create({
       data: {

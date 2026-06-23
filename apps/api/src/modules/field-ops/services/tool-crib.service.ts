@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 export const getToolCribItems = async (projectId: string, tenantId: string) => {
   const items = await prisma.toolCribItem.findMany({
@@ -66,10 +67,12 @@ export const createToolCribItem = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const count = await prisma.toolCribItem.count({
-    where: { projectId },
-  });
-  const itemNumber = `TC-${String(count + 1).padStart(3, "0")}`;
+  const itemNumber = await generateSequence(
+    prisma,
+    projectId,
+    "TOOL_CRIB",
+    "TC",
+  );
 
   const item = await prisma.toolCribItem.create({
     data: {

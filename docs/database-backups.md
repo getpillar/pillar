@@ -7,6 +7,7 @@ This document outlines the backup strategy implemented for the local/development
 We use the `prodrigestivill/postgres-backup-local` image to automate standard `pg_dump` execution.
 
 ### How it works
+
 - The `db-backup` container runs on a cron schedule (`SCHEDULE=@daily`).
 - Backups are stored in the `postgres_backups` Docker volume.
 - Retention is automatically managed:
@@ -38,7 +39,7 @@ In addition to nightly dumps, the `postgres` container is configured to archive 
 
 ### Performing Point-in-Time Recovery (PITR)
 
-If a disaster occurs and you need to restore the database to an *exact second* (e.g., right before an accidental `DELETE` query), you combine the most recent nightly backup with the WAL archives.
+If a disaster occurs and you need to restore the database to an _exact second_ (e.g., right before an accidental `DELETE` query), you combine the most recent nightly backup with the WAL archives.
 
 1. **Stop the current database** and prevent new connections:
    ```bash

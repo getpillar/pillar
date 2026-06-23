@@ -1,6 +1,12 @@
 import { useState, useEffect } from "react";
 import { Command } from "cmdk";
-import { Search, Loader2, FolderKanban, CheckSquare, User as UserIcon } from "lucide-react";
+import {
+  Search,
+  Loader2,
+  FolderKanban,
+  CheckSquare,
+  User as UserIcon,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { searchApi, SearchResult } from "@/lib/api";
@@ -89,7 +95,9 @@ export function CommandPalette() {
               className="flex-1 h-14 bg-transparent border-none outline-none px-4 text-white placeholder-[#4A5568] text-lg"
               placeholder="What are you looking for?"
             />
-            {isLoading && <Loader2 className="h-5 w-5 text-[#A68B5B] animate-spin" />}
+            {isLoading && (
+              <Loader2 className="h-5 w-5 text-[#A68B5B] animate-spin" />
+            )}
             <button
               onClick={() => setOpen(false)}
               className="text-[#4A5568] hover:text-white text-xs tracking-widest uppercase ml-4"
@@ -106,7 +114,10 @@ export function CommandPalette() {
             </Command.Empty>
 
             {results?.projects && results.projects.length > 0 && (
-              <Command.Group heading="Projects" className="text-xs font-medium text-[#4A5568] px-2 py-3 tracking-wider uppercase">
+              <Command.Group
+                heading="Projects"
+                className="text-xs font-medium text-[#4A5568] px-2 py-3 tracking-wider uppercase"
+              >
                 {results.projects.map((project: SearchResult) => (
                   <Command.Item
                     key={project.id}
@@ -116,7 +127,11 @@ export function CommandPalette() {
                     {getIcon(project.type)}
                     <div className="flex flex-col flex-1">
                       <span className="font-medium">{project.title}</span>
-                      {project.subtitle && <span className="text-xs text-[#718096] truncate">{project.subtitle}</span>}
+                      {project.subtitle && (
+                        <span className="text-xs text-[#718096] truncate">
+                          {project.subtitle}
+                        </span>
+                      )}
                     </div>
                     {project.badge && (
                       <span className="ml-2 text-[10px] tracking-wider uppercase px-2 py-0.5 border border-[#3A3A3A] text-[#718096]">
@@ -129,7 +144,10 @@ export function CommandPalette() {
             )}
 
             {results?.tasks && results.tasks.length > 0 && (
-              <Command.Group heading="Tasks" className="text-xs font-medium text-[#4A5568] px-2 py-3 tracking-wider uppercase border-t border-[#1A1A1A]">
+              <Command.Group
+                heading="Tasks"
+                className="text-xs font-medium text-[#4A5568] px-2 py-3 tracking-wider uppercase border-t border-[#1A1A1A]"
+              >
                 {results.tasks.map((task: SearchResult) => (
                   <Command.Item
                     key={task.id}
@@ -139,7 +157,11 @@ export function CommandPalette() {
                     {getIcon(task.type)}
                     <div className="flex flex-col flex-1">
                       <span className="font-medium">{task.title}</span>
-                      {task.subtitle && <span className="text-xs text-[#718096] truncate">{task.subtitle}</span>}
+                      {task.subtitle && (
+                        <span className="text-xs text-[#718096] truncate">
+                          {task.subtitle}
+                        </span>
+                      )}
                     </div>
                   </Command.Item>
                 ))}
@@ -147,7 +169,10 @@ export function CommandPalette() {
             )}
 
             {results?.users && results.users.length > 0 && (
-              <Command.Group heading="Users" className="text-xs font-medium text-[#4A5568] px-2 py-3 tracking-wider uppercase border-t border-[#1A1A1A]">
+              <Command.Group
+                heading="Users"
+                className="text-xs font-medium text-[#4A5568] px-2 py-3 tracking-wider uppercase border-t border-[#1A1A1A]"
+              >
                 {results.users.map((user: SearchResult) => (
                   <Command.Item
                     key={user.id}
@@ -157,7 +182,11 @@ export function CommandPalette() {
                     {getIcon(user.type)}
                     <div className="flex flex-col flex-1">
                       <span className="font-medium">{user.title}</span>
-                      {user.subtitle && <span className="text-xs text-[#718096] truncate">{user.subtitle}</span>}
+                      {user.subtitle && (
+                        <span className="text-xs text-[#718096] truncate">
+                          {user.subtitle}
+                        </span>
+                      )}
                     </div>
                   </Command.Item>
                 ))}

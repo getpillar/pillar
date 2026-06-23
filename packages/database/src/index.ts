@@ -181,17 +181,22 @@ const myExtension = Prisma.defineExtension({
         // Telemetry & N+1 Detection
         if (telemetry && model && operation) {
           telemetry.queryCount++;
-          
+
           if (duration > 200) {
             telemetry.slowQueries++;
-            console.warn(`[Slow Query] ${model}.${operation} took ${duration}ms`);
+            console.warn(
+              `[Slow Query] ${model}.${operation} took ${duration}ms`,
+            );
           }
 
           const signature = `${model}.${operation}`;
-          telemetry.querySignatures[signature] = (telemetry.querySignatures[signature] || 0) + 1;
-          
+          telemetry.querySignatures[signature] =
+            (telemetry.querySignatures[signature] || 0) + 1;
+
           if (telemetry.querySignatures[signature] === 15) {
-            console.warn(`[N+1 Anomaly] High query volume detected: ${signature} has executed 15 times in the current request. Use 'include' or batch fetching.`);
+            console.warn(
+              `[N+1 Anomaly] High query volume detected: ${signature} has executed 15 times in the current request. Use 'include' or batch fetching.`,
+            );
           }
         }
 

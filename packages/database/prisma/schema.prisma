@@ -239,7 +239,6 @@ model Project {
   punchListItems          PunchListItem[]
   safetyIncidents         SafetyIncident[]
   changeOrders            ChangeOrder[]
-  projectIncidentCounters ProjectIncidentCounter[]
   contacts                ProjectContact[]
   weatherDelays           WeatherDelay[]
   meetings                MeetingMinutes[]
@@ -1522,15 +1521,19 @@ model SafetyIncident {
   @@map("safety_incidents")
 }
 
-model ProjectIncidentCounter {
-  projectId String @id
-  seq       Int    @default(0)
+// AUTO-GENERATED NUMBER SEQUENCES
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+model AutoSequence {
+  id         String @id @default(uuid())
+  scopeId    String @db.VarChar(100) // projectId or tenantId
+  entityType String @db.VarChar(50) // "RFI", "PO", "CO", etc.
+  seq        Int    @default(0)
 
+  @@unique([scopeId, entityType])
+  @@index([scopeId])
   deletedAt DateTime?
 
-  @@map("project_incident_counters")
+  @@map("auto_sequences")
 }
 
 // CHANGE ORDERS (Scope Change Tracking)

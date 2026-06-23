@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 export const getDumpsterSwaps = async (projectId: string, tenantId: string) => {
   const swaps = await prisma.dumpsterSwap.findMany({
@@ -116,10 +117,12 @@ export const createDumpsterSwap = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const count = await prisma.dumpsterSwap.count({
-    where: { projectId },
-  });
-  const swapNumber = `WM-${String(count + 1).padStart(3, "0")}`;
+  const swapNumber = await generateSequence(
+    prisma,
+    projectId,
+    "DUMPSTER_SWAP",
+    "WM",
+  );
 
   const swap = await prisma.dumpsterSwap.create({
     data: {

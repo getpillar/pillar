@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 export const getCheckRuns = async (tenantId: string) => {
   const runs = await prisma.checkRun.findMany({
@@ -37,10 +38,14 @@ export const createCheckRun = async (params: {
 }) => {
   const { tenantId, userId } = params;
 
-  const count = await prisma.checkRun.count({ where: { tenantId } });
-  const runNumber = `CR-${new Date().getFullYear()}-${String(
-    count + 1,
-  ).padStart(3, "0")}`;
+  const year = new Date().getFullYear();
+  const runNumber = await generateSequence(
+    prisma,
+    tenantId,
+    `CHECK_RUN_${year}`,
+    `CR-${year}`,
+    3,
+  );
 
   const run = await prisma.checkRun.create({
     data: {

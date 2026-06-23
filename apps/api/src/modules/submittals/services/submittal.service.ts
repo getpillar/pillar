@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 export const getSubmittals = async (projectId: string, tenantId: string) => {
   const submittals = await prisma.submittal.findMany({
@@ -64,10 +65,12 @@ export const createSubmittal = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const count = await prisma.submittal.count({
-    where: { projectId: body.projectId },
-  });
-  const submittalNumber = `SUB-${(count + 1).toString().padStart(3, "0")}`;
+  const submittalNumber = await generateSequence(
+    prisma,
+    body.projectId,
+    "SUBMITTAL",
+    "SUB",
+  );
 
   const submittal = await prisma.submittal.create({
     data: {

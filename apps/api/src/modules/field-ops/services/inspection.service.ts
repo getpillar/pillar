@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 export const getInspections = async (
   projectId: string,
@@ -59,10 +60,12 @@ export const createInspection = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const count = await prisma.inspection.count({
-    where: { projectId: body.projectId },
-  });
-  const inspectionNumber = `INS-${String(count + 1).padStart(3, "0")}`;
+  const inspectionNumber = await generateSequence(
+    prisma,
+    body.projectId,
+    "INSPECTION",
+    "INS",
+  );
 
   const inspection = await prisma.inspection.create({
     data: {

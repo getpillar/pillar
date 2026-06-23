@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { generateSequence } from "../../../common/utils/sequence.util.js";
 
 export const getSafetyIncidents = async (
   tenantId: string,
@@ -81,12 +82,12 @@ export const createSafetyIncident = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const counter = await prisma.projectIncidentCounter.upsert({
-    where: { projectId: body.projectId },
-    update: { seq: { increment: 1 } },
-    create: { projectId: body.projectId, seq: 1 },
-  });
-  const incidentNumber = `SI-${String(counter.seq).padStart(3, "0")}`;
+  const incidentNumber = await generateSequence(
+    prisma,
+    body.projectId,
+    "SAFETY_INCIDENT",
+    "SI",
+  );
 
   const incident = await prisma.safetyIncident.create({
     data: {
