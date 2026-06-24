@@ -76,10 +76,28 @@ interface ExpensePieDatum {
   value: number;
 }
 
-export function AnalyticsPage() {
+interface AnalyticsOverview {
+  totalBudget: number;
+  totalActual: number;
+  totalVariance: number;
+  overallUtilization: number;
+  activeProjects: number;
+  totalProjects: number;
+  overBudgetCount: number;
+}
+
+interface AnalyticsSummaryResponse {
+  overview: AnalyticsOverview;
+  projectBreakdown: ProjectBreakdown[];
+  expenseByCategory: ExpenseCategory[];
+  budgetByCategory: BudgetCategory[];
+  recentExpenses: RecentExpense[];
+}
+
+export function GlobalAnalyticsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["analytics-summary"],
-    queryFn: () => api.get("/analytics/summary"),
+    queryFn: () => api.get<{ data: AnalyticsSummaryResponse }>("/analytics/summary"),
   });
 
   const analytics = data?.data?.data;
@@ -123,14 +141,14 @@ export function AnalyticsPage() {
   } = analytics;
 
   // Format budget category data for charts
-  const budgetChartData = (budgetByCategory as BudgetCategory[]).map((c) => ({
+  const budgetChartData = budgetByCategory.map((c) => ({
     name: c.category.charAt(0).toUpperCase() + c.category.slice(1),
     estimated: c.estimated,
     actual: c.actual,
   }));
 
   // Pie chart data from expense categories
-  const expensePieData = (expenseByCategory as ExpenseCategory[])
+  const expensePieData = expenseByCategory
     .filter((c) => c.total > 0)
     .map((c) => ({
       name: c.category.charAt(0).toUpperCase() + c.category.slice(1),
@@ -220,7 +238,7 @@ export function AnalyticsPage() {
             View All <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
-        {(projectBreakdown as ProjectBreakdown[]).length === 0 ? (
+        {(projectBreakdown).length === 0 ? (
           <div className="p-12 text-center text-[#4A5568] text-sm">
             No projects to display
           </div>
@@ -248,7 +266,7 @@ export function AnalyticsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1A1A1A]">
-                {(projectBreakdown as ProjectBreakdown[]).map((project) => (
+                {(projectBreakdown).map((project) => (
                   <tr
                     key={project.id}
                     className="hover:bg-white/[0.01] transition-colors"
@@ -315,13 +333,13 @@ export function AnalyticsPage() {
         <div className="p-6 border-b border-[#1A1A1A]">
           <h3 className="text-sm font-medium text-white">Recent Expenses</h3>
         </div>
-        {(recentExpenses as RecentExpense[]).length === 0 ? (
+        {(recentExpenses).length === 0 ? (
           <div className="p-12 text-center text-[#4A5568] text-sm">
             No expenses recorded yet
           </div>
         ) : (
           <div className="divide-y divide-[#1A1A1A]">
-            {(recentExpenses as RecentExpense[]).map((expense) => (
+            {(recentExpenses).map((expense) => (
               <div
                 key={expense.id}
                 className="p-4 flex items-center justify-between hover:bg-white/[0.01] transition-colors"
