@@ -19,7 +19,7 @@ import {
   CheckCircle2,
   AlertOctagon,
 } from "lucide-react";
-import { LoadingSpinner } from "@/components/ui";
+const LoadingSpinner = () => <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />;
 
 // Helper to get text content from React children
 function getText(node: any): string {
@@ -220,12 +220,12 @@ const lazyMarkdown = (importPromise: Promise<any>) => {
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
-              code: (props) => <CodeBlock theme={theme} {...props} />,
-              blockquote: (props) => (
+              code: (props: any) => <CodeBlock theme={theme} {...props} />,
+              blockquote: (props: any) => (
                 <BlockquoteCallout theme={theme} {...props} />
               ),
-              table: (props) => <TableRenderer theme={theme} {...props} />,
-              thead: ({ children }) => (
+              table: (props: any) => <TableRenderer theme={theme} {...props} />,
+              thead: ({ children }: any) => (
                 <thead
                   className={
                     theme === "dark" ? "bg-slate-900/50" : "bg-slate-50"
@@ -234,35 +234,35 @@ const lazyMarkdown = (importPromise: Promise<any>) => {
                   {children}
                 </thead>
               ),
-              tbody: ({ children }) => (
+              tbody: ({ children }: any) => (
                 <tbody
                   className={`divide-y bg-transparent ${theme === "dark" ? "divide-slate-800" : "divide-slate-100 bg-white"}`}
                 >
                   {children}
                 </tbody>
               ),
-              tr: ({ children }) => (
+              tr: ({ children }: any) => (
                 <tr
                   className={`transition-colors ${theme === "dark" ? "hover:bg-slate-900/40" : "hover:bg-slate-50/50"}`}
                 >
                   {children}
                 </tr>
               ),
-              th: ({ children }) => (
+              th: ({ children }: any) => (
                 <th
                   className={`px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider transition-colors ${theme === "dark" ? "text-slate-200" : "text-slate-900"}`}
                 >
                   {children}
                 </th>
               ),
-              td: ({ children }) => (
+              td: ({ children }: any) => (
                 <td
                   className={`px-4 py-3 text-sm leading-normal transition-colors ${theme === "dark" ? "text-slate-350" : "text-slate-600"}`}
                 >
                   {children}
                 </td>
               ),
-              a: ({ href, children, ...props }) => {
+              a: ({ href, children, ...props }: any) => {
                 if (href && href.startsWith("/")) {
                   return (
                     <Link to={href} {...props}>
