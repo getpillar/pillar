@@ -1,4 +1,4 @@
-import type { ToolBoxTalkTemplate } from "../types/tool-box-talk.types.js";
+import type { ToolBoxTalkTemplate } from "@pillar/shared";
 
 /**
  * Pre-loaded 5-minute safety talk templates covering the most common

@@ -6,7 +6,7 @@ import {
 import {
   CreateSiteLogisticsPlanSchema,
   UpdateSiteLogisticsPlanSchema,
-} from "../types/site-logistics.types.js";
+} from "@pillar/shared";
 import * as SiteLogisticsService from "../services/site-logistics.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 

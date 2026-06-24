@@ -6,7 +6,7 @@ import {
 import {
   CreateDumpsterSwapSchema,
   UpdateDumpsterSwapSchema,
-} from "../types/waste-management.types.js";
+} from "@pillar/shared";
 import * as WasteManagementService from "../services/waste-management.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 

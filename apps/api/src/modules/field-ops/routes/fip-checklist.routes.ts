@@ -4,7 +4,7 @@ import {
   CreateFipChecklistSchema,
   UpdateFipChecklistSchema,
   UpdateFipChecklistItemSchema,
-} from "../types/fip-checklist.types.js";
+} from "@pillar/shared";
 import * as FipChecklistService from "../services/fip-checklist.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
@@ -210,18 +210,19 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     "/:id",
     { preHandler: requireRoles(["owner", "admin"]) },
     async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const tenantId = (request.user as { tenantId: string }).tenantId;
+      const { id } = request.params as { id: string };
+      const tenantId = (request.user as { tenantId: string }).tenantId;
 
-    const result = await FipChecklistService.deleteFipChecklist(id, tenantId);
+      const result = await FipChecklistService.deleteFipChecklist(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "FIP Checklist not found" },
-      });
-    }
+      if (result.error === "NOT_FOUND") {
+        return reply.status(404).send({
+          success: false,
+          error: { code: "NOT_FOUND", message: "FIP Checklist not found" },
+        });
+      }
 
-    return reply.send({ success: true });
-  });
+      return reply.send({ success: true });
+    },
+  );
 };
