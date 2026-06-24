@@ -8,75 +8,78 @@ import rateLimit from "@fastify/rate-limit";
 import etag from "@fastify/etag";
 
 import { prisma, tenantContext } from "@pillar/database";
+import { env } from "@pillar/config";
 // ── Module Imports (domain-grouped) ──────────────────────────────────────────
-import { authRoutes } from "./modules/auth/routes/auth.routes.js";
-import { projectRoutes } from "./modules/projects/routes/project.routes.js";
-import { projectUpdateRoutes } from "./modules/projects/routes/project-updates.routes.js";
-import { timelineRoutes } from "./modules/projects/routes/timeline.routes.js";
-import { directoryRoutes } from "./modules/projects/routes/directory.routes.js";
-import { meetingMinutesRoutes } from "./modules/projects/routes/meeting-minutes.routes.js";
-import { activityRoutes } from "./modules/projects/routes/activity.routes.js";
-import { budgetRoutes } from "./modules/budget/routes/budget.routes.js";
-import { expenseRoutes } from "./modules/budget/routes/expense.routes.js";
-import { rfiRoutes } from "./modules/rfis/routes/rfi.routes.js";
-import { taskRoutes } from "./modules/tasks/routes/task.routes.js";
-import { dailyReportRoutes } from "./modules/reports/routes/daily-report.routes.js";
-import { progressReportRoutes } from "./modules/reports/routes/progress-report.routes.js";
-import { weatherDelayRoutes } from "./modules/reports/routes/weather-delay.routes.js";
-import { inspectionRoutes } from "./modules/field-ops/routes/inspection.routes.js";
-import { punchListRoutes } from "./modules/field-ops/routes/punch-list.routes.js";
-import { safetyIncidentRoutes } from "./modules/field-ops/routes/safety-incident.routes.js";
-import { utilityLocateRoutes } from "./modules/field-ops/routes/utility-locate.routes.js";
-import { siteLogisticsRoutes } from "./modules/field-ops/routes/site-logistics.routes.js";
-import { resourceBookingRoutes } from "./modules/field-ops/routes/resource-booking.routes.js";
-import { toolCribRoutes } from "./modules/field-ops/routes/tool-crib.routes.js";
-import { wasteManagementRoutes } from "./modules/field-ops/routes/waste-management.routes.js";
-import { fipChecklistRoutes } from "./modules/field-ops/routes/fip-checklist.routes.js";
+import { authRoutes } from "./modules/auth/index.js";
+import { projectRoutes } from "./modules/projects/index.js";
+import { projectUpdateRoutes } from "./modules/projects/index.js";
+import { timelineRoutes } from "./modules/projects/index.js";
+import { directoryRoutes } from "./modules/projects/index.js";
+import { meetingMinutesRoutes } from "./modules/projects/index.js";
+import { activityRoutes } from "./modules/projects/index.js";
+import { budgetRoutes } from "./modules/budget/index.js";
+import { expenseRoutes } from "./modules/budget/index.js";
+import { rfiRoutes } from "./modules/rfis/index.js";
+import { taskRoutes } from "./modules/tasks/index.js";
+import { dailyReportRoutes } from "./modules/reports/index.js";
+import { progressReportRoutes } from "./modules/reports/index.js";
+import { weatherDelayRoutes } from "./modules/reports/index.js";
+import { inspectionRoutes } from "./modules/field-ops/index.js";
+import { punchListRoutes } from "./modules/field-ops/index.js";
+import { safetyIncidentRoutes } from "./modules/field-ops/index.js";
+import { utilityLocateRoutes } from "./modules/field-ops/index.js";
+import { siteLogisticsRoutes } from "./modules/field-ops/index.js";
+import { resourceBookingRoutes } from "./modules/field-ops/index.js";
+import { toolCribRoutes } from "./modules/field-ops/index.js";
+import { wasteManagementRoutes } from "./modules/field-ops/index.js";
+import { fipChecklistRoutes } from "./modules/field-ops/index.js";
 
-import { changeOrderRoutes } from "./modules/change-orders/routes/change-order.routes.js";
-import { subcontractorRoutes } from "./modules/subcontractors/routes/subcontractor.routes.js";
-import { subcontractorPortalRoutes } from "./modules/subcontractors/routes/subcontractor-portal.routes.js";
-import { equipmentRoutes } from "./modules/equipment/routes/equipment.routes.js";
-import { documentRoutes } from "./modules/documents/routes/document.routes.js";
-import { documentVersionRoutes } from "./modules/documents/routes/document-version.routes.js";
-import { photoRoutes } from "./modules/documents/routes/photo.routes.js";
-import { submittalRoutes } from "./modules/submittals/routes/submittal.routes.js";
-import { blueprintRoutes } from "./modules/documents/routes/blueprint.routes.js";
-import { revisionOverlayRoutes } from "./modules/documents/routes/revision-overlay.routes.js";
-import { purchaseOrderRoutes } from "./modules/procurement/routes/purchase-order.routes.js";
-import { vendorRoutes } from "./modules/procurement/routes/vendor.routes.js";
-import { workerRoutes } from "./modules/labor/routes/worker.routes.js";
-import { shiftRoutes } from "./modules/labor/routes/shift.routes.js";
-import { capacityRoutes } from "./modules/labor/routes/capacity.routes.js";
-import { timecardRoutes } from "./modules/labor/routes/timecard.routes.js";
-import { materialRoutes } from "./modules/inventory/routes/material.routes.js";
-import { vendorRiskRoutes } from "./modules/procurement/routes/vendor-risk.routes.js";
-import { fuelLogRoutes } from "./modules/equipment/routes/fuel-log.routes.js";
-import { mileageLogRoutes } from "./modules/equipment/routes/mileage-log.routes.js";
-import { permitRoutes } from "./modules/permits/routes/permit.routes.js";
-import bimRoutes from "./modules/bim/routes/bim.routes.js";
-import { notificationRoutes } from "./modules/notifications/routes/notification.routes.js";
-import { invitationRoutes } from "./modules/invitations/routes/invitation.routes.js";
-import { analyticsRoutes } from "./modules/analytics/routes/analytics.routes.js";
-import { searchRoutes } from "./modules/search/routes/search.routes.js";
-import { clientPortalRoutes } from "./modules/portals/routes/client-portal.routes.js";
-import { retainageRoutes } from "./modules/finance/routes/retainage.routes.js";
-import { checkRunRoutes } from "./modules/finance/routes/check-run.routes.js";
-import { perDiemRoutes } from "./modules/finance/routes/per-diem.routes.js";
-import { lienWaiverRoutes } from "./modules/finance/routes/lien-waiver.routes.js";
-import { ownerReportRoutes } from "./modules/reports/routes/owner-report.routes.js";
-import { insuranceCertificateRoutes } from "./modules/compliance/routes/insurance-certificate.routes.js";
-import { toolBoxTalkRoutes } from "./modules/compliance/routes/tool-box-talk.routes.js";
-import { workerCertificationRoutes } from "./modules/compliance/routes/worker-certification.routes.js";
-import { complianceDashboardRoutes } from "./modules/compliance/routes/compliance-dashboard.routes.js";
-import { safetyIntelligenceRoutes } from "./modules/compliance/routes/safety-intelligence.routes.js";
-import { erpConnectionRoutes } from "./modules/erp/routes/erp-connection.routes.js";
-import { erpWebhookRoutes } from "./modules/erp/routes/erp-webhook.routes.js";
-import { tenantPlugin } from "./plugins/tenant.plugin.js";
-import { errorHandler } from "./plugins/error.plugin.js";
-import { authGuardPlugin } from "./plugins/auth-guard.plugin.js";
-import { cachePlugin } from "./plugins/cache.plugin.js";
-import { queuePlugin } from "./plugins/queue.plugin.js";
+import { changeOrderRoutes } from "./modules/change-orders/index.js";
+import { subcontractorRoutes } from "./modules/subcontractors/index.js";
+import { subcontractorPortalRoutes } from "./modules/subcontractors/index.js";
+import { equipmentRoutes } from "./modules/equipment/index.js";
+import { documentRoutes } from "./modules/documents/index.js";
+import { documentVersionRoutes } from "./modules/documents/index.js";
+import { photoRoutes } from "./modules/documents/index.js";
+import { submittalRoutes } from "./modules/submittals/index.js";
+import { blueprintRoutes } from "./modules/documents/index.js";
+import { revisionOverlayRoutes } from "./modules/documents/index.js";
+import { purchaseOrderRoutes } from "./modules/procurement/index.js";
+import { vendorRoutes } from "./modules/procurement/index.js";
+import { workerRoutes } from "./modules/labor/index.js";
+import { shiftRoutes } from "./modules/labor/index.js";
+import { capacityRoutes } from "./modules/labor/index.js";
+import { timecardRoutes } from "./modules/labor/index.js";
+import { materialRoutes } from "./modules/inventory/index.js";
+import { vendorRiskRoutes } from "./modules/procurement/index.js";
+import { fuelLogRoutes } from "./modules/equipment/index.js";
+import { mileageLogRoutes } from "./modules/equipment/index.js";
+import { permitRoutes } from "./modules/permits/index.js";
+import { bimRoutes } from "./modules/bim/index.js";
+import { notificationRoutes } from "./modules/notifications/index.js";
+import { invitationRoutes } from "./modules/invitations/index.js";
+import { analyticsRoutes } from "./modules/analytics/index.js";
+import { searchRoutes } from "./modules/search/index.js";
+import { clientPortalRoutes } from "./modules/portals/index.js";
+import { retainageRoutes } from "./modules/finance/index.js";
+import { checkRunRoutes } from "./modules/finance/index.js";
+import { perDiemRoutes } from "./modules/finance/index.js";
+import { lienWaiverRoutes } from "./modules/finance/index.js";
+import { ownerReportRoutes } from "./modules/reports/index.js";
+import { insuranceCertificateRoutes } from "./modules/compliance/index.js";
+import { toolBoxTalkRoutes } from "./modules/compliance/index.js";
+import { workerCertificationRoutes } from "./modules/compliance/index.js";
+import { complianceDashboardRoutes } from "./modules/compliance/index.js";
+import { safetyIntelligenceRoutes } from "./modules/compliance/index.js";
+import { erpConnectionRoutes } from "./modules/erp/index.js";
+import { erpWebhookRoutes } from "./modules/erp/index.js";
+import {
+  tenantPlugin,
+  errorHandler,
+  authGuardPlugin,
+  cachePlugin,
+  queuePlugin,
+} from "./plugins/index.js";
 import {
   serializerCompiler,
   validatorCompiler,
@@ -92,11 +95,9 @@ const envToLogger = {
 export async function buildApp() {
   const app = Fastify({
     logger:
-      envToLogger[process.env.NODE_ENV as keyof typeof envToLogger] ?? true,
+      envToLogger[env.NODE_ENV as keyof typeof envToLogger] ?? true,
     genReqId: () => crypto.randomUUID(),
-    bodyLimit: process.env.MAX_BODY_SIZE
-      ? parseInt(process.env.MAX_BODY_SIZE, 10)
-      : 5 * 1024 * 1024, // Default to 5MB
+    bodyLimit: env.MAX_BODY_SIZE,
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
@@ -129,19 +130,14 @@ export async function buildApp() {
   // Register plugins
   await app.register(helmet);
   await app.register(cors, {
-    origin: process.env.CORS_ORIGIN || "http://localhost:3000",
+    origin: env.CORS_ORIGIN,
     credentials: true,
   });
   await app.register(sensible);
   await app.register(etag);
   await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
-  if (!process.env.JWT_SECRET) {
-    throw new Error(
-      "JWT_SECRET environment variable is required. The server cannot start without it.",
-    );
-  }
   await app.register(jwt, {
-    secret: process.env.JWT_SECRET,
+    secret: env.JWT_SECRET,
   });
 
   // Custom plugins

@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { notifyUsers } from "../../../common/utils/notifications.js";
+import { notifyUsers } from "../../../common/integrations/notifications.js";
 import { generateSequence } from "../../../common/utils/sequence.util.js";
 import type { Prisma } from "@pillar/database";
 

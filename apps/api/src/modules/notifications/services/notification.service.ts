@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { ensureNotificationPreference } from "../../../common/utils/notifications.js";
+import { ensureNotificationPreference } from "../../../common/integrations/notifications.js";
 
 export const getNotifications = async (
   tenantId: string,

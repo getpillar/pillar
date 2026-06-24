@@ -1,6 +1,7 @@
+import { env } from "@pillar/config";
 import { buildApp } from "./app.js";
 
-const PORT = parseInt(process.env.PORT || "4000", 10);
+const PORT = env.PORT;
 const HOST = process.env.HOST || "0.0.0.0";
 
 async function start() {

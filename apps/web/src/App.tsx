@@ -12,11 +12,7 @@ const LandingPage = lazy(() =>
     default: m.LandingPage,
   })),
 );
-const DocsRouter = lazy(() =>
-  import("@/features/docs/DocsRouter").then((m) => ({
-    default: m.DocsRouter,
-  })),
-);
+
 const LoginPage = lazy(() =>
   import("@/features/auth/pages/LoginPage").then((m) => ({
     default: m.LoginPage,
@@ -62,9 +58,9 @@ const BudgetAnalyticsPage = lazy(() =>
     default: m.BudgetAnalyticsPage,
   })),
 );
-const AnalyticsPage = lazy(() =>
-  import("@/features/budget/pages/AnalyticsPage").then((m) => ({
-    default: m.AnalyticsPage,
+const GlobalAnalyticsPage = lazy(() =>
+  import("@/features/analytics/pages/GlobalAnalyticsPage").then((m) => ({
+    default: m.GlobalAnalyticsPage,
   })),
 );
 const SubcontractorsPage = lazy(() =>
@@ -406,7 +402,6 @@ export default function App() {
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<LandingPage />} />
-          <Route path="/docs/*" element={<DocsRouter />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/invite/:token" element={<InvitationAcceptPage />} />
@@ -447,7 +442,7 @@ export default function App() {
             <Route path="/subcontractors" element={<SubcontractorsPage />} />
 
             {/* Top-level Analytics */}
-            <Route path="/budget-analytics" element={<AnalyticsPage />} />
+            <Route path="/budget-analytics" element={<GlobalAnalyticsPage />} />
 
             {/* Top-level Daily Reports (shows all, no project scope) */}
             <Route path="/daily-reports" element={<DailyReportsPage />} />

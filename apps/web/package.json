@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@mdx-js/react": "^3.1.1",
+    "@pillar/config": "workspace:*",
     "@pillar/shared": "workspace:*",
     "@radix-ui/react-avatar": "^1.0.4",
     "@radix-ui/react-dialog": "^1.0.5",

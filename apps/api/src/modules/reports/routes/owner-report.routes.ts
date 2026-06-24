@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { backgroundQueue } from "../../../common/utils/notifications.js";
+import { backgroundQueue } from "../../../common/integrations/notifications.js";
 
 export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
   const createSchema = z.object({

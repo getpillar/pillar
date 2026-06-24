@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@pillar/database";
-import { createErpAdapter } from "./adapters/adapter-factory.js";
+import { createErpAdapter } from "../adapters/adapter-factory.js";
 
 export class ErpSyncEngine {
   constructor(private prisma: PrismaClient) {}
