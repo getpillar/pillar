@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { generateSafetyRiskSnapshot } from "../safety-risk-engine.js";
+import { generateSafetyRiskSnapshot } from "../lib/safety-risk-engine.js";
 
 export const createSafetySnapshot = async (
   projectId: string,

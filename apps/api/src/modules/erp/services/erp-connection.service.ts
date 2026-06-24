@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { ErpSyncEngine } from "../erp-sync-engine.js";
+import { ErpSyncEngine } from "../lib/erp-sync-engine.js";
 
 const engine = new ErpSyncEngine(prisma);
 

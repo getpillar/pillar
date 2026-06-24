@@ -5,11 +5,11 @@ import { createRedisConnection } from "../common/redis.js";
 import {
   processNotificationsWork,
   backgroundQueue,
-} from "../common/utils/notifications.js";
+} from "../common/integrations/notifications.js";
 import {
   generateLienWaiverPdf,
   generateOwnerWeeklyReportPdf,
-} from "../common/utils/pdf-generator.js";
+} from "../common/integrations/pdf-generator.js";
 
 export const queuePlugin = fp(async (fastify) => {
   const connection = createRedisConnection();

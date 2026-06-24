@@ -120,4 +120,4 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
   );
 };
 
-export default bimRoutes;
+export { bimRoutes };

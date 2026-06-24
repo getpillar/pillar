@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { notifyUsers } from "../../../common/utils/notifications.js";
+import { notifyUsers } from "../../../common/integrations/notifications.js";
 
 export const createTask = async (params: {
   tenantId: string;

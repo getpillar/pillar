@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { backgroundQueue } from "../../../common/utils/notifications.js"; // Using shared queue instance
+import { backgroundQueue } from "../../../common/integrations/notifications.js"; // Using shared queue instance
 
 export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
   const createSchema = z.object({

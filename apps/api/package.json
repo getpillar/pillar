@@ -22,6 +22,7 @@
     "@fastify/multipart": "^9.0.0",
     "@fastify/rate-limit": "^10.0.0",
     "@fastify/sensible": "^6.0.0",
+    "@pillar/config": "workspace:*",
     "@pillar/database": "workspace:*",
     "@pillar/shared": "workspace:*",
     "@types/pdfmake": "^0.3.3",
