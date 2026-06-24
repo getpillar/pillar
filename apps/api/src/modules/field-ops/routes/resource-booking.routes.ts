@@ -6,7 +6,7 @@ import {
 import {
   CreateResourceBookingSchema,
   UpdateResourceBookingSchema,
-} from "@pillar/shared";
+} from "../types/resource-booking.types.js";
 import * as ResourceBookingService from "../services/resource-booking.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 

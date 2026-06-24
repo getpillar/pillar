@@ -4,7 +4,7 @@ import {
   CreateFipChecklistSchema,
   UpdateFipChecklistSchema,
   UpdateFipChecklistItemSchema,
-} from "@pillar/shared";
+} from "../types/fip-checklist.types.js";
 import * as FipChecklistService from "../services/fip-checklist.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 

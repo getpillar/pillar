@@ -6,7 +6,7 @@ import {
 import {
   CreateUtilityLocateSchema,
   UpdateUtilityLocateSchema,
-} from "@pillar/shared";
+} from "../types/utility-locate.types.js";
 import * as UtilityLocateService from "../services/utility-locate.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 

@@ -8,7 +8,7 @@ import {
   UpdateToolCribItemSchema,
   CreateToolCheckoutSchema,
   ReturnToolCheckoutSchema,
-} from "@pillar/shared";
+} from "../types/tool-crib.types.js";
 import * as ToolCribService from "../services/tool-crib.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 
