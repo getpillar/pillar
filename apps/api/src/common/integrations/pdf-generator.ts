@@ -74,7 +74,7 @@ export const generateLienWaiverPdf = async (data: {
   projectId: string;
   waiverId: string;
   type: string;
-  amount: number;
+  amount: number | string;
 }): Promise<string> => {
   const docDefinition: TDocumentDefinitions = {
     content: [
@@ -88,7 +88,7 @@ export const generateLienWaiverPdf = async (data: {
       },
       { text: "\n" },
       {
-        text: `Upon receipt by the undersigned of a check in the sum of $${data.amount.toFixed(
+        text: `Upon receipt by the undersigned of a check in the sum of $${Number(data.amount).toFixed(
           2,
         )} payable to the undersigned, and when the check has been properly endorsed and has been paid by the bank... this document shall become effective to release any mechanic's lien, stop notice, or bond right the undersigned has on the job.`,
       },

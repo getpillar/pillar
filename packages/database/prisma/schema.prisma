@@ -3373,7 +3373,7 @@ model LienWaiver {
   vendorId   String?  
   type       String   @db.VarChar(50) // CONDITIONAL, UNCONDITIONAL
   status     String   @db.VarChar(50) // DRAFT, PENDING_SIGNATURE, SIGNED
-  amount     Float
+  amount     Decimal  @db.Decimal(15, 2)
   documentUrl String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
