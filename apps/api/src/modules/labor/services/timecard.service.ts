@@ -195,6 +195,7 @@ export const getProjectTimecards = async (
       entries: { orderBy: { clockInAt: "asc" }, where: { deletedAt: null } },
     },
     orderBy: { cardDate: "desc" },
+    take: 50,
   });
 
   return { data: timecards };

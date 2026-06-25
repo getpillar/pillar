@@ -27,6 +27,7 @@ export const getFipChecklists = async (
       },
     },
     orderBy: { createdAt: "desc" },
+    take: 50,
   });
 
   const formattedChecklists = checklists.map((c) => {

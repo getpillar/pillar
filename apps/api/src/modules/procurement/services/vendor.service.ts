@@ -7,6 +7,7 @@ export const getVendors = async (tenantId: string) => {
       isActive: true,
     },
     orderBy: { companyName: "asc" },
+    take: 50,
   });
 
   return { data: vendors };

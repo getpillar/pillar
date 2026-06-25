@@ -53,6 +53,7 @@ export const getProjectPerDiemRecords = async (
   const records = await prisma.perDiemRecord.findMany({
     where: { tenantId, projectId },
     orderBy: { startDate: "desc" },
+    take: 50,
   });
 
   return { data: records };

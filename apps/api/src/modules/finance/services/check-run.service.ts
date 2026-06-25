@@ -8,6 +8,7 @@ export const getCheckRuns = async (tenantId: string) => {
     include: {
       _count: { select: { items: true } },
     },
+    take: 50,
   });
 
   return { data: runs };

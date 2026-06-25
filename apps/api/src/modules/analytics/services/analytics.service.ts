@@ -19,6 +19,7 @@ export const getAnalyticsSummary = async (tenantId: string) => {
         _count: { select: { tasks: true } },
       },
       orderBy: { createdAt: "desc" },
+      take: 50,
     }),
 
     prisma.budgetItem.groupBy({

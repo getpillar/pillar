@@ -15,11 +15,13 @@ export const getProjectDirectory = async (
   const projectContacts = await prisma.projectContact.findMany({
     where: { projectId, tenantId },
     orderBy: { name: "asc" },
+    take: 50,
   });
 
   const subcontractors = await prisma.subcontractor.findMany({
     where: { tenantId, isActive: true },
     orderBy: { companyName: "asc" },
+    take: 50,
   });
 
   const members = await prisma.tenantMembership.findMany({
@@ -28,6 +30,7 @@ export const getProjectDirectory = async (
       user: { select: { id: true, name: true, email: true, phone: true } },
     },
     orderBy: { user: { name: "asc" } },
+    take: 50,
   });
 
   const directory = [

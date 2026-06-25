@@ -11,6 +11,7 @@ export const getResourceBookings = async (
       subcontractor: { select: { id: true, companyName: true } },
     },
     orderBy: { startTime: "asc" },
+    take: 50,
   });
 
   return { data: bookings };

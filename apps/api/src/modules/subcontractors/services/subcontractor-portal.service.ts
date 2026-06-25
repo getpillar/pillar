@@ -81,6 +81,7 @@ export const getSubcontractorTasks = async (
       project: { select: { id: true, name: true } },
     },
     orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
+    take: 50,
   });
 
   return { data: tasks };

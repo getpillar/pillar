@@ -14,6 +14,7 @@ export const getSubmittals = async (projectId: string, tenantId: string) => {
       attachments: { where: { deletedAt: null } },
     },
     orderBy: { createdAt: "desc" },
+    take: 50,
   });
 
   return { data: submittals };

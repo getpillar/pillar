@@ -20,6 +20,7 @@ export const getInspections = async (
       creator: { select: { id: true, name: true } },
     },
     orderBy: [{ scheduledDate: "desc" }],
+    take: 50,
   });
 
   return { data: inspections };

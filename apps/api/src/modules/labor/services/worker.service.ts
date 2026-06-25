@@ -7,6 +7,7 @@ export const getWorkers = async (tenantId: string) => {
       skills: { where: { deletedAt: null } },
     },
     orderBy: [{ createdAt: "desc" }],
+    take: 50,
   });
 
   return { data: workers };

@@ -23,6 +23,7 @@ export const getWorkerCertifications = async (
   const certs = await prisma.workerCertification.findMany({
     where: { workerId, tenantId },
     orderBy: { expiresAt: "asc" },
+    take: 50,
   });
 
   return { data: certs.map(enrichCert) };
@@ -61,6 +62,7 @@ export const getExpiringCertifications = async (tenantId: string) => {
       },
     },
     orderBy: { expiresAt: "asc" },
+    take: 50,
   });
 
   return { data: certs.map(enrichCert) };

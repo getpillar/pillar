@@ -47,6 +47,7 @@ export const getAlerts = async (
   const alerts = await prisma.complianceAlert.findMany({
     where,
     orderBy: [{ daysUntilExpiry: "asc" }],
+    take: 50,
   });
 
   return { data: alerts };

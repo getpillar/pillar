@@ -15,6 +15,7 @@ export const getToolCribItems = async (projectId: string, tenantId: string) => {
       },
     },
     orderBy: [{ category: "asc" }, { name: "asc" }],
+    take: 50,
   });
 
   return { data: items };

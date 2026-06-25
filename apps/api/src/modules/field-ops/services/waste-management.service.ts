@@ -8,6 +8,7 @@ export const getDumpsterSwaps = async (projectId: string, tenantId: string) => {
       logger: { select: { id: true, name: true } },
     },
     orderBy: { swapDate: "desc" },
+    take: 50,
   });
 
   return { data: swaps };

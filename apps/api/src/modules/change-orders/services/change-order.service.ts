@@ -50,6 +50,7 @@ export const getProjectChangeOrders = async (
       },
     },
     orderBy: { createdAt: "desc" },
+    take: 50,
   });
 
   const summary = {

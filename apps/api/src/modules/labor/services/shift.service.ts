@@ -36,6 +36,7 @@ export const getProjectShifts = async (
       },
     },
     orderBy: [{ shiftDate: "asc" }, { startTime: "asc" }],
+    take: 50,
   });
 
   return { data: shifts };
@@ -66,6 +67,7 @@ export const getWorkerShifts = async (
       },
     },
     orderBy: [{ shiftDate: "asc" }, { startTime: "asc" }],
+    take: 50,
   });
 
   return { data: shifts };

@@ -43,6 +43,7 @@ export const getSafetyIncidentsByProject = async (
       reporter: { select: { id: true, name: true } },
     },
     orderBy: [{ incidentDate: "desc" }],
+    take: 50,
   });
 
   return { data: incidents };

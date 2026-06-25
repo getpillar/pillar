@@ -15,6 +15,7 @@ export const getVersions = async (documentId: string, tenantId: string) => {
     include: {
       uploader: { select: { id: true, name: true, avatarUrl: true } },
     },
+    take: 50,
   });
 
   const serialized = versions.map((v) => ({

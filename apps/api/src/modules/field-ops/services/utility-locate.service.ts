@@ -13,6 +13,7 @@ export const getUtilityLocates = async (
       requestedBy: { select: { id: true, name: true } },
     },
     orderBy: [{ createdAt: "desc" }],
+    take: 50,
   });
 
   return { data: locates };

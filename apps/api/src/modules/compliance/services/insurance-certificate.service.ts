@@ -50,6 +50,7 @@ export const getInsuranceCertificates = async (
       project: { select: { id: true, name: true } },
     },
     orderBy: { expirationDate: "asc" },
+    take: 50,
   });
 
   return { data: certificates.map(enrichCertificate) };
@@ -84,6 +85,7 @@ export const getProjectInsuranceCertificates = async (
       subcontractor: { select: { id: true, companyName: true } },
     },
     orderBy: { expirationDate: "asc" },
+    take: 50,
   });
 
   return { data: certificates.map(enrichCertificate) };
@@ -99,6 +101,7 @@ export const getSubcontractorInsuranceCertificates = async (
       project: { select: { id: true, name: true } },
     },
     orderBy: { expirationDate: "asc" },
+    take: 50,
   });
 
   return { data: certificates.map(enrichCertificate) };
@@ -119,6 +122,7 @@ export const getExpiringInsuranceCertificates = async (tenantId: string) => {
       project: { select: { id: true, name: true } },
     },
     orderBy: { expirationDate: "asc" },
+    take: 50,
   });
 
   return { data: expiring.map(enrichCertificate) };

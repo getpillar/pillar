@@ -18,6 +18,7 @@ export const getMeetings = async (projectId: string, tenantId: string) => {
       },
     },
     orderBy: { date: "desc" },
+    take: 50,
   });
 
   return { data: meetings };

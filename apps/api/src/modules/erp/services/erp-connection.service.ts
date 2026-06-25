@@ -7,6 +7,7 @@ export const getConnections = async (tenantId: string) => {
   const connections = await prisma.erpConnection.findMany({
     where: { tenantId },
     orderBy: { createdAt: "desc" },
+    take: 50,
   });
 
   return { data: connections };
