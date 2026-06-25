@@ -15,6 +15,7 @@ export const getProjectBimModels = async (
       },
     },
     orderBy: { createdAt: "desc" },
+    take: 50,
   });
 
   return { data: models };

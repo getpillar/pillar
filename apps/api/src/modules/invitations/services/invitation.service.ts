@@ -10,6 +10,7 @@ export const getPendingInvitations = async (tenantId: string) => {
     where: { tenantId, acceptedAt: null, expiresAt: { gt: new Date() } },
     include: { inviter: { select: { name: true, email: true } } },
     orderBy: { createdAt: "desc" },
+    take: 50,
   });
 
   return { data: invitations };

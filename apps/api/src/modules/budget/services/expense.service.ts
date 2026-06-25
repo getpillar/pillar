@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { recalculateBudgetItemActualCost } from "./budget-recalc.service.js";
 
 export const getExpenses = async (
   projectId: string,
@@ -112,14 +113,7 @@ export const createExpense = async (params: {
     });
 
     if (budgetItemId) {
-      await tx.budgetItem.updateMany({
-        where: {
-          id: budgetItemId,
-          tenantId,
-          projectId,
-        },
-        data: { actualCost: { increment: Number(amount) } },
-      });
+      await recalculateBudgetItemActualCost(tx, budgetItemId, tenantId);
     }
 
     return exp;
@@ -148,29 +142,20 @@ export const updateExpense = async (
   );
 
   const expense = await prisma.$transaction(async (tx) => {
-    if (
-      existing.budgetItemId &&
-      data.amount !== undefined &&
-      data.amount !== Number(existing.amount)
-    ) {
-      await tx.budgetItem.updateMany({
-        where: {
-          id: existing.budgetItemId,
-          tenantId,
-          projectId: existing.projectId,
-        },
-        data: {
-          actualCost: {
-            increment: Number(data.amount) - Number(existing.amount),
-          },
-        },
-      });
-    }
-
-    return tx.expense.update({
+    const updatedExp = await tx.expense.update({
       where: { id },
       data: updateData,
     });
+
+    if (existing.budgetItemId) {
+      await recalculateBudgetItemActualCost(tx, existing.budgetItemId, tenantId);
+    }
+    // If the budgetItemId changed, recalculate the new one too
+    if (data.budgetItemId && data.budgetItemId !== existing.budgetItemId) {
+      await recalculateBudgetItemActualCost(tx, data.budgetItemId as string, tenantId);
+    }
+
+    return updatedExp;
   });
 
   return { data: expense };
@@ -185,17 +170,10 @@ export const deleteExpense = async (id: string, tenantId: string) => {
   }
 
   await prisma.$transaction(async (tx) => {
-    if (existing.budgetItemId) {
-      await tx.budgetItem.updateMany({
-        where: {
-          id: existing.budgetItemId,
-          tenantId,
-          projectId: existing.projectId,
-        },
-        data: { actualCost: { decrement: Number(existing.amount) } },
-      });
-    }
     await tx.expense.delete({ where: { id } });
+    if (existing.budgetItemId) {
+      await recalculateBudgetItemActualCost(tx, existing.budgetItemId, tenantId);
+    }
   });
 
   return { data: true };
@@ -206,9 +184,19 @@ export const approveExpense = async (
   tenantId: string,
   userId: string,
 ) => {
-  const expense = await prisma.expense.updateMany({
-    where: { id, tenantId, status: "pending" },
-    data: { status: "approved", approvedBy: userId, approvedAt: new Date() },
+  const expense = await prisma.$transaction(async (tx) => {
+    const updated = await tx.expense.updateMany({
+      where: { id, tenantId, status: "pending" },
+      data: { status: "approved", approvedBy: userId, approvedAt: new Date() },
+    });
+
+    if (updated.count > 0) {
+      const exp = await tx.expense.findFirst({ where: { id } });
+      if (exp?.budgetItemId) {
+        await recalculateBudgetItemActualCost(tx, exp.budgetItemId, tenantId);
+      }
+    }
+    return updated;
   });
 
   if (expense.count === 0) {
@@ -220,9 +208,19 @@ export const approveExpense = async (
 };
 
 export const rejectExpense = async (id: string, tenantId: string) => {
-  const expense = await prisma.expense.updateMany({
-    where: { id, tenantId, status: "pending" },
-    data: { status: "rejected" },
+  const expense = await prisma.$transaction(async (tx) => {
+    const updated = await tx.expense.updateMany({
+      where: { id, tenantId, status: "pending" },
+      data: { status: "rejected" },
+    });
+
+    if (updated.count > 0) {
+      const exp = await tx.expense.findFirst({ where: { id } });
+      if (exp?.budgetItemId) {
+        await recalculateBudgetItemActualCost(tx, exp.budgetItemId, tenantId);
+      }
+    }
+    return updated;
   });
 
   if (expense.count === 0) {

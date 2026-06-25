@@ -120,6 +120,7 @@ export const getBudgetItems = async (
       ...(status && { status }),
     },
     orderBy: { createdAt: "desc" },
+    take: 50,
   });
 
   return { data: items };

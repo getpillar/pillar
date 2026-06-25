@@ -22,6 +22,7 @@ export const getProjectMaterials = async (
       isActive: true,
     },
     orderBy: { name: "asc" },
+    take: 50,
   });
 
   return { data: items };
@@ -73,6 +74,7 @@ export const getReorderAlerts = async (projectId: string, tenantId: string) => {
       isActive: true,
       status: { in: ["low_stock", "out_of_stock"] },
     },
+    take: 50,
   });
 
   return { data: items };
@@ -239,6 +241,7 @@ export const getMaterialTransactions = async (id: string, tenantId: string) => {
   const transactions = await prisma.materialTransaction.findMany({
     where: { materialItemId: id, tenantId },
     orderBy: { performedAt: "desc" },
+    take: 50,
   });
 
   return { data: transactions };

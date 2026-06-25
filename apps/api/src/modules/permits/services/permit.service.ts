@@ -10,6 +10,7 @@ export const getProjectPermits = async (
   const permits = await prisma.permit.findMany({
     where: { projectId, tenantId, ...(status && { status }) },
     orderBy: [{ status: "asc" }, { expiresAt: "asc" }],
+    take: 50,
   });
 
   const now = new Date();
@@ -170,6 +171,7 @@ export const getExpiringPermits = async (tenantId: string) => {
     },
     include: { project: { select: { id: true, name: true } } },
     orderBy: { expiresAt: "asc" },
+    take: 50,
   });
 
   const enriched = expiring.map((p) => ({

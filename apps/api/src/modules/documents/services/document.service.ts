@@ -22,6 +22,7 @@ export const getDocuments = async (params: {
     include: {
       uploader: { select: { id: true, name: true } },
     },
+    take: 50,
   });
 
   return { data: documents };

@@ -33,6 +33,7 @@ export const getPurchaseOrders = async (
       },
     },
     orderBy: { createdAt: "desc" },
+    take: 50,
   });
 
   return { data: purchaseOrders };

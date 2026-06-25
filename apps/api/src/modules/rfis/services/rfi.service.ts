@@ -47,6 +47,7 @@ export const getRFIs = async (params: {
       _count: { select: { responses: true, attachments: true } },
     },
     orderBy: [{ status: "asc" }, { dateRequired: "asc" }],
+    take: 50,
   });
 
   const now = new Date();
@@ -486,6 +487,7 @@ export const getOverdueRFIs = async (tenantId: string) => {
       creator: { select: { id: true, name: true } },
     },
     orderBy: { dateRequired: "asc" },
+    take: 50,
   });
 
   const enriched = overdue.map((rfi) => ({
@@ -512,6 +514,7 @@ export const getRFIsByBallInCourt = async (party: string, tenantId: string) => {
       creator: { select: { id: true, name: true } },
     },
     orderBy: { dateRequired: "asc" },
+    take: 50,
   });
 
   return { data: rfis };

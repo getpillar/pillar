@@ -24,6 +24,7 @@ export const getEquipmentList = async (
       _count: { select: { assignments: true, maintenanceRecords: true } },
     },
     orderBy: [{ category: "asc" }, { name: "asc" }],
+    take: 50,
   });
 
   const now = new Date();
@@ -370,6 +371,7 @@ export const getEquipmentHistory = async (id: string, tenantId: string) => {
       project: { select: { id: true, name: true } },
     },
     orderBy: { checkedOutAt: "desc" },
+    take: 50,
   });
 
   return { data: history };
@@ -524,6 +526,7 @@ export const getDueMaintenance = async (tenantId: string, days: number) => {
       performedBy: { select: { id: true, name: true } },
     },
     orderBy: { scheduledDate: "asc" },
+    take: 50,
   });
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

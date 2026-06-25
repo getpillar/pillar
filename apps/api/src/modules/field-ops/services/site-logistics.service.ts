@@ -7,6 +7,7 @@ export const getSiteLogisticsPlans = async (
   const plans = await prisma.siteLogisticsPlan.findMany({
     where: { projectId, tenantId },
     orderBy: [{ createdAt: "asc" }],
+    take: 50,
   });
 
   return { data: plans };

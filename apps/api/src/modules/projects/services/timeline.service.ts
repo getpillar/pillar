@@ -38,6 +38,7 @@ export const getTimelineData = async (projectId: string, tenantId: string) => {
       subtasks: { select: { id: true }, where: { deletedAt: null } },
     },
     orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }],
+    take: 50,
   });
 
   const ganttData = tasks.map((task) => {
@@ -216,6 +217,7 @@ export const getCriticalPath = async (projectId: string, tenantId: string) => {
       status: true,
     },
     orderBy: { dueDate: "asc" },
+    take: 50,
   });
 
   const criticalTasks = tasks
@@ -257,6 +259,7 @@ export const getOverdueTasks = async (projectId: string, tenantId: string) => {
       assignee: { select: { name: true } },
     },
     orderBy: { dueDate: "asc" },
+    take: 50,
   });
 
   return {

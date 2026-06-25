@@ -10,6 +10,7 @@ export const getProjectRetainageRecords = async (
       releases: { where: { deletedAt: null } },
     },
     orderBy: { createdAt: "desc" },
+    take: 50,
   });
 
   return { data: records };

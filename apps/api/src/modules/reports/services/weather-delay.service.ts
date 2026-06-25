@@ -24,6 +24,7 @@ export const getWeatherDelays = async (
       dailyReport: { select: { id: true, reportDate: true } },
     },
     orderBy: [{ delayDate: "desc" }],
+    take: 50,
   });
 
   return { data: weatherDelays };

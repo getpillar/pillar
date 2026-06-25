@@ -31,6 +31,7 @@ export const getProjectTalks = async (
       _count: { select: { attendees: true } },
     },
     orderBy: { scheduledDate: "desc" },
+    take: 50,
   });
 
   const enriched = talks.map((talk) => ({

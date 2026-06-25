@@ -34,6 +34,7 @@
     "ioredis": "^5.11.1",
     "pdfmake": "^0.3.11",
     "pino-pretty": "^10.3.1",
+    "xss": "^1.0.15",
     "zod": "^3.22.4"
   },
   "devDependencies": {

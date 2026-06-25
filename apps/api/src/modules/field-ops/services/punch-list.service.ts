@@ -21,6 +21,7 @@ export const getPunchListItems = async (
       creator: { select: { id: true, name: true } },
     },
     orderBy: [{ priority: "asc" }, { status: "asc" }, { createdAt: "desc" }],
+    take: 50,
   });
 
   const now = new Date();

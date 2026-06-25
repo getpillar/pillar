@@ -45,6 +45,7 @@ export const getApprovedBlueprints = async (
     orderBy: {
       versionNumber: "desc",
     },
+    take: 50,
   });
 
   const formatted = approvedVersions.map((v) => ({
@@ -77,6 +78,7 @@ export const getBlueprintPins = async (
     orderBy: {
       createdAt: "desc",
     },
+    take: 500,
   });
 
   return { data: pins };

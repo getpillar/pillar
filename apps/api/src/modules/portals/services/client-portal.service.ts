@@ -210,6 +210,7 @@ export const getProjectTimeline = async (token: string) => {
       color: true,
     },
     orderBy: { startDate: "asc" },
+    take: 50,
   });
 
   return { data: tasks };

@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { generateSequence } from "../../../common/utils/sequence.util.js";
+import { recalculateBudgetItemActualCost } from "../../budget/services/budget-recalc.service.js";
 
 export const validateBudgetItemIds = async (
   tenantId: string,
@@ -49,6 +50,7 @@ export const getProjectChangeOrders = async (
       },
     },
     orderBy: { createdAt: "desc" },
+    take: 50,
   });
 
   const summary = {
@@ -280,14 +282,7 @@ export const approveChangeOrder = async (
 
     for (const item of existing.items) {
       if (item.budgetItemId) {
-        await tx.budgetItem.updateMany({
-          where: {
-            id: item.budgetItemId,
-            tenantId,
-            projectId: existing.projectId,
-          },
-          data: { actualCost: { increment: Number(item.totalCost) } },
-        });
+        await recalculateBudgetItemActualCost(tx, item.budgetItemId, tenantId);
       }
     }
   });

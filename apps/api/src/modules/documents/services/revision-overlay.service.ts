@@ -77,6 +77,7 @@ export const getDocumentVersions = async (
       createdAt: true,
       uploader: { select: { id: true, name: true } },
     },
+    take: 50,
   });
 
   return { data: versions };

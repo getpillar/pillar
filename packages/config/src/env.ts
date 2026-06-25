@@ -3,7 +3,10 @@ import { z } from "zod";
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().default(8080),
-  CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  CORS_ORIGIN: z
+    .string()
+    .default("http://localhost:3000")
+    .transform((val) => val.split(",").map((s) => s.trim())),
   JWT_SECRET: z.string().min(1, "JWT_SECRET is required"),
   MAX_BODY_SIZE: z.coerce.number().default(5242880), // 5MB
   DATABASE_URL: z.string().url().optional(),
