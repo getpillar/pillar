@@ -6,6 +6,7 @@ import jwt from "@fastify/jwt";
 import sensible from "@fastify/sensible";
 import rateLimit from "@fastify/rate-limit";
 import etag from "@fastify/etag";
+import fastifyRawBody from "fastify-raw-body";
 
 import { prisma, tenantContext } from "@pillar/database";
 import { env } from "@pillar/config";
@@ -139,6 +140,13 @@ export async function buildApp() {
   await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
   await app.register(jwt, {
     secret: env.JWT_SECRET,
+  });
+
+  await app.register(fastifyRawBody, {
+    field: "rawBody",
+    global: false, // Must opt-in per route via config: { rawBody: true }
+    encoding: "utf8",
+    runFirst: true,
   });
 
   // Custom plugins

@@ -10,6 +10,7 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(1, "JWT_SECRET is required"),
   MAX_BODY_SIZE: z.coerce.number().default(5242880), // 5MB
   DATABASE_URL: z.string().url().optional(),
+  ERP_WEBHOOK_SECRET: z.string().optional(),
 });
 
 const _env = envSchema.safeParse(process.env);

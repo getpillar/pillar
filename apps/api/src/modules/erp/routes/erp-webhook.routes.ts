@@ -7,18 +7,30 @@ const webhookParamSchema = z.object({
 });
 
 export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/:provider", async (request, reply) => {
-    const { provider } = webhookParamSchema.parse(request.params);
-    const signature =
-      request.headers["x-erp-signature"] || request.headers["x-signature"];
+  fastify.post(
+    "/:provider",
+    { config: { rawBody: true } },
+    async (request, reply) => {
+      const { provider } = webhookParamSchema.parse(request.params);
+      const signature =
+        request.headers["x-erp-signature"] || request.headers["x-signature"];
 
-    const result = await ErpWebhookService.processWebhook(
-      provider,
-      signature,
-      request.body,
-      fastify.log,
-    );
+      try {
+        const result = await ErpWebhookService.processWebhook(
+          provider,
+          signature,
+          request.body,
+          request.rawBody,
+          fastify.log,
+        );
 
-    return reply.send({ success: true, ...result.data });
-  });
+        return reply.send({ success: true, ...result.data });
+      } catch (err: any) {
+        if (err.message === "UNAUTHORIZED") {
+          throw fastify.httpErrors.unauthorized("Invalid webhook signature");
+        }
+        throw err;
+      }
+    },
+  );
 };
