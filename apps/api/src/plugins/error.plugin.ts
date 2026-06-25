@@ -2,6 +2,20 @@ import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
 import { ZodError } from "zod";
 import { Prisma } from "@pillar/database";
+import { env } from "@pillar/config";
+
+const STATUS_TO_CODE: Record<number, string> = {
+  400: "BAD_REQUEST",
+  401: "UNAUTHORIZED",
+  403: "FORBIDDEN",
+  404: "NOT_FOUND",
+  409: "CONFLICT",
+  413: "PAYLOAD_TOO_LARGE",
+  422: "UNPROCESSABLE_ENTITY",
+  429: "TOO_MANY_REQUESTS",
+  500: "INTERNAL_SERVER_ERROR",
+  503: "SERVICE_UNAVAILABLE",
+};
 
 const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
   fastify.setErrorHandler((error, request, reply) => {
@@ -33,16 +47,53 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
           error: { code: "NOT_FOUND", message: "Resource not found" },
         });
       }
+      if (error.code === "P2003") {
+        return reply.status(409).send({
+          success: false,
+          error: { code: "CONFLICT", message: "Foreign key constraint failed" },
+        });
+      }
+      if (error.code === "P2014") {
+        return reply.status(409).send({
+          success: false,
+          error: { code: "CONFLICT", message: "Relation violation" },
+        });
+      }
     }
 
-    // Handle HTTP errors from @fastify/sensible
-    const err = error as Error & { statusCode?: number };
+    // Handle Fastify JWT errors and other specific fastify codes
+    const err = error as Error & { statusCode?: number; code?: string };
+
+    if (err.code && err.code.startsWith("FST_JWT_")) {
+      return reply.status(401).send({
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Invalid or expired token" },
+      });
+    }
+
+    if (err.code === "FST_ERR_CTP_BODY_TOO_LARGE") {
+      return reply.status(413).send({
+        success: false,
+        error: { code: "PAYLOAD_TOO_LARGE", message: "Request body is too large" },
+      });
+    }
+
+    // Handle HTTP errors from @fastify/sensible and standard error properties
     const statusCode = err.statusCode || 500;
-    const message = statusCode < 500 ? err.message : "Internal server error";
+
+    let message = err.message;
+    // Obscure 500 errors in production
+    if (statusCode >= 500 && env.NODE_ENV === "production") {
+      message = "Internal server error";
+    } else if (!message && statusCode >= 500) {
+      message = "Internal server error";
+    }
+
+    const code = STATUS_TO_CODE[statusCode] || "ERROR";
 
     return reply.status(statusCode).send({
       success: false,
-      error: { code: "ERROR", message },
+      error: { code, message },
     });
   });
 };
