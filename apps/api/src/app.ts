@@ -79,6 +79,7 @@ import {
   authGuardPlugin,
   cachePlugin,
   queuePlugin,
+  xssSanitizerPlugin,
 } from "./plugins/index.js";
 import {
   serializerCompiler,
@@ -145,6 +146,7 @@ export async function buildApp() {
   await app.register(errorHandler);
   await app.register(cachePlugin, { ttl: 300 });
   await app.register(queuePlugin);
+  await app.register(xssSanitizerPlugin);
 
   // Decorate with prisma
   app.decorate("prisma", prisma);
