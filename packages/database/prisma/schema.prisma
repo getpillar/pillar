@@ -52,6 +52,7 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
+  refreshTokens    RefreshToken[]
   memberships      TenantMembership[]
   createdProjects  Project[]          @relation("ProjectCreator")
   assignedTasks    Task[]             @relation("TaskAssignee")
@@ -1259,7 +1260,7 @@ model Notification {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
-  @@index([userId])
+  @@index([userId, createdAt(sort: Desc)])
   @@index([isRead])
   @@index([createdAt])
   deletedAt DateTime?
@@ -1300,6 +1301,7 @@ model NotificationPreference {
 model RefreshToken {
   id        String    @id @default(uuid())
   userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   token     String    @unique @db.VarChar(500)
   expiresAt DateTime
   createdAt DateTime  @default(now())
