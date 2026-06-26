@@ -49,11 +49,8 @@ const myExtension = Prisma.defineExtension({
         const tenantId = store?.tenantId;
         const telemetry = store?.telemetry;
 
-        // Ensure args and args.where exist
+        // Ensure args exist
         const queryArgs = args || {};
-        if (queryArgs) {
-          queryArgs.where = queryArgs.where || {};
-        }
 
         // Tenant Data Isolation Enforcement
         if (tenantId && tenantModels.includes(model)) {
@@ -70,6 +67,7 @@ const myExtension = Prisma.defineExtension({
               queryArgs.data.tenantId = tenantId;
             }
           } else if (operation === "upsert") {
+            queryArgs.where = queryArgs.where || {};
             queryArgs.where.tenantId = tenantId;
             if (queryArgs.create) {
               queryArgs.create.tenantId = tenantId;
@@ -93,6 +91,7 @@ const myExtension = Prisma.defineExtension({
               "findFirstOrThrow",
             ].includes(operation)
           ) {
+            queryArgs.where = queryArgs.where || {};
             queryArgs.where.tenantId = tenantId;
           }
         }
@@ -131,6 +130,7 @@ const myExtension = Prisma.defineExtension({
               "findUniqueOrThrow",
             ].includes(operation)
           ) {
+            queryArgs.where = queryArgs.where || {};
             if (queryArgs.where.deletedAt === undefined) {
               queryArgs.where.deletedAt = null;
             }
