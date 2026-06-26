@@ -181,4 +181,37 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       cached: false,
     });
   });
+
+  // Get project health score
+  fastify.get("/:id/health", async (request, reply) => {
+    const { id } = idParamSchema.parse(request.params);
+    const tenantId = request.tenantId!;
+
+    const cacheKey = `tenant:${tenantId}:project:${id}:health`;
+    const cached = await fastify.cache.get(cacheKey);
+    if (cached) {
+      return reply.send({ success: true, data: cached, cached: true });
+    }
+
+    // Use our new health service
+    const { getProjectHealth } = await import(
+      "../services/project-health.service.js"
+    );
+    const healthResult = await getProjectHealth(id, tenantId);
+
+    if (!healthResult) {
+      return reply.status(404).send({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Project not found" },
+      });
+    }
+
+    await fastify.cache.set(cacheKey, healthResult, 60);
+
+    return reply.send({
+      success: true,
+      data: healthResult,
+      cached: false,
+    });
+  });
 };
