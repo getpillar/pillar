@@ -136,8 +136,8 @@ export const getBudgetBurndown = async (
 
   const totalTasks = tasks.length;
 
-  let start = project.startDate || project.createdAt;
-  let end =
+  const start = project.startDate || project.createdAt;
+  const end =
     project.estimatedEnd ||
     new Date(start.getTime() + 180 * 24 * 60 * 60 * 1000); // default 6 months if missing
 
@@ -146,7 +146,11 @@ export const getBudgetBurndown = async (
   const endDate = new Date(end.getFullYear(), end.getMonth() + 1, 0); // End of last month
 
   while (current <= endDate) {
-    const periodEnd = new Date(current.getFullYear(), current.getMonth() + 1, 0); // last day of month
+    const periodEnd = new Date(
+      current.getFullYear(),
+      current.getMonth() + 1,
+      0,
+    ); // last day of month
     periods.push(periodEnd);
     current = new Date(current.getFullYear(), current.getMonth() + 1, 1);
   }
@@ -164,11 +168,17 @@ export const getBudgetBurndown = async (
   // Sort periods to be sure
   periods.sort((a, b) => a.getTime() - b.getTime());
 
-  const totalDays = Math.max(1, (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+  const totalDays = Math.max(
+    1,
+    (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
+  );
 
   const data = periods.map((periodEnd) => {
     // PV: Linear distribution
-    const elapsedDays = Math.max(0, (periodEnd.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+    const elapsedDays = Math.max(
+      0,
+      (periodEnd.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
+    );
     let plannedValue = 0;
     if (elapsedDays >= totalDays) {
       plannedValue = totalBudget;
@@ -183,11 +193,13 @@ export const getBudgetBurndown = async (
 
     // EV: Earned Value
     const completedTasksCount = tasks.filter((t) => {
-      const completedDate = t.completedAt || (t.status === "completed" ? t.updatedAt : null);
+      const completedDate =
+        t.completedAt || (t.status === "completed" ? t.updatedAt : null);
       return completedDate && completedDate <= periodEnd;
     }).length;
 
-    const earnedValue = totalTasks > 0 ? totalBudget * (completedTasksCount / totalTasks) : 0;
+    const earnedValue =
+      totalTasks > 0 ? totalBudget * (completedTasksCount / totalTasks) : 0;
 
     return {
       date: periodEnd.toISOString().substring(0, 7), // "YYYY-MM"
@@ -302,9 +314,8 @@ export const updateBudgetThreshold = async (
     });
 
     // Dynamically import recalculate to avoid circular dependency issues if any
-    const { recalculateBudgetItemActualCost } = await import(
-      "./budget-recalc.service.js"
-    );
+    const { recalculateBudgetItemActualCost } =
+      await import("./budget-recalc.service.js");
     await recalculateBudgetItemActualCost(tx, id, tenantId);
 
     return tx.budgetItem.findFirst({ where: { id, tenantId } });
