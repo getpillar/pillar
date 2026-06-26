@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import type { LucideIcon } from "lucide-react";
+import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import {
   FolderKanban,
   TrendingUp,
@@ -349,7 +350,7 @@ export function DashboardPage() {
           </div>
 
           {isLoading ? (
-            <div className="py-12 text-center text-[#4A5568]">Loading...</div>
+            <TableSkeleton columns={3} rows={5} />
           ) : projects.length > 0 ? (
             <div>
               {projects.slice(0, 5).map((project: any) => (
@@ -399,9 +400,7 @@ export function DashboardPage() {
               Recent Expenses
             </h3>
             {isLoading ? (
-              <div className="py-4 text-center text-[#4A5568] text-sm">
-                Loading...
-              </div>
+              <TableSkeleton columns={1} rows={4} />
             ) : recentExpenses.length > 0 ? (
               <div className="max-h-[300px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-[#2A2A2A] scrollbar-track-transparent">
                 {recentExpenses.map((expense: any) => (

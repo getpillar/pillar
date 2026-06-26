@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Plus, Search, Filter, ArrowUpRight, FolderKanban } from "lucide-react";
 import { projectsApi } from "@/lib/api";
 import type { AxiosError } from "axios";
+import { CardGridSkeleton } from "@/components/ui/CardSkeleton";
 
 /** Strip empty-string values so optional fields don't fail Zod validation */
 function sanitizeFormData(
@@ -120,7 +121,7 @@ export function ProjectsPage() {
 
       {/* Projects Grid */}
       {isLoading ? (
-        <div className="py-16 text-center text-[#4A5568]">Loading...</div>
+        <CardGridSkeleton count={6} />
       ) : projects.length === 0 ? (
         <div className="text-center py-16 bg-[#0A0A0A] border border-[#1A1A1A]">
           <FolderKanban
