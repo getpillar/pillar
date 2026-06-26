@@ -88,6 +88,17 @@ export async function processNotificationsWork(
   if (data.length === 0) return { sent: 0 };
 
   await prisma.notification.createMany({ data });
+
+  // Publish to Redis for SSE real-time updates
+  const { redis } = await import("../redis.js");
+  const promises = uniqueUserIds.map((userId) =>
+    redis.publish(
+      `user:notifications:${userId}`,
+      JSON.stringify({ type: "NEW_NOTIFICATION" }),
+    ),
+  );
+  await Promise.allSettled(promises);
+
   return { sent: data.length };
 }
 

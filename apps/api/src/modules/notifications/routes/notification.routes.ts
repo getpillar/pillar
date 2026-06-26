@@ -64,6 +64,64 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
+  fastify.get(
+    "/stream",
+    {
+      onRequest: async (request) => {
+        const token = (request.query as { token?: string }).token;
+        if (token && !request.headers.authorization) {
+          request.headers.authorization = `Bearer ${token}`;
+        }
+      },
+    },
+    async (request, reply) => {
+      const tenantId = request.tenantId;
+      const userId = request.userId;
+
+      if (!tenantId || !userId) {
+        return reply.status(400).send({
+          success: false,
+          error: { code: "NO_TENANT", message: "Tenant context required" },
+        });
+      }
+
+      reply.raw.setHeader("Content-Type", "text/event-stream");
+      reply.raw.setHeader("Cache-Control", "no-cache");
+      reply.raw.setHeader("Connection", "keep-alive");
+      reply.raw.setHeader("Access-Control-Allow-Origin", "*");
+      reply.raw.flushHeaders();
+
+      // Send initial connection successful message
+      reply.raw.write('data: {"type":"CONNECTED"}\n\n');
+
+      // Setup Redis Subscriber
+      const { createRedisConnection } = await import(
+        "../../../common/redis.js"
+      );
+      const subscriber = createRedisConnection();
+      const channel = `user:notifications:${userId}`;
+
+      await subscriber.subscribe(channel);
+
+      subscriber.on("message", (ch, message) => {
+        if (ch === channel) {
+          reply.raw.write(`data: ${message}\n\n`);
+        }
+      });
+
+      // Keep connection alive
+      const keepAlive = setInterval(() => {
+        reply.raw.write(':\n\n'); // SSE comment to keep connection open
+      }, 30000);
+
+      request.raw.on("close", () => {
+        clearInterval(keepAlive);
+        subscriber.unsubscribe(channel);
+        subscriber.quit();
+      });
+    },
+  );
+
   fastify.post("/:id/read", async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = request.tenantId;
