@@ -18,3 +18,8 @@ export const expenseApi = {
     });
   },
 };
+
+export const budgetApi = {
+  getBurndown: (projectId: string) =>
+    api.get(`/budget/projects/${projectId}/burndown`),
+};

@@ -81,7 +81,30 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       query,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return reply.send({ success: true, ...result });
+  });
+
+  fastify.get("/projects/:projectId/burndown", async (request, reply) => {
+    const { projectId } = projectIdParamSchema.parse(request.params);
+    const tenantId = request.tenantId;
+
+    if (!tenantId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const result = await BudgetService.getBudgetBurndown(projectId, tenantId);
+
+    if (result.error === "NOT_FOUND") {
+      return reply.status(404).send({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Project not found" },
+      });
+    }
+
+    return reply.send({ success: true, ...result });
   });
 
   fastify.post("/", async (request, reply) => {

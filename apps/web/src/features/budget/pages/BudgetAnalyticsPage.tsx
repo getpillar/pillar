@@ -8,7 +8,37 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, budgetApi } from "@/lib/api";
+import { BudgetBurndownChart } from "../components/BudgetBurndownChart";
+
+function BurndownChartSection({ projectId }: { projectId: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["budget-burndown", projectId],
+    queryFn: () => budgetApi.getBurndown(projectId),
+    enabled: !!projectId,
+  });
+
+  const burndownData = data?.data?.data || [];
+
+  return (
+    <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-6">
+      <h3 className="text-sm font-medium text-white mb-6">
+        Budget Burndown (Earned Value Analysis)
+      </h3>
+      {isLoading ? (
+        <div className="h-[400px] flex items-center justify-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#A68B5B] border-t-transparent" />
+        </div>
+      ) : burndownData.length > 0 ? (
+        <BudgetBurndownChart data={burndownData} />
+      ) : (
+        <div className="h-[400px] flex items-center justify-center text-[#4A5568] text-sm">
+          No burndown data available
+        </div>
+      )}
+    </div>
+  );
+}
 
 const COLORS = [
   "#A68B5B",
@@ -160,6 +190,9 @@ export function BudgetAnalyticsPage() {
           )}
         </div>
       </div>
+
+      {/* Budget Burndown Chart (Earned Value Analysis) */}
+      <BurndownChartSection projectId={projectId!} />
 
       {/* Spending Trend */}
       {spendingTrend.length > 0 && (
