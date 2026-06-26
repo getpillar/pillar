@@ -187,6 +187,37 @@ export const updateBudgetItem = async (
   return { data: updated };
 };
 
+export const updateBudgetThreshold = async (
+  id: string,
+  tenantId: string,
+  alertThreshold: number,
+) => {
+  const existing = await prisma.budgetItem.findFirst({
+    where: { id, tenantId },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.budgetItem.updateMany({
+      where: { id, tenantId },
+      data: { alertThreshold, alertSent: false },
+    });
+
+    // Dynamically import recalculate to avoid circular dependency issues if any
+    const { recalculateBudgetItemActualCost } = await import(
+      "./budget-recalc.service.js"
+    );
+    await recalculateBudgetItemActualCost(tx, id, tenantId);
+
+    return tx.budgetItem.findFirst({ where: { id, tenantId } });
+  });
+
+  return { data: updated };
+};
+
 export const deleteBudgetItem = async (id: string, tenantId: string) => {
   const result = await prisma.budgetItem.deleteMany({
     where: { id, tenantId },

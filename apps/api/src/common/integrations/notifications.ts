@@ -16,13 +16,15 @@ const defaultPreference = {
   notifyRfiAssigned: true,
   notifyRfiResponse: true,
   notifyProjectUpdates: true,
+  notifyBudgetAlerts: true,
 };
 
 export type NotificationPreferenceKey =
   | "notifyTaskAssigned"
   | "notifyRfiAssigned"
   | "notifyRfiResponse"
-  | "notifyProjectUpdates";
+  | "notifyProjectUpdates"
+  | "notifyBudgetAlerts";
 
 type NotifyInput = {
   tenantId: string;
