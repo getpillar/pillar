@@ -1,6 +1,9 @@
 import { prisma } from "@pillar/database";
+import { calculateProjectHealth, ProjectHealthMetrics } from "@pillar/shared";
 
 export const getAnalyticsSummary = async (tenantId: string) => {
+  const now = new Date();
+
   const [
     projects,
     projectBudgetStats,
@@ -8,6 +11,15 @@ export const getAnalyticsSummary = async (tenantId: string) => {
     budgetCategoryRaw,
     expenses,
     recentExpenses,
+    // Portfolio Health metrics
+    activeTasksCount,
+    overdueTasksCount,
+    openRfisCount,
+    overdueRfisCount,
+    criticalOverdueRfisCount,
+    openIncidentsCount,
+    highCriticalIncidentsCount,
+    oshaRecordableCount,
   ] = await Promise.all([
     prisma.project.findMany({
       where: { tenantId },
@@ -61,6 +73,39 @@ export const getAnalyticsSummary = async (tenantId: string) => {
       orderBy: { expenseDate: "desc" },
       take: 10,
     }),
+
+    // --- Portfolio Health Aggregations ---
+    prisma.task.count({
+      where: { tenantId, status: { not: "completed" } },
+    }),
+
+    prisma.task.count({
+      where: { tenantId, status: { not: "completed" }, dueDate: { lt: now } },
+    }),
+
+    prisma.rFI.count({
+      where: { tenantId, status: { notIn: ["closed", "void", "answered"] } },
+    }),
+
+    prisma.rFI.count({
+      where: { tenantId, status: { notIn: ["closed", "void", "answered"] }, dateRequired: { lt: now } },
+    }),
+
+    prisma.rFI.count({
+      where: { tenantId, status: { notIn: ["closed", "void", "answered"] }, dateRequired: { lt: now }, priority: { in: ["high", "urgent"] } },
+    }),
+
+    prisma.safetyIncident.count({
+      where: { tenantId, status: { notIn: ["resolved", "closed"] } },
+    }),
+
+    prisma.safetyIncident.count({
+      where: { tenantId, status: { notIn: ["resolved", "closed"] }, severity: { in: ["high", "critical"] } },
+    }),
+
+    prisma.safetyIncident.count({
+      where: { tenantId, status: { notIn: ["resolved", "closed"] }, oshaRecordable: true },
+    }),
   ]);
 
   const projectSummaries = projects.map((project) => {
@@ -112,6 +157,29 @@ export const getAnalyticsSummary = async (tenantId: string) => {
     (p) => p.actual > p.budget && p.budget > 0,
   );
 
+  const portfolioHealthMetrics: ProjectHealthMetrics = {
+    tasks: {
+      active: activeTasksCount,
+      overdue: overdueTasksCount,
+    },
+    budget: {
+      total: totalBudget,
+      spent: totalActual,
+    },
+    rfis: {
+      open: openRfisCount,
+      overdue: overdueRfisCount,
+      criticalOverdue: criticalOverdueRfisCount,
+    },
+    safety: {
+      openIncidents: openIncidentsCount,
+      highCriticalIncidents: highCriticalIncidentsCount,
+      oshaRecordable: oshaRecordableCount,
+    },
+  };
+
+  const portfolioHealth = calculateProjectHealth(portfolioHealthMetrics);
+
   return {
     data: {
       overview: {
@@ -124,6 +192,11 @@ export const getAnalyticsSummary = async (tenantId: string) => {
         overallUtilization:
           totalBudget > 0 ? Math.round((totalActual / totalBudget) * 100) : 0,
         overBudgetCount: overBudgetProjects.length,
+        portfolioHealth: portfolioHealth.score,
+        openRfis: openRfisCount,
+        openIncidents: openIncidentsCount,
+        overdueTasks: overdueTasksCount,
+        activeTasks: activeTasksCount,
       },
       projectBreakdown: projectSummaries,
       expenseByCategory,
