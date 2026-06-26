@@ -11,6 +11,9 @@ import {
   AlertTriangle,
   BarChart3,
   DollarSign,
+  Activity,
+  FileQuestion,
+  ShieldAlert,
 } from "lucide-react";
 import { analyticsApi } from "@/lib/api";
 import { formatCurrency } from "@pillar/shared";
@@ -244,18 +247,36 @@ export function DashboardPage() {
 
   return (
     <div className="max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="mb-10">
-        <p className="text-xs tracking-[0.2em] text-[#A68B5B] uppercase mb-3">
-          Command Center
-        </p>
-        <h1 className="text-3xl font-medium text-white tracking-tight">
-          Portfolio Overview
-        </h1>
+      {/* Header & Health Score */}
+      <div className="flex items-end justify-between mb-10">
+        <div>
+          <p className="text-xs tracking-[0.2em] text-[#A68B5B] uppercase mb-3">
+            Command Center
+          </p>
+          <h1 className="text-3xl font-medium text-white tracking-tight">
+            Portfolio Overview
+          </h1>
+        </div>
+        
+        {/* Portfolio Health Indicator */}
+        {overview.portfolioHealth !== undefined && (
+          <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-4 flex items-center gap-4 shadow-xl">
+            <div className="w-12 h-12 rounded-full border-2 flex items-center justify-center font-medium text-lg" style={{ 
+              borderColor: overview.portfolioHealth >= 80 ? "#4A9079" : overview.portfolioHealth >= 60 ? "#A68B5B" : "#9E534F",
+              color: overview.portfolioHealth >= 80 ? "#4A9079" : overview.portfolioHealth >= 60 ? "#A68B5B" : "#9E534F"
+            }}>
+              {overview.portfolioHealth}
+            </div>
+            <div>
+              <p className="text-white font-medium">Portfolio Health</p>
+              <p className="text-xs text-[#8A8A8A]">System aggregated score</p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Metrics Grid */}
-      <div className="grid grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-4 gap-4 mb-4">
         <MetricCard
           icon={FolderKanban}
           label="Total Projects"
@@ -265,13 +286,6 @@ export function DashboardPage() {
               ? `${overview.activeProjects} active`
               : ""
           }
-          changeType="neutral"
-        />
-        <MetricCard
-          icon={Clock}
-          label="Active Projects"
-          value={overview.activeProjects}
-          change="On track"
           changeType="neutral"
         />
         <MetricCard
@@ -287,6 +301,29 @@ export function DashboardPage() {
           changeType={
             overview.overallUtilization > 90 ? "negative" : "positive"
           }
+        />
+        <MetricCard
+          icon={Activity}
+          label="Overdue Tasks"
+          value={overview.overdueTasks || 0}
+          change={`${overview.activeTasks || 0} total active`}
+          changeType={overview.overdueTasks > 0 ? "negative" : "positive"}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-4 mb-8">
+        <MetricCard
+          icon={FileQuestion}
+          label="Open RFIs"
+          value={overview.openRfis || 0}
+          change="Action required"
+          changeType={overview.openRfis > 0 ? "negative" : "neutral"}
+        />
+        <MetricCard
+          icon={ShieldAlert}
+          label="Safety Incidents"
+          value={overview.openIncidents || 0}
+          change="Unresolved"
+          changeType={overview.openIncidents > 0 ? "negative" : "neutral"}
         />
       </div>
 

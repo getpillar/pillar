@@ -84,6 +84,11 @@ interface AnalyticsOverview {
   activeProjects: number;
   totalProjects: number;
   overBudgetCount: number;
+  portfolioHealth?: number;
+  openRfis?: number;
+  openIncidents?: number;
+  overdueTasks?: number;
+  activeTasks?: number;
 }
 
 interface AnalyticsSummaryResponse {
