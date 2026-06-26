@@ -1,6 +1,7 @@
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useBreadcrumbStore } from "@/stores/useBreadcrumbStore";
 import {
   ArrowLeft,
   MapPin,
@@ -18,6 +19,7 @@ import { clientPortalApi, projectUpdatesApi, projectsApi } from "@/lib/api";
 import { formatCurrency, formatDate } from "@pillar/shared";
 import type { LucideIcon } from "lucide-react";
 import type { AxiosError } from "axios";
+import { toast } from "sonner";
 
 interface TaskItem {
   id: string;
@@ -61,6 +63,14 @@ export function ProjectDetailPage() {
     enabled: !!id,
   });
 
+  const setEntityName = useBreadcrumbStore((state) => state.setEntityName);
+
+  useEffect(() => {
+    if (data?.data?.data?.name && id) {
+      setEntityName(id, data.data.data.name);
+    }
+  }, [data, id, setEntityName]);
+
   const healthQuery = useQuery({
     queryKey: ["project-health", id],
     queryFn: () => projectsApi.getHealth(id!),
@@ -78,7 +88,15 @@ export function ProjectDetailPage() {
       projectUpdatesApi.create(id!, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["project-updates", id] });
+      toast.success("Project update posted", {
+        description: "Your team has been notified.",
+      });
       setShowUpdateForm(false);
+    },
+    onError: (error: any) => {
+      toast.error("Failed to post update", {
+        description: error?.response?.data?.message || "Please try again.",
+      });
     },
   });
 
@@ -91,6 +109,14 @@ export function ProjectDetailPage() {
       queryClient.invalidateQueries({ queryKey: ["project", id] });
       setPortalLink(response.portalUrl);
       setPortalLinkCopied(false);
+      toast.success("Client portal enabled", {
+        description: "A secure link has been generated.",
+      });
+    },
+    onError: (error: any) => {
+      toast.error("Failed to enable portal", {
+        description: error?.response?.data?.message || "Please try again.",
+      });
     },
   });
 

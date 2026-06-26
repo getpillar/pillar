@@ -5,6 +5,7 @@ import { Plus, Search, Filter, ArrowUpRight, FolderKanban } from "lucide-react";
 import { projectsApi } from "@/lib/api";
 import type { AxiosError } from "axios";
 import { CardGridSkeleton } from "@/components/ui/CardSkeleton";
+import { toast } from "sonner";
 
 /** Strip empty-string values so optional fields don't fail Zod validation */
 function sanitizeFormData(
@@ -71,7 +72,15 @@ export function ProjectsPage() {
     mutationFn: (data: Record<string, unknown>) => projectsApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["projects", "project"] });
+      toast.success("Project created successfully", {
+        description: "The new project has been added to your portfolio.",
+      });
       setShowCreate(false);
+    },
+    onError: (error: any) => {
+      toast.error("Failed to create project", {
+        description: error?.response?.data?.message || "Please try again.",
+      });
     },
   });
 
