@@ -12,6 +12,7 @@
     "db:generate": "turbo db:generate",
     "db:push": "turbo db:push",
     "db:migrate": "turbo db:migrate",
+    "db:seed": "pnpm --filter @pillar/database db:seed",
     "db:studio": "pnpm --filter @pillar/database db:studio",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "docker:dev": "docker compose up -d",
