@@ -26,7 +26,8 @@ async function main() {
     data: {
       email: "admin@acme.com",
       name: "Admin User",
-      passwordHash: "dummy-hash", // Replace with real hash later
+      passwordHash:
+        "$argon2id$v=19$m=65536,t=3,p=4$6QQjDV3JN6lvguB8/0mIrw$UyBErA3gp6C95EKo6LI5EayRAeByQYgYKmNjVTfJ39A", // Hash for 'password123'
       memberships: {
         create: {
           tenantId: tenant.id,
