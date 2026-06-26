@@ -35,6 +35,10 @@ const updateBudgetItemSchema = z.object({
   dueDate: z.string().optional(),
 });
 
+const updateThresholdSchema = z.object({
+  alertThreshold: z.number().min(0).max(200),
+});
+
 export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/projects/:projectId/analytics", async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
@@ -130,6 +134,38 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
 
     return reply.send({ success: true, data: result.data });
   });
+
+  fastify.patch(
+    "/:id/threshold",
+    { preHandler: requireRoles(["owner", "admin", "manager"]) },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId;
+      const body = updateThresholdSchema.parse(request.body);
+
+      if (!tenantId) {
+        return reply.status(400).send({
+          success: false,
+          error: { code: "NO_TENANT", message: "Tenant context required" },
+        });
+      }
+
+      const result = await BudgetService.updateBudgetThreshold(
+        id,
+        tenantId,
+        body.alertThreshold,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return reply.status(404).send({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Budget item not found" },
+        });
+      }
+
+      return reply.send({ success: true, data: result.data });
+    },
+  );
 
   fastify.delete(
     "/:id",

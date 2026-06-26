@@ -42,11 +42,61 @@ export const recalculateBudgetItemActualCost = async (
 
   const changeOrderTotal = Number(changeOrderAgg._sum.totalCost) || 0;
 
-  // 3. Update the budget item atomically
-  const totalActualCost = expenseTotal + changeOrderTotal;
+  // 3. Fetch the current budget item state to check thresholds
+  const budgetItem = await tx.budgetItem.findUnique({
+    where: { id: budgetItemId },
+  });
 
+  if (!budgetItem) return;
+
+  const totalActualCost = expenseTotal + changeOrderTotal;
+  let alertSent = budgetItem.alertSent;
+
+  if (budgetItem.alertThreshold) {
+    const thresholdLimit =
+      Number(budgetItem.estimatedCost) * (Number(budgetItem.alertThreshold) / 100);
+
+    if (totalActualCost >= thresholdLimit) {
+      if (!budgetItem.alertSent) {
+        alertSent = true;
+        
+        // Notify Project Managers and Admins
+        const admins = await tx.tenantMembership.findMany({
+          where: {
+            tenantId,
+            role: { in: ["owner", "admin", "manager"] },
+          },
+          select: { userId: true },
+        });
+
+        const userIds = admins.map((m) => m.userId);
+
+        if (userIds.length > 0) {
+          const { notifyUsers } = await import(
+            "../../../common/integrations/notifications.js"
+          );
+          
+          await notifyUsers(tx as any, {
+            tenantId,
+            userIds,
+            type: "budget_alert",
+            title: "Budget Alert Triggered",
+            message: `The budget item "${budgetItem.category}" has reached or exceeded its ${budgetItem.alertThreshold}% threshold.`,
+            link: `/projects/${budgetItem.projectId}/budget`,
+            priority: "high",
+            preferenceKey: "notifyBudgetAlerts",
+          });
+        }
+      }
+    } else {
+      // If cost drops below threshold, reset the alert so it can fire again later
+      alertSent = false;
+    }
+  }
+
+  // 4. Update the budget item atomically
   await tx.budgetItem.updateMany({
     where: { id: budgetItemId, tenantId },
-    data: { actualCost: totalActualCost },
+    data: { actualCost: totalActualCost, alertSent },
   });
 };
