@@ -12,7 +12,15 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    const cacheKey = `analytics:${tenantId}:summary`;
+    const cached = await fastify.cache.get(cacheKey);
+    if (cached) {
+      return reply.send({ success: true, data: cached });
+    }
+
     const result = await AnalyticsService.getAnalyticsSummary(tenantId);
+
+    await fastify.cache.set(cacheKey, result.data, 300); // 5 minute TTL for heavy aggregations
 
     return reply.send({
       success: true,

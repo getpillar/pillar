@@ -59,6 +59,12 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    const cacheKey = fastify.cache.generateListCacheKey("subcontractors", tenantId, { trade, search, active, page, limit });
+    const cached = await fastify.cache.get(cacheKey);
+    if (cached) {
+      return reply.send({ success: true, ...cached });
+    }
+
     const result = await SubcontractorService.getSubcontractors(tenantId, {
       trade,
       search,
@@ -66,6 +72,8 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       page,
       limit,
     });
+
+    await fastify.cache.set(cacheKey, result, 60);
 
     return reply.send({ success: true, ...result });
   });
@@ -143,6 +151,8 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     });
 
+    await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+
     return reply.status(201).send({ success: true, ...result });
   });
 
@@ -171,6 +181,8 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+
     return reply.send({ success: true, ...result });
   });
 
@@ -196,6 +208,8 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         error: { code: "NOT_FOUND", message: "Subcontractor not found" },
       });
     }
+
+    await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
 
     return reply.status(204).send();
   });
