@@ -6,34 +6,68 @@ export interface CachePluginOptions {
   ttl?: number; // Time to live in seconds
 }
 
+import crypto from "node:crypto";
+
 export const cachePlugin = fp(async (fastify, opts: CachePluginOptions) => {
   const defaultTTL = opts.ttl || 60 * 5; // Default 5 minutes
 
   fastify.decorate("cache", {
     get: async (key: string) => {
-      const data = await redis.get(key);
-      if (!data) return null;
       try {
-        return JSON.parse(data);
-      } catch {
-        return data;
+        const data = await redis.get(key);
+        if (!data) return null;
+        try {
+          return JSON.parse(data);
+        } catch {
+          return data;
+        }
+      } catch (error) {
+        fastify.log.warn(`Redis GET error for key ${key}: ${error}`);
+        return null;
       }
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     set: async (key: string, value: any, ttlSeconds: number = defaultTTL) => {
-      const stringValue =
-        typeof value === "string" ? value : JSON.stringify(value);
-      await redis.set(key, stringValue, "EX", ttlSeconds);
-    },
-    del: async (key: string) => {
-      await redis.del(key);
-    },
-    invalidateByPattern: async (pattern: string) => {
-      const keys = await redis.keys(pattern);
-      if (keys.length > 0) {
-        await redis.del(...keys);
+      try {
+        const stringValue =
+          typeof value === "string" ? value : JSON.stringify(value);
+        await redis.set(key, stringValue, "EX", ttlSeconds);
+      } catch (error) {
+        fastify.log.warn(`Redis SET error for key ${key}: ${error}`);
       }
     },
+    del: async (key: string) => {
+      try {
+        await redis.del(key);
+      } catch (error) {
+        fastify.log.warn(`Redis DEL error for key ${key}: ${error}`);
+      }
+    },
+    invalidateByPattern: async (pattern: string) => {
+      try {
+        const keys = await redis.keys(pattern);
+        if (keys.length > 0) {
+          await redis.del(...keys);
+        }
+      } catch (error) {
+        fastify.log.warn(`Redis invalidateByPattern error for pattern ${pattern}: ${error}`);
+      }
+    },
+    generateListCacheKey: (prefix: string, tenantId: string, params: Record<string, any> = {}) => {
+      // Sort keys to ensure deterministic hashing regardless of query param order
+      const sortedParams = Object.keys(params)
+        .sort()
+        .reduce((acc, key) => {
+          if (params[key] !== undefined && params[key] !== null) {
+            acc[key] = params[key];
+          }
+          return acc;
+        }, {} as Record<string, any>);
+      
+      const paramString = JSON.stringify(sortedParams);
+      const hash = crypto.createHash("md5").update(paramString).digest("hex");
+      return `${prefix}:${tenantId}:list:${hash}`;
+    }
   });
 });
 
@@ -46,6 +80,7 @@ declare module "fastify" {
       set: (key: string, value: any, ttlSeconds?: number) => Promise<void>;
       del: (key: string) => Promise<void>;
       invalidateByPattern: (pattern: string) => Promise<void>;
+      generateListCacheKey: (prefix: string, tenantId: string, params?: Record<string, any>) => string;
     };
   }
 }

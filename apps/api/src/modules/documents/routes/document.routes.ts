@@ -39,11 +39,19 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    const cacheKey = fastify.cache.generateListCacheKey("documents", tenantId, { projectId, folderId });
+    const cached = await fastify.cache.get(cacheKey);
+    if (cached) {
+      return reply.send({ success: true, data: cached });
+    }
+
     const result = await DocumentService.getDocuments({
       projectId,
       tenantId,
       folderId,
     });
+
+    await fastify.cache.set(cacheKey, result.data, 60);
 
     return reply.send({ success: true, data: result.data });
   });
@@ -107,6 +115,8 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
+
     return reply.status(201).send({ success: true, data: result.data });
   });
 
@@ -130,6 +140,8 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         error: { code: "NOT_FOUND", message: "Document not found" },
       });
     }
+
+    await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
 
     return reply.send({ success: true, data: result.data });
   });
@@ -156,6 +168,8 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         error: { code: "NOT_FOUND", message: "Document not found" },
       });
     }
+
+    await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
 
     return reply.status(204).send();
   });

@@ -51,6 +51,12 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       request.query,
     );
 
+    const cacheKey = fastify.cache.generateListCacheKey("projects", tenantId, { status, search, page, limit });
+    const cached = await fastify.cache.get(cacheKey);
+    if (cached) {
+      return reply.send({ success: true, data: cached });
+    }
+
     const result = await ProjectService.getProjects({
       tenantId,
       status,
@@ -58,6 +64,8 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       page,
       limit,
     });
+
+    await fastify.cache.set(cacheKey, result, 60);
 
     return reply.send({
       success: true,
@@ -109,6 +117,8 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       userId,
     });
 
+    await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
+
     return reply.status(201).send({ success: true, data: project });
   });
 
@@ -129,6 +139,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     await fastify.cache.del(`project:${tenantId}:${id}`);
+    await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
     return reply.send({ success: true, data: project });
   });
 
@@ -150,6 +161,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     await fastify.cache.del(`project:${tenantId}:${id}`);
+    await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
     return reply.status(204).send();
   });
 
