@@ -5,6 +5,7 @@ import { DashboardLayout } from "@/components/layouts/DashboardLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoadingSpinner } from "@/components/ui";
 import { authApi } from "@/lib/api";
+import { Toaster } from "sonner";
 
 // Lazy-loaded pages — each is split into its own chunk
 const LandingPage = lazy(() =>
@@ -689,6 +690,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </Suspense>
+      <Toaster theme="dark" position="bottom-right" />
     </ErrorBoundary>
   );
 }

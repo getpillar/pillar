@@ -24,6 +24,7 @@ import {
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { NetworkStatus } from "../ui/NetworkStatus";
 import { CommandPalette } from "../ui/CommandPalette";
+import { Breadcrumbs } from "../ui";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 
 const navItems = [
@@ -267,6 +268,7 @@ export function DashboardLayout() {
 
         {/* Page Content */}
         <main className="flex-1 overflow-auto bg-[#111111] p-4 md:p-8">
+          <Breadcrumbs />
           <Outlet />
         </main>
       </div>
