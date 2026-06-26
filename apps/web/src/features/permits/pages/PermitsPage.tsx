@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { formatCurrency } from "@pillar/shared";
+import { TableSkeleton } from "@/components/ui/TableSkeleton";
 
 import type { LucideIcon } from "lucide-react";
 
@@ -108,7 +109,7 @@ export function PermitsPage() {
       </div>
 
       {isLoading ? (
-        <div className="text-center py-12">Loading...</div>
+        <TableSkeleton columns={5} rows={4} />
       ) : permits.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
           <FileCheck className="h-12 w-12 text-gray-300 mx-auto mb-4" />

@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Image, Grid, List, X, PenTool } from "lucide-react";
 import { api } from "@/lib/api";
+import { CardGridSkeleton } from "@/components/ui/CardSkeleton";
 import {
   PhotoMarkupTool,
   type Annotation,
@@ -132,7 +133,7 @@ export function PhotoGalleryPage() {
       </div>
 
       {isLoading ? (
-        <div className="text-center py-12">Loading...</div>
+        <CardGridSkeleton count={10} />
       ) : photos.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
           <Image className="h-12 w-12 text-gray-300 mx-auto mb-4" />

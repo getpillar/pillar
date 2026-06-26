@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { insuranceCertificateApi, subcontractorApi } from "@/lib/api";
 import { formatCurrency } from "@pillar/shared";
+import { TableSkeleton } from "@/components/ui/TableSkeleton";
 
 import type { LucideIcon } from "lucide-react";
 
@@ -111,7 +112,7 @@ export function InsuranceCertificatesPage() {
       </div>
 
       {isLoading ? (
-        <div className="text-center py-12">Loading...</div>
+        <TableSkeleton columns={5} rows={4} />
       ) : certificates.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
           <ShieldCheck className="h-12 w-12 text-gray-300 mx-auto mb-4" />
