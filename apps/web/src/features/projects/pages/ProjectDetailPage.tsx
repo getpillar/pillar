@@ -12,6 +12,7 @@ import {
   Copy,
   Check,
   Link2,
+  HeartPulse,
 } from "lucide-react";
 import { clientPortalApi, projectUpdatesApi, projectsApi } from "@/lib/api";
 import { formatCurrency, formatDate } from "@pillar/shared";
@@ -57,6 +58,12 @@ export function ProjectDetailPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["project", id],
     queryFn: () => projectsApi.get(id!),
+    enabled: !!id,
+  });
+
+  const healthQuery = useQuery({
+    queryKey: ["project-health", id],
+    queryFn: () => projectsApi.getHealth(id!),
     enabled: !!id,
   });
 
@@ -358,7 +365,18 @@ export function ProjectDetailPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
+        <StatCard
+          icon={HeartPulse}
+          label="Health Score"
+          value={
+            healthQuery.isLoading
+              ? "..."
+              : healthQuery.data?.data?.data?.score
+                ? `${healthQuery.data.data.data.score}/100`
+                : "N/A"
+          }
+        />
         <StatCard
           icon={DollarSign}
           label="Budget"

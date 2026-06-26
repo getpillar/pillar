@@ -1,4 +1,5 @@
 import { api } from "./core";
+import type { ProjectSummary, ProjectHealthResult } from "@pillar/shared";
 
 // Projects API
 export const projectsApi = {
@@ -8,7 +9,10 @@ export const projectsApi = {
   update: (id: string, data: Record<string, unknown>) =>
     api.patch(`/projects/${id}`, data),
   delete: (id: string) => api.delete(`/projects/${id}`),
-  dashboard: (id: string) => api.get(`/projects/${id}/dashboard`),
+  getDashboard: (id: string) =>
+    api.get<{ data: ProjectSummary }>(`/projects/${id}/dashboard`),
+  getHealth: (id: string) =>
+    api.get<{ data: ProjectHealthResult }>(`/projects/${id}/health`),
 };
 
 // Project Updates API
