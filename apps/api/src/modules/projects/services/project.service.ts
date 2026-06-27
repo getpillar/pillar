@@ -83,27 +83,23 @@ export const createProject = async (params: {
 
 export const updateProject = async (
   id: string,
-  tenantId: string,
+  _tenantId: string,
   data: Record<string, unknown>,
 ) => {
   const { startDate, estimatedEnd, ...rest } = data;
 
-  const project = await prisma.project.updateMany({
-    where: { id, tenantId },
-    data: {
-      ...rest,
-      startDate: startDate ? new Date(startDate as string) : undefined,
-      estimatedEnd: estimatedEnd ? new Date(estimatedEnd as string) : undefined,
-    },
-  });
-
-  if (project.count === 0) {
+  try {
+    return await prisma.project.update({
+      where: { id },
+      data: {
+        ...rest,
+        startDate: startDate ? new Date(startDate as string) : undefined,
+        estimatedEnd: estimatedEnd ? new Date(estimatedEnd as string) : undefined,
+      },
+    });
+  } catch (error) {
     return null;
   }
-
-  return prisma.project.findFirst({
-    where: { id, tenantId },
-  });
 };
 
 export const deleteProject = async (id: string, tenantId: string) => {
