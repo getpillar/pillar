@@ -193,13 +193,13 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const { user, defaultMembership } = result.data;
+    const { user, defaultMembership, familyId } = result.data;
 
     const accessToken = fastify.jwt.sign(
       { sub: user.id, tenantId: defaultMembership.tenantId },
       { expiresIn: process.env.JWT_EXPIRES_IN || "15m" },
     );
-    const newRefreshToken = await issueRefreshToken(fastify.prisma, user.id);
+    const newRefreshToken = await issueRefreshToken(fastify.prisma, user.id, familyId);
 
     return reply.send({
       success: true,

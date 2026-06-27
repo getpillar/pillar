@@ -106,11 +106,21 @@ export const verifyRefreshToken = async (hashedToken: string) => {
     where: { token: hashedToken },
   });
 
-  if (
-    !storedToken ||
-    storedToken.revokedAt ||
-    storedToken.expiresAt < new Date()
-  ) {
+  if (!storedToken) {
+    return { error: "INVALID_TOKEN" };
+  }
+
+  // Token family tracking: if the token is already revoked, it means it's being reused.
+  // This indicates a potential token theft. Revoke all tokens in the family.
+  if (storedToken.revokedAt) {
+    await prisma.refreshToken.updateMany({
+      where: { familyId: storedToken.familyId },
+      data: { revokedAt: new Date() },
+    });
+    return { error: "INVALID_TOKEN" };
+  }
+
+  if (storedToken.expiresAt < new Date()) {
     return { error: "INVALID_TOKEN" };
   }
 
@@ -133,7 +143,7 @@ export const verifyRefreshToken = async (hashedToken: string) => {
     data: { revokedAt: new Date() },
   });
 
-  return { data: { user, defaultMembership } };
+  return { data: { user, defaultMembership, familyId: storedToken.familyId } };
 };
 
 export const getUserProfile = async (userId: string) => {
