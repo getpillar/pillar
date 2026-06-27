@@ -66,9 +66,10 @@ export const searchService = {
         take: 10,
       }),
 
-      // 3. Users (Global, no tenantId)
+      // Users (Tenant isolated)
       prisma.user.findMany({
         where: {
+          memberships: { some: { tenantId } },
           OR: [
             { name: { search: tsQuery } },
             { email: { search: tsQuery } },
