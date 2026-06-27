@@ -17,12 +17,12 @@ function slugifyTenantName(value: string): string {
     .slice(0, 80);
 }
 
-async function generateUniqueTenantSlug(seed: string): Promise<string> {
+async function generateUniqueTenantSlug(tx: any, seed: string): Promise<string> {
   const baseSlug = slugifyTenantName(seed) || "workspace";
   let slug = baseSlug;
   let suffix = 1;
 
-  while (await prisma.tenant.findUnique({ where: { slug } })) {
+  while (await tx.tenant.findUnique({ where: { slug } })) {
     slug = `${baseSlug}-${suffix}`;
     suffix += 1;
   }
@@ -46,25 +46,38 @@ export const registerUser = async ({
 
   const passwordHash = await argon2.hash(password);
 
-  const result = await prisma.$transaction(async (tx) => {
-    const user = await tx.user.create({
-      data: { email, passwordHash, name },
-    });
+  let retries = 0;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: { email, passwordHash, name },
+        });
 
-    const tenantSlug = await generateUniqueTenantSlug(tenantName);
+        const tenantSlug = await generateUniqueTenantSlug(tx, tenantName);
 
-    const tenant = await tx.tenant.create({
-      data: { name: tenantName, slug: tenantSlug },
-    });
+        const tenant = await tx.tenant.create({
+          data: { name: tenantName, slug: tenantSlug },
+        });
 
-    await tx.tenantMembership.create({
-      data: { tenantId: tenant.id, userId: user.id, role: "owner" },
-    });
+        await tx.tenantMembership.create({
+          data: { tenantId: tenant.id, userId: user.id, role: "owner" },
+        });
 
-    return { user, tenant };
-  });
+        return { user, tenant };
+      });
 
-  return { data: result };
+      return { data: result };
+    } catch (error: any) {
+      if (error.code === "P2002" && String(error.meta?.target).includes("slug")) {
+        retries += 1;
+        if (retries >= 3) throw error;
+        continue;
+      }
+      throw error;
+    }
+  }
 };
 
 export const loginUser = async ({
