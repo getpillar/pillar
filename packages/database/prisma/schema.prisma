@@ -1303,11 +1303,13 @@ model RefreshToken {
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   token     String    @unique @db.VarChar(500)
+  familyId  String    @db.VarChar(255)
   expiresAt DateTime
   createdAt DateTime  @default(now())
   revokedAt DateTime?
 
   @@index([userId])
+  @@index([familyId])
   @@index([expiresAt])
   deletedAt DateTime?
 

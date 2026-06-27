@@ -32,6 +32,7 @@ function parseDurationToMs(duration: string): number {
 export async function issueRefreshToken(
   prisma: PrismaClient,
   userId: string,
+  familyId?: string
 ): Promise<string> {
   const refreshToken = crypto.randomBytes(64).toString("hex");
   const refreshTokenTtl = process.env.REFRESH_TOKEN_EXPIRES_IN?.trim() || "7d";
@@ -40,6 +41,7 @@ export async function issueRefreshToken(
     data: {
       userId,
       token: hashToken(refreshToken),
+      familyId: familyId || crypto.randomUUID(),
       expiresAt: new Date(Date.now() + parseDurationToMs(refreshTokenTtl)),
     },
   });
