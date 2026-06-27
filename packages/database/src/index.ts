@@ -158,6 +158,9 @@ const myExtension = Prisma.defineExtension({
               if (tenantId && tenantModels.includes(model)) {
                 auditWhere.tenantId = tenantId;
               }
+              if (softDeletableModels.includes(model)) {
+                auditWhere.deletedAt = null;
+              }
               oldData = await (basePrisma as any)[model].findFirst({
                 where: auditWhere,
               });
