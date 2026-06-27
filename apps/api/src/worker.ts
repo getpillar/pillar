@@ -1,0 +1,105 @@
+import { Worker, Job } from "bullmq";
+import type { ConnectionOptions } from "bullmq";
+import { createRedisConnection } from "./common/redis.js";
+import { processNotificationsWork } from "./common/integrations/notifications.js";
+import {
+  generateLienWaiverPdf,
+  generateOwnerWeeklyReportPdf,
+} from "./common/integrations/pdf-generator.js";
+import { prisma } from "@pillar/database";
+
+const connection = createRedisConnection();
+
+console.info("Starting BullMQ Background Worker...");
+
+const worker = new Worker(
+  "background-jobs",
+  async (job: Job) => {
+    console.info(`[Worker] Processing job ${job.id} of type ${job.name}`);
+
+    switch (job.name) {
+      case "process-notifications":
+        console.info(
+          `[Worker] Processing notifications for type: ${job.data.type}`,
+        );
+        await processNotificationsWork(prisma, job.data);
+        console.info(`[Worker] Notifications dispatched!`);
+        break;
+      case "generate-pdf":
+        console.info(
+          `[Worker] Generating PDF for document: ${job.data.documentId}`,
+        );
+        // simulate work
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        console.info(`[Worker] PDF generated: ${job.data.documentId}`);
+        break;
+      case "generate-lien-waiver": {
+        console.info(
+          `[Worker] Generating Lien Waiver PDF for project: ${job.data.projectId}`,
+        );
+        const waiverUrl = await generateLienWaiverPdf({
+          tenantId: job.data.tenantId,
+          projectId: job.data.projectId,
+          waiverId: job.data.waiverId,
+          type: job.data.type,
+          amount: Number(job.data.amount),
+        });
+        await prisma.lienWaiver.update({
+          where: { id: job.data.waiverId },
+          data: { documentUrl: waiverUrl, status: "PENDING_SIGNATURE" },
+        });
+        console.info(`[Worker] Lien Waiver generated: ${waiverUrl}`);
+        break;
+      }
+      case "generate-owner-report": {
+        console.info(
+          `[Worker] Generating Owner Report PDF for project: ${job.data.projectId}`,
+        );
+        const reportUrl = await generateOwnerWeeklyReportPdf({
+          tenantId: job.data.tenantId,
+          projectId: job.data.projectId,
+          reportId: job.data.reportId,
+          startDate: new Date(job.data.startDate),
+          endDate: new Date(job.data.endDate),
+        });
+        await prisma.ownerWeeklyReport.update({
+          where: { id: job.data.reportId },
+          data: { documentUrl: reportUrl, status: "COMPLETED" },
+        });
+        console.info(`[Worker] Owner Report generated: ${reportUrl}`);
+        break;
+      }
+      case "send-email":
+        console.info(`[Worker] Sending email to: ${job.data.to}`);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        console.info(`[Worker] Email sent!`);
+        break;
+      default:
+        console.warn(`[Worker] Unknown job type: ${job.name}`);
+    }
+    return { success: true };
+  },
+  { connection: connection as unknown as ConnectionOptions },
+);
+
+worker.on("completed", (job) => {
+  console.info(`[Worker] Job ${job.id} completed!`);
+});
+
+worker.on("failed", (job, err) => {
+  console.error(`[Worker] Job ${job?.id} failed with error: ${err.message}`);
+});
+
+process.on("SIGTERM", async () => {
+  console.info("SIGTERM received, shutting down worker gracefully...");
+  await worker.close();
+  connection.disconnect();
+  process.exit(0);
+});
+
+process.on("SIGINT", async () => {
+  console.info("SIGINT received, shutting down worker gracefully...");
+  await worker.close();
+  connection.disconnect();
+  process.exit(0);
+});
