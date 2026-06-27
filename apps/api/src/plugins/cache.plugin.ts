@@ -45,10 +45,16 @@ export const cachePlugin = fp(async (fastify, opts: CachePluginOptions) => {
     },
     invalidateByPattern: async (pattern: string) => {
       try {
-        const keys = await redis.keys(pattern);
-        if (keys.length > 0) {
-          await redis.del(...keys);
+        const stream = redis.scanStream({ match: pattern, count: 100 });
+        const pipeline = redis.pipeline();
+        let count = 0;
+        for await (const keys of stream) {
+          for (const key of keys as string[]) {
+            pipeline.unlink(key);
+            count++;
+          }
         }
+        if (count > 0) await pipeline.exec();
       } catch (error) {
         fastify.log.warn(`Redis invalidateByPattern error for pattern ${pattern}: ${error}`);
       }
