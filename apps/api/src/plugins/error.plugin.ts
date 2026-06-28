@@ -3,6 +3,7 @@ import fp from "fastify-plugin";
 import { ZodError } from "zod";
 import { Prisma } from "@pillar/database";
 import { env } from "@pillar/config";
+import * as Sentry from "@sentry/node";
 
 const STATUS_TO_CODE: Record<number, string> = {
   400: "BAD_REQUEST",
@@ -20,6 +21,23 @@ const STATUS_TO_CODE: Record<number, string> = {
 const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
   fastify.setErrorHandler((error, request, reply) => {
     request.log.error(error);
+
+    // Capture unhandled or 500-level errors in Sentry
+    const errStatusCode = (error as any).statusCode || 500;
+    if (errStatusCode >= 500 || !(error instanceof ZodError || error instanceof Prisma.PrismaClientKnownRequestError)) {
+      Sentry.withScope((scope) => {
+        if (request.userId) {
+          scope.setUser({ id: request.userId });
+        }
+        if (request.tenantId) {
+          scope.setTag("tenantId", request.tenantId);
+        }
+        scope.setExtra("body", request.body);
+        scope.setExtra("query", request.query);
+        scope.setExtra("params", request.params);
+        Sentry.captureException(error);
+      });
+    }
 
     // Handle Zod validation errors
     if (error instanceof ZodError) {
