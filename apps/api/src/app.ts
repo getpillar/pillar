@@ -9,6 +9,7 @@ import etag from "@fastify/etag";
 import fastifyRawBody from "fastify-raw-body";
 
 import { prisma, tenantContext } from "@pillar/database";
+import { redis } from "./common/redis.js";
 import { env } from "@pillar/config";
 // ── Module Imports (domain-grouped) ──────────────────────────────────────────
 import { authRoutes } from "./modules/auth/index.js";
@@ -137,7 +138,6 @@ export async function buildApp() {
   });
   await app.register(sensible);
   await app.register(etag);
-  await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
   await app.register(jwt, {
     secret: env.JWT_SECRET,
   });
@@ -151,6 +151,28 @@ export async function buildApp() {
 
   // Custom plugins
   await app.register(tenantPlugin);
+
+  // Global Rate Limiter: runs after tenantPlugin populates request.tenantId
+  await app.register(rateLimit, {
+    redis: env.NODE_ENV === "test" ? undefined : redis,
+    hook: "preHandler",
+    global: true,
+    timeWindow: "1 minute",
+    keyGenerator: (request) => {
+      return request.tenantId ? `tenant:${request.tenantId}` : `ip:${request.ip}`;
+    },
+    max: (request) => {
+      return request.tenantId ? 500 : 50;
+    },
+    errorResponseBuilder: () => ({
+      success: false,
+      error: {
+        code: "RATE_LIMITED",
+        message: "Too many requests — please try again later",
+      },
+    }),
+  });
+
   await app.register(errorHandler);
   await app.register(cachePlugin, { ttl: 300 });
   await app.register(queuePlugin);
