@@ -1,4 +1,19 @@
 import { env } from "@pillar/config";
+import * as Sentry from "@sentry/node";
+import { nodeProfilingIntegration } from "@sentry/profiling-node";
+
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    environment: env.NODE_ENV,
+    integrations: [nodeProfilingIntegration()],
+    // Performance Monitoring
+    tracesSampleRate: 1.0, // Capture 100% of the transactions
+    // Set sampling rate for profiling
+    profilesSampleRate: 1.0,
+  });
+}
+
 import { buildApp } from "./app.js";
 
 const PORT = env.PORT;

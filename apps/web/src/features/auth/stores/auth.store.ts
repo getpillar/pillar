@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import * as Sentry from "@sentry/react";
 
 interface User {
   id: string;
@@ -48,7 +49,13 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isLoading: false,
       currentTenantId: null,
-      setAuth: (user, tokens, tenantId) =>
+      setAuth: (user, tokens, tenantId) => {
+        if (user) {
+          Sentry.setUser({ id: user.id, email: user.email });
+        }
+        if (tenantId) {
+          Sentry.setTag("tenantId", tenantId);
+        }
         set({
           user,
           accessToken: tokens.accessToken,
@@ -56,15 +63,28 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: true,
           isLoading: false,
           currentTenantId: tenantId || null,
-        }),
-      restoreAuth: (user, tenantId) =>
-        set((state) => ({
-          user,
-          isAuthenticated: !!state.accessToken,
-          isLoading: false,
-          currentTenantId:
-            tenantId !== undefined ? tenantId : state.currentTenantId,
-        })),
+        });
+      },
+      restoreAuth: (user, tenantId) => {
+        if (user) {
+          Sentry.setUser({ id: user.id, email: user.email });
+        }
+        if (tenantId !== undefined) {
+          Sentry.setTag("tenantId", tenantId || "");
+        }
+        set((state) => {
+          if (tenantId === undefined && state.currentTenantId) {
+            Sentry.setTag("tenantId", state.currentTenantId);
+          }
+          return {
+            user,
+            isAuthenticated: !!state.accessToken,
+            isLoading: false,
+            currentTenantId:
+              tenantId !== undefined ? tenantId : state.currentTenantId,
+          };
+        });
+      },
       updateTokens: (tokens) =>
         set((state) => ({
           accessToken: tokens.accessToken,
@@ -75,7 +95,9 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: true,
         })),
       setLoading: (isLoading) => set({ isLoading }),
-      logout: () =>
+      logout: () => {
+        Sentry.setUser(null);
+        Sentry.setTag("tenantId", "");
         set({
           user: null,
           accessToken: null,
@@ -83,7 +105,8 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: false,
           isLoading: false,
           currentTenantId: null,
-        }),
+        });
+      },
     }),
     {
       name: "pillar-auth",
