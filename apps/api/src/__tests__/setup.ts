@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 
 // Populate required environment variables for CI pipelines where .env is missing
+process.env.NODE_ENV = "test";
 process.env.JWT_SECRET =
   process.env.JWT_SECRET || "test-jwt-secret-do-not-use-in-production";
 process.env.ENCRYPTION_KEY =
@@ -18,6 +19,10 @@ vi.mock("ioredis", () => {
     set = vi.fn();
     del = vi.fn();
     quit = vi.fn();
+    defineCommand = vi.fn().mockImplementation((name) => {
+      // @ts-expect-error Mocking dynamic method assignment
+      this[name] = vi.fn().mockResolvedValue([0, 0]);
+    });
     duplicate() {
       return this;
     }

@@ -154,7 +154,7 @@ export async function buildApp() {
 
   // Global Rate Limiter: runs after tenantPlugin populates request.tenantId
   await app.register(rateLimit, {
-    redis,
+    redis: env.NODE_ENV === "test" ? undefined : redis,
     hook: "preHandler",
     global: true,
     timeWindow: "1 minute",
