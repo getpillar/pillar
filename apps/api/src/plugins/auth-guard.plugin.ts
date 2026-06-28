@@ -1,11 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
-import rateLimit from "@fastify/rate-limit";
 
 import { RateLimiter } from "../common/utils/rate-limiter.util.js";
 
-// Allow 200 JWT verifications per minute per IP (a generous baseline)
-const jwtVerifyLimiter = new RateLimiter(200, 60 * 1000);
+// Allow 2000 JWT verifications per minute per IP (a generous baseline)
+const jwtVerifyLimiter = new RateLimiter(2000, 60 * 1000);
 
 /**
  * Shared authentication guard plugin.
@@ -21,20 +20,7 @@ const jwtVerifyLimiter = new RateLimiter(200, 60 * 1000);
  * other public routes must NOT be registered in this scope.
  */
 const authGuardAsync: FastifyPluginAsync = async (fastify) => {
-  // ── Rate limit (registered first so its hook runs before jwtVerify) ──
-  await fastify.register(rateLimit, {
-    max: 60,
-    timeWindow: "1 minute",
-    keyGenerator: (request) => request.ip,
-    errorResponseBuilder: () => ({
-      success: false,
-      error: {
-        code: "RATE_LIMITED",
-        message: "Too many requests — please try again later",
-      },
-    }),
-  });
-
+  // Rate limiting is now handled globally in app.ts with tenant awareness.
   // ── JWT + tenant verification ──
   fastify.addHook("preHandler", async (request, reply) => {
     // Explicit DoS protection before entering the cryptographic verify block
