@@ -59,6 +59,12 @@ type PortalUpdate = {
   author?: { name: string };
 };
 
+type PortalBudget = {
+  totalBudget: number;
+  percentSpent: number;
+  isOnBudget: boolean;
+};
+
 async function readJson<T>(input: string): Promise<T> {
   const response = await fetch(input);
   const payload = (await response.json()) as
@@ -82,7 +88,7 @@ export function ClientPortalPage() {
     queryKey: ["client-portal", token],
     enabled: !!token,
     queryFn: async () => {
-      const [overview, progress, photos, updates] = await Promise.all([
+      const [overview, progress, photos, updates, budget] = await Promise.all([
         readJson<{ data: PortalOverview }>(`/api/v1/client/view/${token}`),
         readJson<{ data: PortalProgress }>(
           `/api/v1/client/view/${token}/progress`,
@@ -93,6 +99,9 @@ export function ClientPortalPage() {
         readJson<{ data: PortalUpdate[] }>(
           `/api/v1/client/view/${token}/updates?limit=6`,
         ),
+        readJson<{ data: PortalBudget }>(
+          `/api/v1/client/view/${token}/budget`,
+        ).catch(() => ({ data: null })),
       ]);
 
       return {
@@ -100,6 +109,7 @@ export function ClientPortalPage() {
         progress: progress.data,
         photos: photos.data,
         updates: updates.data,
+        budget: budget.data,
       };
     },
   });
@@ -129,7 +139,7 @@ export function ClientPortalPage() {
     );
   }
 
-  const { overview, progress, photos, updates } = portalQuery.data;
+  const { overview, progress, photos, updates, budget } = portalQuery.data;
 
   return (
     <div className="min-h-screen bg-[#F5F1E8] text-[#1E1B16]">
@@ -282,10 +292,37 @@ export function ClientPortalPage() {
           </div>
         </section>
 
-        <aside className="border border-[#D8CDBB] bg-white p-6 h-fit">
-          <p className="text-xs tracking-[0.2em] text-[#8A7048] uppercase mb-4">
-            Key Milestones
-          </p>
+        <aside className="space-y-8 h-fit">
+          {budget && (
+            <div className="border border-[#D8CDBB] bg-white p-6">
+              <p className="text-xs tracking-[0.2em] text-[#8A7048] uppercase mb-4">
+                Budget Health
+              </p>
+              <div className="flex items-end justify-between gap-4 mb-2">
+                <span className={`text-4xl font-medium ${budget.percentSpent > 90 ? 'text-[#9E534F]' : budget.percentSpent > 70 ? 'text-[#A68B5B]' : 'text-[#4A9079]'}`}>
+                  {budget.percentSpent}%
+                </span>
+                <span className="text-sm text-[#5F5548] text-right">
+                  Spent of<br/>
+                  <span className="font-medium">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(budget.totalBudget)}</span>
+                </span>
+              </div>
+              <div className="mt-4 h-2 bg-[#E9DDC8] overflow-hidden">
+                <div
+                  className={`h-full ${budget.percentSpent > 90 ? 'bg-[#9E534F]' : budget.percentSpent > 70 ? 'bg-[#A68B5B]' : 'bg-[#4A9079]'}`}
+                  style={{ width: `${Math.min(budget.percentSpent, 100)}%` }}
+                />
+              </div>
+              <p className={`mt-3 text-xs font-medium uppercase tracking-[0.1em] ${budget.isOnBudget ? 'text-[#4A9079]' : 'text-[#9E534F]'}`}>
+                {budget.isOnBudget ? '✓ Currently on budget' : '⚠ Currently over budget'}
+              </p>
+            </div>
+          )}
+
+          <div className="border border-[#D8CDBB] bg-white p-6">
+            <p className="text-xs tracking-[0.2em] text-[#8A7048] uppercase mb-4">
+              Key Milestones
+            </p>
           {progress.milestones.length === 0 ? (
             <p className="text-sm text-[#6E6254]">
               Milestones will appear here once the team schedules major tasks.
@@ -310,6 +347,7 @@ export function ClientPortalPage() {
               ))}
             </div>
           )}
+          </div>
         </aside>
       </main>
     </div>
