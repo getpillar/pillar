@@ -66,6 +66,7 @@ import { clientPortalRoutes } from "./modules/portals/index.js";
 import { retainageRoutes } from "./modules/finance/index.js";
 import { checkRunRoutes } from "./modules/finance/index.js";
 import { perDiemRoutes } from "./modules/finance/index.js";
+import { paymentApplicationRoutes } from "./modules/finance/index.js";
 import { lienWaiverRoutes } from "./modules/finance/index.js";
 import { ownerReportRoutes } from "./modules/reports/index.js";
 import { insuranceCertificateRoutes } from "./modules/compliance/index.js";
@@ -385,6 +386,14 @@ export async function buildApp() {
       await instance.register(perDiemRoutes, {
         prefix: "/per-diem",
       });
+
+      // Retainage
+      await instance.register(retainageRoutes, {
+        prefix: "/retainage",
+      });
+
+      // Payment Applications
+      await instance.register(paymentApplicationRoutes);
     },
     { prefix: "/api/v1" },
   );

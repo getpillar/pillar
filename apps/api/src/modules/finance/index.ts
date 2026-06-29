@@ -5,3 +5,4 @@ export * from "./routes/retainage.routes.js";
 export * as CheckRunService from "./services/check-run.service.js";
 export * as PerDiemService from "./services/per-diem.service.js";
 export * as RetainageService from "./services/retainage.service.js";
+export * from "./routes/payment-applications.routes.js";

@@ -36,6 +36,7 @@ model Tenant {
   systemAuditLogs         SystemAuditLog[]
   lienWaivers             LienWaiver[]
   ownerWeeklyReports      OwnerWeeklyReport[]
+  PaymentApplication      PaymentApplication[]
 
   @@map("tenants")
 }
@@ -217,46 +218,46 @@ model Project {
   clientAccessEnabled Boolean @default(false)
   clientAccessToken   String? @unique @db.VarChar(100)
 
-  coverImage String?  @db.VarChar(500)
+  coverImage String?   @db.VarChar(500)
   createdBy  String?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
 
-  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  creator                 User?                    @relation("ProjectCreator", fields: [createdBy], references: [id])
-  budgetItems             BudgetItem[]
-  dailyReports            DailyReport[]
-  tasks                   Task[]
-  documents               Document[]
-  permits                 Permit[]
-  photos                  Photo[]
-  expenses                Expense[]
-  activityLogs            ActivityLog[]
-  rfis                    RFI[]
-  currentEquipment        Equipment[]              @relation("CurrentEquipment")
-  equipmentAssignments    EquipmentAssignment[]
-  updates                 ProjectUpdate[]
-  inspections             Inspection[]
-  punchListItems          PunchListItem[]
-  safetyIncidents         SafetyIncident[]
-  changeOrders            ChangeOrder[]
-  contacts                ProjectContact[]
-  weatherDelays           WeatherDelay[]
-  meetings                MeetingMinutes[]
-  fipChecklists           FipChecklist[]
-  utilityLocates          UtilityLocate[]
-  siteLogisticsPlans      SiteLogisticsPlan[]
-  resourceBookings        ResourceBooking[]
-  toolCribItems           ToolCribItem[]
-  dumpsterSwaps           DumpsterSwap[]
-  submittals              Submittal[]
-  purchaseOrders          PurchaseOrder[]
-  shiftAssignments        ShiftAssignment[]
-  timecards               Timecard[]
+  tenant               Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creator              User?                 @relation("ProjectCreator", fields: [createdBy], references: [id])
+  budgetItems          BudgetItem[]
+  dailyReports         DailyReport[]
+  tasks                Task[]
+  documents            Document[]
+  permits              Permit[]
+  photos               Photo[]
+  expenses             Expense[]
+  activityLogs         ActivityLog[]
+  rfis                 RFI[]
+  currentEquipment     Equipment[]           @relation("CurrentEquipment")
+  equipmentAssignments EquipmentAssignment[]
+  updates              ProjectUpdate[]
+  inspections          Inspection[]
+  punchListItems       PunchListItem[]
+  safetyIncidents      SafetyIncident[]
+  changeOrders         ChangeOrder[]
+  contacts             ProjectContact[]
+  weatherDelays        WeatherDelay[]
+  meetings             MeetingMinutes[]
+  fipChecklists        FipChecklist[]
+  utilityLocates       UtilityLocate[]
+  siteLogisticsPlans   SiteLogisticsPlan[]
+  resourceBookings     ResourceBooking[]
+  toolCribItems        ToolCribItem[]
+  dumpsterSwaps        DumpsterSwap[]
+  submittals           Submittal[]
+  purchaseOrders       PurchaseOrder[]
+  shiftAssignments     ShiftAssignment[]
+  timecards            Timecard[]
 
   // Geofenced Timecards
-  geofenceRadius Int          @default(150) // meters - radius for timecard GPS validation
+  geofenceRadius Int            @default(150) // meters - radius for timecard GPS validation
   MaterialItem   MaterialItem[]
   fuelLogs       FuelLog[]
   mileageLogs    MileageLog[]
@@ -272,13 +273,13 @@ model Project {
   perDiemRecords        PerDiemRecord[]
   lienWaivers           LienWaiver[]
   ownerWeeklyReports    OwnerWeeklyReport[]
+  PaymentApplication    PaymentApplication[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
   @@index([status])
   @@index([deletedAt])
   @@index([tenantId, deletedAt])
-
   @@map("projects")
 }
 
@@ -295,15 +296,14 @@ model ProjectUpdate {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project Project @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
-  author  User    @relation(fields: [createdBy], references: [id])
+  project   Project   @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  author    User      @relation(fields: [createdBy], references: [id])
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([audience])
-  deletedAt DateTime?
-
   @@map("project_updates")
 }
 
@@ -328,17 +328,17 @@ model BudgetItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  expenses         Expense[]
-  changeOrderItems ChangeOrderItem[]
-  purchaseOrders   PurchaseOrder[]
+  project                    Project                      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  expenses                   Expense[]
+  changeOrderItems           ChangeOrderItem[]
+  purchaseOrders             PurchaseOrder[]
+  deletedAt                  DateTime?
+  PaymentApplicationLineItem PaymentApplicationLineItem[]
 
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([category])
-  deletedAt DateTime?
-
   @@map("budget_items")
 }
 
@@ -369,6 +369,7 @@ model Expense {
   project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   budgetItem BudgetItem? @relation(fields: [budgetItemId], references: [id])
   creator    User?       @relation(fields: [createdBy], references: [id])
+  deletedAt  DateTime?
 
   @@index([tenantId])
   @@index([projectId])
@@ -376,8 +377,6 @@ model Expense {
   @@index([budgetItemId])
   @@index([expenseDate])
   @@index([projectId, status])
-  deletedAt DateTime?
-
   @@map("expenses")
 }
 
@@ -413,14 +412,13 @@ model DailyReport {
   author        User?          @relation(fields: [createdBy], references: [id])
   photos        Photo[]
   weatherDelays WeatherDelay[]
+  deletedAt     DateTime?
 
   @@unique([projectId, reportDate])
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([reportDate])
-  deletedAt DateTime?
-
   @@map("daily_reports")
 }
 
@@ -446,14 +444,13 @@ model Photo {
   project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   dailyReport DailyReport? @relation(fields: [reportId], references: [id])
   uploader    User?        @relation(fields: [uploadedBy], references: [id])
+  deletedAt   DateTime?
 
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([reportId])
   @@index([category])
-  deletedAt DateTime?
-
   @@map("photos")
 }
 
@@ -494,6 +491,7 @@ model Task {
   subtasks      Task[]         @relation("TaskHierarchy")
   assignee      User?          @relation("TaskAssignee", fields: [assignedTo], references: [id])
   subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id])
+  deletedAt     DateTime?
 
   @@index([tenantId])
   @@index([projectId])
@@ -502,8 +500,6 @@ model Task {
   @@index([dueDate])
   @@index([projectId, status])
   @@index([tenantId, assignedTo])
-  deletedAt DateTime?
-
   @@map("tasks")
 }
 
@@ -545,30 +541,30 @@ model Subcontractor {
   tasks                 Task[]
   resourceBookings      ResourceBooking[]
   insuranceCertificates InsuranceCertificate[]
+  deletedAt             DateTime?
+  PaymentApplication    PaymentApplication[]
 
   @@unique([tenantId, email])
   @@unique([id, tenantId])
   @@index([tenantId])
   @@index([trade])
   @@index([isActive])
-  deletedAt DateTime?
-
   @@map("subcontractors")
 }
 
 // INSURANCE CERTIFICATE (COI) TRACKING
 
 model InsuranceCertificate {
-  id              String @id @default(uuid())
+  id              String  @id @default(uuid())
   tenantId        String
   subcontractorId String
   projectId       String? // Optional project scope
 
   // Certificate Details
-  certificateType String @db.VarChar(100)
+  certificateType String  @db.VarChar(100)
   // Values: general_liability, workers_comp, auto_liability, umbrella, professional_liability, builders_risk, pollution, other
-  policyNumber    String @db.VarChar(100)
-  insurer         String @db.VarChar(255) // Insurance company name
+  policyNumber    String  @db.VarChar(100)
+  insurer         String  @db.VarChar(255) // Insurance company name
   agentName       String? @db.VarChar(255)
   agentPhone      String? @db.VarChar(50)
   agentEmail      String? @db.VarChar(255)
@@ -585,7 +581,7 @@ model InsuranceCertificate {
   // Values: active, expiring_soon, expired, renewed, cancelled
 
   // Certificate Holder
-  holderName       String?  @db.VarChar(255) // Should match the GC/tenant name
+  holderName        String? @db.VarChar(255) // Should match the GC/tenant name
   additionalInsured Boolean @default(false) // Is the GC listed as additional insured?
 
   // Document
@@ -606,6 +602,7 @@ model InsuranceCertificate {
   // Relations
   subcontractor Subcontractor @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
   project       Project?      @relation(fields: [projectId], references: [id])
+  deletedAt     DateTime?
 
   @@index([tenantId])
   @@index([subcontractorId])
@@ -613,8 +610,6 @@ model InsuranceCertificate {
   @@index([expirationDate])
   @@index([status])
   @@index([certificateType])
-  deletedAt DateTime?
-
   @@map("insurance_certificates")
 }
 
@@ -663,8 +658,9 @@ model ToolBoxTalk {
   updatedAt DateTime @updatedAt
 
   // Relations
-  project   Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
   attendees ToolBoxTalkAttendee[]
+  deletedAt DateTime?
 
   @@unique([projectId, talkNumber])
   @@index([tenantId])
@@ -673,8 +669,6 @@ model ToolBoxTalk {
   @@index([topic])
   @@index([status])
   @@index([scheduledDate])
-  deletedAt DateTime?
-
   @@map("tool_box_talks")
 }
 
@@ -683,10 +677,10 @@ model ToolBoxTalkAttendee {
   toolBoxTalkId String
 
   // Attendee Info
-  workerId     String?  // Optional link to Worker model
-  attendeeName String   @db.VarChar(255)
-  company      String?  @db.VarChar(255)
-  trade        String?  @db.VarChar(100)
+  workerId     String? // Optional link to Worker model
+  attendeeName String  @db.VarChar(255)
+  company      String? @db.VarChar(255)
+  trade        String? @db.VarChar(100)
 
   // Sign-in
   signedInAt    DateTime @default(now())
@@ -699,12 +693,11 @@ model ToolBoxTalkAttendee {
 
   // Relations
   toolBoxTalk ToolBoxTalk @relation(fields: [toolBoxTalkId], references: [id], onDelete: Cascade)
+  deletedAt   DateTime?
 
   @@unique([toolBoxTalkId, attendeeName])
   @@index([toolBoxTalkId])
   @@index([workerId])
-  deletedAt DateTime?
-
   @@map("tool_box_talk_attendees")
 }
 
@@ -740,14 +733,13 @@ model Document {
   // Version history & approval workflow
   versions  DocumentVersion[]
   approvals DocumentApproval[]
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([lockedById])
   @@index([projectId, type])
-  deletedAt DateTime?
-
   @@map("documents")
 }
 
@@ -772,12 +764,11 @@ model DocumentVersion {
   document      Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
   uploader      User           @relation("DocumentVersionUploader", fields: [uploadedBy], references: [id])
   blueprintPins BlueprintPin[]
+  deletedAt     DateTime?
 
   @@unique([documentId, versionNumber])
   @@index([tenantId])
   @@index([documentId])
-  deletedAt DateTime?
-
   @@map("document_versions")
 }
 
@@ -798,16 +789,15 @@ model DocumentApproval {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  document  Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  reviewer  User?    @relation("DocumentApprovalReviewer", fields: [reviewerId], references: [id])
-  requester User     @relation("DocumentApprovalRequester", fields: [requestedBy], references: [id])
+  document  Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  reviewer  User?     @relation("DocumentApprovalReviewer", fields: [reviewerId], references: [id])
+  requester User      @relation("DocumentApprovalRequester", fields: [requestedBy], references: [id])
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([documentId])
   @@index([status])
   @@index([reviewerId])
-  deletedAt DateTime?
-
   @@map("document_approvals")
 }
 
@@ -842,15 +832,14 @@ model Permit {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([status])
   @@index([expiresAt])
-  deletedAt DateTime?
-
   @@map("permits")
 }
 
@@ -915,6 +904,7 @@ model RFI {
   responses     RFIResponse[]
   attachments   RFIAttachment[]
   distributions RFIDistribution[]
+  deletedAt     DateTime?
 
   @@unique([projectId, rfiNumber])
   @@index([tenantId])
@@ -924,8 +914,6 @@ model RFI {
   @@index([ballInCourt])
   @@index([dateRequired])
   @@index([assignedToId])
-  deletedAt DateTime?
-
   @@map("rfis")
 }
 
@@ -938,13 +926,12 @@ model RFIResponse {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  rfi       RFI  @relation(fields: [rfiId], references: [id], onDelete: Cascade)
-  responder User @relation(fields: [responderId], references: [id])
+  rfi       RFI       @relation(fields: [rfiId], references: [id], onDelete: Cascade)
+  responder User      @relation(fields: [responderId], references: [id])
+  deletedAt DateTime?
 
   @@index([rfiId])
   @@index([responderId])
-  deletedAt DateTime?
-
   @@map("rfi_responses")
 }
 
@@ -959,12 +946,11 @@ model RFIAttachment {
   uploadedBy  String
   createdAt   DateTime @default(now())
 
-  rfi      RFI  @relation(fields: [rfiId], references: [id], onDelete: Cascade)
-  uploader User @relation(fields: [uploadedBy], references: [id])
-
-  @@index([rfiId])
+  rfi       RFI       @relation(fields: [rfiId], references: [id], onDelete: Cascade)
+  uploader  User      @relation(fields: [uploadedBy], references: [id])
   deletedAt DateTime?
 
+  @@index([rfiId])
   @@map("rfi_attachments")
 }
 
@@ -975,14 +961,13 @@ model RFIDistribution {
   notifiedAt DateTime? // When notification was sent
   viewedAt   DateTime? // When user viewed the RFI
 
-  rfi  RFI  @relation(fields: [rfiId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id])
+  rfi       RFI       @relation(fields: [rfiId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id])
+  deletedAt DateTime?
 
   @@unique([rfiId, userId])
   @@index([rfiId])
   @@index([userId])
-  deletedAt DateTime?
-
   @@map("rfi_distributions")
 }
 
@@ -1031,7 +1016,7 @@ model Equipment {
   qrCodeData String? @db.VarChar(500) // QR code content
 
   // Fuel Tracking Config
-  fuelType       String?  @db.VarChar(50)  // diesel, gasoline, propane, electric, hybrid
+  fuelType       String?  @db.VarChar(50) // diesel, gasoline, propane, electric, hybrid
   tankCapacity   Decimal? @db.Decimal(8, 2) // Gallons
   avgConsumption Decimal? @db.Decimal(8, 2) // Gallons per hour or MPG
 
@@ -1050,6 +1035,7 @@ model Equipment {
   documents          EquipmentDocument[]
   fuelLogs           FuelLog[]
   mileageLogs        MileageLog[]
+  deletedAt          DateTime?
 
   @@unique([tenantId, assetTag])
   @@index([tenantId])
@@ -1057,8 +1043,6 @@ model Equipment {
   @@index([status])
   @@index([currentProjectId])
   @@index([nextMaintenanceDate])
-  deletedAt DateTime?
-
   @@map("equipment")
 }
 
@@ -1102,6 +1086,7 @@ model EquipmentAssignment {
   assignedTo  User      @relation("EquipmentAssignedTo", fields: [assignedToId], references: [id])
   assignedBy  User      @relation("EquipmentAssignedBy", fields: [assignedById], references: [id])
   checkedInBy User?     @relation("EquipmentCheckedInBy", fields: [checkedInById], references: [id])
+  deletedAt   DateTime?
 
   @@index([tenantId])
   @@index([equipmentId])
@@ -1110,8 +1095,6 @@ model EquipmentAssignment {
   @@index([assignedToId])
   @@index([checkedOutAt])
   @@index([checkedInAt])
-  deletedAt DateTime?
-
   @@map("equipment_assignments")
 }
 
@@ -1165,14 +1148,13 @@ model EquipmentMaintenance {
 
   equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
   performedBy User?     @relation(fields: [performedById], references: [id])
+  deletedAt   DateTime?
 
   @@index([tenantId])
   @@index([equipmentId])
   @@index([scheduledDate])
   @@index([status])
   @@index([type])
-  deletedAt DateTime?
-
   @@map("equipment_maintenance")
 }
 
@@ -1192,12 +1174,11 @@ model EquipmentDocument {
 
   equipment  Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
   uploadedBy User?     @relation(fields: [uploadedById], references: [id])
+  deletedAt  DateTime?
 
   @@index([equipmentId])
   @@index([type])
   @@index([expiresAt])
-  deletedAt DateTime?
-
   @@map("equipment_documents")
 }
 
@@ -1218,9 +1199,10 @@ model ActivityLog {
   userAgent  String?  @db.VarChar(500)
   createdAt  DateTime @default(now())
 
-  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  user    User     @relation(fields: [userId], references: [id])
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  user      User      @relation(fields: [userId], references: [id])
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([projectId])
@@ -1228,8 +1210,6 @@ model ActivityLog {
   @@index([userId])
   @@index([entityType, entityId])
   @@index([createdAt])
-  deletedAt DateTime?
-
   @@map("activity_logs")
 }
 
@@ -1256,15 +1236,14 @@ model Notification {
 
   createdAt DateTime @default(now())
 
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([userId, createdAt(sort: Desc)])
   @@index([isRead])
   @@index([createdAt])
-  deletedAt DateTime?
-
   @@map("notifications")
 }
 
@@ -1285,14 +1264,13 @@ model NotificationPreference {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@unique([tenantId, userId])
   @@index([tenantId])
   @@index([userId])
-  deletedAt DateTime?
-
   @@map("notification_preferences")
 }
 
@@ -1307,12 +1285,11 @@ model RefreshToken {
   expiresAt DateTime
   createdAt DateTime  @default(now())
   revokedAt DateTime?
+  deletedAt DateTime?
 
   @@index([userId])
   @@index([familyId])
   @@index([expiresAt])
-  deletedAt DateTime?
-
   @@map("refresh_tokens")
 }
 
@@ -1370,9 +1347,10 @@ model Inspection {
   updatedAt DateTime @updatedAt
 
   // Relations
-  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  inspector User?   @relation("InspectionInspector", fields: [inspectorId], references: [id])
-  creator   User    @relation("InspectionCreator", fields: [createdBy], references: [id])
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  inspector User?     @relation("InspectionInspector", fields: [inspectorId], references: [id])
+  creator   User      @relation("InspectionCreator", fields: [createdBy], references: [id])
+  deletedAt DateTime?
 
   @@unique([projectId, inspectionNumber])
   @@index([tenantId])
@@ -1381,8 +1359,6 @@ model Inspection {
   @@index([status])
   @@index([scheduledDate])
   @@index([inspectionType])
-  deletedAt DateTime?
-
   @@map("inspections")
 }
 
@@ -1432,10 +1408,11 @@ model PunchListItem {
   updatedAt DateTime @updatedAt
 
   // Relations
-  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  assignedTo User?   @relation("PunchItemAssignee", fields: [assignedToId], references: [id])
-  verifiedBy User?   @relation("PunchItemVerifier", fields: [verifiedById], references: [id])
-  creator    User    @relation("PunchItemCreator", fields: [createdBy], references: [id])
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedTo User?     @relation("PunchItemAssignee", fields: [assignedToId], references: [id])
+  verifiedBy User?     @relation("PunchItemVerifier", fields: [verifiedById], references: [id])
+  creator    User      @relation("PunchItemCreator", fields: [createdBy], references: [id])
+  deletedAt  DateTime?
 
   @@unique([projectId, itemNumber])
   @@index([tenantId])
@@ -1445,8 +1422,6 @@ model PunchListItem {
   @@index([priority])
   @@index([assignedToId])
   @@index([dueDate])
-  deletedAt DateTime?
-
   @@map("punch_list_items")
 }
 
@@ -1511,8 +1486,9 @@ model SafetyIncident {
   updatedAt  DateTime @updatedAt
 
   // Relations
-  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  reporter User    @relation("IncidentReporter", fields: [reportedBy], references: [id])
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reporter  User      @relation("IncidentReporter", fields: [reportedBy], references: [id])
+  deletedAt DateTime?
 
   @@unique([projectId, incidentNumber])
   @@index([tenantId])
@@ -1522,23 +1498,20 @@ model SafetyIncident {
   @@index([severity])
   @@index([incidentType])
   @@index([incidentDate])
-  deletedAt DateTime?
-
   @@map("safety_incidents")
 }
 
 // AUTO-GENERATED NUMBER SEQUENCES
 
 model AutoSequence {
-  id         String @id @default(uuid())
-  scopeId    String @db.VarChar(100) // projectId or tenantId
-  entityType String @db.VarChar(50) // "RFI", "PO", "CO", etc.
-  seq        Int    @default(0)
+  id         String    @id @default(uuid())
+  scopeId    String    @db.VarChar(100) // projectId or tenantId
+  entityType String    @db.VarChar(50) // "RFI", "PO", "CO", etc.
+  seq        Int       @default(0)
+  deletedAt  DateTime?
 
   @@unique([scopeId, entityType])
   @@index([scopeId])
-  deletedAt DateTime?
-
   @@map("auto_sequences")
 }
 
@@ -1592,6 +1565,7 @@ model ChangeOrder {
   approvedBy     User?             @relation("ChangeOrderApprover", fields: [approvedById], references: [id])
   items          ChangeOrderItem[]
   purchaseOrders PurchaseOrder[]
+  deletedAt      DateTime?
 
   @@unique([projectId, coNumber])
   @@index([tenantId])
@@ -1599,8 +1573,6 @@ model ChangeOrder {
   @@index([projectId, tenantId])
   @@index([status])
   @@index([requestedBy])
-  deletedAt DateTime?
-
   @@map("change_orders")
 }
 
@@ -1624,12 +1596,11 @@ model ChangeOrderItem {
   // Relations
   changeOrder ChangeOrder @relation(fields: [changeOrderId], references: [id], onDelete: Cascade)
   budgetItem  BudgetItem? @relation(fields: [budgetItemId], references: [id])
+  deletedAt   DateTime?
 
   @@index([tenantId])
   @@index([changeOrderId])
   @@index([budgetItemId])
-  deletedAt DateTime?
-
   @@map("change_order_items")
 }
 
@@ -1653,15 +1624,14 @@ model ProjectContact {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  creator User?   @relation(fields: [createdBy], references: [id])
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator   User?     @relation(fields: [createdBy], references: [id])
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
-  deletedAt DateTime?
-
   @@map("project_contacts")
 }
 
@@ -1696,14 +1666,13 @@ model WeatherDelay {
   project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   dailyReport DailyReport? @relation(fields: [dailyReportId], references: [id])
   documenter  User         @relation("WeatherDelayDocumentedBy", fields: [documentedBy], references: [id])
+  deletedAt   DateTime?
 
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([delayDate])
   @@index([weatherType])
-  deletedAt DateTime?
-
   @@map("weather_delays")
 }
 
@@ -1735,14 +1704,13 @@ model MeetingMinutes {
   project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
   creator     User                @relation("MeetingCreator", fields: [createdBy], references: [id])
   actionItems MeetingActionItem[]
+  deletedAt   DateTime?
 
   @@unique([projectId, meetingNumber])
   @@index([tenantId])
   @@index([projectId, tenantId])
   @@index([date])
   @@index([status])
-  deletedAt DateTime?
-
   @@map("meeting_minutes")
 }
 
@@ -1766,14 +1734,13 @@ model MeetingActionItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  meeting  MeetingMinutes @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  assignee User?          @relation("ActionItemAssignee", fields: [assignedTo], references: [id])
+  meeting   MeetingMinutes @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  assignee  User?          @relation("ActionItemAssignee", fields: [assignedTo], references: [id])
+  deletedAt DateTime?
 
   @@index([meetingId])
   @@index([assignedTo])
   @@index([status])
-  deletedAt DateTime?
-
   @@map("meeting_action_items")
 }
 
@@ -1794,16 +1761,15 @@ model UtilityLocate {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  project     Project @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
-  requestedBy User?   @relation(fields: [requestedById], references: [id])
+  project     Project   @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  requestedBy User?     @relation(fields: [requestedById], references: [id])
+  deletedAt   DateTime?
 
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([status])
   @@index([expiresAt])
-  deletedAt DateTime?
-
   @@map("utility_locates")
 }
 
@@ -1820,12 +1786,11 @@ model SiteLogisticsPlan {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project Project @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([projectId])
-  deletedAt DateTime?
-
   @@map("site_logistics_plans")
 }
 
@@ -1850,13 +1815,12 @@ model ResourceBooking {
   project       Project        @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
   requestedBy   User           @relation(fields: [requestedById], references: [id])
   subcontractor Subcontractor? @relation(fields: [subcontractorId, tenantId], references: [id, tenantId])
+  deletedAt     DateTime?
 
   @@index([tenantId])
   @@index([projectId])
   @@index([resourceType])
   @@index([startTime, endTime])
-  deletedAt DateTime?
-
   @@map("resource_bookings")
 }
 
@@ -1895,6 +1859,7 @@ model ToolCribItem {
   project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   creator   User           @relation("ToolCribItemCreator", fields: [createdBy], references: [id])
   checkouts ToolCheckout[]
+  deletedAt DateTime?
 
   @@unique([projectId, itemNumber])
   @@index([tenantId])
@@ -1902,8 +1867,6 @@ model ToolCribItem {
   @@index([projectId, tenantId])
   @@index([category])
   @@index([isActive])
-  deletedAt DateTime?
-
   @@map("tool_crib_items")
 }
 
@@ -1934,14 +1897,13 @@ model ToolCheckout {
   toolCribItem ToolCribItem @relation(fields: [toolCribItemId], references: [id], onDelete: Cascade)
   checkedOutBy User         @relation("ToolCheckoutUser", fields: [checkedOutById], references: [id])
   returnedBy   User?        @relation("ToolReturnUser", fields: [returnedById], references: [id])
+  deletedAt    DateTime?
 
   @@index([tenantId])
   @@index([toolCribItemId])
   @@index([checkedOutById])
   @@index([returnedAt])
   @@index([expectedReturnAt])
-  deletedAt DateTime?
-
   @@map("tool_checkouts")
 }
 
@@ -1979,8 +1941,9 @@ model DumpsterSwap {
   updatedAt DateTime @updatedAt
 
   // Relations
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  logger  User    @relation("DumpsterSwapLogger", fields: [loggedBy], references: [id])
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  logger    User      @relation("DumpsterSwapLogger", fields: [loggedBy], references: [id])
+  deletedAt DateTime?
 
   @@unique([projectId, swapNumber])
   @@index([tenantId])
@@ -1989,8 +1952,6 @@ model DumpsterSwap {
   @@index([swapDate])
   @@index([wasteType])
   @@index([disposalMethod])
-  deletedAt DateTime?
-
   @@map("dumpster_swaps")
 }
 
@@ -2028,6 +1989,7 @@ model FipChecklist {
   creator   User               @relation("FipChecklistCreator", fields: [createdBy], references: [id])
   inspector User?              @relation("FipChecklistInspector", fields: [inspectedBy], references: [id])
   items     FipChecklistItem[]
+  deletedAt DateTime?
 
   @@unique([projectId, checklistNumber])
   @@index([tenantId])
@@ -2035,8 +1997,6 @@ model FipChecklist {
   @@index([projectId, tenantId])
   @@index([status])
   @@index([trade])
-  deletedAt DateTime?
-
   @@map("fip_checklists")
 }
 
@@ -2058,11 +2018,10 @@ model FipChecklistItem {
   updatedAt DateTime @updatedAt
 
   checklist FipChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@index([checklistId])
   @@index([result])
-  deletedAt DateTime?
-
   @@map("fip_checklist_items")
 }
 
@@ -2110,6 +2069,7 @@ model Submittal {
   reviewedBy  User?                 @relation("SubmittalReviewedBy", fields: [reviewedById], references: [id])
   creator     User                  @relation("SubmittalCreator", fields: [createdBy], references: [id])
   attachments SubmittalAttachment[]
+  deletedAt   DateTime?
 
   @@unique([projectId, submittalNumber])
   @@index([tenantId])
@@ -2119,8 +2079,6 @@ model Submittal {
   @@index([ballInCourt])
   @@index([dueDate])
   @@index([assignedToId])
-  deletedAt DateTime?
-
   @@map("submittals")
 }
 
@@ -2137,10 +2095,9 @@ model SubmittalAttachment {
 
   submittal Submittal @relation(fields: [submittalId], references: [id], onDelete: Cascade)
   uploader  User      @relation(fields: [uploadedBy], references: [id])
-
-  @@index([submittalId])
   deletedAt DateTime?
 
+  @@index([submittalId])
   @@map("submittal_attachments")
 }
 
@@ -2162,11 +2119,10 @@ model BlueprintPin {
 
   documentVersion DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
   creator         User            @relation("BlueprintPinCreator", fields: [createdBy], references: [id])
+  deletedAt       DateTime?
 
   @@index([tenantId])
   @@index([documentVersionId])
-  deletedAt DateTime?
-
   @@map("blueprint_pins")
 }
 
@@ -2188,11 +2144,11 @@ model Vendor {
   isActive         Boolean  @default(true)
 
   // Risk Scoring (denormalized for fast reads)
-  riskCategory  String?  @default("low") @db.VarChar(20) // low, medium, high, critical
-  overallScore  Decimal? @db.Decimal(5, 2) // 0.00 – 100.00
-  deliveryScore Decimal? @db.Decimal(5, 2)
-  qualityScore  Decimal? @db.Decimal(5, 2)
-  priceScore    Decimal? @db.Decimal(5, 2)
+  riskCategory  String?   @default("low") @db.VarChar(20) // low, medium, high, critical
+  overallScore  Decimal?  @db.Decimal(5, 2) // 0.00 – 100.00
+  deliveryScore Decimal?  @db.Decimal(5, 2)
+  qualityScore  Decimal?  @db.Decimal(5, 2)
+  priceScore    Decimal?  @db.Decimal(5, 2)
   lastScoredAt  DateTime?
 
   createdAt DateTime @default(now())
@@ -2201,13 +2157,12 @@ model Vendor {
   tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   purchaseOrders  PurchaseOrder[]
   performanceLogs VendorPerformanceLog[]
+  deletedAt       DateTime?
 
   @@unique([tenantId, email])
   @@index([tenantId])
   @@index([category])
   @@index([isActive])
-  deletedAt DateTime?
-
   @@map("vendors")
 }
 
@@ -2272,6 +2227,7 @@ model PurchaseOrder {
   changeOrder   ChangeOrder?                 @relation(fields: [changeOrderId], references: [id])
   items         PurchaseOrderItem[]
   statusHistory PurchaseOrderStatusHistory[]
+  deletedAt     DateTime?
 
   @@unique([projectId, poNumber])
   @@index([tenantId])
@@ -2280,8 +2236,6 @@ model PurchaseOrder {
   @@index([status])
   @@index([vendorId])
   @@index([requiredByDate])
-  deletedAt DateTime?
-
   @@map("purchase_orders")
 }
 
@@ -2309,11 +2263,10 @@ model PurchaseOrderItem {
   updatedAt DateTime @updatedAt
 
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  deletedAt     DateTime?
 
   @@index([tenantId])
   @@index([purchaseOrderId])
-  deletedAt DateTime?
-
   @@map("purchase_order_items")
 }
 
@@ -2360,7 +2313,8 @@ model Worker {
   shifts               ShiftAssignment[]
   timecards            Timecard[]
   workerCertifications WorkerCertification[]
-  tenant               Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant               Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deletedAt            DateTime?
 
   @@unique([tenantId, employeeId])
   @@index([tenantId])
@@ -2368,47 +2322,46 @@ model Worker {
   @@index([trade])
   @@index([status])
   @@index([isActive])
-  deletedAt DateTime?
-
   @@map("workers")
 }
 
 // WORKER CERTIFICATIONS (Structured from JSON)
 
 model WorkerCertification {
-  id         String   @id @default(uuid())
-  tenantId   String
-  workerId   String
+  id       String @id @default(uuid())
+  tenantId String
+  workerId String
 
   // Certificate Details
-  certName     String   @db.VarChar(255) // "OSHA 30", "Crane Operator", "CDL Class A"
-  certNumber   String?  @db.VarChar(100)
-  issuingBody  String?  @db.VarChar(255) // "OSHA", "NCCCO", "State of TX"
-  category     String   @db.VarChar(50)
+  certName    String  @db.VarChar(255) // "OSHA 30", "Crane Operator", "CDL Class A"
+  certNumber  String? @db.VarChar(100)
+  issuingBody String? @db.VarChar(255) // "OSHA", "NCCCO", "State of TX"
+  category    String  @db.VarChar(50)
   // Values: osha, crane, welding, electrical, plumbing, cdl, first_aid, forklift, rigging, scaffold, confined_space, hazmat, other
 
   // Validity
-  issuedAt     DateTime  @db.Date
-  expiresAt    DateTime? @db.Date
-  status       String    @default("valid") @db.VarChar(50)
+  issuedAt  DateTime  @db.Date
+  expiresAt DateTime? @db.Date
+  status    String    @default("valid") @db.VarChar(50)
   // Values: valid, expiring_soon, expired, revoked, pending_renewal
 
   // Document
-  documentUrl  String?  @db.VarChar(500)
-  fileName     String?  @db.VarChar(255)
+  documentUrl String? @db.VarChar(500)
+  fileName    String? @db.VarChar(255)
 
   // Alert Config
-  reminderDays Int      @default(30)
+  reminderDays Int       @default(30)
   alertSentAt  DateTime?
 
-  notes        String?  @db.Text
-  verifiedBy   String?  // userId who verified the cert
-  verifiedAt   DateTime?
+  notes      String?   @db.Text
+  verifiedBy String? // userId who verified the cert
+  verifiedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  worker    Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@unique([workerId, certName, certNumber])
   @@index([tenantId])
@@ -2416,46 +2369,45 @@ model WorkerCertification {
   @@index([expiresAt])
   @@index([status])
   @@index([category])
-  deletedAt DateTime?
-
   @@map("worker_certifications")
 }
 
 // COMPLIANCE ALERTS (Unified Expiry Tracking)
 
 model ComplianceAlert {
-  id        String @id @default(uuid())
-  tenantId  String
+  id       String @id @default(uuid())
+  tenantId String
 
   // Source Entity
-  entityType   String @db.VarChar(50)
+  entityType String @db.VarChar(50)
   // Values: worker_certification, insurance_certificate, permit, equipment_document, subcontractor_license
-  entityId     String // UUID of the source record
-  entityName   String @db.VarChar(255) // Human-readable label
+  entityId   String // UUID of the source record
+  entityName String @db.VarChar(255) // Human-readable label
 
   // Context
-  projectId    String? // Project scope (if applicable)
-  relatedName  String? @db.VarChar(255) // Worker name, Sub name, etc.
+  projectId   String? // Project scope (if applicable)
+  relatedName String? @db.VarChar(255) // Worker name, Sub name, etc.
 
   // Expiry Info
-  expirationDate DateTime @db.Date
+  expirationDate  DateTime @db.Date
   daysUntilExpiry Int // Computed at generation time
-  severity       String @default("warning") @db.VarChar(20)
+  severity        String   @default("warning") @db.VarChar(20)
   // Values: info, warning, critical, expired
 
   // Alert Status
-  status         String @default("active") @db.VarChar(50)
+  status         String    @default("active") @db.VarChar(50)
   // Values: active, acknowledged, resolved, dismissed
   acknowledgedBy String?
   acknowledgedAt DateTime?
   resolvedAt     DateTime?
 
   // Notification
-  notificationSent Boolean @default(false)
+  notificationSent   Boolean   @default(false)
   notificationSentAt DateTime?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   @@unique([entityType, entityId]) // One alert per entity
   @@index([tenantId])
@@ -2464,8 +2416,6 @@ model ComplianceAlert {
   @@index([severity])
   @@index([status])
   @@index([expirationDate])
-  deletedAt DateTime?
-
   @@map("compliance_alerts")
 }
 
@@ -2480,20 +2430,19 @@ model WorkerSkill {
 
   createdAt DateTime @default(now())
 
-  worker Worker @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  worker    Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@unique([workerId, skillName])
   @@index([workerId])
   @@index([skillName])
-  deletedAt DateTime?
-
   @@map("worker_skills")
 }
 
 // SAFETY RISK SNAPSHOTS (Computed Analytics Cache)
 
 model SafetyRiskSnapshot {
-  id        String   @id @default(uuid())
+  id        String @id @default(uuid())
   tenantId  String
   projectId String
 
@@ -2503,22 +2452,22 @@ model SafetyRiskSnapshot {
   periodEnd    DateTime @db.Date
 
   // Aggregate Metrics
-  totalIncidents       Int @default(0)
-  nearMissCount        Int @default(0)
-  firstAidCount        Int @default(0)
-  recordableCount      Int @default(0)
-  lostTimeCount        Int @default(0)
-  totalDaysLost        Int @default(0)
-  totalRestrictedDays  Int @default(0)
+  totalIncidents      Int @default(0)
+  nearMissCount       Int @default(0)
+  firstAidCount       Int @default(0)
+  recordableCount     Int @default(0)
+  lostTimeCount       Int @default(0)
+  totalDaysLost       Int @default(0)
+  totalRestrictedDays Int @default(0)
 
   // Rates (per 200,000 work hours — OSHA standard)
-  totalRecordableRate  Decimal? @db.Decimal(6, 2) // TRIR
-  dartRate             Decimal? @db.Decimal(6, 2) // DART (Days Away, Restricted, Transfer)
-  severityRate         Decimal? @db.Decimal(6, 2)
+  totalRecordableRate Decimal? @db.Decimal(6, 2) // TRIR
+  dartRate            Decimal? @db.Decimal(6, 2) // DART (Days Away, Restricted, Transfer)
+  severityRate        Decimal? @db.Decimal(6, 2)
 
   // Risk Score (0–100)
-  overallRiskScore     Decimal @db.Decimal(5, 2)
-  trendDirection       String  @default("stable") @db.VarChar(20)
+  overallRiskScore Decimal @db.Decimal(5, 2)
+  trendDirection   String  @default("stable") @db.VarChar(20)
   // Values: improving, stable, deteriorating
 
   // Top Risk Factors (JSON)
@@ -2538,15 +2487,14 @@ model SafetyRiskSnapshot {
 
   createdAt DateTime @default(now())
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@unique([projectId, snapshotDate])
   @@index([tenantId])
   @@index([projectId])
   @@index([snapshotDate])
   @@index([overallRiskScore])
-  deletedAt DateTime?
-
   @@map("safety_risk_snapshots")
 }
 
@@ -2579,8 +2527,9 @@ model ShiftAssignment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  worker  Worker  @relation(fields: [workerId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  worker    Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([workerId])
@@ -2588,8 +2537,6 @@ model ShiftAssignment {
   @@index([shiftDate])
   @@index([workerId, shiftDate])
   @@index([projectId, shiftDate])
-  deletedAt DateTime?
-
   @@map("shift_assignments")
 }
 
@@ -2622,9 +2569,10 @@ model Timecard {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  worker  Worker          @relation(fields: [workerId], references: [id], onDelete: Cascade)
-  project Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  entries TimecardEntry[]
+  worker    Worker          @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  entries   TimecardEntry[]
+  deletedAt DateTime?
 
   @@unique([workerId, projectId, cardDate])
   @@index([tenantId])
@@ -2632,8 +2580,6 @@ model Timecard {
   @@index([projectId])
   @@index([cardDate])
   @@index([status])
-  deletedAt DateTime?
-
   @@map("timecards")
 }
 
@@ -2665,14 +2611,13 @@ model TimecardEntry {
   notes     String?  @db.Text
   createdAt DateTime @default(now())
 
-  timecard Timecard @relation(fields: [timecardId], references: [id], onDelete: Cascade)
+  timecard  Timecard  @relation(fields: [timecardId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([timecardId])
   @@index([entryType])
   @@index([clockInAt])
-  deletedAt DateTime?
-
   @@map("timecard_entries")
 }
 
@@ -2686,11 +2631,10 @@ model PurchaseOrderStatusHistory {
   createdAt       DateTime @default(now())
 
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  deletedAt     DateTime?
 
   @@index([purchaseOrderId])
   @@index([createdAt])
-  deletedAt DateTime?
-
   @@map("purchase_order_status_history")
 }
 
@@ -2742,6 +2686,7 @@ model MaterialItem {
   // Relations
   project      Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
   transactions MaterialTransaction[]
+  deletedAt    DateTime?
 
   @@unique([projectId, sku])
   @@index([tenantId])
@@ -2751,8 +2696,6 @@ model MaterialItem {
   @@index([barcode])
   @@index([category])
   @@index([status])
-  deletedAt DateTime?
-
   @@map("material_items")
 }
 
@@ -2789,63 +2732,61 @@ model MaterialTransaction {
   createdAt DateTime @default(now())
 
   materialItem MaterialItem @relation(fields: [materialItemId], references: [id], onDelete: Cascade)
+  deletedAt    DateTime?
 
   @@index([tenantId])
   @@index([materialItemId])
   @@index([transactionType])
   @@index([performedAt])
-  deletedAt DateTime?
-
   @@map("material_transactions")
 }
 
 // VENDOR PERFORMANCE TRACKING
 
 model VendorPerformanceLog {
-  id              String   @id @default(uuid())
+  id              String  @id @default(uuid())
   tenantId        String
   vendorId        String
-  purchaseOrderId String?  // Link to the PO that triggered this log
+  purchaseOrderId String? // Link to the PO that triggered this log
 
   // Category: delivery_on_time, delivery_late, quality_pass, quality_fail, price_competitive, etc.
-  category    String  @db.VarChar(50)
+  category String @db.VarChar(50)
 
   // Scoring (0–100 scale per event)
   score  Int
   weight Decimal @default(1) @db.Decimal(3, 1)
 
   // Context
-  notes         String?  @db.Text
-  daysVariance  Int?     // For delivery: +N late, -N early
+  notes          String?  @db.Text
+  daysVariance   Int? // For delivery: +N late, -N early
   amountVariance Decimal? @db.Decimal(15, 2) // For pricing: +/- from estimate
 
   // Metadata
   loggedBy String
   loggedAt DateTime @default(now())
 
-  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  vendor    Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([vendorId])
   @@index([category])
   @@index([loggedAt])
-  deletedAt DateTime?
-
   @@map("vendor_performance_logs")
 }
 
 // FUEL & MILEAGE LOGGING
 
 model FuelLog {
-  id          String   @id @default(uuid())
+  id          String  @id @default(uuid())
   tenantId    String
   equipmentId String
   projectId   String?
 
   // Fuel Details
-  fuelDate    DateTime @db.Date
-  fuelType    String   @db.VarChar(50)   // diesel, gasoline, propane, electric
-  gallons     Decimal  @db.Decimal(8, 2)
+  fuelDate DateTime @db.Date
+  fuelType String   @db.VarChar(50) // diesel, gasoline, propane, electric
+  gallons  Decimal  @db.Decimal(8, 2)
 
   // Cost
   costPerGallon Decimal? @db.Decimal(6, 3)
@@ -2854,7 +2795,7 @@ model FuelLog {
 
   // Meter Reading
   meterReading Decimal? @db.Decimal(12, 2) // Hours or miles at time of fill
-  meterUnit    String?  @db.VarChar(20)    // hours, miles
+  meterUnit    String?  @db.VarChar(20) // hours, miles
 
   // Source
   fuelSource String  @default("on_site") @db.VarChar(50)
@@ -2871,19 +2812,18 @@ model FuelLog {
 
   equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
   project   Project?  @relation(fields: [projectId], references: [id])
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([equipmentId])
   @@index([projectId])
   @@index([fuelDate])
   @@index([fuelType])
-  deletedAt DateTime?
-
   @@map("fuel_logs")
 }
 
 model MileageLog {
-  id          String   @id @default(uuid())
+  id          String  @id @default(uuid())
   tenantId    String
   equipmentId String
   projectId   String?
@@ -2895,15 +2835,15 @@ model MileageLog {
   // Odometer
   odometerStart Decimal @db.Decimal(10, 1) // Starting miles
   odometerEnd   Decimal @db.Decimal(10, 1) // Ending miles
-  totalMiles    Decimal @db.Decimal(8, 1)  // Computed: end - start
+  totalMiles    Decimal @db.Decimal(8, 1) // Computed: end - start
 
   // Route
-  fromLocation String?  @db.VarChar(255)
-  toLocation   String?  @db.VarChar(255)
-  isRoundTrip  Boolean  @default(false)
+  fromLocation String? @db.VarChar(255)
+  toLocation   String? @db.VarChar(255)
+  isRoundTrip  Boolean @default(false)
 
   // IRS Deduction
-  irsRate         Decimal  @db.Decimal(5, 3)  // e.g., 0.670 per mile
+  irsRate         Decimal  @db.Decimal(5, 3) // e.g., 0.670 per mile
   deductionAmount Decimal? @db.Decimal(10, 2) // totalMiles * irsRate
 
   // Classification
@@ -2917,52 +2857,50 @@ model MileageLog {
 
   equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
   project   Project?  @relation(fields: [projectId], references: [id])
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([equipmentId])
   @@index([projectId])
   @@index([tripDate])
   @@index([tripType])
-  deletedAt DateTime?
-
   @@map("mileage_logs")
 }
 
 // BIM (BUILDING INFORMATION MODELING) VIEWER
 
 model BimModel {
-  id        String   @id @default(uuid())
+  id        String @id @default(uuid())
   tenantId  String
   projectId String
-  
-  name      String   @db.VarChar(255)
-  fileUrl   String   @db.VarChar(500)
-  version   Int      @default(1)
-  urn       String?  @db.VarChar(255) // For Forge/External viewers
+
+  name    String  @db.VarChar(255)
+  fileUrl String  @db.VarChar(500)
+  version Int     @default(1)
+  urn     String? @db.VarChar(255) // For Forge/External viewers
 
   uploadedBy String
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  project  Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  uploader User       @relation("BimUploader", fields: [uploadedBy], references: [id])
-  clashes  BimClash[]
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploader  User       @relation("BimUploader", fields: [uploadedBy], references: [id])
+  clashes   BimClash[]
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([projectId])
-  deletedAt DateTime?
-
   @@map("bim_models")
 }
 
 model BimClash {
-  id         String   @id @default(uuid())
+  id         String @id @default(uuid())
   bimModelId String
-  
-  title       String   @db.VarChar(255)
-  description String?  @db.Text
-  status      String   @default("open") @db.VarChar(50) // open, resolved, ignored
-  
+
+  title       String  @db.VarChar(255)
+  description String? @db.Text
+  status      String  @default("open") @db.VarChar(50) // open, resolved, ignored
+
   // Coordinates for the clash point in 3D space
   x Float?
   y Float?
@@ -2972,58 +2910,56 @@ model BimClash {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  bimModel BimModel @relation(fields: [bimModelId], references: [id], onDelete: Cascade)
-  reporter User     @relation("ClashReporter", fields: [reportedBy], references: [id])
+  bimModel  BimModel  @relation(fields: [bimModelId], references: [id], onDelete: Cascade)
+  reporter  User      @relation("ClashReporter", fields: [reportedBy], references: [id])
+  deletedAt DateTime?
 
   @@index([bimModelId])
   @@index([status])
-  deletedAt DateTime?
-
   @@map("bim_clashes")
 }
 
 // ERP INTEGRATION FRAMEWORK
 
 model ErpConnection {
-  id        String @id @default(uuid())
-  tenantId  String
+  id       String @id @default(uuid())
+  tenantId String
 
   // Connection Details
-  provider     String @db.VarChar(50)
+  provider    String @db.VarChar(50)
   // Values: quickbooks_online, sage_300, procore, xero, custom
-  displayName  String @db.VarChar(255) // "QB - Acme Construction"
-  status       String @default("disconnected") @db.VarChar(50)
+  displayName String @db.VarChar(255) // "QB - Acme Construction"
+  status      String @default("disconnected") @db.VarChar(50)
   // Values: disconnected, connecting, connected, error, suspended
 
   // OAuth / API Credentials (encrypted at rest)
-  credentials    String? @db.Text // Encrypted JSON blob
-  refreshToken   String? @db.Text // Encrypted
+  credentials    String?   @db.Text // Encrypted JSON blob
+  refreshToken   String?   @db.Text // Encrypted
   tokenExpiresAt DateTime?
-  webhookSecret  String? @db.Text
+  webhookSecret  String?   @db.Text
 
   // Configuration
   syncConfig Json @default("{}")
 
   // Sync State
   lastSyncAt         DateTime?
-  lastSyncStatus     String?  @db.VarChar(50) // success, partial, failed
+  lastSyncStatus     String?   @db.VarChar(50) // success, partial, failed
   lastSyncItemCount  Int?
   lastSyncErrorCount Int?
 
   // Metadata
   connectedBy String?
   connectedAt DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  syncLogs ErpSyncLog[]
+  syncLogs  ErpSyncLog[]
+  deletedAt DateTime?
 
   @@unique([tenantId, provider])
   @@index([tenantId])
   @@index([provider])
   @@index([status])
-  deletedAt DateTime?
-
   @@map("erp_connections")
 }
 
@@ -3033,17 +2969,17 @@ model ErpSyncLog {
   erpConnectionId String
 
   // Sync Details
-  syncType    String @db.VarChar(50)
+  syncType   String  @db.VarChar(50)
   // Values: manual, scheduled, webhook, retry
-  direction   String @db.VarChar(20)
+  direction  String  @db.VarChar(20)
   // Values: push, pull
-  entityType  String @db.VarChar(50)
+  entityType String  @db.VarChar(50)
   // Values: expense, purchase_order, budget_item, payment, invoice
-  entityId    String? // Pillar entity ID
-  externalId  String? @db.VarChar(255) // ERP-side ID
+  entityId   String? // Pillar entity ID
+  externalId String? @db.VarChar(255) // ERP-side ID
 
   // Result
-  status      String @default("pending") @db.VarChar(50)
+  status       String  @default("pending") @db.VarChar(50)
   // Values: pending, in_progress, success, failed, conflict, skipped
   errorMessage String? @db.Text
   errorCode    String? @db.VarChar(100)
@@ -3053,15 +2989,16 @@ model ErpSyncLog {
   responsePayload Json? // What was received
 
   // Conflict resolution
-  conflictType    String? @db.VarChar(50) // amount_mismatch, status_mismatch, missing_mapping
+  conflictType    String?   @db.VarChar(50) // amount_mismatch, status_mismatch, missing_mapping
   conflictDetails Json?
   resolvedAt      DateTime?
   resolvedBy      String?
 
-  startedAt  DateTime @default(now())
+  startedAt   DateTime  @default(now())
   completedAt DateTime?
 
   erpConnection ErpConnection @relation(fields: [erpConnectionId], references: [id], onDelete: Cascade)
+  deletedAt     DateTime?
 
   @@index([tenantId])
   @@index([erpConnectionId])
@@ -3069,8 +3006,6 @@ model ErpSyncLog {
   @@index([externalId])
   @@index([status])
   @@index([startedAt])
-  deletedAt DateTime?
-
   @@map("erp_sync_logs")
 }
 
@@ -3080,24 +3015,23 @@ model ErpEntityMapping {
   erpConnectionId String
 
   // Mapping
-  entityType  String @db.VarChar(50) // expense, budget_item, vendor, etc.
+  entityType  String  @db.VarChar(50) // expense, budget_item, vendor, etc.
   internalId  String // Pillar entity ID
-  externalId  String @db.VarChar(255) // ERP-side ID
+  externalId  String  @db.VarChar(255) // ERP-side ID
   externalRef String? @db.VarChar(255) // Human-readable ERP reference
 
   lastSyncedAt DateTime?
-  syncHash     String? @db.VarChar(64) // Hash of last synced data for change detection
+  syncHash     String?   @db.VarChar(64) // Hash of last synced data for change detection
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   @@unique([tenantId, erpConnectionId, entityType, internalId])
   @@unique([tenantId, erpConnectionId, entityType, externalId])
   @@index([tenantId])
   @@index([erpConnectionId])
   @@index([entityType])
-  deletedAt DateTime?
-
   @@map("erp_entity_mappings")
 }
 
@@ -3109,9 +3043,9 @@ model RetainageRecord {
   projectId String
 
   // Source
-  subcontractorId       String?
-  vendorId              String?
-  paymentApplicationId  String? // Which pay app this retainage came from
+  subcontractorId      String?
+  vendorId             String?
+  paymentApplicationId String? // Which pay app this retainage came from
 
   // Retainage Details
   retainagePercent Decimal @db.Decimal(5, 2) // e.g., 10.00
@@ -3134,8 +3068,9 @@ model RetainageRecord {
   updatedAt DateTime @updatedAt
 
   // Relations
-  project  Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  releases RetainageRelease[]
+  project   Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  releases  RetainageRelease[]
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([projectId])
@@ -3143,8 +3078,6 @@ model RetainageRecord {
   @@index([subcontractorId])
   @@index([vendorId])
   @@index([status])
-  deletedAt DateTime?
-
   @@map("retainage_records")
 }
 
@@ -3154,20 +3087,20 @@ model RetainageRelease {
   retainageRecordId String
 
   // Release Details
-  releaseAmount   Decimal  @db.Decimal(15, 2)
-  releaseDate     DateTime @db.Date
-  releaseReason   String   @db.VarChar(50)
+  releaseAmount Decimal  @db.Decimal(15, 2)
+  releaseDate   DateTime @db.Date
+  releaseReason String   @db.VarChar(50)
   // Values: substantial_completion, final_completion, partial_release, contract_closeout
 
   // Approval
-  status      String @default("pending") @db.VarChar(50)
+  status      String    @default("pending") @db.VarChar(50)
   // Values: pending, approved, rejected, paid
   requestedBy String
-  requestedAt DateTime @default(now())
+  requestedAt DateTime  @default(now())
   approvedBy  String?
   approvedAt  DateTime?
   paidAt      DateTime?
-  checkNumber String?  @db.VarChar(100)
+  checkNumber String?   @db.VarChar(100)
 
   // Conditions (lien waivers received, punch list complete, etc.)
   conditions Json @default("[]")
@@ -3178,12 +3111,11 @@ model RetainageRelease {
   updatedAt DateTime @updatedAt
 
   retainageRecord RetainageRecord @relation(fields: [retainageRecordId], references: [id], onDelete: Cascade)
+  deletedAt       DateTime?
 
   @@index([tenantId])
   @@index([retainageRecordId])
   @@index([status])
-  deletedAt DateTime?
-
   @@map("retainage_releases")
 }
 
@@ -3194,12 +3126,12 @@ model CheckRun {
   tenantId String
 
   // Identification
-  runNumber   String   @db.VarChar(50) // Auto-generated: CR-2026-001
-  title       String   @db.VarChar(255) // "Weekly AP Run - June 5, 2026"
-  runDate     DateTime @db.Date
+  runNumber String   @db.VarChar(50) // Auto-generated: CR-2026-001
+  title     String   @db.VarChar(255) // "Weekly AP Run - June 5, 2026"
+  runDate   DateTime @db.Date
 
   // Payment Method
-  paymentMethod String @default("check") @db.VarChar(50)
+  paymentMethod String  @default("check") @db.VarChar(50)
   // Values: check, ach, wire_transfer
   bankAccount   String? @db.VarChar(255) // Bank account identifier
 
@@ -3221,14 +3153,13 @@ model CheckRun {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  items CheckRunItem[]
+  items     CheckRunItem[]
+  deletedAt DateTime?
 
   @@unique([tenantId, runNumber])
   @@index([tenantId])
   @@index([status])
   @@index([runDate])
-  deletedAt DateTime?
-
   @@map("check_runs")
 }
 
@@ -3244,38 +3175,37 @@ model CheckRunItem {
   payeeName String @db.VarChar(255) // Denormalized
 
   // Payment Details
-  amount      Decimal  @db.Decimal(15, 2)
-  description String   @db.Text
-  checkNumber String?  @db.VarChar(100)
-  memo        String?  @db.VarChar(500)
+  amount      Decimal @db.Decimal(15, 2)
+  description String  @db.Text
+  checkNumber String? @db.VarChar(100)
+  memo        String? @db.VarChar(500)
 
   // Source references (what invoices/expenses are being paid)
-  sourceType  String?  @db.VarChar(50)
+  sourceType String? @db.VarChar(50)
   // Values: expense, purchase_order, payment_application, retainage_release, per_diem
-  sourceId    String?
+  sourceId   String?
 
   // Status
-  status String @default("pending") @db.VarChar(50)
+  status     String    @default("pending") @db.VarChar(50)
   // Values: pending, printed, mailed, cleared, void, returned
-  clearedAt DateTime?
-  voidedAt  DateTime?
-  voidReason String? @db.Text
+  clearedAt  DateTime?
+  voidedAt   DateTime?
+  voidReason String?   @db.Text
 
   // Remittance info
   invoiceNumbers String? @db.Text // Comma-separated list of invoice numbers
 
-  sortOrder Int @default(0)
+  sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  checkRun CheckRun @relation(fields: [checkRunId], references: [id], onDelete: Cascade)
+  checkRun  CheckRun  @relation(fields: [checkRunId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([checkRunId])
   @@index([payeeType, payeeId])
   @@index([status])
-  deletedAt DateTime?
-
   @@map("check_run_items")
 }
 
@@ -3293,27 +3223,27 @@ model PerDiemRecord {
   totalDays Int
 
   // Location
-  jobSiteZip  String  @db.VarChar(10)
-  homeZip     String? @db.VarChar(10)
-  city        String? @db.VarChar(100)
-  state       String? @db.VarChar(50)
-  county      String? @db.VarChar(100)
+  jobSiteZip String  @db.VarChar(10)
+  homeZip    String? @db.VarChar(10)
+  city       String? @db.VarChar(100)
+  state      String? @db.VarChar(50)
+  county     String? @db.VarChar(100)
 
   // GSA Rates (captured at time of calculation)
-  lodgingRate   Decimal @db.Decimal(10, 2) // Per night
-  mealsRate     Decimal @db.Decimal(10, 2) // Per day (M&IE)
+  lodgingRate    Decimal @db.Decimal(10, 2) // Per night
+  mealsRate      Decimal @db.Decimal(10, 2) // Per day (M&IE)
   incidentalRate Decimal @default(0) @db.Decimal(10, 2)
   totalDailyRate Decimal @db.Decimal(10, 2) // lodging + meals + incidental
-  fiscalYear    Int // GSA fiscal year used
+  fiscalYear     Int // GSA fiscal year used
 
   // First/Last Day Proration
   firstLastDayRate Decimal? @db.Decimal(10, 2) // 75% of meals rate
 
   // Totals
-  totalLodging    Decimal @db.Decimal(10, 2)
-  totalMeals      Decimal @db.Decimal(10, 2)
+  totalLodging     Decimal @db.Decimal(10, 2)
+  totalMeals       Decimal @db.Decimal(10, 2)
   totalIncidentals Decimal @default(0) @db.Decimal(10, 2)
-  totalAmount     Decimal @db.Decimal(10, 2) // Grand total
+  totalAmount      Decimal @db.Decimal(10, 2) // Grand total
 
   // Status
   status String @default("calculated") @db.VarChar(50)
@@ -3333,33 +3263,32 @@ model PerDiemRecord {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
 
   @@index([tenantId])
   @@index([projectId])
   @@index([workerId])
   @@index([startDate, endDate])
   @@index([status])
-  deletedAt DateTime?
-
   @@map("per_diem_records")
 }
 
 // SYSTEM AUDIT LOGS
 
 model SystemAuditLog {
-  id         String   @id @default(uuid())
-  tenantId   String
-  userId     String?  // The user who performed the action
-  action     String   @db.VarChar(50) // create, update, delete
-  model      String   @db.VarChar(100) // Project, Expense, etc.
-  recordId   String   @db.VarChar(100) // The ID of the modified record
-  oldData    Json?    // State before mutation
-  newData    Json?    // State after mutation
-  createdAt  DateTime @default(now())
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String? // The user who performed the action
+  action    String   @db.VarChar(50) // create, update, delete
+  model     String   @db.VarChar(100) // Project, Expense, etc.
+  recordId  String   @db.VarChar(100) // The ID of the modified record
+  oldData   Json? // State before mutation
+  newData   Json? // State after mutation
+  createdAt DateTime @default(now())
 
-  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([tenantId])
   @@index([tenantId, model])
@@ -3371,20 +3300,20 @@ model SystemAuditLog {
 // FINANCIAL COMPLIANCE
 
 model LienWaiver {
-  id         String   @id @default(uuid())
-  tenantId   String
-  projectId  String
-  vendorId   String?  
-  type       String   @db.VarChar(50) // CONDITIONAL, UNCONDITIONAL
-  status     String   @db.VarChar(50) // DRAFT, PENDING_SIGNATURE, SIGNED
-  amount     Decimal  @db.Decimal(15, 2)
+  id          String    @id @default(uuid())
+  tenantId    String
+  projectId   String
+  vendorId    String?
+  type        String    @db.VarChar(50) // CONDITIONAL, UNCONDITIONAL
+  status      String    @db.VarChar(50) // DRAFT, PENDING_SIGNATURE, SIGNED
+  amount      Decimal   @db.Decimal(15, 2)
   documentUrl String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  deletedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
 
-  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([projectId])
@@ -3392,23 +3321,92 @@ model LienWaiver {
   @@map("lien_waivers")
 }
 
-model OwnerWeeklyReport {
-  id         String   @id @default(uuid())
-  tenantId   String
-  projectId  String
-  status     String   @db.VarChar(50) // GENERATING, COMPLETED, FAILED
-  documentUrl String?
-  startDate  DateTime
-  endDate    DateTime
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  deletedAt  DateTime?
+model PaymentApplication {
+  id                String   @id @default(uuid())
+  tenantId          String
+  projectId         String
+  subcontractorId   String? // If generated by/for a subcontractor
+  applicationNumber Int // E.g., App #1, App #2
+  periodStart       DateTime
+  periodEnd         DateTime
+  dateOfApplication DateTime
 
-  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // G702 Summary Fields
+  originalContractSum      Decimal @db.Decimal(15, 2)
+  netChangeByChangeOrders  Decimal @default(0) @db.Decimal(15, 2)
+  contractSumToDate        Decimal @db.Decimal(15, 2)
+  totalCompletedAndStored  Decimal @default(0) @db.Decimal(15, 2)
+  retainagePercentage      Decimal @default(0) @db.Decimal(5, 2)
+  totalRetainage           Decimal @default(0) @db.Decimal(15, 2)
+  totalEarnedLessRetainage Decimal @default(0) @db.Decimal(15, 2)
+  lessPreviousCertificates Decimal @default(0) @db.Decimal(15, 2)
+  currentPaymentDue        Decimal @default(0) @db.Decimal(15, 2)
+  balanceToFinish          Decimal @default(0) @db.Decimal(15, 2)
+
+  status         String  @default("draft") @db.VarChar(50) // draft, submitted, approved, paid
+  pdfDocumentUrl String? @db.VarChar(500)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Relations
+  tenant        Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project       Project                      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  subcontractor Subcontractor?               @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
+  lineItems     PaymentApplicationLineItem[]
+
+  @@unique([projectId, subcontractorId, applicationNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([status])
+  @@map("payment_applications")
+}
+
+model PaymentApplicationLineItem {
+  id                   String  @id @default(uuid())
+  tenantId             String
+  paymentApplicationId String
+  budgetItemId         String? // Link to Schedule of Values / Budget
+
+  description               String  @db.VarChar(255)
+  scheduledValue            Decimal @db.Decimal(15, 2)
+  workCompletedFromPrevious Decimal @default(0) @db.Decimal(15, 2)
+  workCompletedThisPeriod   Decimal @default(0) @db.Decimal(15, 2)
+  materialsPresentlyStored  Decimal @default(0) @db.Decimal(15, 2)
+  totalCompletedAndStored   Decimal @default(0) @db.Decimal(15, 2)
+  percentageComplete        Decimal @default(0) @db.Decimal(5, 2)
+  balanceToFinish           Decimal @default(0) @db.Decimal(15, 2)
+  retainage                 Decimal @default(0) @db.Decimal(15, 2)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  paymentApplication PaymentApplication @relation(fields: [paymentApplicationId], references: [id], onDelete: Cascade)
+  budgetItem         BudgetItem?        @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([paymentApplicationId])
+  @@map("payment_application_line_items")
+}
+
+model OwnerWeeklyReport {
+  id          String    @id @default(uuid())
+  tenantId    String
+  projectId   String
+  status      String    @db.VarChar(50) // GENERATING, COMPLETED, FAILED
+  documentUrl String?
+  startDate   DateTime
+  endDate     DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([projectId])
   @@map("owner_weekly_reports")
 }
-

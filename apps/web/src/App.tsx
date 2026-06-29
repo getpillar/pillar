@@ -327,6 +327,11 @@ const RetainagePage = lazy(() =>
     default: m.RetainagePage,
   })),
 );
+const PaymentApplicationsPage = lazy(() =>
+  import("./features/finance/pages/PaymentApplicationsPage").then((m) => ({
+    default: m.PaymentApplicationsPage,
+  })),
+);
 const CheckRunsPage = lazy(() =>
   import("./features/finance/pages/CheckRunsPage").then((m) => ({
     default: m.CheckRunsPage,
@@ -667,10 +672,11 @@ export default function App() {
               element={<PurchaseOrderDetailPage />}
             />
 
-            {/* Finance & Retainage */}
-            <Route path="finance/retainage" element={<RetainagePage />} />
+            {/* Finance */}
             <Route path="finance/check-runs" element={<CheckRunsPage />} />
+            <Route path="finance/retainage" element={<RetainagePage />} />
             <Route path="finance/per-diem" element={<PerDiemPage />} />
+            <Route path="projects/:projectId/payment-applications" element={<PaymentApplicationsPage />} />
             <Route
               path="projects/:projectId/per-diem"
               element={<PerDiemPage />}

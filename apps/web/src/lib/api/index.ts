@@ -18,6 +18,8 @@ export * from "./reports.api";
 export * from "./procurement.api";
 export * from "./labor.api";
 export * from "./timecards.api";
+export * from "./payment-applications.api";
+
 export * from "./materials.api";
 export * from "./vendor-risk.api";
 export * from "./fuel-mileage.api";

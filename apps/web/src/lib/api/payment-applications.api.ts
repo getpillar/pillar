@@ -1,0 +1,48 @@
+import { api } from "./core";
+import {
+  PaymentApplication,
+  CreatePaymentApplication,
+  UpdatePaymentApplicationStatus,
+} from "@pillar/shared";
+
+export const PaymentApplicationAPI = {
+  getForProject: async (projectId: string) => {
+    return api.get<PaymentApplication[]>(`/finance/projects/${projectId}/payment-applications`);
+  },
+
+  getById: async (id: string) => {
+    return api.get<PaymentApplication>(`/finance/payment-applications/${id}`);
+  },
+
+  create: async (data: CreatePaymentApplication) => {
+    return api.post<PaymentApplication>(`/finance/payment-applications`, data);
+  },
+
+  updateStatus: async (id: string, data: UpdatePaymentApplicationStatus) => {
+    return api.put<PaymentApplication>(`/finance/payment-applications/${id}/status`, data);
+  },
+
+  downloadPdf: async (id: string) => {
+    // Generate URL or fetch blob directly
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/finance/payment-applications/${id}/pdf`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to generate PDF');
+    }
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Payment_Application_${id}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+};
