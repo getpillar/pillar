@@ -20,9 +20,10 @@ type BurndownDataPoint = {
 
 interface BudgetBurndownChartProps {
   data: BurndownDataPoint[];
+  currency?: string;
 }
 
-export function BudgetBurndownChart({ data }: BudgetBurndownChartProps) {
+export function BudgetBurndownChart({ data, currency = "USD" }: BudgetBurndownChartProps) {
   // Tooltip formatter for currency
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
@@ -44,7 +45,7 @@ export function BudgetBurndownChart({ data }: BudgetBurndownChartProps) {
                   </span>
                 </div>
                 <span className="text-sm font-medium text-white ml-auto">
-                  {formatCurrency(entry.value)}
+                  {formatCurrency(entry.value, currency)}
                 </span>
               </div>
             ))}
@@ -66,13 +67,13 @@ export function BudgetBurndownChart({ data }: BudgetBurndownChartProps) {
                     <p className="flex justify-between">
                       <span>Cost Variance:</span>
                       <span className={cv >= 0 ? "text-[#4A9079]" : "text-[#9E534F]"}>
-                        {cv >= 0 ? "+" : ""}{formatCurrency(cv)}
+                        {cv >= 0 ? "+" : ""}{formatCurrency(cv, currency)}
                       </span>
                     </p>
                     <p className="flex justify-between">
                       <span>Schedule Variance:</span>
                       <span className={sv >= 0 ? "text-[#4A9079]" : "text-[#9E534F]"}>
-                        {sv >= 0 ? "+" : ""}{formatCurrency(sv)}
+                        {sv >= 0 ? "+" : ""}{formatCurrency(sv, currency)}
                       </span>
                     </p>
                   </div>

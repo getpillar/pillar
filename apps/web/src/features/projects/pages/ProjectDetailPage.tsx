@@ -413,7 +413,7 @@ export function ProjectDetailPage() {
         <StatCard
           icon={DollarSign}
           label="Budget"
-          value={formatCurrency(Number(project.budget) || 0)}
+          value={formatCurrency(Number(project.budget) || 0, project.currency || "USD")}
         />
         <StatCard
           icon={Calendar}

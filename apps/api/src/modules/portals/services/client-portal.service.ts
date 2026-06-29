@@ -251,7 +251,7 @@ export const getProjectUpdates = async (token: string, limit: number = 20) => {
 export const getProjectBudget = async (token: string) => {
   const project = await prisma.project.findFirst({
     where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
-    select: { id: true, budget: true },
+    select: { id: true, budget: true, currency: true },
   });
 
   if (!project) {
@@ -279,6 +279,7 @@ export const getProjectBudget = async (token: string) => {
       totalBudget,
       percentSpent,
       isOnBudget: totalSpent <= totalBudget,
+      currency: project.currency,
     },
   };
 };
