@@ -74,6 +74,7 @@ export const getBudgetAnalytics = async (
 
   return {
     data: {
+      currency: project.currency,
       summary: {
         totalBudget: Number(project.budget) || totalEstimated,
         totalEstimated,

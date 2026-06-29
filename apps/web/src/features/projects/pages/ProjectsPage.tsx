@@ -31,6 +31,7 @@ interface ProjectItem {
   startDate?: string;
   endDate?: string;
   budget?: number;
+  currency?: string;
   progress?: number;
   _count?: { tasks: number; members: number };
 }
@@ -194,6 +195,7 @@ export function ProjectsPage() {
                     name: formData.get("name"),
                     description: formData.get("description"),
                     projectType: formData.get("projectType"),
+                    currency: formData.get("currency") || "USD",
                   }),
                 );
               }}
@@ -242,6 +244,22 @@ export function ProjectsPage() {
                     <option value="commercial">Commercial</option>
                     <option value="renovation">Renovation</option>
                     <option value="land_development">Land Development</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#E1E1E1] tracking-wide uppercase mb-2">
+                    Currency
+                  </label>
+                  <select
+                    name="currency"
+                    defaultValue="USD"
+                    className="w-full px-4 py-2.5 bg-[#0A0A0A] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B]/50 transition-colors"
+                  >
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="GBP">GBP (£)</option>
+                    <option value="CAD">CAD ($)</option>
+                    <option value="AUD">AUD ($)</option>
                   </select>
                 </div>
               </div>

@@ -106,6 +106,7 @@ export const createExpense = async (params: {
         amount: Number(amount),
         description: params.description,
         category: params.category,
+        currency: project.currency,
         tenantId,
         createdBy: userId,
         expenseDate: new Date(params.expenseDate),

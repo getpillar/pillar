@@ -11,7 +11,7 @@ import type { LucideIcon } from "lucide-react";
 import { api, budgetApi } from "@/lib/api";
 import { BudgetBurndownChart } from "../components/BudgetBurndownChart";
 
-function BurndownChartSection({ projectId }: { projectId: string }) {
+function BurndownChartSection({ projectId, currency }: { projectId: string, currency: string }) {
   const { data, isLoading } = useQuery({
     queryKey: ["budget-burndown", projectId],
     queryFn: () => budgetApi.getBurndown(projectId),
@@ -30,7 +30,7 @@ function BurndownChartSection({ projectId }: { projectId: string }) {
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#A68B5B] border-t-transparent" />
         </div>
       ) : burndownData.length > 0 ? (
-        <BudgetBurndownChart data={burndownData} />
+        <BudgetBurndownChart data={burndownData} currency={currency} />
       ) : (
         <div className="h-[400px] flex items-center justify-center text-[#4A5568] text-sm">
           No burndown data available
@@ -96,7 +96,7 @@ export function BudgetAnalyticsPage() {
     );
   }
 
-  const { summary, byCategory, overBudgetItems, spendingTrend } = analytics;
+  const { summary, byCategory, overBudgetItems, spendingTrend, currency = "USD" } = analytics;
   const categoryData = Object.entries(
     byCategory as Record<
       string,
@@ -135,20 +135,20 @@ export function BudgetAnalyticsPage() {
         <SummaryCard
           icon={DollarSign}
           label="Total Budget"
-          value={formatCurrency(summary.totalBudget)}
+          value={formatCurrency(summary.totalBudget, currency)}
           accent="#A68B5B"
         />
         <SummaryCard
           icon={DollarSign}
           label="Spent"
-          value={formatCurrency(summary.totalActual)}
+          value={formatCurrency(summary.totalActual, currency)}
           subtext={`${summary.percentSpent}%`}
           accent="#8B7EC8"
         />
         <SummaryCard
           icon={summary.totalVariance >= 0 ? TrendingUp : TrendingDown}
           label="Variance"
-          value={formatCurrency(Math.abs(summary.totalVariance))}
+          value={formatCurrency(Math.abs(summary.totalVariance), currency)}
           subtext={summary.totalVariance >= 0 ? "Under budget" : "Over budget"}
           accent={summary.totalVariance >= 0 ? "#4A9079" : "#9E534F"}
         />
@@ -168,7 +168,7 @@ export function BudgetAnalyticsPage() {
             Budget by Category
           </h3>
           {categoryData.length > 0 ? (
-            <CategoryDonutChart data={categoryData} />
+            <CategoryDonutChart data={categoryData} currency={currency} />
           ) : (
             <div className="h-[300px] flex items-center justify-center text-[#4A5568] text-sm">
               No category data
@@ -182,7 +182,7 @@ export function BudgetAnalyticsPage() {
             Estimated vs Actual
           </h3>
           {categoryData.length > 0 ? (
-            <CategoryComparisonChart data={categoryData} />
+            <CategoryComparisonChart data={categoryData} currency={currency} />
           ) : (
             <div className="h-[300px] flex items-center justify-center text-[#4A5568] text-sm">
               No comparison data
@@ -192,7 +192,7 @@ export function BudgetAnalyticsPage() {
       </div>
 
       {/* Budget Burndown Chart (Earned Value Analysis) */}
-      <BurndownChartSection projectId={projectId!} />
+      <BurndownChartSection projectId={projectId!} currency={currency} />
 
       {/* Spending Trend */}
       {spendingTrend.length > 0 && (
@@ -200,7 +200,7 @@ export function BudgetAnalyticsPage() {
           <h3 className="text-sm font-medium text-white mb-6">
             Daily Spending (Last 30 Days)
           </h3>
-          <TrendBarChart data={spendingTrend as TrendDatum[]} />
+          <TrendBarChart data={spendingTrend as TrendDatum[]} currency={currency} />
         </div>
       )}
 
@@ -232,7 +232,7 @@ export function BudgetAnalyticsPage() {
                     </span>
                   </div>
                   <span className="text-[#D4796E] font-medium">
-                    +{formatCurrency(item.overBy)}
+                    +{formatCurrency(item.overBy, currency)}
                   </span>
                 </div>
               ),
@@ -244,7 +244,7 @@ export function BudgetAnalyticsPage() {
   );
 }
 
-function CategoryDonutChart({ data }: { data: CategoryDatum[] }) {
+function CategoryDonutChart({ data, currency }: { data: CategoryDatum[], currency: string }) {
   const total = data.reduce((sum, item) => sum + item.estimated, 0);
   let offset = 0;
   const gradientStops = data
@@ -271,7 +271,7 @@ function CategoryDonutChart({ data }: { data: CategoryDatum[] }) {
               Total
             </span>
             <span className="mt-2 text-sm text-white font-medium text-center px-3">
-              {formatCurrency(total)}
+              {formatCurrency(total, currency)}
             </span>
           </div>
         </div>
@@ -298,7 +298,7 @@ function CategoryDonutChart({ data }: { data: CategoryDatum[] }) {
                 </span>
               </div>
               <div className="mt-2 text-xs text-[#718096]">
-                Planned {formatCurrency(item.estimated)}
+                Planned {formatCurrency(item.estimated, currency)}
               </div>
             </div>
           );
@@ -308,7 +308,7 @@ function CategoryDonutChart({ data }: { data: CategoryDatum[] }) {
   );
 }
 
-function CategoryComparisonChart({ data }: { data: CategoryDatum[] }) {
+function CategoryComparisonChart({ data, currency }: { data: CategoryDatum[], currency: string }) {
   const maxValue = Math.max(
     ...data.flatMap((item) => [item.estimated, item.actual]),
     1,
@@ -324,7 +324,7 @@ function CategoryComparisonChart({ data }: { data: CategoryDatum[] }) {
           <div className="flex items-center justify-between gap-4 text-sm">
             <span className="text-white">{item.name}</span>
             <span className="text-[#718096]">
-              {formatCurrency(item.actual)}
+              {formatCurrency(item.actual, currency)}
             </span>
           </div>
           <div className="mt-3 space-y-2">
@@ -333,12 +333,14 @@ function CategoryComparisonChart({ data }: { data: CategoryDatum[] }) {
               value={item.estimated}
               maxValue={maxValue}
               color="#2A2A2A"
+              currency={currency}
             />
             <MetricBar
               label="Actual"
               value={item.actual}
               maxValue={maxValue}
               color="#A68B5B"
+              currency={currency}
             />
           </div>
         </div>
@@ -347,7 +349,7 @@ function CategoryComparisonChart({ data }: { data: CategoryDatum[] }) {
   );
 }
 
-function TrendBarChart({ data }: { data: TrendDatum[] }) {
+function TrendBarChart({ data, currency }: { data: TrendDatum[], currency: string }) {
   const maxAmount = Math.max(...data.map((item) => item.amount), 1);
 
   return (
@@ -362,7 +364,7 @@ function TrendBarChart({ data }: { data: TrendDatum[] }) {
             style={{
               height: `${Math.max((item.amount / maxAmount) * 140, 6)}px`,
             }}
-            title={`${item.date}: ${formatCurrency(item.amount)}`}
+            title={`${item.date}: ${formatCurrency(item.amount, currency)}`}
           />
           <span className="text-[10px] text-[#4A5568]">
             {item.date.slice(5)}
@@ -378,17 +380,19 @@ function MetricBar({
   value,
   maxValue,
   color,
+  currency,
 }: {
   label: string;
   value: number;
   maxValue: number;
   color: string;
+  currency: string;
 }) {
   return (
     <div>
       <div className="flex items-center justify-between gap-4 text-[11px] uppercase tracking-[0.12em] text-[#4A5568] mb-1">
         <span>{label}</span>
-        <span>{formatCurrency(value)}</span>
+        <span>{formatCurrency(value, currency)}</span>
       </div>
       <div className="h-2 bg-[#0A0A0A] overflow-hidden">
         <div

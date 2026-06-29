@@ -8,7 +8,7 @@ import {
   FileText,
   CheckCircle2,
 } from "lucide-react";
-import { formatDate } from "@pillar/shared";
+import { formatDate, formatCurrency } from "@pillar/shared";
 
 type PortalOverview = {
   id: string;
@@ -63,6 +63,7 @@ type PortalBudget = {
   totalBudget: number;
   percentSpent: number;
   isOnBudget: boolean;
+  currency: string;
 };
 
 async function readJson<T>(input: string): Promise<T> {
@@ -304,7 +305,7 @@ export function ClientPortalPage() {
                 </span>
                 <span className="text-sm text-[#5F5548] text-right">
                   Spent of<br/>
-                  <span className="font-medium">{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(budget.totalBudget)}</span>
+                  <span className="font-medium">{formatCurrency(budget.totalBudget, budget.currency || "USD")}</span>
                 </span>
               </div>
               <div className="mt-4 h-2 bg-[#E9DDC8] overflow-hidden">
