@@ -5,6 +5,7 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import type { Readable } from "stream";
+import { prisma } from "@pillar/database";
 
 // Define fonts for pdfmake
 const fonts = {
@@ -88,7 +89,9 @@ export const generateLienWaiverPdf = async (data: {
       },
       { text: "\n" },
       {
-        text: `Upon receipt by the undersigned of a check in the sum of $${Number(data.amount).toFixed(
+        text: `Upon receipt by the undersigned of a check in the sum of $${Number(
+          data.amount,
+        ).toFixed(
           2,
         )} payable to the undersigned, and when the check has been properly endorsed and has been paid by the bank... this document shall become effective to release any mechanic's lien, stop notice, or bond right the undersigned has on the job.`,
       },
@@ -122,27 +125,167 @@ export const generateOwnerWeeklyReportPdf = async (data: {
   startDate: Date;
   endDate: Date;
 }): Promise<string> => {
+  const { tenantId, projectId, reportId, startDate, endDate } = data;
+
+  // Fetch real data from Prisma
+  const [
+    project,
+    weatherDelays,
+    tasks,
+    incidents,
+    changeOrders,
+    expenses,
+    photos,
+  ] = await Promise.all([
+    prisma.project.findUnique({ where: { id: projectId, tenantId } }),
+    prisma.weatherDelay.findMany({
+      where: {
+        tenantId,
+        projectId,
+        delayDate: { gte: startDate, lte: endDate },
+      },
+    }),
+    prisma.task.findMany({
+      where: {
+        tenantId,
+        projectId,
+        OR: [
+          { status: "in_progress" },
+          { status: "completed", updatedAt: { gte: startDate, lte: endDate } },
+        ],
+      },
+    }),
+    prisma.safetyIncident.findMany({
+      where: {
+        tenantId,
+        projectId,
+        createdAt: { gte: startDate, lte: endDate },
+      },
+    }),
+    prisma.changeOrder.findMany({
+      where: {
+        tenantId,
+        projectId,
+        createdAt: { gte: startDate, lte: endDate },
+      },
+    }),
+    prisma.expense.findMany({
+      where: {
+        tenantId,
+        projectId,
+        createdAt: { gte: startDate, lte: endDate },
+      },
+    }),
+    prisma.photo.findMany({
+      where: {
+        tenantId,
+        projectId,
+        createdAt: { gte: startDate, lte: endDate },
+      },
+      take: 4,
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+
+  if (!project) {
+    throw new Error(`Project ${projectId} not found`);
+  }
+
+  // Fetch photo buffers safely (fallback if URL is broken)
+  const fetchImageAsBase64 = async (url: string): Promise<string | null> => {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) return null;
+      const arrayBuffer = await response.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      return `data:${response.headers.get("content-type") || "image/jpeg"};base64,${buffer.toString("base64")}`;
+    } catch (error) {
+      return null; // Silently fail image fetch for report stability
+    }
+  };
+
+  const photoContents: any[] = [];
+  if (photos.length > 0) {
+    for (const photo of photos) {
+      const base64 = await fetchImageAsBase64(photo.url);
+      if (base64) {
+        photoContents.push({
+          image: base64,
+          width: 250,
+          margin: [0, 5, 0, 15],
+        });
+      }
+      if (photo.caption) {
+        photoContents.push({
+          text: photo.caption,
+          italics: true,
+          fontSize: 10,
+          margin: [0, 0, 0, 10],
+        });
+      }
+    }
+  }
+
+  // Aggregate Financials
+  const totalExpenses = expenses.reduce(
+    (acc, exp) => acc + exp.amount.toNumber(),
+    0,
+  );
+
+  // Build Document Definition
   const docDefinition: TDocumentDefinitions = {
     content: [
       { text: "WEEKLY OWNER REPORT", style: "header" },
-      { text: "\n\n" },
-      {
-        text: `Project ID: ${data.projectId}`,
-      },
-      {
-        text: `Period: ${data.startDate.toISOString().split("T")[0]} to ${
-          data.endDate.toISOString().split("T")[0]
-        }`,
-      },
-      { text: "\n\n" },
-      { text: "1. Weather Delays", style: "subheader" },
-      { text: "No significant weather delays reported this week." },
       { text: "\n" },
-      { text: "2. Financial Snapshot", style: "subheader" },
-      { text: "Budget remains on track. Retainage held: $0.00" },
+      { text: `Project: ${project.name}`, style: "subheader" },
+      {
+        text: `Period: ${startDate.toISOString().split("T")[0]} to ${endDate.toISOString().split("T")[0]}`,
+      },
       { text: "\n" },
-      { text: "3. Progress Photos", style: "subheader" },
-      { text: "[Photos would be injected here in a production build]" },
+
+      { text: "1. Weather Delays", style: "sectionHeader" },
+      weatherDelays.length > 0
+        ? {
+            ul: weatherDelays.map(
+              (wd) =>
+                `${wd.delayDate.toISOString().split("T")[0]} - ${wd.weatherType} (${wd.hoursLost} hours lost)`,
+            ),
+          }
+        : { text: "No significant weather delays reported this week." },
+      { text: "\n" },
+
+      { text: "2. Schedule Progress", style: "sectionHeader" },
+      tasks.length > 0
+        ? {
+            ul: tasks.map((t) => `${t.title} [${t.status}]`),
+          }
+        : { text: "No tasks updated this week." },
+      { text: "\n" },
+
+      { text: "3. Safety Incidents", style: "sectionHeader" },
+      incidents.length > 0
+        ? {
+            ul: incidents.map((inc) => `${inc.incidentNumber} - ${inc.title}`),
+          }
+        : { text: "No safety incidents reported this week." },
+      { text: "\n" },
+
+      { text: "4. Change Orders", style: "sectionHeader" },
+      changeOrders.length > 0
+        ? {
+            ul: changeOrders.map((co) => `${co.coNumber} - ${co.title}`),
+          }
+        : { text: "No change orders submitted this week." },
+      { text: "\n" },
+
+      { text: "5. Financial Snapshot (Weekly)", style: "sectionHeader" },
+      { text: `Total Expenses Logged This Week: $${totalExpenses.toFixed(2)}` },
+      { text: "\n" },
+
+      { text: "6. Progress Photos", style: "sectionHeader" },
+      photoContents.length > 0
+        ? photoContents
+        : { text: "No photos uploaded this week." },
     ],
     styles: {
       header: {
@@ -151,6 +294,11 @@ export const generateOwnerWeeklyReportPdf = async (data: {
         alignment: "center",
       },
       subheader: {
+        fontSize: 16,
+        bold: true,
+        margin: [0, 5, 0, 5],
+      },
+      sectionHeader: {
         fontSize: 14,
         bold: true,
         margin: [0, 10, 0, 5],
@@ -162,5 +310,5 @@ export const generateOwnerWeeklyReportPdf = async (data: {
   };
 
   const buffer = await generatePdfBuffer(docDefinition);
-  return uploadPdfToS3Mock(buffer, `owner-report-${data.reportId}.pdf`);
+  return uploadPdfToS3Mock(buffer, `owner-report-${reportId}.pdf`);
 };
