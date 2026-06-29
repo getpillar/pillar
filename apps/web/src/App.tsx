@@ -287,6 +287,17 @@ const PurchaseOrdersPage = lazy(() =>
     default: m.PurchaseOrdersPage,
   })),
 );
+const BidPackagesPage = lazy(() =>
+  import("@/features/procurement/pages/BidPackagesPage").then((m) => ({
+    default: m.BidPackagesPage,
+  })),
+);
+const BidLevelingMatrixPage = lazy(() =>
+  import("@/features/procurement/pages/BidLevelingMatrixPage").then((m) => ({
+    default: m.BidLevelingMatrixPage,
+  })),
+);
+
 const PurchaseOrderDetailPage = lazy(() =>
   import("@/features/procurement/pages/PurchaseOrderDetailPage").then((m) => ({
     default: m.PurchaseOrderDetailPage,
@@ -675,6 +686,14 @@ export default function App() {
             <Route
               path="/projects/:projectId/purchase-orders/:purchaseOrderId"
               element={<PurchaseOrderDetailPage />}
+            />
+            <Route
+              path="/projects/:projectId/procurement/bid-packages"
+              element={<BidPackagesPage />}
+            />
+            <Route
+              path="/projects/:projectId/procurement/bid-packages/:id/leveling"
+              element={<BidLevelingMatrixPage />}
             />
 
             {/* Finance */}
