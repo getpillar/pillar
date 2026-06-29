@@ -6,6 +6,7 @@ import {
 } from "../../../common/schemas/common.schema.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import * as ProjectService from "../services/project.service.js";
+import * as ScopeCreepService from "../services/scope-creep.service.js";
 
 const createProjectSchema = z.object({
   name: z.string().min(1),
@@ -95,6 +96,32 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
 
     await fastify.cache.set(cacheKey, project);
     return reply.send({ success: true, data: project });
+  });
+
+  // Get project scope creep
+  fastify.get("/:id/scope-creep", async (request, reply) => {
+    const { id } = idParamSchema.parse(request.params);
+    const tenantId = request.tenantId;
+
+    if (!tenantId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    try {
+      const data = await ScopeCreepService.getScopeCreepData(id, tenantId);
+      return reply.send({ success: true, data });
+    } catch (error: any) {
+      if (error.message === "Project not found") {
+        return reply.status(404).send({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Project not found" },
+        });
+      }
+      throw error;
+    }
   });
 
   // Create project
