@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // Project Types
 export type ProjectType =
   | "residential"
@@ -46,5 +48,35 @@ export interface ProjectSummary {
   budgetSpent: number;
   budgetTotal: number;
   tasksCompleted: number;
-  tasksTotal: number;
 }
+
+export interface ScopeCreepData {
+  hasBaseline: boolean;
+  baselineBudget: number | null;
+  baselineScheduleDays: number | null;
+  budgetImpactAmount: number;
+  budgetCreepPercentage: number;
+  budgetAlertLevel: "ok" | "warning" | "critical";
+  scheduleImpactDays: number;
+  scheduleCreepPercentage: number;
+  scheduleAlertLevel: "ok" | "warning" | "critical";
+}
+
+export const ScopeCreepResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.object({
+    hasBaseline: z.boolean(),
+    baselineBudget: z.number().nullable(),
+    baselineScheduleDays: z.number().nullable(),
+    budgetImpactAmount: z.number(),
+    budgetCreepPercentage: z.number(),
+    budgetAlertLevel: z.enum(["ok", "warning", "critical"]),
+    scheduleImpactDays: z.number(),
+    scheduleCreepPercentage: z.number(),
+    scheduleAlertLevel: z.enum(["ok", "warning", "critical"]),
+  }).optional(),
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+  }).optional(),
+});

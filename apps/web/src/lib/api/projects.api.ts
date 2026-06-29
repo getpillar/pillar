@@ -1,5 +1,5 @@
 import { api } from "./core";
-import type { ProjectSummary, ProjectHealthResult } from "@pillar/shared";
+import type { ProjectSummary, ProjectHealthResult, ScopeCreepData } from "@pillar/shared";
 
 // Projects API
 export const projectsApi = {
@@ -13,6 +13,8 @@ export const projectsApi = {
     api.get<{ data: ProjectSummary }>(`/projects/${id}/dashboard`),
   getHealth: (id: string) =>
     api.get<{ data: ProjectHealthResult }>(`/projects/${id}/health`),
+  getScopeCreep: (id: string) =>
+    api.get<{ data: ScopeCreepData }>(`/projects/${id}/scope-creep`),
 };
 
 // Project Updates API

@@ -20,6 +20,7 @@ import { formatCurrency, formatDate } from "@pillar/shared";
 import type { LucideIcon } from "lucide-react";
 import type { AxiosError } from "axios";
 import { toast } from "sonner";
+import { ScopeCreepCard } from "../components/ScopeCreepCard";
 
 interface TaskItem {
   id: string;
@@ -425,6 +426,10 @@ export function ProjectDetailPage() {
           label="Tasks"
           value={`${tasksCompleted}/${tasksTotal}`}
         />
+      </div>
+
+      <div className="mb-6">
+        <ScopeCreepCard projectId={id!} />
       </div>
 
       {/* Tasks */}
