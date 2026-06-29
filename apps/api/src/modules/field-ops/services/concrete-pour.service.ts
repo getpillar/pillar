@@ -1,0 +1,136 @@
+import { prisma } from "@pillar/database";
+
+export interface CreateConcretePourData {
+  ticketNumber: string;
+  supplier: string;
+  mixDesign: string;
+  volume: number;
+  unit?: string;
+  dispatchTime?: string;
+  arrivalTime?: string;
+  pourStartTime?: string;
+  finishTime?: string;
+  slump?: number;
+  airContent?: number;
+  temperature?: number;
+  location?: string;
+  notes?: string;
+  budgetItemId?: string;
+}
+
+export interface UpdateConcretePourData extends Partial<CreateConcretePourData> {}
+
+export const concretePourService = {
+  async getPours(tenantId: string, projectId: string) {
+    return prisma.concretePour.findMany({
+      where: { tenantId, projectId },
+      orderBy: { createdAt: "desc" },
+    });
+  },
+
+  async getPourById(id: string, tenantId: string) {
+    return prisma.concretePour.findUnique({
+      where: { id, tenantId },
+    });
+  },
+
+  async createPour(tenantId: string, projectId: string, userId: string, data: CreateConcretePourData) {
+    // If tied to a budget item, we must enforce that the total poured volume does not exceed estimatedQuantity
+    if (data.budgetItemId) {
+      const budgetItem = await prisma.budgetItem.findUnique({
+        where: { id: data.budgetItemId, tenantId },
+      });
+
+      if (!budgetItem) {
+        throw new Error("Budget item not found");
+      }
+
+      if (budgetItem.estimatedQuantity) {
+        const existingPours = await prisma.concretePour.aggregate({
+          where: { budgetItemId: data.budgetItemId, tenantId },
+          _sum: { volume: true },
+        });
+
+        const currentTotal = existingPours._sum.volume?.toNumber() || 0;
+        if (currentTotal + data.volume > budgetItem.estimatedQuantity.toNumber()) {
+          throw new Error(`Cannot exceed estimated budget quantity of ${budgetItem.estimatedQuantity.toNumber()} ${budgetItem.unit || 'units'}. Current total: ${currentTotal}, Attempting to add: ${data.volume}`);
+        }
+      }
+    }
+
+    return prisma.concretePour.create({
+      data: {
+        tenantId,
+        projectId,
+        createdBy: userId,
+        ticketNumber: data.ticketNumber,
+        supplier: data.supplier,
+        mixDesign: data.mixDesign,
+        volume: data.volume,
+        unit: data.unit || "CY",
+        dispatchTime: data.dispatchTime ? new Date(data.dispatchTime) : null,
+        arrivalTime: data.arrivalTime ? new Date(data.arrivalTime) : null,
+        pourStartTime: data.pourStartTime ? new Date(data.pourStartTime) : null,
+        finishTime: data.finishTime ? new Date(data.finishTime) : null,
+        slump: data.slump,
+        airContent: data.airContent,
+        temperature: data.temperature,
+        location: data.location,
+        notes: data.notes,
+        budgetItemId: data.budgetItemId,
+      },
+    });
+  },
+
+  async updatePour(id: string, tenantId: string, data: UpdateConcretePourData) {
+    const existing = await prisma.concretePour.findUnique({
+      where: { id, tenantId },
+    });
+
+    if (!existing) {
+      throw new Error("Concrete pour not found");
+    }
+
+    const budgetItemId = data.budgetItemId !== undefined ? data.budgetItemId : existing.budgetItemId;
+    
+    // Check volume limit again if volume is being updated and there is an associated budget item
+    if (budgetItemId && data.volume !== undefined && data.volume !== existing.volume.toNumber()) {
+      const budgetItem = await prisma.budgetItem.findUnique({
+        where: { id: budgetItemId, tenantId },
+      });
+
+      if (budgetItem && budgetItem.estimatedQuantity) {
+        const otherPours = await prisma.concretePour.aggregate({
+          where: { budgetItemId, tenantId, id: { not: id } },
+          _sum: { volume: true },
+        });
+
+        const otherTotal = otherPours._sum.volume?.toNumber() || 0;
+        if (otherTotal + data.volume > budgetItem.estimatedQuantity.toNumber()) {
+          throw new Error(`Cannot exceed estimated budget quantity of ${budgetItem.estimatedQuantity.toNumber()} ${budgetItem.unit || 'units'}. Other pours total: ${otherTotal}, Attempting to update to: ${data.volume}`);
+        }
+      }
+    }
+
+    return prisma.concretePour.update({
+      where: { id, tenantId },
+      data: {
+        ticketNumber: data.ticketNumber,
+        supplier: data.supplier,
+        mixDesign: data.mixDesign,
+        volume: data.volume,
+        unit: data.unit,
+        dispatchTime: data.dispatchTime ? new Date(data.dispatchTime) : (data.dispatchTime === null ? null : undefined),
+        arrivalTime: data.arrivalTime ? new Date(data.arrivalTime) : (data.arrivalTime === null ? null : undefined),
+        pourStartTime: data.pourStartTime ? new Date(data.pourStartTime) : (data.pourStartTime === null ? null : undefined),
+        finishTime: data.finishTime ? new Date(data.finishTime) : (data.finishTime === null ? null : undefined),
+        slump: data.slump,
+        airContent: data.airContent,
+        temperature: data.temperature,
+        location: data.location,
+        notes: data.notes,
+        budgetItemId: data.budgetItemId,
+      },
+    });
+  },
+};

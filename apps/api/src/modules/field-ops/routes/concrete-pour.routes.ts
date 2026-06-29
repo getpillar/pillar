@@ -1,0 +1,115 @@
+import { FastifyPluginAsync } from "fastify";
+import { z } from "zod";
+import { concretePourService, type CreateConcretePourData, type UpdateConcretePourData } from "../services/concrete-pour.service.js";
+
+export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.get(
+    "/projects/:projectId/concrete-pours",
+    {
+      schema: {
+        tags: ["Field Operations", "Concrete Pours"],
+        summary: "Get Concrete Pours for a Project",
+        params: z.object({
+          projectId: z.string().uuid(),
+        }),
+      },
+    },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const user = request.user as any;
+      const tenantId = user.tenantId;
+
+      const pours = await concretePourService.getPours(tenantId, projectId);
+      return reply.send({ success: true, data: pours });
+    }
+  );
+
+  fastify.post(
+    "/projects/:projectId/concrete-pours",
+    {
+      schema: {
+        tags: ["Field Operations", "Concrete Pours"],
+        summary: "Log a New Concrete Pour",
+        params: z.object({
+          projectId: z.string().uuid(),
+        }),
+        body: z.object({
+          ticketNumber: z.string(),
+          supplier: z.string(),
+          mixDesign: z.string(),
+          volume: z.number(),
+          unit: z.string().optional(),
+          dispatchTime: z.string().optional(),
+          arrivalTime: z.string().optional(),
+          pourStartTime: z.string().optional(),
+          finishTime: z.string().optional(),
+          slump: z.number().optional(),
+          airContent: z.number().optional(),
+          temperature: z.number().optional(),
+          location: z.string().optional(),
+          notes: z.string().optional(),
+          budgetItemId: z.string().uuid().optional(),
+        }),
+      },
+    },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const user = request.user as any;
+      const tenantId = user.tenantId;
+
+      try {
+        const pour = await concretePourService.createPour(
+          tenantId,
+          projectId,
+          user.id,
+          request.body as CreateConcretePourData
+        );
+        return reply.status(201).send({ success: true, data: pour });
+      } catch (error: any) {
+        return reply.status(400).send({ success: false, error: error.message });
+      }
+    }
+  );
+
+  fastify.put(
+    "/concrete-pours/:id",
+    {
+      schema: {
+        tags: ["Field Operations", "Concrete Pours"],
+        summary: "Update a Concrete Pour",
+        params: z.object({
+          id: z.string().uuid(),
+        }),
+        body: z.object({
+          ticketNumber: z.string().optional(),
+          supplier: z.string().optional(),
+          mixDesign: z.string().optional(),
+          volume: z.number().optional(),
+          unit: z.string().optional(),
+          dispatchTime: z.string().nullable().optional(),
+          arrivalTime: z.string().nullable().optional(),
+          pourStartTime: z.string().nullable().optional(),
+          finishTime: z.string().nullable().optional(),
+          slump: z.number().nullable().optional(),
+          airContent: z.number().nullable().optional(),
+          temperature: z.number().nullable().optional(),
+          location: z.string().nullable().optional(),
+          notes: z.string().nullable().optional(),
+          budgetItemId: z.string().uuid().nullable().optional(),
+        }),
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const user = request.user as any;
+      const tenantId = user.tenantId;
+
+      try {
+        const pour = await concretePourService.updatePour(id, tenantId, request.body as UpdateConcretePourData);
+        return reply.send({ success: true, data: pour });
+      } catch (error: any) {
+        return reply.status(400).send({ success: false, error: error.message });
+      }
+    }
+  );
+};

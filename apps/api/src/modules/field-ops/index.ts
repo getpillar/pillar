@@ -1,3 +1,4 @@
+export * from "./routes/concrete-pour.routes.js";
 export * from "./routes/fip-checklist.routes.js";
 export * from "./routes/inspection.routes.js";
 export * from "./routes/punch-list.routes.js";
@@ -7,6 +8,7 @@ export * from "./routes/site-logistics.routes.js";
 export * from "./routes/tool-crib.routes.js";
 export * from "./routes/utility-locate.routes.js";
 export * from "./routes/waste-management.routes.js";
+export * as ConcretePourService from "./services/concrete-pour.service.js";
 export * as FipChecklistService from "./services/fip-checklist.service.js";
 export * as InspectionService from "./services/inspection.service.js";
 export * as PunchListService from "./services/punch-list.service.js";

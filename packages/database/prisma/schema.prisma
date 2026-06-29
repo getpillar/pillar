@@ -39,6 +39,7 @@ model Tenant {
   PaymentApplication      PaymentApplication[]
   FinancialLedgerRecord   FinancialLedgerRecord[]
   BidPackage              BidPackage[]
+  ConcretePour            ConcretePour[]
 
   @@map("tenants")
 }
@@ -278,6 +279,7 @@ model Project {
   PaymentApplication    PaymentApplication[]
   FinancialLedgerRecord FinancialLedgerRecord[]
   BidPackage            BidPackage[]
+  ConcretePour          ConcretePour[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -320,9 +322,11 @@ model BudgetItem {
   category      String    @db.VarChar(100)
   description   String    @db.Text
   estimatedCost Decimal   @db.Decimal(15, 2)
-  actualCost    Decimal   @default(0) @db.Decimal(15, 2)
-  status        String    @default("pending") @db.VarChar(50)
-  notes         String?   @db.Text
+  actualCost        Decimal   @default(0) @db.Decimal(15, 2)
+  estimatedQuantity Decimal?  @db.Decimal(15, 2)
+  unit              String?   @db.VarChar(20)
+  status            String    @default("pending") @db.VarChar(50)
+  notes             String?   @db.Text
   dueDate       DateTime? @db.Date
 
   // Alert thresholds
@@ -338,6 +342,7 @@ model BudgetItem {
   purchaseOrders             PurchaseOrder[]
   deletedAt                  DateTime?
   PaymentApplicationLineItem PaymentApplicationLineItem[]
+  ConcretePour               ConcretePour[]
 
   @@index([tenantId])
   @@index([projectId])
@@ -3535,4 +3540,45 @@ model OwnerWeeklyReport {
   @@index([tenantId])
   @@index([projectId])
   @@map("owner_weekly_reports")
+}
+// CONCRETE POUR TICKETING
+model ConcretePour {
+  id             String   @id @default(uuid())
+  tenantId       String
+  projectId      String
+  budgetItemId   String?
+  
+  ticketNumber   String   @db.VarChar(100)
+  supplier       String   @db.VarChar(255)
+  mixDesign      String   @db.VarChar(255) // E.g. "4000 PSI", "Self-Consolidating"
+  volume         Decimal  @db.Decimal(10, 2)
+  unit           String   @default("CY") @db.VarChar(20) // Cubic Yards / Cubic Meters
+  
+  // Timestamps
+  dispatchTime   DateTime?
+  arrivalTime    DateTime?
+  pourStartTime  DateTime?
+  finishTime     DateTime?
+
+  // Quality Control Testing
+  slump          Decimal? @db.Decimal(5, 2)
+  airContent     Decimal? @db.Decimal(5, 2)
+  temperature    Decimal? @db.Decimal(5, 2)
+  
+  location       String?  @db.VarChar(255) // Where it was poured
+  notes          String?  @db.Text
+  
+  createdBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  project        Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant         Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  budgetItem     BudgetItem? @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
+  
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([ticketNumber])
+  @@map("concrete_pours")
 }

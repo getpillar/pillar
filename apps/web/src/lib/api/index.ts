@@ -21,6 +21,7 @@ export * from "./timecards.api";
 export * from "./payment-applications.api";
 
 export * from "./materials.api";
+export * from "./concrete.api";
 export * from "./vendor-risk.api";
 export * from "./fuel-mileage.api";
 export * from "./invitations.api";

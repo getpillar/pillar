@@ -35,6 +35,7 @@ import { resourceBookingRoutes } from "./modules/field-ops/index.js";
 import { toolCribRoutes } from "./modules/field-ops/index.js";
 import { wasteManagementRoutes } from "./modules/field-ops/index.js";
 import { fipChecklistRoutes } from "./modules/field-ops/index.js";
+import { concretePourRoutes } from "./modules/field-ops/index.js";
 
 import { changeOrderRoutes } from "./modules/change-orders/index.js";
 import { subcontractorRoutes } from "./modules/subcontractors/index.js";
@@ -358,6 +359,9 @@ export async function buildApp() {
       await instance.register(fipChecklistRoutes, {
         prefix: "/fip-checklists",
       });
+
+      // Concrete Pours
+      await instance.register(concretePourRoutes);
 
       // Change Orders
       await instance.register(changeOrderRoutes, {

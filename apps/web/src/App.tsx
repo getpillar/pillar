@@ -184,6 +184,11 @@ const FipChecklistsPage = lazy(() =>
     default: m.FipChecklistsPage,
   })),
 );
+const ConcretePoursPage = lazy(() =>
+  import("@/features/field-ops/pages/ConcretePoursPage").then((m) => ({
+    default: m.ConcretePoursPage,
+  })),
+);
 const InventoryPage = lazy(() =>
   import("@/features/inventory/pages/InventoryPage").then((m) => ({
     default: m.InventoryPage,
@@ -642,6 +647,12 @@ export default function App() {
             <Route
               path="/projects/:projectId/fip-checklists"
               element={<FipChecklistsPage />}
+            />
+
+            {/* Concrete Pours */}
+            <Route
+              path="/projects/:projectId/concrete-pours"
+              element={<ConcretePoursPage />}
             />
 
             {/* Change Orders */}
