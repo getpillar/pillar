@@ -38,6 +38,7 @@ model Tenant {
   ownerWeeklyReports      OwnerWeeklyReport[]
   PaymentApplication      PaymentApplication[]
   FinancialLedgerRecord   FinancialLedgerRecord[]
+  BidPackage              BidPackage[]
 
   @@map("tenants")
 }
@@ -276,6 +277,7 @@ model Project {
   ownerWeeklyReports    OwnerWeeklyReport[]
   PaymentApplication    PaymentApplication[]
   FinancialLedgerRecord FinancialLedgerRecord[]
+  BidPackage            BidPackage[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -569,6 +571,7 @@ model Subcontractor {
   insuranceCertificates InsuranceCertificate[]
   deletedAt             DateTime?
   PaymentApplication    PaymentApplication[]
+  Bid                   Bid[]
 
   @@unique([tenantId, email])
   @@unique([id, tenantId])
@@ -2190,6 +2193,103 @@ model Vendor {
   @@index([category])
   @@index([isActive])
   @@map("vendors")
+}
+
+// BIDDING & PROCUREMENT
+
+model BidPackage {
+  id          String    @id @default(uuid())
+  tenantId    String
+  projectId   String
+  title       String    @db.VarChar(255)
+  scopeOfWork String?   @db.Text
+  dueDate     DateTime?
+  status      String    @default("DRAFT") @db.VarChar(50) // DRAFT, OPEN, CLOSED, AWARDED
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  items   BidPackageItem[]
+  bids    Bid[]
+
+  @@index([tenantId, projectId])
+  @@index([status])
+  @@map("bid_packages")
+}
+
+model BidPackageItem {
+  id                String   @id @default(uuid())
+  bidPackageId      String
+  description       String   @db.VarChar(500)
+  estimatedQuantity Decimal? @db.Decimal(15, 2)
+  unit              String?  @db.VarChar(50)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  bidPackage             BidPackage              @relation(fields: [bidPackageId], references: [id], onDelete: Cascade)
+  bidItems               BidItem[]
+  bidLevelingAdjustments BidLevelingAdjustment[]
+
+  @@index([bidPackageId])
+  @@map("bid_package_items")
+}
+
+model Bid {
+  id              String   @id @default(uuid())
+  bidPackageId    String
+  subcontractorId String
+  status          String   @default("SUBMITTED") @db.VarChar(50) // SUBMITTED, UNDER_REVIEW, REJECTED, AWARDED
+  totalAmount     Decimal  @default(0) @db.Decimal(15, 2)
+  submittedAt     DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  bidPackage    BidPackage              @relation(fields: [bidPackageId], references: [id], onDelete: Cascade)
+  subcontractor Subcontractor           @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
+  items         BidItem[]
+  adjustments   BidLevelingAdjustment[]
+
+  @@unique([bidPackageId, subcontractorId])
+  @@index([bidPackageId])
+  @@index([subcontractorId])
+  @@map("bids")
+}
+
+model BidItem {
+  id               String   @id @default(uuid())
+  bidId            String
+  bidPackageItemId String
+  amount           Decimal  @default(0) @db.Decimal(15, 2)
+  isIncluded       Boolean  @default(true) // Whether the sub included this scope
+  notes            String?  @db.Text
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  bid            Bid            @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  bidPackageItem BidPackageItem @relation(fields: [bidPackageItemId], references: [id], onDelete: Cascade)
+
+  @@unique([bidId, bidPackageItemId])
+  @@index([bidId])
+  @@index([bidPackageItemId])
+  @@map("bid_items")
+}
+
+model BidLevelingAdjustment {
+  id               String   @id @default(uuid())
+  bidId            String
+  bidPackageItemId String? // Optional, if it applies to a specific line item, else generic plug
+  amount           Decimal  @db.Decimal(15, 2) // Can be positive (plug for missing scope) or negative (discount)
+  reason           String   @db.VarChar(500)
+  createdBy        String   @db.VarChar(100) // UserId of the GC adding the plug
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  bid            Bid             @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  bidPackageItem BidPackageItem? @relation(fields: [bidPackageItemId], references: [id], onDelete: Cascade)
+
+  @@index([bidId])
+  @@index([bidPackageItemId])
+  @@map("bid_leveling_adjustments")
 }
 
 // PURCHASE ORDERS
