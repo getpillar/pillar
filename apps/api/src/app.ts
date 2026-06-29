@@ -68,6 +68,7 @@ import { checkRunRoutes } from "./modules/finance/index.js";
 import { perDiemRoutes } from "./modules/finance/index.js";
 import { paymentApplicationRoutes } from "./modules/finance/index.js";
 import { lienWaiverRoutes } from "./modules/finance/index.js";
+import { ledgerRoutes } from "./modules/finance/index.js";
 import { ownerReportRoutes } from "./modules/reports/index.js";
 import { insuranceCertificateRoutes } from "./modules/compliance/index.js";
 import { toolBoxTalkRoutes } from "./modules/compliance/index.js";
@@ -381,6 +382,9 @@ export async function buildApp() {
       await instance.register(checkRunRoutes, {
         prefix: "/check-runs",
       });
+
+      // Ledger
+      await instance.register(ledgerRoutes);
 
       // Per Diem
       await instance.register(perDiemRoutes, {

@@ -37,6 +37,7 @@ model Tenant {
   lienWaivers             LienWaiver[]
   ownerWeeklyReports      OwnerWeeklyReport[]
   PaymentApplication      PaymentApplication[]
+  FinancialLedgerRecord   FinancialLedgerRecord[]
 
   @@map("tenants")
 }
@@ -274,6 +275,7 @@ model Project {
   lienWaivers           LienWaiver[]
   ownerWeeklyReports    OwnerWeeklyReport[]
   PaymentApplication    PaymentApplication[]
+  FinancialLedgerRecord FinancialLedgerRecord[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -340,6 +342,30 @@ model BudgetItem {
   @@index([projectId, tenantId])
   @@index([category])
   @@map("budget_items")
+}
+
+// FINANCIAL LEDGER
+model FinancialLedgerRecord {
+  id             String   @id @default(uuid())
+  tenantId       String
+  projectId      String
+  amount         Decimal  @db.Decimal(15, 2)
+  currency       String   @default("USD") @db.VarChar(3)
+  entryType      String   @db.VarChar(50) // "CREDIT", "DEBIT"
+  sourceCategory String   @db.VarChar(100) // "EXPENSE", "PAYMENT_APPLICATION", "PURCHASE_ORDER", "CHECK_RUN"
+  sourceId       String   @db.VarChar(100) // ID of the related entity
+  description    String   @db.Text
+  metadata       Json? // Optional metadata like vendor, previous state, etc.
+  recordedAt     DateTime @default(now())
+  recordedBy     String?  @db.VarChar(100) // UserId of the actor
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, projectId])
+  @@index([sourceId])
+  @@index([recordedAt])
+  @@map("financial_ledgers")
 }
 
 // EXPENSE TRACKING
