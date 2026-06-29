@@ -1,6 +1,7 @@
 import { prisma } from "@pillar/database";
 import type { CreatePurchaseOrderItemInput } from "@pillar/shared";
 import { generateSequence } from "../../../common/utils/sequence.util.js";
+import { backgroundQueue } from "../../../common/integrations/notifications.js";
 
 const generatePONumber = async (_tenantId: string, projectId: string) => {
   return generateSequence(prisma, projectId, "PO", "PO", 3);
@@ -398,6 +399,27 @@ export const changePurchaseOrderStatus = async (
 
     return result;
   });
+
+  if (status === "approved" && po.status !== "approved") {
+    const waiver = await prisma.lienWaiver.create({
+      data: {
+        tenantId,
+        projectId: po.projectId,
+        vendorId: po.vendorId,
+        type: "CONDITIONAL",
+        amount: updated.totalAmount,
+        status: "DRAFT",
+      },
+    });
+
+    await backgroundQueue.add("generate-lien-waiver", {
+      tenantId,
+      projectId: po.projectId,
+      waiverId: waiver.id,
+      type: "CONDITIONAL",
+      amount: updated.totalAmount,
+    });
+  }
 
   return { data: updated };
 };

@@ -251,6 +251,11 @@ const SubmittalsPage = lazy(() =>
     default: m.SubmittalsPage,
   })),
 );
+const LienWaiversPage = lazy(() =>
+  import("@/features/projects/pages/LienWaiversPage").then((m) => ({
+    default: m.LienWaiversPage,
+  })),
+);
 const DocumentVersionsPage = lazy(() =>
   import("@/features/documents/pages/DocumentVersionsPage").then((m) => ({
     default: m.DocumentVersionsPage,
@@ -677,6 +682,7 @@ export default function App() {
             <Route path="finance/retainage" element={<RetainagePage />} />
             <Route path="finance/per-diem" element={<PerDiemPage />} />
             <Route path="projects/:projectId/payment-applications" element={<PaymentApplicationsPage />} />
+            <Route path="projects/:projectId/lien-waivers" element={<LienWaiversPage />} />
             <Route
               path="projects/:projectId/per-diem"
               element={<PerDiemPage />}
