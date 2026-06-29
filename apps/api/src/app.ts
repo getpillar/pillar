@@ -387,13 +387,11 @@ export async function buildApp() {
         prefix: "/per-diem",
       });
 
-      // Retainage
-      await instance.register(retainageRoutes, {
-        prefix: "/retainage",
-      });
 
       // Payment Applications
-      await instance.register(paymentApplicationRoutes);
+      await instance.register(paymentApplicationRoutes, {
+        prefix: "/finance/payment-applications",
+      });
     },
     { prefix: "/api/v1" },
   );

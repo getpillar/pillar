@@ -7,7 +7,7 @@ import {
 
 export const PaymentApplicationAPI = {
   getForProject: async (projectId: string) => {
-    return api.get<PaymentApplication[]>(`/finance/projects/${projectId}/payment-applications`);
+    return api.get<PaymentApplication[]>(`/finance/payment-applications/projects/${projectId}`);
   },
 
   getById: async (id: string) => {
