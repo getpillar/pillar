@@ -365,6 +365,12 @@ export function ProjectDetailPage() {
             Purchase Orders <ArrowUpRight className="h-3 w-3" />
           </Link>
           <Link
+            to={`/projects/${id}/lien-waivers`}
+            className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
+          >
+            Lien Waivers <ArrowUpRight className="h-3 w-3" />
+          </Link>
+          <Link
             to={`/projects/${id}/timecards`}
             className="text-xs text-[#4A5568] hover:text-[#A68B5B] transition-colors flex items-center gap-1 tracking-wide uppercase"
           >

@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { generateSequence } from "../../../common/utils/sequence.util.js";
+import { backgroundQueue } from "../../../common/integrations/notifications.js";
 
 export const getCheckRuns = async (tenantId: string) => {
   const runs = await prisma.checkRun.findMany({
@@ -150,12 +151,73 @@ export const processCheckRun = async (id: string, tenantId: string) => {
       },
     });
 
+    const items = await tx.checkRunItem.findMany({ where: { checkRunId: id } });
+
     await tx.checkRunItem.updateMany({
       where: { checkRunId: id },
       data: {
         status: updatedRun.paymentMethod === "check" ? "printed" : "cleared",
       },
     });
+
+    if (updatedRun.paymentMethod !== "check") {
+      for (const item of items) {
+        let projectId: string | null = null;
+        let vendorId: string | null = null;
+
+        if (item.sourceType === "purchase_order" && item.sourceId) {
+          const po = await tx.purchaseOrder.findUnique({ where: { id: item.sourceId } });
+          if (po) {
+            projectId = po.projectId;
+            vendorId = po.vendorId;
+          }
+        } else if (item.sourceType === "expense" && item.sourceId) {
+          const expense = await tx.expense.findUnique({ where: { id: item.sourceId } });
+          if (expense) {
+            projectId = expense.projectId;
+            // Expense does not have vendorId
+          }
+        } else if (item.sourceType === "payment_application" && item.sourceId) {
+          const payApp = await tx.paymentApplication.findUnique({ where: { id: item.sourceId } });
+          if (payApp) {
+            projectId = payApp.projectId;
+            vendorId = payApp.subcontractorId;
+          }
+        } else if (item.sourceType === "retainage_release" && item.sourceId) {
+          const release = await tx.retainageRelease.findUnique({ 
+            where: { id: item.sourceId },
+            include: { retainageRecord: true } 
+          });
+          if (release) {
+            projectId = release.retainageRecord.projectId;
+            vendorId = release.retainageRecord.subcontractorId;
+          }
+        }
+
+        if (projectId && (item.payeeType === "vendor" || item.payeeType === "subcontractor")) {
+          const finalVendorId = vendorId || item.payeeId;
+          
+          const waiver = await tx.lienWaiver.create({
+            data: {
+              tenantId,
+              projectId,
+              vendorId: finalVendorId,
+              type: "UNCONDITIONAL",
+              amount: item.amount,
+              status: "DRAFT",
+            }
+          });
+
+          await backgroundQueue.add("generate-lien-waiver", {
+            tenantId,
+            projectId,
+            waiverId: waiver.id,
+            type: "UNCONDITIONAL",
+            amount: Number(item.amount),
+          });
+        }
+      }
+    }
 
     return updatedRun;
   });
