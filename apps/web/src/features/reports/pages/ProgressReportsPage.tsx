@@ -74,8 +74,30 @@ export function ProgressReportsPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const report = data?.data?.data as any;
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadPdf = async () => {
+    try {
+      const urlParam = period === "weekly" ? `weekly/pdf?weekStart=${weekStart}` : `monthly/pdf?month=${monthStr}`;
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/reports/projects/${projectId}/${urlParam}`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+        }
+      });
+      if (!response.ok) throw new Error('Failed to download PDF');
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const dateStr = period === "weekly" ? weekStart : monthStr;
+      a.download = `Progress_Report_${period}_${dateStr}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error("Error downloading PDF:", error);
+    }
   };
 
   if (isLoading) {
@@ -104,7 +126,7 @@ export function ProgressReportsPage() {
         description="Auto-generated project progress reports from daily logs, expenses, and task data."
         actions={
           <button
-            onClick={handlePrint}
+            onClick={handleDownloadPdf}
             className="flex items-center gap-2 px-5 py-2.5 border border-[#A68B5B] text-[#A68B5B] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#A68B5B] hover:text-[#0A0A0A] transition-all duration-500 print:hidden"
           >
             <Printer className="h-4 w-4" />

@@ -9,6 +9,7 @@ import {
   FileText,
   CheckCircle,
   AlertTriangle,
+  Download,
 } from "lucide-react";
 import { api, projectsApi } from "@/lib/api";
 import type { AxiosError } from "axios";
@@ -77,6 +78,30 @@ export function DailyReportsPage() {
   });
 
   const reports = data?.data?.data?.items || [];
+
+  const handleDownloadPdf = async (id: string) => {
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/reports/daily-reports/${id}/pdf`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+        }
+      });
+      if (!response.ok) throw new Error('Failed to download PDF');
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Daily_Report_${id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error("Error downloading PDF:", error);
+    }
+  };
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -184,6 +209,14 @@ export function DailyReportsPage() {
                     Pending
                   </span>
                 )}
+                
+                <button 
+                  onClick={() => handleDownloadPdf(report.id)}
+                  className="p-2 ml-4 text-[#4A5568] hover:text-white transition-colors"
+                  title="Export to PDF"
+                >
+                  <Download className="h-4 w-4" />
+                </button>
               </div>
 
               <div className="grid grid-cols-3 gap-4 mt-4">
