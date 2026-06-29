@@ -1,6 +1,7 @@
 import { prisma } from "@pillar/database";
 import { generateSequence } from "../../../common/utils/sequence.util.js";
 import { backgroundQueue } from "../../../common/integrations/notifications.js";
+import { ledgerService } from "./ledger.service.js";
 
 export const getCheckRuns = async (tenantId: string) => {
   const runs = await prisma.checkRun.findMany({
@@ -215,6 +216,28 @@ export const processCheckRun = async (id: string, tenantId: string) => {
             type: "UNCONDITIONAL",
             amount: Number(item.amount),
           });
+        }
+
+        if (projectId) {
+          let sourceCategory: any = "CHECK_RUN";
+          if (item.sourceType === "expense") sourceCategory = "EXPENSE";
+          else if (item.sourceType === "payment_application") sourceCategory = "PAYMENT_APPLICATION";
+          else if (item.sourceType === "purchase_order") sourceCategory = "PURCHASE_ORDER";
+          else if (item.sourceType === "retainage_release") sourceCategory = "RETAINAGE";
+          
+          await ledgerService.recordEntry(
+            {
+              tenantId,
+              projectId,
+              amount: item.amount,
+              currency: "USD",
+              entryType: "DEBIT",
+              sourceCategory,
+              sourceId: item.sourceId || item.id,
+              description: `Payment cleared for ${item.sourceType} via Check Run`,
+            },
+            tx
+          );
         }
       }
     }
