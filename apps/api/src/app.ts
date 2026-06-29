@@ -46,7 +46,10 @@ import { photoRoutes } from "./modules/documents/index.js";
 import { submittalRoutes } from "./modules/submittals/index.js";
 import { blueprintRoutes } from "./modules/documents/index.js";
 import { revisionOverlayRoutes } from "./modules/documents/index.js";
-import { purchaseOrderRoutes } from "./modules/procurement/index.js";
+import {
+  purchaseOrderRoutes,
+  biddingRoutes,
+} from "./modules/procurement/index.js";
 import { vendorRoutes } from "./modules/procurement/index.js";
 import { workerRoutes } from "./modules/labor/index.js";
 import { shiftRoutes } from "./modules/labor/index.js";
@@ -269,6 +272,9 @@ export async function buildApp() {
       });
       await instance.register(purchaseOrderRoutes, {
         prefix: "/purchase-orders",
+      });
+      await instance.register(biddingRoutes, {
+        prefix: "/bidding",
       });
       await instance.register(vendorRoutes, { prefix: "/vendors" });
       await instance.register(workerRoutes, { prefix: "/workers" });
