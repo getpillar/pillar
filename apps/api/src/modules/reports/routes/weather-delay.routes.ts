@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import PdfPrinter from "pdfmake";
 import {
   idParamSchema,
   projectIdParamSchema,
@@ -103,6 +104,84 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     return reply.send({ success: true, data: result.data });
+  });
+
+  fastify.get("/projects/:projectId/summary/pdf", async (request, reply) => {
+    const { projectId } = projectIdParamSchema.parse(request.params);
+    const tenantId = request.tenantId;
+
+    if (!tenantId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const result = await WeatherDelayService.getWeatherDelaySummary(
+      projectId,
+      tenantId,
+    );
+
+    const project = await fastify.prisma.project.findUnique({
+      where: { id: projectId, tenantId },
+    });
+
+    const summary = result.data;
+    
+    const fonts = {
+      Helvetica: {
+        normal: "Helvetica",
+        bold: "Helvetica-Bold",
+        italics: "Helvetica-Oblique",
+        bolditalics: "Helvetica-BoldOblique"
+      }
+    };
+    const printer = new (PdfPrinter as any)(fonts);
+
+    const breakdownBody: any[][] = [
+      [{ text: "Weather Type", bold: true }, { text: "Occurrences", bold: true }, { text: "Hours Lost", bold: true }]
+    ];
+
+    for (const [type, stats] of Object.entries(summary.byType)) {
+      breakdownBody.push([
+        type, 
+        stats.count.toString(), 
+        stats.hoursLost.toString()
+      ]);
+    }
+
+    const docDefinition: any = {
+      defaultStyle: { font: "Helvetica", fontSize: 10 },
+      content: [
+        { text: "WEATHER DELAY SUMMARY REPORT", style: "header", alignment: "center", margin: [0, 0, 0, 20] },
+        { text: `PROJECT: ${project?.name || "Unknown"}`, margin: [0, 0, 0, 20] },
+        
+        { text: "OVERALL STATISTICS", style: "subheader", margin: [0, 0, 0, 10] },
+        { text: `Total Delay Events: ${summary.totalDelays}`, margin: [0, 0, 0, 5] },
+        { text: `Total Hours Lost: ${summary.totalHoursLost}`, margin: [0, 0, 0, 5] },
+        { text: `Total Full Days Lost: ${summary.totalFullDaysLost}`, margin: [0, 0, 0, 20] },
+
+        { text: "BREAKDOWN BY TYPE", style: "subheader", margin: [0, 0, 0, 10] },
+        {
+          table: {
+            headerRows: 1,
+            widths: ["*", "*", "*"],
+            body: breakdownBody
+          }
+        }
+      ],
+      styles: {
+        header: { fontSize: 18, bold: true },
+        subheader: { fontSize: 14, bold: true, fillColor: "#eeeeee" }
+      }
+    };
+
+    const pdfDoc = printer.createPdfKitDocument(docDefinition);
+    
+    reply.header("Content-Type", "application/pdf");
+    reply.header("Content-Disposition", `attachment; filename="Weather_Delay_Summary.pdf"`);
+    
+    return reply.send(pdfDoc);
   });
 
   fastify.get("/:id", async (request, reply) => {

@@ -158,6 +158,30 @@ export function WeatherDelaysPage() {
     });
   };
 
+  const handleDownloadPdf = async () => {
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/reports/weather-delays/projects/${projectId}/summary/pdf`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+        }
+      });
+      if (!response.ok) throw new Error('Failed to download PDF');
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Weather_Delay_Summary_${projectId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (error) {
+      console.error("Error downloading PDF:", error);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -183,13 +207,22 @@ export function WeatherDelaysPage() {
         title="Weather Delay Log"
         description="Track lost work days due to weather conditions to formally justify schedule extensions to owners and stakeholders."
         actions={
-          <button
-            onClick={() => setShowCreate(true)}
-            className="flex items-center gap-2 px-5 py-2.5 border border-[#A68B5B] text-[#A68B5B] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#A68B5B] hover:text-[#0A0A0A] transition-all duration-500"
-          >
-            <Plus className="h-4 w-4" />
-            Log Delay
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleDownloadPdf}
+              className="flex items-center gap-2 px-5 py-2.5 border border-[#A68B5B] text-[#A68B5B] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#A68B5B] hover:text-[#0A0A0A] transition-all duration-500"
+            >
+              <FileText className="h-4 w-4" />
+              Export PDF
+            </button>
+            <button
+              onClick={() => setShowCreate(true)}
+              className="flex items-center gap-2 px-5 py-2.5 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-all duration-500"
+            >
+              <Plus className="h-4 w-4" />
+              Log Delay
+            </button>
+          </div>
         }
       />
 

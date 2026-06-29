@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import PdfPrinter from "pdfmake";
 import {
   idParamSchema,
   projectIdParamSchema,
@@ -104,6 +105,108 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     return reply.send({ success: true, data: result.data });
+  });
+
+  fastify.get("/:id/pdf", async (request, reply) => {
+    const { id } = idParamSchema.parse(request.params);
+    const tenantId = request.tenantId;
+
+    if (!tenantId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const result = await DailyReportService.getDailyReportById(id, tenantId);
+
+    if (result.error === "NOT_FOUND" || !result.data) {
+      return reply.status(404).send({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Report not found" },
+      });
+    }
+
+    const report = result.data;
+    
+    const fonts = {
+      Helvetica: {
+        normal: "Helvetica",
+        bold: "Helvetica-Bold",
+        italics: "Helvetica-Oblique",
+        bolditalics: "Helvetica-BoldOblique"
+      }
+    };
+    const printer = new (PdfPrinter as any)(fonts);
+
+    const docDefinition: any = {
+      defaultStyle: { font: "Helvetica", fontSize: 10 },
+      content: [
+        { text: "DAILY CONSTRUCTION REPORT", style: "header", alignment: "center", margin: [0, 0, 0, 20] },
+        {
+          columns: [
+            { width: "50%", text: `PROJECT: ${report.project?.name || "Unknown"}` },
+            { width: "50%", text: `DATE: ${report.reportDate.toISOString().split("T")[0]}` },
+          ],
+          margin: [0, 0, 0, 10]
+        },
+        {
+          columns: [
+            { width: "50%", text: `PREPARED BY: ${report.author?.name || "Unknown"}` },
+            { width: "50%", text: `STATUS: ${report.supervisorSignOff ? "Signed Off" : "Draft"}` },
+          ],
+          margin: [0, 0, 0, 20]
+        },
+        { text: "WEATHER & SITE CONDITIONS", style: "subheader", margin: [0, 0, 0, 10] },
+        {
+          table: {
+            widths: ["*", "*", "*"],
+            body: [
+              [
+                { text: "Weather", bold: true },
+                { text: "Temperature", bold: true },
+                { text: "Humidity", bold: true }
+              ],
+              [
+                report.weather || "N/A",
+                report.temperature !== null ? `${report.temperature}°F` : "N/A",
+                report.humidity !== null ? `${report.humidity}%` : "N/A"
+              ]
+            ]
+          },
+          margin: [0, 0, 0, 20]
+        },
+        { text: "WORK SUMMARY", style: "subheader", margin: [0, 0, 0, 10] },
+        { text: report.workSummary || "No work summary provided.", margin: [0, 0, 0, 20] },
+        { text: "ISSUES & OBSERVATIONS", style: "subheader", margin: [0, 0, 0, 10] },
+        { text: report.issues || "No issues reported.", margin: [0, 0, 0, 20] },
+        { text: "SAFETY NOTES", style: "subheader", margin: [0, 0, 0, 10] },
+        { text: report.safetyNotes || "No safety notes.", margin: [0, 0, 0, 20] },
+        { text: "RESOURCES", style: "subheader", margin: [0, 0, 0, 10] },
+        {
+          table: {
+            widths: ["*", "*"],
+            body: [
+              [{ text: "Total Workers", bold: true }, report.workersCount?.toString() || "0"],
+              [{ text: "Equipment Used", bold: true }, report.equipmentUsed || "None"],
+              [{ text: "Materials Used", bold: true }, report.materialsUsed || "None"]
+            ]
+          },
+          margin: [0, 0, 0, 20]
+        }
+      ],
+      styles: {
+        header: { fontSize: 18, bold: true },
+        subheader: { fontSize: 14, bold: true, fillColor: "#eeeeee" }
+      }
+    };
+
+    const pdfDoc = printer.createPdfKitDocument(docDefinition);
+    
+    reply.header("Content-Type", "application/pdf");
+    reply.header("Content-Disposition", `attachment; filename="Daily_Report_${report.reportDate.toISOString().split("T")[0]}.pdf"`);
+    
+    return reply.send(pdfDoc);
   });
 
   fastify.post("/", async (request, reply) => {
