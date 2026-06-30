@@ -19,6 +19,7 @@ import {
   FileDiff,
 } from "lucide-react";
 import { progressReportApi } from "@/lib/api";
+import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { PageHeader } from "@/components/ui";
 
 type Period = "weekly" | "monthly";
@@ -80,7 +81,7 @@ export function ProgressReportsPage() {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/reports/projects/${projectId}/${urlParam}`, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+          'Authorization': `Bearer ${useAuthStore.getState().accessToken}`
         }
       });
       if (!response.ok) throw new Error('Failed to download PDF');

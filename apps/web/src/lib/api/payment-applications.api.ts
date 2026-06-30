@@ -1,4 +1,5 @@
 import { api } from "./core";
+import { useAuthStore } from "@/features/auth/stores/auth.store";
 import {
   PaymentApplication,
   CreatePaymentApplication,
@@ -27,7 +28,7 @@ export const PaymentApplicationAPI = {
     const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/finance/payment-applications/${id}/pdf`, {
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+        'Authorization': `Bearer ${useAuthStore.getState().accessToken}`
       }
     });
 

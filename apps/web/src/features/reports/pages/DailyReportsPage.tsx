@@ -12,6 +12,7 @@ import {
   Download,
 } from "lucide-react";
 import { api, projectsApi } from "@/lib/api";
+import { useAuthStore } from "@/features/auth/stores/auth.store";
 import type { AxiosError } from "axios";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { MentionTextarea, renderTextWithMentions } from "@/components/ui/MentionTextarea";
@@ -85,7 +86,7 @@ export function DailyReportsPage() {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/reports/daily-reports/${id}/pdf`, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+          'Authorization': `Bearer ${useAuthStore.getState().accessToken}`
         }
       });
       if (!response.ok) throw new Error('Failed to download PDF');

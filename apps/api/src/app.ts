@@ -137,7 +137,13 @@ export async function buildApp() {
   });
 
   // Register plugins
-  await app.register(helmet);
+  await app.register(helmet, {
+    hsts: {
+      maxAge: 31536000,
+      includeSubDomains: true,
+      preload: true,
+    },
+  });
   await app.register(cors, {
     origin: env.CORS_ORIGIN,
     credentials: true,

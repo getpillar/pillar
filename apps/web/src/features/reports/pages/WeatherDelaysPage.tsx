@@ -21,6 +21,7 @@ import {
   FileText,
 } from "lucide-react";
 import { weatherDelayApi } from "@/lib/api";
+import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import { WEATHER_DELAY_TYPE_VARIANT } from "@/lib/constants";
 
@@ -163,7 +164,7 @@ export function WeatherDelaysPage() {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/reports/weather-delays/projects/${projectId}/summary/pdf`, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+          'Authorization': `Bearer ${useAuthStore.getState().accessToken}`
         }
       });
       if (!response.ok) throw new Error('Failed to download PDF');
