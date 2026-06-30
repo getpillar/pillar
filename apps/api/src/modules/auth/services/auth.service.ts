@@ -114,6 +114,23 @@ export const loginUser = async ({
   return { data: { user, defaultMembership } };
 };
 
+export const revokeRefreshTokenFamily = async (hashedToken: string) => {
+  const storedToken = await prisma.refreshToken.findUnique({
+    where: { token: hashedToken },
+  });
+
+  if (!storedToken) {
+    return { error: "INVALID_TOKEN" };
+  }
+
+  await prisma.refreshToken.updateMany({
+    where: { familyId: storedToken.familyId },
+    data: { revokedAt: new Date() },
+  });
+
+  return { success: true };
+};
+
 export const verifyRefreshToken = async (hashedToken: string) => {
   const storedToken = await prisma.refreshToken.findUnique({
     where: { token: hashedToken },

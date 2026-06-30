@@ -91,7 +91,15 @@ export const getPreferences = async (tenantId: string, userId: string) => {
 export const updatePreferences = async (
   tenantId: string,
   userId: string,
-  updates: Record<string, unknown>,
+  updates: {
+    inAppEnabled?: boolean;
+    emailEnabled?: boolean;
+    digestFrequency?: "immediate" | "daily" | "weekly" | "none";
+    notifyTaskAssigned?: boolean;
+    notifyRfiAssigned?: boolean;
+    notifyRfiResponse?: boolean;
+    notifyProjectUpdates?: boolean;
+  },
 ) => {
   const preference = await prisma.notificationPreference.upsert({
     where: { tenantId_userId: { tenantId, userId } },

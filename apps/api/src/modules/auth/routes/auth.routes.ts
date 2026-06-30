@@ -217,6 +217,21 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     });
   });
 
+  fastify.post("/logout", async (request, reply) => {
+    const { refreshToken } = request.body as { refreshToken?: string };
+    if (!refreshToken) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "MISSING_TOKEN", message: "Refresh token required" },
+      });
+    }
+
+    const hashedToken = hashToken(refreshToken);
+    await AuthService.revokeRefreshTokenFamily(hashedToken);
+
+    return reply.send({ success: true });
+  });
+
   fastify.get(
     "/me",
     {
