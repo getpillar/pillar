@@ -69,6 +69,11 @@ const SubcontractorsPage = lazy(() =>
     default: m.SubcontractorsPage,
   })),
 );
+const SubcontractorDetailPage = lazy(() =>
+  import("@/features/subcontractors/pages/SubcontractorDetailPage").then((m) => ({
+    default: m.SubcontractorDetailPage,
+  })),
+);
 const DailyReportsPage = lazy(() =>
   import("@/features/reports/pages/DailyReportsPage").then((m) => ({
     default: m.DailyReportsPage,
@@ -467,6 +472,7 @@ export default function App() {
 
             {/* Subcontractor Management */}
             <Route path="/subcontractors" element={<SubcontractorsPage />} />
+            <Route path="/subcontractors/:id" element={<SubcontractorDetailPage />} />
 
             {/* Top-level Analytics */}
             <Route path="/budget-analytics" element={<GlobalAnalyticsPage />} />

@@ -213,4 +213,54 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
     return reply.status(204).send();
   });
+
+  fastify.post("/:id/portal-access", async (request, reply) => {
+    const { id } = idParamSchema.parse(request.params);
+    const tenantId = request.tenantId;
+
+    if (!tenantId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const result = await SubcontractorService.enablePortalAccess(id, tenantId);
+
+    if (result.error === "NOT_FOUND") {
+      return reply.status(404).send({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Subcontractor not found" },
+      });
+    }
+
+    await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+
+    return reply.send({ success: true, data: result.data });
+  });
+
+  fastify.delete("/:id/portal-access", async (request, reply) => {
+    const { id } = idParamSchema.parse(request.params);
+    const tenantId = request.tenantId;
+
+    if (!tenantId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const result = await SubcontractorService.disablePortalAccess(id, tenantId);
+
+    if (result.error === "NOT_FOUND") {
+      return reply.status(404).send({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Subcontractor not found" },
+      });
+    }
+
+    await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+
+    return reply.send({ success: true, data: result.data });
+  });
 };
