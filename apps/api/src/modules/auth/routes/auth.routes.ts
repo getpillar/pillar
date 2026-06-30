@@ -154,7 +154,17 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.post("/refresh", async (request, reply) => {
+  fastify.post(
+    "/refresh",
+    {
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: "1 minute",
+        },
+      },
+    },
+    async (request, reply) => {
     const { refreshToken } = request.body as { refreshToken?: string };
     if (!refreshToken) {
       return reply.status(400).send({

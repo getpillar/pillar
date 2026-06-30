@@ -146,6 +146,8 @@ export async function buildApp() {
   await app.register(etag);
   await app.register(jwt, {
     secret: env.JWT_SECRET,
+    sign: { algorithm: "HS256" },
+    verify: { algorithms: ["HS256"] },
   });
 
   await app.register(fastifyRawBody, {
