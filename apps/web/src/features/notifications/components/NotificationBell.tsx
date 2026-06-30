@@ -58,23 +58,31 @@ export function NotificationBell() {
   useEffect(() => {
     if (!accessToken) return;
 
-    const streamUrl = notificationsApi.getStreamUrl(accessToken);
-    const eventSource = new EventSource(streamUrl);
+    let eventSource: EventSource | null = null;
+    let isMounted = true;
 
-    eventSource.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === "NEW_NOTIFICATION" || data.type === "CONNECTED") {
-          queryClient.invalidateQueries({ queryKey: ["notifications-count"] });
-          queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    notificationsApi.getStreamUrl().then((streamUrl) => {
+      if (!isMounted) return;
+      eventSource = new EventSource(streamUrl);
+
+      eventSource.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === "NEW_NOTIFICATION" || data.type === "CONNECTED") {
+            queryClient.invalidateQueries({ queryKey: ["notifications-count"] });
+            queryClient.invalidateQueries({ queryKey: ["notifications"] });
+          }
+        } catch (e) {
+          // Ignore parse errors
         }
-      } catch (e) {
-        // Ignore parse errors
-      }
-    };
+      };
+    }).catch(console.error);
 
     return () => {
-      eventSource.close();
+      isMounted = false;
+      if (eventSource) {
+        eventSource.close();
+      }
     };
   }, [accessToken, queryClient]);
 

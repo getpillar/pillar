@@ -1,6 +1,4 @@
-import { PrismaClient } from "@pillar/database";
-
-const prisma = new PrismaClient();
+import { prisma } from "@pillar/database";
 
 interface MentionContext {
   tenantId: string;

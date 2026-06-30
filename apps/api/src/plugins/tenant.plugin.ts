@@ -18,8 +18,12 @@ interface CachedMembership {
   permissions: string[];
 }
 
-// Cache valid tenant memberships for 5 minutes to prevent DB hammering
-const membershipCache = new TTLCache<CachedMembership>(5 * 60 * 1000);
+// Cache valid tenant memberships for 15 seconds to prevent DB hammering while minimizing stale access
+export const membershipCache = new TTLCache<CachedMembership>(15 * 1000);
+
+export const invalidateMembershipCache = (userId: string, tenantId: string) => {
+  membershipCache.delete(`${userId}:${tenantId}`);
+};
 
 const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
   fastify.decorateRequest("tenantId", undefined);

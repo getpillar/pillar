@@ -15,7 +15,13 @@ const userProfileCache = new TTLCache<UserWithMemberships | null>(60 * 1000); //
 
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+    .regex(/[a-z]/, "Password must contain at least one lowercase letter")
+    .regex(/[0-9]/, "Password must contain at least one number")
+    .regex(/[^a-zA-Z0-9]/, "Password must contain at least one special character"),
   name: z.string().min(2),
   tenantName: z.string().min(2),
 });
@@ -154,7 +160,17 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.post("/refresh", async (request, reply) => {
+  fastify.post(
+    "/refresh",
+    {
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: "1 minute",
+        },
+      },
+    },
+    async (request, reply) => {
     const { refreshToken } = request.body as { refreshToken?: string };
     if (!refreshToken) {
       return reply.status(400).send({
@@ -205,6 +221,21 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       success: true,
       data: { accessToken, refreshToken: newRefreshToken, expiresIn: 900 },
     });
+  });
+
+  fastify.post("/logout", async (request, reply) => {
+    const { refreshToken } = request.body as { refreshToken?: string };
+    if (!refreshToken) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "MISSING_TOKEN", message: "Refresh token required" },
+      });
+    }
+
+    const hashedToken = hashToken(refreshToken);
+    await AuthService.revokeRefreshTokenFamily(hashedToken);
+
+    return reply.send({ success: true });
   });
 
   fastify.get(

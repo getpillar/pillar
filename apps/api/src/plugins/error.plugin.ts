@@ -32,7 +32,9 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
         if (request.tenantId) {
           scope.setTag("tenantId", request.tenantId);
         }
-        scope.setExtra("body", request.body);
+        const sensitiveRoutes = ["/auth/login", "/auth/register", "/auth/refresh"];
+        const isSensitive = sensitiveRoutes.some(r => request.url.includes(r));
+        scope.setExtra("body", isSensitive ? "[REDACTED]" : request.body);
         scope.setExtra("query", request.query);
         scope.setExtra("params", request.params);
         Sentry.captureException(error);

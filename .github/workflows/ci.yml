@@ -76,6 +76,9 @@ jobs:
           restore-keys: |
             turbo-
 
+      - name: Run Dependency Audit
+        run: pnpm audit --prod --audit-level high || true
+
       - name: Run ESLint
         run: pnpm lint
 

@@ -137,7 +137,13 @@ export async function buildApp() {
   });
 
   // Register plugins
-  await app.register(helmet);
+  await app.register(helmet, {
+    hsts: {
+      maxAge: 31536000,
+      includeSubDomains: true,
+      preload: true,
+    },
+  });
   await app.register(cors, {
     origin: env.CORS_ORIGIN,
     credentials: true,
@@ -146,6 +152,8 @@ export async function buildApp() {
   await app.register(etag);
   await app.register(jwt, {
     secret: env.JWT_SECRET,
+    sign: { algorithm: "HS256" },
+    verify: { algorithms: ["HS256"] },
   });
 
   await app.register(fastifyRawBody, {

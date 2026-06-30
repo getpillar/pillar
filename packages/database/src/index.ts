@@ -164,7 +164,9 @@ const myExtension = Prisma.defineExtension({
               oldData = await (basePrisma as any)[model].findFirst({
                 where: auditWhere,
               });
-            } catch (e) {}
+            } catch (e) {
+              console.error(`Audit log pre-fetch failed for ${model}`, e);
+            }
           }
         }
 
@@ -290,7 +292,9 @@ const myExtension = Prisma.defineExtension({
               .catch((e: any) =>
                 console.error("Audit log failed to write:", e),
               );
-          } catch (e) {}
+          } catch (e) {
+            console.error(`Audit log post-processing failed for ${model}`, e);
+          }
         }
 
         return result;
