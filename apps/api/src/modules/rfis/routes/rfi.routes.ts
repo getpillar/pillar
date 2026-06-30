@@ -6,6 +6,7 @@ import {
 } from "../../../common/schemas/common.schema.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import * as RFIService from "../services/rfi.service.js";
+import rfiRoutingRoutes from "./rfi-routing.routes.js";
 
 const RFI_PRIORITY = ["low", "normal", "high", "urgent"] as const;
 const BALL_IN_COURT = [
@@ -50,6 +51,8 @@ const closeRFISchema = z.object({
 });
 
 export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.register(rfiRoutingRoutes);
+
   fastify.get("/projects/:projectId", async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
     const tenantId = request.tenantId;

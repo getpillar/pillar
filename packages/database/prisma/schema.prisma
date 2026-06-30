@@ -40,6 +40,7 @@ model Tenant {
   FinancialLedgerRecord   FinancialLedgerRecord[]
   BidPackage              BidPackage[]
   ConcretePour            ConcretePour[]
+  SpecSectionRoutingRule  SpecSectionRoutingRule[]
 
   @@map("tenants")
 }
@@ -151,6 +152,8 @@ model User {
   uploadedBimModels  BimModel[] @relation("BimUploader")
   reportedBimClashes BimClash[] @relation("ClashReporter")
 
+  specSectionRoutingRules SpecSectionRoutingRule[]
+
   @@map("users")
 }
 
@@ -258,6 +261,7 @@ model Project {
   purchaseOrders       PurchaseOrder[]
   shiftAssignments     ShiftAssignment[]
   timecards            Timecard[]
+  specSectionRoutingRules SpecSectionRoutingRule[]
 
   // Geofenced Timecards
   geofenceRadius Int            @default(150) // meters - radius for timecard GPS validation
@@ -1003,6 +1007,29 @@ model RFIDistribution {
   @@index([rfiId])
   @@index([userId])
   @@map("rfi_distributions")
+}
+
+model SpecSectionRoutingRule {
+  id          String   @id @default(uuid())
+  tenantId    String
+  projectId   String
+
+  specSection String   @db.VarChar(100)
+  assigneeId  String
+  defaultBallInCourt String @default("architect") @db.VarChar(50)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee    User     @relation(fields: [assigneeId], references: [id])
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, specSection])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@map("spec_section_routing_rules")
 }
 
 // EQUIPMENT/ASSET TRACKING (Enterprise)
