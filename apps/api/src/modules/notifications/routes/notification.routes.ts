@@ -64,13 +64,46 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
+  fastify.post("/stream/ticket", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const userId = request.userId;
+
+    if (!tenantId || !userId) {
+      return reply.status(400).send({
+        success: false,
+        error: { code: "NO_TENANT", message: "Tenant context required" },
+      });
+    }
+
+    const authHeader = request.headers.authorization;
+    if (!authHeader) {
+      return reply.status(401).send({
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Missing authorization header" },
+      });
+    }
+
+    const { randomBytes } = await import("node:crypto");
+    const ticket = randomBytes(32).toString("hex");
+
+    const { redis } = await import("../../../common/redis.js");
+    await redis.set(`ticket:${ticket}`, authHeader, "EX", 30);
+
+    return reply.send({ success: true, data: { ticket } });
+  });
+
   fastify.get(
     "/stream",
     {
       onRequest: async (request) => {
-        const token = (request.query as { token?: string }).token;
-        if (token && !request.headers.authorization) {
-          request.headers.authorization = `Bearer ${token}`;
+        const ticket = (request.query as { ticket?: string }).ticket;
+        if (ticket && !request.headers.authorization) {
+          const { redis } = await import("../../../common/redis.js");
+          const authHeader = await redis.get(`ticket:${ticket}`);
+          if (authHeader) {
+            request.headers.authorization = authHeader;
+            await redis.del(`ticket:${ticket}`);
+          }
         }
       },
     },
