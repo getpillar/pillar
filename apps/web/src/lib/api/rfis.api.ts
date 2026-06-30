@@ -15,4 +15,12 @@ export const rfiApi = {
     api.post(`/rfis/${id}/close`, data || {}),
   voidRfi: (id: string) => api.post(`/rfis/${id}/void`),
   delete: (id: string) => api.delete(`/rfis/${id}`),
+
+  // Routing Rules
+  getRoutingRules: (projectId: string) => 
+    api.get(`/rfis/${projectId}/rfis/routing-rules`),
+  createRoutingRule: (projectId: string, data: { specSection: string; assigneeId: string; defaultBallInCourt?: string }) => 
+    api.post(`/rfis/${projectId}/rfis/routing-rules`, data),
+  deleteRoutingRule: (projectId: string, ruleId: string) => 
+    api.delete(`/rfis/${projectId}/rfis/routing-rules/${ruleId}`),
 };

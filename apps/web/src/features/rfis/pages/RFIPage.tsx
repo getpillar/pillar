@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   AlertCircle,
   MessageSquare,
+  Settings,
 } from "lucide-react";
 
 export function RFIPage() {
@@ -62,10 +63,19 @@ export function RFIPage() {
             Requests for Information, sorted by due date
           </p>
         </div>
-        <button className="inline-flex items-center gap-2 px-4 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-colors duration-300">
-          <Plus className="h-4 w-4" />
-          Create RFI
-        </button>
+        <div className="flex items-center gap-3">
+          <Link
+            to={`/projects/${projectId}/rfis/settings`}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#111111] text-white border border-[#2A2A2A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#1A1A1A] hover:border-[#A68B5B] transition-colors duration-300"
+          >
+            <Settings className="h-4 w-4" />
+            Routing Rules
+          </Link>
+          <button className="inline-flex items-center gap-2 px-4 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-colors duration-300">
+            <Plus className="h-4 w-4" />
+            Create RFI
+          </button>
+        </div>
       </div>
 
       {/* Filters and Search */}

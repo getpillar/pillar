@@ -1,6 +1,7 @@
 import { prisma } from "@pillar/database";
 import { notifyUsers } from "../../../common/integrations/notifications.js";
 import { generateSequence } from "../../../common/utils/sequence.util.js";
+import { resolveAssignee } from "./rfi-routing.service.js";
 import type { Prisma } from "@pillar/database";
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -139,6 +140,16 @@ export const createRFI = async (params: {
     async (tx) => {
       const rfiNumber = await generateRFINumber(tx, body.projectId);
 
+      // Auto-routing based on Spec Section
+      let { assignedToId, ballInCourt } = body as any;
+      if (!assignedToId && body.specSection) {
+        const rule = await resolveAssignee(body.projectId, body.specSection as string);
+        if (rule) {
+          assignedToId = rule.assigneeId;
+          ballInCourt = rule.defaultBallInCourt || ballInCourt;
+        }
+      }
+
       return tx.rFI.create({
         data: {
           ...body,
@@ -146,7 +157,8 @@ export const createRFI = async (params: {
           tenantId,
           createdBy: userId,
           dateRequired: new Date(body.dateRequired as string),
-          ballInCourt: (body.ballInCourt as string) || "contractor",
+          assignedToId,
+          ballInCourt: ballInCourt || "contractor",
           distributions: distributionUserIds?.length
             ? {
                 create: distributionUserIds.map((uid) => ({ userId: uid })),
