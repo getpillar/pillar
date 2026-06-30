@@ -88,7 +88,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       reply.raw.setHeader("Content-Type", "text/event-stream");
       reply.raw.setHeader("Cache-Control", "no-cache");
       reply.raw.setHeader("Connection", "keep-alive");
-      reply.raw.setHeader("Access-Control-Allow-Origin", "*");
+      reply.raw.setHeader("Access-Control-Allow-Origin", process.env.CORS_ORIGIN || "http://localhost:3000");
       reply.raw.flushHeaders();
 
       // Send initial connection successful message

@@ -32,7 +32,16 @@ const authGuardAsync: FastifyPluginAsync = async (fastify) => {
     }
 
     try {
-      await request.jwtVerify();
+      const decoded = await request.jwtVerify<{ type?: string }>();
+      if (decoded && decoded.type === "subcontractor") {
+        return reply.status(403).send({
+          success: false,
+          error: {
+            code: "FORBIDDEN",
+            message: "Subcontractor tokens are not allowed on this route",
+          },
+        });
+      }
     } catch {
       return reply.status(401).send({
         success: false,
