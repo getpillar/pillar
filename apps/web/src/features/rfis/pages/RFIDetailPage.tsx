@@ -12,6 +12,7 @@ import {
   Send,
   MessageSquare,
 } from "lucide-react";
+import { MentionTextarea, renderTextWithMentions } from "@/components/ui/MentionTextarea";
 
 export function RFIDetailPage() {
   const { projectId, rfiId } = useParams<{
@@ -190,7 +191,7 @@ export function RFIDetailPage() {
                             : "bg-[#111111] border border-[#2A2A2A] text-[#E1E1E1] rounded-r-xl rounded-bl-xl"
                         }`}
                       >
-                        {resp.response}
+                        {renderTextWithMentions(resp.response)}
                       </div>
                     </div>
                   </div>
@@ -201,10 +202,11 @@ export function RFIDetailPage() {
             {/* Reply Box */}
             {["open", "under_review"].includes(rfi.status) && (
               <div className="mt-8 pt-6 border-t border-[#1A1A1A]">
-                <textarea
+                <MentionTextarea
+                  projectId={projectId!}
                   value={newResponse}
                   onChange={(e) => setNewResponse(e.target.value)}
-                  placeholder="Type your response..."
+                  placeholder="Type your response... (use @ to mention someone)"
                   className="w-full min-h-[100px] p-4 bg-[#111111] border border-[#2A2A2A] text-white focus:outline-none focus:border-[#A68B5B] transition-colors placeholder-[#4A5568] text-sm resize-none"
                 />
                 <div className="flex items-center justify-between mt-4">

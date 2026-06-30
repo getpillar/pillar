@@ -14,6 +14,7 @@ import {
 import { api, projectsApi } from "@/lib/api";
 import type { AxiosError } from "axios";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
+import { MentionTextarea, renderTextWithMentions } from "@/components/ui/MentionTextarea";
 
 /** Strip empty-string values so optional fields don't fail Zod validation */
 function sanitizeFormData(
@@ -236,9 +237,9 @@ export function DailyReportsPage() {
               </div>
 
               {report.workSummary && (
-                <p className="mt-3 text-sm text-[#E1E1E1] line-clamp-2">
-                  {report.workSummary}
-                </p>
+                <div className="mt-3 text-sm text-[#E1E1E1] whitespace-pre-wrap line-clamp-2">
+                  {renderTextWithMentions(report.workSummary)}
+                </div>
               )}
 
               {(report.photos?.length ?? 0) > 0 && (
@@ -359,33 +360,36 @@ export function DailyReportsPage() {
                   <label className="block text-xs font-medium text-[#E1E1E1] tracking-wide uppercase mb-2">
                     Work Summary
                   </label>
-                  <textarea
+                  <MentionTextarea
+                    projectId={projectId!}
                     name="workSummary"
                     rows={3}
                     className="w-full px-4 py-2.5 bg-transparent border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 transition-colors resize-none"
-                    placeholder="Describe work completed today..."
+                    placeholder="Describe work completed today... (use @ to mention)"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#E1E1E1] tracking-wide uppercase mb-2">
                     Issues/Delays
                   </label>
-                  <textarea
+                  <MentionTextarea
+                    projectId={projectId!}
                     name="issues"
                     rows={2}
                     className="w-full px-4 py-2.5 bg-transparent border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 transition-colors resize-none"
-                    placeholder="Any issues or delays encountered..."
+                    placeholder="Any issues or delays encountered... (use @ to mention)"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#E1E1E1] tracking-wide uppercase mb-2">
                     Safety Notes
                   </label>
-                  <textarea
+                  <MentionTextarea
+                    projectId={projectId!}
                     name="safetyNotes"
                     rows={2}
                     className="w-full px-4 py-2.5 bg-transparent border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 transition-colors resize-none"
-                    placeholder="Safety observations..."
+                    placeholder="Safety observations... (use @ to mention)"
                   />
                 </div>
               </div>

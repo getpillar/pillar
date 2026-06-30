@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { notifyUsers } from "../../../common/integrations/notifications.js";
+import { notifyMentions } from "../../notifications/services/mention.service.js";
 import { generateSequence } from "../../../common/utils/sequence.util.js";
 import { resolveAssignee } from "./rfi-routing.service.js";
 import type { Prisma } from "@pillar/database";
@@ -386,6 +387,18 @@ export const respondToRFI = async (
     priority:
       (rfi.priority as "low" | "normal" | "high" | "urgent") || "normal",
     preferenceKey: "notifyRfiResponse",
+  });
+
+  // Notify any mentioned users
+  await notifyMentions(params.response, {
+    tenantId,
+    actorId: userId,
+    projectId: rfi.projectId,
+    type: "mention",
+    title: `You were mentioned in RFI-${rfi.rfiNumber}`,
+    message: `You were mentioned in a response for: ${rfi.subject}`,
+    link: `/projects/${rfi.projectId}/rfis/${rfi.id}`,
+    priority: "normal",
   });
 
   return { data: response };
