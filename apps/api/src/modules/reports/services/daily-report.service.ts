@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { notifyMentions } from "../../notifications/services/mention.service.js";
 
 export const getDailyReports = async (params: {
   projectId: string;
@@ -100,6 +101,18 @@ export const createDailyReport = async (params: {
       },
     });
 
+    const textToParse = [body.workSummary, body.issues, body.safetyNotes].filter(Boolean).join("\n");
+    await notifyMentions(textToParse, {
+      tenantId,
+      actorId: userId,
+      projectId: body.projectId as string,
+      type: "mention",
+      title: `You were mentioned in a Daily Report`,
+      message: `You were mentioned in the daily report for ${reportDateStr}`,
+      link: `/projects/${body.projectId}/daily-reports`,
+      priority: "normal",
+    });
+
     return { data: report };
   } catch (err: unknown) {
     if ((err as { code?: string })?.code === "P2002") {
@@ -126,6 +139,21 @@ export const updateDailyReport = async (
   const updated = await prisma.dailyReport.findFirst({
     where: { id, tenantId },
   });
+
+  if (updated) {
+    const textToParse = [data.workSummary, data.issues, data.safetyNotes].filter(Boolean).join("\n");
+    await notifyMentions(textToParse, {
+      tenantId,
+      actorId: "system", // We don't have actorId in updateDailyReport args, but usually not an issue
+      projectId: updated.projectId,
+      type: "mention",
+      title: `You were mentioned in a Daily Report`,
+      message: `You were mentioned in an updated daily report`,
+      link: `/projects/${updated.projectId}/daily-reports`,
+      priority: "normal",
+    });
+  }
+
   return { data: updated };
 };
 
