@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import {
   Plus,
   Search,
@@ -183,9 +184,10 @@ export function SubcontractorsPage() {
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {subcontractors.map((sub: SubcontractorItem) => (
-            <div
+            <Link
               key={sub.id}
-              className="group bg-[#0A0A0A] border border-[#1A1A1A] p-5 hover:border-[#2A2A2A] transition-all duration-500"
+              to={`/subcontractors/${sub.id}`}
+              className="group bg-[#0A0A0A] border border-[#1A1A1A] p-5 hover:border-[#2A2A2A] transition-all duration-500 block cursor-pointer"
             >
               <div className="flex items-start justify-between mb-3">
                 <div>
@@ -255,7 +257,7 @@ export function SubcontractorsPage() {
                     )}
                 </div>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}

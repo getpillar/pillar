@@ -1,4 +1,6 @@
 import { prisma } from "@pillar/database";
+import crypto from "node:crypto";
+import { hashToken } from "../../../common/utils/token.util.js";
 
 export const getSubcontractors = async (
   tenantId: string,
@@ -47,6 +49,7 @@ export const getSubcontractors = async (
       sub.licenseExpiry && sub.licenseExpiry <= thirtyDaysFromNow,
     insuranceExpired: sub.insuranceExpiry && sub.insuranceExpiry < now,
     licenseExpired: sub.licenseExpiry && sub.licenseExpiry < now,
+    hasPortalAccess: sub.portalSecretHash !== null,
   }));
 
   return {
@@ -87,7 +90,13 @@ export const getSubcontractorById = async (id: string, tenantId: string) => {
 
   const projectIds = [...new Set(subcontractor.tasks.map((t) => t.projectId))];
 
-  return { data: { ...subcontractor, projectCount: projectIds.length } };
+  return { 
+    data: { 
+      ...subcontractor, 
+      projectCount: projectIds.length,
+      hasPortalAccess: subcontractor.portalSecretHash !== null,
+    } 
+  };
 };
 
 export const createSubcontractor = async (params: {
@@ -211,4 +220,40 @@ export const getExpiringCompliance = async (tenantId: string) => {
       })),
     },
   };
+};
+
+export const enablePortalAccess = async (subId: string, tenantId: string) => {
+  const subcontractor = await prisma.subcontractor.findFirst({
+    where: { id: subId, tenantId },
+  });
+
+  if (!subcontractor) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const accessToken = crypto.randomBytes(32).toString("hex");
+
+  await prisma.subcontractor.updateMany({
+    where: { id: subId, tenantId },
+    data: {
+      portalSecretHash: hashToken(accessToken),
+    },
+  });
+
+  const portalUrl = `${process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000"}/sub-portal`;
+
+  return { data: { accessToken, portalUrl } };
+};
+
+export const disablePortalAccess = async (subId: string, tenantId: string) => {
+  const result = await prisma.subcontractor.updateMany({
+    where: { id: subId, tenantId },
+    data: { portalSecretHash: null },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: true };
 };
