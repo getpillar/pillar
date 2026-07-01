@@ -20,6 +20,7 @@ import {
   CalendarClock,
   Menu,
   X,
+  Trophy,
 } from "lucide-react";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import { NetworkStatus } from "../ui/NetworkStatus";
@@ -34,6 +35,7 @@ const navItems = [
   { to: "/documents", icon: FolderOpen, label: "Documents" },
   { to: "/expenses", icon: Receipt, label: "Expenses" },
   { to: "/budget-analytics", icon: BarChart3, label: "Analytics" },
+  { to: "/subcontractor-analytics", icon: Trophy, label: "Leaderboard" },
   { to: "/subcontractors", icon: Briefcase, label: "Contractors" },
   { to: "/daily-reports", icon: FileText, label: "Reports" },
   { to: "/safety-incidents", icon: ShieldAlert, label: "Safety" },

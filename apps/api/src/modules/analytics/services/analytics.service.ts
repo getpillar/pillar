@@ -219,3 +219,64 @@ export const getAnalyticsSummary = async (tenantId: string) => {
     },
   };
 };
+
+export const getSubcontractorPerformance = async (tenantId: string) => {
+  const subcontractors = await prisma.subcontractor.findMany({
+    where: { tenantId, isActive: true },
+    select: {
+      id: true,
+      companyName: true,
+      trade: true,
+      rating: true,
+      completedJobs: true,
+      onTimePercent: true,
+    },
+  });
+
+  const taskStats = await prisma.task.groupBy({
+    by: ["subcontractorId", "status"],
+    where: { tenantId, subcontractorId: { not: null } },
+    _count: true,
+  });
+
+  const taskMap = taskStats.reduce((acc, stat) => {
+    if (stat.subcontractorId) {
+      if (!acc[stat.subcontractorId]) {
+        acc[stat.subcontractorId] = { total: 0, completed: 0 };
+      }
+      acc[stat.subcontractorId].total += stat._count;
+      if (stat.status === "completed") {
+        acc[stat.subcontractorId].completed += stat._count;
+      }
+    }
+    return acc;
+  }, {} as Record<string, { total: number; completed: number }>);
+
+  const leaderboard = subcontractors.map((sub) => {
+    const stats = taskMap[sub.id] || { total: 0, completed: 0 };
+    const taskCompletionPercent = stats.total > 0 ? (stats.completed / stats.total) * 100 : 0;
+    const computedOnTimePercent = sub.onTimePercent ? Number(sub.onTimePercent) : taskCompletionPercent;
+
+    return {
+      id: sub.id,
+      companyName: sub.companyName,
+      trade: sub.trade || "General",
+      rating: sub.rating ? Number(sub.rating) : 0,
+      completedJobs: sub.completedJobs || stats.completed,
+      taskCompletionPercent,
+      onTimePercent: computedOnTimePercent,
+      defectRate: 0,
+      safetyIncidents: 0,
+      totalTasksAssigned: stats.total,
+    };
+  });
+
+  leaderboard.sort((a, b) => {
+    if (b.taskCompletionPercent !== a.taskCompletionPercent) {
+      return b.taskCompletionPercent - a.taskCompletionPercent;
+    }
+    return b.rating - a.rating;
+  });
+
+  return { data: leaderboard };
+};
