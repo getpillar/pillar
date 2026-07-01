@@ -4,6 +4,7 @@ import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as EquipmentService from "../services/equipment.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const EQUIPMENT_CATEGORY = [
   "tool",
@@ -139,7 +140,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     const query = request.query as Record<string, string>;
 
     const result = await EquipmentService.getEquipmentList(tenantId, query);
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -149,13 +150,10 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await EquipmentService.getEquipmentById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Equipment not found" },
-      });
+      return sendNotFound(reply, "Equipment");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -177,7 +175,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -195,13 +193,10 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Equipment not found" },
-      });
+      return sendNotFound(reply, "Equipment");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -214,10 +209,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await EquipmentService.deleteEquipment(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Equipment not found" },
-      });
+      return sendNotFound(reply, "Equipment");
     }
 
     return reply.status(204).send();
@@ -238,20 +230,14 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Equipment not found" },
-      });
+      return sendNotFound(reply, "Equipment");
     }
 
     if (result.error === "NOT_AVAILABLE") {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NOT_AVAILABLE", message: result.message },
-      });
+      return sendBadRequest(reply, "NOT_AVAILABLE", result.message || "Equipment is not available");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/:id/checkin", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -269,30 +255,18 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Equipment not found" },
-      });
+      return sendNotFound(reply, "Equipment");
     }
 
     if (result.error === "NOT_CHECKED_OUT") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "NOT_CHECKED_OUT",
-          message: "Equipment is not currently checked out",
-        },
-      });
+      return sendBadRequest(reply, "NOT_CHECKED_OUT", "Equipment is not currently checked out");
     }
 
     if (result.error === "NO_ASSIGNMENT") {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_ASSIGNMENT", message: "No active assignment found" },
-      });
+      return sendBadRequest(reply, "NO_ASSIGNMENT", "No active assignment found");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id/history", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -302,13 +276,10 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await EquipmentService.getEquipmentHistory(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Equipment not found" },
-      });
+      return sendNotFound(reply, "Equipment");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/maintenance", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -324,13 +295,10 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Equipment not found" },
-      });
+      return sendNotFound(reply, "Equipment");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/maintenance/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -348,13 +316,10 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Maintenance record not found" },
-      });
+      return sendNotFound(reply, "Maintenance record");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/due-maintenance", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -364,7 +329,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await EquipmentService.getDueMaintenance(tenantId, days);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/analytics", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -382,6 +347,6 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
       endDate,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

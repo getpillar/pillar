@@ -8,6 +8,7 @@ import { createSubmittalSchema, updateSubmittalSchema } from "@pillar/shared";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 import * as SubmittalService from "../services/submittal.service.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -16,7 +17,7 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await SubmittalService.getSubmittals(projectId, tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -26,13 +27,10 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await SubmittalService.getSubmittalById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Submittal not found" },
-      });
+      return sendNotFound(reply, "Submittal");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -48,13 +46,10 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -72,13 +67,10 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Submittal not found" },
-      });
+      return sendNotFound(reply, "Submittal");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -91,10 +83,7 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await SubmittalService.deleteSubmittal(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Submittal not found" },
-      });
+      return sendNotFound(reply, "Submittal");
     }
 
     return reply.status(204).send();

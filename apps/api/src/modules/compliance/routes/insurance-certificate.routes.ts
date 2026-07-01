@@ -7,6 +7,7 @@ import {
 import * as InsuranceCertificateService from "../services/insurance-certificate.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const certificateTypeEnum = z.enum([
   "general_liability",
@@ -66,10 +67,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       query,
     );
 
-    return reply.send({
-      success: true,
-      data: result.data,
-    });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -83,16 +81,10 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Insurance certificate not found",
-        },
-      });
+      return sendNotFound(reply, "Insurance certificate");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/project/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -105,10 +97,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         tenantId,
       );
 
-    return reply.send({
-      success: true,
-      data: result.data,
-    });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/subcontractor/:subcontractorId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -123,10 +112,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         tenantId,
       );
 
-    return reply.send({
-      success: true,
-      data: result.data,
-    });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/expiring", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -137,10 +123,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         tenantId,
       );
 
-    return reply.send({
-      success: true,
-      data: result.data,
-    });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -157,13 +140,10 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: result.message },
-      });
+      return sendNotFound(reply, "Insurance certificate");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -178,16 +158,10 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Insurance certificate not found",
-        },
-      });
+      return sendNotFound(reply, "Insurance certificate");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -203,13 +177,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Insurance certificate not found",
-        },
-      });
+      return sendNotFound(reply, "Insurance certificate");
     }
 
     return reply.status(204).send();
@@ -226,15 +194,9 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       );
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Certificate not found or not eligible for renewal request",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Certificate not found or not eligible for renewal request");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

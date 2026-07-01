@@ -4,6 +4,7 @@ import PdfPrinter from "pdfmake";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ProgressReportService from "../services/progress-report.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendNotFound } from "../../../common/utils/response.util.js";
 
 const weeklyQuerySchema = z.object({
   weekStart: z
@@ -88,13 +89,10 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/projects/:projectId/monthly", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -113,13 +111,10 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   const generateProgressPdf = (report: any, title: string, periodStart: Date, periodEnd: Date) => {
@@ -183,10 +178,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND" || !result.data) {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     const pdfDoc = generateProgressPdf(result.data, "WEEKLY PROGRESS REPORT", start, end);
@@ -213,10 +205,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND" || !result.data) {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     const pdfDoc = generateProgressPdf(result.data, "MONTHLY PROGRESS REPORT", start, end);

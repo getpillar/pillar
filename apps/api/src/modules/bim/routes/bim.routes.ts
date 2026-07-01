@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { CreateBimModelSchema, CreateBimClashSchema } from "@pillar/shared";
 import * as BimService from "../services/bim.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const bimRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -23,7 +24,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
 
       const result = await BimService.getProjectBimModels(projectId, tenantId);
 
-      return reply.send(result.data);
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -46,10 +47,10 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await BimService.getBimModelById(id);
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({ error: "BIM model not found" });
+        return sendNotFound(reply, "BIM model");
       }
 
-      return reply.send(result.data);
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -73,9 +74,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
 
       const parsed = CreateBimModelSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply
-          .status(400)
-          .send({ error: "Invalid payload", details: parsed.error });
+        return sendBadRequest(reply, "INVALID_PAYLOAD", "Invalid payload");
       }
 
       const result = await BimService.createBimModel(
@@ -85,7 +84,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         parsed.data,
       );
 
-      return reply.status(201).send(result.data);
+      return sendCreated(reply, result.data);
     },
   );
 
@@ -108,14 +107,12 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
 
       const parsed = CreateBimClashSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply
-          .status(400)
-          .send({ error: "Invalid payload", details: parsed.error });
+        return sendBadRequest(reply, "INVALID_PAYLOAD", "Invalid payload");
       }
 
       const result = await BimService.createBimClash(id, userId, parsed.data);
 
-      return reply.status(201).send(result.data);
+      return sendCreated(reply, result.data);
     },
   );
 };

@@ -9,6 +9,7 @@ import {
 import * as DocumentVersionService from "../services/document-version.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 const documentIdParamSchema = z.object({
   documentId: z.string().uuid("Invalid document ID"),
@@ -25,13 +26,10 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/versions", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -47,10 +45,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
     if (result.error === "LOCKED") {
@@ -63,7 +58,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/versions/checkout/:documentId", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -78,10 +73,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
     if (result.error === "LOCKED") {
@@ -94,7 +86,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/versions/checkin/:documentId", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -109,10 +101,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
     if (result.error === "LOCKED") {
@@ -125,7 +114,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -138,10 +127,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await DocumentVersionService.deleteVersion(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Version not found" },
-      });
+      return sendNotFound(reply, "Version");
     }
 
     return reply.status(204).send();
@@ -157,13 +143,10 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/approvals", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -179,23 +162,14 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
     if (result.error === "VERSION_NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: `Version ${body.versionNumber} not found for this document`,
-        },
-      });
+      return sendNotFound(reply, `Version ${body.versionNumber}`);
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/approvals/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -213,12 +187,9 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Approval not found" },
-      });
+      return sendNotFound(reply, "Approval");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

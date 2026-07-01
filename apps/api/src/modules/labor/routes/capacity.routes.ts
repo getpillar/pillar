@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { capacityQuerySchema } from "@pillar/shared";
 import * as CapacityService from "../services/capacity.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendBadRequest } from "../../../common/utils/response.util.js";
 
 export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/summary", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -13,14 +14,14 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     const cacheKey = `tenant:${tenantId}:labor:capacity_summary:${queryHash}`;
     const cached = await fastify.cache.get(cacheKey);
     if (cached) {
-      return reply.send({ success: true, data: cached, cached: true });
+      return sendSuccess(reply, cached, 200);
     }
 
     const result = await CapacityService.getCapacitySummary(tenantId, query);
 
     await fastify.cache.set(cacheKey, result.data, 60);
 
-    return reply.send({ success: true, data: result.data, cached: false });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/burnout-alerts", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -28,7 +29,7 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await CapacityService.getBurnoutAlerts(tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/availability", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -38,12 +39,9 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await CapacityService.getAvailability(tenantId, query);
 
     if (result.error === "BAD_REQUEST") {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "BAD_REQUEST", message: "date is required" },
-      });
+      return sendBadRequest(reply, "BAD_REQUEST", "date is required");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

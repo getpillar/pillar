@@ -4,6 +4,7 @@ import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import { requireRole } from "../../../plugins/authorize.plugin.js";
 import * as InvitationService from "../services/invitation.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendUnauthorized, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const createInvitationSchema = z.object({
   email: z.string().email(),
@@ -15,10 +16,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       await request.jwtVerify();
     } catch {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Authentication required" },
-      });
+      return sendUnauthorized(reply, "UNAUTHORIZED", "Authentication required");
     }
   };
 
@@ -27,7 +25,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await InvitationService.getPendingInvitations(tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post(
@@ -65,11 +63,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      return reply.status(201).send({
-        success: true,
-        data: result.data,
-        message: "Invitation created. In production, an email would be sent.",
-      });
+      return sendCreated(reply, result.data);
     },
   );
 
@@ -79,16 +73,10 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await InvitationService.validateInvitationToken(token);
 
     if (result.error === "INVALID_TOKEN") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "INVALID_TOKEN",
-          message: "Invalid or expired invitation",
-        },
-      });
+      return sendNotFound(reply, "Invitation");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/accept/:token", async (request, reply) => {
@@ -101,27 +89,14 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "INVALID_TOKEN") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "INVALID_TOKEN",
-          message: "Invalid or expired invitation",
-        },
-      });
+      return sendNotFound(reply, "Invitation");
     }
 
     if (result.error === "VALIDATION_ERROR") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "VALIDATION_ERROR",
-          message:
-            "Name (min 2 chars) and password (min 8 chars) required for new user",
-        },
-      });
+      return sendBadRequest(reply, "VALIDATION_ERROR", "Name (min 2 chars) and password (min 8 chars) required for new user");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -134,13 +109,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await InvitationService.revokeInvitation(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: {
-            code: "NOT_FOUND",
-            message: "Invitation not found or already accepted",
-          },
-        });
+        return sendNotFound(reply, "Invitation");
       }
 
       return reply.status(204).send();
@@ -157,17 +126,10 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await InvitationService.resendInvitation(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Invitation not found" },
-        });
+        return sendNotFound(reply, "Invitation");
       }
 
-      return reply.send({
-        success: true,
-        data: result.data,
-        message: "Invitation resent with new token.",
-      });
+      return sendSuccess(reply, result.data);
     },
   );
 };

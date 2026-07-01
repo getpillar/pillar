@@ -3,6 +3,7 @@ import { z } from "zod";
 import { bidPackageService, type CreateBidPackageData } from "../services/bid-package.service.js";
 import { bidLevelingService, type AddAdjustmentData } from "../services/bid-leveling.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -21,7 +22,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = request.tenantId!;
 
       const packages = await bidPackageService.getBidPackages(tenantId, projectId);
-      return reply.send({ success: true, data: packages });
+      return sendSuccess(reply, packages);
     }
   );
 
@@ -54,7 +55,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = request.tenantId!;
 
       const pkg = await bidPackageService.createBidPackage(tenantId, projectId, request.body as CreateBidPackageData);
-      return reply.send({ success: true, data: pkg });
+      return sendCreated(reply, pkg);
     }
   );
 
@@ -77,10 +78,10 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
 
       const matrix = await bidLevelingService.getLevelingMatrix(id, tenantId);
       if (!matrix) {
-        return reply.status(404).send({ success: false, error: "Bid package not found" });
+        return sendNotFound(reply, "Bid package");
       }
 
-      return reply.send({ success: true, data: matrix });
+      return sendSuccess(reply, matrix);
     }
   );
 
@@ -106,7 +107,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = request.userId!;
 
       const adjustment = await bidLevelingService.addAdjustment(bidId, userId, request.body as AddAdjustmentData);
-      return reply.send({ success: true, data: adjustment });
+      return sendCreated(reply, adjustment);
     }
   );
 };

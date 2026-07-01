@@ -3,6 +3,7 @@ import { CreateCheckRunSchema, AddCheckRunItemSchema } from "@pillar/shared";
 import * as CheckRunService from "../services/check-run.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -10,7 +11,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await CheckRunService.getCheckRuns(tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -20,13 +21,10 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await CheckRunService.getCheckRunById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Check run not found" },
-      });
+      return sendNotFound(reply, "Check run");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -41,7 +39,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
       userId,
     });
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/:id/items", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -53,13 +51,10 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await CheckRunService.addCheckRunItem(id, tenantId, body);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Check run not found" },
-      });
+      return sendNotFound(reply, "Check run");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/:id/approve", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -70,13 +65,10 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await CheckRunService.approveCheckRun(id, tenantId, userId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Check run not found" },
-      });
+      return sendNotFound(reply, "Check run");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/process", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -86,13 +78,10 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await CheckRunService.processCheckRun(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Check run not found" },
-      });
+      return sendNotFound(reply, "Check run");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -109,10 +98,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Check run or item not found" },
-      });
+      return sendNotFound(reply, "Check run or item");
     }
 
     return reply.send({ success: true });
@@ -123,6 +109,6 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await CheckRunService.getPendingPayables(tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

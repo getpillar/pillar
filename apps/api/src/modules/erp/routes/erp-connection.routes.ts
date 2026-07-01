@@ -4,6 +4,7 @@ import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ErpConnectionService from "../services/erp-connection.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 const createConnectionSchema = z.object({
   provider: z.enum([
@@ -22,7 +23,7 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await ErpConnectionService.getConnections(tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -44,7 +45,7 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -54,13 +55,10 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ErpConnectionService.getConnectionById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { message: "Connection not found" },
-      });
+      return sendNotFound(reply, "Connection");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -73,10 +71,7 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ErpConnectionService.deleteConnection(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { message: "Connection not found" },
-      });
+      return sendNotFound(reply, "Connection");
     }
 
     return reply.status(204).send();
@@ -89,10 +84,7 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ErpConnectionService.syncConnection(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { message: "Connection not found" },
-      });
+      return sendNotFound(reply, "Connection");
     }
 
     if (result.error) {
@@ -102,9 +94,6 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.send({
-      success: true,
-      message: "Sync completed successfully",
-    });
+    return sendSuccess(reply, { message: "Sync completed successfully" });
   });
 };

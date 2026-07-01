@@ -7,6 +7,7 @@ import {
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
 import * as BudgetService from "../services/budget.service.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 const createBudgetItemSchema = z.object({
   projectId: z.string().uuid(),
@@ -48,13 +49,10 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await BudgetService.getBudgetAnalytics(projectId, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -68,7 +66,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       query,
     );
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result);
   });
 
   fastify.get("/projects/:projectId/burndown", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -78,13 +76,10 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await BudgetService.getBudgetBurndown(projectId, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result);
   });
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -98,13 +93,10 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -115,13 +107,10 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await BudgetService.updateBudgetItem(id, tenantId, body);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Budget item not found" },
-      });
+      return sendNotFound(reply, "Budget item");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.patch(
@@ -139,13 +128,10 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Budget item not found" },
-        });
+        return sendNotFound(reply, "Budget item");
       }
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -159,10 +145,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await BudgetService.deleteBudgetItem(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Budget item not found" },
-      });
+      return sendNotFound(reply, "Budget item");
     }
 
     return reply.status(204).send();

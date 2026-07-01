@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import * as SubcontractorPortalService from "../services/subcontractor-portal.service.js";
+import { sendSuccess, sendNotFound } from "../../../common/utils/response.util.js";
 
 const loginSchema = z.object({
   tenantId: z.string().uuid(),
@@ -52,17 +53,14 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
       { expiresIn: "24h" },
     );
 
-    return reply.send({
-      success: true,
-      data: {
-        token,
-        subcontractor: {
-          id: subcontractor.id,
-          companyName: subcontractor.companyName,
-          contactName: subcontractor.contactName,
-          email: subcontractor.email,
-          trade: subcontractor.trade,
-        },
+    return sendSuccess(reply, {
+      token,
+      subcontractor: {
+        id: subcontractor.id,
+        companyName: subcontractor.companyName,
+        contactName: subcontractor.contactName,
+        email: subcontractor.email,
+        trade: subcontractor.trade,
       },
     });
   });
@@ -115,13 +113,10 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Subcontractor not found" },
-        });
+        return sendNotFound(reply, "Subcontractor");
       }
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -137,7 +132,7 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
         tenantId,
       );
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -160,16 +155,10 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: {
-            code: "NOT_FOUND",
-            message: "Task not found or not assigned to you",
-          },
-        });
+        return sendNotFound(reply, "Task or not assigned to you");
       }
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 };

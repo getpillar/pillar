@@ -12,6 +12,7 @@ import {
 import * as ToolCribService from "../services/tool-crib.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -20,7 +21,7 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await ToolCribService.getToolCribItems(projectId, tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -30,13 +31,10 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ToolCribService.getToolCribItemById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Tool crib item not found" },
-      });
+      return sendNotFound(reply, "Tool crib item");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -52,13 +50,10 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -69,23 +64,14 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ToolCribService.updateToolCribItem(id, tenantId, body);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Tool crib item not found" },
-      });
+      return sendNotFound(reply, "Tool crib item");
     }
 
     if (result.error === "INVALID_QUANTITY") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_QUANTITY",
-          message: `Cannot reduce quantity below ${result.checkedOut} (currently checked out)`,
-        },
-      });
+      return sendBadRequest(reply, "INVALID_QUANTITY", `Cannot reduce quantity below ${result.checkedOut} (currently checked out)`);
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -98,20 +84,11 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ToolCribService.deleteToolCribItem(id, tenantId);
 
     if (result.error === "ACTIVE_CHECKOUTS") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "ACTIVE_CHECKOUTS",
-          message: `Cannot delete item with ${result.count} active checkout(s). Return all items first.`,
-        },
-      });
+      return sendBadRequest(reply, "ACTIVE_CHECKOUTS", `Cannot delete item with ${result.count} active checkout(s). Return all items first.`);
     }
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Tool crib item not found" },
-      });
+      return sendNotFound(reply, "Tool crib item");
     }
 
     return reply.status(204).send();
@@ -132,23 +109,14 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Tool crib item not found" },
-      });
+      return sendNotFound(reply, "Tool crib item");
     }
 
     if (result.error === "INSUFFICIENT_QUANTITY") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INSUFFICIENT_QUANTITY",
-          message: `Insufficient quantity. Available: ${result.availableQty}, Requested: ${body.quantity}`,
-        },
-      });
+      return sendBadRequest(reply, "INSUFFICIENT_QUANTITY", `Insufficient quantity. Available: ${result.availableQty}, Requested: ${body.quantity}`);
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/:id/return", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -166,16 +134,10 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Checkout not found or already returned",
-        },
-      });
+      return sendNotFound(reply, "Checkout");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id/history", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -185,12 +147,9 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ToolCribService.getToolCribItemHistory(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Tool crib item not found" },
-      });
+      return sendNotFound(reply, "Tool crib item");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

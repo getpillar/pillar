@@ -9,6 +9,7 @@ import {
 } from "../../../common/utils/token.util.js";
 import * as AuthService from "../services/auth.service.js";
 import type { UserWithMemberships } from "../services/auth.service.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest, sendUnauthorized, sendForbidden } from "../../../common/utils/response.util.js";
 
 const loginBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
 const userProfileCache = new TTLCache<UserWithMemberships | null>(60 * 1000); // 1 minute cache for /me queries
@@ -58,10 +59,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     if (!result.data) {
-      return reply.status(500).send({
-        success: false,
-        error: { code: "INTERNAL_ERROR", message: "Failed to register user" },
-      });
+      return sendBadRequest(reply, "INTERNAL_ERROR", "Failed to register user");
     }
 
     const { user, tenant } = result.data;
@@ -72,17 +70,14 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     );
     const refreshToken = await issueRefreshToken(fastify.prisma, user.id);
 
-    return reply.status(201).send({
-      success: true,
-      data: {
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-        },
-        tenantId: tenant.id,
-        tokens: { accessToken, refreshToken, expiresIn: 900 },
+    return sendCreated(reply, {
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
       },
+      tenantId: tenant.id,
+      tokens: { accessToken, refreshToken, expiresIn: 900 },
     });
   });
 
@@ -112,23 +107,11 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await AuthService.loginUser(body);
 
       if (result.error === "INVALID_CREDENTIALS") {
-        return reply.status(401).send({
-          success: false,
-          error: {
-            code: "INVALID_CREDENTIALS",
-            message: "Invalid email or password",
-          },
-        });
+        return sendUnauthorized(reply, "INVALID_CREDENTIALS", "Invalid email or password");
       }
 
       if (result.error === "NO_TENANT" || !result.data) {
-        return reply.status(403).send({
-          success: false,
-          error: {
-            code: "NO_TENANT",
-            message: "User has no associated tenant",
-          },
-        });
+        return sendForbidden(reply, "NO_TENANT", "User has no associated tenant");
       }
 
       const { user, defaultMembership } = result.data;
@@ -141,21 +124,18 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       loginBruteForceLimiter.reset(request.ip);
 
-      return reply.send({
-        success: true,
-        data: {
-          user: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            memberships: user.memberships.map((m) => ({
-              tenantId: m.tenantId,
-              tenantName: m.tenant.name,
-              role: m.role,
-            })),
-          },
-          tokens: { accessToken, refreshToken, expiresIn: 900 },
+      return sendSuccess(reply, {
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          memberships: user.memberships.map((m) => ({
+            tenantId: m.tenantId,
+            tenantName: m.tenant.name,
+            role: m.role,
+          })),
         },
+        tokens: { accessToken, refreshToken, expiresIn: 900 },
       });
     },
   );
@@ -173,40 +153,22 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
     const { refreshToken } = request.body as { refreshToken?: string };
     if (!refreshToken) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "MISSING_TOKEN", message: "Refresh token required" },
-      });
+      return sendBadRequest(reply, "MISSING_TOKEN", "Refresh token required");
     }
 
     const hashedToken = hashToken(refreshToken);
     const result = await AuthService.verifyRefreshToken(hashedToken);
 
     if (result.error === "INVALID_TOKEN") {
-      return reply.status(401).send({
-        success: false,
-        error: {
-          code: "INVALID_TOKEN",
-          message: "Invalid or expired refresh token",
-        },
-      });
+      return sendUnauthorized(reply, "INVALID_TOKEN", "Invalid or expired refresh token");
     }
 
     if (result.error === "USER_NOT_FOUND") {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "USER_NOT_FOUND", message: "User not found" },
-      });
+      return sendUnauthorized(reply, "USER_NOT_FOUND", "User not found");
     }
 
     if (result.error === "NO_TENANT" || !result.data) {
-      return reply.status(403).send({
-        success: false,
-        error: {
-          code: "NO_TENANT",
-          message: "User has no associated tenant",
-        },
-      });
+      return sendForbidden(reply, "NO_TENANT", "User has no associated tenant");
     }
 
     const { user, defaultMembership, familyId } = result.data;
@@ -217,25 +179,19 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     );
     const newRefreshToken = await issueRefreshToken(fastify.prisma, user.id, familyId);
 
-    return reply.send({
-      success: true,
-      data: { accessToken, refreshToken: newRefreshToken, expiresIn: 900 },
-    });
+    return sendSuccess(reply, { accessToken, refreshToken: newRefreshToken, expiresIn: 900 });
   });
 
   fastify.post("/logout", async (request, reply) => {
     const { refreshToken } = request.body as { refreshToken?: string };
     if (!refreshToken) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "MISSING_TOKEN", message: "Refresh token required" },
-      });
+      return sendBadRequest(reply, "MISSING_TOKEN", "Refresh token required");
     }
 
     const hashedToken = hashToken(refreshToken);
     await AuthService.revokeRefreshTokenFamily(hashedToken);
 
-    return reply.send({ success: true });
+    return sendSuccess(reply, undefined);
   });
 
   fastify.get(
@@ -253,10 +209,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = request.userId;
 
       if (!userId) {
-        return reply.status(401).send({
-          success: false,
-          error: { code: "UNAUTHORIZED", message: "Not authenticated" },
-        });
+        return sendUnauthorized(reply, "UNAUTHORIZED", "Not authenticated");
       }
 
       let user = userProfileCache.get(userId);
@@ -265,32 +218,26 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         const result = await AuthService.getUserProfile(userId);
 
         if (result.error === "USER_NOT_FOUND" || !result.data) {
-          return reply.status(404).send({
-            success: false,
-            error: { code: "USER_NOT_FOUND", message: "User not found" },
-          });
+          return sendNotFound(reply, "User");
         }
 
         user = result.data;
         userProfileCache.set(userId, user);
       }
 
-      return reply.send({
-        success: true,
-        data: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatarUrl: user.avatarUrl,
-          memberships: user.memberships.map(
-            (m: UserWithMemberships["memberships"][number]) => ({
-              tenantId: m.tenantId,
-              tenantName: m.tenant.name,
-              tenantSlug: m.tenant.slug,
-              role: m.role,
-            }),
-          ),
-        },
+      return sendSuccess(reply, {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        memberships: user.memberships.map(
+          (m: UserWithMemberships["memberships"][number]) => ({
+            tenantId: m.tenantId,
+            tenantName: m.tenant.name,
+            tenantSlug: m.tenant.slug,
+            role: m.role,
+          }),
+        ),
       });
     },
   );

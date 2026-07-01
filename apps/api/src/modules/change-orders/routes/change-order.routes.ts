@@ -7,6 +7,7 @@ import {
 import * as ChangeOrderService from "../services/change-order.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const createChangeOrderSchema = z.object({
   projectId: z.string().uuid(),
@@ -86,7 +87,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
       { status },
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -96,13 +97,10 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ChangeOrderService.getChangeOrderById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Change order not found" },
-      });
+      return sendNotFound(reply, "Change order");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -118,23 +116,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     if (result.error === "INVALID_BUDGET_ITEM") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_BUDGET_ITEM",
-          message: "Each linked budget item must belong to this project",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_BUDGET_ITEM", "Each linked budget item must belong to this project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -149,23 +138,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Change order not found" },
-      });
+      return sendNotFound(reply, "Change order");
     }
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Only draft or submitted change orders can be edited",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Only draft or submitted change orders can be edited");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/submit", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -175,16 +155,10 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ChangeOrderService.submitChangeOrder(id, tenantId);
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Change order not found or not in draft status",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or not in draft status");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/approve", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -202,16 +176,10 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Change order not found or not in a reviewable status",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or not in a reviewable status");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/reject", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -229,16 +197,10 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Change order not found or not in a reviewable status",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or not in a reviewable status");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/items", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -254,26 +216,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Change order not found or cannot be modified",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or cannot be modified");
     }
 
     if (result.error === "INVALID_BUDGET_ITEM") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_BUDGET_ITEM",
-          message: "Budget item must belong to this project",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_BUDGET_ITEM", "Budget item must belong to this project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.delete(
@@ -293,20 +243,11 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Change order not found or cannot be modified",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or cannot be modified");
     }
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Item not found" },
-      });
+      return sendNotFound(reply, "Item");
     }
 
     return reply.status(204).send();
@@ -322,13 +263,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ChangeOrderService.deleteChangeOrder(id, tenantId);
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Change order not found or not in draft status",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or not in draft status");
     }
 
     return reply.status(204).send();

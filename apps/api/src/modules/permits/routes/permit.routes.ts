@@ -7,6 +7,7 @@ import {
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import * as PermitService from "../services/permit.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const createPermitSchema = z.object({
   projectId: z.string().uuid(),
@@ -51,7 +52,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
       query,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -61,13 +62,10 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PermitService.getPermitById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Permit not found" },
-      });
+      return sendNotFound(reply, "Permit");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -81,13 +79,10 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "PROJECT_NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -98,13 +93,10 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PermitService.updatePermit(id, tenantId, body);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Permit not found" },
-      });
+      return sendNotFound(reply, "Permit");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/submit", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -114,16 +106,10 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PermitService.submitPermit(id, tenantId);
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Permit not found or not in pending status",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Permit not found or not in pending status");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/approve", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -137,16 +123,10 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PermitService.approvePermit(id, tenantId, body);
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Permit not found or not in valid status for approval",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Permit not found or not in valid status for approval");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -159,10 +139,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PermitService.deletePermit(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Permit not found" },
-      });
+      return sendNotFound(reply, "Permit");
     }
 
     return reply.status(204).send();
@@ -173,9 +150,6 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await PermitService.getExpiringPermits(tenantId);
 
-    return reply.send({
-      success: true,
-      data: result.data,
-    });
+    return sendSuccess(reply, result.data);
   });
 };

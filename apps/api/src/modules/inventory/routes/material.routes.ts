@@ -10,6 +10,7 @@ import {
 import * as MaterialService from "../services/material.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 export const materialRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{
@@ -26,7 +27,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       { category, status },
     );
 
-    return reply.send({ data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get<{ Params: { projectId: string } }>(
@@ -41,7 +42,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      return reply.send({ data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -57,7 +58,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      return reply.send({ data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -79,7 +80,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
           .send({ error: { message: "Material not found" } });
       }
 
-      return reply.send({ data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -90,12 +91,10 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await MaterialService.getMaterialById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply
-        .status(404)
-        .send({ error: { message: "Material not found" } });
+      return sendNotFound(reply, "Material");
     }
 
-    return reply.send({ data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post<{ Body: CreateMaterialItemInput }>(
@@ -112,7 +111,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
         createdBy,
       });
 
-      return reply.status(201).send({ data: result.data });
+      return sendCreated(reply, result.data);
     },
   );
 
@@ -127,12 +126,10 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await MaterialService.updateMaterial(id, tenantId, data);
 
       if (result.error === "NOT_FOUND") {
-        return reply
-          .status(404)
-          .send({ error: { message: "Material not found" } });
+        return sendNotFound(reply, "Material");
       }
 
-      return reply.send({ data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -146,9 +143,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await MaterialService.deleteMaterial(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply
-          .status(404)
-          .send({ error: { message: "Material not found" } });
+        return sendNotFound(reply, "Material");
       }
 
       return reply.status(204).send();
@@ -172,12 +167,10 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply
-        .status(404)
-        .send({ error: { message: "Material not found" } });
+      return sendNotFound(reply, "Material");
     }
 
-    return reply.status(201).send({ data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.get<{ Params: { id: string } }>(
@@ -192,7 +185,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      return reply.send({ data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 };

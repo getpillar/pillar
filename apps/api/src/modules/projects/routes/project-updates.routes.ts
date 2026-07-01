@@ -3,6 +3,7 @@ import { z } from "zod";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ProjectUpdatesService from "../services/project-updates.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const createUpdateSchema = z.object({
   title: z.string().min(3),
@@ -30,13 +31,10 @@ export const projectUpdateRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/projects/:projectId/updates", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -56,19 +54,13 @@ export const projectUpdateRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "FORBIDDEN") {
-      return reply.status(403).send({
-        success: false,
-        error: { code: "FORBIDDEN", message: "Insufficient permissions" },
-      });
+      return sendBadRequest(reply, "FORBIDDEN", "Insufficient permissions");
     }
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 };

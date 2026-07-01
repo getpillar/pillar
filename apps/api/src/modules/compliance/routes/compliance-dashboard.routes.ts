@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ComplianceDashboardService from "../services/compliance-dashboard.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 export const complianceDashboardRoutes: FastifyPluginAsync = async (
   fastify,
@@ -12,7 +13,7 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     const result =
       await ComplianceDashboardService.getDashboardSummary(tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/alerts", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -21,7 +22,7 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
 
     const result = await ComplianceDashboardService.getAlerts(tenantId, query);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/alerts/:id/acknowledge", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -35,13 +36,10 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Alert not found or not active" },
-      });
+      return sendNotFound(reply, "Alert or not active");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/alerts/:id/dismiss", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -51,10 +49,7 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     const result = await ComplianceDashboardService.dismissAlert(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Alert not found" },
-      });
+      return sendNotFound(reply, "Alert");
     }
 
     return reply.status(204).send();
@@ -66,12 +61,9 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     const result = await ComplianceDashboardService.triggerScan(tenantId);
 
     if (result.error === "SCAN_FAILED") {
-      return reply.status(500).send({
-        success: false,
-        error: { code: "INTERNAL_ERROR", message: "Failed to run scan" },
-      });
+      return sendBadRequest(reply, "INTERNAL_ERROR", "Failed to run scan");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

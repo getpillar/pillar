@@ -4,6 +4,7 @@ import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as WorkerCertificationService from "../services/worker-certification.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 const categoryEnum = z.enum([
   "osha",
@@ -58,10 +59,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
       tenantId,
     );
 
-    return reply.send({
-      success: true,
-      data: result.data,
-    });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -74,13 +72,10 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Certification not found" },
-      });
+      return sendNotFound(reply, "Certification");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/expiring", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -89,10 +84,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     const result =
       await WorkerCertificationService.getExpiringCertifications(tenantId);
 
-    return reply.send({
-      success: true,
-      data: result.data,
-    });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -107,13 +99,10 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     });
 
     if (result.error === "WORKER_NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Worker not found" },
-      });
+      return sendNotFound(reply, "Worker");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -128,13 +117,10 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Certification not found" },
-      });
+      return sendNotFound(reply, "Certification");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -150,10 +136,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Certification not found" },
-      });
+      return sendNotFound(reply, "Certification");
     }
 
     return reply.status(204).send();

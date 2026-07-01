@@ -6,12 +6,13 @@ import {
 import * as PerDiemService from "../services/per-diem.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/rates/:zipCode", async (request, reply) => {
     const { zipCode } = request.params as { zipCode: string };
     const result = await PerDiemService.getGsaRates(zipCode);
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/calculate", async (request, reply) => {
@@ -20,16 +21,10 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PerDiemService.calculatePerDiem(data);
 
     if (result.error === "BAD_REQUEST") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "BAD_REQUEST",
-          message: "End date must be after start date",
-        },
-      });
+      return sendBadRequest(reply, "BAD_REQUEST", "End date must be after start date");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/project/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -41,7 +36,7 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -56,7 +51,7 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
       userId,
     });
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/:id/submit", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -66,13 +61,10 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PerDiemService.submitPerDiemRecord(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Per diem record not found" },
-      });
+      return sendNotFound(reply, "Per diem record");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/approve", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -87,13 +79,10 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Per diem record not found" },
-      });
+      return sendNotFound(reply, "Per diem record");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -106,10 +95,7 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PerDiemService.deletePerDiemRecord(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Per diem record not found" },
-      });
+      return sendNotFound(reply, "Per diem record");
     }
 
     return reply.status(204).send();

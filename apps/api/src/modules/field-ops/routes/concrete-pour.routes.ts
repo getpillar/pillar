@@ -1,7 +1,8 @@
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { concretePourService, type CreateConcretePourData, type UpdateConcretePourData } from "../services/concrete-pour.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendBadRequest } from "../../../common/utils/response.util.js";
+import { concretePourService, CreateConcretePourData, UpdateConcretePourData } from "../services/concrete-pour.service.js";
 
 export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -21,7 +22,7 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = request.tenantId!;
 
       const pours = await concretePourService.getPours(tenantId, projectId);
-      return reply.send({ success: true, data: pours });
+      return sendSuccess(reply, pours);
     }
   );
 
@@ -66,9 +67,9 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
           userId,
           request.body as CreateConcretePourData
         );
-        return reply.status(201).send({ success: true, data: pour });
+        return sendCreated(reply, pour);
       } catch (error: any) {
-        return reply.status(400).send({ success: false, error: error.message });
+        return sendBadRequest(reply, "BAD_REQUEST", error.message);
       }
     }
   );
@@ -108,9 +109,9 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
 
       try {
         const pour = await concretePourService.updatePour(id, tenantId, request.body as UpdateConcretePourData);
-        return reply.send({ success: true, data: pour });
+        return sendSuccess(reply, pour);
       } catch (error: any) {
-        return reply.status(400).send({ success: false, error: error.message });
+        return sendBadRequest(reply, "BAD_REQUEST", error.message);
       }
     }
   );

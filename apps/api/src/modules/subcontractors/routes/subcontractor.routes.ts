@@ -4,6 +4,7 @@ import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as SubcontractorService from "../services/subcontractor.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 const createSubcontractorSchema = z.object({
   companyName: z.string().min(1),
@@ -36,7 +37,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     const cacheKey = fastify.cache.generateListCacheKey("subcontractors", tenantId, { trade, search, active, page, limit });
     const cached = await fastify.cache.get(cacheKey);
     if (cached) {
-      return reply.send({ success: true, ...cached });
+      return sendSuccess(reply, (cached as any).data);
     }
 
     const result = await SubcontractorService.getSubcontractors(tenantId, {
@@ -49,7 +50,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
     await fastify.cache.set(cacheKey, result, 60);
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/trades/list", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -57,7 +58,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await SubcontractorService.getTradesList(tenantId);
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/compliance/expiring", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -65,7 +66,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await SubcontractorService.getExpiringCompliance(tenantId);
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -78,13 +79,10 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Subcontractor not found" },
-      });
+      return sendNotFound(reply, "Subcontractor");
     }
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -99,7 +97,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
     await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
 
-    return reply.status(201).send({ success: true, ...result });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -114,15 +112,12 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Subcontractor not found" },
-      });
+      return sendNotFound(reply, "Subcontractor");
     }
 
     await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -135,10 +130,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await SubcontractorService.deleteSubcontractor(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Subcontractor not found" },
-      });
+      return sendNotFound(reply, "Subcontractor");
     }
 
     await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
@@ -153,15 +145,12 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await SubcontractorService.enablePortalAccess(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Subcontractor not found" },
-      });
+      return sendNotFound(reply, "Subcontractor");
     }
 
     await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete("/:id/portal-access", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -171,14 +160,11 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await SubcontractorService.disablePortalAccess(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Subcontractor not found" },
-      });
+      return sendNotFound(reply, "Subcontractor");
     }
 
     await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };
