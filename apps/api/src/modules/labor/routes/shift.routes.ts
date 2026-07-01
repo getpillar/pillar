@@ -11,6 +11,7 @@ import {
 import * as ShiftService from "../services/shift.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -25,7 +26,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
       query,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/workers/:workerId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -40,7 +41,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
       query,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -65,7 +66,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -76,13 +77,10 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ShiftService.updateShiftAssignment(id, tenantId, body);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Shift not found" },
-      });
+      return sendNotFound(reply, "Shift");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -95,10 +93,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ShiftService.deleteShiftAssignment(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Shift not found" },
-      });
+      return sendNotFound(reply, "Shift");
     }
 
     return reply.status(204).send();
@@ -116,6 +111,6 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
       userId,
     });
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 };

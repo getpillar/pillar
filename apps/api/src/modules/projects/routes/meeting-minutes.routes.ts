@@ -7,6 +7,7 @@ import {
 import * as MeetingMinutesService from "../services/meeting-minutes.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 const attendeeSchema = z.object({
   name: z.string(),
@@ -74,7 +75,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await MeetingMinutesService.getMeetings(projectId, tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -84,13 +85,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await MeetingMinutesService.getMeetingById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Meeting not found" },
-      });
+      return sendNotFound(reply, "Meeting");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -106,13 +104,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -127,13 +122,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Meeting not found" },
-      });
+      return sendNotFound(reply, "Meeting");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -146,10 +138,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await MeetingMinutesService.deleteMeeting(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Meeting not found" },
-      });
+      return sendNotFound(reply, "Meeting");
     }
 
     return reply.status(204).send();
@@ -162,16 +151,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await MeetingMinutesService.publishMeeting(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Meeting not found or already published",
-        },
-      });
+      return sendNotFound(reply, "Meeting");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/actions", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -186,13 +169,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Meeting not found" },
-      });
+      return sendNotFound(reply, "Meeting");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id/actions/:actionId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -208,16 +188,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Meeting or action item not found",
-        },
-      });
+      return sendNotFound(reply, "Meeting or action item");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -234,13 +208,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Meeting or action item not found",
-        },
-      });
+      return sendNotFound(reply, "Meeting or action item");
     }
 
     return reply.status(204).send();

@@ -3,6 +3,7 @@ import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import { clockInSchema, clockOutSchema } from "@pillar/shared";
 import * as TimecardService from "../services/timecard.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/clock-in", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -16,20 +17,14 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     if (result.error === "BAD_REQUEST") {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "BAD_REQUEST", message: "Already clocked in" },
-      });
+      return sendBadRequest(reply, "BAD_REQUEST", "Already clocked in");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/clock-out/:entryId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -44,20 +39,14 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Entry not found" },
-      });
+      return sendNotFound(reply, "Entry");
     }
 
     if (result.error === "BAD_REQUEST") {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "BAD_REQUEST", message: "Already clocked out" },
-      });
+      return sendBadRequest(reply, "BAD_REQUEST", "Already clocked out");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -69,7 +58,7 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/summary/weekly", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -78,6 +67,6 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await TimecardService.getWeeklySummary(tenantId, query);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

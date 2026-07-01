@@ -5,6 +5,7 @@ import {
 } from "@pillar/shared";
 import PdfPrinter from "pdfmake";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 // Note: ensure these plugins are correctly referenced or use fastify hooks/decorators directly if needed.
 // Given the other routes, we can just rely on request.tenantId and request.userId which are added globally or by earlier plugins.
@@ -20,9 +21,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       orderBy: { applicationNumber: "desc" },
     });
 
-    return reply.send({
-      success: true,
-      data: apps.map(app => ({
+    return sendSuccess(reply, apps.map(app => ({
         ...app,
         originalContractSum: app.originalContractSum.toNumber(),
         netChangeByChangeOrders: app.netChangeByChangeOrders.toNumber(),
@@ -35,7 +34,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
         currentPaymentDue: app.currentPaymentDue.toNumber(),
         balanceToFinish: app.balanceToFinish.toNumber(),
       }))
-    });
+    );
   });
 
   // 2. Get a single payment application with line items
@@ -49,12 +48,10 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (!payApp || payApp.deletedAt) {
-      return reply.status(404).send({ error: "Payment application not found" });
+      return sendNotFound(reply, "Payment application");
     }
 
-    return reply.send({
-      success: true,
-      data: {
+    return sendSuccess(reply, {
         ...payApp,
         originalContractSum: payApp.originalContractSum.toNumber(),
         netChangeByChangeOrders: payApp.netChangeByChangeOrders.toNumber(),
@@ -78,7 +75,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
           retainage: li.retainage.toNumber(),
         })),
       }
-    });
+    );
   });
 
   // 3. Create a payment application
@@ -91,7 +88,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       where: { id: data.projectId, tenantId },
     });
     if (!project) {
-      return reply.status(404).send({ error: "Project not found" });
+      return sendNotFound(reply, "Project");
     }
 
     // Calculate macro values
@@ -170,9 +167,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       include: { lineItems: true }
     });
 
-    return reply.status(201).send({
-      success: true,
-      data: {
+    return sendCreated(reply, {
         ...payApp,
         originalContractSum: payApp.originalContractSum.toNumber(),
         netChangeByChangeOrders: payApp.netChangeByChangeOrders.toNumber(),
@@ -196,7 +191,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
           retainage: li.retainage.toNumber(),
         }))
       }
-    });
+    );
   });
 
   // 4. Update status
@@ -210,7 +205,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       where: { id, tenantId },
     });
     if (!existing || existing.deletedAt) {
-      return reply.status(404).send({ error: "Payment application not found" });
+      return sendNotFound(reply, "Payment application");
     }
 
     const updated = await fastify.prisma.paymentApplication.update({
@@ -218,9 +213,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       data: { status },
     });
 
-    return reply.send({
-      success: true,
-      data: {
+    return sendSuccess(reply, {
         ...updated,
         originalContractSum: updated.originalContractSum.toNumber(),
         netChangeByChangeOrders: updated.netChangeByChangeOrders.toNumber(),
@@ -233,7 +226,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
         currentPaymentDue: updated.currentPaymentDue.toNumber(),
         balanceToFinish: updated.balanceToFinish.toNumber(),
       }
-    });
+    );
   });
 
   // 5. Generate PDF
@@ -251,7 +244,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (!payApp || payApp.deletedAt) {
-      return reply.status(404).send({ error: "Payment application not found" });
+      return sendNotFound(reply, "Payment application");
     }
 
     // Setup basic standard fonts for pdfmake (no external TTF files needed if using standard)

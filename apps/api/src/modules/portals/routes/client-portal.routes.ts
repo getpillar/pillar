@@ -3,6 +3,7 @@ import { z } from "zod";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ClientPortalService from "../services/client-portal.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendNotFound, sendUnauthorized } from "../../../common/utils/response.util.js";
 
 const tokenParamSchema = z.object({
   token: z.string().min(1, "Token is required"),
@@ -13,10 +14,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       await request.jwtVerify();
     } catch {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Authentication required" },
-      });
+      return sendUnauthorized(reply, "UNAUTHORIZED", "Authentication required");
     }
   };
 
@@ -33,13 +31,10 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Project not found" },
-        });
+        return sendNotFound(reply, "Project");
       }
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -52,7 +47,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
 
       await ClientPortalService.disableClientAccess(projectId, tenantId!);
 
-      return reply.send({ success: true, message: "Client access disabled" });
+      return sendSuccess(reply, { message: "Client access disabled" });
     },
   );
 
@@ -69,19 +64,10 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: {
-            code: "NOT_FOUND",
-            message: "Project not found or client access is not enabled",
-          },
-        });
+        return sendNotFound(reply, "Project or client access is not enabled");
       }
 
-      return reply.send({
-        success: true,
-        data: result.data,
-      });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -91,16 +77,10 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ClientPortalService.getProjectOverview(token);
 
     if (result.error === "INVALID_TOKEN") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "INVALID_TOKEN",
-          message: "Invalid or expired access link",
-        },
-      });
+      return sendNotFound(reply, "Access link");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/view/:token/progress", async (request, reply) => {
@@ -109,16 +89,10 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ClientPortalService.getProjectProgress(token);
 
     if (result.error === "INVALID_TOKEN") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "INVALID_TOKEN", message: "Invalid access link" },
-      });
+      return sendNotFound(reply, "Access link");
     }
 
-    return reply.send({
-      success: true,
-      data: result.data,
-    });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/view/:token/photos", async (request, reply) => {
@@ -137,13 +111,10 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "INVALID_TOKEN") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "INVALID_TOKEN", message: "Invalid access link" },
-      });
+      return sendNotFound(reply, "Access link");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/view/:token/timeline", async (request, reply) => {
@@ -152,13 +123,10 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ClientPortalService.getProjectTimeline(token);
 
     if (result.error === "INVALID_TOKEN") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "INVALID_TOKEN", message: "Invalid access link" },
-      });
+      return sendNotFound(reply, "Access link");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/view/:token/updates", async (request, reply) => {
@@ -171,13 +139,10 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "INVALID_TOKEN") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "INVALID_TOKEN", message: "Invalid access link" },
-      });
+      return sendNotFound(reply, "Access link");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/view/:token/budget", async (request, reply) => {
@@ -186,15 +151,9 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ClientPortalService.getProjectBudget(token);
 
     if (result.error === "INVALID_TOKEN") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "INVALID_TOKEN", message: "Invalid access link" },
-      });
+      return sendNotFound(reply, "Access link");
     }
 
-    return reply.send({
-      success: true,
-      data: result.data,
-    });
+    return sendSuccess(reply, result.data);
   });
 };

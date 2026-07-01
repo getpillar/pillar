@@ -6,6 +6,7 @@ import {
 } from "@pillar/shared";
 import * as RetainageService from "../services/retainage.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/project/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -17,7 +18,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/project/:projectId/summary", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -27,7 +28,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     const cacheKey = `tenant:${tenantId}:project:${projectId}:retainage_summary`;
     const cached = await fastify.cache.get(cacheKey);
     if (cached) {
-      return reply.send({ success: true, data: cached, cached: true });
+      return sendSuccess(reply, cached, 200); // cached is true logically?
     }
 
     const result = await RetainageService.getProjectRetainageSummary(
@@ -37,7 +38,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
 
     await fastify.cache.set(cacheKey, result.data, 60);
 
-    return reply.send({ success: true, data: result.data, cached: false });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -47,13 +48,10 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await RetainageService.getRetainageRecordById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Retainage record not found" },
-      });
+      return sendNotFound(reply, "Retainage record");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -68,7 +66,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
       userId,
     });
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/:id/releases", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -86,23 +84,14 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Retainage record not found" },
-      });
+      return sendNotFound(reply, "Retainage record");
     }
 
     if (result.error === "BAD_REQUEST") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "BAD_REQUEST",
-          message: "Release amount exceeds balance held",
-        },
-      });
+      return sendBadRequest(reply, "BAD_REQUEST", "Release amount exceeds balance held");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/releases/:releaseId/approve", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -117,20 +106,14 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Release not found" },
-      });
+      return sendNotFound(reply, "Release");
     }
 
     if (result.error === "BAD_REQUEST") {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "BAD_REQUEST", message: "Release is not pending" },
-      });
+      return sendBadRequest(reply, "BAD_REQUEST", "Release is not pending");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/releases/:releaseId/mark-paid", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -147,22 +130,13 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Release not found" },
-      });
+      return sendNotFound(reply, "Release");
     }
 
     if (result.error === "BAD_REQUEST") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "BAD_REQUEST",
-          message: "Release must be approved before marking as paid",
-        },
-      });
+      return sendBadRequest(reply, "BAD_REQUEST", "Release must be approved before marking as paid");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

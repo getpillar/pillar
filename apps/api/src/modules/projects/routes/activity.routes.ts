@@ -3,6 +3,7 @@ import { z } from "zod";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ActivityService from "../services/activity.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess } from "../../../common/utils/response.util.js";
 
 const entityParamSchema = z.object({
   entityType: z.string().min(1),
@@ -29,7 +30,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
       limit,
     });
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result.data || result);
   });
 
   fastify.get("/recent", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -41,7 +42,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
       limit,
     );
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result.data || result);
   });
 
   fastify.get("/entity/:entityType/:entityId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -54,7 +55,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result.data || result);
   });
 
   fastify.get("/stats", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -63,7 +64,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await ActivityService.getActivityStats(tenantId, days);
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result.data || result);
   });
 };
 

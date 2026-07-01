@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import * as RevisionOverlayService from "../services/revision-overlay.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendNotFound } from "../../../common/utils/response.util.js";
 
 const documentIdParamSchema = z.object({
   documentId: z.string().uuid("Invalid document ID"),
@@ -26,23 +27,14 @@ export const revisionOverlayRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
     if (result.error === "VERSIONS_NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "One or both versions not found",
-        },
-      });
+      return sendNotFound(reply, "One or both versions");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/documents/:documentId/versions", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -55,12 +47,9 @@ export const revisionOverlayRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

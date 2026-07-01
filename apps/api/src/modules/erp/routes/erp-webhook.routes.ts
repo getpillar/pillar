@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import * as ErpWebhookService from "../services/erp-webhook.service.js";
+import { sendSuccess } from "../../../common/utils/response.util.js";
 
 const webhookParamSchema = z.object({
   provider: z.string(),
@@ -24,7 +25,7 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
           fastify.log,
         );
 
-        return reply.send({ success: true, ...result.data });
+        return sendSuccess(reply, result.data);
       } catch (err: any) {
         if (err.message === "UNAUTHORIZED") {
           throw fastify.httpErrors.unauthorized("Invalid webhook signature");

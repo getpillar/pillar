@@ -4,6 +4,7 @@ import { z } from "zod";
 import * as MileageLogService from "../services/mileage-log.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 export async function mileageLogRoutes(fastify: FastifyInstance) {
   fastify.get(
@@ -38,7 +39,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
         query,
       );
 
-      return reply.send(result);
+      return sendSuccess(reply, result);
     },
   );
 
@@ -72,7 +73,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
         query,
       );
 
-      return reply.send(result);
+      return sendSuccess(reply, result);
     },
   );
 
@@ -99,7 +100,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
         tenantId,
       );
 
-      return reply.send(result);
+      return sendSuccess(reply, result);
     },
   );
 
@@ -113,12 +114,10 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
       const result = await MileageLogService.getMileageLogById(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply
-          .status(404)
-          .send({ error: { message: "Mileage log not found" } });
+        return sendNotFound(reply, "Mileage log");
       }
 
-      return reply.send({ data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -134,18 +133,14 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply
-        .status(404)
-        .send({ error: { message: "Equipment not found" } });
+      return sendNotFound(reply, "Equipment");
     }
 
     if (result.error === "INVALID_MILEAGE") {
-      return reply.status(400).send({
-        error: { message: "odometerEnd must be greater than odometerStart" },
-      });
+      return sendBadRequest(reply, "INVALID_MILEAGE", "odometerEnd must be greater than odometerStart");
     }
 
-    return reply.status(201).send({ data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch(
@@ -163,12 +158,10 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply
-          .status(404)
-          .send({ error: { message: "Mileage log not found" } });
+        return sendNotFound(reply, "Mileage log");
       }
 
-      return reply.send({ data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -185,9 +178,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
       const result = await MileageLogService.deleteMileageLog(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply
-          .status(404)
-          .send({ error: { message: "Mileage log not found" } });
+        return sendNotFound(reply, "Mileage log");
       }
 
       return reply.status(204).send();

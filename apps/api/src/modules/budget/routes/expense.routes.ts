@@ -7,6 +7,7 @@ import {
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 import * as ExpenseService from "../services/expense.service.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const createExpenseSchema = z.object({
   projectId: z.string().uuid(),
@@ -54,13 +55,7 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     const parsedLimit = Number(rawLimit);
 
     if (!Number.isFinite(parsedPage) || !Number.isFinite(parsedLimit)) {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_PARAMS",
-          message: "page and limit must be valid numbers",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_PARAMS", "page and limit must be valid numbers");
     }
 
     const page = Math.max(Math.floor(parsedPage), 1);
@@ -75,7 +70,7 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
       limit,
     });
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -91,23 +86,14 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     if (result.error === "INVALID_BUDGET_ITEM") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_BUDGET_ITEM",
-          message: "Budget item does not belong to this project",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_BUDGET_ITEM", "Budget item does not belong to this project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -118,13 +104,10 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ExpenseService.updateExpense(id, tenantId, body);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Expense not found" },
-      });
+      return sendNotFound(reply, "Expense");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -137,10 +120,7 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ExpenseService.deleteExpense(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Expense not found" },
-      });
+      return sendNotFound(reply, "Expense");
     }
 
     return reply.status(204).send();
@@ -157,16 +137,10 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ExpenseService.approveExpense(id, tenantId, userId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Expense not found or already processed",
-        },
-      });
+      return sendNotFound(reply, "Expense or already processed");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post(
@@ -179,15 +153,9 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await ExpenseService.rejectExpense(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Expense not found or already processed",
-        },
-      });
+      return sendNotFound(reply, "Expense or already processed");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

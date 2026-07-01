@@ -4,6 +4,7 @@ import { z } from "zod";
 import * as FuelLogService from "../services/fuel-log.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 export async function fuelLogRoutes(fastify: FastifyInstance) {
   fastify.get(
@@ -38,7 +39,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
         query,
       );
 
-      return reply.send(result);
+      return sendSuccess(reply, result);
     },
   );
 
@@ -72,7 +73,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
         query,
       );
 
-      return reply.send(result);
+      return sendSuccess(reply, result);
     },
   );
 
@@ -91,7 +92,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
         tenantId,
       );
 
-      return reply.send(result);
+      return sendSuccess(reply, result);
     },
   );
 
@@ -110,7 +111,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
         tenantId,
       );
 
-      return reply.send(result);
+      return sendSuccess(reply, result);
     },
   );
 
@@ -124,12 +125,10 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
       const result = await FuelLogService.getFuelLogById(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply
-          .status(404)
-          .send({ error: { message: "Fuel log not found" } });
+        return sendNotFound(reply, "Fuel log");
       }
 
-      return reply.send({ data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -145,12 +144,10 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply
-        .status(404)
-        .send({ error: { message: "Equipment not found" } });
+      return sendNotFound(reply, "Equipment");
     }
 
-    return reply.status(201).send({ data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch(
@@ -164,12 +161,10 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
       const result = await FuelLogService.updateFuelLog(id, tenantId, body);
 
       if (result.error === "NOT_FOUND") {
-        return reply
-          .status(404)
-          .send({ error: { message: "Fuel log not found" } });
+        return sendNotFound(reply, "Fuel log");
       }
 
-      return reply.send({ data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -186,9 +181,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
       const result = await FuelLogService.deleteFuelLog(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply
-          .status(404)
-          .send({ error: { message: "Fuel log not found" } });
+        return sendNotFound(reply, "Fuel log");
       }
 
       return reply.status(204).send();

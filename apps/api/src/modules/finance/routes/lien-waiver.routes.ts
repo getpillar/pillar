@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { backgroundQueue } from "../../../common/integrations/notifications.js"; // Using shared queue instance
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess } from "../../../common/utils/response.util.js";
 
 export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
   const createSchema = z.object({
@@ -54,6 +55,6 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
       orderBy: { createdAt: "desc" },
     });
 
-    return reply.send({ success: true, data: waivers });
+    return sendSuccess(reply, waivers);
   });
 };

@@ -8,6 +8,7 @@ import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import * as ProjectService from "../services/project.service.js";
 import * as ScopeCreepService from "../services/scope-creep.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 const createProjectSchema = z.object({
   name: z.string().min(1),
@@ -50,7 +51,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const cacheKey = fastify.cache.generateListCacheKey("projects", tenantId, { status, search, page, limit });
     const cached = await fastify.cache.get(cacheKey);
     if (cached) {
-      return reply.send({ success: true, data: cached });
+      return sendSuccess(reply, cached);
     }
 
     const result = await ProjectService.getProjects({
@@ -63,10 +64,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
 
     await fastify.cache.set(cacheKey, result, 60);
 
-    return reply.send({
-      success: true,
-      data: result,
-    });
+    return sendSuccess(reply, result);
   });
 
   // Get single project
@@ -77,20 +75,17 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const cacheKey = `project:${tenantId}:${id}`;
     const cachedProject = await fastify.cache.get(cacheKey);
     if (cachedProject) {
-      return reply.send({ success: true, data: cachedProject });
+      return sendSuccess(reply, cachedProject);
     }
 
     const project = await ProjectService.getProjectById(id, tenantId!);
 
     if (!project) {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     await fastify.cache.set(cacheKey, project);
-    return reply.send({ success: true, data: project });
+    return sendSuccess(reply, project);
   });
 
   // Get project scope creep
@@ -100,13 +95,10 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
 
     try {
       const data = await ScopeCreepService.getScopeCreepData(id, tenantId);
-      return reply.send({ success: true, data });
+      return sendSuccess(reply, data);
     } catch (error: any) {
       if (error.message === "Project not found") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Project not found" },
-        });
+        return sendNotFound(reply, "Project");
       }
       throw error;
     }
@@ -127,7 +119,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
 
     await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
 
-    return reply.status(201).send({ success: true, data: project });
+    return sendCreated(reply, project);
   });
 
   // Update project
@@ -140,15 +132,12 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const project = await ProjectService.updateProject(id, tenantId!, body);
 
     if (!project) {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     await fastify.cache.del(`project:${tenantId}:${id}`);
     await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
-    return reply.send({ success: true, data: project });
+    return sendSuccess(reply, project);
   });
 
   // Delete project
@@ -162,10 +151,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const success = await ProjectService.deleteProject(id, tenantId!);
 
     if (!success) {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     await fastify.cache.del(`project:${tenantId}:${id}`);
@@ -187,10 +173,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const summary = await ProjectService.getProjectDashboard(id, tenantId);
 
     if (!summary) {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     await fastify.cache.set(cacheKey, summary, 60);
@@ -220,10 +203,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const healthResult = await getProjectHealth(id, tenantId);
 
     if (!healthResult) {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     await fastify.cache.set(cacheKey, healthResult, 60);

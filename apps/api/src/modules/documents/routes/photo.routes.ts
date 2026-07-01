@@ -7,6 +7,7 @@ import {
 import * as PhotoService from "../services/photo.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const uploadPhotoSchema = z.object({
   projectId: z.string().uuid(),
@@ -75,7 +76,7 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
       limit,
     });
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result);
   });
 
   fastify.get("/projects/:projectId/by-date", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -84,7 +85,7 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await PhotoService.getPhotosByDate(projectId, tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -94,13 +95,10 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PhotoService.getPhotoById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Photo not found" },
-      });
+      return sendNotFound(reply, "Photo");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -116,13 +114,10 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/bulk", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -142,27 +137,18 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "INVALID_INPUT") {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "INVALID_INPUT", message: "Photos array required" },
-      });
+      return sendBadRequest(reply, "INVALID_INPUT", "Photos array required");
     }
 
     if (result.error === "TOO_MANY") {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "TOO_MANY", message: "Maximum 50 photos per request" },
-      });
+      return sendBadRequest(reply, "TOO_MANY", "Maximum 50 photos per request");
     }
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -173,13 +159,10 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PhotoService.updatePhoto(id, tenantId, body);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Photo not found" },
-      });
+      return sendNotFound(reply, "Photo");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -192,10 +175,7 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PhotoService.deletePhoto(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Photo not found" },
-      });
+      return sendNotFound(reply, "Photo");
     }
 
     return reply.status(204).send();
@@ -207,6 +187,6 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await PhotoService.getPhotoStats(projectId, tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

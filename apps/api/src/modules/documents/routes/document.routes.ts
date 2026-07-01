@@ -7,6 +7,7 @@ import {
 import * as DocumentService from "../services/document.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const createDocumentSchema = z.object({
   projectId: z.string().uuid(),
@@ -36,7 +37,7 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
     const cacheKey = fastify.cache.generateListCacheKey("documents", tenantId, { projectId, folderId });
     const cached = await fastify.cache.get(cacheKey);
     if (cached) {
-      return reply.send({ success: true, data: cached });
+      return sendSuccess(reply, cached);
     }
 
     const result = await DocumentService.getDocuments({
@@ -47,7 +48,7 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
 
     await fastify.cache.set(cacheKey, result.data, 60);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -57,13 +58,10 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await DocumentService.getDocumentById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -79,25 +77,16 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     if (result.error === "INVALID_FOLDER") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_FOLDER",
-          message: "Parent folder is invalid",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_FOLDER", "Parent folder is invalid");
     }
 
     await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -108,15 +97,12 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await DocumentService.updateDocument(id, tenantId, body);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
     await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -129,10 +115,7 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await DocumentService.deleteDocument(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Document not found" },
-      });
+      return sendNotFound(reply, "Document");
     }
 
     await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);

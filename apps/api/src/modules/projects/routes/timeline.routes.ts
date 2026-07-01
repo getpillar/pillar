@@ -3,6 +3,7 @@ import { z } from "zod";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as TimelineService from "../services/timeline.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const taskIdParamSchema = z.object({
   taskId: z.string().uuid("Invalid task ID"),
@@ -16,13 +17,10 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await TimelineService.getTimelineData(projectId, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.patch("/tasks/:taskId/dates", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -41,23 +39,14 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "INVALID_INPUT") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: "Provide startDate or dueDate",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_INPUT", "Provide startDate or dueDate");
     }
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Task not found" },
-      });
+      return sendNotFound(reply, "Task");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.patch("/tasks/:taskId/dependencies", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -72,43 +61,22 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "INVALID_INPUT") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_INPUT",
-          message: "dependsOn must be an array",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_INPUT", "dependsOn must be an array");
     }
 
     if (result.error === "INVALID_DEPENDENCIES") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_DEPENDENCIES",
-          message: "Some dependency IDs are invalid",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_DEPENDENCIES", "Some dependency IDs are invalid");
     }
 
     if (result.error === "CIRCULAR_DEPENDENCY") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "CIRCULAR_DEPENDENCY",
-          message: "Task cannot depend on itself",
-        },
-      });
+      return sendBadRequest(reply, "CIRCULAR_DEPENDENCY", "Task cannot depend on itself");
     }
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Task not found" },
-      });
+      return sendNotFound(reply, "Task");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.patch("/tasks/:taskId/progress", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -123,23 +91,14 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "INVALID_INPUT") {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "INVALID_INPUT", message: "Progress must be 0-100" },
-      });
+      return sendBadRequest(reply, "INVALID_INPUT", "Progress must be 0-100");
     }
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Task not found or already completed",
-        },
-      });
+      return sendNotFound(reply, "Task or already completed");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/projects/:projectId/critical-path", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -148,7 +107,7 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await TimelineService.getCriticalPath(projectId, tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/projects/:projectId/overdue", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -157,6 +116,6 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await TimelineService.getOverdueTasks(projectId, tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

@@ -7,6 +7,7 @@ import {
 import * as BlueprintService from "../services/blueprint.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated } from "../../../common/utils/response.util.js";
 
 const projectIdParamSchema = z.object({
   projectId: z.string().uuid("Invalid project ID"),
@@ -30,7 +31,7 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/pins/:documentVersionId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -44,7 +45,7 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/pins", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -59,7 +60,7 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
       userId,
     });
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/pins/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -73,7 +74,7 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
       data,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -85,6 +86,6 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
 
     await BlueprintService.deleteBlueprintPin(id, tenantId);
 
-    return reply.send({ success: true });
+    return reply.status(204).send();
   });
 };

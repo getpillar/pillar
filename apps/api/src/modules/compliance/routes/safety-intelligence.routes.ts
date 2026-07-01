@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as SafetyIntelligenceService from "../services/safety-intelligence.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess } from "../../../common/utils/response.util.js";
 
 export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/project/:projectId/snapshot", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -13,7 +14,7 @@ export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/project/:projectId/dashboard", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -25,7 +26,7 @@ export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/project/:projectId/trends", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -37,6 +38,6 @@ export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

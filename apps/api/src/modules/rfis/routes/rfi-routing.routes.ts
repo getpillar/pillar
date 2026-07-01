@@ -5,6 +5,7 @@ import {
   createRoutingRule,
   deleteRoutingRule,
 } from "../services/rfi-routing.service.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
   // Get all routing rules for a project
@@ -29,7 +30,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
       const tenantId = request.tenantId!;
 
       const rules = await getRoutingRules(projectId, tenantId);
-      return reply.send(rules);
+      return sendSuccess(reply, rules.data);
     }
   );
 
@@ -71,9 +72,9 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
       });
 
       if (rule.error) {
-        return reply.status(500).send(rule);
+        return sendBadRequest(reply, "INTERNAL_SERVER_ERROR", "Internal Server Error");
       }
-      return reply.status(201).send(rule);
+      return sendCreated(reply, rule.data);
     }
   );
 
@@ -101,9 +102,9 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
 
       const result = await deleteRoutingRule(id, tenantId);
       if (result.error) {
-        return reply.status(404).send(result);
+        return sendNotFound(reply, "Routing Rule");
       }
-      return reply.send(result);
+      return sendSuccess(reply, result.data);
     }
   );
 }

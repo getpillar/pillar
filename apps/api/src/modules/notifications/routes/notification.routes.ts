@@ -3,6 +3,7 @@ import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as NotificationService from "../services/notification.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendNotFound, sendUnauthorized } from "../../../common/utils/response.util.js";
 
 const listQuerySchema = z.object({
   status: z.enum(["all", "unread", "read"]).optional(),
@@ -36,10 +37,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       { status: query.status, priority: query.priority, page, limit },
     );
 
-    return reply.send({
-      success: true,
-      data: result.data,
-    });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/unread-count", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -48,16 +46,13 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await NotificationService.getUnreadCount(tenantId, userId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/stream/ticket", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const authHeader = request.headers.authorization;
     if (!authHeader) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Missing authorization header" },
-      });
+      return sendUnauthorized(reply, "UNAUTHORIZED", "Missing authorization header");
     }
 
     const { randomBytes } = await import("node:crypto");
@@ -66,7 +61,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     const { redis } = await import("../../../common/redis.js");
     await redis.set(`ticket:${ticket}`, authHeader, "EX", 30);
 
-    return reply.send({ success: true, data: { ticket } });
+    return sendSuccess(reply, { ticket });
   });
 
   fastify.get(
@@ -133,10 +128,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await NotificationService.markAsRead(id, tenantId, userId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Notification not found" },
-      });
+      return sendNotFound(reply, "Notification");
     }
 
     return reply.send({ success: true });
@@ -157,7 +149,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await NotificationService.getPreferences(tenantId, userId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.put("/preferences", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -172,6 +164,6 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       updates,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

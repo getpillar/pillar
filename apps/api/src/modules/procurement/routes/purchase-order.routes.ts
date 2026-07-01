@@ -9,6 +9,7 @@ import {
 import * as PurchaseOrderService from "../services/purchase-order.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -22,7 +23,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
       { status },
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -41,7 +42,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -77,7 +78,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -90,20 +91,11 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PurchaseOrderService.deletePurchaseOrder(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Purchase Order not found" },
-      });
+      return sendNotFound(reply, "Purchase Order");
     }
 
     if (result.error === "BAD_REQUEST") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "BAD_REQUEST",
-          message: "Only draft POs can be deleted",
-        },
-      });
+      return sendBadRequest(reply, "BAD_REQUEST", "Only draft POs can be deleted");
     }
 
     return reply.status(204).send();
@@ -121,13 +113,10 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Purchase Order not found" },
-      });
+      return sendNotFound(reply, "Purchase Order");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id/items/:itemId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -143,20 +132,14 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Purchase Order not found" },
-      });
+      return sendNotFound(reply, "Purchase Order");
     }
 
     if (result.error === "ITEM_NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Item not found" },
-      });
+      return sendNotFound(reply, "Item");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -173,17 +156,11 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Purchase Order not found" },
-      });
+      return sendNotFound(reply, "Purchase Order");
     }
 
     if (result.error === "ITEM_NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Item not found" },
-      });
+      return sendNotFound(reply, "Item");
     }
 
     return reply.status(204).send();
@@ -225,7 +202,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/receive", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -253,22 +230,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Purchase Order not found" },
-      });
+      return sendNotFound(reply, "Purchase Order");
     }
 
     if (result.error === "BAD_REQUEST") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "BAD_REQUEST",
-          message: "PO must be sent before items can be received",
-        },
-      });
+      return sendBadRequest(reply, "BAD_REQUEST", "PO must be sent before items can be received");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };

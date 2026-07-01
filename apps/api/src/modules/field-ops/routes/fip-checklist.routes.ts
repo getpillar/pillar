@@ -8,6 +8,7 @@ import {
 import * as FipChecklistService from "../services/fip-checklist.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const getFipChecklistsQuerySchema = z.object({
   status: z.string().optional(),
@@ -21,14 +22,7 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     const queryResult = getFipChecklistsQuerySchema.safeParse(request.query);
 
     if (!queryResult.success) {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Invalid query parameters",
-          details: queryResult.error.errors,
-        },
-      });
+      return sendBadRequest(reply, "VALIDATION_ERROR", "Invalid query parameters");
     }
 
     const result = await FipChecklistService.getFipChecklists(
@@ -37,7 +31,7 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
       queryResult.data,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/projects/:projectId/summary", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -49,7 +43,7 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -59,13 +53,10 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await FipChecklistService.getFipChecklistById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "FIP Checklist not found" },
-      });
+      return sendNotFound(reply, "FIP Checklist");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -80,17 +71,10 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       });
 
-      return reply.status(201).send({ success: true, data: result.data });
+      return sendCreated(reply, result.data);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return reply.status(400).send({
-          success: false,
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Validation failed",
-            details: error.errors,
-          },
-        });
+        return sendBadRequest(reply, "VALIDATION_ERROR", "Validation failed");
       }
       throw error;
     }
@@ -110,23 +94,13 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "FIP Checklist not found" },
-        });
+        return sendNotFound(reply, "FIP Checklist");
       }
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return reply.status(400).send({
-          success: false,
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Validation failed",
-            details: error.errors,
-          },
-        });
+        return sendBadRequest(reply, "VALIDATION_ERROR", "Validation failed");
       }
       throw error;
     }
@@ -147,30 +121,17 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "FIP Checklist not found" },
-        });
+        return sendNotFound(reply, "FIP Checklist");
       }
 
       if (result.error === "ITEM_NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "FIP Checklist Item not found" },
-        });
+        return sendNotFound(reply, "FIP Checklist Item");
       }
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return reply.status(400).send({
-          success: false,
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Validation failed",
-            details: error.errors,
-          },
-        });
+        return sendBadRequest(reply, "VALIDATION_ERROR", "Validation failed");
       }
       throw error;
     }
@@ -188,23 +149,14 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "FIP Checklist not found" },
-      });
+      return sendNotFound(reply, "FIP Checklist");
     }
 
     if (result.error === "VALIDATION_ERROR") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Cannot complete checklist with pending items",
-        },
-      });
+      return sendBadRequest(reply, "VALIDATION_ERROR", "Cannot complete checklist with pending items");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -217,10 +169,7 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await FipChecklistService.deleteFipChecklist(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "FIP Checklist not found" },
-        });
+        return sendNotFound(reply, "FIP Checklist");
       }
 
       return reply.send({ success: true });

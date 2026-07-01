@@ -7,6 +7,7 @@ import {
 import * as SafetyIncidentService from "../services/safety-incident.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const createIncidentSchema = z.object({
   projectId: z.string().uuid(),
@@ -81,13 +82,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
 
     const queryResult = getSafetyIncidentsQuerySchema.safeParse(request.query);
     if (!queryResult.success) {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Invalid query parameters",
-        },
-      });
+      return sendBadRequest(reply, "VALIDATION_ERROR", "Invalid query parameters");
     }
 
     const result = await SafetyIncidentService.getSafetyIncidents(
@@ -95,7 +90,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
       queryResult.data,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -119,7 +114,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
       queryResult.data,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -132,13 +127,10 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Safety incident not found" },
-      });
+      return sendNotFound(reply, "Safety incident");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -154,13 +146,10 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -175,13 +164,10 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Safety incident not found" },
-      });
+      return sendNotFound(reply, "Safety incident");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/investigate", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -194,16 +180,10 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Incident not found or not in reported status",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Incident not found or not in reported status");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/resolve", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -218,16 +198,10 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "INVALID_STATE") {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_STATE",
-          message: "Incident not found or not in a resolvable status",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_STATE", "Incident not found or not in a resolvable status");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -243,10 +217,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Safety incident not found" },
-      });
+      return sendNotFound(reply, "Safety incident");
     }
 
     return reply.status(204).send();

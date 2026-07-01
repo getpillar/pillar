@@ -8,6 +8,7 @@ import {
 import * as DailyReportService from "../services/daily-report.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
 
 const createReportSchema = z.object({
   projectId: z.string().uuid(),
@@ -44,26 +45,14 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     const parsedLimit = Number(rawLimit);
 
     if (!Number.isFinite(parsedPage) || !Number.isFinite(parsedLimit)) {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_PARAMS",
-          message: "page and limit must be valid numbers",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_PARAMS", "page and limit must be valid numbers");
     }
 
     if (
       (startDate && isNaN(Date.parse(startDate))) ||
       (endDate && isNaN(Date.parse(endDate)))
     ) {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_PARAMS",
-          message: "startDate and endDate must be valid ISO date strings",
-        },
-      });
+      return sendBadRequest(reply, "INVALID_PARAMS", "startDate and endDate must be valid ISO date strings");
     }
 
 
@@ -77,7 +66,7 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
       limit: parsedLimit,
     });
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result.data || result);
   });
 
   fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -87,13 +76,10 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await DailyReportService.getDailyReportById(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Report not found" },
-      });
+      return sendNotFound(reply, "Report");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/:id/pdf", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -103,10 +89,7 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await DailyReportService.getDailyReportById(id, tenantId);
 
     if (result.error === "NOT_FOUND" || !result.data) {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Report not found" },
-      });
+      return sendNotFound(reply, "Report");
     }
 
     const report = result.data;
@@ -204,10 +187,7 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Project not found" },
-      });
+      return sendNotFound(reply, "Project");
     }
 
     if (result.error === "DUPLICATE") {
@@ -220,7 +200,7 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -235,13 +215,10 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Report not found" },
-      });
+      return sendNotFound(reply, "Report");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.post("/:id/sign-off", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -256,26 +233,14 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "FORBIDDEN") {
-      return reply.status(403).send({
-        success: false,
-        error: {
-          code: "FORBIDDEN",
-          message: "Only owners, admins, and managers can sign off reports",
-        },
-      });
+      return sendBadRequest(reply, "FORBIDDEN", "Only owners, admins, and managers can sign off reports");
     }
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Report not found or already signed off",
-        },
-      });
+      return sendNotFound(reply, "Report");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.delete(
@@ -288,10 +253,7 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await DailyReportService.deleteDailyReport(id, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Report not found" },
-      });
+      return sendNotFound(reply, "Report");
     }
 
     return reply.status(204).send();

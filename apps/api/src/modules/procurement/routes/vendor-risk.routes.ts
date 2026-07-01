@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createVendorPerformanceLogSchema } from "@pillar/shared";
 import * as VendorRiskService from "../services/vendor-risk.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
 
 export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/leaderboard", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -10,7 +11,7 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
 
     const result = await VendorRiskService.getLeaderboard(tenantId);
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/vendors/:vendorId/profile", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -20,13 +21,10 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await VendorRiskService.getVendorProfile(vendorId, tenantId);
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Vendor not found" },
-      });
+      return sendNotFound(reply, "Vendor");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/vendors/:vendorId/logs", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -47,7 +45,7 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
       query,
     );
 
-    return reply.send({ success: true, ...result });
+    return sendSuccess(reply, result);
   });
 
   fastify.post("/vendors/:vendorId/logs", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
@@ -65,13 +63,10 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Vendor not found" },
-      });
+      return sendNotFound(reply, "Vendor");
     }
 
-    return reply.status(201).send({ success: true, data: result.data });
+    return sendCreated(reply, result.data);
   });
 
   fastify.post("/vendors/:vendorId/recalculate", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -84,13 +79,10 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "NOT_FOUND") {
-      return reply.status(404).send({
-        success: false,
-        error: { code: "NOT_FOUND", message: "Vendor not found" },
-      });
+      return sendNotFound(reply, "Vendor");
     }
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 
   fastify.get("/concentration/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -102,6 +94,6 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
-    return reply.send({ success: true, data: result.data });
+    return sendSuccess(reply, result.data);
   });
 };
