@@ -6,6 +6,7 @@ import {
 } from "../../../common/schemas/common.schema.js";
 import * as PhotoService from "../services/photo.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 const uploadPhotoSchema = z.object({
   projectId: z.string().uuid(),
@@ -53,9 +54,9 @@ const updatePhotoSchema = z.object({
 });
 
 export const photoRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const {
       category,
       startDate,
@@ -63,13 +64,6 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
       page = "1",
       limit = "50",
     } = request.query as Record<string, string>;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await PhotoService.getPhotos({
       projectId,
@@ -84,32 +78,18 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.get("/projects/:projectId/by-date", async (request, reply) => {
+  fastify.get("/projects/:projectId/by-date", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await PhotoService.getPhotosByDate(projectId, tenantId);
 
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await PhotoService.getPhotoById(id, tenantId);
 
@@ -123,16 +103,9 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = uploadPhotoSchema.parse(request.body);
 
@@ -152,16 +125,9 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.post("/bulk", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.post("/bulk", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const { projectId, photos } = request.body as {
       projectId: string;
@@ -199,17 +165,10 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = updatePhotoSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await PhotoService.updatePhoto(id, tenantId, body);
 
@@ -225,17 +184,10 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await PhotoService.deletePhoto(id, tenantId);
 
@@ -249,16 +201,9 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.get("/projects/:projectId/stats", async (request, reply) => {
+  fastify.get("/projects/:projectId/stats", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await PhotoService.getPhotoStats(projectId, tenantId);
 

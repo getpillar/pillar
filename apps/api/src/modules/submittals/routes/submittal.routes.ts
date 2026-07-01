@@ -6,35 +6,22 @@ import {
 } from "../../../common/schemas/common.schema.js";
 import { createSubmittalSchema, updateSubmittalSchema } from "@pillar/shared";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 import * as SubmittalService from "../services/submittal.service.js";
 
 export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await SubmittalService.getSubmittals(projectId, tenantId);
 
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await SubmittalService.getSubmittalById(id, tenantId);
 
@@ -48,16 +35,9 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createSubmittalSchema.parse(request.body);
 
@@ -77,17 +57,10 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = updateSubmittalSchema.parse(request.body);
 
@@ -110,17 +83,10 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await SubmittalService.deleteSubmittal(id, tenantId);
 

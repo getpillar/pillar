@@ -1,4 +1,5 @@
 import { FastifyInstance } from "fastify";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 import {
   getRoutingRules,
   createRoutingRule,
@@ -10,6 +11,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/:projectId/rfis/routing-rules",
     {
+      preHandler: [requireTenant],
       schema: {
         tags: ["rfis"],
         summary: "Get Spec Section Routing Rules",
@@ -24,11 +26,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId;
-
-      if (!tenantId) {
-        return reply.status(401).send({ error: "UNAUTHORIZED" });
-      }
+      const tenantId = request.tenantId!;
 
       const rules = await getRoutingRules(projectId, tenantId);
       return reply.send(rules);
@@ -39,6 +37,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
   fastify.post(
     "/:projectId/rfis/routing-rules",
     {
+      preHandler: [requireTenant],
       schema: {
         tags: ["rfis"],
         summary: "Create or Update Routing Rule",
@@ -63,11 +62,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
       const body = request.body as any;
-      const tenantId = request.tenantId;
-
-      if (!tenantId) {
-        return reply.status(401).send({ error: "UNAUTHORIZED" });
-      }
+      const tenantId = request.tenantId!;
 
       const rule = await createRoutingRule({
         tenantId,
@@ -86,6 +81,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
   fastify.delete(
     "/:projectId/rfis/routing-rules/:id",
     {
+      preHandler: [requireTenant],
       schema: {
         tags: ["rfis"],
         summary: "Delete Routing Rule",
@@ -101,11 +97,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId;
-
-      if (!tenantId) {
-        return reply.status(401).send({ error: "UNAUTHORIZED" });
-      }
+      const tenantId = request.tenantId!;
 
       const result = await deleteRoutingRule(id, tenantId);
       if (result.error) {

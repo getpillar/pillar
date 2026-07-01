@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ProjectUpdatesService from "../services/project-updates.service.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 const createUpdateSchema = z.object({
   title: z.string().min(3),
@@ -15,16 +16,9 @@ const listQuerySchema = z.object({
 });
 
 export const projectUpdateRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId/updates", async (request, reply) => {
+  fastify.get("/projects/:projectId/updates", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const query = listQuerySchema.parse(request.query);
 
@@ -45,17 +39,10 @@ export const projectUpdateRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/projects/:projectId/updates", async (request, reply) => {
+  fastify.post("/projects/:projectId/updates", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createUpdateSchema.parse(request.body);
 

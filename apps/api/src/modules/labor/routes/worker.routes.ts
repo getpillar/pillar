@@ -7,33 +7,20 @@ import {
 } from "@pillar/shared";
 import * as WorkerService from "../services/worker.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 export const workerRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const result = await WorkerService.getWorkers(tenantId);
 
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await WorkerService.getWorkerById(id, tenantId);
 
@@ -47,15 +34,8 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const body = createWorkerSchema.parse(request.body);
 
@@ -67,17 +47,10 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = updateWorkerSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await WorkerService.updateWorker(id, tenantId, body);
 
@@ -93,17 +66,10 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await WorkerService.deleteWorker(id, tenantId);
 
@@ -117,17 +83,10 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.post("/:id/skills", async (request, reply) => {
+  fastify.post("/:id/skills", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = createWorkerSkillSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await WorkerService.createWorkerSkill(id, tenantId, body);
 
@@ -143,18 +102,11 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/skills/:skillId",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const { skillId } = request.params as { skillId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await WorkerService.deleteWorkerSkill(id, skillId, tenantId);
 

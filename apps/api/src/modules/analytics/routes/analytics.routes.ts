@@ -1,16 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
 import * as AnalyticsService from "../services/analytics.service.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/summary", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/summary", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const cacheKey = `analytics:${tenantId}:summary`;
     const cached = await fastify.cache.get(cacheKey);
@@ -28,15 +22,8 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     });
   });
 
-  fastify.get("/subcontractor-performance", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/subcontractor-performance", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const cacheKey = `analytics:${tenantId}:subcontractor-performance`;
     const cached = await fastify.cache.get(cacheKey);

@@ -10,18 +10,12 @@ import {
 } from "@pillar/shared";
 import * as ShiftService from "../services/shift.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const query = request.query as { startDate?: string; endDate?: string };
 
@@ -34,16 +28,9 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/workers/:workerId", async (request, reply) => {
+  fastify.get("/workers/:workerId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { workerId } = request.params as { workerId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const query = request.query as { startDate?: string; endDate?: string };
 
@@ -56,16 +43,9 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createShiftAssignmentSchema.parse(request.body);
 
@@ -88,17 +68,10 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = updateShiftAssignmentSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await ShiftService.updateShiftAssignment(id, tenantId, body);
 
@@ -114,17 +87,10 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await ShiftService.deleteShiftAssignment(id, tenantId);
 
@@ -138,16 +104,9 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.post("/bulk", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+  fastify.post("/bulk", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = bulkCreateShiftSchema.parse(request.body);
 

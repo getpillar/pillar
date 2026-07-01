@@ -3,6 +3,7 @@ import { z } from "zod";
 import PdfPrinter from "pdfmake";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ProgressReportService from "../services/progress-report.service.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 const weeklyQuerySchema = z.object({
   weekStart: z
@@ -71,16 +72,9 @@ function getMonthRange(monthStart?: Date) {
 }
 
 export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId/weekly", async (request, reply) => {
+  fastify.get("/projects/:projectId/weekly", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const query = weeklyQuerySchema.parse(request.query);
     const { start, end } = getWeekRange(query.weekStart);
@@ -103,16 +97,9 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/projects/:projectId/monthly", async (request, reply) => {
+  fastify.get("/projects/:projectId/monthly", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const query = monthlyQuerySchema.parse(request.query);
     const { start, end } = getMonthRange(query.month);
@@ -180,16 +167,9 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     return printer.createPdfKitDocument(docDefinition);
   };
 
-  fastify.get("/projects/:projectId/weekly/pdf", async (request, reply) => {
+  fastify.get("/projects/:projectId/weekly/pdf", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const query = weeklyQuerySchema.parse(request.query);
     const { start, end } = getWeekRange(query.weekStart);
@@ -217,16 +197,9 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send(pdfDoc);
   });
 
-  fastify.get("/projects/:projectId/monthly/pdf", async (request, reply) => {
+  fastify.get("/projects/:projectId/monthly/pdf", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const query = monthlyQuerySchema.parse(request.query);
     const { start, end } = getMonthRange(query.month);

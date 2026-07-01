@@ -3,6 +3,7 @@ import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as WorkerCertificationService from "../services/worker-certification.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 const categoryEnum = z.enum([
   "osha",
@@ -46,18 +47,11 @@ const updateCertSchema = createCertSchema
 export const workerCertificationRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
-  fastify.get("/worker/:workerId", async (request, reply) => {
+  fastify.get("/worker/:workerId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { workerId } = z
       .object({ workerId: z.string().uuid() })
       .parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await WorkerCertificationService.getWorkerCertifications(
       workerId,
@@ -70,16 +64,9 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     });
   });
 
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await WorkerCertificationService.getCertificationById(
       id,
@@ -96,15 +83,8 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/expiring", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/expiring", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const result =
       await WorkerCertificationService.getExpiringCertifications(tenantId);
@@ -115,15 +95,8 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const body = createCertSchema.parse(request.body);
 
@@ -143,17 +116,10 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = updateCertSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await WorkerCertificationService.updateCertification(
       id,
@@ -173,17 +139,10 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await WorkerCertificationService.deleteCertification(
       id,

@@ -3,11 +3,13 @@ import { createFuelLogSchema, updateFuelLogSchema } from "@pillar/shared";
 import { z } from "zod";
 import * as FuelLogService from "../services/fuel-log.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 export async function fuelLogRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/equipment/:equipmentId",
     {
+      preHandler: [requireTenant],
       schema: {
         params: z.object({ equipmentId: z.string().uuid() }),
         querystring: z.object({
@@ -43,6 +45,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/projects/:projectId",
     {
+      preHandler: [requireTenant],
       schema: {
         params: z.object({ projectId: z.string().uuid() }),
         querystring: z.object({
@@ -76,6 +79,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/summary/equipment/:equipmentId",
     {
+      preHandler: [requireTenant],
       schema: { params: z.object({ equipmentId: z.string().uuid() }) },
     },
     async (request, reply) => {
@@ -94,6 +98,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/summary/projects/:projectId",
     {
+      preHandler: [requireTenant],
       schema: { params: z.object({ projectId: z.string().uuid() }) },
     },
     async (request, reply) => {
@@ -111,7 +116,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
 
   fastify.get(
     "/:id",
-    { schema: { params: z.object({ id: z.string().uuid() }) } },
+    { preHandler: [requireTenant], schema: { params: z.object({ id: z.string().uuid() }) } },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;
@@ -128,9 +133,9 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     },
   );
 
-  fastify.post("/", async (request, reply) => {
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const tenantId = request.tenantId!;
-    const userId = (request.user as { id: string }).id;
+    const userId = request.userId!;
     const body = createFuelLogSchema.parse(request.body);
 
     const result = await FuelLogService.createFuelLog({
@@ -150,7 +155,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
 
   fastify.patch(
     "/:id",
-    { schema: { params: z.object({ id: z.string().uuid() }) } },
+    { preHandler: [requireTenant], schema: { params: z.object({ id: z.string().uuid() }) } },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;
@@ -172,7 +177,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     "/:id",
     {
       schema: { params: z.object({ id: z.string().uuid() }) },
-      preHandler: requireRoles(["owner", "admin"]),
+      preHandler: [requireTenant, requireRoles(["owner", "admin"])],
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };

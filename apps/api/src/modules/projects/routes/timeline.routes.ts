@@ -2,22 +2,16 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as TimelineService from "../services/timeline.service.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 const taskIdParamSchema = z.object({
   taskId: z.string().uuid("Invalid task ID"),
 });
 
 export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await TimelineService.getTimelineData(projectId, tenantId);
 
@@ -31,20 +25,13 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.patch("/tasks/:taskId/dates", async (request, reply) => {
+  fastify.patch("/tasks/:taskId/dates", { preHandler: [requireTenant] }, async (request, reply) => {
     const { taskId } = taskIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const { startDate, dueDate } = request.body as {
       startDate?: string;
       dueDate?: string;
     };
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await TimelineService.updateTaskDates({
       taskId,
@@ -73,17 +60,10 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.patch("/tasks/:taskId/dependencies", async (request, reply) => {
+  fastify.patch("/tasks/:taskId/dependencies", { preHandler: [requireTenant] }, async (request, reply) => {
     const { taskId } = taskIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const { dependsOn } = request.body as { dependsOn: string[] };
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await TimelineService.updateTaskDependencies({
       taskId,
@@ -131,17 +111,10 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.patch("/tasks/:taskId/progress", async (request, reply) => {
+  fastify.patch("/tasks/:taskId/progress", { preHandler: [requireTenant] }, async (request, reply) => {
     const { taskId } = taskIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const { progress } = request.body as { progress: number };
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await TimelineService.updateTaskProgress({
       taskId,
@@ -169,32 +142,18 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/projects/:projectId/critical-path", async (request, reply) => {
+  fastify.get("/projects/:projectId/critical-path", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await TimelineService.getCriticalPath(projectId, tenantId);
 
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/projects/:projectId/overdue", async (request, reply) => {
+  fastify.get("/projects/:projectId/overdue", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await TimelineService.getOverdueTasks(projectId, tenantId);
 

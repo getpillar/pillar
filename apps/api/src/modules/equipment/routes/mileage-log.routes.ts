@@ -3,11 +3,13 @@ import { createMileageLogSchema, updateMileageLogSchema } from "@pillar/shared";
 import { z } from "zod";
 import * as MileageLogService from "../services/mileage-log.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 export async function mileageLogRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/equipment/:equipmentId",
     {
+      preHandler: [requireTenant],
       schema: {
         params: z.object({ equipmentId: z.string().uuid() }),
         querystring: z.object({
@@ -43,6 +45,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/projects/:projectId",
     {
+      preHandler: [requireTenant],
       schema: {
         params: z.object({ projectId: z.string().uuid() }),
         querystring: z.object({
@@ -76,6 +79,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
   fastify.get(
     "/summary/yearly",
     {
+      preHandler: [requireTenant],
       schema: {
         querystring: z.object({
           year: z.coerce
@@ -101,7 +105,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
 
   fastify.get(
     "/:id",
-    { schema: { params: z.object({ id: z.string().uuid() }) } },
+    { preHandler: [requireTenant], schema: { params: z.object({ id: z.string().uuid() }) } },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;
@@ -118,9 +122,9 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
     },
   );
 
-  fastify.post("/", async (request, reply) => {
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const tenantId = request.tenantId!;
-    const userId = (request.user as { id: string }).id;
+    const userId = request.userId!;
     const body = createMileageLogSchema.parse(request.body);
 
     const result = await MileageLogService.createMileageLog({
@@ -146,7 +150,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
 
   fastify.patch(
     "/:id",
-    { schema: { params: z.object({ id: z.string().uuid() }) } },
+    { preHandler: [requireTenant], schema: { params: z.object({ id: z.string().uuid() }) } },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;
@@ -172,7 +176,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
     "/:id",
     {
       schema: { params: z.object({ id: z.string().uuid() }) },
-      preHandler: requireRoles(["owner", "admin"]),
+      preHandler: [requireTenant, requireRoles(["owner", "admin"])],
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };

@@ -5,6 +5,7 @@ import {
   projectIdParamSchema,
 } from "../../../common/schemas/common.schema.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 import * as ExpenseService from "../services/expense.service.js";
 
 const createExpenseSchema = z.object({
@@ -37,9 +38,9 @@ const updateExpenseSchema = z.object({
 });
 
 export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const {
       category,
       status,
@@ -65,13 +66,6 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     const page = Math.max(Math.floor(parsedPage), 1);
     const limit = Math.min(Math.max(Math.floor(parsedLimit), 1), 100);
 
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
-
     const result = await ExpenseService.getExpenses(projectId, tenantId, {
       category,
       status,
@@ -84,16 +78,9 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createExpenseSchema.parse(request.body);
 
@@ -123,17 +110,10 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = updateExpenseSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await ExpenseService.updateExpense(id, tenantId, body);
 
@@ -149,17 +129,10 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await ExpenseService.deleteExpense(id, tenantId);
 
@@ -175,18 +148,11 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/approve",
-    { preHandler: requireRoles(["owner", "admin", "manager"]) },
+    { preHandler: [requireTenant, requireUser, requireRoles(["owner", "admin", "manager"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const result = await ExpenseService.approveExpense(id, tenantId, userId);
 
@@ -205,17 +171,10 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/reject",
-    { preHandler: requireRoles(["owner", "admin", "manager"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin", "manager"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await ExpenseService.rejectExpense(id, tenantId);
 

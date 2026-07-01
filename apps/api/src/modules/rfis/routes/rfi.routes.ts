@@ -5,6 +5,7 @@ import {
   projectIdParamSchema,
 } from "../../../common/schemas/common.schema.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 import * as RFIService from "../services/rfi.service.js";
 import rfiRoutingRoutes from "./rfi-routing.routes.js";
 
@@ -53,17 +54,10 @@ const closeRFISchema = z.object({
 export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.register(rfiRoutingRoutes);
 
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const query = request.query as Record<string, string>;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await RFIService.getRFIs({
       projectId,
@@ -74,16 +68,9 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await RFIService.getRFIById(id, tenantId);
 
@@ -97,19 +84,9 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "NO_CONTEXT",
-          message: "Tenant and user context required",
-        },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createRFISchema.parse(request.body);
 
@@ -129,18 +106,11 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
     const body = updateRFISchema.parse(request.body);
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
 
     const result = await RFIService.updateRFI(id, tenantId, userId, body);
 
@@ -164,17 +134,10 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/:id/submit", async (request, reply) => {
+  fastify.post("/:id/submit", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const result = await RFIService.submitRFI(id, tenantId, userId);
 
@@ -198,18 +161,11 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/:id/respond", async (request, reply) => {
+  fastify.post("/:id/respond", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
     const body = respondToRFISchema.parse(request.body);
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
 
     const result = await RFIService.respondToRFI(id, tenantId, userId, body);
 
@@ -233,18 +189,11 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.post("/:id/close", async (request, reply) => {
+  fastify.post("/:id/close", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
     const body = closeRFISchema.parse(request.body);
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
 
     const result = await RFIService.closeRFI(
       id,
@@ -273,17 +222,10 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/:id/void", async (request, reply) => {
+  fastify.post("/:id/void", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const result = await RFIService.voidRFI(id, tenantId, userId);
 
@@ -309,17 +251,10 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await RFIService.deleteRFI(id, tenantId);
 
@@ -343,31 +278,17 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.get("/overdue", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+  fastify.get("/overdue", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const result = await RFIService.getOverdueRFIs(tenantId);
 
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/ball-in-court/:party", async (request, reply) => {
+  fastify.get("/ball-in-court/:party", { preHandler: [requireTenant] }, async (request, reply) => {
     const { party } = request.params as { party: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     if (!(BALL_IN_COURT as readonly string[]).includes(party)) {
       return reply.status(400).send({
@@ -381,16 +302,9 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/projects/:projectId/stats", async (request, reply) => {
+  fastify.get("/projects/:projectId/stats", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await RFIService.getRFIStats(projectId, tenantId);
 

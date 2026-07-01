@@ -6,6 +6,7 @@ import {
 } from "../../../common/schemas/common.schema.js";
 import * as InsuranceCertificateService from "../services/insurance-certificate.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 const certificateTypeEnum = z.enum([
   "general_liability",
@@ -56,16 +57,9 @@ const subcontractorIdParamSchema = z.object({
 export const insuranceCertificateRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
-  fastify.get("/", async (request, reply) => {
-    const tenantId = request.tenantId;
+  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
     const query = request.query as Record<string, string>;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await InsuranceCertificateService.getInsuranceCertificates(
       tenantId,
@@ -78,16 +72,9 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     });
   });
 
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result =
       await InsuranceCertificateService.getInsuranceCertificateById(
@@ -108,16 +95,9 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/project/:projectId", async (request, reply) => {
+  fastify.get("/project/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result =
       await InsuranceCertificateService.getProjectInsuranceCertificates(
@@ -131,18 +111,11 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     });
   });
 
-  fastify.get("/subcontractor/:subcontractorId", async (request, reply) => {
+  fastify.get("/subcontractor/:subcontractorId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { subcontractorId } = subcontractorIdParamSchema.parse(
       request.params,
     );
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result =
       await InsuranceCertificateService.getSubcontractorInsuranceCertificates(
@@ -156,15 +129,8 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     });
   });
 
-  fastify.get("/expiring", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/expiring", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const result =
       await InsuranceCertificateService.getExpiringInsuranceCertificates(
@@ -177,15 +143,8 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const body = createCertificateSchema.parse(request.body);
 
@@ -207,17 +166,10 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = updateCertificateSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await InsuranceCertificateService.updateInsuranceCertificate(
       id,
@@ -240,17 +192,10 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await InsuranceCertificateService.deleteInsuranceCertificate(
       id,
@@ -270,16 +215,9 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     return reply.status(204).send();
   });
 
-  fastify.post("/:id/request-renewal", async (request, reply) => {
+  fastify.post("/:id/request-renewal", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result =
       await InsuranceCertificateService.requestInsuranceCertificateRenewal(

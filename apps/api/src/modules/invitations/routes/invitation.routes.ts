@@ -3,6 +3,7 @@ import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import { requireRole } from "../../../plugins/authorize.plugin.js";
 import * as InvitationService from "../services/invitation.service.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 const createInvitationSchema = z.object({
   email: z.string().email(),
@@ -19,16 +20,9 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         error: { code: "UNAUTHORIZED", message: "Authentication required" },
       });
     }
-
-    if (!request.tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
   };
 
-  fastify.get("/", { preHandler: authHook }, async (request, reply) => {
+  fastify.get("/", { preHandler: [authHook, requireTenant] }, async (request, reply) => {
     const tenantId = request.tenantId!;
 
     const result = await InvitationService.getPendingInvitations(tenantId);
@@ -38,7 +32,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/",
-    { preHandler: [authHook, requireRole("admin", "manager", "owner")] },
+    { preHandler: [authHook, requireTenant, requireRole("admin", "manager", "owner")] },
     async (request, reply) => {
       const tenantId = request.tenantId!;
       const userId = request.userId!;
@@ -132,7 +126,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [authHook, requireRole("admin", "manager", "owner")] },
+    { preHandler: [authHook, requireTenant, requireRole("admin", "manager", "owner")] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = request.tenantId!;
@@ -155,7 +149,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/resend",
-    { preHandler: [authHook, requireRole("admin", "manager", "owner")] },
+    { preHandler: [authHook, requireTenant, requireRole("admin", "manager", "owner")] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = request.tenantId!;

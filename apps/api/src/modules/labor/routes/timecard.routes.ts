@@ -2,17 +2,11 @@ import type { FastifyPluginAsync } from "fastify";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import { clockInSchema, clockOutSchema } from "@pillar/shared";
 import * as TimecardService from "../services/timecard.service.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/clock-in", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.post("/clock-in", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const body = clockInSchema.parse(request.body);
 
@@ -38,17 +32,10 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.post("/clock-out/:entryId", async (request, reply) => {
+  fastify.post("/clock-out/:entryId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { entryId } = request.params as { entryId: string };
     const body = clockOutSchema.parse(request.body);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await TimecardService.clockOut({
       ...body,
@@ -73,16 +60,9 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await TimecardService.getProjectTimecards(
       projectId,
@@ -92,16 +72,9 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/summary/weekly", async (request, reply) => {
-    const tenantId = request.tenantId;
+  fastify.get("/summary/weekly", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
     const query = request.query as { projectId?: string };
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await TimecardService.getWeeklySummary(tenantId, query);
 

@@ -8,22 +8,16 @@ import {
 } from "@pillar/shared";
 import * as DocumentVersionService from "../services/document-version.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 const documentIdParamSchema = z.object({
   documentId: z.string().uuid("Invalid document ID"),
 });
 
 export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/versions/documents/:documentId", async (request, reply) => {
+  fastify.get("/versions/documents/:documentId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { documentId } = documentIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await DocumentVersionService.getVersions(
       documentId,
@@ -40,16 +34,9 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/versions", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+  fastify.post("/versions", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createDocumentVersionSchema.parse(request.body);
 
@@ -79,17 +66,10 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.post("/versions/checkout/:documentId", async (request, reply) => {
+  fastify.post("/versions/checkout/:documentId", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { documentId } = documentIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const result = await DocumentVersionService.checkoutDocument(
       documentId,
@@ -117,17 +97,10 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/versions/checkin/:documentId", async (request, reply) => {
+  fastify.post("/versions/checkin/:documentId", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { documentId } = documentIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const result = await DocumentVersionService.checkinDocument(
       documentId,
@@ -157,17 +130,10 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/versions/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await DocumentVersionService.deleteVersion(id, tenantId);
 
@@ -181,16 +147,9 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.get("/approvals/documents/:documentId", async (request, reply) => {
+  fastify.get("/approvals/documents/:documentId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { documentId } = documentIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await DocumentVersionService.getApprovals(
       documentId,
@@ -207,16 +166,9 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/approvals", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+  fastify.post("/approvals", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createDocumentApprovalSchema.parse(request.body);
 
@@ -246,17 +198,10 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/approvals/:id", async (request, reply) => {
+  fastify.patch("/approvals/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = updateDocumentApprovalSchema.parse(request.body);
 

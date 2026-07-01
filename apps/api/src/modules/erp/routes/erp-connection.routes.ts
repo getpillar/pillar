@@ -3,6 +3,7 @@ import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ErpConnectionService from "../services/erp-connection.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 const createConnectionSchema = z.object({
   provider: z.enum([
@@ -16,31 +17,17 @@ const createConnectionSchema = z.object({
 });
 
 export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { message: "Tenant required" },
-      });
-    }
+  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const result = await ErpConnectionService.getConnections(tenantId);
 
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { message: "Tenant required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createConnectionSchema.parse(request.body);
 
@@ -60,16 +47,9 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.get("/:id", async (request, reply) => {
-    const tenantId = request.tenantId;
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
     const { id } = idParamSchema.parse(request.params);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { message: "Tenant required" },
-      });
-    }
 
     const result = await ErpConnectionService.getConnectionById(id, tenantId);
 
@@ -85,17 +65,10 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const { id } = idParamSchema.parse(request.params);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { message: "Tenant required" },
-      });
-    }
 
     const result = await ErpConnectionService.deleteConnection(id, tenantId);
 
@@ -109,16 +82,9 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.post("/:id/sync", async (request, reply) => {
-    const tenantId = request.tenantId;
+  fastify.post("/:id/sync", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
     const { id } = idParamSchema.parse(request.params);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { message: "Tenant required" },
-      });
-    }
 
     const result = await ErpConnectionService.syncConnection(id, tenantId);
 
