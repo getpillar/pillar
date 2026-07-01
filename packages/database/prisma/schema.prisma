@@ -41,6 +41,7 @@ model Tenant {
   BidPackage              BidPackage[]
   ConcretePour            ConcretePour[]
   SpecSectionRoutingRule  SpecSectionRoutingRule[]
+  projectForecasts        ProjectForecast[]
 
   @@map("tenants")
 }
@@ -284,6 +285,7 @@ model Project {
   FinancialLedgerRecord FinancialLedgerRecord[]
   BidPackage            BidPackage[]
   ConcretePour          ConcretePour[]
+  forecasts             ProjectForecast[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -3608,4 +3610,36 @@ model ConcretePour {
   @@index([projectId])
   @@index([ticketNumber])
   @@map("concrete_pours")
+}
+
+// ANALYTICS & FORECASTING
+
+model ProjectForecast {
+  id                        String   @id @default(uuid())
+  tenantId                  String
+  projectId                 String
+  snapshotDate              DateTime @default(now())
+  
+  predictedEndDate          DateTime @db.Date
+  p50Date                   DateTime @db.Date
+  p80Date                   DateTime @db.Date
+  p95Date                   DateTime @db.Date
+  
+  predictedCostAtCompletion Decimal  @db.Decimal(15, 2)
+  scheduleRiskScore         Decimal  @db.Decimal(5, 2)
+  
+  topFactors                Json     @default("[]")
+  trendDirection            String   @db.VarChar(50) // improving, stable, deteriorating
+  
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+  deletedAt                 DateTime?
+
+  tenant                    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project                   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([snapshotDate])
+  @@map("project_forecasts")
 }

@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import * as AnalyticsService from "../services/analytics.service.js";
+import { getLatestProjectForecast } from "../services/forecaster.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
 import { sendSuccess } from "../../../common/utils/response.util.js";
 
@@ -34,5 +35,26 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     await fastify.cache.set(cacheKey, result.data, 300); // 5 minute TTL
 
     return sendSuccess(reply, result.data);
+  });
+
+  fastify.get("/projects/:projectId/forecast", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const { projectId } = request.params as { projectId: string };
+
+    const forecast = await getLatestProjectForecast(projectId, tenantId);
+
+    return sendSuccess(reply, forecast);
+  });
+
+  fastify.post("/projects/:projectId/forecast/generate", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const { projectId } = request.params as { projectId: string };
+
+    await fastify.queues.background.add("generate-project-forecast", {
+      projectId,
+      tenantId,
+    });
+
+    return sendSuccess(reply, { message: "Forecast generation queued successfully." });
   });
 };

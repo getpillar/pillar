@@ -6,6 +6,7 @@ import {
   generateLienWaiverPdf,
   generateOwnerWeeklyReportPdf,
 } from "./common/integrations/pdf-generator.js";
+import { generateProjectForecast } from "./modules/analytics/services/forecaster.service.js";
 import { prisma } from "@pillar/database";
 
 const connection = createRedisConnection();
@@ -73,6 +74,13 @@ const worker = new Worker(
         console.info(`[Worker] Sending email to: ${job.data.to}`);
         await new Promise((resolve) => setTimeout(resolve, 1000));
         console.info(`[Worker] Email sent!`);
+        break;
+      case "generate-project-forecast":
+        console.info(
+          `[Worker] Generating project forecast for project: ${job.data.projectId}`,
+        );
+        await generateProjectForecast(job.data.projectId, job.data.tenantId);
+        console.info(`[Worker] Project forecast generated for ${job.data.projectId}`);
         break;
       default:
         console.warn(`[Worker] Unknown job type: ${job.name}`);
