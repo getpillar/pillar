@@ -12,75 +12,83 @@ import { prisma, tenantContext } from "@pillar/database";
 import { redis } from "./common/redis.js";
 import { env } from "@pillar/config";
 // ── Module Imports (domain-grouped) ──────────────────────────────────────────
-import { authRoutes } from "./modules/auth/index.js";
-import { projectRoutes } from "./modules/projects/index.js";
-import { projectUpdateRoutes } from "./modules/projects/index.js";
-import { timelineRoutes } from "./modules/projects/index.js";
-import { directoryRoutes } from "./modules/projects/index.js";
-import { meetingMinutesRoutes } from "./modules/projects/index.js";
-import { activityRoutes } from "./modules/projects/index.js";
-import { budgetRoutes } from "./modules/budget/index.js";
-import { expenseRoutes } from "./modules/budget/index.js";
-import { rfiRoutes } from "./modules/rfis/index.js";
-import { taskRoutes } from "./modules/tasks/index.js";
-import { dailyReportRoutes } from "./modules/reports/index.js";
-import { progressReportRoutes } from "./modules/reports/index.js";
-import { weatherDelayRoutes } from "./modules/reports/index.js";
-import { inspectionRoutes } from "./modules/field-ops/index.js";
-import { punchListRoutes } from "./modules/field-ops/index.js";
-import { safetyIncidentRoutes } from "./modules/field-ops/index.js";
-import { utilityLocateRoutes } from "./modules/field-ops/index.js";
-import { siteLogisticsRoutes } from "./modules/field-ops/index.js";
-import { resourceBookingRoutes } from "./modules/field-ops/index.js";
-import { toolCribRoutes } from "./modules/field-ops/index.js";
-import { wasteManagementRoutes } from "./modules/field-ops/index.js";
-import { fipChecklistRoutes } from "./modules/field-ops/index.js";
-import { concretePourRoutes } from "./modules/field-ops/index.js";
-
-import { changeOrderRoutes } from "./modules/change-orders/index.js";
-import { subcontractorRoutes } from "./modules/subcontractors/index.js";
-import { subcontractorPortalRoutes } from "./modules/subcontractors/index.js";
-import { equipmentRoutes } from "./modules/equipment/index.js";
-import { documentRoutes } from "./modules/documents/index.js";
-import { documentVersionRoutes } from "./modules/documents/index.js";
-import { photoRoutes } from "./modules/documents/index.js";
-import { submittalRoutes } from "./modules/submittals/index.js";
-import { blueprintRoutes } from "./modules/documents/index.js";
-import { revisionOverlayRoutes } from "./modules/documents/index.js";
-import {
-  purchaseOrderRoutes,
-  biddingRoutes,
-} from "./modules/procurement/index.js";
-import { vendorRoutes } from "./modules/procurement/index.js";
-import { workerRoutes } from "./modules/labor/index.js";
-import { shiftRoutes } from "./modules/labor/index.js";
-import { capacityRoutes } from "./modules/labor/index.js";
-import { timecardRoutes } from "./modules/labor/index.js";
-import { materialRoutes } from "./modules/inventory/index.js";
-import { vendorRiskRoutes } from "./modules/procurement/index.js";
-import { fuelLogRoutes } from "./modules/equipment/index.js";
-import { mileageLogRoutes } from "./modules/equipment/index.js";
-import { permitRoutes } from "./modules/permits/index.js";
-import { bimRoutes } from "./modules/bim/index.js";
-import { notificationRoutes } from "./modules/notifications/index.js";
-import { invitationRoutes } from "./modules/invitations/index.js";
 import { analyticsRoutes } from "./modules/analytics/index.js";
-import { searchRoutes } from "./modules/search/index.js";
+import { authRoutes } from "./modules/auth/index.js";
+import { bimRoutes } from "./modules/bim/index.js";
+import { budgetRoutes, expenseRoutes } from "./modules/budget/index.js";
+import { changeOrderRoutes } from "./modules/change-orders/index.js";
+import {
+  complianceDashboardRoutes,
+  insuranceCertificateRoutes,
+  safetyIntelligenceRoutes,
+  toolBoxTalkRoutes,
+  workerCertificationRoutes,
+} from "./modules/compliance/index.js";
+import {
+  blueprintRoutes,
+  documentRoutes,
+  documentVersionRoutes,
+  photoRoutes,
+  revisionOverlayRoutes,
+} from "./modules/documents/index.js";
+import { equipmentRoutes, fuelLogRoutes, mileageLogRoutes } from "./modules/equipment/index.js";
+import { erpConnectionRoutes, erpWebhookRoutes } from "./modules/erp/index.js";
+import {
+  concretePourRoutes,
+  fipChecklistRoutes,
+  inspectionRoutes,
+  punchListRoutes,
+  resourceBookingRoutes,
+  safetyIncidentRoutes,
+  siteLogisticsRoutes,
+  toolCribRoutes,
+  utilityLocateRoutes,
+  wasteManagementRoutes,
+} from "./modules/field-ops/index.js";
+import {
+  checkRunRoutes,
+  ledgerRoutes,
+  lienWaiverRoutes,
+  paymentApplicationRoutes,
+  perDiemRoutes,
+  retainageRoutes,
+} from "./modules/finance/index.js";
+import { materialRoutes } from "./modules/inventory/index.js";
+import { invitationRoutes } from "./modules/invitations/index.js";
+import {
+  capacityRoutes,
+  shiftRoutes,
+  timecardRoutes,
+  workerRoutes,
+} from "./modules/labor/index.js";
+import { notificationRoutes } from "./modules/notifications/index.js";
+import { permitRoutes } from "./modules/permits/index.js";
 import { clientPortalRoutes } from "./modules/portals/index.js";
-import { retainageRoutes } from "./modules/finance/index.js";
-import { checkRunRoutes } from "./modules/finance/index.js";
-import { perDiemRoutes } from "./modules/finance/index.js";
-import { paymentApplicationRoutes } from "./modules/finance/index.js";
-import { lienWaiverRoutes } from "./modules/finance/index.js";
-import { ledgerRoutes } from "./modules/finance/index.js";
-import { ownerReportRoutes } from "./modules/reports/index.js";
-import { insuranceCertificateRoutes } from "./modules/compliance/index.js";
-import { toolBoxTalkRoutes } from "./modules/compliance/index.js";
-import { workerCertificationRoutes } from "./modules/compliance/index.js";
-import { complianceDashboardRoutes } from "./modules/compliance/index.js";
-import { safetyIntelligenceRoutes } from "./modules/compliance/index.js";
-import { erpConnectionRoutes } from "./modules/erp/index.js";
-import { erpWebhookRoutes } from "./modules/erp/index.js";
+import {
+  biddingRoutes,
+  purchaseOrderRoutes,
+  vendorRiskRoutes,
+  vendorRoutes,
+} from "./modules/procurement/index.js";
+import {
+  activityRoutes,
+  directoryRoutes,
+  meetingMinutesRoutes,
+  projectRoutes,
+  projectUpdateRoutes,
+  timelineRoutes,
+} from "./modules/projects/index.js";
+import {
+  dailyReportRoutes,
+  ownerReportRoutes,
+  progressReportRoutes,
+  weatherDelayRoutes,
+} from "./modules/reports/index.js";
+import { rfiRoutes } from "./modules/rfis/index.js";
+import { searchRoutes } from "./modules/search/index.js";
+import { subcontractorPortalRoutes, subcontractorRoutes } from "./modules/subcontractors/index.js";
+import { submittalRoutes } from "./modules/submittals/index.js";
+import { taskRoutes } from "./modules/tasks/index.js";
 import {
   tenantPlugin,
   errorHandler,

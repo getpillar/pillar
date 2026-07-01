@@ -36,5 +36,4 @@ export * from "./tool-box-talks.api";
 export * from "./compliance.api";
 export * from "./safety-intelligence.api";
 export * from "./erp.api";
-export * from "./analytics.api";
 export * from "./lien-waivers.api";
