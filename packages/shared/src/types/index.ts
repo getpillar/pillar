@@ -39,3 +39,4 @@ export * from "./utility-locate.types.js";
 export * from "./waste-management.types.js";
 export * from "./tool-box-talk.types.js";
 export * from "./payment-application.types.js";
+export * from "./analytics.types.js";
