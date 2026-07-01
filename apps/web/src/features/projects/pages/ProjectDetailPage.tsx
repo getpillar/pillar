@@ -22,6 +22,7 @@ import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import { ScopeCreepCard } from "../components/ScopeCreepCard";
 import { ProjectForecastCard } from "../components/ProjectForecastCard";
+import { CashFlowProjectionCard } from "../components/CashFlowProjectionCard";
 
 interface TaskItem {
   id: string;
@@ -438,6 +439,7 @@ export function ProjectDetailPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
         <ProjectForecastCard projectId={id!} />
         <ScopeCreepCard projectId={id!} />
+        <CashFlowProjectionCard projectId={id!} />
       </div>
 
       {/* Tasks */}

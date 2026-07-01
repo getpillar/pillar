@@ -42,6 +42,7 @@ model Tenant {
   ConcretePour            ConcretePour[]
   SpecSectionRoutingRule  SpecSectionRoutingRule[]
   projectForecasts        ProjectForecast[]
+  cashFlowForecasts       CashFlowForecast[]
 
   @@map("tenants")
 }
@@ -286,6 +287,7 @@ model Project {
   BidPackage            BidPackage[]
   ConcretePour          ConcretePour[]
   forecasts             ProjectForecast[]
+  cashFlowForecasts     CashFlowForecast[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -3642,4 +3644,27 @@ model ProjectForecast {
   @@index([projectId])
   @@index([snapshotDate])
   @@map("project_forecasts")
+}
+
+model CashFlowForecast {
+  id                        String   @id @default(uuid())
+  tenantId                  String
+  projectId                 String
+  forecastDate              DateTime @default(now())
+  
+  dailyProjections          Json     @default("[]") // { date, projectedCashPosition, inflows, outflows }
+  cashGapAlerts             Json     @default("[]") // { date, amount, description }
+  recommendations           Json     @default("[]") // { action, impact, description }
+  
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+  deletedAt                 DateTime?
+
+  tenant                    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project                   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([forecastDate])
+  @@map("cash_flow_forecasts")
 }

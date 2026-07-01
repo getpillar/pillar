@@ -7,6 +7,7 @@ import {
   generateOwnerWeeklyReportPdf,
 } from "./common/integrations/pdf-generator.js";
 import { generateProjectForecast } from "./modules/analytics/services/forecaster.service.js";
+import { generateCashFlowForecast } from "./modules/finance/services/cashflow.service.js";
 import { prisma } from "@pillar/database";
 
 const connection = createRedisConnection();
@@ -81,6 +82,13 @@ const worker = new Worker(
         );
         await generateProjectForecast(job.data.projectId, job.data.tenantId);
         console.info(`[Worker] Project forecast generated for ${job.data.projectId}`);
+        break;
+      case "generate-cashflow-forecast":
+        console.info(
+          `[Worker] Generating cash flow forecast for project: ${job.data.projectId}`,
+        );
+        await generateCashFlowForecast(job.data.projectId, job.data.tenantId);
+        console.info(`[Worker] Cash flow forecast generated for ${job.data.projectId}`);
         break;
       default:
         console.warn(`[Worker] Unknown job type: ${job.name}`);
