@@ -5,6 +5,7 @@ import {
   projectIdParamSchema,
 } from "../../../common/schemas/common.schema.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 import * as BudgetService from "../services/budget.service.js";
 
 const createBudgetItemSchema = z.object({
@@ -40,16 +41,9 @@ const updateThresholdSchema = z.object({
 });
 
 export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId/analytics", async (request, reply) => {
+  fastify.get("/projects/:projectId/analytics", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await BudgetService.getBudgetAnalytics(projectId, tenantId);
 
@@ -63,17 +57,10 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const query = request.query as Record<string, string>;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await BudgetService.getBudgetItems(
       projectId,
@@ -84,16 +71,9 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.get("/projects/:projectId/burndown", async (request, reply) => {
+  fastify.get("/projects/:projectId/burndown", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await BudgetService.getBudgetBurndown(projectId, tenantId);
 
@@ -107,15 +87,8 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const body = createBudgetItemSchema.parse(request.body);
 
@@ -134,17 +107,10 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = updateBudgetItemSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await BudgetService.updateBudgetItem(id, tenantId, body);
 
@@ -160,18 +126,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/:id/threshold",
-    { preHandler: requireRoles(["owner", "admin", "manager"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin", "manager"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId;
+      const tenantId = request.tenantId!;
       const body = updateThresholdSchema.parse(request.body);
-
-      if (!tenantId) {
-        return reply.status(400).send({
-          success: false,
-          error: { code: "NO_TENANT", message: "Tenant context required" },
-        });
-      }
 
       const result = await BudgetService.updateBudgetThreshold(
         id,
@@ -192,17 +151,10 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await BudgetService.deleteBudgetItem(id, tenantId);
 

@@ -8,19 +8,13 @@ import {
 } from "@pillar/shared";
 import * as PurchaseOrderService from "../services/purchase-order.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
     const { status } = request.query as { status?: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await PurchaseOrderService.getPurchaseOrders(
       projectId,
@@ -31,16 +25,9 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await PurchaseOrderService.getPurchaseOrderById(
       id,
@@ -57,16 +44,9 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createPurchaseOrderSchema.parse(request.body);
 
@@ -79,17 +59,10 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = updatePurchaseOrderSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await PurchaseOrderService.updatePurchaseOrder(
       id,
@@ -109,17 +82,10 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await PurchaseOrderService.deletePurchaseOrder(id, tenantId);
 
@@ -143,17 +109,10 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.post("/:id/items", async (request, reply) => {
+  fastify.post("/:id/items", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = createPurchaseOrderItemSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await PurchaseOrderService.addPurchaseOrderItem(
       id,
@@ -171,17 +130,10 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/:id/items/:itemId", async (request, reply) => {
+  fastify.patch("/:id/items/:itemId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id, itemId } = request.params as { id: string; itemId: string };
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = updatePurchaseOrderItemSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await PurchaseOrderService.updatePurchaseOrderItem(
       id,
@@ -209,17 +161,10 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/items/:itemId",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id, itemId } = request.params as { id: string; itemId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await PurchaseOrderService.deletePurchaseOrderItem(
       id,
@@ -244,10 +189,10 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.post("/:id/status", async (request, reply) => {
+  fastify.post("/:id/status", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
-    const userId = request.userId;
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const schema = z.object({
       status: z.enum([
@@ -266,13 +211,6 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
     const body = schema.parse(request.body);
 
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Context required" },
-      });
-    }
-
     const result = await PurchaseOrderService.changePurchaseOrderStatus(
       id,
       tenantId,
@@ -290,10 +228,10 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/:id/receive", async (request, reply) => {
+  fastify.post("/:id/receive", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
-    const userId = request.userId;
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const schema = z.object({
       items: z.array(
@@ -306,13 +244,6 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     const body = schema.parse(request.body);
-
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Context required" },
-      });
-    }
 
     const result = await PurchaseOrderService.receivePurchaseOrderItems(
       id,

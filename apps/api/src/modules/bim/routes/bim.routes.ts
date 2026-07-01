@@ -1,11 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
 import { CreateBimModelSchema, CreateBimClashSchema } from "@pillar/shared";
 import * as BimService from "../services/bim.service.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 const bimRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/bim-models",
     {
+      preHandler: [requireTenant],
       schema: {
         tags: ["BIM"],
         params: {
@@ -17,8 +19,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const user = request.user as { tenantId?: string } | undefined;
-      const tenantId = user?.tenantId || "placeholder-tenant";
+      const tenantId = request.tenantId!;
 
       const result = await BimService.getProjectBimModels(projectId, tenantId);
 
@@ -29,6 +30,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/bim-models/:id",
     {
+      preHandler: [requireTenant],
       schema: {
         tags: ["BIM"],
         params: {
@@ -54,6 +56,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/projects/:projectId/bim-models",
     {
+      preHandler: [requireTenant, requireUser],
       schema: {
         tags: ["BIM"],
         params: {
@@ -65,11 +68,8 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const user = request.user as
-        | { tenantId?: string; id?: string }
-        | undefined;
-      const tenantId = user?.tenantId || "placeholder-tenant";
-      const userId = user?.id || "placeholder-user";
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
       const parsed = CreateBimModelSchema.safeParse(request.body);
       if (!parsed.success) {
@@ -92,6 +92,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/bim-models/:id/clashes",
     {
+      preHandler: [requireTenant, requireUser],
       schema: {
         tags: ["BIM"],
         params: {
@@ -103,8 +104,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const user = request.user as { id?: string } | undefined;
-      const userId = user?.id || "placeholder-user";
+      const userId = request.userId!;
 
       const parsed = CreateBimClashSchema.safeParse(request.body);
       if (!parsed.success) {

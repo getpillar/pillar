@@ -1,17 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import { capacityQuerySchema } from "@pillar/shared";
 import * as CapacityService from "../services/capacity.service.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/summary", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/summary", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const query = capacityQuerySchema.parse(request.query);
 
@@ -29,31 +23,17 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data, cached: false });
   });
 
-  fastify.get("/burnout-alerts", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/burnout-alerts", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const result = await CapacityService.getBurnoutAlerts(tenantId);
 
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/availability", async (request, reply) => {
-    const tenantId = request.tenantId;
+  fastify.get("/availability", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
     const query = request.query as { date: string; trade?: string };
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await CapacityService.getAvailability(tenantId, query);
 

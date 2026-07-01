@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { backgroundQueue } from "../../../common/integrations/notifications.js"; // Using shared queue instance
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
   const createSchema = z.object({
@@ -9,13 +10,9 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     amount: z.number().positive(),
   });
 
-  fastify.post("/projects/:projectId/lien-waivers", async (request, reply) => {
+  fastify.post("/projects/:projectId/lien-waivers", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(401).send({ success: false, error: "Unauthorized" });
-    }
+    const tenantId = request.tenantId!;
 
     const data = createSchema.parse(request.body);
 
@@ -48,11 +45,9 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     });
   });
 
-  fastify.get("/projects/:projectId/lien-waivers", async (request, reply) => {
+  fastify.get("/projects/:projectId/lien-waivers", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) return reply.status(401).send({ success: false });
+    const tenantId = request.tenantId!;
 
     const waivers = await fastify.prisma.lienWaiver.findMany({
       where: { tenantId, projectId },

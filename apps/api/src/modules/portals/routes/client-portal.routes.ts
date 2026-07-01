@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ClientPortalService from "../services/client-portal.service.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 const tokenParamSchema = z.object({
   token: z.string().min(1, "Token is required"),
@@ -21,10 +22,10 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/enable",
-    { preHandler: authHook },
+    { preHandler: [authHook, requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId;
+      const tenantId = request.tenantId!;
 
       const result = await ClientPortalService.enableClientAccess(
         projectId,
@@ -44,10 +45,10 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/disable",
-    { preHandler: authHook },
+    { preHandler: [authHook, requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId;
+      const tenantId = request.tenantId!;
 
       await ClientPortalService.disableClientAccess(projectId, tenantId!);
 
@@ -57,10 +58,10 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/regenerate",
-    { preHandler: authHook },
+    { preHandler: [authHook, requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId;
+      const tenantId = request.tenantId!;
 
       const result = await ClientPortalService.regenerateAccessToken(
         projectId,

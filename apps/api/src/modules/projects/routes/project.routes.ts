@@ -7,6 +7,7 @@ import {
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import * as ProjectService from "../services/project.service.js";
 import * as ScopeCreepService from "../services/scope-creep.service.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 const createProjectSchema = z.object({
   name: z.string().min(1),
@@ -39,14 +40,8 @@ const updateProjectSchema = createProjectSchema.partial().extend({
 
 export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // List projects
-  fastify.get("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const { status, search, page, limit } = listQuerySchema.parse(
       request.query,
@@ -75,9 +70,9 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Get single project
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
 
     const cacheKey = `project:${tenantId}:${id}`;
     const cachedProject = await fastify.cache.get(cacheKey);
@@ -99,16 +94,9 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Get project scope creep
-  fastify.get("/:id/scope-creep", async (request, reply) => {
+  fastify.get("/:id/scope-creep", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     try {
       const data = await ScopeCreepService.getScopeCreepData(id, tenantId);
@@ -125,16 +113,9 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Create project
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createProjectSchema.parse(request.body);
 
@@ -150,9 +131,9 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Update project
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
 
     const body = updateProjectSchema.parse(request.body);
 
@@ -173,10 +154,10 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Delete project
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
 
     const success = await ProjectService.deleteProject(id, tenantId!);
 

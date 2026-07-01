@@ -7,6 +7,7 @@ import {
 } from "@pillar/shared";
 import * as FipChecklistService from "../services/fip-checklist.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 const getFipChecklistsQuerySchema = z.object({
   status: z.string().optional(),
@@ -14,9 +15,9 @@ const getFipChecklistsQuerySchema = z.object({
 });
 
 export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const tenantId = (request.user as { tenantId: string }).tenantId;
+    const tenantId = request.tenantId!;
     const queryResult = getFipChecklistsQuerySchema.safeParse(request.query);
 
     if (!queryResult.success) {
@@ -39,9 +40,9 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/projects/:projectId/summary", async (request, reply) => {
+  fastify.get("/projects/:projectId/summary", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const tenantId = (request.user as { tenantId: string }).tenantId;
+    const tenantId = request.tenantId!;
 
     const result = await FipChecklistService.getFipChecklistSummary(
       projectId,
@@ -51,9 +52,9 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = (request.user as { tenantId: string }).tenantId;
+    const tenantId = request.tenantId!;
 
     const result = await FipChecklistService.getFipChecklistById(id, tenantId);
 
@@ -67,11 +68,11 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/", async (request, reply) => {
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     try {
       const body = CreateFipChecklistSchema.parse(request.body);
-      const tenantId = (request.user as { tenantId: string }).tenantId;
-      const userId = (request.user as { id: string }).id;
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
       const result = await FipChecklistService.createFipChecklist({
         ...body,
@@ -95,9 +96,9 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     }
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = (request.user as { tenantId: string }).tenantId;
+    const tenantId = request.tenantId!;
 
     try {
       const body = UpdateFipChecklistSchema.parse(request.body);
@@ -131,9 +132,9 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     }
   });
 
-  fastify.patch("/:id/items/:itemId", async (request, reply) => {
+  fastify.patch("/:id/items/:itemId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id, itemId } = request.params as { id: string; itemId: string };
-    const tenantId = (request.user as { tenantId: string }).tenantId;
+    const tenantId = request.tenantId!;
 
     try {
       const body = UpdateFipChecklistItemSchema.parse(request.body);
@@ -175,10 +176,10 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
     }
   });
 
-  fastify.post("/:id/complete", async (request, reply) => {
+  fastify.post("/:id/complete", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = (request.user as { tenantId: string }).tenantId;
-    const userId = (request.user as { id: string }).id;
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const result = await FipChecklistService.completeFipChecklist(
       id,
@@ -208,10 +209,10 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = (request.user as { tenantId: string }).tenantId;
+      const tenantId = request.tenantId!;
 
       const result = await FipChecklistService.deleteFipChecklist(id, tenantId);
 

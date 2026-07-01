@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ActivityService from "../services/activity.service.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 const entityParamSchema = z.object({
   entityType: z.string().min(1),
@@ -9,22 +10,15 @@ const entityParamSchema = z.object({
 });
 
 export const activityRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const {
       entityType,
       action,
       page = "1",
       limit = "50",
     } = request.query as Record<string, string>;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await ActivityService.getProjectActivity({
       projectId,
@@ -38,16 +32,9 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.get("/recent", async (request, reply) => {
-    const tenantId = request.tenantId;
+  fastify.get("/recent", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
     const { limit = "20" } = request.query as Record<string, string>;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await ActivityService.getRecentTenantActivity(
       tenantId,
@@ -57,16 +44,9 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.get("/entity/:entityType/:entityId", async (request, reply) => {
+  fastify.get("/entity/:entityType/:entityId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { entityType, entityId } = entityParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await ActivityService.getEntityActivity(
       entityType,
@@ -77,16 +57,9 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.get("/stats", async (request, reply) => {
-    const tenantId = request.tenantId;
+  fastify.get("/stats", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
     const { days = "7" } = request.query as { days?: string };
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await ActivityService.getActivityStats(tenantId, days);
 

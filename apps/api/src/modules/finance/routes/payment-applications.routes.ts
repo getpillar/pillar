@@ -4,18 +4,16 @@ import {
   UpdatePaymentApplicationStatusSchema,
 } from "@pillar/shared";
 import PdfPrinter from "pdfmake";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 // Note: ensure these plugins are correctly referenced or use fastify hooks/decorators directly if needed.
 // Given the other routes, we can just rely on request.tenantId and request.userId which are added globally or by earlier plugins.
 
 export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. List payment applications for a project
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId;
-    if (!tenantId) {
-      return reply.status(400).send({ error: "Tenant context required" });
-    }
+    const tenantId = request.tenantId!;
 
     const apps = await fastify.prisma.paymentApplication.findMany({
       where: { tenantId, projectId, deletedAt: null },
@@ -41,12 +39,9 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // 2. Get a single payment application with line items
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
-    if (!tenantId) {
-      return reply.status(400).send({ error: "Tenant context required" });
-    }
+    const tenantId = request.tenantId!;
 
     const payApp = await fastify.prisma.paymentApplication.findUnique({
       where: { id, tenantId },
@@ -87,11 +82,8 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // 3. Create a payment application
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    if (!tenantId) {
-      return reply.status(400).send({ error: "Tenant context required" });
-    }
+  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const data = CreatePaymentApplicationSchema.parse(request.body);
 
@@ -208,12 +200,9 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // 4. Update status
-  fastify.put("/:id/status", async (request, reply) => {
+  fastify.put("/:id/status", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
-    if (!tenantId) {
-      return reply.status(400).send({ error: "Tenant context required" });
-    }
+    const tenantId = request.tenantId!;
 
     const { status } = UpdatePaymentApplicationStatusSchema.parse(request.body);
 
@@ -248,12 +237,9 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // 5. Generate PDF
-  fastify.get("/:id/pdf", async (request, reply) => {
+  fastify.get("/:id/pdf", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
-    if (!tenantId) {
-      return reply.status(400).send({ error: "Tenant context required" });
-    }
+    const tenantId = request.tenantId!;
 
     const payApp = await fastify.prisma.paymentApplication.findUnique({
       where: { id, tenantId },

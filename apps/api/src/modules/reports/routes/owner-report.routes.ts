@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { backgroundQueue } from "../../../common/integrations/notifications.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
   const createSchema = z.object({
@@ -8,13 +9,9 @@ export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
     endDate: z.string().transform((str) => new Date(str)),
   });
 
-  fastify.post("/projects/:projectId/owner-reports", async (request, reply) => {
+  fastify.post("/projects/:projectId/owner-reports", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(401).send({ success: false, error: "Unauthorized" });
-    }
+    const tenantId = request.tenantId!;
 
     const data = createSchema.parse(request.body);
 
@@ -43,11 +40,9 @@ export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
     });
   });
 
-  fastify.get("/projects/:projectId/owner-reports", async (request, reply) => {
+  fastify.get("/projects/:projectId/owner-reports", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) return reply.status(401).send({ success: false });
+    const tenantId = request.tenantId!;
 
     const reports = await fastify.prisma.ownerWeeklyReport.findMany({
       where: { tenantId, projectId },

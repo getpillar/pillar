@@ -1,11 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as SafetyIntelligenceService from "../services/safety-intelligence.service.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/project/:projectId/snapshot", async (request, reply) => {
+  fastify.post("/project/:projectId/snapshot", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId as string;
+    const tenantId = request.tenantId!;
 
     const result = await SafetyIntelligenceService.createSafetySnapshot(
       projectId,
@@ -15,9 +16,9 @@ export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/project/:projectId/dashboard", async (request, reply) => {
+  fastify.get("/project/:projectId/dashboard", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId as string;
+    const tenantId = request.tenantId!;
 
     const result = await SafetyIntelligenceService.getSafetyDashboard(
       projectId,
@@ -27,9 +28,9 @@ export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/project/:projectId/trends", async (request, reply) => {
+  fastify.get("/project/:projectId/trends", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId as string;
+    const tenantId = request.tenantId!;
 
     const result = await SafetyIntelligenceService.getSafetyTrends(
       projectId,

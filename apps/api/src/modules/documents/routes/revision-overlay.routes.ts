@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import * as RevisionOverlayService from "../services/revision-overlay.service.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 const documentIdParamSchema = z.object({
   documentId: z.string().uuid("Invalid document ID"),
@@ -12,17 +13,10 @@ const compareQuerySchema = z.object({
 });
 
 export const revisionOverlayRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/documents/:documentId/compare", async (request, reply) => {
+  fastify.get("/documents/:documentId/compare", { preHandler: [requireTenant] }, async (request, reply) => {
     const { documentId } = documentIdParamSchema.parse(request.params);
     const { versionA, versionB } = compareQuerySchema.parse(request.query);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await RevisionOverlayService.getComparisonVersions(
       documentId,
@@ -51,16 +45,9 @@ export const revisionOverlayRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/documents/:documentId/versions", async (request, reply) => {
+  fastify.get("/documents/:documentId/versions", { preHandler: [requireTenant] }, async (request, reply) => {
     const { documentId } = documentIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await RevisionOverlayService.getDocumentVersions(
       documentId,

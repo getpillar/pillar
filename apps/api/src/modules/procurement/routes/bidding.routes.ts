@@ -2,6 +2,7 @@ import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { bidPackageService, type CreateBidPackageData } from "../services/bid-package.service.js";
 import { bidLevelingService, type AddAdjustmentData } from "../services/bid-leveling.service.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -17,8 +18,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const user = request.user as any;
-      const tenantId = user.tenantId;
+      const tenantId = request.tenantId!;
 
       const packages = await bidPackageService.getBidPackages(tenantId, projectId);
       return reply.send({ success: true, data: packages });
@@ -28,6 +28,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/projects/:projectId/bid-packages",
     {
+      preHandler: [requireTenant, requireUser],
       schema: {
         tags: ["Procurement", "Bidding"],
         summary: "Create Bid Package",
@@ -50,8 +51,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const user = request.user as any;
-      const tenantId = user.tenantId;
+      const tenantId = request.tenantId!;
 
       const pkg = await bidPackageService.createBidPackage(tenantId, projectId, request.body as CreateBidPackageData);
       return reply.send({ success: true, data: pkg });
@@ -61,6 +61,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/bid-packages/:id/leveling-matrix",
     {
+      preHandler: [requireTenant],
       schema: {
         tags: ["Procurement", "Bidding"],
         summary: "Get Bid Leveling Matrix",
@@ -72,8 +73,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const user = request.user as any;
-      const tenantId = user.tenantId;
+      const tenantId = request.tenantId!;
 
       const matrix = await bidLevelingService.getLevelingMatrix(id, tenantId);
       if (!matrix) {
@@ -87,6 +87,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/bids/:bidId/adjustments",
     {
+      preHandler: [requireTenant, requireUser],
       schema: {
         tags: ["Procurement", "Bidding"],
         summary: "Add Bid Leveling Adjustment (Plug)",
@@ -102,9 +103,9 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { bidId } = request.params as { bidId: string };
-      const user = request.user as any;
+      const userId = request.userId!;
 
-      const adjustment = await bidLevelingService.addAdjustment(bidId, user.id, request.body as AddAdjustmentData);
+      const adjustment = await bidLevelingService.addAdjustment(bidId, userId, request.body as AddAdjustmentData);
       return reply.send({ success: true, data: adjustment });
     }
   );

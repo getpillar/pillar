@@ -3,6 +3,7 @@ import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as SubcontractorService from "../services/subcontractor.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 const createSubcontractorSchema = z.object({
   companyName: z.string().min(1),
@@ -26,38 +27,11 @@ const updateSubcontractorSchema = createSubcontractorSchema.partial().extend({
 });
 
 export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const {
-      trade,
-      search,
-      active,
-      page: rawPage = "1",
-      limit: rawLimit = "20",
-    } = request.query as Record<string, string>;
-
-    const parsedPage = Number(rawPage);
-    const parsedLimit = Number(rawLimit);
-
-    if (!Number.isFinite(parsedPage) || !Number.isFinite(parsedLimit)) {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "INVALID_PARAMS",
-          message: "page and limit must be valid numbers",
-        },
-      });
-    }
-
-    const page = Math.max(Math.floor(parsedPage), 1);
-    const limit = Math.min(Math.max(Math.floor(parsedLimit), 1), 100);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const { trade, search, active, page: rawPage, limit: rawLimit } = request.query as Record<string, string>;
+    const page = rawPage ? parseInt(rawPage, 10) : 1;
+    const limit = rawLimit ? parseInt(rawLimit, 10) : 25;
 
     const cacheKey = fastify.cache.generateListCacheKey("subcontractors", tenantId, { trade, search, active, page, limit });
     const cached = await fastify.cache.get(cacheKey);
@@ -78,46 +52,25 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.get("/trades/list", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/trades/list", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const result = await SubcontractorService.getTradesList(tenantId);
 
     return reply.send({ success: true, ...result });
   });
 
-  fastify.get("/compliance/expiring", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/compliance/expiring", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const result = await SubcontractorService.getExpiringCompliance(tenantId);
 
     return reply.send({ success: true, ...result });
   });
 
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await SubcontractorService.getSubcontractorById(
       id,
@@ -134,15 +87,8 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const body = createSubcontractorSchema.parse(request.body);
 
@@ -156,17 +102,10 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, ...result });
   });
 
-  fastify.patch("/:id", async (request, reply) => {
+  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const body = updateSubcontractorSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await SubcontractorService.updateSubcontractor(
       id,
@@ -188,17 +127,10 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await SubcontractorService.deleteSubcontractor(id, tenantId);
 
@@ -214,16 +146,9 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(204).send();
   });
 
-  fastify.post("/:id/portal-access", async (request, reply) => {
+  fastify.post("/:id/portal-access", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await SubcontractorService.enablePortalAccess(id, tenantId);
 
@@ -239,16 +164,9 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.delete("/:id/portal-access", async (request, reply) => {
+  fastify.delete("/:id/portal-access", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await SubcontractorService.disablePortalAccess(id, tenantId);
 

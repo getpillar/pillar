@@ -6,6 +6,7 @@ import {
 } from "@pillar/shared";
 import * as BlueprintService from "../services/blueprint.service.js";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 const projectIdParamSchema = z.object({
   projectId: z.string().uuid("Invalid project ID"),
@@ -20,16 +21,9 @@ const pinIdParamSchema = z.object({
 });
 
 export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", async (request, reply) => {
+  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await BlueprintService.getApprovedBlueprints(
       projectId,
@@ -39,18 +33,11 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/pins/:documentVersionId", async (request, reply) => {
+  fastify.get("/pins/:documentVersionId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { documentVersionId } = documentVersionIdParamSchema.parse(
       request.params,
     );
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await BlueprintService.getBlueprintPins(
       documentVersionId,
@@ -60,16 +47,9 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/pins", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "User context required" },
-      });
-    }
+  fastify.post("/pins", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const data = createBlueprintPinSchema.parse(request.body);
 
@@ -82,17 +62,10 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.patch("/pins/:id", async (request, reply) => {
+  fastify.patch("/pins/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = pinIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
     const data = updateBlueprintPinSchema.parse(request.body);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await BlueprintService.updateBlueprintPin(
       id,
@@ -105,17 +78,10 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/pins/:id",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
     const { id } = pinIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     await BlueprintService.deleteBlueprintPin(id, tenantId);
 

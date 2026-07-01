@@ -2,33 +2,20 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { createVendorPerformanceLogSchema } from "@pillar/shared";
 import * as VendorRiskService from "../services/vendor-risk.service.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/leaderboard", async (request, reply) => {
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/leaderboard", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
 
     const result = await VendorRiskService.getLeaderboard(tenantId);
 
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/vendors/:vendorId/profile", async (request, reply) => {
+  fastify.get("/vendors/:vendorId/profile", { preHandler: [requireTenant] }, async (request, reply) => {
     const { vendorId } = request.params as { vendorId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await VendorRiskService.getVendorProfile(vendorId, tenantId);
 
@@ -42,9 +29,9 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/vendors/:vendorId/logs", async (request, reply) => {
+  fastify.get("/vendors/:vendorId/logs", { preHandler: [requireTenant] }, async (request, reply) => {
     const { vendorId } = request.params as { vendorId: string };
-    const tenantId = request.tenantId;
+    const tenantId = request.tenantId!;
 
     const schema = z.object({
       page: z.coerce.number().int().min(1).default(1),
@@ -53,13 +40,6 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     const query = schema.parse(request.query);
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
 
     const result = await VendorRiskService.getVendorLogs(
       vendorId,
@@ -70,17 +50,10 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, ...result });
   });
 
-  fastify.post("/vendors/:vendorId/logs", async (request, reply) => {
+  fastify.post("/vendors/:vendorId/logs", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { vendorId } = request.params as { vendorId: string };
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = createVendorPerformanceLogSchema.parse(request.body);
 
@@ -101,16 +74,9 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.post("/vendors/:vendorId/recalculate", async (request, reply) => {
+  fastify.post("/vendors/:vendorId/recalculate", { preHandler: [requireTenant] }, async (request, reply) => {
     const { vendorId } = request.params as { vendorId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await VendorRiskService.recalculateVendorScore(
       vendorId,
@@ -127,16 +93,9 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/concentration/:projectId", async (request, reply) => {
+  fastify.get("/concentration/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await VendorRiskService.getProjectConcentrationRisk(
       projectId,

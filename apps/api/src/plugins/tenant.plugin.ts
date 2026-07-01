@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
 import { tenantContext } from "@pillar/database";
 import { TTLCache } from "../common/utils/cache.util.js";
+import type { FastifyRequest, FastifyReply } from "fastify";
 
 const PUBLIC_PATHS = [
   "/health",
@@ -107,3 +108,27 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
 export const tenantPlugin = fp(tenantPluginAsync, {
   name: "tenant-plugin",
 });
+
+export const requireTenant = async (
+  request: FastifyRequest,
+  reply: FastifyReply,
+) => {
+  if (!request.tenantId) {
+    return reply.status(400).send({
+      success: false,
+      error: { code: "NO_TENANT", message: "Tenant context required" },
+    });
+  }
+};
+
+export const requireUser = async (
+  request: FastifyRequest,
+  reply: FastifyReply,
+) => {
+  if (!request.userId) {
+    return reply.status(401).send({
+      success: false,
+      error: { code: "UNAUTHORIZED", message: "User context required" },
+    });
+  }
+};

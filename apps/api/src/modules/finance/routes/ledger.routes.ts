@@ -1,11 +1,13 @@
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { ledgerService } from "../services/ledger.service";
+import { requireTenant } from "../../../plugins/tenant.plugin.js";
 
 export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/ledger",
     {
+      preHandler: [requireTenant],
       schema: {
         tags: ["Finance"],
         summary: "Get Project Financial Ledger",
@@ -21,8 +23,7 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
       const { limit, offset } = request.query as { limit: number; offset: number };
-      const user = request.user as any;
-      const tenantId = user.tenantId;
+      const tenantId = request.tenantId!;
 
       const ledgerData = await ledgerService.getProjectLedger(
         tenantId,

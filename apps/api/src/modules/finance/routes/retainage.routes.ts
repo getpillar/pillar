@@ -5,18 +5,12 @@ import {
   RequestRetainageReleaseSchema,
 } from "@pillar/shared";
 import * as RetainageService from "../services/retainage.service.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/project/:projectId", async (request, reply) => {
+  fastify.get("/project/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await RetainageService.getProjectRetainageRecords(
       projectId,
@@ -26,16 +20,9 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.get("/project/:projectId/summary", async (request, reply) => {
+  fastify.get("/project/:projectId/summary", { preHandler: [requireTenant] }, async (request, reply) => {
     const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const cacheKey = `tenant:${tenantId}:project:${projectId}:retainage_summary`;
     const cached = await fastify.cache.get(cacheKey);
@@ -53,16 +40,9 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data, cached: false });
   });
 
-  fastify.get("/:id", async (request, reply) => {
+  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const result = await RetainageService.getRetainageRecordById(id, tenantId);
 
@@ -76,16 +56,9 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Context required" },
-      });
-    }
+  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = CreateRetainageRecordSchema.parse(request.body);
 
@@ -98,17 +71,10 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.post("/:id/releases", async (request, reply) => {
+  fastify.post("/:id/releases", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const body = RequestRetainageReleaseSchema.parse(request.body);
 
@@ -139,17 +105,10 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(201).send({ success: true, data: result.data });
   });
 
-  fastify.post("/releases/:releaseId/approve", async (request, reply) => {
+  fastify.post("/releases/:releaseId/approve", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { releaseId } = request.params as { releaseId: string };
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const result = await RetainageService.approveRetainageRelease(
       releaseId,
@@ -174,16 +133,9 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/releases/:releaseId/mark-paid", async (request, reply) => {
+  fastify.post("/releases/:releaseId/mark-paid", { preHandler: [requireTenant] }, async (request, reply) => {
     const { releaseId } = request.params as { releaseId: string };
-    const tenantId = request.tenantId;
-
-    if (!tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
 
     const schema = z.object({ checkNumber: z.string().optional() });
     const body = schema.parse(request.body);

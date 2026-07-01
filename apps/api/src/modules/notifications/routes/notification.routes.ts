@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as NotificationService from "../services/notification.service.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 const listQuerySchema = z.object({
   status: z.enum(["all", "unread", "read"]).optional(),
@@ -21,16 +22,9 @@ const preferenceSchema = z.object({
 });
 
 export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const query = listQuerySchema.parse(request.query);
     const page = query.page ?? 1;
@@ -48,33 +42,16 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     });
   });
 
-  fastify.get("/unread-count", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/unread-count", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const result = await NotificationService.getUnreadCount(tenantId, userId);
 
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.post("/stream/ticket", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
-
+  fastify.post("/stream/ticket", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const authHeader = request.headers.authorization;
     if (!authHeader) {
       return reply.status(401).send({
@@ -95,6 +72,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/stream",
     {
+      preHandler: [requireTenant, requireUser],
       onRequest: async (request) => {
         const ticket = (request.query as { ticket?: string }).ticket;
         if (ticket && !request.headers.authorization) {
@@ -108,15 +86,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const tenantId = request.tenantId;
-      const userId = request.userId;
-
-      if (!tenantId || !userId) {
-        return reply.status(400).send({
-          success: false,
-          error: { code: "NO_TENANT", message: "Tenant context required" },
-        });
-      }
+      const userId = request.userId!;
 
       reply.raw.setHeader("Content-Type", "text/event-stream");
       reply.raw.setHeader("Cache-Control", "no-cache");
@@ -155,17 +125,10 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.post("/:id/read", async (request, reply) => {
+  fastify.post("/:id/read", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const result = await NotificationService.markAsRead(id, tenantId, userId);
 
@@ -179,48 +142,27 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true });
   });
 
-  fastify.post("/read-all", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.post("/read-all", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     await NotificationService.markAllAsRead(tenantId, userId);
 
     return reply.send({ success: true });
   });
 
-  fastify.get("/preferences", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.get("/preferences", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const result = await NotificationService.getPreferences(tenantId, userId);
 
     return reply.send({ success: true, data: result.data });
   });
 
-  fastify.put("/preferences", async (request, reply) => {
-    const tenantId = request.tenantId;
-    const userId = request.userId;
-
-    if (!tenantId || !userId) {
-      return reply.status(400).send({
-        success: false,
-        error: { code: "NO_TENANT", message: "Tenant context required" },
-      });
-    }
+  fastify.put("/preferences", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const userId = request.userId!;
 
     const updates = preferenceSchema.parse(request.body);
 

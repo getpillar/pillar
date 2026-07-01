@@ -1,11 +1,13 @@
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { concretePourService, type CreateConcretePourData, type UpdateConcretePourData } from "../services/concrete-pour.service.js";
+import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
 
 export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/concrete-pours",
     {
+      preHandler: [requireTenant],
       schema: {
         tags: ["Field Operations", "Concrete Pours"],
         summary: "Get Concrete Pours for a Project",
@@ -16,8 +18,7 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const user = request.user as any;
-      const tenantId = user.tenantId;
+      const tenantId = request.tenantId!;
 
       const pours = await concretePourService.getPours(tenantId, projectId);
       return reply.send({ success: true, data: pours });
@@ -27,6 +28,7 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/projects/:projectId/concrete-pours",
     {
+      preHandler: [requireTenant, requireUser],
       schema: {
         tags: ["Field Operations", "Concrete Pours"],
         summary: "Log a New Concrete Pour",
@@ -54,14 +56,14 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const user = request.user as any;
-      const tenantId = user.tenantId;
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
       try {
         const pour = await concretePourService.createPour(
           tenantId,
           projectId,
-          user.id,
+          userId,
           request.body as CreateConcretePourData
         );
         return reply.status(201).send({ success: true, data: pour });
@@ -74,6 +76,7 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.put(
     "/concrete-pours/:id",
     {
+      preHandler: [requireTenant],
       schema: {
         tags: ["Field Operations", "Concrete Pours"],
         summary: "Update a Concrete Pour",
@@ -101,8 +104,7 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const user = request.user as any;
-      const tenantId = user.tenantId;
+      const tenantId = request.tenantId!;
 
       try {
         const pour = await concretePourService.updatePour(id, tenantId, request.body as UpdateConcretePourData);
