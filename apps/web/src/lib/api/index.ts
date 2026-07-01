@@ -22,8 +22,10 @@ export * from "./payment-applications.api";
 
 export * from "./materials.api";
 export * from "./concrete.api";
-export * from "./vendor-risk.api";
-export * from "./fuel-mileage.api";
+export * from "./vendor-risk.api.js";
+export * from "./fuel-mileage.api.js";
+export * from "./bim.api.js";
+export * from "./cash-flow.api.js";
 export * from "./invitations.api";
 export * from "./portals.api";
 export * from "./meetings.api";

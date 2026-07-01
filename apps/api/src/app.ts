@@ -31,7 +31,11 @@ import {
   photoRoutes,
   revisionOverlayRoutes,
 } from "./modules/documents/index.js";
-import { equipmentRoutes, fuelLogRoutes, mileageLogRoutes } from "./modules/equipment/index.js";
+import {
+  equipmentRoutes,
+  fuelLogRoutes,
+  mileageLogRoutes,
+} from "./modules/equipment/index.js";
 import { erpConnectionRoutes, erpWebhookRoutes } from "./modules/erp/index.js";
 import {
   concretePourRoutes,
@@ -52,6 +56,7 @@ import {
   paymentApplicationRoutes,
   perDiemRoutes,
   retainageRoutes,
+  cashFlowRoutes,
 } from "./modules/finance/index.js";
 import { materialRoutes } from "./modules/inventory/index.js";
 import { invitationRoutes } from "./modules/invitations/index.js";
@@ -86,7 +91,10 @@ import {
 } from "./modules/reports/index.js";
 import { rfiRoutes } from "./modules/rfis/index.js";
 import { searchRoutes } from "./modules/search/index.js";
-import { subcontractorPortalRoutes, subcontractorRoutes } from "./modules/subcontractors/index.js";
+import {
+  subcontractorPortalRoutes,
+  subcontractorRoutes,
+} from "./modules/subcontractors/index.js";
 import { submittalRoutes } from "./modules/submittals/index.js";
 import { taskRoutes } from "./modules/tasks/index.js";
 import {
@@ -111,8 +119,7 @@ const envToLogger = {
 
 export async function buildApp() {
   const app = Fastify({
-    logger:
-      envToLogger[env.NODE_ENV as keyof typeof envToLogger] ?? true,
+    logger: envToLogger[env.NODE_ENV as keyof typeof envToLogger] ?? true,
     genReqId: () => crypto.randomUUID(),
     bodyLimit: env.MAX_BODY_SIZE,
   }).withTypeProvider<ZodTypeProvider>();
@@ -181,7 +188,9 @@ export async function buildApp() {
     global: true,
     timeWindow: "1 minute",
     keyGenerator: (request) => {
-      return request.tenantId ? `tenant:${request.tenantId}` : `ip:${request.ip}`;
+      return request.tenantId
+        ? `tenant:${request.tenantId}`
+        : `ip:${request.ip}`;
     },
     max: (request) => {
       return request.tenantId ? 500 : 50;
@@ -346,6 +355,10 @@ export async function buildApp() {
         prefix: "/retainage",
       });
 
+      await instance.register(cashFlowRoutes, {
+        prefix: "/finance",
+      });
+
       // Utility Locates
       await instance.register(utilityLocateRoutes, {
         prefix: "/utility-locates",
@@ -416,7 +429,6 @@ export async function buildApp() {
       await instance.register(perDiemRoutes, {
         prefix: "/per-diem",
       });
-
 
       // Payment Applications
       await instance.register(paymentApplicationRoutes, {
