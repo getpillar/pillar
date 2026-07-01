@@ -21,6 +21,7 @@ import type { LucideIcon } from "lucide-react";
 import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import { ScopeCreepCard } from "../components/ScopeCreepCard";
+import { ProjectForecastCard } from "../components/ProjectForecastCard";
 
 interface TaskItem {
   id: string;
@@ -434,7 +435,8 @@ export function ProjectDetailPage() {
         />
       </div>
 
-      <div className="mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <ProjectForecastCard projectId={id!} />
         <ScopeCreepCard projectId={id!} />
       </div>
 
