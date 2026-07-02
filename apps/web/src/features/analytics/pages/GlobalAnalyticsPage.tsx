@@ -274,7 +274,7 @@ export function GlobalAnalyticsPage() {
                 {(projectBreakdown).map((project) => (
                   <tr
                     key={project.id}
-                    className="hover:bg-white/[0.01] transition-colors"
+                    className="hover:bg-[#111111]/[0.01] transition-colors"
                   >
                     <td className="p-4">
                       <span className="text-white font-medium">
@@ -347,7 +347,7 @@ export function GlobalAnalyticsPage() {
             {(recentExpenses).map((expense) => (
               <div
                 key={expense.id}
-                className="p-4 flex items-center justify-between hover:bg-white/[0.01] transition-colors"
+                className="p-4 flex items-center justify-between hover:bg-[#111111]/[0.01] transition-colors"
               >
                 <div className="flex items-center gap-4">
                   <div

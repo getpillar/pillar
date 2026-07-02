@@ -45,7 +45,7 @@ export function ProjectTimelinePage() {
 
   if (!timelineData) {
     return (
-      <div className="text-center py-12 text-gray-500">
+      <div className="text-center py-12 text-[#718096]">
         No timeline data available
       </div>
     );
@@ -87,11 +87,11 @@ export function ProjectTimelinePage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Calendar className="h-6 w-6 text-blue-600" />
+          <h2 className="text-xl font-bold text-white flex items-center gap-2">
+            <Calendar className="h-6 w-6 text-[#A68B5B]" />
             Project Timeline
           </h2>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-[#718096]">
             {project.startDate &&
               new Date(project.startDate).toLocaleDateString()}{" "}
             -{" "}
@@ -104,7 +104,7 @@ export function ProjectTimelinePage() {
             <span>Completed ({summary.completed})</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-blue-500" />
+            <div className="h-3 w-3 rounded-full bg-blue-950/400" />
             <span>In Progress ({summary.inProgress})</span>
           </div>
           <div className="flex items-center gap-2">
@@ -112,7 +112,7 @@ export function ProjectTimelinePage() {
             <span>Pending ({summary.pending})</span>
           </div>
           {summary.overdue > 0 && (
-            <div className="flex items-center gap-2 text-red-600">
+            <div className="flex items-center gap-2 text-red-400">
               <AlertTriangle className="h-4 w-4" />
               <span>{summary.overdue} Overdue</span>
             </div>
@@ -122,8 +122,8 @@ export function ProjectTimelinePage() {
 
       {/* Overdue Alert */}
       {overdueTasks.length > 0 && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
-          <h3 className="font-medium text-red-800 flex items-center gap-2 mb-2">
+        <div className="bg-red-950/20 border border-red-900/30 rounded p-4 mb-6">
+          <h3 className="font-medium text-red-400 flex items-center gap-2 mb-2">
             <AlertTriangle className="h-5 w-5" />
             Overdue Tasks
           </h3>
@@ -133,8 +133,8 @@ export function ProjectTimelinePage() {
                 key={task.id}
                 className="flex items-center justify-between text-sm"
               >
-                <span className="text-gray-900">{task.title}</span>
-                <span className="text-red-600">
+                <span className="text-[#E1E1E1]">{task.title}</span>
+                <span className="text-red-400">
                   {task.daysOverdue} days overdue
                 </span>
               </div>
@@ -144,14 +144,14 @@ export function ProjectTimelinePage() {
       )}
 
       {/* Gantt Chart */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="bg-[#111111] rounded border border-[#1A1A1A] overflow-hidden">
         {/* Timeline Header */}
-        <div className="border-b border-gray-200 p-4 flex">
-          <div className="w-64 flex-shrink-0 font-medium text-gray-700">
+        <div className="border-b border-[#1A1A1A] p-4 flex">
+          <div className="w-64 flex-shrink-0 font-medium text-[#E1E1E1]">
             Task
           </div>
           <div className="flex-1 relative">
-            <div className="flex justify-between text-xs text-gray-500">
+            <div className="flex justify-between text-xs text-[#718096]">
               {[...Array(5)].map((_, i) => {
                 const date = new Date(
                   startDate.getTime() +
@@ -172,33 +172,33 @@ export function ProjectTimelinePage() {
 
         {/* Tasks */}
         {tasks.length === 0 ? (
-          <div className="text-center py-12 text-gray-500">
+          <div className="text-center py-12 text-[#718096]">
             No tasks with dates
           </div>
         ) : (
-          <div className="divide-y divide-gray-100">
+          <div className="divide-y divide-[#1A1A1A]">
             {tasks.map((task: TimelineTaskItem) => {
               const position = getTaskPosition(task);
               return (
                 <div
                   key={task.id}
-                  className="flex items-center hover:bg-gray-50"
+                  className="flex items-center hover:bg-[#111111]/[0.01]"
                 >
                   <div className="w-64 flex-shrink-0 p-3 flex items-center gap-2">
                     {task.status === "completed" ? (
                       <CheckCircle className="h-4 w-4 text-green-500" />
                     ) : (
-                      <Clock className="h-4 w-4 text-gray-400" />
+                      <Clock className="h-4 w-4 text-[#4A5568]" />
                     )}
                     <span
-                      className={`text-sm ${task.status === "completed" ? "text-gray-400 line-through" : "text-gray-900"}`}
+                      className={`text-sm ${task.status === "completed" ? "text-[#4A5568] line-through" : "text-white"}`}
                     >
                       {task.name}
                     </span>
                   </div>
                   <div className="flex-1 p-3 relative h-10">
                     <div
-                      className={`absolute top-1/2 -translate-y-1/2 h-6 rounded-full ${task.color || "bg-blue-500"}`}
+                      className={`absolute top-1/2 -translate-y-1/2 h-6 rounded-full ${task.color || "bg-blue-950/400"}`}
                       style={{
                         left: `${position.left}%`,
                         width: `${position.width}%`,
@@ -207,7 +207,7 @@ export function ProjectTimelinePage() {
                     >
                       {(task.progress ?? 0) > 0 && (
                         <div
-                          className="h-full bg-white/30 rounded-full"
+                          className="h-full bg-[#111111]/30 rounded-full"
                           style={{ width: `${task.progress}%` }}
                         />
                       )}
@@ -221,7 +221,7 @@ export function ProjectTimelinePage() {
       </div>
 
       {/* Legend */}
-      <div className="mt-4 flex items-center gap-6 text-xs text-gray-500">
+      <div className="mt-4 flex items-center gap-6 text-xs text-[#718096]">
         <span>Drag task bars to adjust dates (coming soon)</span>
         <span>Click task to view details</span>
       </div>

@@ -75,7 +75,7 @@ export function CheckRunsPage() {
               })
             }
             disabled={createRunMutation.isPending}
-            className="inline-flex items-center justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+            className="inline-flex items-center justify-center rounded-md border border-transparent bg-[#A68B5B] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#A68B5B]/90 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
           >
             <Plus className="-ml-1 mr-2 h-5 w-5" />
             {createRunMutation.isPending ? "Creating..." : "New Check Run"}
@@ -87,19 +87,19 @@ export function CheckRunsPage() {
         {runs?.data?.map((run: CheckRunDTO) => (
           <div
             key={run.id}
-            className="rounded-lg border bg-white shadow-sm overflow-hidden flex flex-col"
+            className="rounded-lg border bg-[#111111] shadow-sm overflow-hidden flex flex-col"
           >
-            <div className="border-b p-4 bg-gray-50 flex justify-between items-center">
+            <div className="border-b p-4 bg-[#0A0A0A] flex justify-between items-center">
               <div>
-                <h4 className="font-semibold text-gray-900">{run.runNumber}</h4>
-                <p className="text-xs text-gray-500">
+                <h4 className="font-semibold text-white">{run.runNumber}</h4>
+                <p className="text-xs text-[#718096]">
                   {new Date(run.runDate).toLocaleDateString()}
                 </p>
               </div>
               <span
                 className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                   run.status === "approved"
-                    ? "bg-green-100 text-green-800"
+                    ? "bg-green-950/20 text-green-800"
                     : run.status === "processing"
                       ? "bg-blue-100 text-blue-800"
                       : "bg-yellow-100 text-yellow-800"
@@ -109,22 +109,22 @@ export function CheckRunsPage() {
               </span>
             </div>
             <div className="p-4 flex-1">
-              <p className="text-sm font-medium text-gray-700 mb-1">
+              <p className="text-sm font-medium text-[#E1E1E1] mb-1">
                 {run.title}
               </p>
-              <p className="text-xs text-gray-500 mb-4">
+              <p className="text-xs text-[#718096] mb-4">
                 {run.totalItems} Items • {run.paymentMethod}
               </p>
-              <h3 className="text-2xl font-bold text-gray-900">
+              <h3 className="text-2xl font-bold text-white">
                 {formatCurrency(Number(run.totalAmount))}
               </h3>
             </div>
-            <div className="border-t p-4 bg-gray-50 flex justify-end gap-2">
+            <div className="border-t p-4 bg-[#0A0A0A] flex justify-end gap-2">
               {run.status === "draft" && (
                 <button
                   onClick={() => approveMutation.mutate(run.id)}
                   disabled={approveMutation.isPending}
-                  className="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-500"
+                  className="inline-flex items-center text-sm font-medium text-[#A68B5B] hover:text-blue-500"
                 >
                   <CheckCircle2 className="mr-1 h-4 w-4" /> Approve
                 </button>
@@ -133,13 +133,13 @@ export function CheckRunsPage() {
                 <button
                   onClick={() => processMutation.mutate(run.id)}
                   disabled={processMutation.isPending}
-                  className="inline-flex items-center text-sm font-medium text-green-600 hover:text-green-500"
+                  className="inline-flex items-center text-sm font-medium text-green-400 hover:text-green-500"
                 >
                   <Printer className="mr-1 h-4 w-4" /> Print Checks
                 </button>
               )}
               {run.status === "processing" && (
-                <span className="inline-flex items-center text-sm font-medium text-gray-500">
+                <span className="inline-flex items-center text-sm font-medium text-[#718096]">
                   <PlayCircle className="mr-1 h-4 w-4" /> Processing
                 </span>
               )}
@@ -147,52 +147,52 @@ export function CheckRunsPage() {
           </div>
         ))}
         {runs?.data?.length === 0 && (
-          <div className="col-span-full py-12 text-center text-gray-500">
+          <div className="col-span-full py-12 text-center text-[#718096]">
             No check runs found. Create one to get started.
           </div>
         )}
       </div>
 
-      <div className="rounded-lg border bg-white shadow-sm mt-8">
+      <div className="rounded-lg border bg-[#111111] shadow-sm mt-8">
         <div className="border-b px-6 py-4">
           <h3 className="text-lg font-medium">Pending Payables Queue</h3>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-[#718096]">
             Approved items waiting to be added to a check run
           </p>
         </div>
         <div className="p-6">
           {pendingPayables?.data && pendingPayables.data.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
+              <table className="min-w-full divide-y divide-[#1A1A1A]">
                 <thead>
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-[#718096] uppercase tracking-wider">
                       Payee
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-[#718096] uppercase tracking-wider">
                       Source
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-[#718096] uppercase tracking-wider">
                       Description
                     </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-right text-xs font-medium text-[#718096] uppercase tracking-wider">
                       Amount
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
+                <tbody className="bg-[#111111] divide-y divide-[#1A1A1A]">
                   {pendingPayables.data.map((item: any) => (
                     <tr key={item.sourceId}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">
                         {item.payeeName}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-[#718096]">
                         {item.sourceType.replace("_", " ")}
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-500">
+                      <td className="px-6 py-4 text-sm text-[#718096]">
                         {item.description}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-white">
                         {formatCurrency(item.amount)}
                       </td>
                     </tr>
@@ -201,7 +201,7 @@ export function CheckRunsPage() {
               </table>
             </div>
           ) : (
-            <div className="py-8 text-center text-gray-500">
+            <div className="py-8 text-center text-[#718096]">
               Queue is empty. No approved payables found.
             </div>
           )}

@@ -110,7 +110,7 @@ export function ProgressReportsPage() {
   }
 
   return (
-    <div className="print:bg-white print:text-black">
+    <div className="print:bg-[#111111] print:text-black">
       <div className="mb-6 print:hidden">
         <Link
           to={`/projects/${projectId}`}

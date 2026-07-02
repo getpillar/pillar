@@ -24,31 +24,31 @@ const statusConfig: Record<
 > = {
   valid: {
     icon: CheckCircle,
-    color: "text-green-700",
-    bg: "bg-green-100",
+    color: "text-green-400",
+    bg: "bg-green-950/20",
     label: "Valid",
   },
   expiring_soon: {
     icon: AlertTriangle,
-    color: "text-amber-700",
+    color: "text-amber-400",
     bg: "bg-amber-100",
     label: "Expiring Soon",
   },
   expired: {
     icon: XCircle,
-    color: "text-red-700",
+    color: "text-red-400",
     bg: "bg-red-100",
     label: "Expired",
   },
   revoked: {
     icon: XCircle,
-    color: "text-gray-700",
-    bg: "bg-gray-100",
+    color: "text-[#E1E1E1]",
+    bg: "bg-[#1A1A1A]",
     label: "Revoked",
   },
   pending_renewal: {
     icon: Calendar,
-    color: "text-blue-700",
+    color: "text-[#8E7548]",
     bg: "bg-blue-100",
     label: "Pending Renewal",
   },
@@ -90,17 +90,17 @@ export function WorkerCertificationsPage() {
     <div className="p-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">
+          <h2 className="text-2xl font-bold text-white">
             Worker Certifications
           </h2>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-[#718096] mt-1">
             Manage OSHA, Crane, and other worker certifications
           </p>
         </div>
         {selectedWorkerId && (
           <button
             onClick={() => setShowCreate(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#A68B5B] text-white font-medium rounded-lg hover:bg-[#A68B5B]/90"
           >
             <Plus className="h-5 w-5" />
             Add Certification
@@ -109,13 +109,13 @@ export function WorkerCertificationsPage() {
       </div>
 
       <div className="mb-8">
-        <label className="block text-sm font-medium text-gray-700 mb-2">
+        <label className="block text-sm font-medium text-[#E1E1E1] mb-2">
           Select Worker
         </label>
         <select
           value={selectedWorkerId}
           onChange={(e) => setSelectedWorkerId(e.target.value)}
-          className="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500"
+          className="w-full max-w-md px-4 py-2 border border-[#1A1A1A] rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500"
         >
           <option value="">-- Choose a worker --</option>
           {workers.map(
@@ -134,32 +134,32 @@ export function WorkerCertificationsPage() {
       </div>
 
       {!selectedWorkerId ? (
-        <div className="text-center py-16 bg-white border border-gray-200 rounded-xl">
-          <Award className="mx-auto h-12 w-12 text-gray-300 mb-3" />
-          <h3 className="text-lg font-medium text-gray-900">
+        <div className="text-center py-16 bg-[#111111] border border-[#1A1A1A] rounded">
+          <Award className="mx-auto h-12 w-12 text-[#4A5568] mb-3" />
+          <h3 className="text-lg font-medium text-white">
             No Worker Selected
           </h3>
-          <p className="text-gray-500">
+          <p className="text-[#718096]">
             Select a worker from the dropdown above to view or add
             certifications.
           </p>
         </div>
       ) : isLoading ? (
-        <div className="py-12 text-center text-gray-500">
+        <div className="py-12 text-center text-[#718096]">
           Loading certifications...
         </div>
       ) : certs.length === 0 ? (
-        <div className="text-center py-16 bg-white border border-gray-200 rounded-xl">
-          <FileText className="mx-auto h-12 w-12 text-gray-300 mb-3" />
-          <h3 className="text-lg font-medium text-gray-900">
+        <div className="text-center py-16 bg-[#111111] border border-[#1A1A1A] rounded">
+          <FileText className="mx-auto h-12 w-12 text-[#4A5568] mb-3" />
+          <h3 className="text-lg font-medium text-white">
             No Certifications on File
           </h3>
-          <p className="text-gray-500 mb-4">
+          <p className="text-[#718096] mb-4">
             This worker does not have any recorded certifications.
           </p>
           <button
             onClick={() => setShowCreate(true)}
-            className="text-blue-600 font-medium hover:underline"
+            className="text-[#A68B5B] font-medium hover:underline"
           >
             Add their first certification
           </button>
@@ -173,7 +173,7 @@ export function WorkerCertificationsPage() {
             return (
               <div
                 key={cert.id}
-                className="bg-white border border-gray-200 rounded-xl p-5 hover:shadow-md transition-shadow"
+                className="bg-[#111111] border border-[#1A1A1A] rounded p-5 hover:shadow-md transition-shadow"
               >
                 <div className="flex justify-between items-start mb-4">
                   <div
@@ -184,7 +184,7 @@ export function WorkerCertificationsPage() {
                   </div>
                   {cert.daysToExpiry !== null &&
                     cert.daysToExpiry !== undefined && (
-                      <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                      <span className="text-xs font-medium text-[#718096] bg-[#1A1A1A] px-2 py-1 rounded">
                         {cert.daysToExpiry <= 0
                           ? "Expired"
                           : `${cert.daysToExpiry}d left`}
@@ -192,31 +192,31 @@ export function WorkerCertificationsPage() {
                     )}
                 </div>
 
-                <h3 className="text-lg font-bold text-gray-900 mb-1">
+                <h3 className="text-lg font-bold text-white mb-1">
                   {cert.certName}
                 </h3>
-                <p className="text-sm text-gray-500 mb-4 uppercase tracking-wider">
+                <p className="text-sm text-[#718096] mb-4 uppercase tracking-wider">
                   {cert.category.replace(/_/g, " ")}
                 </p>
 
-                <div className="space-y-2 text-sm text-gray-600 mb-4">
+                <div className="space-y-2 text-sm text-[#718096] mb-4">
                   {cert.certNumber && (
                     <div className="flex justify-between">
-                      <span className="text-gray-500">ID:</span>
+                      <span className="text-[#718096]">ID:</span>
                       <span className="font-medium">{cert.certNumber}</span>
                     </div>
                   )}
                   {cert.issuingBody && (
                     <div className="flex justify-between">
-                      <span className="text-gray-500">Issuer:</span>
+                      <span className="text-[#718096]">Issuer:</span>
                       <span className="font-medium">{cert.issuingBody}</span>
                     </div>
                   )}
                 </div>
 
-                <div className="pt-4 border-t border-gray-100 grid grid-cols-2 gap-4 text-sm">
+                <div className="pt-4 border-t border-[#1A1A1A] grid grid-cols-2 gap-4 text-sm">
                   <div>
-                    <span className="block text-xs text-gray-500 mb-1">
+                    <span className="block text-xs text-[#718096] mb-1">
                       Issued
                     </span>
                     <span className="font-medium">
@@ -224,7 +224,7 @@ export function WorkerCertificationsPage() {
                     </span>
                   </div>
                   <div>
-                    <span className="block text-xs text-gray-500 mb-1">
+                    <span className="block text-xs text-[#718096] mb-1">
                       Expires
                     </span>
                     <span className="font-medium">
@@ -243,8 +243,8 @@ export function WorkerCertificationsPage() {
       {/* Create Modal */}
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-6">
+          <div className="bg-[#111111] rounded w-full max-w-lg p-6">
+            <h2 className="text-xl font-bold text-white mb-6">
               Add Certification
             </h2>
 
@@ -265,26 +265,26 @@ export function WorkerCertificationsPage() {
               className="space-y-4"
             >
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                   Certificate Name *
                 </label>
                 <input
                   name="certName"
                   required
                   placeholder="e.g. OSHA 30"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                  className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                     Category *
                   </label>
                   <select
                     name="category"
                     required
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                   >
                     <option value="osha">OSHA</option>
                     <option value="crane">Crane / Hoist</option>
@@ -296,63 +296,63 @@ export function WorkerCertificationsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                     Certificate Number
                   </label>
                   <input
                     name="certNumber"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                   Issuing Body
                 </label>
                 <input
                   name="issuingBody"
                   placeholder="e.g. OSHA, State of Texas"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                  className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                     Issue Date *
                   </label>
                   <input
                     type="date"
                     name="issuedAt"
                     required
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                     Expiry Date
                   </label>
                   <input
                     type="date"
                     name="expiresAt"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                    className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                   />
                 </div>
               </div>
 
-              <div className="flex gap-3 mt-8 pt-4 border-t border-gray-100">
+              <div className="flex gap-3 mt-8 pt-4 border-t border-[#1A1A1A]">
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="flex-1 py-2.5 border border-gray-200 rounded-lg hover:bg-gray-50 font-medium"
+                  className="flex-1 py-2.5 border border-[#1A1A1A] rounded-lg hover:bg-[#0A0A0A] font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
+                  className="flex-1 py-2.5 bg-[#A68B5B] text-white rounded-lg hover:bg-[#A68B5B]/90 disabled:opacity-50 font-medium"
                 >
                   {createMutation.isPending
                     ? "Saving..."

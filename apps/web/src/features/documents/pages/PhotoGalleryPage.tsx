@@ -27,13 +27,13 @@ interface CategoryStat {
 }
 
 const categoryColors: Record<string, string> = {
-  progress: "bg-blue-100 text-blue-700",
-  issue: "bg-red-100 text-red-700",
-  safety: "bg-amber-100 text-amber-700",
-  completion: "bg-green-100 text-green-700",
-  before: "bg-gray-100 text-gray-700",
+  progress: "bg-blue-100 text-[#8E7548]",
+  issue: "bg-red-100 text-red-400",
+  safety: "bg-amber-100 text-amber-400",
+  completion: "bg-green-950/20 text-green-400",
+  before: "bg-[#1A1A1A] text-[#E1E1E1]",
   after: "bg-purple-100 text-purple-700",
-  general: "bg-gray-100 text-gray-700",
+  general: "bg-[#1A1A1A] text-[#E1E1E1]",
 };
 
 export function PhotoGalleryPage() {
@@ -93,19 +93,19 @@ export function PhotoGalleryPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Photo Gallery</h2>
-          <p className="text-sm text-gray-500">{stats.total} photos</p>
+          <h2 className="text-xl font-bold text-white">Photo Gallery</h2>
+          <p className="text-sm text-[#718096]">{stats.total} photos</p>
         </div>
         <div className="flex gap-2">
           <button
             onClick={() => setViewMode("grid")}
-            className={`p-2 rounded-lg ${viewMode === "grid" ? "bg-blue-100 text-blue-600" : "bg-gray-100 text-gray-600"}`}
+            className={`p-2 rounded-lg ${viewMode === "grid" ? "bg-blue-100 text-[#A68B5B]" : "bg-[#1A1A1A] text-[#718096]"}`}
           >
             <Grid className="h-5 w-5" />
           </button>
           <button
             onClick={() => setViewMode("list")}
-            className={`p-2 rounded-lg ${viewMode === "list" ? "bg-blue-100 text-blue-600" : "bg-gray-100 text-gray-600"}`}
+            className={`p-2 rounded-lg ${viewMode === "list" ? "bg-blue-100 text-[#A68B5B]" : "bg-[#1A1A1A] text-[#718096]"}`}
           >
             <List className="h-5 w-5" />
           </button>
@@ -116,7 +116,7 @@ export function PhotoGalleryPage() {
       <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
         <button
           onClick={() => setSelectedCategory("")}
-          className={`px-4 py-2 rounded-full text-sm whitespace-nowrap ${!selectedCategory ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
+          className={`px-4 py-2 rounded-full text-sm whitespace-nowrap ${!selectedCategory ? "bg-[#A68B5B] text-white" : "bg-[#1A1A1A] text-[#E1E1E1] hover:bg-gray-200"}`}
         >
           All ({stats.total})
         </button>
@@ -124,7 +124,7 @@ export function PhotoGalleryPage() {
           <button
             key={cat.category}
             onClick={() => setSelectedCategory(cat.category)}
-            className={`px-4 py-2 rounded-full text-sm whitespace-nowrap ${selectedCategory === cat.category ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
+            className={`px-4 py-2 rounded-full text-sm whitespace-nowrap ${selectedCategory === cat.category ? "bg-[#A68B5B] text-white" : "bg-[#1A1A1A] text-[#E1E1E1] hover:bg-gray-200"}`}
           >
             {cat.category.charAt(0).toUpperCase() + cat.category.slice(1)} (
             {cat.count})
@@ -135,10 +135,10 @@ export function PhotoGalleryPage() {
       {isLoading ? (
         <CardGridSkeleton count={10} />
       ) : photos.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
-          <Image className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-          <h3 className="font-medium text-gray-900">No photos yet</h3>
-          <p className="text-gray-500">
+        <div className="text-center py-12 bg-[#111111] rounded border border-[#1A1A1A]">
+          <Image className="h-12 w-12 text-[#4A5568] mx-auto mb-4" />
+          <h3 className="font-medium text-white">No photos yet</h3>
+          <p className="text-[#718096]">
             Upload photos to document project progress.
           </p>
         </div>
@@ -147,7 +147,7 @@ export function PhotoGalleryPage() {
           {photos.map((photo: PhotoItem) => (
             <div
               key={photo.id}
-              className="relative group cursor-pointer rounded-xl overflow-hidden bg-gray-100 aspect-square"
+              className="relative group cursor-pointer rounded overflow-hidden bg-[#1A1A1A] aspect-square"
               onClick={() => setSelectedPhoto(photo)}
             >
               <img
@@ -179,7 +179,7 @@ export function PhotoGalleryPage() {
           {photos.map((photo: PhotoItem) => (
             <div
               key={photo.id}
-              className="flex items-center gap-4 bg-white rounded-xl border border-gray-200 p-3 cursor-pointer hover:bg-gray-50"
+              className="flex items-center gap-4 bg-[#111111] rounded border border-[#1A1A1A] p-3 cursor-pointer hover:bg-[#0A0A0A]"
               onClick={() => setSelectedPhoto(photo)}
             >
               <img
@@ -188,10 +188,10 @@ export function PhotoGalleryPage() {
                 className="h-16 w-16 object-cover rounded-lg"
               />
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-gray-900 truncate">
+                <p className="font-medium text-white truncate">
                   {photo.caption || "Untitled"}
                 </p>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-[#718096]">
                   {new Date(
                     photo.takenAt ?? photo.createdAt ?? "",
                   ).toLocaleDateString()}
@@ -232,7 +232,7 @@ export function PhotoGalleryPage() {
           ) : (
             <>
               <button
-                className="absolute top-4 right-4 p-2 bg-white/10 rounded-full text-white hover:bg-white/20 z-10 transition-colors"
+                className="absolute top-4 right-4 p-2 bg-[#111111]/10 rounded-full text-white hover:bg-[#111111]/20 z-10 transition-colors"
                 onClick={() => setSelectedPhoto(null)}
               >
                 <X className="h-6 w-6" />
@@ -265,7 +265,7 @@ export function PhotoGalleryPage() {
                         {selectedPhoto.caption}
                       </p>
                     )}
-                    <p className="text-gray-400 text-sm mt-1">
+                    <p className="text-[#4A5568] text-sm mt-1">
                       {new Date(
                         selectedPhoto.takenAt ?? selectedPhoto.createdAt ?? "",
                       ).toLocaleString()}
@@ -273,7 +273,7 @@ export function PhotoGalleryPage() {
                   </div>
                   <button
                     onClick={() => setIsMarkupMode(true)}
-                    className="flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors font-medium shadow-lg shadow-blue-500/20"
+                    className="flex items-center space-x-2 px-4 py-2 bg-[#A68B5B] hover:bg-blue-950/400 text-white rounded-lg transition-colors font-medium shadow-lg shadow-blue-500/20"
                   >
                     <PenTool size={18} />
                     <span>Markup Photo</span>

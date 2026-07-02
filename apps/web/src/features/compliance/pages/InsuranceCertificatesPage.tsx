@@ -36,27 +36,27 @@ const statusConfig: Record<
 > = {
   active: {
     icon: ShieldCheck,
-    color: "bg-green-100 text-green-700",
+    color: "bg-green-950/20 text-green-400",
     label: "Active",
   },
   expiring_soon: {
     icon: AlertTriangle,
-    color: "bg-amber-100 text-amber-700",
+    color: "bg-amber-100 text-amber-400",
     label: "Expiring Soon",
   },
   expired: {
     icon: XCircle,
-    color: "bg-red-100 text-red-700",
+    color: "bg-red-100 text-red-400",
     label: "Expired",
   },
   renewed: {
     icon: CheckCircle,
-    color: "bg-blue-100 text-blue-700",
+    color: "bg-blue-100 text-[#8E7548]",
     label: "Renewed",
   },
   cancelled: {
     icon: XCircle,
-    color: "bg-gray-100 text-gray-700",
+    color: "bg-[#1A1A1A] text-[#E1E1E1]",
     label: "Cancelled",
   },
 };
@@ -95,16 +95,16 @@ export function InsuranceCertificatesPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">
+          <h2 className="text-xl font-bold text-white">
             Insurance Certificates
           </h2>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-[#718096]">
             Track and manage subcontractor COIs
           </p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[#A68B5B] text-white font-medium rounded-lg hover:bg-[#A68B5B]/90"
         >
           <Plus className="h-5 w-5" />
           Add Certificate
@@ -114,12 +114,12 @@ export function InsuranceCertificatesPage() {
       {isLoading ? (
         <TableSkeleton columns={5} rows={4} />
       ) : certificates.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
-          <ShieldCheck className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-          <h3 className="font-medium text-gray-900">
+        <div className="text-center py-12 bg-[#111111] rounded border border-[#1A1A1A]">
+          <ShieldCheck className="h-12 w-12 text-[#4A5568] mx-auto mb-4" />
+          <h3 className="font-medium text-white">
             No insurance certificates
           </h3>
-          <p className="text-gray-500">
+          <p className="text-[#718096]">
             Add a COI to start tracking compliance.
           </p>
         </div>
@@ -132,12 +132,12 @@ export function InsuranceCertificatesPage() {
             return (
               <div
                 key={cert.id}
-                className={`bg-white rounded-xl border p-4 ${
+                className={`bg-[#111111] rounded border p-4 ${
                   cert.isExpired
-                    ? "border-red-200 bg-red-50"
+                    ? "border-red-200 bg-red-950/20"
                     : cert.isExpiringSoon
-                      ? "border-amber-200 bg-amber-50"
-                      : "border-gray-200"
+                      ? "border-amber-200 bg-amber-950/20"
+                      : "border-[#1A1A1A]"
                 }`}
               >
                 <div className="flex items-start justify-between">
@@ -150,17 +150,17 @@ export function InsuranceCertificatesPage() {
                       />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-gray-900 capitalize">
+                      <h3 className="font-semibold text-white capitalize">
                         {cert.certificateType.replace(/_/g, " ")}
                       </h3>
-                      <div className="text-sm text-gray-500 mt-1 flex items-center gap-2">
+                      <div className="text-sm text-[#718096] mt-1 flex items-center gap-2">
                         <Building2 className="h-4 w-4" />
                         <span>
                           {cert.subcontractor?.companyName ||
                             "Unknown Subcontractor"}
                         </span>
                       </div>
-                      <p className="text-sm text-gray-500 mt-1">
+                      <p className="text-sm text-[#718096] mt-1">
                         Policy: {cert.policyNumber} &bull; Insurer:{" "}
                         {cert.insurer}
                       </p>
@@ -173,24 +173,24 @@ export function InsuranceCertificatesPage() {
                       {config.label}
                     </span>
                     {cert.coverageAmount && (
-                      <span className="text-sm font-medium text-gray-700">
+                      <span className="text-sm font-medium text-[#E1E1E1]">
                         {formatCurrency(cert.coverageAmount)} limit
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 gap-4 text-sm">
+                <div className="mt-4 pt-4 border-t border-[#1A1A1A] grid grid-cols-2 gap-4 text-sm">
                   <div
                     className={
                       cert.isExpired
-                        ? "text-red-600 font-medium"
+                        ? "text-red-400 font-medium"
                         : cert.isExpiringSoon
-                          ? "text-amber-600 font-medium"
-                          : "text-gray-600"
+                          ? "text-amber-400 font-medium"
+                          : "text-[#718096]"
                     }
                   >
-                    <span className="text-gray-500 font-normal">Expires:</span>{" "}
+                    <span className="text-[#718096] font-normal">Expires:</span>{" "}
                     {new Date(cert.expirationDate).toLocaleDateString()}
                     {cert.daysToExpiry != null &&
                       cert.daysToExpiry > 0 &&
@@ -199,7 +199,7 @@ export function InsuranceCertificatesPage() {
                       )}
                   </div>
                   {cert.project && (
-                    <div className="text-right text-gray-600">
+                    <div className="text-right text-[#718096]">
                       Project:{" "}
                       <span className="font-medium">{cert.project.name}</span>
                     </div>
@@ -214,8 +214,8 @@ export function InsuranceCertificatesPage() {
       {/* Create Modal */}
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-xl p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">
+          <div className="bg-[#111111] rounded w-full max-w-xl p-6">
+            <h2 className="text-xl font-bold text-white mb-4">
               Add Insurance Certificate
             </h2>
             <form
@@ -238,13 +238,13 @@ export function InsuranceCertificatesPage() {
             >
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                     Subcontractor *
                   </label>
                   <select
                     name="subcontractorId"
                     required
-                    className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                    className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                   >
                     <option value="">Select subcontractor</option>
                     {subcontractors.map(
@@ -259,13 +259,13 @@ export function InsuranceCertificatesPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                       Certificate Type *
                     </label>
                     <select
                       name="certificateType"
                       required
-                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                      className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                     >
                       <option value="">Select type</option>
                       <option value="general_liability">
@@ -282,62 +282,62 @@ export function InsuranceCertificatesPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                       Coverage Amount ($)
                     </label>
                     <input
                       name="coverageAmount"
                       type="number"
                       step="0.01"
-                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                      className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                       Policy Number *
                     </label>
                     <input
                       name="policyNumber"
                       required
-                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                      className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                       Insurer Company *
                     </label>
                     <input
                       name="insurer"
                       required
-                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                      className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                       Effective Date *
                     </label>
                     <input
                       name="effectiveDate"
                       type="date"
                       required
-                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                      className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                       Expiration Date *
                     </label>
                     <input
                       name="expirationDate"
                       type="date"
                       required
-                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                      className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                     />
                   </div>
                 </div>
@@ -347,14 +347,14 @@ export function InsuranceCertificatesPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="flex-1 py-2 border border-gray-200 rounded-lg hover:bg-gray-50"
+                  className="flex-1 py-2 border border-[#1A1A1A] rounded-lg hover:bg-[#0A0A0A]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="flex-1 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                  className="flex-1 py-2 bg-[#A68B5B] text-white rounded-lg hover:bg-[#A68B5B]/90 disabled:opacity-50"
                 >
                   {createMutation.isPending ? "Adding..." : "Add Certificate"}
                 </button>

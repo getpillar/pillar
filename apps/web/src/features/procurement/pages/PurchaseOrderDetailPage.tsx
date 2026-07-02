@@ -69,12 +69,12 @@ const Modal = ({
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-[#111111] rounded-lg shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex justify-between items-center p-4 border-b">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-[#718096] hover:text-[#E1E1E1]"
           >
             <XCircle className="w-5 h-5" />
           </button>
@@ -210,7 +210,7 @@ export function PurchaseOrderDetailPage() {
         <div className="flex items-center gap-4">
           <Link
             to={`/projects/${projectId}/purchase-orders`}
-            className="flex items-center text-sm font-medium text-gray-500 hover:text-gray-700"
+            className="flex items-center text-sm font-medium text-[#718096] hover:text-[#E1E1E1]"
           >
             <ArrowLeft className="mr-1 h-4 w-4" />
             Back to List
@@ -241,7 +241,7 @@ export function PurchaseOrderDetailPage() {
               onClick={() =>
                 statusMutation.mutate({ id: poId!, status: "sent" })
               }
-              className="bg-blue-600 hover:bg-blue-700"
+              className="bg-[#A68B5B] hover:bg-[#A68B5B]/90"
             >
               <Send className="mr-2 h-4 w-4" /> Mark as Sent
             </Button>
@@ -266,10 +266,10 @@ export function PurchaseOrderDetailPage() {
             <CardContent className="p-6">
               <div className="flex justify-between items-start mb-6">
                 <div>
-                  <h1 className="text-2xl font-bold text-gray-900">
+                  <h1 className="text-2xl font-bold text-white">
                     {po.title}
                   </h1>
-                  <p className="text-gray-500 mt-1">PO Number: {po.poNumber}</p>
+                  <p className="text-[#718096] mt-1">PO Number: {po.poNumber}</p>
                 </div>
                 <StatusBadge
                   label={po.status}
@@ -287,7 +287,7 @@ export function PurchaseOrderDetailPage() {
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-6 py-4 border-y">
                 <div>
-                  <p className="text-sm text-gray-500">Order Date</p>
+                  <p className="text-sm text-[#718096]">Order Date</p>
                   <p className="font-medium">
                     {po.orderDate
                       ? format(new Date(po.orderDate), "MMM d, yyyy")
@@ -295,7 +295,7 @@ export function PurchaseOrderDetailPage() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-500">Required By</p>
+                  <p className="text-sm text-[#718096]">Required By</p>
                   <p className="font-medium">
                     {po.requiredByDate
                       ? format(new Date(po.requiredByDate), "MMM d, yyyy")
@@ -303,13 +303,13 @@ export function PurchaseOrderDetailPage() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-500">Total Amount</p>
-                  <p className="font-medium text-blue-600">
+                  <p className="text-sm text-[#718096]">Total Amount</p>
+                  <p className="font-medium text-[#A68B5B]">
                     {formatCurrency(Number(po.totalAmount))}
                   </p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-500">Vendor</p>
+                  <p className="text-sm text-[#718096]">Vendor</p>
                   <p className="font-medium">
                     {po.vendor?.companyName || po.vendorName || "—"}
                   </p>
@@ -318,10 +318,10 @@ export function PurchaseOrderDetailPage() {
 
               {po.description && (
                 <div className="mt-6">
-                  <h3 className="text-sm font-medium text-gray-900 mb-2">
+                  <h3 className="text-sm font-medium text-white mb-2">
                     Description / Notes
                   </h3>
-                  <p className="text-gray-600 bg-gray-50 p-4 rounded-lg whitespace-pre-wrap">
+                  <p className="text-[#718096] bg-[#0A0A0A] p-4 rounded-lg whitespace-pre-wrap">
                     {po.description}
                   </p>
                 </div>
@@ -346,21 +346,21 @@ export function PurchaseOrderDetailPage() {
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-gray-50 border-b">
+                  <thead className="bg-[#0A0A0A] border-b">
                     <tr>
-                      <th className="px-6 py-3 font-medium text-gray-700">
+                      <th className="px-6 py-3 font-medium text-[#E1E1E1]">
                         Description
                       </th>
-                      <th className="px-6 py-3 font-medium text-gray-700 text-right">
+                      <th className="px-6 py-3 font-medium text-[#E1E1E1] text-right">
                         Qty
                       </th>
-                      <th className="px-6 py-3 font-medium text-gray-700 text-right">
+                      <th className="px-6 py-3 font-medium text-[#E1E1E1] text-right">
                         Unit Price
                       </th>
-                      <th className="px-6 py-3 font-medium text-gray-700 text-right">
+                      <th className="px-6 py-3 font-medium text-[#E1E1E1] text-right">
                         Total
                       </th>
-                      <th className="px-6 py-3 font-medium text-gray-700 text-center">
+                      <th className="px-6 py-3 font-medium text-[#E1E1E1] text-center">
                         Status
                       </th>
                     </tr>
@@ -377,12 +377,12 @@ export function PurchaseOrderDetailPage() {
                         totalCost: number | string;
                         quantityReceived: number | string;
                       }) => (
-                        <tr key={item.id} className="hover:bg-gray-50">
+                        <tr key={item.id} className="hover:bg-[#0A0A0A]">
                           <td className="px-6 py-4">
-                            <p className="font-medium text-gray-900">
+                            <p className="font-medium text-white">
                               {item.description}
                             </p>
-                            <p className="text-xs text-gray-500">
+                            <p className="text-xs text-[#718096]">
                               {item.category}
                             </p>
                           </td>
@@ -397,7 +397,7 @@ export function PurchaseOrderDetailPage() {
                           </td>
                           <td className="px-6 py-4 text-center">
                             {Number(item.quantityReceived) === 0 ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#1A1A1A] text-gray-800">
                                 Pending
                               </span>
                             ) : Number(item.quantityReceived) <
@@ -406,7 +406,7 @@ export function PurchaseOrderDetailPage() {
                                 {Number(item.quantityReceived)} Rcvd
                               </span>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-950/20 text-green-800">
                                 Received
                               </span>
                             )}
@@ -418,22 +418,22 @@ export function PurchaseOrderDetailPage() {
                       <tr>
                         <td
                           colSpan={5}
-                          className="px-6 py-8 text-center text-gray-500"
+                          className="px-6 py-8 text-center text-[#718096]"
                         >
                           No line items added yet.
                         </td>
                       </tr>
                     )}
                   </tbody>
-                  <tfoot className="bg-gray-50">
+                  <tfoot className="bg-[#0A0A0A]">
                     <tr>
                       <td
                         colSpan={3}
-                        className="px-6 py-3 text-right font-medium text-gray-700"
+                        className="px-6 py-3 text-right font-medium text-[#E1E1E1]"
                       >
                         Subtotal
                       </td>
-                      <td className="px-6 py-3 text-right font-medium text-gray-900">
+                      <td className="px-6 py-3 text-right font-medium text-white">
                         {formatCurrency(Number(po.subtotal))}
                       </td>
                       <td></td>
@@ -441,11 +441,11 @@ export function PurchaseOrderDetailPage() {
                     <tr>
                       <td
                         colSpan={3}
-                        className="px-6 py-3 text-right font-medium text-gray-700"
+                        className="px-6 py-3 text-right font-medium text-[#E1E1E1]"
                       >
                         Tax
                       </td>
-                      <td className="px-6 py-3 text-right font-medium text-gray-900">
+                      <td className="px-6 py-3 text-right font-medium text-white">
                         {formatCurrency(Number(po.taxAmount))}
                       </td>
                       <td></td>
@@ -453,11 +453,11 @@ export function PurchaseOrderDetailPage() {
                     <tr>
                       <td
                         colSpan={3}
-                        className="px-6 py-3 text-right font-bold text-gray-900 text-lg"
+                        className="px-6 py-3 text-right font-bold text-white text-lg"
                       >
                         Total
                       </td>
-                      <td className="px-6 py-3 text-right font-bold text-blue-600 text-lg">
+                      <td className="px-6 py-3 text-right font-bold text-[#A68B5B] text-lg">
                         {formatCurrency(Number(po.totalAmount))}
                       </td>
                       <td></td>
@@ -483,18 +483,18 @@ export function PurchaseOrderDetailPage() {
                   }) => (
                     <div
                       key={history.id}
-                      className="relative pl-6 pb-4 border-l-2 border-gray-200 last:border-0 last:pb-0"
+                      className="relative pl-6 pb-4 border-l-2 border-[#1A1A1A] last:border-0 last:pb-0"
                     >
                       <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-blue-100 border-2 border-white flex items-center justify-center">
-                        <div className="w-2 h-2 rounded-full bg-blue-500" />
+                        <div className="w-2 h-2 rounded-full bg-blue-950/400" />
                       </div>
-                      <p className="text-sm font-medium text-gray-900">
+                      <p className="text-sm font-medium text-white">
                         Changed to{" "}
                         <span className="capitalize">
                           {history.toStatus.replace("_", " ")}
                         </span>
                       </p>
-                      <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
+                      <div className="flex items-center gap-2 mt-1 text-xs text-[#718096]">
                         <Clock className="w-3 h-3" />
                         {format(
                           new Date(history.createdAt),
@@ -502,7 +502,7 @@ export function PurchaseOrderDetailPage() {
                         )}
                       </div>
                       {history.notes && (
-                        <p className="text-sm text-gray-600 mt-2 bg-gray-50 p-2 rounded">
+                        <p className="text-sm text-[#718096] mt-2 bg-[#0A0A0A] p-2 rounded">
                           {history.notes}
                         </p>
                       )}
@@ -522,7 +522,7 @@ export function PurchaseOrderDetailPage() {
       >
         <form onSubmit={handleAddItem} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Description *
             </label>
             <Input
@@ -533,12 +533,12 @@ export function PurchaseOrderDetailPage() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                 Category
               </label>
               <select
                 name="category"
-                className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white"
+                className="w-full h-10 px-3 rounded-md border border-[#1A1A1A] bg-[#111111]"
               >
                 <option value="materials">Materials</option>
                 <option value="equipment">Equipment</option>
@@ -547,7 +547,7 @@ export function PurchaseOrderDetailPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                 Unit
               </label>
               <Input name="unit" required placeholder="ea, lf, sf, etc." />
@@ -555,13 +555,13 @@ export function PurchaseOrderDetailPage() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                 Quantity
               </label>
               <Input type="number" step="0.01" name="quantity" required />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                 Unit Cost ($)
               </label>
               <Input type="number" step="0.01" name="unitCost" required />
@@ -588,7 +588,7 @@ export function PurchaseOrderDetailPage() {
         title="Receive Materials"
       >
         <form onSubmit={handleReceive} className="space-y-4">
-          <p className="text-sm text-gray-600 mb-4">
+          <p className="text-sm text-[#718096] mb-4">
             Enter the quantities received for each line item. You can receive
             partial quantities.
           </p>
@@ -613,20 +613,20 @@ export function PurchaseOrderDetailPage() {
                 }) => (
                   <div
                     key={item.id}
-                    className="border p-4 rounded-lg bg-gray-50"
+                    className="border p-4 rounded-lg bg-[#0A0A0A]"
                   >
                     <div className="flex justify-between mb-2">
                       <span className="font-medium text-sm">
                         {item.description}
                       </span>
-                      <span className="text-sm text-gray-500">
+                      <span className="text-sm text-[#718096]">
                         {Number(item.quantityReceived)} /{" "}
                         {Number(item.quantity)} {item.unit} Rcvd
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">
+                        <label className="block text-xs text-[#718096] mb-1">
                           Qty Receiving Now
                         </label>
                         <Input
@@ -645,7 +645,7 @@ export function PurchaseOrderDetailPage() {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">
+                        <label className="block text-xs text-[#718096] mb-1">
                           Notes (Optional)
                         </label>
                         <Input

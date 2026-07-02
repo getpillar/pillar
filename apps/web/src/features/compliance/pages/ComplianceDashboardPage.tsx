@@ -19,8 +19,8 @@ const severityConfig: Record<
 > = {
   expired: {
     icon: XCircle,
-    bg: "bg-red-50",
-    text: "text-red-700",
+    bg: "bg-red-950/20",
+    text: "text-red-400",
     border: "border-red-200",
     label: "Expired",
   },
@@ -33,15 +33,15 @@ const severityConfig: Record<
   },
   warning: {
     icon: AlertTriangle,
-    bg: "bg-amber-50",
-    text: "text-amber-700",
+    bg: "bg-amber-950/20",
+    text: "text-amber-400",
     border: "border-amber-200",
     label: "Warning (<= 30 days)",
   },
   info: {
     icon: Info,
-    bg: "bg-blue-50",
-    text: "text-blue-700",
+    bg: "bg-blue-950/40",
+    text: "text-[#8E7548]",
     border: "border-blue-200",
     label: "Info (> 30 days)",
   },
@@ -98,17 +98,17 @@ export function ComplianceDashboardPage() {
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">
+          <h2 className="text-2xl font-bold text-white">
             Compliance & Expiry Dashboard
           </h2>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-[#718096] mt-1">
             Unified view of upcoming expirations for certs, permits, and COIs.
           </p>
         </div>
         <button
           onClick={() => scanMutation.mutate()}
           disabled={scanMutation.isPending}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-50 disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[#111111] border border-[#1A1A1A] text-[#E1E1E1] font-medium rounded-lg hover:bg-[#0A0A0A] disabled:opacity-50"
         >
           <RefreshCw
             className={`h-4 w-4 ${scanMutation.isPending ? "animate-spin" : ""}`}
@@ -119,58 +119,58 @@ export function ComplianceDashboardPage() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-gray-200 p-5 flex flex-col justify-between">
+        <div className="bg-[#111111] rounded border border-[#1A1A1A] p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500">Expired</h3>
+            <h3 className="text-sm font-medium text-[#718096]">Expired</h3>
             <XCircle className="h-5 w-5 text-red-500" />
           </div>
-          <p className="text-3xl font-bold text-gray-900 mt-4">
+          <p className="text-3xl font-bold text-white mt-4">
             {isLoadingSummary ? "-" : summary?.alertsBySeverity.expired || 0}
           </p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-5 flex flex-col justify-between">
+        <div className="bg-[#111111] rounded border border-[#1A1A1A] p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500">
+            <h3 className="text-sm font-medium text-[#718096]">
               Critical (≤14 days)
             </h3>
             <ShieldAlert className="h-5 w-5 text-orange-500" />
           </div>
-          <p className="text-3xl font-bold text-gray-900 mt-4">
+          <p className="text-3xl font-bold text-white mt-4">
             {isLoadingSummary ? "-" : summary?.alertsBySeverity.critical || 0}
           </p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-5 flex flex-col justify-between">
+        <div className="bg-[#111111] rounded border border-[#1A1A1A] p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500">
+            <h3 className="text-sm font-medium text-[#718096]">
               Warning (≤30 days)
             </h3>
             <AlertTriangle className="h-5 w-5 text-amber-500" />
           </div>
-          <p className="text-3xl font-bold text-gray-900 mt-4">
+          <p className="text-3xl font-bold text-white mt-4">
             {isLoadingSummary ? "-" : summary?.alertsBySeverity.warning || 0}
           </p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-5 flex flex-col justify-between">
+        <div className="bg-[#111111] rounded border border-[#1A1A1A] p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500">
+            <h3 className="text-sm font-medium text-[#718096]">
               Total Active Alerts
             </h3>
             <Info className="h-5 w-5 text-blue-500" />
           </div>
-          <p className="text-3xl font-bold text-gray-900 mt-4">
+          <p className="text-3xl font-bold text-white mt-4">
             {isLoadingSummary ? "-" : summary?.totalActiveAlerts || 0}
           </p>
         </div>
       </div>
 
       {/* Alerts List */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-        <div className="p-4 border-b border-gray-200 flex items-center justify-between bg-gray-50">
-          <h3 className="font-semibold text-gray-900">Active Alerts</h3>
+      <div className="bg-[#111111] border border-[#1A1A1A] rounded overflow-hidden">
+        <div className="p-4 border-b border-[#1A1A1A] flex items-center justify-between bg-[#0A0A0A]">
+          <h3 className="font-semibold text-white">Active Alerts</h3>
           <select
             value={filterSeverity}
             onChange={(e) => setFilterSeverity(e.target.value)}
-            className="px-3 py-1.5 border border-gray-200 rounded-lg text-sm bg-white"
+            className="px-3 py-1.5 border border-[#1A1A1A] rounded-lg text-sm bg-[#111111]"
           >
             <option value="">All Severities</option>
             <option value="expired">Expired</option>
@@ -181,14 +181,14 @@ export function ComplianceDashboardPage() {
         </div>
 
         {isLoadingAlerts ? (
-          <div className="p-12 text-center text-gray-500">
+          <div className="p-12 text-center text-[#718096]">
             Loading alerts...
           </div>
         ) : alerts.length === 0 ? (
           <div className="p-12 text-center">
             <CheckCircle className="h-12 w-12 text-green-400 mx-auto mb-3" />
-            <h3 className="text-lg font-medium text-gray-900">All clear!</h3>
-            <p className="text-gray-500 mt-1">
+            <h3 className="text-lg font-medium text-white">All clear!</h3>
+            <p className="text-[#718096] mt-1">
               No compliance alerts found for the selected criteria.
             </p>
           </div>
@@ -202,7 +202,7 @@ export function ComplianceDashboardPage() {
               return (
                 <li
                   key={alert.id}
-                  className="p-4 hover:bg-gray-50 transition-colors"
+                  className="p-4 hover:bg-[#0A0A0A] transition-colors"
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex gap-4">
@@ -211,10 +211,10 @@ export function ComplianceDashboardPage() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h4 className="font-semibold text-gray-900">
+                          <h4 className="font-semibold text-white">
                             {alert.entityName}
                           </h4>
-                          <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 capitalize">
+                          <span className="px-2 py-0.5 rounded text-xs font-medium bg-[#1A1A1A] text-[#718096] capitalize">
                             {alert.entityType.replace(/_/g, " ")}
                           </span>
                           {alert.status === "acknowledged" && (
@@ -224,7 +224,7 @@ export function ComplianceDashboardPage() {
                           )}
                         </div>
 
-                        <div className="mt-1 text-sm text-gray-600">
+                        <div className="mt-1 text-sm text-[#718096]">
                           {alert.relatedName && (
                             <span className="mr-3">
                               Related: <strong>{alert.relatedName}</strong>
@@ -250,7 +250,7 @@ export function ComplianceDashboardPage() {
                         <button
                           onClick={() => ackMutation.mutate(alert.id)}
                           disabled={ackMutation.isPending}
-                          className="px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-md"
+                          className="px-3 py-1.5 text-sm font-medium text-[#A68B5B] hover:bg-blue-950/40 rounded-md"
                         >
                           Acknowledge
                         </button>
@@ -258,7 +258,7 @@ export function ComplianceDashboardPage() {
                       <button
                         onClick={() => dismissMutation.mutate(alert.id)}
                         disabled={dismissMutation.isPending}
-                        className="px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-md"
+                        className="px-3 py-1.5 text-sm font-medium text-[#718096] hover:bg-white/[0.04] rounded-md"
                       >
                         Dismiss
                       </button>

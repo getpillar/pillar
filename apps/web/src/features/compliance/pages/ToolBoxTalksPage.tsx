@@ -34,22 +34,22 @@ const statusConfig: Record<
 > = {
   scheduled: {
     icon: Calendar,
-    color: "bg-blue-100 text-blue-700",
+    color: "bg-blue-100 text-[#8E7548]",
     label: "Scheduled",
   },
   in_progress: {
     icon: PlayCircle,
-    color: "bg-amber-100 text-amber-700",
+    color: "bg-amber-100 text-amber-400",
     label: "In Progress",
   },
   completed: {
     icon: CheckCircle,
-    color: "bg-green-100 text-green-700",
+    color: "bg-green-950/20 text-green-400",
     label: "Completed",
   },
   cancelled: {
     icon: Clock,
-    color: "bg-gray-100 text-gray-700",
+    color: "bg-[#1A1A1A] text-[#E1E1E1]",
     label: "Cancelled",
   },
 };
@@ -85,7 +85,7 @@ export function ToolBoxTalksPage() {
 
   if (!projectId) {
     return (
-      <div className="p-6 text-center text-gray-500">
+      <div className="p-6 text-center text-[#718096]">
         Please select a project to view Tool-Box Talks.
       </div>
     );
@@ -95,14 +95,14 @@ export function ToolBoxTalksPage() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Tool-Box Talks</h2>
-          <p className="text-sm text-gray-500">
+          <h2 className="text-xl font-bold text-white">Tool-Box Talks</h2>
+          <p className="text-sm text-[#718096]">
             Schedule and manage safety meetings
           </p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[#A68B5B] text-white font-medium rounded-lg hover:bg-[#A68B5B]/90"
         >
           <Plus className="h-5 w-5" />
           Schedule Talk
@@ -112,10 +112,10 @@ export function ToolBoxTalksPage() {
       {isLoading ? (
         <TableSkeleton columns={5} rows={4} />
       ) : talks.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
-          <BookOpen className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-          <h3 className="font-medium text-gray-900">No Tool-Box Talks</h3>
-          <p className="text-gray-500">
+        <div className="text-center py-12 bg-[#111111] rounded border border-[#1A1A1A]">
+          <BookOpen className="h-12 w-12 text-[#4A5568] mx-auto mb-4" />
+          <h3 className="font-medium text-white">No Tool-Box Talks</h3>
+          <p className="text-[#718096]">
             Schedule a new safety meeting to get started.
           </p>
         </div>
@@ -128,7 +128,7 @@ export function ToolBoxTalksPage() {
             return (
               <div
                 key={talk.id}
-                className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md transition-shadow"
+                className="bg-[#111111] rounded border border-[#1A1A1A] p-5 hover:shadow-md transition-shadow"
               >
                 <div className="flex justify-between items-start mb-4">
                   <span
@@ -137,29 +137,29 @@ export function ToolBoxTalksPage() {
                     <StatusIcon className="h-3.5 w-3.5" />
                     {config.label}
                   </span>
-                  <span className="text-sm font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                  <span className="text-sm font-medium text-[#718096] bg-[#1A1A1A] px-2 py-1 rounded">
                     {talk.talkNumber}
                   </span>
                 </div>
 
-                <h3 className="font-bold text-gray-900 text-lg mb-1 line-clamp-2">
+                <h3 className="font-bold text-white text-lg mb-1 line-clamp-2">
                   {talk.title}
                 </h3>
-                <p className="text-sm text-gray-500 mb-4 capitalize">
+                <p className="text-sm text-[#718096] mb-4 capitalize">
                   Topic: {talk.topic.replace(/_/g, " ")}
                 </p>
 
-                <div className="grid grid-cols-2 gap-y-3 gap-x-2 text-sm text-gray-600 mt-auto pt-4 border-t border-gray-100">
+                <div className="grid grid-cols-2 gap-y-3 gap-x-2 text-sm text-[#718096] mt-auto pt-4 border-t border-[#1A1A1A]">
                   <div className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4 text-gray-400" />
+                    <Calendar className="h-4 w-4 text-[#4A5568]" />
                     {new Date(talk.scheduledDate).toLocaleDateString()}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-gray-400" />
+                    <Clock className="h-4 w-4 text-[#4A5568]" />
                     {talk.durationMins} mins
                   </div>
                   <div className="flex items-center gap-2 col-span-2">
-                    <Users className="h-4 w-4 text-gray-400" />
+                    <Users className="h-4 w-4 text-[#4A5568]" />
                     {talk.attendeeCount} Attendees
                   </div>
                 </div>
@@ -172,8 +172,8 @@ export function ToolBoxTalksPage() {
       {/* Schedule from Template Modal */}
       {showCreate && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">
+          <div className="bg-[#111111] rounded w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
+            <h2 className="text-xl font-bold text-white mb-4">
               Schedule Tool-Box Talk
             </h2>
 
@@ -197,7 +197,7 @@ export function ToolBoxTalksPage() {
             >
               <div className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                     Select Topic / Template *
                   </label>
                   <select
@@ -205,7 +205,7 @@ export function ToolBoxTalksPage() {
                     required
                     value={selectedTemplate}
                     onChange={(e) => setSelectedTemplate(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50"
+                    className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg bg-[#0A0A0A]"
                   >
                     <option value="">-- Choose a safety topic --</option>
                     {templates.map(
@@ -223,8 +223,8 @@ export function ToolBoxTalksPage() {
                 </div>
 
                 {selectedTemplate && (
-                  <div className="bg-blue-50 border border-blue-100 p-4 rounded-lg flex gap-3">
-                    <FileText className="h-5 w-5 text-blue-600 shrink-0" />
+                  <div className="bg-blue-950/40 border border-blue-100 p-4 rounded-lg flex gap-3">
+                    <FileText className="h-5 w-5 text-[#A68B5B] shrink-0" />
                     <p className="text-sm text-blue-800">
                       This will automatically populate the talk with our
                       standard safety script for{" "}
@@ -243,7 +243,7 @@ export function ToolBoxTalksPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                       Scheduled Date *
                     </label>
                     <input
@@ -251,38 +251,38 @@ export function ToolBoxTalksPage() {
                       type="date"
                       required
                       defaultValue={new Date().toISOString().split("T")[0]}
-                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                      className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                       Time (Optional)
                     </label>
                     <input
                       name="scheduledTime"
                       type="time"
-                      className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                      className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                     Location / Meeting Point
                   </label>
                   <input
                     name="location"
                     placeholder="e.g., Main Trailer, Jobsite Gate"
-                    className="w-full px-4 py-2 border border-gray-200 rounded-lg"
+                    className="w-full px-4 py-2 border border-[#1A1A1A] rounded-lg"
                   />
                 </div>
               </div>
 
-              <div className="flex gap-3 mt-8 pt-4 border-t border-gray-100">
+              <div className="flex gap-3 mt-8 pt-4 border-t border-[#1A1A1A]">
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="flex-1 py-2.5 border border-gray-200 rounded-lg hover:bg-gray-50 font-medium"
+                  className="flex-1 py-2.5 border border-[#1A1A1A] rounded-lg hover:bg-[#0A0A0A] font-medium"
                 >
                   Cancel
                 </button>
@@ -291,7 +291,7 @@ export function ToolBoxTalksPage() {
                   disabled={
                     createFromTemplateMutation.isPending || !selectedTemplate
                   }
-                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
+                  className="flex-1 py-2.5 bg-[#A68B5B] text-white rounded-lg hover:bg-[#A68B5B]/90 disabled:opacity-50 font-medium"
                 >
                   {createFromTemplateMutation.isPending
                     ? "Scheduling..."

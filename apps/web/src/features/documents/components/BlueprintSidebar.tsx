@@ -74,7 +74,7 @@ export function BlueprintSidebar({
               <button
                 key={doc.documentVersionId}
                 onClick={() => onSelectDoc(doc.documentVersionId)}
-                className={`w-full text-left p-4 hover:bg-white/[0.02] transition-colors ${
+                className={`w-full text-left p-4 hover:bg-[#111111]/[0.02] transition-colors ${
                   selectedDocId === doc.documentVersionId
                     ? "bg-[#A68B5B]/5 border-l-2 border-[#A68B5B]"
                     : ""
@@ -106,7 +106,7 @@ export function BlueprintSidebar({
                       className={`shrink-0 p-1.5 rounded transition-colors ${
                         cached
                           ? "text-[#4A9079]"
-                          : "text-[#4A5568] hover:text-white hover:bg-white/5"
+                          : "text-[#4A5568] hover:text-white hover:bg-[#111111]/5"
                       }`}
                     >
                       {cached ? (

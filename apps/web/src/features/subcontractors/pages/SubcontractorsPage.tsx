@@ -365,7 +365,7 @@ export function SubcontractorsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="flex-1 py-2.5 border border-[#1A1A1A] text-[#E1E1E1] text-sm hover:bg-white/[0.03] hover:border-[#2A2A2A] transition-all duration-300"
+                  className="flex-1 py-2.5 border border-[#1A1A1A] text-[#E1E1E1] text-sm hover:bg-[#111111]/[0.03] hover:border-[#2A2A2A] transition-all duration-300"
                 >
                   Cancel
                 </button>

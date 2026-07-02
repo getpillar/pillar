@@ -230,7 +230,7 @@ export function DocumentVersionsPage() {
                 <button
                   key={d.id}
                   onClick={() => setSelectedDocId(d.id)}
-                  className={`w-full text-left p-4 hover:bg-white/[0.02] transition-colors ${selectedDocId === d.id ? "bg-[#A68B5B]/5 border-l-2 border-[#A68B5B]" : ""}`}
+                  className={`w-full text-left p-4 hover:bg-[#111111]/[0.02] transition-colors ${selectedDocId === d.id ? "bg-[#A68B5B]/5 border-l-2 border-[#A68B5B]" : ""}`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3 min-w-0">
@@ -372,7 +372,7 @@ export function DocumentVersionsPage() {
                     {versions.map((v) => (
                       <div
                         key={v.id}
-                        className="p-4 hover:bg-white/[0.01] transition-colors group"
+                        className="p-4 hover:bg-[#111111]/[0.01] transition-colors group"
                       >
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex items-start gap-3">

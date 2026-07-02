@@ -79,7 +79,7 @@ export function ExpensesPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={generateReport}
-            className="flex items-center gap-2 px-4 py-2 border border-[#1A1A1A] text-xs font-medium tracking-[0.1em] text-[#E1E1E1] uppercase hover:bg-white/[0.02] transition-colors"
+            className="flex items-center gap-2 px-4 py-2 border border-[#1A1A1A] text-xs font-medium tracking-[0.1em] text-[#E1E1E1] uppercase hover:bg-[#111111]/[0.02] transition-colors"
           >
             <FileText className="h-4 w-4" />
             Export
@@ -215,7 +215,7 @@ export function ExpensesPage() {
                 {filteredExpenses.map((expense: Expense) => (
                   <tr
                     key={expense.id}
-                    className="hover:bg-white/[0.02] transition-colors group"
+                    className="hover:bg-[#111111]/[0.02] transition-colors group"
                   >
                     <td className="px-6 py-4 whitespace-nowrap text-[#E1E1E1]">
                       {new Date(expense.expenseDate).toLocaleDateString()}

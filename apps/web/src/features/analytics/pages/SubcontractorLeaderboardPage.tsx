@@ -200,7 +200,7 @@ export function SubcontractorLeaderboardPage() {
                 filteredAndSorted.map((sub, index) => (
                   <tr
                     key={sub.id}
-                    className="hover:bg-white/[0.01] transition-colors"
+                    className="hover:bg-[#111111]/[0.01] transition-colors"
                   >
                     <td className="p-4">
                       <div className="flex items-center gap-3">

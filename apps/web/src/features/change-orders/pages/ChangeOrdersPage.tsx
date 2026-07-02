@@ -477,7 +477,7 @@ export function ChangeOrdersPage() {
                         </button>
                         <button
                           onClick={() => setShowAddItem(co.id)}
-                          className="p-2 text-[#718096] hover:bg-white/5 transition-colors"
+                          className="p-2 text-[#718096] hover:bg-[#111111]/5 transition-colors"
                           title="Add Line Item"
                         >
                           <Plus className="h-4 w-4" />
@@ -509,7 +509,7 @@ export function ChangeOrdersPage() {
                         </button>
                         <button
                           onClick={() => setShowAddItem(co.id)}
-                          className="p-2 text-[#718096] hover:bg-white/5 transition-colors"
+                          className="p-2 text-[#718096] hover:bg-[#111111]/5 transition-colors"
                           title="Add Line Item"
                         >
                           <Plus className="h-4 w-4" />

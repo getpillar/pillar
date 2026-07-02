@@ -45,13 +45,13 @@ const Modal = ({
 }) => {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="flex justify-between items-center p-4 border-b">
-          <h2 className="text-lg font-semibold">{title}</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="bg-[#111111] rounded border border-[#1A1A1A] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="flex justify-between items-center p-4 border-b border-[#1A1A1A]">
+          <h2 className="text-lg font-semibold text-white">{title}</h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-[#718096] hover:text-white transition-colors"
           >
             <XCircle className="w-5 h-5" />
           </button>
@@ -179,7 +179,7 @@ export function PurchaseOrdersPage() {
 
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4A5568]" />
           <Input
             placeholder="Search POs by title, number, or vendor..."
             value={searchTerm}
@@ -192,7 +192,7 @@ export function PurchaseOrdersPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-10 rounded-md border border-gray-300 bg-white px-3"
+          className="h-10 rounded-md border border-[#1A1A1A] bg-[#0A0A0A] text-white px-3 outline-none focus:border-[#A68B5B] transition-all"
         >
           <option value="">All Statuses</option>
           <option value="draft">Draft</option>
@@ -203,27 +203,27 @@ export function PurchaseOrdersPage() {
         </select>
       </div>
 
-      <div className="bg-white rounded-lg border shadow-sm overflow-hidden">
+      <div className="bg-[#111111] rounded border border-[#1A1A1A] overflow-hidden">
         <table className="w-full text-left text-sm">
-          <thead className="bg-gray-50 border-b">
+          <thead className="bg-[#0A0A0A] border-b border-[#1A1A1A]">
             <tr>
-              <th className="px-4 py-3 font-medium text-gray-700">PO Number</th>
-              <th className="px-4 py-3 font-medium text-gray-700">Title</th>
-              <th className="px-4 py-3 font-medium text-gray-700">Vendor</th>
-              <th className="px-4 py-3 font-medium text-gray-700">Status</th>
-              <th className="px-4 py-3 font-medium text-gray-700 text-right">
+              <th className="px-4 py-3 font-medium text-[#E1E1E1]">PO Number</th>
+              <th className="px-4 py-3 font-medium text-[#E1E1E1]">Title</th>
+              <th className="px-4 py-3 font-medium text-[#E1E1E1]">Vendor</th>
+              <th className="px-4 py-3 font-medium text-[#E1E1E1]">Status</th>
+              <th className="px-4 py-3 font-medium text-[#E1E1E1] text-right">
                 Amount
               </th>
-              <th className="px-4 py-3 font-medium text-gray-700">Req. Date</th>
+              <th className="px-4 py-3 font-medium text-[#E1E1E1]">Req. Date</th>
               <th className="px-4 py-3"></th>
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="divide-y divide-[#1A1A1A]">
             {filteredPOs.map((po) => (
-              <tr key={po.id} className="hover:bg-gray-50">
-                <td className="px-4 py-3 font-medium">{po.poNumber}</td>
-                <td className="px-4 py-3">{po.title}</td>
-                <td className="px-4 py-3 text-gray-600">
+              <tr key={po.id} className="hover:bg-[#111111]/[0.02] transition-colors">
+                <td className="px-4 py-3 font-medium text-white">{po.poNumber}</td>
+                <td className="px-4 py-3 text-[#E1E1E1]">{po.title}</td>
+                <td className="px-4 py-3 text-[#718096]">
                   {po.vendorName || "—"}
                 </td>
                 <td className="px-4 py-3">
@@ -232,10 +232,10 @@ export function PurchaseOrdersPage() {
                     variant={getStatusColor(po.status)}
                   />
                 </td>
-                <td className="px-4 py-3 text-right font-medium">
+                <td className="px-4 py-3 text-right font-medium text-white">
                   {formatCurrency(Number(po.totalAmount))}
                 </td>
-                <td className="px-4 py-3 text-gray-600">
+                <td className="px-4 py-3 text-[#718096]">
                   {po.requiredByDate
                     ? format(new Date(po.requiredByDate), "MMM d, yyyy")
                     : "—"}
@@ -251,7 +251,7 @@ export function PurchaseOrdersPage() {
             ))}
             {filteredPOs.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-[#718096]">
                   No purchase orders found matching your search.
                 </td>
               </tr>
@@ -267,7 +267,7 @@ export function PurchaseOrdersPage() {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Title *
             </label>
             <Input
@@ -277,12 +277,12 @@ export function PurchaseOrdersPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Vendor
             </label>
             <select
               name="vendorId"
-              className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white"
+              className="w-full h-10 px-3 rounded-md border border-[#1A1A1A] bg-[#0A0A0A] text-white outline-none focus:border-[#A68B5B] transition-all"
             >
               <option value="">Select a vendor...</option>
               {vendors.map((v) => (
@@ -293,19 +293,19 @@ export function PurchaseOrdersPage() {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Required By Date
             </label>
             <Input type="date" name="requiredByDate" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Description
             </label>
             <textarea
               name="description"
               rows={3}
-              className="w-full rounded-md border border-gray-300 p-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full rounded-md border border-[#1A1A1A] bg-[#0A0A0A] text-white p-3 text-sm focus:border-[#A68B5B] focus:outline-none transition-all"
               placeholder="Additional details..."
             />
           </div>

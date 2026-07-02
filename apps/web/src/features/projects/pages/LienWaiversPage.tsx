@@ -24,7 +24,7 @@ export function LienWaiversPage() {
       case "SIGNED":
         return <CheckCircle className="w-4 h-4 text-emerald-500" />;
       default:
-        return <FileText className="w-4 h-4 text-slate-400" />;
+        return <FileText className="w-4 h-4 text-[#4A5568]" />;
     }
   };
 
@@ -45,7 +45,7 @@ export function LienWaiversPage() {
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
       <Link
         to={`/projects/${id}`}
-        className="inline-flex items-center gap-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300 mb-6 text-sm transition-colors"
+        className="inline-flex items-center gap-2 text-[#718096] hover:text-[#E1E1E1] dark:text-[#4A5568] dark:hover:text-slate-300 mb-6 text-sm transition-colors"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to Project
@@ -53,84 +53,84 @@ export function LienWaiversPage() {
 
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">
+          <h1 className="text-2xl font-bold text-white mb-1">
             Lien Waivers
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-[#718096]">
             Automatically generated Conditional and Unconditional Lien Waivers.
           </p>
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 shadow-sm rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
+      <div className="bg-[#111111] rounded border border-[#1A1A1A] overflow-hidden">
         {isLoading ? (
-          <div className="p-8 text-center text-slate-500">Loading waivers...</div>
+          <div className="p-8 text-center text-[#718096]">Loading waivers...</div>
         ) : waivers.length === 0 ? (
           <div className="p-12 text-center">
-            <FileText className="h-12 w-12 text-slate-300 dark:text-slate-600 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">
+            <FileText className="h-12 w-12 text-[#3A3A3A] mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-white mb-2">
               No Lien Waivers found
             </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-[#718096]">
               Conditional waivers are generated when Purchase Orders are approved.
               Unconditional waivers are generated when Check Run payments clear.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
-              <thead className="bg-slate-50 dark:bg-slate-800/50">
+            <table className="min-w-full divide-y divide-[#1A1A1A]">
+              <thead className="bg-[#0A0A0A]">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-[#718096] uppercase tracking-wider">
                     Waiver ID
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-[#718096] uppercase tracking-wider">
                     Type
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-[#718096] uppercase tracking-wider">
                     Status
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-[#718096] uppercase tracking-wider">
                     Amount
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-[#718096] uppercase tracking-wider">
                     Created
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium text-[#718096] uppercase tracking-wider">
                     Action
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-700">
+              <tbody className="bg-[#111111] divide-y divide-[#1A1A1A]">
                 {waivers.map((waiver: LienWaiver) => (
-                  <tr key={waiver.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                  <tr key={waiver.id} className="hover:bg-[#111111]/[0.01] transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <FileText className="h-5 w-5 text-slate-400 mr-2" />
-                        <span className="text-sm font-medium text-slate-900 dark:text-white">
+                        <FileText className="h-5 w-5 text-[#4A5568] mr-2" />
+                        <span className="text-sm font-medium text-white">
                           {waiver.id.split("-")[0]}
                         </span>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
                         waiver.type === "CONDITIONAL" 
-                          ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400" 
-                          : "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-400"
+                          ? "bg-amber-950/20 text-amber-400 border-amber-900/30" 
+                          : "bg-indigo-950/20 text-indigo-400 border-indigo-900/30"
                       }`}>
                         {waiver.type}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                      <div className="flex items-center gap-2 text-sm text-[#E1E1E1]">
                         {getStatusIcon(waiver.status)}
                         <span>{getStatusText(waiver.status)}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-900 dark:text-white font-medium">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-white font-medium">
                       {formatCurrency(Number(waiver.amount))}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-[#718096]">
                       {formatDate(waiver.createdAt)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -145,7 +145,7 @@ export function LienWaiversPage() {
                           View PDF
                         </a>
                       ) : (
-                        <span className="text-slate-400 text-sm">Generating...</span>
+                        <span className="text-[#4A5568] text-sm">Generating...</span>
                       )}
                     </td>
                   </tr>

@@ -375,7 +375,7 @@ export function MeetingDetailPage() {
                 {meeting.attendees.map((a: MeetingAttendee, i) => (
                   <tr
                     key={i}
-                    className="hover:bg-white/[0.02] transition-colors"
+                    className="hover:bg-[#111111]/[0.02] transition-colors"
                   >
                     <td className="px-6 py-4 text-white font-medium">
                       {a.name}

@@ -89,7 +89,7 @@ export function ExpenseCreateModal({
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-[#4A5568] hover:text-white hover:bg-white/[0.05] rounded-full transition-colors"
+            className="p-2 text-[#4A5568] hover:text-white hover:bg-[#111111]/[0.05] rounded-full transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
@@ -221,7 +221,7 @@ export function ExpenseCreateModal({
               </label>
 
               <div
-                className={`border border-dashed border-[#2A2A2A] rounded p-6 flex flex-col items-center justify-center cursor-pointer hover:bg-white/[0.02] transition-colors ${file ? "bg-white/[0.02] border-[#A68B5B]/50" : ""}`}
+                className={`border border-dashed border-[#2A2A2A] rounded p-6 flex flex-col items-center justify-center cursor-pointer hover:bg-[#111111]/[0.02] transition-colors ${file ? "bg-[#111111]/[0.02] border-[#A68B5B]/50" : ""}`}
                 onClick={() => fileInputRef.current?.click()}
               >
                 <input

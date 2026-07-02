@@ -233,7 +233,7 @@ export function RFIDetailPage() {
                       })
                     }
                     disabled={!newResponse.trim() || respondMutation.isPending}
-                    className="inline-flex items-center gap-2 px-6 py-2 bg-[#E1E1E1] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-white disabled:opacity-50 transition-colors"
+                    className="inline-flex items-center gap-2 px-6 py-2 bg-[#E1E1E1] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#111111] disabled:opacity-50 transition-colors"
                   >
                     {respondMutation.isPending ? "Sending..." : "Send"}
                     <Send className="h-3 w-3" />
