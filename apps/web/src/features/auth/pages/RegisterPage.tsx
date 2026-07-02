@@ -82,12 +82,8 @@ export function RegisterPage() {
           {/* Logo & Header */}
           <div className="mb-12">
             <div className="flex items-center gap-4 mb-12">
-              <div className="w-12 h-12 border border-[#3A3A3A] flex items-center justify-center">
-                <span className="text-white font-medium text-lg tracking-tighter">
-                  B
-                </span>
-              </div>
-              <span className="text-white font-medium tracking-tight">
+              <img src="/logo-dark.png" alt="Pillar Logo" className="h-12 w-auto" />
+              <span className="text-white font-medium tracking-tight text-xl">
                 Pillar
               </span>
             </div>

@@ -449,11 +449,7 @@ export function LandingPage() {
         <div className="container max-w-7xl mx-auto px-8 flex items-center justify-between">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-4 group">
-            <div className="w-11 h-11 border border-[var(--steel)] bg-[var(--carbon)] flex items-center justify-center transition-all duration-500 group-hover:border-[var(--gold)] group-hover:shadow-[0_0_15px_rgba(166,139,91,0.3)]">
-              <span className="text-[var(--ivory)] font-semibold text-xl tracking-tighter group-hover:text-[var(--gold)]">
-                P
-              </span>
-            </div>
+            <img src="/logo-dark.png" alt="Pillar Logo" className="h-11 w-auto" />
             <div>
               <span className="text-[var(--ivory)] text-lg font-semibold tracking-wide group-hover:text-white transition-colors">
                 PILLAR
@@ -3017,11 +3013,7 @@ export function LandingPage() {
           {/* Bottom Branding & Details */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-10 border-t border-[#1b1b1b]">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 border border-zinc-800 bg-[#0f0f0f] flex items-center justify-center">
-                <span className="text-[var(--gold)] font-bold text-base">
-                  P
-                </span>
-              </div>
+              <img src="/logo-dark.png" alt="Pillar Logo" className="h-9 w-auto" />
               <span className="text-[10px] text-zinc-600 font-mono tracking-wider uppercase">
                 © {new Date().getFullYear()} PILLAR CONSTRUCTION PLATFORM. ALL
                 RIGHTS RESERVED.
