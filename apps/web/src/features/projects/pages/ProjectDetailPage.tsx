@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { ScopeCreepCard } from "../components/ScopeCreepCard";
 import { ProjectForecastCard } from "../components/ProjectForecastCard";
 import { CashFlowProjectionCard } from "../components/CashFlowProjectionCard";
+import { RiskRadarCard } from "../components/RiskRadarCard";
 
 interface TaskItem {
   id: string;
@@ -440,6 +441,7 @@ export function ProjectDetailPage() {
         <ProjectForecastCard projectId={id!} />
         <ScopeCreepCard projectId={id!} />
         <CashFlowProjectionCard projectId={id!} />
+        <RiskRadarCard projectId={id!} />
       </div>
 
       {/* Tasks */}
