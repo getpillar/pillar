@@ -288,6 +288,7 @@ model Project {
   ConcretePour          ConcretePour[]
   forecasts             ProjectForecast[]
   cashFlowForecasts     CashFlowForecast[]
+  projectRiskScores     ProjectRiskScore[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -3667,4 +3668,39 @@ model CashFlowForecast {
   @@index([projectId])
   @@index([forecastDate])
   @@map("cash_flow_forecasts")
+}
+
+// ==========================================
+// FEATURE 3: COMPOUND RISK RADAR
+// ==========================================
+
+model ProjectRiskScore {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  snapshotDate DateTime @db.Date
+  
+  overallScore Decimal @db.Decimal(5, 2)
+  trendDirection String @default("stable") @db.VarChar(20)
+
+  // Sub-scores
+  scheduleRiskScore Decimal @default(0) @db.Decimal(5, 2)
+  financialRiskScore Decimal @default(0) @db.Decimal(5, 2)
+  safetyRiskScore Decimal @default(0) @db.Decimal(5, 2)
+  qualityRiskScore Decimal @default(0) @db.Decimal(5, 2)
+  complianceRiskScore Decimal @default(0) @db.Decimal(5, 2)
+
+  // JSON Arrays
+  activeRisks Json @default("[]") // [{ category, description, severity, impactScore }]
+  recommendations Json @default("[]") // [{ action, rationale }]
+
+  createdAt DateTime @default(now())
+
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, snapshotDate])
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("project_risk_scores")
 }

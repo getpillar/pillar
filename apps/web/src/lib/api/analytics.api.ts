@@ -10,4 +10,10 @@ export const analyticsApi = {
   generateProjectForecast: async (projectId: string) => {
     return api.post(`/analytics/projects/${projectId}/forecast/generate`);
   },
+  getRiskRadar: async (projectId: string) => {
+    return api.get(`/analytics/projects/${projectId}/risk-radar`);
+  },
+  generateRiskRadar: async (projectId: string) => {
+    return api.post(`/analytics/projects/${projectId}/risk-radar/generate`);
+  },
 };

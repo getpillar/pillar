@@ -7,6 +7,7 @@ import {
   generateOwnerWeeklyReportPdf,
 } from "./common/integrations/pdf-generator.js";
 import { generateProjectForecast } from "./modules/analytics/services/forecaster.service.js";
+import { generateRiskRadar } from "./modules/analytics/services/risk-radar.service.js";
 import { generateCashFlowForecast } from "./modules/finance/services/cashflow.service.js";
 import { prisma } from "@pillar/database";
 
@@ -89,6 +90,13 @@ const worker = new Worker(
         );
         await generateCashFlowForecast(job.data.projectId, job.data.tenantId);
         console.info(`[Worker] Cash flow forecast generated for ${job.data.projectId}`);
+        break;
+      case "generate-risk-radar":
+        console.info(
+          `[Worker] Generating risk radar for project: ${job.data.projectId}`,
+        );
+        await generateRiskRadar(job.data.projectId, job.data.tenantId);
+        console.info(`[Worker] Risk radar generated for ${job.data.projectId}`);
         break;
       default:
         console.warn(`[Worker] Unknown job type: ${job.name}`);

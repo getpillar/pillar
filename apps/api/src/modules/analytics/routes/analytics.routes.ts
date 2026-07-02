@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import * as AnalyticsService from "../services/analytics.service.js";
 import { getLatestProjectForecast } from "../services/forecaster.service.js";
+import { getLatestRiskRadar } from "../services/risk-radar.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
 import { sendSuccess } from "../../../common/utils/response.util.js";
 
@@ -56,5 +57,26 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     return sendSuccess(reply, { message: "Forecast generation queued successfully." });
+  });
+
+  fastify.get("/projects/:projectId/risk-radar", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const { projectId } = request.params as { projectId: string };
+
+    const riskRadar = await getLatestRiskRadar(projectId, tenantId);
+
+    return sendSuccess(reply, riskRadar);
+  });
+
+  fastify.post("/projects/:projectId/risk-radar/generate", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const { projectId } = request.params as { projectId: string };
+
+    await fastify.queues.background.add("generate-risk-radar", {
+      projectId,
+      tenantId,
+    });
+
+    return sendSuccess(reply, { message: "Risk Radar generation queued successfully." });
   });
 };
