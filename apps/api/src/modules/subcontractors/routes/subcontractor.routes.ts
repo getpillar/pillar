@@ -2,6 +2,8 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as SubcontractorService from "../services/subcontractor.service.js";
+import * as GenomeService from "../services/genome.service.js";
+import { prisma } from "@pillar/database";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
 import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
@@ -166,5 +168,35 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
 
     return sendSuccess(reply, result.data);
+  });
+
+  fastify.get("/:id/genome", { preHandler: [requireTenant] }, async (request, reply) => {
+    const { id } = idParamSchema.parse(request.params);
+
+    const genome = await prisma.subcontractorGenome.findUnique({
+      where: { subcontractorId: id },
+    });
+    
+    // If not found, we can optionally calculate it immediately, but for now just return 404
+    if (!genome) {
+      return sendNotFound(reply, "SubcontractorGenome");
+    }
+
+    return sendSuccess(reply, genome);
+  });
+
+  fastify.post("/:id/genome/recalculate", { preHandler: [requireTenant] }, async (request, reply) => {
+    const { id } = idParamSchema.parse(request.params);
+    const tenantId = request.tenantId!;
+
+    // Check if sub exists
+    const sub = await prisma.subcontractor.findUnique({ where: { id, tenantId } });
+    if (!sub) {
+      return sendNotFound(reply, "Subcontractor");
+    }
+
+    const result = await GenomeService.calculateSubcontractorGenome(tenantId, id);
+
+    return sendSuccess(reply, result);
   });
 };
