@@ -12,6 +12,9 @@ import {
   Trash2,
   Copy,
   CheckCircle,
+  Activity,
+  RefreshCw,
+  TrendingUp,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
@@ -29,6 +32,13 @@ export function SubcontractorDetailPage() {
     enabled: !!id,
   });
 
+  const { data: genomeData, refetch: refetchGenome, isFetching: isFetchingGenome } = useQuery({
+    queryKey: ["subcontractor-genome", id],
+    queryFn: () => api.get(`/subcontractors/${id}/genome`),
+    enabled: !!id,
+    retry: false,
+  });
+
   const generatePortalAccessMutation = useMutation({
     mutationFn: () => api.post(`/subcontractors/${id}/portal-access`),
     onSuccess: (res) => {
@@ -37,6 +47,16 @@ export function SubcontractorDetailPage() {
       toast.success("Portal access generated successfully.");
     },
     onError: () => toast.error("Failed to generate portal access."),
+  });
+
+  const recalculateGenomeMutation = useMutation({
+    mutationFn: () => api.post(`/subcontractors/${id}/genome/recalculate`),
+    onSuccess: () => {
+      refetchGenome();
+      queryClient.invalidateQueries({ queryKey: ["subcontractor", id] });
+      toast.success("Performance Genome recalculated successfully.");
+    },
+    onError: () => toast.error("Failed to recalculate genome."),
   });
 
   const revokePortalAccessMutation = useMutation({
@@ -109,6 +129,77 @@ export function SubcontractorDetailPage() {
       <div className="grid md:grid-cols-3 gap-8">
         {/* Left Column - Details */}
         <div className="md:col-span-2 space-y-8">
+          {/* Performance Genome Section */}
+          <section className="bg-[#0A0A0A] border border-[#A68B5B]/30 p-6 relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-[#A68B5B]/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none" />
+            
+            <div className="flex items-center justify-between mb-6 relative z-10">
+              <h2 className="text-sm font-medium text-white uppercase tracking-wider flex items-center gap-2">
+                <Activity className="h-4 w-4 text-[#A68B5B]" />
+                Performance Genome
+              </h2>
+              <button
+                onClick={() => recalculateGenomeMutation.mutate()}
+                disabled={recalculateGenomeMutation.isPending || isFetchingGenome}
+                className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-[#A68B5B] hover:text-white transition-colors disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3 w-3 ${recalculateGenomeMutation.isPending || isFetchingGenome ? "animate-spin" : ""}`} />
+                Recalculate
+              </button>
+            </div>
+
+            {genomeData?.data?.data ? (
+              <div className="relative z-10 space-y-6">
+                <div className="flex items-end gap-3 border-b border-[#1A1A1A] pb-4">
+                  <div className="text-4xl font-light text-white tracking-tight">
+                    {Number(genomeData.data.data.overallScore).toFixed(1)}
+                  </div>
+                  <div className="text-xs text-[#718096] uppercase tracking-wider mb-1.5">
+                    Overall Score
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                  {[
+                    { label: "On-Time", score: genomeData.data.data.onTimeScore },
+                    { label: "Quality", score: genomeData.data.data.qualityScore },
+                    { label: "Safety", score: genomeData.data.data.safetyScore },
+                    { label: "Compliance", score: genomeData.data.data.complianceScore },
+                    { label: "Financial", score: genomeData.data.data.financialScore },
+                  ].map((stat, i) => (
+                    <div key={i} className="bg-[#111111] border border-[#1A1A1A] p-3">
+                      <div className="text-[10px] text-[#718096] uppercase tracking-wider mb-1">{stat.label}</div>
+                      <div className="text-lg text-white font-medium">{Number(stat.score).toFixed(0)}</div>
+                      <div className="w-full bg-[#1A1A1A] h-1 mt-2">
+                        <div 
+                          className="bg-[#A68B5B] h-1" 
+                          style={{ width: `${Math.max(0, Math.min(100, Number(stat.score)))}%` }} 
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                
+                <div className="text-xs text-[#4A5568] flex justify-between items-center pt-2">
+                  <span>Based on {genomeData.data.data.totalTasks} total tasks evaluated.</span>
+                  <span>Updated: {new Date(genomeData.data.data.lastCalculatedAt).toLocaleDateString()}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-6 relative z-10 border border-dashed border-[#1A1A1A]">
+                <TrendingUp className="h-6 w-6 text-[#4A5568] mx-auto mb-2" />
+                <p className="text-sm text-[#718096] mb-4">No performance genome generated yet.</p>
+                <button
+                  onClick={() => recalculateGenomeMutation.mutate()}
+                  disabled={recalculateGenomeMutation.isPending}
+                  className="px-4 py-2 bg-[#1A1A1A] text-white text-xs uppercase tracking-wider hover:bg-[#2A2A2A] transition-colors disabled:opacity-50"
+                >
+                  Generate Initial Genome
+                </button>
+              </div>
+            )}
+          </section>
+
           {/* General Information */}
           <section className="bg-[#0A0A0A] border border-[#1A1A1A] p-6">
             <h2 className="text-sm font-medium text-white uppercase tracking-wider mb-6 flex items-center gap-2">
