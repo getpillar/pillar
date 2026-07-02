@@ -66,17 +66,10 @@ const SidebarContent = ({
     {/* Logo */}
     <div className="h-20 flex items-center px-6 border-b border-[#1A1A1A] shrink-0">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 border border-[#3A3A3A] flex items-center justify-center">
-          <span className="text-white font-medium text-lg tracking-tighter">
-            B
-          </span>
-        </div>
+        <img src="/logo-dark.png" alt="Pillar Logo" className="h-10 w-auto" />
         <div>
           <span className="text-white font-medium tracking-tight block">
             Pillar
-          </span>
-          <span className="text-[10px] tracking-[0.2em] text-[#4A5568] uppercase">
-            Atrium
           </span>
         </div>
       </div>
@@ -162,9 +155,7 @@ const SidebarContent = ({
           {user?.name?.charAt(0) || "U"}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm text-white truncate">
-            {user?.name || "User"}
-          </p>
+          <p className="text-sm text-white truncate">{user?.name || "User"}</p>
           <p className="text-xs text-[#4A5568] truncate">{user?.email}</p>
         </div>
       </div>
@@ -201,11 +192,11 @@ export function DashboardLayout() {
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           {/* Backdrop */}
-          <div 
+          <div
             className="fixed inset-0 bg-black/60 transition-opacity"
             onClick={() => setIsMobileMenuOpen(false)}
           />
-          
+
           {/* Drawer */}
           <div className="relative flex w-64 flex-col bg-[#0A0A0A] border-r border-[#1A1A1A] animate-in slide-in-from-left duration-300">
             <div className="absolute top-0 right-0 -mr-12 pt-4">
@@ -230,7 +221,6 @@ export function DashboardLayout() {
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Top Header - Responsive */}
         <header className="h-16 bg-[#0A0A0A] border-b border-[#1A1A1A] flex items-center justify-between px-4 md:px-8">
-          
           <div className="flex items-center gap-4">
             {/* Hamburger Menu Toggle */}
             <button
@@ -239,7 +229,7 @@ export function DashboardLayout() {
             >
               <Menu className="h-6 w-6" strokeWidth={1.5} />
             </button>
-            
+
             {/* Search */}
             <div className="relative w-48 md:w-80 hidden sm:block">
               <CommandPalette />
@@ -249,9 +239,9 @@ export function DashboardLayout() {
           {/* Right side actions */}
           <div className="flex items-center gap-4 md:gap-6">
             <div className="sm:hidden relative w-32">
-               <CommandPalette />
+              <CommandPalette />
             </div>
-            
+
             <div className="hidden sm:block">
               <NotificationBell />
             </div>
