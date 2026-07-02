@@ -65,46 +65,46 @@ export function RetainagePage() {
 
       {/* Summary Dashboard */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-        <div className="rounded-lg border bg-white shadow-sm">
+        <div className="rounded-lg border bg-[#111111] shadow-sm">
           <div className="flex items-center p-6">
-            <div className="rounded-full bg-blue-100 p-3 text-blue-600">
+            <div className="rounded-full bg-blue-100 p-3 text-[#A68B5B]">
               <Wallet className="h-6 w-6" />
             </div>
             <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">
+              <p className="text-sm font-medium text-[#718096]">
                 Total Retained
               </p>
-              <h3 className="text-2xl font-bold text-gray-900">
+              <h3 className="text-2xl font-bold text-white">
                 {formatCurrency(summary?.data.totalHeld || 0)}
               </h3>
             </div>
           </div>
         </div>
-        <div className="rounded-lg border bg-white shadow-sm">
+        <div className="rounded-lg border bg-[#111111] shadow-sm">
           <div className="flex items-center p-6">
-            <div className="rounded-full bg-green-100 p-3 text-green-600">
+            <div className="rounded-full bg-green-950/20 p-3 text-green-400">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">
+              <p className="text-sm font-medium text-[#718096]">
                 Total Released
               </p>
-              <h3 className="text-2xl font-bold text-gray-900">
+              <h3 className="text-2xl font-bold text-white">
                 {formatCurrency(summary?.data.totalReleased || 0)}
               </h3>
             </div>
           </div>
         </div>
-        <div className="rounded-lg border bg-white shadow-sm">
+        <div className="rounded-lg border bg-[#111111] shadow-sm">
           <div className="flex items-center p-6">
             <div className="rounded-full bg-orange-100 p-3 text-orange-600">
               <Building2 className="h-6 w-6" />
             </div>
             <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">
+              <p className="text-sm font-medium text-[#718096]">
                 Current Balance Held
               </p>
-              <h3 className="text-2xl font-bold text-gray-900">
+              <h3 className="text-2xl font-bold text-white">
                 {formatCurrency(summary?.data.currentBalance || 0)}
               </h3>
             </div>
@@ -113,70 +113,70 @@ export function RetainagePage() {
       </div>
 
       {/* Ledger Table */}
-      <div className="rounded-lg border bg-white shadow-sm">
+      <div className="rounded-lg border bg-[#111111] shadow-sm">
         <div className="border-b px-6 py-4">
           <h3 className="text-lg font-medium">Retainage Ledger</h3>
         </div>
         <div className="p-6">
           {records?.data.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <FileText className="mx-auto h-12 w-12 text-gray-300" />
-              <h3 className="mt-2 text-sm font-semibold text-gray-900">
+              <FileText className="mx-auto h-12 w-12 text-[#4A5568]" />
+              <h3 className="mt-2 text-sm font-semibold text-white">
                 No retainage records
               </h3>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-1 text-sm text-[#718096]">
                 Retainage is calculated automatically from payment applications.
               </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
+              <table className="min-w-full divide-y divide-[#1A1A1A]">
+                <thead className="bg-[#0A0A0A]">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
                       Subcontractor
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
                       Gross Amount
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
                       Retained
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
                       Released
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
                       Balance
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
                       Status
                     </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-[#718096]">
                       Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 bg-white">
+                <tbody className="divide-y divide-[#1A1A1A] bg-[#111111]">
                   {records?.data.map((record) => (
-                    <tr key={record.id} className="hover:bg-gray-50">
-                      <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-gray-900">
+                    <tr key={record.id} className="hover:bg-[#0A0A0A]">
+                      <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-white">
                         {record.subcontractorId
                           ? `Subcontractor ${record.subcontractorId.slice(0, 8)}`
                           : "Unknown Vendor"}
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
+                      <td className="whitespace-nowrap px-6 py-4 text-sm text-[#718096]">
                         {formatCurrency(Number(record.grossAmount))}
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
+                      <td className="whitespace-nowrap px-6 py-4 text-sm text-[#718096]">
                         {formatCurrency(Number(record.retainedAmount))}
-                        <span className="ml-1 text-xs text-gray-400">
+                        <span className="ml-1 text-xs text-[#4A5568]">
                           ({record.retainagePercent}%)
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
+                      <td className="whitespace-nowrap px-6 py-4 text-sm text-[#718096]">
                         {formatCurrency(Number(record.releasedAmount))}
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-gray-900">
+                      <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-white">
                         {formatCurrency(Number(record.balanceHeld))}
                       </td>
                       <td className="whitespace-nowrap px-6 py-4 text-sm">
@@ -185,7 +185,7 @@ export function RetainagePage() {
                             record.status === "held"
                               ? "bg-blue-100 text-blue-800"
                               : record.status === "released"
-                                ? "bg-green-100 text-green-800"
+                                ? "bg-green-950/20 text-green-800"
                                 : "bg-yellow-100 text-yellow-800"
                           }`}
                         >
@@ -195,7 +195,7 @@ export function RetainagePage() {
                       <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
                         {Number(record.balanceHeld) > 0 && (
                           <button
-                            className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 mr-2"
+                            className="inline-flex items-center justify-center rounded-md border border-[#1A1A1A] bg-[#111111] px-3 py-1.5 text-sm font-medium text-[#E1E1E1] shadow-sm hover:bg-[#0A0A0A] mr-2"
                             onClick={() => setSelectedRecordId(record.id)}
                           >
                             <Plus className="mr-1 w-4 h-4" /> Release
@@ -213,7 +213,7 @@ export function RetainagePage() {
 
       {/* Sub-level releases view (for the selected record) */}
       {selectedRecordId && (
-        <div className="rounded-lg border bg-white shadow-sm mt-6">
+        <div className="rounded-lg border bg-[#111111] shadow-sm mt-6">
           <div className="border-b px-6 py-4">
             <h3 className="text-lg font-medium">Release History</h3>
           </div>
@@ -228,7 +228,7 @@ export function RetainagePage() {
                 selectedRecord.releases.length === 0
               ) {
                 return (
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-[#718096]">
                     No release history for this record.
                   </p>
                 );
@@ -242,7 +242,7 @@ export function RetainagePage() {
                     >
                       <div>
                         <div className="flex items-center space-x-2">
-                          <span className="font-medium text-gray-900">
+                          <span className="font-medium text-white">
                             {formatCurrency(Number(release.releaseAmount))}
                           </span>
                           <span
@@ -250,14 +250,14 @@ export function RetainagePage() {
                               release.status === "pending"
                                 ? "bg-yellow-100 text-yellow-800"
                                 : release.status === "approved"
-                                  ? "bg-green-100 text-green-800"
-                                  : "bg-gray-100 text-gray-800"
+                                  ? "bg-green-950/20 text-green-800"
+                                  : "bg-[#1A1A1A] text-gray-800"
                             }`}
                           >
                             {release.status.toUpperCase()}
                           </span>
                         </div>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm text-[#718096]">
                           Requested for:{" "}
                           {release.releaseReason.replace("_", " ")} on{" "}
                           {new Date(release.releaseDate).toLocaleDateString()}
@@ -265,7 +265,7 @@ export function RetainagePage() {
                       </div>
                       {release.status === "pending" && (
                         <button
-                          className="inline-flex items-center justify-center rounded-md border border-transparent bg-blue-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                          className="inline-flex items-center justify-center rounded-md border border-transparent bg-[#A68B5B] px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-[#A68B5B]/90 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
                           onClick={() =>
                             approveReleaseMutation.mutate(release.id)
                           }

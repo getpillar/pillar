@@ -65,13 +65,13 @@ const Modal = ({
 }) => {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="flex justify-between items-center p-4 border-b">
-          <h2 className="text-lg font-semibold">{title}</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="bg-[#111111] rounded border border-[#1A1A1A] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="flex justify-between items-center p-4 border-b border-[#1A1A1A]">
+          <h2 className="text-lg font-semibold text-white">{title}</h2>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-[#718096] hover:text-white transition-colors"
           >
             <XCircle className="w-5 h-5" />
           </button>
@@ -167,19 +167,19 @@ export function VendorsPage() {
         {filteredVendors.map((vendor) => (
           <Card
             key={vendor.id}
-            className="hover:border-blue-200 transition-colors"
+            className="hover:border-[#A68B5B]/30 transition-colors"
           >
             <CardContent className="p-6">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                  <div className="p-2 bg-blue-950/40 text-blue-400 rounded">
                     <Building2 className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-gray-900 line-clamp-1">
+                    <h3 className="font-semibold text-white line-clamp-1">
                       {vendor.companyName}
                     </h3>
-                    <p className="text-sm text-gray-500">
+                    <p className="text-sm text-[#718096]">
                       {vendor.category || "General Supplier"}
                     </p>
                   </div>
@@ -188,34 +188,34 @@ export function VendorsPage() {
 
               <div className="space-y-3">
                 {vendor.contactName && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <div className="flex items-center gap-2 text-sm text-[#E1E1E1]">
                     <span className="font-medium">{vendor.contactName}</span>
                   </div>
                 )}
                 {vendor.email && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Mail className="w-4 h-4 text-gray-400" />
+                  <div className="flex items-center gap-2 text-sm text-[#718096]">
+                    <Mail className="w-4 h-4 text-[#4A5568]" />
                     <a
                       href={`mailto:${vendor.email}`}
-                      className="hover:text-blue-600 transition-colors"
+                      className="hover:text-[#A68B5B] transition-colors"
                     >
                       {vendor.email}
                     </a>
                   </div>
                 )}
                 {vendor.phone && (
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Phone className="w-4 h-4 text-gray-400" />
+                  <div className="flex items-center gap-2 text-sm text-[#718096]">
+                    <Phone className="w-4 h-4 text-[#4A5568]" />
                     <a
                       href={`tel:${vendor.phone}`}
-                      className="hover:text-blue-600 transition-colors"
+                      className="hover:text-[#A68B5B] transition-colors"
                     >
                       {vendor.phone}
                     </a>
                   </div>
                 )}
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <FileText className="w-4 h-4 text-gray-400" />
+                <div className="flex items-center gap-2 text-sm text-[#718096]">
+                  <FileText className="w-4 h-4 text-[#4A5568]" />
                   <span>
                     Terms: {vendor.paymentTerms.replace("_", " ").toUpperCase()}
                   </span>
@@ -231,7 +231,7 @@ export function VendorsPage() {
           </Card>
         ))}
         {filteredVendors.length === 0 && (
-          <div className="col-span-full py-12 text-center text-gray-500 bg-white border border-dashed rounded-lg">
+          <div className="col-span-full py-12 text-center text-[#718096] bg-[#111111] border border-dashed border-[#1A1A1A] rounded">
             No vendors found matching your search.
           </div>
         )}
@@ -244,7 +244,7 @@ export function VendorsPage() {
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Company Name *
             </label>
             <Input
@@ -254,20 +254,20 @@ export function VendorsPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Contact Name
             </label>
             <Input name="contactName" placeholder="John Doe" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                 Email
               </label>
               <Input type="email" name="email" placeholder="john@acme.com" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                 Phone
               </label>
               <Input name="phone" placeholder="(555) 123-4567" />
@@ -275,18 +275,18 @@ export function VendorsPage() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                 Category
               </label>
               <Input name="category" placeholder="Lumber, Concrete, etc." />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                 Payment Terms
               </label>
               <select
                 name="paymentTerms"
-                className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white"
+                className="w-full h-10 px-3 rounded-md border border-[#1A1A1A] bg-[#0A0A0A] text-white outline-none focus:border-[#A68B5B] transition-all"
               >
                 <option value="cod">COD</option>
                 <option value="net_15">Net 15</option>

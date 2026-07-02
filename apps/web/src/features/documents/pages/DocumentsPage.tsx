@@ -145,7 +145,7 @@ export function DocumentsPage() {
           <button
             disabled={!selectedProjectId}
             onClick={handleNewFolder}
-            className="flex items-center gap-2 px-4 py-2 border border-[#1A1A1A] text-xs font-medium tracking-[0.1em] text-[#E1E1E1] uppercase hover:bg-white/[0.02] transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 border border-[#1A1A1A] text-xs font-medium tracking-[0.1em] text-[#E1E1E1] uppercase hover:bg-[#111111]/[0.02] transition-colors disabled:opacity-50"
           >
             <Folder className="h-4 w-4" />
             New Folder

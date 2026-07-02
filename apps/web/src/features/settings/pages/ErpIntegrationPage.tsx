@@ -16,9 +16,9 @@ const PROVIDERS: { id: ErpProvider; name: string; logo: string }[] = [
   {
     id: "quickbooks_online",
     name: "QuickBooks Online",
-    logo: "bg-green-100 text-green-700",
+    logo: "bg-green-950/20 text-green-400",
   },
-  { id: "sage_300", name: "Sage 300 CRE", logo: "bg-blue-100 text-blue-700" },
+  { id: "sage_300", name: "Sage 300 CRE", logo: "bg-blue-100 text-[#8E7548]" },
   { id: "procore", name: "Procore", logo: "bg-orange-100 text-orange-700" },
 ];
 
@@ -60,8 +60,8 @@ export function ErpIntegrationPage() {
 
   if (isLoading) {
     return (
-      <div className="p-8 text-center text-gray-500 animate-pulse">
-        <RefreshCw className="mx-auto h-10 w-10 animate-spin text-gray-400 mb-4" />
+      <div className="p-8 text-center text-[#718096] animate-pulse">
+        <RefreshCw className="mx-auto h-10 w-10 animate-spin text-[#4A5568] mb-4" />
         Loading integrations...
       </div>
     );
@@ -70,11 +70,11 @@ export function ErpIntegrationPage() {
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-8">
       <div>
-        <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+        <h2 className="text-2xl font-bold text-white flex items-center gap-2">
           <Database className="h-6 w-6 text-indigo-600" />
           Financial & ERP Integrations
         </h2>
-        <p className="text-sm text-gray-500 mt-1">
+        <p className="text-sm text-[#718096] mt-1">
           Connect Pillar with your accounting software to automatically sync
           expenses, budgets, and subcontractor payments.
         </p>
@@ -90,36 +90,36 @@ export function ErpIntegrationPage() {
           return (
             <div
               key={provider.id}
-              className={`border rounded-xl p-6 transition-all ${isConnected ? "border-indigo-500 ring-1 ring-indigo-500 bg-indigo-50/10" : "border-gray-200 bg-white"}`}
+              className={`border rounded p-6 transition-all ${isConnected ? "border-[#A68B5B] bg-[#A68B5B]/5" : "border-[#1A1A1A] bg-[#111111]"}`}
             >
               <div className="flex justify-between items-start mb-4">
                 <div
-                  className={`p-3 rounded-lg font-bold text-lg ${provider.logo}`}
+                  className={`p-3 rounded font-bold text-lg ${provider.logo}`}
                 >
                   {provider.name.charAt(0)}
                 </div>
                 {isConnected ? (
-                  <span className="flex items-center text-xs font-medium text-green-700 bg-green-100 px-2 py-1 rounded-full">
+                  <span className="flex items-center text-xs font-medium text-green-400 bg-green-950/20 border border-green-900/30 px-2 py-1 rounded-full">
                     <CheckCircle2 className="w-3 h-3 mr-1" /> Connected
                   </span>
                 ) : (
-                  <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
+                  <span className="text-xs font-medium text-[#718096] bg-[#1A1A1A] border border-[#2A2A2A]/40 px-2 py-1 rounded-full">
                     Not Connected
                   </span>
                 )}
               </div>
 
-              <h3 className="font-bold text-gray-900 mb-1">{provider.name}</h3>
-              <p className="text-xs text-gray-500 mb-6">
+              <h3 className="font-bold text-white mb-1">{provider.name}</h3>
+              <p className="text-xs text-[#718096] mb-6">
                 Two-way sync for invoices, expenses, and budget line items.
               </p>
 
               {isConnected ? (
                 <div className="space-y-3">
-                  <div className="text-xs text-gray-600 space-y-1">
+                  <div className="text-xs text-[#718096] space-y-1">
                     <div className="flex justify-between">
                       <span>Last Sync:</span>
-                      <span className="font-medium">
+                      <span className="font-medium text-white">
                         {activeConnection.lastSyncAt
                           ? new Date(
                               activeConnection.lastSyncAt as string,
@@ -129,24 +129,24 @@ export function ErpIntegrationPage() {
                     </div>
                     <div className="flex justify-between">
                       <span>Status:</span>
-                      <span className="font-medium flex items-center gap-1">
+                      <span className="font-medium flex items-center gap-1 text-white">
                         {activeConnection.lastSyncStatus === "success" ? (
-                          <CheckCircle2 className="w-3 h-3 text-green-600" />
+                          <CheckCircle2 className="w-3 h-3 text-green-400" />
                         ) : activeConnection.lastSyncStatus === "failed" ? (
-                          <XCircle className="w-3 h-3 text-red-600" />
+                          <XCircle className="w-3 h-3 text-red-400" />
                         ) : (
-                          <AlertCircle className="w-3 h-3 text-amber-600" />
+                          <AlertCircle className="w-3 h-3 text-amber-400" />
                         )}
-                        {activeConnection.lastSyncStatus || "Pending"}
+                        <span className="capitalize">{activeConnection.lastSyncStatus || "Pending"}</span>
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex gap-2 pt-2 border-t border-gray-100">
+                  <div className="flex gap-2 pt-2 border-t border-[#1A1A1A]">
                     <button
                       onClick={() => syncMutation.mutate(activeConnection.id)}
                       disabled={syncMutation.isPending}
-                      className="flex-1 bg-indigo-600 text-white text-sm font-medium py-2 rounded-lg hover:bg-indigo-700 flex items-center justify-center gap-2 disabled:opacity-50"
+                      className="flex-1 bg-[#A68B5B] hover:bg-[#A68B5B]/90 text-[#0A0A0A] text-sm font-semibold py-2 rounded flex items-center justify-center gap-2 disabled:opacity-50 transition-all"
                     >
                       <RefreshCw
                         className={`w-4 h-4 ${syncMutation.isPending ? "animate-spin" : ""}`}
@@ -158,7 +158,7 @@ export function ErpIntegrationPage() {
                         disconnectMutation.mutate(activeConnection.id)
                       }
                       disabled={disconnectMutation.isPending}
-                      className="px-3 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 flex items-center justify-center"
+                      className="px-3 bg-red-950/20 text-red-400 border border-red-900/30 rounded hover:bg-red-900/30 flex items-center justify-center transition-all"
                       title="Disconnect"
                     >
                       <Unlink className="w-4 h-4" />
@@ -171,7 +171,7 @@ export function ErpIntegrationPage() {
                   disabled={
                     connectMutation.isPending || connecting === provider.id
                   }
-                  className="w-full bg-white border border-gray-300 text-gray-700 text-sm font-medium py-2 rounded-lg hover:bg-gray-50 flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="w-full bg-[#0A0A0A] border border-[#1A1A1A] text-[#718096] hover:text-white text-sm font-medium py-2 rounded hover:bg-[#111111]/[0.02] flex items-center justify-center gap-2 disabled:opacity-50 transition-all"
                 >
                   {connecting === provider.id ? (
                     <RefreshCw className="w-4 h-4 animate-spin" />
@@ -187,14 +187,14 @@ export function ErpIntegrationPage() {
       </div>
 
       {connections && connections.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 mt-8">
+        <div className="bg-amber-950/10 border border-amber-900/30 rounded p-5 mt-8">
           <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
+            <AlertCircle className="w-5 h-5 text-amber-400 mt-0.5" />
             <div>
-              <h4 className="text-sm font-bold text-amber-900">
+              <h4 className="text-sm font-bold text-amber-400">
                 Bidirectional Sync Enabled
               </h4>
-              <p className="text-sm text-amber-800 mt-1">
+              <p className="text-sm text-[#E1E1E1] mt-1">
                 Data flows between Pillar and your ERP. In case of conflicts,
                 the most recently updated record will take precedence. You can
                 review synchronization logs in the advanced settings.

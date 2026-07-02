@@ -226,7 +226,7 @@ export function SiteLogisticsPage() {
                         onDragStart={(e) => handleDragStart(e, type)}
                         className="flex items-center gap-3 p-3 bg-[#111111] border border-[#1A1A1A] hover:border-[#A68B5B]/50 cursor-grab active:cursor-grabbing transition-colors"
                       >
-                        <div className="bg-white/5 p-2 rounded-sm">
+                        <div className="bg-[#111111]/5 p-2 rounded-sm">
                           {MARKER_ICONS[type]}
                         </div>
                         <span className="text-sm text-white">
@@ -293,12 +293,12 @@ export function SiteLogisticsPage() {
                       className="absolute group -translate-x-1/2 -translate-y-1/2"
                       style={{ left: `${marker.x}%`, top: `${marker.y}%` }}
                     >
-                      <div className="bg-white p-1.5 rounded-full shadow-lg border-2 border-white relative cursor-pointer hover:scale-110 transition-transform">
+                      <div className="bg-[#111111] p-1.5 rounded-full shadow-lg border-2 border-white relative cursor-pointer hover:scale-110 transition-transform">
                         {MARKER_ICONS[marker.type]}
 
                         <button
                           onClick={() => handleRemoveMarker(marker.id)}
-                          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="absolute -top-2 -right-2 bg-red-950/200 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
                         >
                           <X className="w-3 h-3" />
                         </button>

@@ -219,7 +219,7 @@ export function ResourceCalendarPage() {
               className={`text-xs px-3 py-1 rounded-full transition-all ${
                 selectedResourceType === "all"
                   ? "bg-[#A68B5B] text-black"
-                  : "bg-white/5 text-[#718096] hover:bg-white/10"
+                  : "bg-[#111111]/5 text-[#718096] hover:bg-[#111111]/10"
               }`}
             >
               All Resources
@@ -231,7 +231,7 @@ export function ResourceCalendarPage() {
                 className={`text-xs px-3 py-1 rounded-full transition-all flex items-center gap-2 ${
                   selectedResourceType === type.value
                     ? "bg-[#A68B5B] text-black"
-                    : "bg-white/5 text-[#718096] hover:bg-white/10"
+                    : "bg-[#111111]/5 text-[#718096] hover:bg-[#111111]/10"
                 }`}
               >
                 <span

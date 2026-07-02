@@ -12,43 +12,40 @@ export function BidPackagesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Bid Packages</h1>
-          <p className="text-sm text-slate-500">Manage procurement packages and bids</p>
-        </div>
-        <button className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold text-white">Bid Packages</h1>
+        <button className="bg-[#A68B5B] text-[#0A0A0A] font-semibold px-4 py-2 rounded hover:bg-[#A68B5B]/90 transition-all duration-200">
           Create Package
         </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {packages?.map((pkg: BidPackage) => (
-          <div key={pkg.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-md transition-shadow">
-            <div className="p-5 border-b border-slate-100">
+          <div key={pkg.id} className="bg-[#111111] rounded border border-[#1A1A1A] overflow-hidden hover:border-[#2A2A2A] transition-all">
+            <div className="p-5 border-b border-[#1A1A1A]">
               <div className="flex items-start justify-between mb-2">
-                <div className="bg-blue-50 text-blue-700 p-2 rounded-lg">
+                <div className="bg-blue-950/40 text-blue-400 p-2 rounded">
                   <FileText className="w-5 h-5" />
                 </div>
-                <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
-                  pkg.status === 'OPEN' ? 'bg-emerald-100 text-emerald-700' :
-                  pkg.status === 'DRAFT' ? 'bg-slate-100 text-slate-700' :
-                  'bg-indigo-100 text-indigo-700'
+                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
+                  pkg.status === 'OPEN' ? 'bg-emerald-950/20 text-emerald-400 border-emerald-900/30' :
+                  pkg.status === 'DRAFT' ? 'bg-[#1A1A1A] text-[#718096] border-zinc-800' :
+                  'bg-indigo-950/20 text-indigo-400 border-indigo-900/30'
                 }`}>
                   {pkg.status}
                 </span>
               </div>
-              <h3 className="text-lg font-semibold text-slate-900 mb-1">{pkg.title}</h3>
-              <p className="text-sm text-slate-500 line-clamp-2">{pkg.scopeOfWork}</p>
+              <h3 className="text-lg font-semibold text-white mb-1">{pkg.title}</h3>
+              <p className="text-sm text-[#718096] line-clamp-2">{pkg.scopeOfWork}</p>
             </div>
-            <div className="bg-slate-50 p-4 flex items-center justify-between">
+            <div className="bg-[#0A0A0A] p-4 flex items-center justify-between border-t border-[#1A1A1A]/30">
               <div className="text-sm">
-                <span className="font-medium text-slate-900">{pkg._count?.bids || 0}</span>
-                <span className="text-slate-500 ml-1">Bids Received</span>
+                <span className="font-semibold text-white">{pkg._count?.bids || 0}</span>
+                <span className="text-[#718096] ml-1">Bids Received</span>
               </div>
               <Link 
                 to={`/projects/${projectId}/procurement/bid-packages/${pkg.id}/leveling`}
-                className="flex items-center text-sm font-medium text-blue-600 hover:text-blue-700"
+                className="flex items-center text-sm font-semibold text-[#A68B5B] hover:text-[#8E7548] transition-colors"
               >
                 Leveling Matrix
                 <ChevronRight className="w-4 h-4 ml-1" />
@@ -58,9 +55,9 @@ export function BidPackagesPage() {
         ))}
 
         {(!packages || packages.length === 0) && (
-          <div className="col-span-full p-12 text-center border-2 border-dashed border-slate-200 rounded-xl">
-            <h3 className="text-lg font-medium text-slate-900 mb-2">No Bid Packages Found</h3>
-            <p className="text-slate-500 mb-4">Create your first bid package to start collecting bids.</p>
+          <div className="col-span-full p-12 text-center border border-dashed border-[#1A1A1A] rounded bg-[#111111]">
+            <h3 className="text-lg font-medium text-white mb-2">No Bid Packages Found</h3>
+            <p className="text-[#718096] mb-4">Create your first bid package to start collecting bids.</p>
           </div>
         )}
       </div>

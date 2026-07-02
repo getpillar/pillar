@@ -70,7 +70,7 @@ export function ProjectDirectoryPage() {
 
   if (isError) {
     return (
-      <div className="p-6 text-center text-red-600">
+      <div className="p-6 text-center text-red-400">
         Failed to load directory.{" "}
         {error instanceof Error ? error.message : "Unknown error"}
       </div>
@@ -82,18 +82,18 @@ export function ProjectDirectoryPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Users className="h-6 w-6 text-blue-600" />
+          <h2 className="text-xl font-bold text-white flex items-center gap-2">
+            <Users className="h-6 w-6 text-[#A68B5B]" />
             Project Directory
           </h2>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-[#718096]">
             Unified contact list for {contacts.length} project members and
             partners.
           </p>
         </div>
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+          className="flex items-center gap-2 rounded-lg bg-[#A68B5B] px-4 py-2 text-sm font-medium text-white hover:bg-[#A68B5B]/90 transition-colors"
         >
           <Plus className="h-4 w-4" />
           Add Contact
@@ -103,13 +103,13 @@ export function ProjectDirectoryPage() {
       {/* Controls */}
       <div className="flex flex-col sm:flex-row gap-4 mb-6">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[#4A5568]" />
           <input
             type="text"
             placeholder="Search name, company, or role..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none"
+            className="w-full pl-10 pr-4 py-2 rounded border border-[#1A1A1A] bg-[#111111] text-white focus:border-[#A68B5B] outline-none transition-all placeholder-[#4A5568]"
           />
         </div>
         <div className="flex gap-2">
@@ -119,10 +119,10 @@ export function ProjectDirectoryPage() {
             <button
               key={type}
               onClick={() => setFilter(type)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium capitalize ${
+              className={`px-4 py-2 rounded text-sm font-medium capitalize border transition-all ${
                 filter === type
-                  ? "bg-blue-100 text-blue-700 border border-blue-200"
-                  : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50"
+                  ? "bg-[#A68B5B]/10 text-[#A68B5B] border-[#A68B5B]/30"
+                  : "bg-[#111111] text-[#718096] border-[#1A1A1A] hover:bg-[#111111]/[0.01] hover:text-white"
               }`}
             >
               {type === "project_contact" ? "External" : type.replace("_", " ")}
@@ -134,16 +134,16 @@ export function ProjectDirectoryPage() {
       {/* Contacts Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {filteredContacts.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-gray-500 bg-white rounded-xl border border-gray-200">
+          <div className="col-span-full py-12 text-center text-[#718096] bg-[#111111] rounded border border-[#1A1A1A]">
             No contacts found matching your search.
           </div>
         ) : (
           filteredContacts.map((contact) => (
             <div
               key={contact.id + contact.type}
-              className="bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition-shadow group"
+              className="bg-[#111111] rounded border border-[#1A1A1A] overflow-hidden hover:border-[#2A2A2A] transition-all duration-300 group"
             >
-              <div className="p-5 border-b border-gray-100 relative">
+              <div className="p-5 border-b border-[#1A1A1A] relative">
                 {contact.isPrimary && (
                   <Star className="absolute top-4 right-4 h-4 w-4 text-amber-400 fill-amber-400" />
                 )}
@@ -154,7 +154,7 @@ export function ProjectDirectoryPage() {
                         deleteMutation.mutate(contact.id);
                       }
                     }}
-                    className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 p-1 text-red-500 hover:bg-red-50 rounded"
+                    className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 p-1 text-red-400 hover:bg-red-950/20 rounded transition-all"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -164,10 +164,10 @@ export function ProjectDirectoryPage() {
                   <div
                     className={`h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0 ${
                       contact.type === "team_member"
-                        ? "bg-blue-100 text-blue-700"
+                        ? "bg-blue-950/40 text-blue-400"
                         : contact.type === "subcontractor"
-                          ? "bg-purple-100 text-purple-700"
-                          : "bg-orange-100 text-orange-700"
+                          ? "bg-purple-950/40 text-purple-400"
+                          : "bg-orange-950/40 text-orange-400"
                     }`}
                   >
                     <span className="font-bold text-sm">
@@ -176,12 +176,12 @@ export function ProjectDirectoryPage() {
                   </div>
                   <div>
                     <h3
-                      className="font-semibold text-gray-900 truncate pr-6"
+                      className="font-semibold text-white truncate pr-6"
                       title={contact.name}
                     >
                       {contact.name}
                     </h3>
-                    <div className="flex items-center text-xs text-gray-500 gap-1">
+                    <div className="flex items-center text-xs text-[#718096] gap-1">
                       <Briefcase className="h-3 w-3" />
                       <span className="truncate max-w-[150px]">
                         {contact.role}
@@ -190,22 +190,22 @@ export function ProjectDirectoryPage() {
                   </div>
                 </div>
 
-                <div className="inline-flex px-2 py-1 rounded-full text-xs font-medium capitalize bg-gray-100 text-gray-600 mb-2">
+                <div className="inline-flex px-2 py-1 rounded text-xs font-medium capitalize bg-[#1A1A1A] text-[#E1E1E1] border border-[#2A2A2A]/40 mb-2">
                   {contact.company || contact.type.replace("_", " ")}
                 </div>
               </div>
 
-              <div className="p-4 space-y-3 bg-gray-50">
+              <div className="p-4 space-y-3 bg-[#0A0A0A]">
                 {contact.email ? (
                   <a
                     href={`mailto:${contact.email}`}
-                    className="flex items-center gap-3 text-sm text-gray-600 hover:text-blue-600"
+                    className="flex items-center gap-3 text-sm text-[#718096] hover:text-[#A68B5B] transition-colors"
                   >
                     <Mail className="h-4 w-4 flex-shrink-0" />
                     <span className="truncate">{contact.email}</span>
                   </a>
                 ) : (
-                  <div className="flex items-center gap-3 text-sm text-gray-400">
+                  <div className="flex items-center gap-3 text-sm text-[#4A5568]">
                     <Mail className="h-4 w-4 flex-shrink-0" />
                     <span>No email</span>
                   </div>
@@ -214,20 +214,20 @@ export function ProjectDirectoryPage() {
                 {contact.phone ? (
                   <a
                     href={`tel:${contact.phone}`}
-                    className="flex items-center gap-3 text-sm text-gray-600 hover:text-blue-600"
+                    className="flex items-center gap-3 text-sm text-[#718096] hover:text-[#A68B5B] transition-colors"
                   >
                     <Phone className="h-4 w-4 flex-shrink-0" />
                     <span>{contact.phone}</span>
                   </a>
                 ) : (
-                  <div className="flex items-center gap-3 text-sm text-gray-400">
+                  <div className="flex items-center gap-3 text-sm text-[#4A5568]">
                     <Phone className="h-4 w-4 flex-shrink-0" />
                     <span>No phone</span>
                   </div>
                 )}
 
                 {contact.address && (
-                  <div className="flex items-start gap-3 text-sm text-gray-600">
+                  <div className="flex items-start gap-3 text-sm text-[#718096]">
                     <MapPin className="h-4 w-4 flex-shrink-0 mt-0.5" />
                     <span className="line-clamp-2">{contact.address}</span>
                   </div>
@@ -281,17 +281,17 @@ function AddContactModal({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-gray-900">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+      <div className="w-full max-w-md bg-[#111111] rounded border border-[#1A1A1A] shadow-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#1A1A1A] flex items-center justify-between bg-[#0A0A0A]">
+          <h3 className="text-lg font-semibold text-white">
             Add External Contact
           </h3>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            className="text-[#4A5568] hover:text-white transition-colors text-xl font-bold"
           >
-            ×
+            &times;
           </button>
         </div>
 
@@ -303,13 +303,13 @@ function AddContactModal({
           className="p-6 space-y-4"
         >
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Name *
             </label>
             <input
               required
               type="text"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              className="w-full rounded border border-[#1A1A1A] bg-[#0A0A0A] text-white px-3 py-2 outline-none focus:border-[#A68B5B] transition-all"
               value={formData.name}
               onChange={(e) =>
                 setFormData({ ...formData, name: e.target.value })
@@ -318,12 +318,12 @@ function AddContactModal({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                 Company
               </label>
               <input
                 type="text"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                className="w-full rounded border border-[#1A1A1A] bg-[#0A0A0A] text-white px-3 py-2 outline-none focus:border-[#A68B5B] transition-all"
                 value={formData.company}
                 onChange={(e) =>
                   setFormData({ ...formData, company: e.target.value })
@@ -331,14 +331,14 @@ function AddContactModal({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
                 Role *
               </label>
               <input
                 required
                 type="text"
                 placeholder="e.g. Architect"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                className="w-full rounded border border-[#1A1A1A] bg-[#0A0A0A] text-white px-3 py-2 outline-none focus:border-[#A68B5B] transition-all placeholder-[#4A5568]"
                 value={formData.role}
                 onChange={(e) =>
                   setFormData({ ...formData, role: e.target.value })
@@ -347,12 +347,12 @@ function AddContactModal({
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Email
             </label>
             <input
               type="email"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              className="w-full rounded border border-[#1A1A1A] bg-[#0A0A0A] text-white px-3 py-2 outline-none focus:border-[#A68B5B] transition-all"
               value={formData.email}
               onChange={(e) =>
                 setFormData({ ...formData, email: e.target.value })
@@ -360,12 +360,12 @@ function AddContactModal({
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Phone
             </label>
             <input
               type="tel"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              className="w-full rounded border border-[#1A1A1A] bg-[#0A0A0A] text-white px-3 py-2 outline-none focus:border-[#A68B5B] transition-all"
               value={formData.phone}
               onChange={(e) =>
                 setFormData({ ...formData, phone: e.target.value })
@@ -381,25 +381,25 @@ function AddContactModal({
               onChange={(e) =>
                 setFormData({ ...formData, isPrimary: e.target.checked })
               }
-              className="rounded text-blue-600"
+              className="rounded text-[#A68B5B] bg-[#0A0A0A] border-[#1A1A1A] focus:ring-0 focus:ring-offset-0"
             />
-            <label htmlFor="isPrimary" className="text-sm text-gray-700">
+            <label htmlFor="isPrimary" className="text-sm text-[#718096] select-none cursor-pointer hover:text-white transition-colors">
               Set as Primary Contact
             </label>
           </div>
 
-          <div className="pt-4 flex justify-end gap-3 border-t mt-6">
+          <div className="pt-4 flex justify-end gap-3 border-t border-[#1A1A1A] mt-6">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg"
+              className="px-4 py-2 text-sm font-medium text-[#718096] hover:text-white hover:bg-[#111111]/[0.02] rounded transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={mutation.isPending}
-              className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-50"
+              className="px-4 py-2 text-sm font-medium text-[#0A0A0A] bg-[#A68B5B] hover:bg-[#A68B5B]/90 transition-all rounded disabled:opacity-50"
             >
               {mutation.isPending ? "Saving..." : "Save Contact"}
             </button>
