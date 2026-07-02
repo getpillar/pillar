@@ -43,6 +43,7 @@ model Tenant {
   SpecSectionRoutingRule  SpecSectionRoutingRule[]
   projectForecasts        ProjectForecast[]
   cashFlowForecasts       CashFlowForecast[]
+  subcontractorGenomes    SubcontractorGenome[]
 
   @@map("tenants")
 }
@@ -586,6 +587,11 @@ model Subcontractor {
   deletedAt             DateTime?
   PaymentApplication    PaymentApplication[]
   Bid                   Bid[]
+  genome                SubcontractorGenome?
+  inspections           Inspection[]
+  punchListItems        PunchListItem[]
+  safetyIncidents       SafetyIncident[]
+  changeOrders          ChangeOrder[]
 
   @@unique([tenantId, email])
   @@unique([id, tenantId])
@@ -1381,6 +1387,7 @@ model Inspection {
   inspectorId      String? // Internal inspector user
   inspectorName    String? @db.VarChar(255) // External inspector name
   inspectorCompany String? @db.VarChar(255) // External inspector company
+  subcontractorId  String?
 
   // Scheduling
   scheduledDate DateTime  @db.Date
@@ -1413,10 +1420,11 @@ model Inspection {
   updatedAt DateTime @updatedAt
 
   // Relations
-  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  inspector User?     @relation("InspectionInspector", fields: [inspectorId], references: [id])
-  creator   User      @relation("InspectionCreator", fields: [createdBy], references: [id])
-  deletedAt DateTime?
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  inspector     User?          @relation("InspectionInspector", fields: [inspectorId], references: [id])
+  creator       User           @relation("InspectionCreator", fields: [createdBy], references: [id])
+  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id])
+  deletedAt     DateTime?
 
   @@unique([projectId, inspectionNumber])
   @@index([tenantId])
@@ -1455,8 +1463,9 @@ model PunchListItem {
   drawingRef String? @db.VarChar(255)
 
   // Assignment
-  assignedToId String? // Responsible user
-  dueDate      DateTime? @db.Date
+  assignedToId    String? // Responsible user
+  dueDate         DateTime? @db.Date
+  subcontractorId String?
 
   // Resolution
   resolution   String?   @db.Text
@@ -1474,11 +1483,12 @@ model PunchListItem {
   updatedAt DateTime @updatedAt
 
   // Relations
-  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  assignedTo User?     @relation("PunchItemAssignee", fields: [assignedToId], references: [id])
-  verifiedBy User?     @relation("PunchItemVerifier", fields: [verifiedById], references: [id])
-  creator    User      @relation("PunchItemCreator", fields: [createdBy], references: [id])
-  deletedAt  DateTime?
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedTo    User?          @relation("PunchItemAssignee", fields: [assignedToId], references: [id])
+  verifiedBy    User?          @relation("PunchItemVerifier", fields: [verifiedById], references: [id])
+  creator       User           @relation("PunchItemCreator", fields: [createdBy], references: [id])
+  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id])
+  deletedAt     DateTime?
 
   @@unique([projectId, itemNumber])
   @@index([tenantId])
@@ -1518,9 +1528,10 @@ model SafetyIncident {
   weather      String?  @db.VarChar(50)
 
   // People Involved
-  injuredParty  String? @db.VarChar(255)
-  witnesses     String? @db.Text
-  workersOnSite Int?
+  injuredParty    String? @db.VarChar(255)
+  witnesses       String? @db.Text
+  workersOnSite   Int?
+  subcontractorId String?
 
   // Root Cause & Corrective Actions
   rootCause        String? @db.Text
@@ -1552,9 +1563,10 @@ model SafetyIncident {
   updatedAt  DateTime @updatedAt
 
   // Relations
-  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  reporter  User      @relation("IncidentReporter", fields: [reportedBy], references: [id])
-  deletedAt DateTime?
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reporter      User           @relation("IncidentReporter", fields: [reportedBy], references: [id])
+  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id])
+  deletedAt     DateTime?
 
   @@unique([projectId, incidentNumber])
   @@index([tenantId])
@@ -1618,8 +1630,9 @@ model ChangeOrder {
   rejectionReason String? @db.Text
 
   // Reference
-  drawingRef  String? @db.VarChar(255)
-  specSection String? @db.VarChar(100)
+  drawingRef      String? @db.VarChar(255)
+  specSection     String? @db.VarChar(100)
+  subcontractorId String?
 
   // Metadata
   createdAt DateTime @default(now())
@@ -1631,6 +1644,7 @@ model ChangeOrder {
   approvedBy     User?             @relation("ChangeOrderApprover", fields: [approvedById], references: [id])
   items          ChangeOrderItem[]
   purchaseOrders PurchaseOrder[]
+  subcontractor  Subcontractor?    @relation(fields: [subcontractorId], references: [id])
   deletedAt      DateTime?
 
   @@unique([projectId, coNumber])
@@ -2744,6 +2758,31 @@ model Timecard {
   @@index([cardDate])
   @@index([status])
   @@map("timecards")
+}
+
+model SubcontractorGenome {
+  id              String   @id @default(uuid())
+  tenantId        String
+  subcontractorId String   @unique
+  
+  overallScore    Decimal  @db.Decimal(5, 2)
+  onTimeScore     Decimal  @db.Decimal(5, 2)
+  qualityScore    Decimal  @db.Decimal(5, 2)
+  safetyScore     Decimal  @db.Decimal(5, 2)
+  complianceScore Decimal  @db.Decimal(5, 2)
+  financialScore  Decimal  @db.Decimal(5, 2)
+  
+  totalProjects   Int      @default(0)
+  totalTasks      Int      @default(0)
+  
+  lastCalculatedAt DateTime @default(now())
+  
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subcontractor Subcontractor @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([overallScore])
+  @@map("subcontractor_genomes")
 }
 
 model TimecardEntry {
