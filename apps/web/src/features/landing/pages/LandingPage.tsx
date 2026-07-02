@@ -243,6 +243,18 @@ export function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navFeaturesDropdown, setNavFeaturesDropdown] = useState(false);
 
+  // Lock body scroll when mobile menu is open
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileMenuOpen]);
+
   // States for interactive widgets
   const [bimLayers, setBimLayers] = useState({
     steel: true,
@@ -441,7 +453,7 @@ export function LandingPage() {
       {/* ---------------- NAVIGATION HEADER ---------------- */}
       <nav
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 border-b ${
-          scrolled
+          scrolled || mobileMenuOpen
             ? "bg-[#090909]/95 backdrop-blur-xl border-[#1c1c1c] py-5 shadow-2xl"
             : "bg-transparent border-transparent py-8"
         }`}
@@ -449,7 +461,11 @@ export function LandingPage() {
         <div className="container max-w-7xl mx-auto px-8 flex items-center justify-between">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-4 group">
-            <img src="/logo-dark.png" alt="Pillar Logo" className="h-11 w-auto" />
+            <img
+              src="/logo-dark.png"
+              alt="Pillar Logo"
+              className="h-11 w-auto"
+            />
             <div>
               <span className="text-[var(--ivory)] text-lg font-semibold tracking-wide group-hover:text-white transition-colors">
                 PILLAR
@@ -583,68 +599,125 @@ export function LandingPage() {
           {/* Mobile Menu Trigger */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 text-[var(--concrete)] hover:text-white transition-colors"
+            className="lg:hidden p-2 flex items-center gap-2 text-[var(--concrete)] hover:text-white transition-colors"
           >
+            {/* <span className="text-xs font-mono font-bold tracking-widest uppercase mt-0.5">
+              {mobileMenuOpen ? "Close" : "Menu"}
+            </span> */}
             {mobileMenuOpen ? (
-              <X className="w-7 h-7" />
+              <X className="w-9 h-9" />
             ) : (
-              <Menu className="w-7 h-7" />
+              <Menu className="w-9 h-9" />
             )}
           </button>
         </div>
 
         {/* Mobile Dropdown Panel */}
         {mobileMenuOpen && (
-          <div className="lg:hidden fixed inset-0 top-[80px] bg-[#0a0a0a] border-t border-[#1a1a1a] z-40 p-8 flex flex-col gap-8">
-            <div className="flex flex-col gap-6">
-              <span className="text-xs font-bold uppercase tracking-widest text-[#555] border-b border-[#111] pb-2">
+          <div className="lg:hidden fixed inset-x-0 top-[77px] h-[calc(100dvh-77px)] bg-[#090909]/95 backdrop-blur-2xl border-t border-[#1c1c1c] z-50 p-6 flex flex-col justify-between overflow-y-auto pb-12 animate-in fade-in slide-in-from-top-4 duration-300">
+            <div className="flex flex-col">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-6 pl-2">
+                Navigation
+              </span>
+              <div className="flex flex-col space-y-1">
+                <a
+                  href="#control-center"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between p-4 rounded-lg hover:bg-white/5 active:bg-white/10 transition-colors text-[var(--concrete)] hover:text-white"
+                >
+                  <span className="text-lg font-medium tracking-wide">
+                    Workbench
+                  </span>
+                  <ArrowRight className="w-5 h-5 opacity-50" />
+                </a>
+                <a
+                  href="#value"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between p-4 rounded-lg hover:bg-white/5 active:bg-white/10 transition-colors text-[var(--concrete)] hover:text-white"
+                >
+                  <span className="text-lg font-medium tracking-wide">
+                    Platform Value
+                  </span>
+                  <ArrowRight className="w-5 h-5 opacity-50" />
+                </a>
+                <a
+                  href="#approach"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between p-4 rounded-lg hover:bg-white/5 active:bg-white/10 transition-colors text-[var(--concrete)] hover:text-white"
+                >
+                  <span className="text-lg font-medium tracking-wide">
+                    Methodology
+                  </span>
+                  <ArrowRight className="w-5 h-5 opacity-50" />
+                </a>
+                <Link
+                  to="/docs"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between p-4 rounded-lg hover:bg-white/5 active:bg-white/10 transition-colors text-[var(--concrete)] hover:text-white"
+                >
+                  <span className="text-lg font-medium tracking-wide">
+                    Documentation
+                  </span>
+                  <ArrowRight className="w-5 h-5 opacity-50" />
+                </Link>
+              </div>
+
+              {/* Additional Capabilities Map */}
+              <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mt-10 mb-6 pl-2">
                 Capabilities
               </span>
-              <div className="grid grid-cols-2 gap-6">
-                {Object.values(capabilitiesInfo).map((cap) => (
-                  <div key={cap.title} className="flex flex-col gap-2">
-                    <span className="text-xs font-bold text-[var(--gold)]">
-                      {cap.title}
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  {
+                    name: "Field Ops",
+                    icon: (
+                      <HardHat className="w-4 h-4 mb-2 text-[var(--gold)]" />
+                    ),
+                  },
+                  {
+                    name: "Financials",
+                    icon: <Wallet className="w-4 h-4 mb-2 text-emerald-400" />,
+                  },
+                  {
+                    name: "Project Mgmt",
+                    icon: <Briefcase className="w-4 h-4 mb-2 text-sky-400" />,
+                  },
+                  {
+                    name: "Compliance",
+                    icon: (
+                      <ShieldAlert className="w-4 h-4 mb-2 text-rose-400" />
+                    ),
+                  },
+                ].map((module) => (
+                  <Link
+                    key={module.name}
+                    to="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex flex-col items-start p-4 bg-[#111] border border-[#222] rounded-xl hover:border-[#333] transition-colors"
+                  >
+                    {module.icon}
+                    <span className="text-sm font-medium text-white">
+                      {module.name}
                     </span>
-                    <ul className="space-y-2 pl-2">
-                      {cap.items.slice(0, 3).map((item) => (
-                        <li key={item}>
-                          <Link
-                            to="/login"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="text-xs text-[var(--concrete)]/75 hover:text-white"
-                          >
-                            {item}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </div>
 
-            <div className="flex flex-col gap-4 mt-auto">
-              <Link
-                to="/docs"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-base text-[var(--concrete)] hover:text-white"
-              >
-                Documentation
-              </Link>
+            <div className="flex flex-col gap-3 mt-10">
               <Link
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-base text-[var(--concrete)] hover:text-white"
+                className="w-full text-center py-4 bg-[#111] text-white border border-[#222] text-sm font-bold tracking-wide hover:bg-[#1a1a1a] transition-all rounded-xl"
               >
                 Sign In
               </Link>
               <Link
                 to="/register"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full text-center py-4 bg-[var(--gold)] text-black text-xs font-bold uppercase tracking-wider"
+                className="w-full text-center py-4 bg-[var(--gold)] text-black text-sm font-bold tracking-wide hover:bg-[#cba86a] transition-all rounded-xl"
               >
-                Start Trial
+                Start Free Trial
               </Link>
             </div>
           </div>
@@ -652,7 +725,7 @@ export function LandingPage() {
       </nav>
 
       {/* ---------------- REDESIGNED HIGH-IMPACT HERO SECTION ---------------- */}
-      <section className="relative min-h-[110vh] flex flex-col justify-start pt-40 pb-32 overflow-hidden bg-[#070707]">
+      <section className="relative min-h-screen lg:min-h-[110vh] flex flex-col justify-start pt-28 pb-20 lg:pt-40 lg:pb-32 overflow-hidden bg-[#070707]">
         {/* 
             HIGH-FIDELITY VECTOR BLUEPRINT BACKDROP:
             Renders a complex drawing schematic of columns, gridlines, coordinate notes, and dimensions.
@@ -753,21 +826,19 @@ export function LandingPage() {
         </div>
 
         {/* Ambient color light sweeps */}
-        <div className="absolute top-[20%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1200px] h-[500px] bg-[var(--gold)]/5 rounded-full blur-[200px] pointer-events-none" />
+        <div className="absolute top-[20%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(1200px,200vw)] h-[500px] bg-[var(--gold)]/5 rounded-full blur-[200px] pointer-events-none" />
 
         <div
-          className="container max-w-7xl mx-auto px-8 relative z-10 animate-fade"
-          style={{ transform: `translateY(${textParallax}px)` }}
+          className="container max-w-7xl mx-auto px-4 sm:px-8 relative z-10 animate-fade lg:translate-y-0"
+          style={
+            typeof window !== "undefined" && window.innerWidth >= 1024
+              ? { transform: `translateY(${textParallax}px)` }
+              : undefined
+          }
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 lg:gap-8 items-center text-left">
             {/* LEFT COLUMN: Deep architectural copy, CTAs, and industrial metrics */}
-            <div className="col-span-12 lg:col-span-5 flex flex-col items-start space-y-8">
-              {/* Pulsing Badge */}
-              <div className="inline-flex items-center gap-2.5 px-4 py-2 bg-[#0d0d0d] border border-[#1e1e1e] text-[9px] font-bold uppercase tracking-widest text-[var(--gold)]">
-                <span className="w-2 h-2 rounded-full bg-[var(--gold)] animate-pulse shadow-[0_0_8px_var(--gold)]" />
-                PILLAR COCKPIT // SECURE v3.0
-              </div>
-
+            <div className="lg:col-span-5 flex flex-col items-start space-y-8">
               {/* High-Impact Typography Heading */}
               <h1 className="text-4xl sm:text-5xl xl:text-6xl font-light tracking-tight text-white leading-tight">
                 The Jobsite
@@ -804,7 +875,7 @@ export function LandingPage() {
               </div>
 
               {/* Core Hardwood telemetry metrics */}
-              <div className="grid grid-cols-3 gap-4 border-t border-[#1c1c1c] pt-8 w-full">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4 border-t border-[#1c1c1c] pt-8 w-full">
                 <div>
                   <span className="block text-[8px] text-[#555] font-bold tracking-widest uppercase mb-1">
                     CLASH sync
@@ -832,8 +903,8 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Holographic 3D Interactive Cockpit */}
-            <div className="col-span-12 lg:col-span-7 flex items-center justify-center relative select-none">
+            {/* RIGHT COLUMN: Holographic 3D Interactive Cockpit — DESKTOP ONLY */}
+            <div className="hidden lg:flex lg:col-span-7 items-center justify-center relative select-none">
               {/* Dynamic project-color glow background */}
               <div
                 className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[350px] rounded-full blur-[140px] opacity-65 pointer-events-none transition-all duration-700 ${
@@ -847,7 +918,7 @@ export function LandingPage() {
 
               {/* Perspective viewport wrapper */}
               <div
-                className="w-full max-w-[560px] h-[520px] flex items-center justify-center"
+                className="w-full max-w-[500px] h-[480px] flex items-center justify-center mr-8"
                 style={{ perspective: "1500px" }}
               >
                 {/* Mouse-tilted 3D Dashboard container */}
@@ -865,7 +936,7 @@ export function LandingPage() {
                       1. BASE LAYER: 3D BIM Wireframe Canvas (translate-z-0)
                       ========================================== */}
                   <div
-                    className="absolute inset-0 bg-[#0c0c0c]/85 border border-[#222] p-6 shadow-2xl flex flex-col justify-between"
+                    className="absolute inset-0 bg-[#0c0c0c]/85 border border-[#222] p-4 sm:p-6 shadow-2xl flex flex-col justify-between overflow-hidden"
                     style={{
                       transform: "translateZ(0px)",
                       transformStyle: "preserve-3d",
@@ -874,14 +945,14 @@ export function LandingPage() {
                     <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.003)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.003)_1px,transparent_1px)] bg-[size:16px_16px] pointer-events-none" />
 
                     {/* Header */}
-                    <div className="flex items-center justify-between border-b border-[#1f1f1f] pb-3 mb-4">
-                      <div className="flex bg-[#070707] p-0.5 border border-[#242424] text-[8px] font-bold">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-[#1f1f1f] pb-3 mb-4 gap-3 sm:gap-0">
+                      <div className="flex bg-[#070707] p-0.5 border border-[#242424] text-[8px] font-bold w-full sm:w-auto overflow-x-auto">
                         {(["tower", "logistics", "station"] as const).map(
                           (proj) => (
                             <button
                               key={proj}
                               onClick={() => setActiveHeroProject(proj)}
-                              className={`px-2.5 py-1.5 uppercase transition-all ${
+                              className={`flex-1 sm:flex-none px-2 py-1.5 uppercase transition-all whitespace-nowrap ${
                                 activeHeroProject === proj
                                   ? "bg-[var(--gold)] text-black"
                                   : "text-zinc-500 hover:text-white"
@@ -898,7 +969,7 @@ export function LandingPage() {
                       </div>
 
                       {/* Layer checkmarks */}
-                      <div className="flex gap-2.5 font-mono text-[8px] text-zinc-500">
+                      <div className="hidden sm:flex gap-2.5 font-mono text-[8px] text-zinc-500">
                         {["steel", "hvac", "concrete"].map((layer) => (
                           <label
                             key={layer}
@@ -924,10 +995,10 @@ export function LandingPage() {
                     </div>
 
                     {/* Adaptive Render Canvas */}
-                    <div className="flex-1 bg-[#070707] border border-[#1b1b1b] relative p-4 flex items-center justify-center min-h-[220px]">
+                    <div className="flex-1 bg-[#070707] border border-[#1b1b1b] relative p-4 flex items-center justify-center min-h-[160px] sm:min-h-[220px]">
                       {activeHeroProject === "tower" && (
                         <svg
-                          className="w-full max-w-[240px] h-[200px]"
+                          className="w-full max-w-[240px] h-[150px] sm:h-[200px]"
                           viewBox="0 0 100 100"
                         >
                           <g fill="none" strokeWidth="0.5">
@@ -990,7 +1061,7 @@ export function LandingPage() {
 
                       {activeHeroProject === "logistics" && (
                         <svg
-                          className="w-full max-w-[240px] h-[200px]"
+                          className="w-full max-w-[240px] h-[150px] sm:h-[200px]"
                           viewBox="0 0 100 100"
                         >
                           <g fill="none" strokeWidth="0.5">
@@ -1120,7 +1191,7 @@ export function LandingPage() {
 
                       {activeHeroProject === "station" && (
                         <svg
-                          className="w-full max-w-[240px] h-[200px]"
+                          className="w-full max-w-[240px] h-[150px] sm:h-[200px]"
                           viewBox="0 0 100 100"
                         >
                           <g fill="none" strokeWidth="0.5">
@@ -1197,7 +1268,7 @@ export function LandingPage() {
                       2. FLOATING OVERLAY A: Cumulative Cost Chart (translate-z-16)
                       ========================================== */}
                   <div
-                    className="lg:absolute relative mt-4 lg:mt-0 lg:-bottom-6 lg:-left-12 w-full lg:w-72 bg-[#0c0c0c]/90 backdrop-blur-xl border border-[#2d2d2d] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.8)] p-4 font-mono text-[9px] flex flex-col justify-between"
+                    className="lg:absolute hidden lg:flex lg:-bottom-6 lg:-left-12 lg:w-72 bg-[#0c0c0c]/90 backdrop-blur-xl border border-[#2d2d2d] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.8)] p-4 font-mono text-[9px] flex-col justify-between"
                     style={{
                       transform: "translateZ(30px)",
                       transformStyle: "preserve-3d",
@@ -1275,7 +1346,7 @@ export function LandingPage() {
                       3. FLOATING OVERLAY B: Log Alert Streams (translate-z-28)
                       ========================================== */}
                   <div
-                    className="lg:absolute relative mt-4 lg:mt-0 lg:-top-8 lg:-right-8 w-full lg:w-64 bg-[#0a0a0a]/95 backdrop-blur-xl border border-[#2d2d2d] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.8)] p-3.5 font-mono text-[9px] flex flex-col gap-2"
+                    className="lg:absolute hidden lg:flex lg:-top-8 lg:-right-8 lg:w-64 bg-[#0a0a0a]/95 backdrop-blur-xl border border-[#2d2d2d] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.8)] p-3.5 font-mono text-[9px] flex-col gap-2"
                     style={{
                       transform: "translateZ(60px)",
                       transformStyle: "preserve-3d",
@@ -1306,7 +1377,7 @@ export function LandingPage() {
                       4. FLOATING OVERLAY C: OSHA Compliance Badge (translate-z-12)
                       ========================================== */}
                   <div
-                    className="lg:absolute relative mt-4 lg:mt-0 lg:top-[38%] lg:-right-12 bg-[#0c0c0c]/90 backdrop-blur-md border border-emerald-500/20 px-3.5 py-2.5 shadow-2xl flex items-center gap-2.5 text-[9px] font-mono"
+                    className="lg:absolute hidden lg:flex lg:top-[38%] lg:-right-12 bg-[#0c0c0c]/90 backdrop-blur-md border border-emerald-500/20 px-3.5 py-2.5 shadow-2xl items-center gap-2.5 text-[9px] font-mono"
                     style={{
                       transform: "translateZ(20px)",
                       transformStyle: "preserve-3d",
@@ -1325,6 +1396,106 @@ export function LandingPage() {
                       </span>
                     </div>
                   </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* MOBILE HERO CARD — shown only on mobile as a replacement for the 3D cockpit */}
+          <div className="lg:hidden mt-12">
+            <div className="bg-[#0c0c0c] border border-[#1e1e1e] rounded-xl overflow-hidden">
+              {/* Project Tabs */}
+              <div className="flex border-b border-[#1a1a1a]">
+                {(["tower", "logistics", "station"] as const).map((proj) => (
+                  <button
+                    key={proj}
+                    onClick={() => setActiveHeroProject(proj)}
+                    className={`flex-1 py-3 text-[10px] font-bold uppercase tracking-widest transition-colors ${
+                      activeHeroProject === proj
+                        ? "text-[var(--gold)] bg-[var(--gold)]/5 border-b-2 border-[var(--gold)]"
+                        : "text-zinc-500 hover:text-white"
+                    }`}
+                  >
+                    {proj === "tower"
+                      ? "Tower"
+                      : proj === "logistics"
+                        ? "Logistics"
+                        : "Station"}
+                  </button>
+                ))}
+              </div>
+
+              {/* Stats Grid */}
+              <div className="p-5">
+                <div className="flex items-center gap-2 mb-4">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="text-[10px] font-bold tracking-widest uppercase text-emerald-400">
+                    {curHeroProject.safetyStatus}
+                  </span>
+                </div>
+
+                <h3 className="text-lg font-semibold text-white mb-1">
+                  {curHeroProject.title}
+                </h3>
+                <p className="text-xs text-zinc-500 mb-5">
+                  Budget: {curHeroProject.budget} · Spent:{" "}
+                  {curHeroProject.spent}
+                </p>
+
+                {/* Mini Progress Chart */}
+                <div className="h-20 bg-[#070707] border border-[#1b1b1b] rounded-lg p-1 mb-5">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={curHeroProject.chartData}>
+                      <defs>
+                        <linearGradient
+                          id="mobileGlow"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="5%"
+                            stopColor="#a68b5b"
+                            stopOpacity={0.3}
+                          />
+                          <stop
+                            offset="95%"
+                            stopColor="#a68b5b"
+                            stopOpacity={0}
+                          />
+                        </linearGradient>
+                      </defs>
+                      <Area
+                        type="monotone"
+                        dataKey="spent"
+                        stroke="#a68b5b"
+                        strokeWidth={1.5}
+                        fillOpacity={1}
+                        fill="url(#mobileGlow)"
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Alert Log Snippets */}
+                <div className="space-y-2">
+                  {curHeroProject.logs.slice(0, 2).map((log, i) => (
+                    <div key={i} className="flex items-start gap-2 text-xs">
+                      <span
+                        className={`mt-0.5 w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                          log.type === "warn"
+                            ? "bg-amber-400"
+                            : log.type === "critical"
+                              ? "bg-red-500"
+                              : "bg-emerald-400"
+                        }`}
+                      />
+                      <span className="text-zinc-400 leading-relaxed">
+                        {log.msg}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -1883,7 +2054,10 @@ export function LandingPage() {
       </section>
 
       {/* ---------------- INTERACTIVE ROLES SANDBOX ---------------- */}
-      <section className="py-40 bg-[#090909] border-t border-[#1a1a1a] relative">
+      <section
+        id="value"
+        className="py-40 bg-[#090909] border-t border-[#1a1a1a] relative"
+      >
         <div className="container max-w-7xl mx-auto px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
             {/* Left Content Column */}
@@ -2131,7 +2305,10 @@ export function LandingPage() {
       </section>
 
       {/* ---------------- PROJECT LIFECYCLE SIMULATOR (UNIQUE FEATURES SECTION) ---------------- */}
-      <section className="py-40 bg-[#080808] border-t border-[#1a1a1a] relative overflow-hidden">
+      <section
+        id="approach"
+        className="py-40 bg-[#080808] border-t border-[#1a1a1a] relative overflow-hidden"
+      >
         {/* Ambient sweeps */}
         <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[600px] h-[300px] bg-[var(--gold)]/5 rounded-full blur-[160px] pointer-events-none" />
 
@@ -3013,7 +3190,11 @@ export function LandingPage() {
           {/* Bottom Branding & Details */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-10 border-t border-[#1b1b1b]">
             <div className="flex items-center gap-3">
-              <img src="/logo-dark.png" alt="Pillar Logo" className="h-9 w-auto" />
+              <img
+                src="/logo-dark.png"
+                alt="Pillar Logo"
+                className="h-9 w-auto"
+              />
               <span className="text-[10px] text-zinc-600 font-mono tracking-wider uppercase">
                 © {new Date().getFullYear()} PILLAR CONSTRUCTION PLATFORM. ALL
                 RIGHTS RESERVED.
