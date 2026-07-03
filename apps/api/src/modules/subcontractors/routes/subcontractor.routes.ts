@@ -172,9 +172,10 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get("/:id/genome", { preHandler: [requireTenant] }, async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
+    const tenantId = request.tenantId!;
 
-    const genome = await prisma.subcontractorGenome.findUnique({
-      where: { subcontractorId: id },
+    const genome = await prisma.subcontractorGenome.findFirst({
+      where: { subcontractorId: id, tenantId },
     });
     
     // If not found, we can optionally calculate it immediately, but for now just return 404

@@ -46,7 +46,15 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
       const decoded = await request.jwtVerify<{
         sub: string;
         tenantId: string;
+        type?: string;
       }>();
+
+      // Subcontractor portal tokens must not grant access to internal routes.
+      // They are only valid on the dedicated /portal/* endpoints.
+      if (decoded.type === "subcontractor") {
+        return;
+      }
+
       request.userId = decoded.sub;
 
       const tenantHeader = request.headers["x-tenant-id"] as string | undefined;
