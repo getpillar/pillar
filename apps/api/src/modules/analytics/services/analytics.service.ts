@@ -280,3 +280,84 @@ export const getSubcontractorPerformance = async (tenantId: string) => {
 
   return { data: leaderboard };
 };
+
+export const getTaskVelocity = async (projectId: string, tenantId: string) => {
+  // Aggregate by week for the last 12 weeks
+  const WEEKS = 12;
+  const now = new Date();
+  const startDate = new Date();
+  startDate.setDate(now.getDate() - (WEEKS * 7));
+  startDate.setHours(0, 0, 0, 0);
+
+  const completedTasks = await prisma.task.findMany({
+    where: {
+      projectId,
+      tenantId,
+      status: "completed",
+      completedAt: {
+        gte: startDate,
+      },
+    },
+    select: {
+      completedAt: true,
+      estimatedHours: true,
+      actualHours: true,
+    },
+  });
+
+  // Group by week
+  const velocityData: Record<string, { weekStartDate: Date; completedCount: number; estimatedHours: number; actualHours: number }> = {};
+
+  // Initialize last 12 weeks with 0
+  for (let i = WEEKS - 1; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - (i * 7));
+    // get start of week (Sunday)
+    const day = d.getDay();
+    const diff = d.getDate() - day;
+    const weekStart = new Date(d.setDate(diff));
+    weekStart.setHours(0, 0, 0, 0);
+    
+    const weekKey = weekStart.toISOString().split("T")[0];
+    velocityData[weekKey] = {
+      weekStartDate: weekStart,
+      completedCount: 0,
+      estimatedHours: 0,
+      actualHours: 0,
+    };
+  }
+
+  completedTasks.forEach((task) => {
+    if (!task.completedAt) return;
+    
+    const d = new Date(task.completedAt);
+    const day = d.getDay();
+    const diff = d.getDate() - day;
+    const weekStart = new Date(d.setDate(diff));
+    weekStart.setHours(0, 0, 0, 0);
+    
+    const weekKey = weekStart.toISOString().split("T")[0];
+    if (velocityData[weekKey]) {
+      velocityData[weekKey].completedCount += 1;
+      velocityData[weekKey].estimatedHours += Number(task.estimatedHours) || 0;
+      velocityData[weekKey].actualHours += Number(task.actualHours) || 0;
+    }
+  });
+
+  const sortedVelocity = Object.values(velocityData).sort((a, b) => a.weekStartDate.getTime() - b.weekStartDate.getTime());
+
+  const formattedData = sortedVelocity.map((item) => {
+    // Format "Week of Oct 12"
+    const weekStr = item.weekStartDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return {
+      week: `Week of ${weekStr}`,
+      completedTasks: item.completedCount,
+      estimatedHours: item.estimatedHours,
+      actualHours: item.actualHours,
+    };
+  });
+
+  return {
+    data: formattedData,
+  };
+};

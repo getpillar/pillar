@@ -79,4 +79,21 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
 
     return sendSuccess(reply, { message: "Risk Radar generation queued successfully." });
   });
+
+  fastify.get("/projects/:projectId/task-velocity", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = request.tenantId!;
+    const { projectId } = request.params as { projectId: string };
+
+    const cacheKey = `analytics:${tenantId}:${projectId}:task-velocity`;
+    const cached = await fastify.cache.get(cacheKey);
+    if (cached) {
+      return sendSuccess(reply, cached);
+    }
+
+    const result = await AnalyticsService.getTaskVelocity(projectId, tenantId);
+
+    await fastify.cache.set(cacheKey, result.data, 300); // 5 minute TTL
+
+    return sendSuccess(reply, result.data);
+  });
 };
