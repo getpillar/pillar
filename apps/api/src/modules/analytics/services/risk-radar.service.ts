@@ -3,10 +3,10 @@ import type { ActiveRisk, RiskRecommendation } from "@pillar/shared";
 
 export const generateRiskRadar = async (
   projectId: string,
-  tenantId: string
+  tenantId: string,
 ) => {
   const now = new Date();
-  
+
   const activeRisks: ActiveRisk[] = [];
   const recommendations: RiskRecommendation[] = [];
 
@@ -16,14 +16,14 @@ export const generateRiskRadar = async (
   let safetyRiskScore = 0;
   let complianceRiskScore = 0;
 
-  // 1. Check Overdue RFIs (Schedule Risk)
+  // Check Overdue RFIs (Schedule Risk)
   const overdueRFIs = await prisma.rFI.findMany({
     where: {
       projectId,
       tenantId,
       status: { notIn: ["closed", "resolved"] },
-      dateRequired: { lt: now }
-    }
+      dateRequired: { lt: now },
+    },
   });
 
   if (overdueRFIs.length > 0) {
@@ -33,21 +33,22 @@ export const generateRiskRadar = async (
       category: "schedule",
       description: `${overdueRFIs.length} overdue RFIs blocking progress.`,
       severity: overdueRFIs.length > 5 ? "critical" : "high",
-      impactScore: impact
+      impactScore: impact,
     });
     recommendations.push({
       action: "Escalate Overdue RFIs",
-      rationale: "Overdue RFIs are the leading indicator of schedule slip. Immediate design team escalation required."
+      rationale:
+        "Overdue RFIs are the leading indicator of schedule slip. Immediate design team escalation required.",
     });
   }
 
-  // 2. Check Failed Inspections (Quality Risk)
+  // Check Failed Inspections (Quality Risk)
   const failedInspections = await prisma.inspection.findMany({
     where: {
       projectId,
       tenantId,
-      status: "failed" // Assuming 'failed' means needs reinspection
-    }
+      status: "failed", // Assuming 'failed' means needs reinspection
+    },
   });
 
   if (failedInspections.length > 0) {
@@ -57,22 +58,22 @@ export const generateRiskRadar = async (
       category: "quality",
       description: `${failedInspections.length} failed inspections without reinspection.`,
       severity: failedInspections.length > 2 ? "critical" : "high",
-      impactScore: impact
+      impactScore: impact,
     });
     recommendations.push({
       action: "Schedule Immediate Reinspections",
-      rationale: "Unresolved failed inspections can cause stop-work orders."
+      rationale: "Unresolved failed inspections can cause stop-work orders.",
     });
   }
 
-  // 3. Check Overdue POs (Schedule/Financial Risk)
+  // Check Overdue POs (Schedule/Financial Risk)
   const overduePOs = await prisma.purchaseOrder.findMany({
     where: {
       projectId,
       tenantId,
       status: { notIn: ["received", "closed", "void"] },
-      requiredByDate: { lt: now }
-    }
+      requiredByDate: { lt: now },
+    },
   });
 
   if (overduePOs.length > 0) {
@@ -83,24 +84,24 @@ export const generateRiskRadar = async (
       category: "financial",
       description: `${overduePOs.length} purchase orders past required delivery date.`,
       severity: "medium",
-      impactScore: impact
+      impactScore: impact,
     });
     recommendations.push({
       action: "Expedite Material Delivery",
-      rationale: "Delayed PO deliveries will cause idle labor costs."
+      rationale: "Delayed PO deliveries will cause idle labor costs.",
     });
   }
 
-  // 4. Budget Overruns (Financial Risk)
+  // Budget Overruns (Financial Risk)
   const allBudgetItems = await prisma.budgetItem.findMany({
     where: {
       projectId,
       tenantId,
-    }
+    },
   });
-  
-  const overBudgetItems = allBudgetItems.filter(item => 
-    Number(item.actualCost) > Number(item.estimatedCost)
+
+  const overBudgetItems = allBudgetItems.filter(
+    (item) => Number(item.actualCost) > Number(item.estimatedCost),
   );
 
   if (overBudgetItems.length > 0) {
@@ -110,17 +111,17 @@ export const generateRiskRadar = async (
       category: "financial",
       description: `${overBudgetItems.length} budget line items are over their estimated cost.`,
       severity: overBudgetItems.length > 3 ? "high" : "medium",
-      impactScore: impact
+      impactScore: impact,
     });
   }
 
-  // 5. Safety Incidents (Safety Risk)
+  // Safety Incidents (Safety Risk)
   const recentSafetyIncidents = await prisma.safetyIncident.findMany({
     where: {
       projectId,
       tenantId,
-      createdAt: { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) } // Last 30 days
-    }
+      createdAt: { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) }, // Last 30 days
+    },
   });
 
   if (recentSafetyIncidents.length > 0) {
@@ -130,21 +131,22 @@ export const generateRiskRadar = async (
       category: "safety",
       description: `${recentSafetyIncidents.length} safety incidents reported in the last 30 days.`,
       severity: recentSafetyIncidents.length >= 2 ? "critical" : "high",
-      impactScore: impact
+      impactScore: impact,
     });
     recommendations.push({
       action: "Hold Stand-Down Safety Meeting",
-      rationale: "An upward trend in safety incidents predicts a severe lost-time incident is imminent."
+      rationale:
+        "An upward trend in safety incidents predicts a severe lost-time incident is imminent.",
     });
   }
 
-  // 6. Expired Compliance Alerts (Compliance Risk)
+  // Expired Compliance Alerts (Compliance Risk)
   const expiredCompliance = await prisma.complianceAlert.findMany({
     where: {
       projectId,
       tenantId,
-      expirationDate: { lt: now }
-    }
+      expirationDate: { lt: now },
+    },
   });
 
   if (expiredCompliance.length > 0) {
@@ -154,11 +156,12 @@ export const generateRiskRadar = async (
       category: "compliance",
       description: `${expiredCompliance.length} compliance items (insurance, certs) have expired.`,
       severity: "critical",
-      impactScore: impact
+      impactScore: impact,
     });
     recommendations.push({
       action: "Suspend Non-Compliant Subcontractors",
-      rationale: "Expired insurance exposes the GC to unlimited liability in the event of an incident."
+      rationale:
+        "Expired insurance exposes the GC to unlimited liability in the event of an incident.",
     });
   }
 
@@ -169,15 +172,20 @@ export const generateRiskRadar = async (
   qualityRiskScore = Math.min(qualityRiskScore, 100);
   complianceRiskScore = Math.min(complianceRiskScore, 100);
 
-  const overallScore = (
-    scheduleRiskScore +
-    financialRiskScore +
-    safetyRiskScore +
-    qualityRiskScore +
-    complianceRiskScore
-  ) / 5;
+  const overallScore =
+    (scheduleRiskScore +
+      financialRiskScore +
+      safetyRiskScore +
+      qualityRiskScore +
+      complianceRiskScore) /
+    5;
 
-  const trendDirection = overallScore > 50 ? "deteriorating" : overallScore < 20 ? "improving" : "stable";
+  const trendDirection =
+    overallScore > 50
+      ? "deteriorating"
+      : overallScore < 20
+        ? "improving"
+        : "stable";
 
   // Save to DB
   const riskScore = await prisma.projectRiskScore.create({
@@ -193,8 +201,8 @@ export const generateRiskRadar = async (
       qualityRiskScore,
       complianceRiskScore,
       activeRisks: activeRisks as unknown as Prisma.InputJsonValue,
-      recommendations: recommendations as unknown as Prisma.InputJsonValue
-    }
+      recommendations: recommendations as unknown as Prisma.InputJsonValue,
+    },
   });
 
   return riskScore;
@@ -202,10 +210,10 @@ export const generateRiskRadar = async (
 
 export const getLatestRiskRadar = async (
   projectId: string,
-  tenantId: string
+  tenantId: string,
 ) => {
   return prisma.projectRiskScore.findFirst({
     where: { projectId, tenantId },
-    orderBy: { snapshotDate: "desc" }
+    orderBy: { snapshotDate: "desc" },
   });
 };
