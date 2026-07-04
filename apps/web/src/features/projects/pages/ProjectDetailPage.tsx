@@ -29,6 +29,7 @@ import { ScopeCreepCard } from "../components/ScopeCreepCard";
 import { ProjectForecastCard } from "../components/ProjectForecastCard";
 import { CashFlowProjectionCard } from "../components/CashFlowProjectionCard";
 import { RiskRadarCard } from "../components/RiskRadarCard";
+import { TaskVelocityCard } from "../components/TaskVelocityCard";
 
 interface TaskItem {
   id: string;
@@ -403,6 +404,7 @@ export function ProjectDetailPage() {
         <ScopeCreepCard projectId={id!} />
         <CashFlowProjectionCard projectId={id!} />
         <RiskRadarCard projectId={id!} />
+        <TaskVelocityCard projectId={id!} />
       </div>
 
       {/* Tasks Grid */}

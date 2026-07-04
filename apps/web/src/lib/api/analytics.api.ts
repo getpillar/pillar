@@ -16,4 +16,7 @@ export const analyticsApi = {
   generateRiskRadar: async (projectId: string) => {
     return api.post(`/analytics/projects/${projectId}/risk-radar/generate`);
   },
+  getTaskVelocity: async (projectId: string) => {
+    return api.get(`/analytics/projects/${projectId}/task-velocity`);
+  },
 };
