@@ -11,11 +11,14 @@ import {
   MapPin,
   Tag,
   X,
+  LayoutGrid,
+  Map as MapIcon,
 } from "lucide-react";
 import { projectsApi } from "@/lib/api";
 import type { AxiosError } from "axios";
 import { CardGridSkeleton } from "@/components/ui/CardSkeleton";
 import { toast } from "sonner";
+import { ProjectMapView } from "../components/ProjectMapView";
 
 /** Strip empty-string values so optional fields don't fail Zod validation */
 function sanitizeFormData(
@@ -43,6 +46,8 @@ interface ProjectItem {
   budget?: number;
   currency?: string;
   progress?: number;
+  latitude?: number;
+  longitude?: number;
   _count?: { tasks: number; members: number };
 }
 
@@ -76,6 +81,7 @@ function getStatusStyles(status: string) {
 export function ProjectsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
   const [showCreate, setShowCreate] = useState(
     searchParams.get("create") === "true",
   );
@@ -148,6 +154,22 @@ export function ProjectsPage() {
             className="w-full pl-11 pr-4 py-3 bg-[#0A0A0A] border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 transition-all duration-300 rounded"
           />
         </div>
+        
+        <div className="flex items-center gap-2 bg-[#0A0A0A] border border-[#1A1A1A] rounded p-1">
+          <button 
+            onClick={() => setViewMode("grid")}
+            className={`p-2 rounded flex items-center justify-center transition-colors ${viewMode === "grid" ? "bg-[#1A1A1A] text-white" : "text-[#4A5568] hover:text-[#718096]"}`}
+          >
+            <LayoutGrid className="h-4 w-4" />
+          </button>
+          <button 
+            onClick={() => setViewMode("map")}
+            className={`p-2 rounded flex items-center justify-center transition-colors ${viewMode === "map" ? "bg-[#1A1A1A] text-white" : "text-[#4A5568] hover:text-[#718096]"}`}
+          >
+            <MapIcon className="h-4 w-4" />
+          </button>
+        </div>
+
         <button className="flex items-center gap-2 px-4 py-3 border border-[#1A1A1A] bg-[#0A0A0A] text-[#718096] text-sm hover:text-white hover:border-[#2A2A2A] hover:bg-[#111111]/[0.01] transition-all duration-300 rounded">
           <Filter className="h-4 w-4" />
           <span>Filters</span>
@@ -175,6 +197,8 @@ export function ProjectsPage() {
             Create first project
           </button>
         </div>
+      ) : viewMode === "map" ? (
+        <ProjectMapView projects={projects} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {projects.map((project: ProjectItem) => {
