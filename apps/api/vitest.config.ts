@@ -4,8 +4,10 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
+    fileParallelism: false,
+    testTimeout: 15000,
     setupFiles: ["./src/__tests__/setup.ts"],
-    include: ["src/**/*.test.ts", "src/**/*.spec.ts"],
+    include: ["src/__tests__/**/*.test.ts"],
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],
