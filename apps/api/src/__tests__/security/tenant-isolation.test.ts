@@ -1,0 +1,137 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { FastifyInstance } from "fastify";
+import {
+  createTestApp,
+  createAuthenticatedUser,
+  createSecondTenant,
+  seedProject,
+  seedTask,
+  cleanDatabase,
+} from "../helpers/test-helpers.js";
+
+describe("Tenant Isolation", () => {
+  let app: FastifyInstance;
+  let tenantA: { token: string; id: string; projectId?: string };
+  let tenantB: { token: string; id: string; projectId?: string };
+
+  beforeAll(async () => {
+    const testApp = await createTestApp();
+    app = testApp.app;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeAll(async () => {
+    await cleanDatabase();
+
+    // Create Tenant A
+    const authA = await createAuthenticatedUser(app, {
+      email: "userA@example.com",
+      tenantName: "Tenant A",
+    });
+    tenantA = { token: authA.accessToken, id: authA.tenantId };
+
+    // Create Tenant B
+    const authB = await createSecondTenant(app, "userB");
+    tenantB = { token: authB.accessToken, id: authB.tenantId };
+  });
+
+  it("should prevent Tenant B from reading Tenant A's projects", async () => {
+    const projectA = await seedProject(app, tenantA.token, { name: "Project A" });
+    tenantA.projectId = projectA.id;
+
+    // Tenant A can read it
+    const responseA = await app.inject({
+      method: "GET",
+      url: `/api/v1/projects/${projectA.id}`,
+      headers: {
+        Authorization: `Bearer ${tenantA.token}`,
+        "X-Tenant-ID": tenantA.id,
+      },
+    });
+    expect(responseA.statusCode).toBe(200);
+
+    // Tenant B cannot read it
+    const responseB = await app.inject({
+      method: "GET",
+      url: `/api/v1/projects/${projectA.id}`,
+      headers: {
+        Authorization: `Bearer ${tenantB.token}`,
+        "X-Tenant-ID": tenantB.id,
+      },
+    });
+    
+    // Returns 404 instead of 403 to prevent enumeration
+    expect(responseB.statusCode).toBe(404);
+  });
+
+  it("should prevent Tenant B from updating Tenant A's tasks", async () => {
+    const taskA = await seedTask(app, tenantA.token, tenantA.projectId!);
+
+    const responseB = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/tasks/${taskA.id}`,
+      payload: { status: "completed" },
+      headers: {
+        Authorization: `Bearer ${tenantB.token}`,
+        "X-Tenant-ID": tenantB.id,
+      },
+    });
+
+    expect(responseB.statusCode).toBe(404);
+  });
+
+
+  it("should reject forged tenant headers (user not in tenant)", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/projects",
+      headers: {
+        Authorization: `Bearer ${tenantA.token}`,
+        "X-Tenant-ID": tenantB.id, // Forging Tenant B's ID
+      },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json().error.code).toBe("FORBIDDEN");
+  });
+
+  it("should only list projects belonging to the current tenant", async () => {
+    // Tenant B creates a project
+    await seedProject(app, tenantB.token, { name: "Project B" });
+
+    // List Tenant A's projects
+    const responseA = await app.inject({
+      method: "GET",
+      url: "/api/v1/projects",
+      headers: {
+        Authorization: `Bearer ${tenantA.token}`,
+        "X-Tenant-ID": tenantA.id,
+      },
+    });
+
+    expect(responseA.statusCode).toBe(200);
+    const dataA = responseA.json().data.items;
+    // Should only see Project A
+    expect(dataA.some((p: any) => p.name === "Project A")).toBe(true);
+    expect(dataA.some((p: any) => p.name === "Project B")).toBe(false);
+
+    // List Tenant B's projects
+    const responseB = await app.inject({
+      method: "GET",
+      url: "/api/v1/projects",
+      headers: {
+        Authorization: `Bearer ${tenantB.token}`,
+        "X-Tenant-ID": tenantB.id,
+      },
+    });
+
+    expect(responseB.statusCode).toBe(200);
+    const dataB = responseB.json().data.items;
+    // Should only see Project B
+    expect(dataB.some((p: any) => p.name === "Project B")).toBe(true);
+    expect(dataB.some((p: any) => p.name === "Project A")).toBe(false);
+  });
+});
