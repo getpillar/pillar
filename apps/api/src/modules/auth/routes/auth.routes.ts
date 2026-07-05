@@ -36,14 +36,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(rateLimit, {
     max: 100,
     timeWindow: "15 minutes",
-    keyGenerator: (request) => request.ip,
-    errorResponseBuilder: () => ({
-      success: false,
-      error: {
-        code: "RATE_LIMITED",
-        message: "Too many requests — please try again later",
-      },
-    }),
+    keyGenerator: (request) => request.ip || "",
   });
 
   fastify.post("/register", async (request, reply) => {

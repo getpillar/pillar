@@ -190,8 +190,8 @@ export const createChangeOrder = async (params: {
       });
     }
 
-    return tx.changeOrder.findUnique({
-      where: { id: co.id },
+    return tx.changeOrder.findFirst({
+      where: { id: co.id, tenantId },
       include: {
         requester: { select: { id: true, name: true } },
         items: { where: { deletedAt: null } },
