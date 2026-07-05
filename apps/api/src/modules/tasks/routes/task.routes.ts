@@ -31,7 +31,7 @@ const updateTaskSchema = z.object({
 });
 
 export const taskRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
+  fastify.post("/", { preHandler: [requireTenant, requireUser, requireRoles(["owner", "admin", "member"])] }, async (request, reply) => {
     const tenantId = request.tenantId!;
     const userId = request.userId!;
 

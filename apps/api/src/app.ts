@@ -181,9 +181,8 @@ export async function buildApp() {
   // Custom plugins
   await app.register(tenantPlugin);
 
-  // Global Rate Limiter: runs after tenantPlugin populates request.tenantId
   await app.register(rateLimit, {
-    redis: env.NODE_ENV === "test" ? undefined : redis,
+    ...(env.NODE_ENV !== "test" ? { redis } : {}),
     hook: "preHandler",
     global: true,
     timeWindow: "1 minute",
@@ -195,13 +194,6 @@ export async function buildApp() {
     max: (request) => {
       return request.tenantId ? 500 : 50;
     },
-    errorResponseBuilder: () => ({
-      success: false,
-      error: {
-        code: "RATE_LIMITED",
-        message: "Too many requests — please try again later",
-      },
-    }),
   });
 
   await app.register(errorHandler);
