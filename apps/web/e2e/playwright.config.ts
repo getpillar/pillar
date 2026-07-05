@@ -8,11 +8,20 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: "html",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: "http://127.0.0.1:3000",
     trace: "on-first-retry",
     video: "on-first-retry",
     screenshot: "only-on-failure",
   },
+  /* Maximum time one test can run for. */
+  timeout: 60 * 1000,
+  expect: {
+    /**
+     * Maximum time expect() should wait for the condition to be met.
+     */
+    timeout: 30000,
+  },
+  globalSetup: "./global-setup.ts",
   projects: [
     {
       name: "chromium",
@@ -22,7 +31,7 @@ export default defineConfig({
   webServer: {
     command: "pnpm dev",
     cwd: "../../",
-    url: "http://localhost:4000/health",
+    url: "http://127.0.0.1:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,
   },

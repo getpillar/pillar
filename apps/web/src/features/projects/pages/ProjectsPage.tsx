@@ -103,7 +103,7 @@ export function ProjectsPage() {
   const createMutation = useMutation({
     mutationFn: (data: Record<string, unknown>) => projectsApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects", "project"] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast.success("Project created successfully", {
         description: "The new project has been added to your portfolio.",
       });

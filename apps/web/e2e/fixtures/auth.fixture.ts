@@ -1,22 +1,27 @@
-import { test as base } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
 
 // Since this is a black-box E2E test, we use the UI or API to establish state.
 // We'll create a fixture that logs in a user and saves the state.
 
-export const test = base.extend<{ authenticatedPage: import("@playwright/test").Page }>({
+export const test = base.extend<{
+  authenticatedPage: import("@playwright/test").Page;
+}>({
   authenticatedPage: async ({ page, request }, use) => {
     // 1. Register a test user via API
-    const email = `e2e-${Date.now()}@example.com`;
+    const uniqueId = crypto.randomUUID();
+    const email = `e2e-${uniqueId}@example.com`;
     const password = "E2ePassword123!";
-    
-    await request.post("/api/v1/auth/register", {
+
+    const response = await request.post("/api/v1/auth/register", {
       data: {
         email,
         password,
         name: "E2E User",
-        tenantName: `E2E Tenant ${Date.now()}`,
+        tenantName: `E2E Tenant ${uniqueId}`,
       },
     });
+    
+    expect(response.ok(), `Registration failed: ${await response.text()}`).toBeTruthy();
 
     // 2. Login via UI
     await page.goto("/login");
@@ -25,7 +30,7 @@ export const test = base.extend<{ authenticatedPage: import("@playwright/test").
     await page.click('button[type="submit"]');
 
     // 3. Wait for dashboard to load
-    await page.waitForURL("/dashboard");
+    await expect(page).toHaveURL("/dashboard", { timeout: 15000 });
 
     // 4. Yield the authenticated page
     await use(page);

@@ -5,13 +5,12 @@ test.describe("Projects Management", () => {
     await page.goto("/projects");
     await page.click("text=New Project");
 
-    const projectName = `New Project ${Date.now()}`;
+    const projectName = `New Project ${crypto.randomUUID()}`;
     await page.fill('input[name="name"]', projectName);
-    // Select type from Radix Select
-    await page.click('button[name="projectType"]');
-    await page.click('text="Commercial"');
+    // Select type from native Select
+    await page.selectOption('select[name="projectType"]', "commercial");
 
-    await page.click('button:has-text("Create Project")');
+    await page.click('button:has-text("Initialize")');
 
     // Should appear in list
     await expect(page.locator(`text=${projectName}`)).toBeVisible();
