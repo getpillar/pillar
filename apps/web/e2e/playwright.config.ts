@@ -21,7 +21,8 @@ export default defineConfig({
   ],
   webServer: {
     command: "pnpm dev",
-    url: "http://localhost:3000",
+    cwd: "../../",
+    url: "http://localhost:4000/health",
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,
   },
