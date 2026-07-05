@@ -1,4 +1,5 @@
-import { vi } from "vitest";
+import { vi, afterAll } from "vitest";
+import { prisma } from "@pillar/database";
 
 // Populate required environment variables for CI pipelines where .env is missing
 process.env.NODE_ENV = "test";
@@ -44,4 +45,8 @@ vi.mock("bullmq", () => {
   }
 
   return { Queue: QueueMock, Worker: WorkerMock };
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
 });
