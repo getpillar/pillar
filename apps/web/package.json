@@ -11,8 +11,8 @@
     "clean": "rm -rf dist .turbo node_modules",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test",
-    "e2e:headed": "playwright test --headed",
+    "e2e": "playwright test -c e2e",
+    "e2e:headed": "playwright test -c e2e --headed",
     "e2e:report": "playwright show-report"
   },
   "dependencies": {
