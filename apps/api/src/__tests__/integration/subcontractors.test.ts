@@ -1,37 +1,26 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
-  createAuthenticatedUser,
-  seedProject,
-  cleanDatabase,
+  getTestContext,
+  TestContext,
+  injectAuthenticated,
 } from "../helpers/test-helpers.js";
 
 describe("Subcontractors API", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
   let token: string;
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  beforeAll(async () => {
-    await cleanDatabase();
-    const auth = await createAuthenticatedUser(app);
-    token = auth.accessToken;
-    await seedProject(app, token);
+    ctx = await getTestContext();
+    app = ctx.app;
+    token = ctx.token;
   });
 
   it("POST /subcontractors should create a subcontractor", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/subcontractors",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         companyName: "Acme Electrical",
         trade: "Electrical",
@@ -48,10 +37,9 @@ describe("Subcontractors API", () => {
   });
 
   it("POST /subcontractors should return 400 if companyName is missing", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/subcontractors",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         trade: "Electrical",
         email: "contact@acme.example.com",

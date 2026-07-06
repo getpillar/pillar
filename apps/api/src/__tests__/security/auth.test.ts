@@ -1,21 +1,19 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
+  getTestContext,
+  TestContext,
   createAuthenticatedUser,
   cleanDatabase,
 } from "../helpers/test-helpers.js";
 
 describe("Authentication & Security", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
+    ctx = await getTestContext();
+    app = ctx.app;
   });
 
   describe("POST /api/v1/auth/register", () => {

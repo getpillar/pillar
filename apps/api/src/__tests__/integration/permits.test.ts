@@ -1,39 +1,28 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
-  createAuthenticatedUser,
-  seedProject,
-  cleanDatabase,
+  getTestContext,
+  TestContext,
+  injectAuthenticated,
 } from "../helpers/test-helpers.js";
 
 describe("Permits API", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
   let token: string;
   let projectId: string;
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  beforeAll(async () => {
-    await cleanDatabase();
-    const auth = await createAuthenticatedUser(app);
-    token = auth.accessToken;
-    const project = await seedProject(app, token);
-    projectId = project.id;
+    ctx = await getTestContext();
+    app = ctx.app;
+    token = ctx.token;
+    projectId = ctx.projectId;
   });
 
   it("POST /permits should create a permit", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/permits",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         permitType: "Building Permit",
@@ -51,10 +40,9 @@ describe("Permits API", () => {
   });
 
   it("POST /permits should return 400 if permitType is missing", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/permits",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         permitNumber: "BP-2024-001",
@@ -67,10 +55,9 @@ describe("Permits API", () => {
 
   it("POST /permits should return 404 for invalid project ID", async () => {
     const fakeId = "00000000-0000-0000-0000-000000000000";
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/permits",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId: fakeId,
         permitType: "Building Permit",

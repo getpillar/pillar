@@ -1,46 +1,34 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
-  createAuthenticatedUser,
-  seedProject,
+  getTestContext,
+  TestContext,
+  injectAuthenticated,
   seedTask,
-  cleanDatabase,
 } from "../helpers/test-helpers.js";
 
 describe("Tasks API", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
   let token: string;
-
   let projectId: string;
   let taskId: string;
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  beforeAll(async () => {
-    await cleanDatabase();
-    const auth = await createAuthenticatedUser(app);
-    token = auth.accessToken;
-
-    const project = await seedProject(app, token);
-    projectId = project.id;
-    
+    ctx = await getTestContext();
+    app = ctx.app;
+    token = ctx.token;
+    projectId = ctx.projectId;
+    // Task needs to be seeded specifically since it isn't in TestContext by default,
+    // actually, let's keep seedTask here or add it to TestContext. We can just seed it here.
     const task = await seedTask(app, token, projectId);
     taskId = task.id;
   });
 
   it("POST /tasks should create under valid project", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/tasks",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         title: "Another Task",
@@ -59,10 +47,9 @@ describe("Tasks API", () => {
   });
 
   it("POST /tasks should return 400 Validation Error if title is missing", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/tasks",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         priority: "high",
@@ -74,10 +61,9 @@ describe("Tasks API", () => {
   });
 
   it("POST /tasks should return 400 Validation Error if priority is invalid", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/tasks",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         title: "Test",
@@ -91,10 +77,9 @@ describe("Tasks API", () => {
 
   it("POST /tasks should return 404 for invalid project", async () => {
     const fakeId = "00000000-0000-0000-0000-000000000000";
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/tasks",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId: fakeId,
         title: "Bad Task",
@@ -106,10 +91,9 @@ describe("Tasks API", () => {
 
   it("PATCH /tasks/:id should return 404 for invalid task ID", async () => {
     const fakeId = "00000000-0000-0000-0000-000000000000";
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "PATCH",
       url: `/api/v1/tasks/${fakeId}`,
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         status: "in_progress",
       },
@@ -119,10 +103,9 @@ describe("Tasks API", () => {
   });
 
   it("PATCH /tasks/:id should update status", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "PATCH",
       url: `/api/v1/tasks/${taskId}`,
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         status: "in_progress",
       },
@@ -136,10 +119,9 @@ describe("Tasks API", () => {
   it("POST /tasks/:id/complete should set status and completedAt", async () => {
     const task = await seedTask(app, token, projectId);
 
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: `/api/v1/tasks/${task.id}/complete`,
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(response.statusCode).toBe(200);
@@ -151,10 +133,9 @@ describe("Tasks API", () => {
   it("DELETE /tasks/:id should delete task", async () => {
     const task = await seedTask(app, token, projectId);
 
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "DELETE",
       url: `/api/v1/tasks/${task.id}`,
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(response.statusCode).toBe(204);

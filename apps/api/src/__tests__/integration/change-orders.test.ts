@@ -1,39 +1,28 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
-  createAuthenticatedUser,
-  seedProject,
-  cleanDatabase,
+  getTestContext,
+  TestContext,
+  injectAuthenticated,
 } from "../helpers/test-helpers.js";
 
 describe("Change Orders API", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
   let token: string;
   let projectId: string;
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  beforeAll(async () => {
-    await cleanDatabase();
-    const auth = await createAuthenticatedUser(app);
-    token = auth.accessToken;
-    const project = await seedProject(app, token);
-    projectId = project.id;
+    ctx = await getTestContext();
+    app = ctx.app;
+    token = ctx.token;
+    projectId = ctx.projectId;
   });
 
   it("POST /change-orders should create a change order", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/change-orders",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         title: "Additional window framing",
@@ -53,10 +42,9 @@ describe("Change Orders API", () => {
   });
 
   it("POST /change-orders should return 400 if title is missing", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/change-orders",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         description: "Owner requested another window on south wall.",

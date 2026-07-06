@@ -82,38 +82,10 @@ jobs:
       - name: Run ESLint
         run: pnpm lint
 
-  typecheck:
-    name: Type Check
-    runs-on: ubuntu-latest
-    needs: install
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v3
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: pnpm db:generate
-
-      - name: Run TypeScript compiler
-        run: pnpm build
-
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [lint, typecheck]
+    needs: [lint]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -170,7 +142,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: pillar
+          POSTGRES_DB: pillar_test
         ports:
           - 5432:5432
         options: >-
@@ -200,7 +172,9 @@ jobs:
         run: pnpm db:generate
 
       - name: Setup Environment Variables
-        run: cp .env.example .env
+        run: |
+          cp .env.example .env
+          sed -i 's|DATABASE_URL=.*|DATABASE_URL=postgresql://postgres:postgres@localhost:5432/pillar_test?schema=public|' .env
 
       - name: Push Database Schema
         run: pnpm db:push

@@ -9,6 +9,10 @@ process.env.ENCRYPTION_KEY =
   process.env.ENCRYPTION_KEY ||
   "0000000000000000000000000000000000000000000000000000000000000000";
 
+if (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes("test")) {
+  console.warn("⚠️  Tests are running against a non-test database. Set DATABASE_URL to a test database.");
+}
+
 // Mock ioredis to prevent actual connections during tests
 vi.mock("ioredis", () => {
   class RedisMock {

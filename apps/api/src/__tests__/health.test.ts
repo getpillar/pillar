@@ -1,24 +1,15 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { buildApp } from "../app.js";
-import { prisma } from "@pillar/database";
+import { describe, it, expect, beforeAll } from "vitest";
+import { getTestContext, TestContext } from "./helpers/test-helpers.js";
 
 describe("Health Check API", () => {
-  let app: Awaited<ReturnType<typeof buildApp>>;
+  let ctx: TestContext;
 
   beforeAll(async () => {
-    // Build the Fastify instance for testing
-    app = await buildApp();
-    await app.ready();
-  });
-
-  afterAll(async () => {
-    // Close the app and disconnect from the DB
-    if (app) await app.close();
-    await prisma.$disconnect();
+    ctx = await getTestContext();
   });
 
   it("should return 200 OK and a timestamp from /health", async () => {
-    const response = await app.inject({
+    const response = await ctx.app.inject({
       method: "GET",
       url: "/health",
     });
