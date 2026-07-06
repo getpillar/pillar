@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { ErpSyncEngine } from "../lib/erp-sync-engine.js";
+import { logger } from "../../../common/logger.js";
 
 const engine = new ErpSyncEngine(prisma);
 
@@ -84,6 +85,7 @@ export const syncConnection = async (id: string, tenantId: string) => {
     await engine.syncConnection(id);
     return { data: true };
   } catch (err: unknown) {
+    logger.error(err, "ERP connection sync failed");
     const msg = err instanceof Error ? err.message : "Sync failed";
     return { error: msg };
   }

@@ -1,5 +1,6 @@
 import { prisma, Prisma } from "@pillar/database";
 import { generateSequence } from "../../../common/utils/sequence.util.js";
+import { logger } from "../../../common/logger.js";
 
 export const getMeetings = async (projectId: string, tenantId: string) => {
   const meetings = await prisma.meetingMinutes.findMany({
@@ -232,6 +233,7 @@ export const updateActionItem = async (
     });
     return { data: updated };
   } catch (e) {
+    logger.error(e, "Failed to update action item");
     return { error: "NOT_FOUND" };
   }
 };
@@ -256,6 +258,7 @@ export const deleteActionItem = async (
     });
     return { data: true };
   } catch (e) {
+    logger.error(e, "Failed to delete action item");
     return { error: "NOT_FOUND" };
   }
 };

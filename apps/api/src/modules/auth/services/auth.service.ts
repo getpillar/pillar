@@ -1,5 +1,6 @@
 import * as argon2 from "argon2";
 import { prisma } from "@pillar/database";
+import { logger } from "../../../common/logger.js";
 import type { Prisma } from "@pillar/database";
 
 export type UserWithMemberships = Prisma.UserGetPayload<{
@@ -41,6 +42,7 @@ export const registerUser = async ({
   });
 
   if (existingUser) {
+    logger.warn({ email }, "Registration failed: User already exists");
     return { error: "USER_EXISTS" };
   }
 
@@ -68,13 +70,18 @@ export const registerUser = async ({
         return { user, tenant };
       });
 
+      logger.info({ userId: result.user.id, tenantId: result.tenant.id }, "User registered successfully");
       return { data: result };
     } catch (error: any) {
       if (error.code === "P2002" && String(error.meta?.target).includes("slug")) {
         retries += 1;
-        if (retries >= 3) throw error;
+        if (retries >= 3) {
+          logger.error(error, "Registration failed: Tenant slug generation exhausted retries");
+          throw error;
+        }
         continue;
       }
+      logger.error(error, "Error during user registration");
       throw error;
     }
   }
@@ -93,16 +100,19 @@ export const loginUser = async ({
   let validPassword = false;
   try {
     validPassword = await argon2.verify(passwordHashToCheck, password);
-  } catch {
+  } catch (err) {
+    logger.error(err, "Error verifying password hash");
     validPassword = false;
   }
 
   if (!user || !user.passwordHash || !validPassword) {
+    logger.warn({ email }, "Login failed: Invalid credentials");
     return { error: "INVALID_CREDENTIALS" };
   }
 
   const defaultMembership = user.memberships[0];
   if (!defaultMembership) {
+    logger.warn({ userId: user.id }, "Login failed: User has no tenant membership");
     return { error: "NO_TENANT" };
   }
 
@@ -111,6 +121,7 @@ export const loginUser = async ({
     data: { lastLoginAt: new Date() },
   });
 
+  logger.info({ userId: user.id }, "User logged in successfully");
   return { data: { user, defaultMembership } };
 };
 
@@ -143,6 +154,7 @@ export const verifyRefreshToken = async (hashedToken: string) => {
   // Token family tracking: if the token is already revoked, it means it's being reused.
   // This indicates a potential token theft. Revoke all tokens in the family.
   if (storedToken.revokedAt) {
+    logger.warn({ familyId: storedToken.familyId }, "Refresh token reuse detected. Revoking token family.");
     await prisma.refreshToken.updateMany({
       where: { familyId: storedToken.familyId },
       data: { revokedAt: new Date() },

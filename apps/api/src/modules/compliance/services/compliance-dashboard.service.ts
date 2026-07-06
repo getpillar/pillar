@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { runComplianceScan } from "../lib/compliance-scanner.js";
+import { logger } from "../../../common/logger.js";
 
 export const getDashboardSummary = async (tenantId: string) => {
   const alerts = await prisma.complianceAlert.findMany({
@@ -96,6 +97,7 @@ export const triggerScan = async (tenantId: string) => {
     return { data: stats };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {
+    logger.error(error, "Compliance scan failed");
     return { error: "SCAN_FAILED" };
   }
 };

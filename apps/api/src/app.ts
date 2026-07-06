@@ -111,15 +111,11 @@ import {
   ZodTypeProvider,
 } from "fastify-type-provider-zod";
 
-const envToLogger = {
-  development: { transport: { target: "pino-pretty" } },
-  production: true,
-  test: false,
-};
+import { logger } from "./common/logger.js";
 
 export async function buildApp() {
   const app = Fastify({
-    logger: envToLogger[env.NODE_ENV as keyof typeof envToLogger] ?? true,
+    loggerInstance: logger,
     genReqId: () => crypto.randomUUID(),
     bodyLimit: env.MAX_BODY_SIZE,
   }).withTypeProvider<ZodTypeProvider>();

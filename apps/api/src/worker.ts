@@ -10,6 +10,7 @@ import { generateProjectForecast } from "./modules/analytics/services/forecaster
 import { generateRiskRadar } from "./modules/analytics/services/risk-radar.service.js";
 import { generateCashFlowForecast } from "./modules/finance/services/cashflow.service.js";
 import { prisma } from "@pillar/database";
+import { logger } from "./common/logger.js";
 
 const connection = createRedisConnection();
 
@@ -18,26 +19,26 @@ console.info("Starting BullMQ Background Worker...");
 const worker = new Worker(
   "background-jobs",
   async (job: Job) => {
-    console.info(`[Worker] Processing job ${job.id} of type ${job.name}`);
+    logger.info(`[Worker] Processing job ${job.id} of type ${job.name}`);
 
     switch (job.name) {
       case "process-notifications":
-        console.info(
+        logger.info(
           `[Worker] Processing notifications for type: ${job.data.type}`,
         );
         await processNotificationsWork(prisma, job.data);
-        console.info(`[Worker] Notifications dispatched!`);
+        logger.info(`[Worker] Notifications dispatched!`);
         break;
       case "generate-pdf":
-        console.info(
+        logger.info(
           `[Worker] Generating PDF for document: ${job.data.documentId}`,
         );
         // simulate work
         await new Promise((resolve) => setTimeout(resolve, 3000));
-        console.info(`[Worker] PDF generated: ${job.data.documentId}`);
+        logger.info(`[Worker] PDF generated: ${job.data.documentId}`);
         break;
       case "generate-lien-waiver": {
-        console.info(
+        logger.info(
           `[Worker] Generating Lien Waiver PDF for project: ${job.data.projectId}`,
         );
         const waiverUrl = await generateLienWaiverPdf({
@@ -51,11 +52,11 @@ const worker = new Worker(
           where: { id: job.data.waiverId },
           data: { documentUrl: waiverUrl, status: "PENDING_SIGNATURE" },
         });
-        console.info(`[Worker] Lien Waiver generated: ${waiverUrl}`);
+        logger.info(`[Worker] Lien Waiver generated: ${waiverUrl}`);
         break;
       }
       case "generate-owner-report": {
-        console.info(
+        logger.info(
           `[Worker] Generating Owner Report PDF for project: ${job.data.projectId}`,
         );
         const reportUrl = await generateOwnerWeeklyReportPdf({
@@ -69,37 +70,37 @@ const worker = new Worker(
           where: { id: job.data.reportId },
           data: { documentUrl: reportUrl, status: "COMPLETED" },
         });
-        console.info(`[Worker] Owner Report generated: ${reportUrl}`);
+        logger.info(`[Worker] Owner Report generated: ${reportUrl}`);
         break;
       }
       case "send-email":
-        console.info(`[Worker] Sending email to: ${job.data.to}`);
+        logger.info(`[Worker] Sending email to: ${job.data.to}`);
         await new Promise((resolve) => setTimeout(resolve, 1000));
-        console.info(`[Worker] Email sent!`);
+        logger.info(`[Worker] Email sent!`);
         break;
       case "generate-project-forecast":
-        console.info(
+        logger.info(
           `[Worker] Generating project forecast for project: ${job.data.projectId}`,
         );
         await generateProjectForecast(job.data.projectId, job.data.tenantId);
-        console.info(`[Worker] Project forecast generated for ${job.data.projectId}`);
+        logger.info(`[Worker] Project forecast generated for ${job.data.projectId}`);
         break;
       case "generate-cashflow-forecast":
-        console.info(
+        logger.info(
           `[Worker] Generating cash flow forecast for project: ${job.data.projectId}`,
         );
         await generateCashFlowForecast(job.data.projectId, job.data.tenantId);
-        console.info(`[Worker] Cash flow forecast generated for ${job.data.projectId}`);
+        logger.info(`[Worker] Cash flow forecast generated for ${job.data.projectId}`);
         break;
       case "generate-risk-radar":
-        console.info(
+        logger.info(
           `[Worker] Generating risk radar for project: ${job.data.projectId}`,
         );
         await generateRiskRadar(job.data.projectId, job.data.tenantId);
-        console.info(`[Worker] Risk radar generated for ${job.data.projectId}`);
+        logger.info(`[Worker] Risk radar generated for ${job.data.projectId}`);
         break;
       default:
-        console.warn(`[Worker] Unknown job type: ${job.name}`);
+        logger.warn(`[Worker] Unknown job type: ${job.name}`);
     }
     return { success: true };
   },
@@ -111,7 +112,7 @@ worker.on("completed", (job) => {
 });
 
 worker.on("failed", (job, err) => {
-  console.error(`[Worker] Job ${job?.id} failed with error: ${err.message}`);
+  logger.error(`[Worker] Job ${job?.id} failed with error: ${err.message}`);
 });
 
 process.on("SIGTERM", async () => {

@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
+import { logger } from "../../../common/logger.js";
 
 export const getProjects = async (params: {
   tenantId: string;
@@ -98,6 +99,7 @@ export const updateProject = async (
       },
     });
   } catch (error) {
+    logger.error(error, "Failed to update project");
     return null;
   }
 };
