@@ -115,7 +115,7 @@ import { logger } from "./common/logger.js";
 
 export async function buildApp() {
   const app = Fastify({
-    logger,
+    loggerInstance: logger,
     genReqId: () => crypto.randomUUID(),
     bodyLimit: env.MAX_BODY_SIZE,
   }).withTypeProvider<ZodTypeProvider>();

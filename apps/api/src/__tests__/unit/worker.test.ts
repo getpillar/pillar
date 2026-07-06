@@ -120,11 +120,15 @@ describe("Background Job Processors (worker.ts)", () => {
       data: {},
     } as Job;
 
-    const consoleSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    // Dynamically import logger to get the instance used by worker.ts
+    const { logger: workerLogger } = await import("../../common/logger.js");
+    const loggerSpy = vi
+      .spyOn(workerLogger, "warn")
+      .mockImplementation(() => {});
 
     const result = await processor(job);
 
-    expect(consoleSpy).toHaveBeenCalledWith(
+    expect(loggerSpy).toHaveBeenCalledWith(
       "[Worker] Unknown job type: non-existent-job",
     );
     expect(result).toEqual({ success: true }); // It doesn't crash
