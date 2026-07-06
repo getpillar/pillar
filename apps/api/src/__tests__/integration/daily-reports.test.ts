@@ -1,39 +1,28 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
-  createAuthenticatedUser,
-  seedProject,
-  cleanDatabase,
+  getTestContext,
+  TestContext,
+  injectAuthenticated,
 } from "../helpers/test-helpers.js";
 
 describe("Daily Reports API", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
   let token: string;
   let projectId: string;
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  beforeAll(async () => {
-    await cleanDatabase();
-    const auth = await createAuthenticatedUser(app);
-    token = auth.accessToken;
-    const project = await seedProject(app, token);
-    projectId = project.id;
+    ctx = await getTestContext();
+    app = ctx.app;
+    token = ctx.token;
+    projectId = ctx.projectId;
   });
 
   it("POST /daily-reports should create a daily report", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/daily-reports",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         reportDate: new Date().toISOString(),
@@ -52,10 +41,9 @@ describe("Daily Reports API", () => {
   });
 
   it("POST /daily-reports should return 400 if reportDate is missing", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/daily-reports",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         weather: "Sunny",

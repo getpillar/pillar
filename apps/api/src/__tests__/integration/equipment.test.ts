@@ -1,37 +1,26 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
-  createAuthenticatedUser,
-  seedProject,
-  cleanDatabase,
+  getTestContext,
+  TestContext,
+  injectAuthenticated,
 } from "../helpers/test-helpers.js";
 
 describe("Equipment API", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
   let token: string;
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  beforeAll(async () => {
-    await cleanDatabase();
-    const auth = await createAuthenticatedUser(app);
-    token = auth.accessToken;
-    await seedProject(app, token);
+    ctx = await getTestContext();
+    app = ctx.app;
+    token = ctx.token;
   });
 
   it("POST /equipment should create equipment", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/equipment",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         assetTag: "EXC-001",
         name: "Excavator",
@@ -49,10 +38,9 @@ describe("Equipment API", () => {
   });
 
   it("POST /equipment should return 400 if assetTag is missing", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/equipment",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         name: "Excavator",
         model: "Cat 320",

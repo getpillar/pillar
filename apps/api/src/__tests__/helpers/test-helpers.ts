@@ -13,6 +13,50 @@ export async function createTestApp() {
   return { app, cleanup };
 }
 
+export interface TestContext {
+  app: FastifyInstance;
+  token: string;
+  tenantId: string;
+  projectId: string;
+}
+
+let sharedContext: TestContext | null = null;
+let isInitializing = false;
+
+export async function getTestContext(): Promise<TestContext> {
+  if (sharedContext) {
+    return sharedContext;
+  }
+
+  // Handle concurrent requests if isolate: false is somehow parallel
+  if (isInitializing) {
+    while (!sharedContext) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    return sharedContext!;
+  }
+
+  isInitializing = true;
+  try {
+    const { app } = await createTestApp();
+    await cleanDatabase();
+    const auth = await createAuthenticatedUser(app);
+    const project = await seedProject(app, auth.accessToken);
+
+    sharedContext = {
+      app,
+      token: auth.accessToken,
+      tenantId: auth.tenantId,
+      projectId: project.id,
+    };
+  } finally {
+    isInitializing = false;
+  }
+  
+  return sharedContext;
+}
+
+
 export async function createAuthenticatedUser(
   app: FastifyInstance,
   overrides?: { email?: string; password?: string; tenantName?: string }
@@ -111,18 +155,17 @@ export async function seedTask(
 }
 
 export async function cleanDatabase() {
-  const tableNames = await prisma.$queryRaw<
-    Array<{ tablename: string }>
-  >`SELECT tablename FROM pg_tables WHERE schemaname='public'`;
-
-  const tables = tableNames
-    .map(({ tablename }) => tablename)
-    .filter((name) => name !== "_prisma_migrations")
-    .map((name) => `"public"."${name}"`)
-    .join(", ");
 
   try {
-    await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tables} CASCADE;`);
+    // For a deterministic truncate that doesn't rely on querying pg_tables:
+    const tableNames = await prisma.$queryRaw<
+      Array<{ tablename: string }>
+    >`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename != '_prisma_migrations'`;
+    
+    if (tableNames.length > 0) {
+      const truncateQuery = tableNames.map(t => `"public"."${t.tablename}"`).join(", ");
+      await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${truncateQuery} CASCADE;`);
+    }
   } catch (error) {
     console.error("Database cleanup failed:", error);
   }

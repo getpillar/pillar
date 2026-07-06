@@ -1,13 +1,15 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
+  getTestContext,
+  TestContext,
   createAuthenticatedUser,
   seedProject,
   cleanDatabase,
 } from "../helpers/test-helpers.js";
 
 describe("RBAC (Role-Based Access Control)", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
   let ownerToken: string;
   let adminToken: string;
@@ -17,12 +19,8 @@ describe("RBAC (Role-Based Access Control)", () => {
   let projectId: string;
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
+    ctx = await getTestContext();
+    app = ctx.app;
   });
 
   beforeAll(async () => {

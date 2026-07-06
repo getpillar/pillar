@@ -1,35 +1,23 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
-  createAuthenticatedUser,
+  getTestContext,
+  TestContext,
+  injectAuthenticated,
   seedProject,
-  cleanDatabase,
 } from "../helpers/test-helpers.js";
 
 describe("Projects API", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
   let token: string;
-
   let projectId: string;
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  beforeAll(async () => {
-    await cleanDatabase();
-    const auth = await createAuthenticatedUser(app);
-    token = auth.accessToken;
-
-    // Seed initial project
-    const project = await seedProject(app, token);
-    projectId = project.id;
+    ctx = await getTestContext();
+    app = ctx.app;
+    token = ctx.token;
+    projectId = ctx.projectId;
   });
 
   it("GET /projects should return 401 Unauthorized without token", async () => {
@@ -44,10 +32,9 @@ describe("Projects API", () => {
     // Seed another
     await seedProject(app, token, { name: "Project 2" });
 
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "GET",
       url: "/api/v1/projects?page=1&limit=1",
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(response.statusCode).toBe(200);
@@ -70,10 +57,9 @@ describe("Projects API", () => {
   });
 
   it("GET /projects/:id should return single project", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "GET",
       url: `/api/v1/projects/${projectId}`,
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(response.statusCode).toBe(200);
@@ -84,20 +70,18 @@ describe("Projects API", () => {
 
   it("GET /projects/:id should return 404 for invalid ID", async () => {
     const fakeId = "00000000-0000-0000-0000-000000000000";
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "GET",
       url: `/api/v1/projects/${fakeId}`,
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(response.statusCode).toBe(404);
   });
 
   it("POST /projects should create with valid data", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/projects",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         name: "New Project",
         projectType: "commercial",
@@ -112,10 +96,9 @@ describe("Projects API", () => {
   });
 
   it("POST /projects should return 400 Validation Error if name is missing", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/projects",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectType: "commercial",
       },
@@ -126,10 +109,9 @@ describe("Projects API", () => {
   });
 
   it("POST /projects should return 400 Validation Error if projectType is invalid", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/projects",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         name: "Bad Enum Project",
         projectType: "invalid_type",
@@ -141,10 +123,9 @@ describe("Projects API", () => {
   });
 
   it("PATCH /projects/:id should update fields", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "PATCH",
       url: `/api/v1/projects/${projectId}`,
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         name: "Updated Project",
       },
@@ -158,19 +139,17 @@ describe("Projects API", () => {
   it("DELETE /projects/:id should delete the project", async () => {
     const project = await seedProject(app, token, { name: "To Delete" });
 
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "DELETE",
       url: `/api/v1/projects/${project.id}`,
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(response.statusCode).toBe(204);
 
     // Verify it's gone
-    const getResponse = await app.inject({
+    const getResponse = await injectAuthenticated(app, token, {
       method: "GET",
       url: `/api/v1/projects/${project.id}`,
-      headers: { Authorization: `Bearer ${token}` },
     });
 
     expect(getResponse.statusCode).toBe(404);

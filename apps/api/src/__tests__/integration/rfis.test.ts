@@ -1,39 +1,28 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
-  createAuthenticatedUser,
-  seedProject,
-  cleanDatabase,
+  getTestContext,
+  TestContext,
+  injectAuthenticated,
 } from "../helpers/test-helpers.js";
 
 describe("RFIs API", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
   let token: string;
   let projectId: string;
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  beforeAll(async () => {
-    await cleanDatabase();
-    const auth = await createAuthenticatedUser(app);
-    token = auth.accessToken;
-    const project = await seedProject(app, token);
-    projectId = project.id;
+    ctx = await getTestContext();
+    app = ctx.app;
+    token = ctx.token;
+    projectId = ctx.projectId;
   });
 
   it("POST /rfis should create an RFI", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/rfis",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         subject: "Clarification on blueprints",
@@ -52,10 +41,9 @@ describe("RFIs API", () => {
   });
 
   it("POST /rfis should return 400 if subject is missing", async () => {
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/rfis",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId,
         question: "Please clarify section 4A.",
@@ -69,10 +57,9 @@ describe("RFIs API", () => {
 
   it("POST /rfis should return 404 for invalid project ID", async () => {
     const fakeId = "00000000-0000-0000-0000-000000000000";
-    const response = await app.inject({
+    const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/rfis",
-      headers: { Authorization: `Bearer ${token}` },
       payload: {
         projectId: fakeId,
         subject: "Clarification on blueprints",

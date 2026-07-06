@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import {
-  createTestApp,
+  getTestContext,
+  TestContext,
   createAuthenticatedUser,
   createSecondTenant,
   seedProject,
@@ -10,17 +11,14 @@ import {
 } from "../helpers/test-helpers.js";
 
 describe("Tenant Isolation", () => {
+  let ctx: TestContext;
   let app: FastifyInstance;
   let tenantA: { token: string; id: string; projectId?: string };
   let tenantB: { token: string; id: string; projectId?: string };
 
   beforeAll(async () => {
-    const testApp = await createTestApp();
-    app = testApp.app;
-  });
-
-  afterAll(async () => {
-    await app.close();
+    ctx = await getTestContext();
+    app = ctx.app;
   });
 
   beforeAll(async () => {
