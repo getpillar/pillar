@@ -38,12 +38,14 @@
     "fastify-type-provider-zod": "1.1.9",
     "ioredis": "^5.11.1",
     "pdfmake": "^0.3.11",
+    "pino": "^10.3.1",
     "pino-pretty": "^10.3.1",
     "xss": "^1.0.15",
     "zod": "^3.22.4"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
+    "@types/pino": "^7.0.5",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
     "@vitest/coverage-v8": "^4.1.9",
