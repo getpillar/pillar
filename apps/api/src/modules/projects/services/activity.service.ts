@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
-
+import { logger } from "../../../common/logger.js";
 export function formatActivityDescription(
   action: string,
   entityType: string,
@@ -226,6 +226,6 @@ export async function logActivity({
       },
     });
   } catch (error) {
-    console.error("Failed to log activity:", error);
+    logger.error(error, "Failed to log activity:");
   }
 }

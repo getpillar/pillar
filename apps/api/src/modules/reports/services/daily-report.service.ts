@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { notifyMentions } from "../../notifications/services/mention.service.js";
+import { logger } from "../../../common/logger.js";
 
 export const getDailyReports = async (params: {
   projectId: string;
@@ -116,8 +117,10 @@ export const createDailyReport = async (params: {
     return { data: report };
   } catch (err: unknown) {
     if ((err as { code?: string })?.code === "P2002") {
+      logger.warn({ projectId: body.projectId, tenantId, reportDate: reportDateStr }, "Duplicate daily report creation attempt");
       return { error: "DUPLICATE" };
     }
+    logger.error(err, "Failed to create daily report");
     throw err;
   }
 };

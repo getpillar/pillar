@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { generateSequence } from "../../../common/utils/sequence.util.js";
+import { logger } from "../../../common/logger.js";
 
 export const getToolCribItems = async (projectId: string, tenantId: string) => {
   const items = await prisma.toolCribItem.findMany({
@@ -215,10 +216,15 @@ export const checkoutToolCribItem = async (
     return { data: checkout };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (err: any) {
-    if (err.code === "NOT_FOUND") return { error: "NOT_FOUND" };
+    if (err.code === "NOT_FOUND") {
+      logger.warn({ toolCribItemId: id, tenantId }, "Tool crib item not found for checkout");
+      return { error: "NOT_FOUND" };
+    }
     if (err.code === "INSUFFICIENT_QUANTITY") {
+      logger.warn({ toolCribItemId: id, tenantId, quantity: data.quantity }, "Insufficient quantity for checkout");
       return { error: "INSUFFICIENT_QUANTITY", availableQty: err.availableQty };
     }
+    logger.error(err, "Error checking out tool crib item");
     throw err;
   }
 };
@@ -280,7 +286,11 @@ export const returnToolCribItem = async (
     return { data: result };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (err: any) {
-    if (err.code === "NOT_FOUND") return { error: "NOT_FOUND" };
+    if (err.code === "NOT_FOUND") {
+      logger.warn({ toolCribItemId: id, checkoutId: data.checkoutId, tenantId }, "Checkout not found or already returned");
+      return { error: "NOT_FOUND" };
+    }
+    logger.error(err, "Error returning tool crib item");
     throw err;
   }
 };

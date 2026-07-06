@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { logger } from "../../../common/logger.js";
 
 export const getRoutingRules = async (projectId: string, tenantId: string) => {
   const rules = await prisma.specSectionRoutingRule.findMany({
@@ -47,7 +48,7 @@ export const createRoutingRule = async (params: {
 
     return { data: rule };
   } catch (error) {
-    console.error("Error creating routing rule:", error);
+    logger.error(error, "Error creating routing rule:");
     return { error: "INTERNAL_SERVER_ERROR" };
   }
 };

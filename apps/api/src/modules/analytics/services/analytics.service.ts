@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { calculateProjectHealth, ProjectHealthMetrics } from "@pillar/shared";
+import { logger } from "../../../common/logger.js";
 
 const withTimeout = <T>(promise: Promise<T>, timeoutMs = 10000, fallback?: T): Promise<T> => {
   let timeoutHandle: NodeJS.Timeout;
@@ -16,7 +17,11 @@ const withTimeout = <T>(promise: Promise<T>, timeoutMs = 10000, fallback?: T): P
       return res;
     }).catch(err => {
       clearTimeout(timeoutHandle);
-      if (fallback !== undefined) return fallback;
+      if (fallback !== undefined) {
+        logger.warn(err, "Analytics query error or timeout, falling back");
+        return fallback;
+      }
+      logger.error(err, "Analytics query failed");
       throw err;
     }),
     timeoutPromise
