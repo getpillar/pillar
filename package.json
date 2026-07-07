@@ -5,20 +5,19 @@
   "devDependencies": {
     "@commitlint/cli": "^21.2.0",
     "@commitlint/config-conventional": "^21.2.0",
-    "@types/node": "^24.13.2",
-    "dotenv-cli": "^7.4.4",
+    "@types/node": "catalog:",
+    "dotenv-cli": "catalog:",
     "husky": "^9.1.7",
     "lint-staged": "^17.0.8",
     "prettier": "^3.2.4",
-    "syncpack": "^15.3.2",
     "turbo": "^2.0.0",
-    "typescript": "~6.0.2"
+    "typescript": "catalog:"
   },
   "engines": {
     "node": ">=20.0.0",
-    "pnpm": ">=8.0.0"
+    "pnpm": ">=9.0.0"
   },
-  "packageManager": "pnpm@8.14.0",
+  "packageManager": "pnpm@9.15.0",
   "pnpm": {
     "overrides": {
       "fast-jwt": "^6.2.0",
@@ -56,11 +55,8 @@
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
     "docker:prod": "docker compose -f docker-compose.prod.yml up -d",
-    "fix:deps": "syncpack fix",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
-    "format:deps": "syncpack format",
     "lint": "turbo lint",
-    "lint:deps": "syncpack lint",
     "prepare": "husky",
     "test": "turbo test",
     "test:e2e": "turbo e2e"
