@@ -1,20 +1,6 @@
 {
   "name": "@pillar/api",
   "version": "0.0.1",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "dotenv -e ../../.env -- tsx watch src/server.ts",
-    "dev:worker": "dotenv -e ../../.env -- tsx watch src/worker.ts",
-    "build": "tsc",
-    "start": "dotenv -e ../../.env -- node dist/server.js",
-    "start:worker": "dotenv -e ../../.env -- node dist/worker.js",
-    "test": "dotenv -e ../../.env -- vitest run",
-    "test:watch": "dotenv -e ../../.env -- vitest",
-    "test:coverage": "dotenv -e ../../.env -- vitest run --coverage",
-    "lint": "eslint src/",
-    "clean": "rm -rf dist .turbo node_modules"
-  },
   "dependencies": {
     "@fastify/cookie": "^10.0.0",
     "@fastify/cors": "^10.0.0",
@@ -44,7 +30,7 @@
     "zod": "^3.22.4"
   },
   "devDependencies": {
-    "@types/node": "^20.11.0",
+    "@types/node": "^24.13.2",
     "@types/pino": "^7.0.5",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
@@ -52,7 +38,21 @@
     "dotenv-cli": "^7.4.4",
     "eslint": "^8.57.0",
     "tsx": "^4.7.0",
-    "typescript": "^5.3.3",
+    "typescript": "~6.0.2",
     "vitest": "^4.1.9"
-  }
+  },
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist .turbo node_modules",
+    "dev": "dotenv -e ../../.env -- tsx watch src/server.ts",
+    "dev:worker": "dotenv -e ../../.env -- tsx watch src/worker.ts",
+    "lint": "eslint src/",
+    "start": "dotenv -e ../../.env -- node dist/server.js",
+    "start:worker": "dotenv -e ../../.env -- node dist/worker.js",
+    "test": "dotenv -e ../../.env -- vitest run",
+    "test:coverage": "dotenv -e ../../.env -- vitest run --coverage",
+    "test:watch": "dotenv -e ../../.env -- vitest"
+  },
+  "type": "module"
 }

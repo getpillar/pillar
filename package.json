@@ -1,46 +1,24 @@
 {
   "name": "pillar",
-  "version": "0.0.1",
-  "private": true,
   "description": "Pillar - Scalable Multi-Tenant Real Estate & Construction Management Platform",
-  "scripts": {
-    "dev": "turbo dev",
-    "build": "turbo build",
-    "lint": "turbo lint",
-    "test": "turbo test",
-    "test:e2e": "turbo e2e",
-    "clean": "turbo clean && rm -rf node_modules",
-    "db:generate": "turbo db:generate",
-    "db:push": "turbo db:push",
-    "db:migrate": "turbo db:migrate",
-    "db:seed": "pnpm --filter @pillar/database db:seed",
-    "db:studio": "pnpm --filter @pillar/database db:studio",
-    "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
-    "docker:dev": "docker compose up -d",
-    "docker:dev:build": "docker compose up -d --build",
-    "docker:down": "docker compose down",
-    "docker:logs": "docker compose logs -f",
-    "docker:prod": "docker compose -f docker-compose.prod.yml up -d",
-    "docker:build:api": "docker build -f apps/api/Dockerfile -t pillar-api .",
-    "docker:build:web": "docker build -f apps/web/Dockerfile -t pillar-web .",
-    "prepare": "husky"
-  },
+  "version": "0.0.1",
   "devDependencies": {
     "@commitlint/cli": "^21.2.0",
     "@commitlint/config-conventional": "^21.2.0",
-    "@types/node": "^20.11.0",
+    "@types/node": "^24.13.2",
     "dotenv-cli": "^7.4.4",
     "husky": "^9.1.7",
     "lint-staged": "^17.0.8",
     "prettier": "^3.2.4",
+    "syncpack": "^15.3.2",
     "turbo": "^2.0.0",
-    "typescript": "^5.3.3"
+    "typescript": "~6.0.2"
   },
-  "packageManager": "pnpm@8.14.0",
   "engines": {
     "node": ">=20.0.0",
     "pnpm": ">=8.0.0"
   },
+  "packageManager": "pnpm@8.14.0",
   "pnpm": {
     "overrides": {
       "fast-jwt": "^6.2.0",
@@ -60,5 +38,31 @@
       "@types/react-dom": "^18.2.18",
       "@types/node": "^20.11.0"
     }
+  },
+  "private": true,
+  "scripts": {
+    "build": "turbo build",
+    "clean": "turbo clean && rm -rf node_modules",
+    "db:generate": "turbo db:generate",
+    "db:migrate": "turbo db:migrate",
+    "db:push": "turbo db:push",
+    "db:seed": "pnpm --filter @pillar/database db:seed",
+    "db:studio": "pnpm --filter @pillar/database db:studio",
+    "dev": "turbo dev",
+    "docker:build:api": "docker build -f apps/api/Dockerfile -t pillar-api .",
+    "docker:build:web": "docker build -f apps/web/Dockerfile -t pillar-web .",
+    "docker:dev": "docker compose up -d",
+    "docker:dev:build": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:prod": "docker compose -f docker-compose.prod.yml up -d",
+    "fix:deps": "syncpack fix",
+    "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
+    "format:deps": "syncpack format",
+    "lint": "turbo lint",
+    "lint:deps": "syncpack lint",
+    "prepare": "husky",
+    "test": "turbo test",
+    "test:e2e": "turbo e2e"
   }
 }
