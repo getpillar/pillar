@@ -39,11 +39,12 @@
     "eslint": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "tsup": "catalog:"
   },
   "private": true,
   "scripts": {
-    "build": "tsc",
+    "build": "tsup src/server.ts src/worker.ts --format esm --clean",
     "clean": "rm -rf dist .turbo node_modules",
     "dev": "dotenv -e ../../.env -- tsx watch src/server.ts",
     "dev:worker": "dotenv -e ../../.env -- tsx watch src/worker.ts",
