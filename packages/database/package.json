@@ -5,11 +5,11 @@
     "@prisma/client": "^5.9.0"
   },
   "devDependencies": {
-    "dotenv-cli": "^7.4.4",
+    "dotenv-cli": "catalog:",
     "prisma": "^5.9.0",
-    "tsup": "^8.0.1",
-    "tsx": "^4.7.0",
-    "typescript": "~6.0.2"
+    "tsup": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
   },
   "exports": {
     ".": {
