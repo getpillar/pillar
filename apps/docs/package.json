@@ -13,7 +13,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@vitejs/plugin-react": "catalog:",
+    "@vitejs/plugin-react-swc": "catalog:",
     "oxlint": "^1.69.0",
     "typescript": "catalog:",
     "vite": "catalog:"

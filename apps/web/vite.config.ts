@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
-import react from "@vitejs/plugin-react";
+import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { fileURLToPath } from "url";
 import { VitePWA } from "vite-plugin-pwa";
@@ -76,12 +76,20 @@ export default defineConfig({
           if (id.includes("node_modules")) {
             if (id.includes("pdfjs-dist")) return "pdfjs";
             if (id.includes("recharts")) return "recharts";
-            if (id.includes("leaflet") || id.includes("react-leaflet")) return "leaflet";
-            if (id.includes("konva") || id.includes("react-konva")) return "konva";
+            if (id.includes("leaflet") || id.includes("react-leaflet"))
+              return "leaflet";
+            if (id.includes("konva") || id.includes("react-konva"))
+              return "konva";
             if (id.includes("react-big-calendar")) return "calendar";
             if (id.includes("@sentry")) return "sentry";
-            if (id.includes("@radix-ui") || id.includes("lucide-react")) return "ui-vendor";
-            if (id.includes("react/") || id.includes("react-dom") || id.includes("react-router")) return "react-core";
+            if (id.includes("@radix-ui") || id.includes("lucide-react"))
+              return "ui-vendor";
+            if (
+              id.includes("react/") ||
+              id.includes("react-dom") ||
+              id.includes("react-router")
+            )
+              return "react-core";
             return "vendor"; // catch-all for other dependencies
           }
         },

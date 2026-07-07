@@ -32,22 +32,21 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/pino": "^7.0.5",
-    "@typescript-eslint/eslint-plugin": "catalog:",
-    "@typescript-eslint/parser": "catalog:",
     "@vitest/coverage-v8": "^4.1.9",
     "dotenv-cli": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "tsup": "catalog:"
   },
   "private": true,
   "scripts": {
-    "build": "tsc",
+    "build": "tsup src/server.ts src/worker.ts --format esm --clean",
     "clean": "rm -rf dist .turbo node_modules",
     "dev": "dotenv -e ../../.env -- tsx watch src/server.ts",
     "dev:worker": "dotenv -e ../../.env -- tsx watch src/worker.ts",
-    "lint": "eslint src/",
+    "lint": "oxlint",
     "start": "dotenv -e ../../.env -- node dist/server.js",
     "start:worker": "dotenv -e ../../.env -- node dist/worker.js",
     "test": "dotenv -e ../../.env -- vitest run",
