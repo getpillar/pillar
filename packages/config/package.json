@@ -5,15 +5,13 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@typescript-eslint/eslint-plugin": "catalog:",
-    "@typescript-eslint/parser": "catalog:",
-    "eslint": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "oxlint": "catalog:"
   },
   "main": "./src/index.ts",
   "scripts": {
     "clean": "rm -rf .turbo node_modules",
-    "lint": "eslint src/"
+    "lint": "oxlint"
   },
   "type": "module",
   "types": "./src/index.ts"
