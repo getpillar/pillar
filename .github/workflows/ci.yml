@@ -14,7 +14,7 @@ env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}
   NODE_VERSION: "20"
-  PNPM_VERSION: "8"
+  PNPM_VERSION: "9"
 
 jobs:
   install:
