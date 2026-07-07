@@ -23,6 +23,6 @@ catalog:
   "remark-gfm": "^4.0.1"
   "@types/react": "^19.2.17"
   "@types/react-dom": "^19.2.3"
-  "@vitejs/plugin-react": "^4.2.1"
+  "@vitejs/plugin-react-swc": "^3.7.2"
   "vite": "^6.4.3"
   "tsup": "^8.0.1"
