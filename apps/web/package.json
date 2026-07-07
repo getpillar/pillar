@@ -1,20 +1,6 @@
 {
   "name": "@pillar/web",
   "version": "0.0.1",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "eslint . --ext ts,tsx",
-    "preview": "vite preview",
-    "clean": "rm -rf dist .turbo node_modules",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "e2e": "playwright test -c e2e",
-    "e2e:headed": "playwright test -c e2e --headed",
-    "e2e:report": "playwright show-report"
-  },
   "dependencies": {
     "@mdx-js/react": "^3.1.1",
     "@pillar/config": "workspace:*",
@@ -47,9 +33,9 @@
     "lucide-react": "^0.309.0",
     "pdfjs-dist": "^5.7.284",
     "qrcode.react": "^4.2.0",
-    "react": "^18.2.0",
+    "react": "^19.2.7",
     "react-big-calendar": "^1.19.4",
-    "react-dom": "^18.2.0",
+    "react-dom": "^19.2.7",
     "react-hook-form": "^7.49.3",
     "react-konva": "^19.2.3",
     "react-leaflet": "^4.2.1",
@@ -68,15 +54,16 @@
   },
   "devDependencies": {
     "@mdx-js/rollup": "^3.1.1",
+    "@playwright/test": "^1.49.0",
     "@tailwindcss/typography": "^0.5.20",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
     "@types/leaflet": "^1.9.21",
     "@types/pdfjs-dist": "^2.10.378",
-    "@types/react": "^18.2.48",
+    "@types/react": "^19.2.17",
     "@types/react-big-calendar": "^1.16.3",
-    "@types/react-dom": "^18.2.18",
+    "@types/react-dom": "^19.2.3",
     "@types/uuid": "^11.0.0",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
@@ -88,9 +75,22 @@
     "jsdom": "^29.1.1",
     "postcss": "^8.4.33",
     "tailwindcss": "^3.4.1",
-    "typescript": "^5.3.3",
+    "typescript": "~6.0.2",
     "vite": "^6.4.3",
-    "vitest": "^4.1.9",
-    "@playwright/test": "^1.49.0"
-  }
+    "vitest": "^4.1.9"
+  },
+  "private": true,
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "clean": "rm -rf dist .turbo node_modules",
+    "dev": "vite",
+    "e2e": "playwright test -c e2e",
+    "e2e:headed": "playwright test -c e2e --headed",
+    "e2e:report": "playwright show-report",
+    "lint": "eslint . --ext ts,tsx",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "type": "module"
 }

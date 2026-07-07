@@ -1,14 +1,6 @@
 {
   "name": "docs",
-  "private": true,
   "version": "0.0.0",
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "oxlint",
-    "preview": "vite preview"
-  },
   "dependencies": {
     "lucide-react": "^0.309.0",
     "react": "^19.2.7",
@@ -25,5 +17,13 @@
     "oxlint": "^1.69.0",
     "typescript": "~6.0.2",
     "vite": "^6.4.3"
-  }
+  },
+  "private": true,
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "dev": "vite",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "type": "module"
 }
