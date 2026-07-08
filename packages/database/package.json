@@ -26,13 +26,13 @@
   "scripts": {
     "build": "prisma generate && tsup src/index.ts --format cjs,esm --dts",
     "clean": "rm -rf dist .turbo node_modules",
-    "db:create-migration": "node --env-file=../../.env ./node_modules/.bin/prisma migrate dev --create-only",
-    "db:deploy": "node --env-file=../../.env ./node_modules/.bin/prisma migrate deploy",
+    "db:create-migration": "node --env-file=../../.env ./node_modules/prisma/build/index.js migrate dev --create-only",
+    "db:deploy": "node --env-file=../../.env ./node_modules/prisma/build/index.js migrate deploy",
     "db:generate": "prisma generate",
-    "db:migrate": "node --env-file=../../.env ./node_modules/.bin/prisma migrate dev",
-    "db:push": "node --env-file=../../.env ./node_modules/.bin/prisma db push",
-    "db:seed": "node --env-file=../../.env ./node_modules/.bin/prisma db seed",
-    "db:studio": "node --env-file=../../.env ./node_modules/.bin/prisma studio",
+    "db:migrate": "node --env-file=../../.env ./node_modules/prisma/build/index.js migrate dev",
+    "db:push": "node --env-file=../../.env ./node_modules/prisma/build/index.js db push",
+    "db:seed": "node --env-file=../../.env ./node_modules/prisma/build/index.js db seed",
+    "db:studio": "node --env-file=../../.env ./node_modules/prisma/build/index.js studio",
     "dev": "tsup src/index.ts --format cjs,esm --dts --watch"
   },
   "types": "./dist/index.d.ts"
