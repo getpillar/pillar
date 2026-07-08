@@ -5,7 +5,6 @@
     "@prisma/client": "^5.9.0"
   },
   "devDependencies": {
-    "dotenv-cli": "catalog:",
     "prisma": "^5.9.0",
     "tsup": "catalog:",
     "tsx": "catalog:",
@@ -27,13 +26,13 @@
   "scripts": {
     "build": "prisma generate && tsup src/index.ts --format cjs,esm --dts",
     "clean": "rm -rf dist .turbo node_modules",
-    "db:create-migration": "dotenv -e ../../.env -- prisma migrate dev --create-only",
-    "db:deploy": "dotenv -e ../../.env -- prisma migrate deploy",
-    "db:generate": "dotenv -e ../../.env -- prisma generate",
-    "db:migrate": "dotenv -e ../../.env -- prisma migrate dev",
-    "db:push": "dotenv -e ../../.env -- prisma db push",
-    "db:seed": "dotenv -e ../../.env -- prisma db seed",
-    "db:studio": "dotenv -e ../../.env -- prisma studio",
+    "db:create-migration": "node --env-file=../../.env ./node_modules/.bin/prisma migrate dev --create-only",
+    "db:deploy": "node --env-file=../../.env ./node_modules/.bin/prisma migrate deploy",
+    "db:generate": "prisma generate",
+    "db:migrate": "node --env-file=../../.env ./node_modules/.bin/prisma migrate dev",
+    "db:push": "node --env-file=../../.env ./node_modules/.bin/prisma db push",
+    "db:seed": "node --env-file=../../.env ./node_modules/.bin/prisma db seed",
+    "db:studio": "node --env-file=../../.env ./node_modules/.bin/prisma studio",
     "dev": "tsup src/index.ts --format cjs,esm --dts --watch"
   },
   "types": "./dist/index.d.ts"

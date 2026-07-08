@@ -33,7 +33,6 @@
     "@types/node": "catalog:",
     "@types/pino": "^7.0.5",
     "@vitest/coverage-v8": "^4.1.9",
-    "dotenv-cli": "catalog:",
     "oxlint": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
@@ -44,14 +43,14 @@
   "scripts": {
     "build": "tsup src/server.ts src/worker.ts --format esm --clean",
     "clean": "rm -rf dist .turbo node_modules",
-    "dev": "dotenv -e ../../.env -- tsx watch src/server.ts",
-    "dev:worker": "dotenv -e ../../.env -- tsx watch src/worker.ts",
+    "dev": "node --env-file=../../.env --import=tsx src/server.ts",
+    "dev:worker": "node --env-file=../../.env --import=tsx src/worker.ts",
     "lint": "oxlint",
-    "start": "dotenv -e ../../.env -- node dist/server.js",
-    "start:worker": "dotenv -e ../../.env -- node dist/worker.js",
-    "test": "dotenv -e ../../.env -- vitest run",
-    "test:coverage": "dotenv -e ../../.env -- vitest run --coverage",
-    "test:watch": "dotenv -e ../../.env -- vitest"
+    "start": "node dist/server.js",
+    "start:worker": "node dist/worker.js",
+    "test": "node --env-file=../../.env --import=tsx node_modules/.bin/vitest run",
+    "test:coverage": "node --env-file=../../.env --import=tsx node_modules/.bin/vitest run --coverage",
+    "test:watch": "node --env-file=../../.env --import=tsx node_modules/.bin/vitest"
   },
   "type": "module"
 }

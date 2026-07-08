@@ -9,9 +9,6 @@ catalogs:
     '@vitejs/plugin-react-swc':
       specifier: ^3.7.2
       version: 3.11.0
-    dotenv-cli:
-      specifier: ^7.4.4
-      version: 7.4.4
     lucide-react:
       specifier: ^0.309.0
       version: 0.309.0
@@ -80,9 +77,6 @@ importers:
       '@types/node':
         specifier: ^20.11.0
         version: 20.19.42
-      dotenv-cli:
-        specifier: 'catalog:'
-        version: 7.4.4
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -192,9 +186,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.9
         version: 4.1.9(vitest@4.1.9)
-      dotenv-cli:
-        specifier: 'catalog:'
-        version: 7.4.4
       oxlint:
         specifier: 'catalog:'
         version: 1.71.0
@@ -487,9 +478,6 @@ importers:
         specifier: ^5.9.0
         version: 5.22.0(prisma@5.22.0)
     devDependencies:
-      dotenv-cli:
-        specifier: 'catalog:'
-        version: 7.4.4
       prisma:
         specifier: ^5.9.0
         version: 5.22.0
@@ -3790,18 +3778,6 @@ packages:
 
   dom-helpers@6.0.1:
     resolution: {integrity: sha512-IKySryuFwseGkrCA/pIqlwUPOD50w1Lj/B2Yief3vBOP18k5y4t+hTqKh55gULDVeJMRitcozve+g/wVFf4sFQ==}
-
-  dotenv-cli@7.4.4:
-    resolution: {integrity: sha512-XkBYCG0tPIes+YZr4SpfFv76SQrV/LeCE8CI7JSEMi3VR9MvTihCGTOtbIexD6i2mXF+6px7trb1imVCXSNMDw==}
-    hasBin: true
-
-  dotenv-expand@10.0.0:
-    resolution: {integrity: sha512-GopVGCpVS1UKH75VKHGuQFqS1Gusej0z4FyQkPdwjil2gNIv+LNsqBlboOzpJFZKVT95GkCyWJbBSdFEFUWI2A==}
-    engines: {node: '>=12'}
-
-  dotenv@16.6.1:
-    resolution: {integrity: sha512-uBq4egWHTcTt33a72vpSG0z3HnPuIl6NqYcTrKEg2azoEyl2hpW0zqlxysq2pK9HlDIHyHyakeYaYnSAwd8bow==}
-    engines: {node: '>=12'}
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -9521,17 +9497,6 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.7
       csstype: 3.2.3
-
-  dotenv-cli@7.4.4:
-    dependencies:
-      cross-spawn: 7.0.6
-      dotenv: 16.6.1
-      dotenv-expand: 10.0.0
-      minimist: 1.2.8
-
-  dotenv-expand@10.0.0: {}
-
-  dotenv@16.6.1: {}
 
   dunder-proto@1.0.1:
     dependencies:
