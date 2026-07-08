@@ -118,6 +118,34 @@ export async function buildApp() {
     loggerInstance: logger,
     genReqId: () => crypto.randomUUID(),
     bodyLimit: env.MAX_BODY_SIZE,
+    rewriteUrl: (req) => {
+      const url = req.url;
+      if (!url) return "/";
+
+      const versionHeader =
+        req.headers["x-api-version"] || req.headers["accept-version"];
+
+      // If the URL already explicitly contains a version (e.g. /api/v1/...), do not rewrite
+      if (url.match(/^\/api\/v\d+\//) || url.match(/^\/api\/v\d+$/)) {
+        return url;
+      }
+
+      // If there's a version header and it's an API route (e.g. /api/projects), rewrite to include version
+      if (
+        versionHeader &&
+        typeof versionHeader === "string" &&
+        url.startsWith("/api/")
+      ) {
+        return `/api/v${versionHeader}${url.slice(4)}`;
+      }
+
+      // Fallback: If no version header but it's an API route, default to v1
+      if (url.startsWith("/api/")) {
+        return `/api/v1${url.slice(4)}`;
+      }
+
+      return url || "/";
+    },
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
