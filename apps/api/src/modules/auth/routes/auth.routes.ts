@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { env } from "@pillar/config";
 import { z } from "zod";
 import rateLimit from "@fastify/rate-limit";
 import { RateLimiter } from "../../../common/utils/rate-limiter.util.js";
@@ -9,7 +10,14 @@ import {
 } from "../../../common/utils/token.util.js";
 import * as AuthService from "../services/auth.service.js";
 import type { UserWithMemberships } from "../services/auth.service.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest, sendUnauthorized, sendForbidden } from "../../../common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+  sendUnauthorized,
+  sendForbidden,
+} from "../../../common/utils/response.util.js";
 
 const loginBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
 const userProfileCache = new TTLCache<UserWithMemberships | null>(60 * 1000); // 1 minute cache for /me queries
@@ -22,7 +30,10 @@ const registerSchema = z.object({
     .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
     .regex(/[a-z]/, "Password must contain at least one lowercase letter")
     .regex(/[0-9]/, "Password must contain at least one number")
-    .regex(/[^a-zA-Z0-9]/, "Password must contain at least one special character"),
+    .regex(
+      /[^a-zA-Z0-9]/,
+      "Password must contain at least one special character",
+    ),
   name: z.string().min(2),
   tenantName: z.string().min(2),
 });
@@ -59,7 +70,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     const accessToken = fastify.jwt.sign(
       { sub: user.id, tenantId: tenant.id },
-      { expiresIn: process.env.JWT_EXPIRES_IN || "15m" },
+      { expiresIn: env.JWT_EXPIRES_IN },
     );
     const refreshToken = await issueRefreshToken(fastify.prisma, user.id);
 
@@ -100,18 +111,26 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await AuthService.loginUser(body);
 
       if (result.error === "INVALID_CREDENTIALS") {
-        return sendUnauthorized(reply, "INVALID_CREDENTIALS", "Invalid email or password");
+        return sendUnauthorized(
+          reply,
+          "INVALID_CREDENTIALS",
+          "Invalid email or password",
+        );
       }
 
       if (result.error === "NO_TENANT" || !result.data) {
-        return sendForbidden(reply, "NO_TENANT", "User has no associated tenant");
+        return sendForbidden(
+          reply,
+          "NO_TENANT",
+          "User has no associated tenant",
+        );
       }
 
       const { user, defaultMembership } = result.data;
 
       const accessToken = fastify.jwt.sign(
         { sub: user.id, tenantId: defaultMembership.tenantId },
-        { expiresIn: process.env.JWT_EXPIRES_IN || "15m" },
+        { expiresIn: env.JWT_EXPIRES_IN },
       );
       const refreshToken = await issueRefreshToken(fastify.prisma, user.id);
 
@@ -144,36 +163,53 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-    const { refreshToken } = request.body as { refreshToken?: string };
-    if (!refreshToken) {
-      return sendBadRequest(reply, "MISSING_TOKEN", "Refresh token required");
-    }
+      const { refreshToken } = request.body as { refreshToken?: string };
+      if (!refreshToken) {
+        return sendBadRequest(reply, "MISSING_TOKEN", "Refresh token required");
+      }
 
-    const hashedToken = hashToken(refreshToken);
-    const result = await AuthService.verifyRefreshToken(hashedToken);
+      const hashedToken = hashToken(refreshToken);
+      const result = await AuthService.verifyRefreshToken(hashedToken);
 
-    if (result.error === "INVALID_TOKEN") {
-      return sendUnauthorized(reply, "INVALID_TOKEN", "Invalid or expired refresh token");
-    }
+      if (result.error === "INVALID_TOKEN") {
+        return sendUnauthorized(
+          reply,
+          "INVALID_TOKEN",
+          "Invalid or expired refresh token",
+        );
+      }
 
-    if (result.error === "USER_NOT_FOUND") {
-      return sendUnauthorized(reply, "USER_NOT_FOUND", "User not found");
-    }
+      if (result.error === "USER_NOT_FOUND") {
+        return sendUnauthorized(reply, "USER_NOT_FOUND", "User not found");
+      }
 
-    if (result.error === "NO_TENANT" || !result.data) {
-      return sendForbidden(reply, "NO_TENANT", "User has no associated tenant");
-    }
+      if (result.error === "NO_TENANT" || !result.data) {
+        return sendForbidden(
+          reply,
+          "NO_TENANT",
+          "User has no associated tenant",
+        );
+      }
 
-    const { user, defaultMembership, familyId } = result.data;
+      const { user, defaultMembership, familyId } = result.data;
 
-    const accessToken = fastify.jwt.sign(
-      { sub: user.id, tenantId: defaultMembership.tenantId },
-      { expiresIn: process.env.JWT_EXPIRES_IN || "15m" },
-    );
-    const newRefreshToken = await issueRefreshToken(fastify.prisma, user.id, familyId);
+      const accessToken = fastify.jwt.sign(
+        { sub: user.id, tenantId: defaultMembership.tenantId },
+        { expiresIn: env.JWT_EXPIRES_IN },
+      );
+      const newRefreshToken = await issueRefreshToken(
+        fastify.prisma,
+        user.id,
+        familyId,
+      );
 
-    return sendSuccess(reply, { accessToken, refreshToken: newRefreshToken, expiresIn: 900 });
-  });
+      return sendSuccess(reply, {
+        accessToken,
+        refreshToken: newRefreshToken,
+        expiresIn: 900,
+      });
+    },
+  );
 
   fastify.post("/logout", async (request, reply) => {
     const { refreshToken } = request.body as { refreshToken?: string };

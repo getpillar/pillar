@@ -6,7 +6,6 @@
     "@commitlint/cli": "^21.2.0",
     "@commitlint/config-conventional": "^21.2.0",
     "@types/node": "catalog:",
-    "dotenv-cli": "catalog:",
     "husky": "^9.1.7",
     "lint-staged": "^17.0.8",
     "prettier": "^3.2.4",
