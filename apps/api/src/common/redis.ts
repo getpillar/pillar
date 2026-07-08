@@ -1,6 +1,8 @@
 import { Redis } from "ioredis";
 
-const redisUrl = process.env.REDIS_URL || "redis://localhost:6379";
+import { env } from "@pillar/config";
+
+const redisUrl = env.REDIS_URL;
 
 // Create a singleton Redis client for caching and general use
 export const redis = new Redis(redisUrl, {

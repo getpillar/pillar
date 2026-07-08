@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import crypto from "node:crypto";
+import { env } from "@pillar/config";
 import { hashToken } from "../../../common/utils/token.util.js";
 
 export const getSubcontractors = async (
@@ -90,12 +91,12 @@ export const getSubcontractorById = async (id: string, tenantId: string) => {
 
   const projectIds = [...new Set(subcontractor.tasks.map((t) => t.projectId))];
 
-  return { 
-    data: { 
-      ...subcontractor, 
+  return {
+    data: {
+      ...subcontractor,
       projectCount: projectIds.length,
       hasPortalAccess: subcontractor.portalSecretHash !== null,
-    } 
+    },
   };
 };
 
@@ -240,7 +241,7 @@ export const enablePortalAccess = async (subId: string, tenantId: string) => {
     },
   });
 
-  const portalUrl = `${process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000"}/sub-portal`;
+  const portalUrl = `${env.FRONTEND_URL || env.CORS_ORIGIN[0]}/sub-portal`;
 
   return { data: { accessToken, portalUrl } };
 };

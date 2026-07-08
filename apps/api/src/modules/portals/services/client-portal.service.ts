@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import crypto from "node:crypto";
+import { env } from "@pillar/config";
 import { hashToken } from "../../../common/utils/token.util.js";
 
 export const enableClientAccess = async (
@@ -28,7 +29,7 @@ export const enableClientAccess = async (
     return { error: "NOT_FOUND" };
   }
 
-  const portalUrl = `${process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000"}/client/${accessToken}`;
+  const portalUrl = `${env.FRONTEND_URL || env.CORS_ORIGIN[0]}/client/${accessToken}`;
 
   return { data: { accessToken, portalUrl } };
 };
@@ -60,7 +61,7 @@ export const regenerateAccessToken = async (
     return { error: "NOT_FOUND" };
   }
 
-  const portalUrl = `${process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000"}/client/${newToken}`;
+  const portalUrl = `${env.FRONTEND_URL || env.CORS_ORIGIN[0]}/client/${newToken}`;
 
   return { data: { accessToken: newToken, portalUrl } };
 };

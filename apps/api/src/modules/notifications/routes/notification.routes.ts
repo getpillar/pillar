@@ -1,9 +1,14 @@
 import type { FastifyPluginAsync } from "fastify";
+import { env } from "@pillar/config";
 import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as NotificationService from "../services/notification.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendNotFound, sendUnauthorized } from "../../../common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendNotFound,
+  sendUnauthorized,
+} from "../../../common/utils/response.util.js";
 
 const listQuerySchema = z.object({
   status: z.enum(["all", "unread", "read"]).optional(),
@@ -23,46 +28,62 @@ const preferenceSchema = z.object({
 });
 
 export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.get(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const query = listQuerySchema.parse(request.query);
-    const page = query.page ?? 1;
-    const limit = query.limit ?? 25;
+      const query = listQuerySchema.parse(request.query);
+      const page = query.page ?? 1;
+      const limit = query.limit ?? 25;
 
-    const result = await NotificationService.getNotifications(
-      tenantId,
-      userId,
-      { status: query.status, priority: query.priority, page, limit },
-    );
+      const result = await NotificationService.getNotifications(
+        tenantId,
+        userId,
+        { status: query.status, priority: query.priority, page, limit },
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/unread-count", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.get(
+    "/unread-count",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const result = await NotificationService.getUnreadCount(tenantId, userId);
+      const result = await NotificationService.getUnreadCount(tenantId, userId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/stream/ticket", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const authHeader = request.headers.authorization;
-    if (!authHeader) {
-      return sendUnauthorized(reply, "UNAUTHORIZED", "Missing authorization header");
-    }
+  fastify.post(
+    "/stream/ticket",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const authHeader = request.headers.authorization;
+      if (!authHeader) {
+        return sendUnauthorized(
+          reply,
+          "UNAUTHORIZED",
+          "Missing authorization header",
+        );
+      }
 
-    const { randomBytes } = await import("node:crypto");
-    const ticket = randomBytes(32).toString("hex");
+      const { randomBytes } = await import("node:crypto");
+      const ticket = randomBytes(32).toString("hex");
 
-    const { redis } = await import("../../../common/redis.js");
-    await redis.set(`ticket:${ticket}`, authHeader, "EX", 30);
+      const { redis } = await import("../../../common/redis.js");
+      await redis.set(`ticket:${ticket}`, authHeader, "EX", 30);
 
-    return sendSuccess(reply, { ticket });
-  });
+      return sendSuccess(reply, { ticket });
+    },
+  );
 
   fastify.get(
     "/stream",
@@ -86,16 +107,15 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       reply.raw.setHeader("Content-Type", "text/event-stream");
       reply.raw.setHeader("Cache-Control", "no-cache");
       reply.raw.setHeader("Connection", "keep-alive");
-      reply.raw.setHeader("Access-Control-Allow-Origin", process.env.CORS_ORIGIN || "http://localhost:3000");
+      reply.raw.setHeader("Access-Control-Allow-Origin", env.CORS_ORIGIN[0]);
       reply.raw.flushHeaders();
 
       // Send initial connection successful message
       reply.raw.write('data: {"type":"CONNECTED"}\n\n');
 
       // Setup Redis Subscriber
-      const { createRedisConnection } = await import(
-        "../../../common/redis.js"
-      );
+      const { createRedisConnection } =
+        await import("../../../common/redis.js");
       const subscriber = createRedisConnection();
       const channel = `user:notifications:${userId}`;
 
@@ -109,7 +129,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
       // Keep connection alive
       const keepAlive = setInterval(() => {
-        reply.raw.write(':\n\n'); // SSE comment to keep connection open
+        reply.raw.write(":\n\n"); // SSE comment to keep connection open
       }, 30000);
 
       request.raw.on("close", () => {
@@ -120,50 +140,66 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.post("/:id/read", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/:id/read",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const result = await NotificationService.markAsRead(id, tenantId, userId);
+      const result = await NotificationService.markAsRead(id, tenantId, userId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Notification");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Notification");
+      }
 
-    return reply.send({ success: true });
-  });
+      return reply.send({ success: true });
+    },
+  );
 
-  fastify.post("/read-all", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/read-all",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    await NotificationService.markAllAsRead(tenantId, userId);
+      await NotificationService.markAllAsRead(tenantId, userId);
 
-    return reply.send({ success: true });
-  });
+      return reply.send({ success: true });
+    },
+  );
 
-  fastify.get("/preferences", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.get(
+    "/preferences",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const result = await NotificationService.getPreferences(tenantId, userId);
+      const result = await NotificationService.getPreferences(tenantId, userId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.put("/preferences", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.put(
+    "/preferences",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const updates = preferenceSchema.parse(request.body);
+      const updates = preferenceSchema.parse(request.body);
 
-    const result = await NotificationService.updatePreferences(
-      tenantId,
-      userId,
-      updates,
-    );
+      const result = await NotificationService.updatePreferences(
+        tenantId,
+        userId,
+        updates,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

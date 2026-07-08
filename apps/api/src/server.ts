@@ -2,9 +2,9 @@ import { env } from "@pillar/config";
 import * as Sentry from "@sentry/node";
 import { nodeProfilingIntegration } from "@sentry/profiling-node";
 
-if (process.env.SENTRY_DSN) {
+if (env.SENTRY_DSN) {
   Sentry.init({
-    dsn: process.env.SENTRY_DSN,
+    dsn: env.SENTRY_DSN,
     environment: env.NODE_ENV,
     integrations: [nodeProfilingIntegration()],
     // Performance Monitoring
@@ -17,7 +17,7 @@ if (process.env.SENTRY_DSN) {
 import { buildApp } from "./app.js";
 
 const PORT = env.PORT;
-const HOST = process.env.HOST || "0.0.0.0";
+const HOST = env.HOST;
 
 async function start() {
   const app = await buildApp();
