@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { env } from "@pillar/config";
+import { authConfig } from "@pillar/config";
 import { z } from "zod";
 import rateLimit from "@fastify/rate-limit";
 import { RateLimiter } from "../../../common/utils/rate-limiter.util.js";
@@ -70,7 +70,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     const accessToken = fastify.jwt.sign(
       { sub: user.id, tenantId: tenant.id },
-      { expiresIn: env.JWT_EXPIRES_IN },
+      { expiresIn: authConfig.jwtExpiresIn },
     );
     const refreshToken = await issueRefreshToken(fastify.prisma, user.id);
 
@@ -130,7 +130,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const accessToken = fastify.jwt.sign(
         { sub: user.id, tenantId: defaultMembership.tenantId },
-        { expiresIn: env.JWT_EXPIRES_IN },
+        { expiresIn: authConfig.jwtExpiresIn },
       );
       const refreshToken = await issueRefreshToken(fastify.prisma, user.id);
 
@@ -195,7 +195,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const accessToken = fastify.jwt.sign(
         { sub: user.id, tenantId: defaultMembership.tenantId },
-        { expiresIn: env.JWT_EXPIRES_IN },
+        { expiresIn: authConfig.jwtExpiresIn },
       );
       const newRefreshToken = await issueRefreshToken(
         fastify.prisma,

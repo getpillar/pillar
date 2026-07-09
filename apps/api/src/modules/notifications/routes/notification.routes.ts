@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { env } from "@pillar/config";
+import { serverConfig } from "@pillar/config";
 import { z } from "zod";
 import { idParamSchema } from "../../../common/schemas/common.schema.js";
 import * as NotificationService from "../services/notification.service.js";
@@ -107,7 +107,10 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       reply.raw.setHeader("Content-Type", "text/event-stream");
       reply.raw.setHeader("Cache-Control", "no-cache");
       reply.raw.setHeader("Connection", "keep-alive");
-      reply.raw.setHeader("Access-Control-Allow-Origin", env.CORS_ORIGIN[0]);
+      reply.raw.setHeader(
+        "Access-Control-Allow-Origin",
+        serverConfig.corsOrigin[0],
+      );
       reply.raw.flushHeaders();
 
       // Send initial connection successful message

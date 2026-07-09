@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+// Zod Schema (single source of truth)
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -35,6 +37,8 @@ const envSchema = z.object({
   ERP_WEBHOOK_SECRET: z.string().optional(),
 });
 
+// Parse & Validate
+
 const _env = envSchema.safeParse(process.env);
 
 if (!_env.success) {
@@ -42,4 +46,54 @@ if (!_env.success) {
   throw new Error("Invalid environment variables");
 }
 
-export const env = Object.freeze(_env.data);
+const parsed = _env.data;
+
+//  Domain-Specific Configs
+
+/** Server runtime settings: port, host, CORS, body limits, frontend URL */
+export const serverConfig = Object.freeze({
+  nodeEnv: parsed.NODE_ENV,
+  port: parsed.PORT,
+  host: parsed.HOST,
+  corsOrigin: parsed.CORS_ORIGIN,
+  maxBodySize: parsed.MAX_BODY_SIZE,
+  frontendUrl: parsed.FRONTEND_URL,
+  isDev: parsed.NODE_ENV === "development",
+  isProd: parsed.NODE_ENV === "production",
+  isTest: parsed.NODE_ENV === "test",
+});
+
+/** Auth & JWT settings */
+export const authConfig = Object.freeze({
+  jwtSecret: parsed.JWT_SECRET,
+  jwtExpiresIn: parsed.JWT_EXPIRES_IN,
+  refreshTokenExpiresIn: parsed.REFRESH_TOKEN_EXPIRES_IN,
+});
+
+/** Database connection */
+export const dbConfig = Object.freeze({
+  url: parsed.DATABASE_URL,
+});
+
+/** Redis connection */
+export const redisConfig = Object.freeze({
+  url: parsed.REDIS_URL,
+});
+
+/** Monitoring & observability */
+export const monitoringConfig = Object.freeze({
+  sentryDsn: parsed.SENTRY_DSN,
+});
+
+/** Security: encryption, webhook verification */
+export const securityConfig = Object.freeze({
+  encryptionKey: parsed.ENCRYPTION_KEY,
+  erpWebhookSecret: parsed.ERP_WEBHOOK_SECRET,
+});
+
+//  Backwards-Compatible Export
+// Kept so existing `import { env } from "@pillar/config"` still works.
+// New code should prefer domain-specific imports above.
+
+/** @deprecated Use domain-specific configs (serverConfig, authConfig, etc.) */
+export const env = Object.freeze(parsed);

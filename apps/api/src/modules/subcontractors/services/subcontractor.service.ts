@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
 import crypto from "node:crypto";
-import { env } from "@pillar/config";
+import { serverConfig } from "@pillar/config";
 import { hashToken } from "../../../common/utils/token.util.js";
 
 export const getSubcontractors = async (
@@ -241,7 +241,7 @@ export const enablePortalAccess = async (subId: string, tenantId: string) => {
     },
   });
 
-  const portalUrl = `${env.FRONTEND_URL || env.CORS_ORIGIN[0]}/sub-portal`;
+  const portalUrl = `${serverConfig.frontendUrl}/sub-portal`;
 
   return { data: { accessToken, portalUrl } };
 };

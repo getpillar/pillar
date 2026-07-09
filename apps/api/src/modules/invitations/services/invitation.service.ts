@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
 import crypto from "node:crypto";
-import { env } from "@pillar/config";
+import { serverConfig, authConfig } from "@pillar/config";
 import {
   hashToken,
   issueRefreshToken,
@@ -60,7 +60,7 @@ export const createInvitation = async (
     include: { tenant: { select: { name: true } } },
   });
 
-  const inviteUrl = `${env.FRONTEND_URL}/invite/${token}`;
+  const inviteUrl = `${serverConfig.frontendUrl}/invite/${token}`;
 
   return {
     data: {
@@ -179,7 +179,7 @@ export const acceptInvitation = async (
 
   const accessToken = jwtSign(
     { sub: acceptedUser.id, tenantId: invitation.tenantId },
-    { expiresIn: env.JWT_EXPIRES_IN },
+    { expiresIn: authConfig.jwtExpiresIn },
   );
   const refreshToken = await issueRefreshToken(prisma, acceptedUser.id);
 
@@ -226,7 +226,7 @@ export const resendInvitation = async (id: string, tenantId: string) => {
     data: { token: hashToken(newToken), expiresAt: newExpiresAt },
   });
 
-  const inviteUrl = `${env.FRONTEND_URL}/invite/${newToken}`;
+  const inviteUrl = `${serverConfig.frontendUrl}/invite/${newToken}`;
 
   return {
     data: {

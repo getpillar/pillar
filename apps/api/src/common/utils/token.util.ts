@@ -1,5 +1,5 @@
 import crypto, { createHash } from "node:crypto";
-import { env } from "@pillar/config";
+import { authConfig } from "@pillar/config";
 import type { PrismaClient } from "@pillar/database";
 
 export function hashToken(token: string): string {
@@ -36,7 +36,7 @@ export async function issueRefreshToken(
   familyId?: string,
 ): Promise<string> {
   const refreshToken = crypto.randomBytes(64).toString("hex");
-  const refreshTokenTtl = env.REFRESH_TOKEN_EXPIRES_IN;
+  const refreshTokenTtl = authConfig.refreshTokenExpiresIn;
 
   await prisma.refreshToken.create({
     data: {

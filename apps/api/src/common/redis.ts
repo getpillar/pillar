@@ -1,8 +1,8 @@
 import { Redis } from "ioredis";
 
-import { env } from "@pillar/config";
+import { redisConfig } from "@pillar/config";
 
-const redisUrl = env.REDIS_URL;
+const redisUrl = redisConfig.url;
 
 // Create a singleton Redis client for caching and general use
 export const redis = new Redis(redisUrl, {
