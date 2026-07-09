@@ -48,9 +48,9 @@
     "lint": "oxlint",
     "start": "node dist/server.js",
     "start:worker": "node dist/worker.js",
-    "test": "node --env-file=../../.env --import=tsx node_modules/vitest/vitest.mjs run",
-    "test:coverage": "node --env-file=../../.env --import=tsx node_modules/vitest/vitest.mjs run --coverage",
-    "test:watch": "node --env-file=../../.env --import=tsx node_modules/vitest/vitest.mjs"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest"
   },
   "type": "module"
 }

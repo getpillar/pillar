@@ -10,8 +10,8 @@ import fastifyRawBody from "fastify-raw-body";
 
 import { prisma, tenantContext } from "@pillar/database";
 import { redis } from "./common/redis.js";
-import { env } from "@pillar/config";
-// ── Module Imports (domain-grouped) ──────────────────────────────────────────
+import { serverConfig, authConfig } from "@pillar/config";
+
 import { analyticsRoutes } from "./modules/analytics/index.js";
 import { authRoutes } from "./modules/auth/index.js";
 import { bimRoutes } from "./modules/bim/index.js";
@@ -117,7 +117,7 @@ export async function buildApp() {
   const app = Fastify({
     loggerInstance: logger,
     genReqId: () => crypto.randomUUID(),
-    bodyLimit: env.MAX_BODY_SIZE,
+    bodyLimit: serverConfig.maxBodySize,
     rewriteUrl: (req) => {
       const url = req.url;
       if (!url) return "/";
@@ -184,13 +184,13 @@ export async function buildApp() {
     },
   });
   await app.register(cors, {
-    origin: env.CORS_ORIGIN,
+    origin: serverConfig.corsOrigin,
     credentials: true,
   });
   await app.register(sensible);
   await app.register(etag);
   await app.register(jwt, {
-    secret: env.JWT_SECRET,
+    secret: authConfig.jwtSecret,
     sign: { algorithm: "HS256" },
     verify: { algorithms: ["HS256"] },
   });
@@ -206,7 +206,7 @@ export async function buildApp() {
   await app.register(tenantPlugin);
 
   await app.register(rateLimit, {
-    ...(env.NODE_ENV !== "test" ? { redis } : {}),
+    ...(!serverConfig.isTest ? { redis } : {}),
     hook: "preHandler",
     global: true,
     timeWindow: "1 minute",

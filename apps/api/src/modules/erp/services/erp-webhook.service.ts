@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { env } from "@pillar/config";
+import { securityConfig } from "@pillar/config";
 
 export const processWebhook = async (
   provider: string,
@@ -15,7 +15,7 @@ export const processWebhook = async (
     throw new Error("UNAUTHORIZED");
   }
 
-  if (!env.ERP_WEBHOOK_SECRET) {
+  if (!securityConfig.erpWebhookSecret) {
     logger.error("ERP_WEBHOOK_SECRET is not configured.");
     throw new Error("UNAUTHORIZED");
   }
@@ -28,7 +28,7 @@ export const processWebhook = async (
   }
 
   const computedSignature = crypto
-    .createHmac("sha256", env.ERP_WEBHOOK_SECRET)
+    .createHmac("sha256", securityConfig.erpWebhookSecret!)
     .update(rawBody)
     .digest("hex");
 

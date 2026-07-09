@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
 import { ZodError } from "zod";
 import { Prisma } from "@pillar/database";
-import { env } from "@pillar/config";
+import { serverConfig } from "@pillar/config";
 import * as Sentry from "@sentry/node";
 
 const STATUS_TO_CODE: Record<number, string> = {
@@ -22,7 +22,13 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
   fastify.setErrorHandler((error, request, reply) => {
     request.log.error(error);
     const errStatusCode = (error as any).statusCode || 500;
-    if (errStatusCode >= 500 || !(error instanceof ZodError || error instanceof Prisma.PrismaClientKnownRequestError)) {
+    if (
+      errStatusCode >= 500 ||
+      !(
+        error instanceof ZodError ||
+        error instanceof Prisma.PrismaClientKnownRequestError
+      )
+    ) {
       Sentry.withScope((scope) => {
         if (request.userId) {
           scope.setUser({ id: request.userId });
@@ -30,8 +36,14 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
         if (request.tenantId) {
           scope.setTag("tenantId", request.tenantId);
         }
-        const sensitiveRoutes = ["/auth/login", "/auth/register", "/auth/refresh"];
-        const isSensitive = sensitiveRoutes.some(r => request.url.includes(r));
+        const sensitiveRoutes = [
+          "/auth/login",
+          "/auth/register",
+          "/auth/refresh",
+        ];
+        const isSensitive = sensitiveRoutes.some((r) =>
+          request.url.includes(r),
+        );
         scope.setExtra("body", isSensitive ? "[REDACTED]" : request.body);
         scope.setExtra("query", request.query);
         scope.setExtra("params", request.params);
@@ -92,7 +104,10 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
     if (err.code === "FST_ERR_CTP_BODY_TOO_LARGE") {
       return reply.status(413).send({
         success: false,
-        error: { code: "PAYLOAD_TOO_LARGE", message: "Request body is too large" },
+        error: {
+          code: "PAYLOAD_TOO_LARGE",
+          message: "Request body is too large",
+        },
       });
     }
 
@@ -101,7 +116,7 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
 
     let message = err.message;
     // Obscure 500 errors in production
-    if (statusCode >= 500 && env.NODE_ENV === "production") {
+    if (statusCode >= 500 && serverConfig.isProd) {
       message = "Internal server error";
     } else if (!message && statusCode >= 500) {
       message = "Internal server error";
