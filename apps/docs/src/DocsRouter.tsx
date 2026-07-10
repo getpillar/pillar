@@ -19,14 +19,18 @@ import {
   CheckCircle2,
   AlertOctagon,
 } from "lucide-react";
-const LoadingSpinner = () => <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />;
+const LoadingSpinner = () => (
+  <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+);
 
 // Helper to get text content from React children
-function getText(node: any): string {
+function getText(node: React.ReactNode): string {
   if (!node) return "";
   if (typeof node === "string") return node;
   if (Array.isArray(node)) return node.map(getText).join("");
-  if (node.props && node.props.children) return getText(node.props.children);
+  if (typeof node === "object" && node !== null && "props" in node) {
+    return getText((node as React.ReactElement).props.children);
+  }
   return "";
 }
 
@@ -63,6 +67,7 @@ function BlockquoteCallout({
     type = "danger";
   }
 
+  // eslint-disable-next-line security/detect-object-injection
   const styles = {
     info: {
       bg: theme === "dark" ? "bg-blue-500/5" : "bg-blue-50/50",
@@ -118,7 +123,12 @@ function BlockquoteCallout({
   );
 }
 
-function CodeBlock({ children, className, theme, ...props }: any) {
+function CodeBlock({
+  children,
+  className,
+  theme,
+  ...props
+}: React.ComponentPropsWithoutRef<"code"> & { theme?: "light" | "dark" }) {
   const [copied, setCopied] = useState(false);
   const match = /language-(\w+)/.exec(className || "");
   const codeText = String(children).replace(/\n$/, "");
@@ -194,7 +204,13 @@ function CodeBlock({ children, className, theme, ...props }: any) {
   );
 }
 
-function TableRenderer({ children, theme }: any) {
+function TableRenderer({
+  children,
+  theme,
+}: {
+  children?: React.ReactNode;
+  theme?: "light" | "dark";
+}) {
   return (
     <div
       className={`overflow-x-auto my-6 border rounded-xl shadow-sm custom-scrollbar transition-colors ${
@@ -210,7 +226,7 @@ function TableRenderer({ children, theme }: any) {
   );
 }
 
-const lazyMarkdown = (importPromise: Promise<any>) => {
+const lazyMarkdown = (importPromise: Promise<{ default: string }>) => {
   return React.lazy(async () => {
     const module = await importPromise;
     return {
@@ -220,12 +236,18 @@ const lazyMarkdown = (importPromise: Promise<any>) => {
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
-              code: (props: any) => <CodeBlock theme={theme} {...props} />,
-              blockquote: (props: any) => (
-                <BlockquoteCallout theme={theme} {...props} />
+              code: (props: React.ComponentPropsWithoutRef<"code">) => (
+                <CodeBlock theme={theme} {...props} />
               ),
-              table: (props: any) => <TableRenderer theme={theme} {...props} />,
-              thead: ({ children }: any) => (
+              blockquote: (
+                props: React.ComponentPropsWithoutRef<"blockquote">,
+              ) => <BlockquoteCallout theme={theme} {...props} />,
+              table: (props: React.ComponentPropsWithoutRef<"table">) => (
+                <TableRenderer theme={theme} {...props} />
+              ),
+              thead: ({
+                children,
+              }: React.ComponentPropsWithoutRef<"thead">) => (
                 <thead
                   className={
                     theme === "dark" ? "bg-slate-900/50" : "bg-slate-50"
@@ -234,35 +256,41 @@ const lazyMarkdown = (importPromise: Promise<any>) => {
                   {children}
                 </thead>
               ),
-              tbody: ({ children }: any) => (
+              tbody: ({
+                children,
+              }: React.ComponentPropsWithoutRef<"tbody">) => (
                 <tbody
                   className={`divide-y bg-transparent ${theme === "dark" ? "divide-slate-800" : "divide-slate-100 bg-white"}`}
                 >
                   {children}
                 </tbody>
               ),
-              tr: ({ children }: any) => (
+              tr: ({ children }: React.ComponentPropsWithoutRef<"tr">) => (
                 <tr
                   className={`transition-colors ${theme === "dark" ? "hover:bg-slate-900/40" : "hover:bg-slate-50/50"}`}
                 >
                   {children}
                 </tr>
               ),
-              th: ({ children }: any) => (
+              th: ({ children }: React.ComponentPropsWithoutRef<"th">) => (
                 <th
                   className={`px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider transition-colors ${theme === "dark" ? "text-slate-200" : "text-slate-900"}`}
                 >
                   {children}
                 </th>
               ),
-              td: ({ children }: any) => (
+              td: ({ children }: React.ComponentPropsWithoutRef<"td">) => (
                 <td
                   className={`px-4 py-3 text-sm leading-normal transition-colors ${theme === "dark" ? "text-slate-350" : "text-slate-600"}`}
                 >
                   {children}
                 </td>
               ),
-              a: ({ href, children, ...props }: any) => {
+              a: ({
+                href,
+                children,
+                ...props
+              }: React.ComponentPropsWithoutRef<"a">) => {
                 if (href && href.startsWith("/")) {
                   return (
                     <Link to={href} {...props}>
