@@ -4,7 +4,10 @@ import PdfPrinter from "pdfmake";
 import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
 import * as ProgressReportService from "../services/progress-report.service.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendNotFound } from "../../../common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendNotFound,
+} from "../../../common/utils/response.util.js";
 
 const weeklyQuerySchema = z.object({
   weekStart: z
@@ -73,146 +76,232 @@ function getMonthRange(monthStart?: Date) {
 }
 
 export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId/weekly", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId/weekly",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const query = weeklyQuerySchema.parse(request.query);
-    const { start, end } = getWeekRange(query.weekStart);
+      const query = weeklyQuerySchema.parse(request.query);
+      const { start, end } = getWeekRange(query.weekStart);
 
-    const result = await ProgressReportService.generateReport(
-      projectId,
-      tenantId,
-      start,
-      end,
-      "weekly",
-    );
+      const result = await ProgressReportService.generateReport(
+        projectId,
+        tenantId,
+        start,
+        end,
+        "weekly",
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/projects/:projectId/monthly", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId/monthly",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const query = monthlyQuerySchema.parse(request.query);
-    const { start, end } = getMonthRange(query.month);
+      const query = monthlyQuerySchema.parse(request.query);
+      const { start, end } = getMonthRange(query.month);
 
-    const result = await ProgressReportService.generateReport(
-      projectId,
-      tenantId,
-      start,
-      end,
-      "monthly",
-    );
+      const result = await ProgressReportService.generateReport(
+        projectId,
+        tenantId,
+        start,
+        end,
+        "monthly",
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  const generateProgressPdf = (report: any, title: string, periodStart: Date, periodEnd: Date) => {
+  const generateProgressPdf = (
+    report: {
+      project?: { name?: string | null };
+      tasks: { completed: number; inProgress: number; blocked: number };
+      expenses: { total: number };
+      changeOrders: { totalValue: number };
+      safety: { incidentCount: number };
+    },
+    title: string,
+    periodStart: Date,
+    periodEnd: Date,
+  ) => {
     const fonts = {
       Helvetica: {
         normal: "Helvetica",
         bold: "Helvetica-Bold",
         italics: "Helvetica-Oblique",
-        bolditalics: "Helvetica-BoldOblique"
-      }
+        bolditalics: "Helvetica-BoldOblique",
+      },
     };
-    const printer = new (PdfPrinter as any)(fonts);
+    const printer = new (PdfPrinter as unknown as new (fonts: unknown) => {
+      createPdfKitDocument: (docDefinition: unknown) => NodeJS.ReadableStream;
+    })(fonts);
 
-    const docDefinition: any = {
+    const docDefinition: Record<string, unknown> = {
       defaultStyle: { font: "Helvetica", fontSize: 10 },
       content: [
-        { text: title, style: "header", alignment: "center", margin: [0, 0, 0, 20] },
+        {
+          text: title,
+          style: "header",
+          alignment: "center",
+          margin: [0, 0, 0, 20],
+        },
         {
           columns: [
-            { width: "50%", text: `PROJECT: ${report.project?.name || "Unknown"}` },
-            { width: "50%", text: `PERIOD: ${periodStart.toISOString().split("T")[0]} to ${periodEnd.toISOString().split("T")[0]}` },
+            {
+              width: "50%",
+              text: `PROJECT: ${report.project?.name || "Unknown"}`,
+            },
+            {
+              width: "50%",
+              text: `PERIOD: ${periodStart.toISOString().split("T")[0]} to ${periodEnd.toISOString().split("T")[0]}`,
+            },
           ],
-          margin: [0, 0, 0, 20]
+          margin: [0, 0, 0, 20],
         },
-        
-        { text: "1. SCHEDULE PROGRESS", style: "subheader", margin: [0, 0, 0, 10] },
-        { text: `Tasks Completed: ${report.schedule.completedTasksCount}`, margin: [0, 0, 0, 5] },
-        { text: `Tasks In Progress: ${report.schedule.inProgressTasksCount}`, margin: [0, 0, 0, 5] },
-        { text: `Tasks Blocked: ${report.schedule.blockedTasksCount}`, margin: [0, 0, 0, 20] },
 
-        { text: "2. FINANCIAL SNAPSHOT", style: "subheader", margin: [0, 0, 0, 10] },
-        { text: `Expenses Logged: $${report.financials.expensesAmount.toFixed(2)}`, margin: [0, 0, 0, 5] },
-        { text: `Change Orders Amount: $${report.financials.changeOrdersAmount.toFixed(2)}`, margin: [0, 0, 0, 20] },
+        {
+          text: "1. SCHEDULE PROGRESS",
+          style: "subheader",
+          margin: [0, 0, 0, 10],
+        },
+        {
+          text: `Tasks Completed: ${report.tasks.completed}`,
+          margin: [0, 0, 0, 5],
+        },
+        {
+          text: `Tasks In Progress: ${report.tasks.inProgress}`,
+          margin: [0, 0, 0, 5],
+        },
+        {
+          text: `Tasks Blocked: ${report.tasks.blocked}`,
+          margin: [0, 0, 0, 20],
+        },
 
-        { text: "3. ISSUES & DELAYS", style: "subheader", margin: [0, 0, 0, 10] },
-        { text: `Safety Incidents: ${report.issues.safetyIncidentsCount}`, margin: [0, 0, 0, 5] },
-        { text: `Weather Delays (hours): ${report.issues.weatherDelaysHours}`, margin: [0, 0, 0, 20] }
+        {
+          text: "2. FINANCIAL SNAPSHOT",
+          style: "subheader",
+          margin: [0, 0, 0, 10],
+        },
+        {
+          text: `Expenses Logged: $${report.expenses.total.toFixed(2)}`,
+          margin: [0, 0, 0, 5],
+        },
+        {
+          text: `Change Orders Amount: $${report.changeOrders.totalValue.toFixed(2)}`,
+          margin: [0, 0, 0, 20],
+        },
+
+        {
+          text: "3. ISSUES & DELAYS",
+          style: "subheader",
+          margin: [0, 0, 0, 10],
+        },
+        {
+          text: `Safety Incidents: ${report.safety.incidentCount}`,
+          margin: [0, 0, 0, 5],
+        },
+        { text: `Weather Delays (hours): N/A`, margin: [0, 0, 0, 20] },
       ],
       styles: {
         header: { fontSize: 18, bold: true },
-        subheader: { fontSize: 14, bold: true, fillColor: "#eeeeee" }
-      }
+        subheader: { fontSize: 14, bold: true, fillColor: "#eeeeee" },
+      },
     };
 
     return printer.createPdfKitDocument(docDefinition);
   };
 
-  fastify.get("/projects/:projectId/weekly/pdf", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId/weekly/pdf",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const query = weeklyQuerySchema.parse(request.query);
-    const { start, end } = getWeekRange(query.weekStart);
+      const query = weeklyQuerySchema.parse(request.query);
+      const { start, end } = getWeekRange(query.weekStart);
 
-    const result = await ProgressReportService.generateReport(
-      projectId,
-      tenantId,
-      start,
-      end,
-      "weekly",
-    );
+      const result = await ProgressReportService.generateReport(
+        projectId,
+        tenantId,
+        start,
+        end,
+        "weekly",
+      );
 
-    if (result.error === "NOT_FOUND" || !result.data) {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND" || !result.data) {
+        return sendNotFound(reply, "Project");
+      }
 
-    const pdfDoc = generateProgressPdf(result.data, "WEEKLY PROGRESS REPORT", start, end);
-    
-    reply.header("Content-Type", "application/pdf");
-    reply.header("Content-Disposition", `attachment; filename="Weekly_Progress_${start.toISOString().split("T")[0]}.pdf"`);
-    
-    return reply.send(pdfDoc);
-  });
+      const pdfDoc = generateProgressPdf(
+        result.data,
+        "WEEKLY PROGRESS REPORT",
+        start,
+        end,
+      );
 
-  fastify.get("/projects/:projectId/monthly/pdf", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      reply.header("Content-Type", "application/pdf");
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="Weekly_Progress_${start.toISOString().split("T")[0]}.pdf"`,
+      );
 
-    const query = monthlyQuerySchema.parse(request.query);
-    const { start, end } = getMonthRange(query.month);
+      return reply.send(pdfDoc);
+    },
+  );
 
-    const result = await ProgressReportService.generateReport(
-      projectId,
-      tenantId,
-      start,
-      end,
-      "monthly",
-    );
+  fastify.get(
+    "/projects/:projectId/monthly/pdf",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    if (result.error === "NOT_FOUND" || !result.data) {
-      return sendNotFound(reply, "Project");
-    }
+      const query = monthlyQuerySchema.parse(request.query);
+      const { start, end } = getMonthRange(query.month);
 
-    const pdfDoc = generateProgressPdf(result.data, "MONTHLY PROGRESS REPORT", start, end);
-    
-    reply.header("Content-Type", "application/pdf");
-    reply.header("Content-Disposition", `attachment; filename="Monthly_Progress_${start.toISOString().split("T")[0]}.pdf"`);
-    
-    return reply.send(pdfDoc);
-  });
+      const result = await ProgressReportService.generateReport(
+        projectId,
+        tenantId,
+        start,
+        end,
+        "monthly",
+      );
+
+      if (result.error === "NOT_FOUND" || !result.data) {
+        return sendNotFound(reply, "Project");
+      }
+
+      const pdfDoc = generateProgressPdf(
+        result.data,
+        "MONTHLY PROGRESS REPORT",
+        start,
+        end,
+      );
+
+      reply.header("Content-Type", "application/pdf");
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="Monthly_Progress_${start.toISOString().split("T")[0]}.pdf"`,
+      );
+
+      return reply.send(pdfDoc);
+    },
+  );
 };
