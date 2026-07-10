@@ -8,7 +8,8 @@
     "prisma": "^5.9.0",
     "tsup": "catalog:",
     "tsx": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "@pillar/eslint-config": "workspace:*"
   },
   "exports": {
     ".": {
@@ -26,6 +27,7 @@
   "scripts": {
     "build": "prisma generate && tsup src/index.ts --format cjs,esm --dts",
     "clean": "rm -rf dist .turbo node_modules",
+    "lint": "eslint src/ --ext .ts,.tsx",
     "db:create-migration": "node --env-file=../../.env ./node_modules/prisma/build/index.js migrate dev --create-only",
     "db:deploy": "node --env-file=../../.env ./node_modules/prisma/build/index.js migrate deploy",
     "db:generate": "prisma generate",
@@ -33,7 +35,8 @@
     "db:push": "node --env-file=../../.env ./node_modules/prisma/build/index.js db push",
     "db:seed": "node --env-file=../../.env ./node_modules/prisma/build/index.js db seed",
     "db:studio": "node --env-file=../../.env ./node_modules/prisma/build/index.js studio",
-    "dev": "tsup src/index.ts --format cjs,esm --dts --watch"
+    "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
+    "typecheck": "tsc --noEmit"
   },
   "types": "./dist/index.d.ts"
 }

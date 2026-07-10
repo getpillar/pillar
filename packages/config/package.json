@@ -6,12 +6,14 @@
   },
   "devDependencies": {
     "typescript": "catalog:",
-    "oxlint": "catalog:"
+    "oxlint": "catalog:",
+    "@pillar/eslint-config": "workspace:*"
   },
   "main": "./src/index.ts",
   "scripts": {
     "clean": "rm -rf .turbo node_modules",
-    "lint": "oxlint"
+    "lint": "oxlint && eslint src/ --ext .ts,.tsx",
+    "typecheck": "tsc --noEmit"
   },
   "type": "module",
   "types": "./src/index.ts"
