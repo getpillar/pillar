@@ -7,7 +7,8 @@
   "devDependencies": {
     "tsup": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@pillar/eslint-config": "workspace:*"
   },
   "exports": {
     ".": {
@@ -22,7 +23,9 @@
   "scripts": {
     "build": "tsup src/index.ts --format cjs,esm --dts",
     "clean": "rm -rf dist .turbo node_modules",
-    "dev": "tsup src/index.ts --format cjs,esm --dts --watch"
+    "lint": "eslint src/ --ext .ts,.tsx",
+    "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
+    "typecheck": "tsc --noEmit"
   },
   "types": "./dist/index.d.ts"
 }

@@ -58,6 +58,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "lint": "turbo lint",
     "prepare": "husky",
+    "typecheck": "turbo typecheck",
     "test": "turbo test",
     "test:e2e": "turbo e2e"
   }
