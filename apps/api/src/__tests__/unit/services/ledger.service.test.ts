@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ledgerService } from "../../../modules/finance/services/ledger.service";
 import { prisma, Prisma } from "@pillar/database";
@@ -15,8 +16,8 @@ vi.mock("@pillar/database", () => {
     Prisma: {
       JsonNull: "JsonNull",
       Decimal: class {
-        value: any;
-        constructor(value: any) {
+        value: unknown;
+        constructor(value: unknown) {
           this.value = value;
         }
         toNumber() {
@@ -37,7 +38,9 @@ describe("Ledger Service", () => {
 
   describe("recordEntry", () => {
     it("should create a new ledger record", async () => {
-      vi.mocked(prisma.financialLedgerRecord.create).mockResolvedValue({ id: "ledger-1" } as any);
+      vi.mocked(prisma.financialLedgerRecord.create).mockResolvedValue({
+        id: "ledger-1",
+      } as any);
 
       const params = {
         tenantId,
@@ -79,7 +82,10 @@ describe("Ledger Service", () => {
         description: "Initial deposit",
       };
 
-      const result = await ledgerService.recordEntry(params, mockTx as any);
+      const result = await ledgerService.recordEntry(
+        params,
+        mockTx as unknown as Prisma.TransactionClient,
+      );
 
       expect(result.id).toBe("tx-ledger-1");
       expect(mockTx.financialLedgerRecord.create).toHaveBeenCalled();
@@ -89,9 +95,11 @@ describe("Ledger Service", () => {
 
   describe("getProjectLedger", () => {
     it("should fetch records, total count, and correctly calculate balance", async () => {
-      vi.mocked(prisma.financialLedgerRecord.findMany).mockResolvedValue([{ id: "rec-1" }] as any);
+      vi.mocked(prisma.financialLedgerRecord.findMany).mockResolvedValue([
+        { id: "rec-1" },
+      ] as any);
       vi.mocked(prisma.financialLedgerRecord.count).mockResolvedValue(10);
-      
+
       // Mocking groupBy which returns an array of aggregate objects
       vi.mocked(prisma.financialLedgerRecord.groupBy).mockResolvedValue([
         { entryType: "CREDIT", _sum: { amount: new Prisma.Decimal(5000) } },
@@ -102,7 +110,7 @@ describe("Ledger Service", () => {
 
       expect(result.records).toHaveLength(1);
       expect(result.totalCount).toBe(10);
-      
+
       // 5000 - 1200 = 3800
       expect(result.totalCredits).toBe(5000);
       expect(result.totalDebits).toBe(1200);

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { dependencyService } from "../../../modules/tasks/services/dependency.service";
 import { prisma } from "@pillar/database";
@@ -29,7 +30,12 @@ describe("Dependency Service", () => {
         { id: "task-2", dependsOn: ["task-1"] },
       ] as any);
 
-      const result = await dependencyService.validateNoCycles(tenantId, projectId, "task-3", "task-2");
+      const result = await dependencyService.validateNoCycles(
+        tenantId,
+        projectId,
+        "task-3",
+        "task-2",
+      );
       expect(result).toBe(true);
     });
 
@@ -41,7 +47,12 @@ describe("Dependency Service", () => {
       ] as any);
 
       await expect(
-        dependencyService.validateNoCycles(tenantId, projectId, "task-2", "task-1")
+        dependencyService.validateNoCycles(
+          tenantId,
+          projectId,
+          "task-2",
+          "task-1",
+        ),
       ).rejects.toThrow("Cyclic dependency detected");
     });
 
@@ -54,7 +65,12 @@ describe("Dependency Service", () => {
       ] as any);
 
       await expect(
-        dependencyService.validateNoCycles(tenantId, projectId, "task-C", "task-A")
+        dependencyService.validateNoCycles(
+          tenantId,
+          projectId,
+          "task-C",
+          "task-A",
+        ),
       ).rejects.toThrow("Cyclic dependency detected");
     });
   });
@@ -62,9 +78,14 @@ describe("Dependency Service", () => {
   describe("calculateCriticalPath", () => {
     it("should correctly update task start and end dates based on dependencies", async () => {
       const baseDate = new Date("2026-07-01");
-      
+
       vi.mocked(prisma.task.findMany).mockResolvedValue([
-        { id: "task-1", dependsOn: [], startDate: baseDate, estimatedHours: 24 }, // 3 days
+        {
+          id: "task-1",
+          dependsOn: [],
+          startDate: baseDate,
+          estimatedHours: 24,
+        }, // 3 days
         { id: "task-2", dependsOn: ["task-1"], estimatedHours: 16 }, // 2 days
       ] as any);
 
@@ -77,7 +98,7 @@ describe("Dependency Service", () => {
           data: expect.objectContaining({
             startDate: expect.any(Date), // Should ideally be calculated to 2026-07-04
           }),
-        })
+        }),
       );
     });
   });
