@@ -3,15 +3,16 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { create } from "zustand";
 
 interface ProjectStore {
-  projects: any[];
-  setProjects: (projects: any[]) => void;
-  addProject: (project: any) => void;
+  projects: { id: string; name: string }[];
+  setProjects: (projects: { id: string; name: string }[]) => void;
+  addProject: (project: { id: string; name: string }) => void;
 }
 
 const useProjectStore = create<ProjectStore>((set) => ({
   projects: [],
   setProjects: (projects) => set({ projects }),
-  addProject: (project) => set((state) => ({ projects: [...state.projects, project] })),
+  addProject: (project) =>
+    set((state) => ({ projects: [...state.projects, project] })),
 }));
 
 describe("projectStore", () => {

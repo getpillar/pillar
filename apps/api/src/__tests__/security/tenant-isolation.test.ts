@@ -37,7 +37,9 @@ describe("Tenant Isolation", () => {
   });
 
   it("should prevent Tenant B from reading Tenant A's projects", async () => {
-    const projectA = await seedProject(app, tenantA.token, { name: "Project A" });
+    const projectA = await seedProject(app, tenantA.token, {
+      name: "Project A",
+    });
     tenantA.projectId = projectA.id;
 
     // Tenant A can read it
@@ -60,7 +62,7 @@ describe("Tenant Isolation", () => {
         "X-Tenant-ID": tenantB.id,
       },
     });
-    
+
     // Returns 404 instead of 403 to prevent enumeration
     expect(responseB.statusCode).toBe(404);
   });
@@ -80,7 +82,6 @@ describe("Tenant Isolation", () => {
 
     expect(responseB.statusCode).toBe(404);
   });
-
 
   it("should reject forged tenant headers (user not in tenant)", async () => {
     const response = await app.inject({
@@ -113,8 +114,12 @@ describe("Tenant Isolation", () => {
     expect(responseA.statusCode).toBe(200);
     const dataA = responseA.json().data.items;
     // Should only see Project A
-    expect(dataA.some((p: any) => p.name === "Project A")).toBe(true);
-    expect(dataA.some((p: any) => p.name === "Project B")).toBe(false);
+    expect(dataA.some((p: { name: string }) => p.name === "Project A")).toBe(
+      true,
+    );
+    expect(dataA.some((p: { name: string }) => p.name === "Project B")).toBe(
+      false,
+    );
 
     // List Tenant B's projects
     const responseB = await app.inject({
@@ -129,7 +134,11 @@ describe("Tenant Isolation", () => {
     expect(responseB.statusCode).toBe(200);
     const dataB = responseB.json().data.items;
     // Should only see Project B
-    expect(dataB.some((p: any) => p.name === "Project B")).toBe(true);
-    expect(dataB.some((p: any) => p.name === "Project A")).toBe(false);
+    expect(dataB.some((p: { name: string }) => p.name === "Project B")).toBe(
+      true,
+    );
+    expect(dataB.some((p: { name: string }) => p.name === "Project A")).toBe(
+      false,
+    );
   });
 });

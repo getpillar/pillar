@@ -56,37 +56,54 @@ export const cachePlugin = fp(async (fastify, opts: CachePluginOptions) => {
         }
         if (count > 0) await pipeline.exec();
       } catch (error) {
-        fastify.log.warn(`Redis invalidateByPattern error for pattern ${pattern}: ${error}`);
+        fastify.log.warn(
+          `Redis invalidateByPattern error for pattern ${pattern}: ${error}`,
+        );
       }
     },
-    generateListCacheKey: (prefix: string, tenantId: string, params: Record<string, any> = {}) => {
+    generateListCacheKey: (
+      prefix: string,
+      tenantId: string,
+      params: Record<string, unknown> = {},
+    ) => {
       // Sort keys to ensure deterministic hashing regardless of query param order
       const sortedParams = Object.keys(params)
         .sort()
-        .reduce((acc, key) => {
-          if (params[key] !== undefined && params[key] !== null) {
-            acc[key] = params[key];
-          }
-          return acc;
-        }, {} as Record<string, any>);
-      
+        .reduce(
+          (acc, key) => {
+            // eslint-disable-next-line security/detect-object-injection
+            if (params[key] !== undefined && params[key] !== null) {
+              // eslint-disable-next-line security/detect-object-injection
+              acc[key] = params[key];
+            }
+            return acc;
+          },
+          {} as Record<string, unknown>,
+        );
+
       const paramString = JSON.stringify(sortedParams);
       const hash = crypto.createHash("md5").update(paramString).digest("hex");
       return `${prefix}:${tenantId}:list:${hash}`;
-    }
+    },
   });
 });
 
 declare module "fastify" {
   interface FastifyInstance {
     cache: {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      get: (key: string) => Promise<any>;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      set: (key: string, value: any, ttlSeconds?: number) => Promise<void>;
+      get: <T = unknown>(key: string) => Promise<T | null>;
+      set: <T = unknown>(
+        key: string,
+        value: T,
+        ttlSeconds?: number,
+      ) => Promise<void>;
       del: (key: string) => Promise<void>;
       invalidateByPattern: (pattern: string) => Promise<void>;
-      generateListCacheKey: (prefix: string, tenantId: string, params?: Record<string, any>) => string;
+      generateListCacheKey: (
+        prefix: string,
+        tenantId: string,
+        params?: Record<string, unknown>,
+      ) => string;
     };
   }
 }

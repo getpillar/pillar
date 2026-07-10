@@ -130,6 +130,7 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
         <label className="block text-sm font-medium text-gray-300 mb-1">
           Score (0–100) *
           <span className="ml-2 text-xs text-gray-500">
+            {/* eslint-disable-next-line security/detect-object-injection */}
             Suggested: {DEFAULT_SCORES[selectedCategory]}
           </span>
         </label>
@@ -138,6 +139,7 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
           type="number"
           min={0}
           max={100}
+          // eslint-disable-next-line security/detect-object-injection
           defaultValue={DEFAULT_SCORES[selectedCategory]}
           required
           key={selectedCategory} // reset value when category changes

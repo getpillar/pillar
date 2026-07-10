@@ -5,7 +5,12 @@ import {
   createRoutingRule,
   deleteRoutingRule,
 } from "../services/rfi-routing.service.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "../../../common/utils/response.util.js";
 
 export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
   // Get all routing rules for a project
@@ -31,7 +36,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
 
       const rules = await getRoutingRules(projectId, tenantId);
       return sendSuccess(reply, rules.data);
-    }
+    },
   );
 
   // Create or update a routing rule
@@ -62,7 +67,11 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const body = request.body as any;
+      const body = request.body as {
+        specSection: string;
+        assigneeId: string;
+        defaultBallInCourt?: string;
+      };
       const tenantId = request.tenantId!;
 
       const rule = await createRoutingRule({
@@ -72,10 +81,14 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
       });
 
       if (rule.error) {
-        return sendBadRequest(reply, "INTERNAL_SERVER_ERROR", "Internal Server Error");
+        return sendBadRequest(
+          reply,
+          "INTERNAL_SERVER_ERROR",
+          "Internal Server Error",
+        );
       }
       return sendCreated(reply, rule.data);
-    }
+    },
   );
 
   // Delete a routing rule
@@ -105,6 +118,6 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
         return sendNotFound(reply, "Routing Rule");
       }
       return sendSuccess(reply, result.data);
-    }
+    },
   );
 }

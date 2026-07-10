@@ -34,7 +34,9 @@ describe("RBAC (Role-Based Access Control)", () => {
     tenantId = ownerAuth.tenantId;
 
     // Seed a project to test permissions on
-    const project = await seedProject(app, ownerToken, { name: "RBAC Project" });
+    const project = await seedProject(app, ownerToken, {
+      name: "RBAC Project",
+    });
     projectId = project.id;
 
     // Helper to invite user and get token (skipping email invite for tests by directly inserting or using an API if exists)
@@ -50,18 +52,18 @@ describe("RBAC (Role-Based Access Control)", () => {
         email,
         tenantName: `Temp ${email}`, // Registers a new tenant...
       });
-      
+
       // ...but we will re-assign them to our main tenant
       await prisma.tenantMembership.update({
         where: {
           tenantId_userId: {
             tenantId: auth.tenantId,
-            userId: auth.user.id
-          }
+            userId: auth.user.id,
+          },
         },
         data: {
           tenantId: tenantId,
-          role: role as any,
+          role: role as "admin" | "owner" | "member" | "viewer",
         },
       });
 

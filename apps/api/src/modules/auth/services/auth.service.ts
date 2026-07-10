@@ -18,7 +18,10 @@ function slugifyTenantName(value: string): string {
     .slice(0, 80);
 }
 
-async function generateUniqueTenantSlug(tx: any, seed: string): Promise<string> {
+async function generateUniqueTenantSlug(
+  tx: Prisma.TransactionClient,
+  seed: string,
+): Promise<string> {
   const baseSlug = slugifyTenantName(seed) || "workspace";
   let slug = baseSlug;
   let suffix = 1;
@@ -70,13 +73,25 @@ export const registerUser = async ({
         return { user, tenant };
       });
 
-      logger.info({ userId: result.user.id, tenantId: result.tenant.id }, "User registered successfully");
+      logger.info(
+        { userId: result.user.id, tenantId: result.tenant.id },
+        "User registered successfully",
+      );
       return { data: result };
-    } catch (error: any) {
-      if (error.code === "P2002" && String(error.meta?.target).includes("slug")) {
+    } catch (error: unknown) {
+      if (
+        (error as { code?: string; meta?: { target?: unknown } }).code ===
+          "P2002" &&
+        String(
+          (error as { meta?: { target?: unknown } }).meta?.target,
+        ).includes("slug")
+      ) {
         retries += 1;
         if (retries >= 3) {
-          logger.error(error, "Registration failed: Tenant slug generation exhausted retries");
+          logger.error(
+            error,
+            "Registration failed: Tenant slug generation exhausted retries",
+          );
           throw error;
         }
         continue;
@@ -112,7 +127,10 @@ export const loginUser = async ({
 
   const defaultMembership = user.memberships[0];
   if (!defaultMembership) {
-    logger.warn({ userId: user.id }, "Login failed: User has no tenant membership");
+    logger.warn(
+      { userId: user.id },
+      "Login failed: User has no tenant membership",
+    );
     return { error: "NO_TENANT" };
   }
 
@@ -154,7 +172,10 @@ export const verifyRefreshToken = async (hashedToken: string) => {
   // Token family tracking: if the token is already revoked, it means it's being reused.
   // This indicates a potential token theft. Revoke all tokens in the family.
   if (storedToken.revokedAt) {
-    logger.warn({ familyId: storedToken.familyId }, "Refresh token reuse detected. Revoking token family.");
+    logger.warn(
+      { familyId: storedToken.familyId },
+      "Refresh token reuse detected. Revoking token family.",
+    );
     await prisma.refreshToken.updateMany({
       where: { familyId: storedToken.familyId },
       data: { revokedAt: new Date() },

@@ -103,7 +103,7 @@ export function ProjectDetailPage() {
       });
       setShowUpdateForm(false);
     },
-    onError: (error: any) => {
+    onError: (error: AxiosError<{ message?: string }>) => {
       toast.error("Failed to post update", {
         description: error?.response?.data?.message || "Please try again.",
       });
@@ -123,7 +123,7 @@ export function ProjectDetailPage() {
         description: "A secure link has been generated.",
       });
     },
-    onError: (error: any) => {
+    onError: (error: AxiosError<{ message?: string }>) => {
       toast.error("Failed to enable portal", {
         description: error?.response?.data?.message || "Please try again.",
       });
@@ -282,7 +282,9 @@ export function ProjectDetailPage() {
       </Link>
 
       {/* Header Panel */}
-      <div className={`bg-[#0A0A0A] border border-[#1A1A1A] border-t-2 ${style.border} p-6 relative overflow-hidden rounded`}>
+      <div
+        className={`bg-[#0A0A0A] border border-[#1A1A1A] border-t-2 ${style.border} p-6 relative overflow-hidden rounded`}
+      >
         <div className="absolute inset-0 bg-gradient-to-br from-white/[0.003] to-transparent pointer-events-none" />
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
@@ -298,11 +300,15 @@ export function ProjectDetailPage() {
             {project.address && (
               <div className="flex items-center gap-2 mt-4 text-xs text-[#555]">
                 <MapPin className="h-3.5 w-3.5 text-[#3A3A3A] shrink-0" />
-                <span>{project.address}, {project.city}</span>
+                <span>
+                  {project.address}, {project.city}
+                </span>
               </div>
             )}
           </div>
-          <span className={`px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase self-start ${style.badge}`}>
+          <span
+            className={`px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase self-start ${style.badge}`}
+          >
             {project.status.replace("_", " ")}
           </span>
         </div>
@@ -313,7 +319,9 @@ export function ProjectDetailPage() {
             <span className="text-[10px] tracking-widest text-[#4A5568] uppercase font-bold">
               Overall Job Completion
             </span>
-            <span className="text-xs text-[#A68B5B] font-semibold">{progress}%</span>
+            <span className="text-xs text-[#A68B5B] font-semibold">
+              {progress}%
+            </span>
           </div>
           <div className="h-1 bg-[#151515] overflow-hidden rounded-full">
             <div
@@ -329,7 +337,9 @@ export function ProjectDetailPage() {
         <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#A68B5B]/30 to-transparent" />
         <div className="flex items-center gap-2 mb-6 border-b border-[#1A1A1A] pb-4">
           <Sparkles className="h-4 w-4 text-[#A68B5B]" />
-          <h2 className="text-xs font-bold tracking-widest text-white uppercase">Project Control Hub</h2>
+          <h2 className="text-xs font-bold tracking-widest text-white uppercase">
+            Project Control Hub
+          </h2>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {navigationSections.map((sec) => {
@@ -338,9 +348,14 @@ export function ProjectDetailPage() {
               <div key={sec.title} className="space-y-4">
                 <div className="flex items-center gap-2.5 pb-2 border-b border-[#1A1A1A]/80">
                   <div className="w-7 h-7 bg-[#111] border border-[#1A1A1A] flex items-center justify-center rounded">
-                    <SecIcon className="h-3.5 w-3.5 text-[#A68B5B] shrink-0" strokeWidth={1.5} />
+                    <SecIcon
+                      className="h-3.5 w-3.5 text-[#A68B5B] shrink-0"
+                      strokeWidth={1.5}
+                    />
                   </div>
-                  <h3 className="text-xs font-bold text-zinc-300 tracking-wider uppercase truncate">{sec.title}</h3>
+                  <h3 className="text-xs font-bold text-zinc-300 tracking-wider uppercase truncate">
+                    {sec.title}
+                  </h3>
                 </div>
                 <ul className="space-y-1">
                   {sec.links.map((link) => (
@@ -349,7 +364,9 @@ export function ProjectDetailPage() {
                         to={link.to}
                         className="group/link flex items-center justify-between text-xs text-[#718096] hover:text-white transition-colors py-1.5 px-2 hover:bg-[#111111]/[0.01] rounded"
                       >
-                        <span className="truncate group-hover/link:text-[#A68B5B] transition-colors">{link.label}</span>
+                        <span className="truncate group-hover/link:text-[#A68B5B] transition-colors">
+                          {link.label}
+                        </span>
                         <ChevronRight className="h-3 w-3 text-[#3A3A3A] group-hover/link:text-[#A68B5B] transition-all transform translate-x-0 group-hover/link:translate-x-0.5" />
                       </Link>
                     </li>
@@ -377,7 +394,10 @@ export function ProjectDetailPage() {
         <StatCard
           icon={DollarSign}
           label="Total Budget"
-          value={formatCurrency(Number(project.budget) || 0, project.currency || "USD")}
+          value={formatCurrency(
+            Number(project.budget) || 0,
+            project.currency || "USD",
+          )}
         />
         <StatCard
           icon={Calendar}
@@ -410,7 +430,9 @@ export function ProjectDetailPage() {
       {/* Tasks Grid */}
       <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded overflow-hidden">
         <div className="p-6 border-b border-[#1A1A1A] flex items-center justify-between">
-          <h2 className="text-xs font-bold tracking-widest text-white uppercase">Critical Action Tasks</h2>
+          <h2 className="text-xs font-bold tracking-widest text-white uppercase">
+            Critical Action Tasks
+          </h2>
           <span className="text-[10px] text-[#4A5568] bg-[#111] px-2 py-0.5 border border-[#1A1A1A] rounded-sm font-semibold font-mono">
             {tasksTotal} Total
           </span>
@@ -453,7 +475,9 @@ export function ProjectDetailPage() {
       <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded overflow-hidden">
         <div className="p-6 border-b border-[#1A1A1A] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xs font-bold tracking-widest text-white uppercase">Client Access Portal</h2>
+            <h2 className="text-xs font-bold tracking-widest text-white uppercase">
+              Client Access Portal
+            </h2>
             <p className="text-xs text-[#4A5568] mt-1">
               Issue a secure, read-only dashboard overview link for stakeholders
             </p>
@@ -475,9 +499,7 @@ export function ProjectDetailPage() {
                   disabled={disablePortalMutation.isPending}
                   className="px-4 py-2 text-[10px] font-bold tracking-wider uppercase border border-[#1D1D1D] bg-[#111] text-[#D4796E] hover:border-[#9E534F] transition-colors disabled:opacity-50 rounded"
                 >
-                  {disablePortalMutation.isPending
-                    ? "Disabling..."
-                    : "Disable"}
+                  {disablePortalMutation.isPending ? "Disabling..." : "Disable"}
                 </button>
               </>
             ) : (
@@ -498,9 +520,12 @@ export function ProjectDetailPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold text-zinc-300">Share token is active</p>
+                  <p className="text-xs font-semibold text-zinc-300">
+                    Share token is active
+                  </p>
                   <p className="text-xs text-[#4A5568] mt-1">
-                    Send the dynamic URL to the client. This will expire automatically.
+                    Send the dynamic URL to the client. This will expire
+                    automatically.
                   </p>
                 </div>
                 <button
@@ -527,7 +552,8 @@ export function ProjectDetailPage() {
             </div>
           ) : project.clientAccessEnabled ? (
             <p className="text-xs text-[#4A5568] tracking-wide uppercase font-medium">
-              Client access is active. Click Regenerate to access the secure link.
+              Client access is active. Click Regenerate to access the secure
+              link.
             </p>
           ) : (
             <p className="text-xs text-[#4A5568] tracking-wide uppercase font-medium">
@@ -541,7 +567,9 @@ export function ProjectDetailPage() {
       <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded">
         <div className="p-6 border-b border-[#1A1A1A] flex items-center justify-between">
           <div>
-            <h2 className="text-xs font-bold tracking-widest text-white uppercase">Project Updates</h2>
+            <h2 className="text-xs font-bold tracking-widest text-white uppercase">
+              Project Updates
+            </h2>
             <p className="text-xs text-[#4A5568] mt-1">
               Publish status reports for internal labor and tenant portals
             </p>
@@ -629,10 +657,15 @@ export function ProjectDetailPage() {
 
         <div className="divide-y divide-[#1A1A1A]">
           {updatesQuery.isLoading ? (
-            <div className="p-6 text-[#4A5568] text-xs uppercase tracking-wider">Loading update logs...</div>
+            <div className="p-6 text-[#4A5568] text-xs uppercase tracking-wider">
+              Loading update logs...
+            </div>
           ) : updatesQuery.data?.data?.data?.length ? (
             updatesQuery.data.data.data.map((update: UpdateItem) => (
-              <div key={update.id} className="p-6 hover:bg-[#111111]/[0.002] transition-colors">
+              <div
+                key={update.id}
+                className="p-6 hover:bg-[#111111]/[0.002] transition-colors"
+              >
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-semibold text-white text-sm tracking-tight">

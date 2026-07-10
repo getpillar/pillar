@@ -183,28 +183,77 @@ export function PerDiemPage() {
                     <div className="flex justify-between">
                       <span className="text-[#718096]">Location:</span>
                       <span className="font-medium">
-                        {calculateMutation.data.data.rate.city},{" "}
-                        {calculateMutation.data.data.rate.state}
+                        {
+                          (
+                            calculateMutation.data.data as unknown as {
+                              rate: { city: string; state: string };
+                              totalDays: number;
+                              totalLodging: number;
+                              totalMeals: number;
+                              totalAmount: number;
+                            }
+                          ).rate.city
+                        }
+                        ,{" "}
+                        {
+                          (
+                            calculateMutation.data.data as unknown as {
+                              rate: { city: string; state: string };
+                              totalDays: number;
+                              totalLodging: number;
+                              totalMeals: number;
+                              totalAmount: number;
+                            }
+                          ).rate.state
+                        }
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[#718096]">Total Days:</span>
                       <span className="font-medium">
-                        {calculateMutation.data.data.totalDays}
+                        {
+                          (
+                            calculateMutation.data.data as unknown as {
+                              rate: { city: string; state: string };
+                              totalDays: number;
+                              totalLodging: number;
+                              totalMeals: number;
+                              totalAmount: number;
+                            }
+                          ).totalDays
+                        }
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[#718096]">Lodging Total:</span>
                       <span className="font-medium">
                         {formatCurrency(
-                          calculateMutation.data.data.totalLodging,
+                          (
+                            calculateMutation.data.data as unknown as {
+                              rate: { city: string; state: string };
+                              totalDays: number;
+                              totalLodging: number;
+                              totalMeals: number;
+                              totalAmount: number;
+                            }
+                          ).totalLodging,
                         )}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[#718096]">M&IE Total:</span>
                       <span className="font-medium">
-                        {formatCurrency(calculateMutation.data.data.totalMeals)}
+                        {formatCurrency(
+                          (
+                            calculateMutation.data.data as unknown as {
+                              rate: { city: string; state: string };
+                              totalDays: number;
+                              totalLodging: number;
+                              totalMeals: number;
+                              totalAmount: number;
+                            }
+                          ).totalMeals,
+                        )}
                       </span>
                     </div>
                     <div className="pt-3 border-t flex justify-between items-center mt-2">
@@ -213,7 +262,15 @@ export function PerDiemPage() {
                       </span>
                       <span className="text-lg font-bold text-[#A68B5B]">
                         {formatCurrency(
-                          calculateMutation.data.data.totalAmount,
+                          (
+                            calculateMutation.data.data as unknown as {
+                              rate: { city: string; state: string };
+                              totalDays: number;
+                              totalLodging: number;
+                              totalMeals: number;
+                              totalAmount: number;
+                            }
+                          ).totalAmount,
                         )}
                       </span>
                     </div>

@@ -26,8 +26,8 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
         );
 
         return sendSuccess(reply, result.data);
-      } catch (err: any) {
-        if (err.message === "UNAUTHORIZED") {
+      } catch (err: unknown) {
+        if ((err as Error).message === "UNAUTHORIZED") {
           throw fastify.httpErrors.unauthorized("Invalid webhook signature");
         }
         throw err;

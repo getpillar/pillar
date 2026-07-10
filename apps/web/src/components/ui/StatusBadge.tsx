@@ -33,6 +33,7 @@ export function StatusBadge({
 }: StatusBadgeProps) {
   return (
     <span
+      // eslint-disable-next-line security/detect-object-injection
       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-widest border ${VARIANT_CLASSES[variant]} ${className}`}
     >
       {icon}

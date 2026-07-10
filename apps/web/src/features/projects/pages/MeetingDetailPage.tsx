@@ -138,8 +138,11 @@ export function MeetingDetailPage() {
   const toggleAttendeePresence = (index: number) => {
     if (!meeting.attendees) return;
     const newAttendees = [...meeting.attendees];
+    // eslint-disable-next-line security/detect-object-injection
     newAttendees[index] = {
+      // eslint-disable-next-line security/detect-object-injection
       ...newAttendees[index],
+      // eslint-disable-next-line security/detect-object-injection
       isPresent: !newAttendees[index].isPresent,
     };
     updateMutation.mutate({ attendees: newAttendees });

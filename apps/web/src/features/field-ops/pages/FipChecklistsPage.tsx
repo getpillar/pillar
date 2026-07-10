@@ -183,6 +183,7 @@ export function FipChecklistsPage() {
     value: string,
   ) => {
     const newItems = [...form.items];
+    // eslint-disable-next-line security/detect-object-injection
     newItems[index][field] = value;
     setForm({ ...form, items: newItems });
   };
@@ -746,6 +747,7 @@ function SummaryCard({
     <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-5">
       <div className="flex items-center gap-3">
         <div
+          // eslint-disable-next-line security/detect-object-injection
           className={`w-10 h-10 border flex items-center justify-center ${accentColors[accent]}`}
         >
           <Icon className="h-5 w-5" strokeWidth={1.5} />

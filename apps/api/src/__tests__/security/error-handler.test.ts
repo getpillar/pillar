@@ -12,32 +12,43 @@ describe("Error Handler", () => {
     await app.register(errorHandler);
 
     app.post("/validation", async () => {
-      throw new ZodError([{ code: "custom", message: "Test validation error", path: ["name"] }]);
+      throw new ZodError([
+        { code: "custom", message: "Test validation error", path: ["name"] },
+      ]);
     });
 
     app.get("/prisma-not-found", async () => {
       throw new Prisma.PrismaClientKnownRequestError("Record not found", {
         code: "P2025",
-        clientVersion: "5"
+        clientVersion: "5",
       });
     });
 
     app.get("/prisma-conflict", async () => {
-      throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
-        code: "P2002",
-        clientVersion: "5",
-        meta: { target: ["email"] }
-      });
+      throw new Prisma.PrismaClientKnownRequestError(
+        "Unique constraint failed",
+        {
+          code: "P2002",
+          clientVersion: "5",
+          meta: { target: ["email"] },
+        },
+      );
     });
 
     app.get("/jwt", async () => {
-      const error: any = new Error("Unauthorized");
+      const error = new Error("Unauthorized") as Error & {
+        code: string;
+        statusCode?: number;
+      };
       error.code = "FST_JWT_AUTHORIZATION_TOKEN_INVALID";
       throw error;
     });
 
     app.post("/payload-too-large", async () => {
-      const error: any = new Error("Payload Too Large");
+      const error = new Error("Payload Too Large") as Error & {
+        code: string;
+        statusCode?: number;
+      };
       error.statusCode = 413;
       error.code = "FST_ERR_CTP_BODY_TOO_LARGE";
       throw error;
@@ -58,7 +69,7 @@ describe("Error Handler", () => {
     const response = await app.inject({
       method: "POST",
       url: "/validation",
-      payload: {}, 
+      payload: {},
     });
 
     expect(response.statusCode).toBe(400);

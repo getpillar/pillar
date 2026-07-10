@@ -31,7 +31,7 @@ export async function getTestContext(): Promise<TestContext> {
   // Handle concurrent requests if isolate: false is somehow parallel
   if (isInitializing) {
     while (!sharedContext) {
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
     }
     return sharedContext!;
   }
@@ -52,14 +52,13 @@ export async function getTestContext(): Promise<TestContext> {
   } finally {
     isInitializing = false;
   }
-  
+
   return sharedContext;
 }
 
-
 export async function createAuthenticatedUser(
   app: FastifyInstance,
-  overrides?: { email?: string; password?: string; tenantName?: string }
+  overrides?: { email?: string; password?: string; tenantName?: string },
 ) {
   const email = overrides?.email || `test-${Date.now()}@example.com`;
   const password = overrides?.password || "Password123!";
@@ -92,9 +91,10 @@ export async function createAuthenticatedUser(
 export function injectAuthenticated(
   app: FastifyInstance,
   token: string,
-  opts: InjectOptions | string
+  opts: InjectOptions | string,
 ) {
-  const options: InjectOptions = typeof opts === "string" ? { url: opts } : opts;
+  const options: InjectOptions =
+    typeof opts === "string" ? { url: opts } : opts;
   const headers = {
     ...(options.headers || {}),
     Authorization: `Bearer ${token}`,
@@ -108,7 +108,7 @@ export function injectAuthenticated(
 
 export async function createSecondTenant(
   app: FastifyInstance,
-  emailPrefix = "second"
+  emailPrefix = "second",
 ) {
   return createAuthenticatedUser(app, {
     email: `${emailPrefix}-${Date.now()}@example.com`,
@@ -119,7 +119,7 @@ export async function createSecondTenant(
 export async function seedProject(
   app: FastifyInstance,
   token: string,
-  data?: any
+  data?: Record<string, unknown>,
 ) {
   const response = await injectAuthenticated(app, token, {
     method: "POST",
@@ -138,7 +138,7 @@ export async function seedTask(
   app: FastifyInstance,
   token: string,
   projectId: string,
-  data?: any
+  data?: Record<string, unknown>,
 ) {
   const response = await injectAuthenticated(app, token, {
     method: "POST",
@@ -155,16 +155,19 @@ export async function seedTask(
 }
 
 export async function cleanDatabase() {
-
   try {
     // For a deterministic truncate that doesn't rely on querying pg_tables:
     const tableNames = await prisma.$queryRaw<
       Array<{ tablename: string }>
     >`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename != '_prisma_migrations'`;
-    
+
     if (tableNames.length > 0) {
-      const truncateQuery = tableNames.map(t => `"public"."${t.tablename}"`).join(", ");
-      await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${truncateQuery} CASCADE;`);
+      const truncateQuery = tableNames
+        .map((t) => `"public"."${t.tablename}"`)
+        .join(", ");
+      await prisma.$executeRawUnsafe(
+        `TRUNCATE TABLE ${truncateQuery} CASCADE;`,
+      );
     }
   } catch (error) {
     console.error("Database cleanup failed:", error);

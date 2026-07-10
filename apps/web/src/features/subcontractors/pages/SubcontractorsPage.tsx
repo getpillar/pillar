@@ -21,6 +21,7 @@ function sanitizeFormData(
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(raw)) {
     if (value !== "" && value !== null && value !== undefined) {
+      // eslint-disable-next-line security/detect-object-injection
       clean[key] = value;
     }
   }

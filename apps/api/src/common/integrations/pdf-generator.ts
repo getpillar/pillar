@@ -60,7 +60,9 @@ export const uploadPdfToS3Mock = async (
   // In a real implementation, this would use AWS SDK (S3 client)
   // For our Staff Engineering blueprint, we mock the S3 response to maintain statelessness
   // but we can write to the OS temp directory just so the file actually exists locally if needed for debugging
-  const tmpPath = path.join(os.tmpdir(), filename);
+  const safeFilename = path.basename(filename);
+  const tmpPath = path.join(os.tmpdir(), safeFilename);
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   fs.writeFileSync(tmpPath, buffer);
 
   // Return a realistic looking S3 URL
@@ -199,11 +201,12 @@ export const generateOwnerWeeklyReportPdf = async (data: {
       const arrayBuffer = await response.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
       return `data:${response.headers.get("content-type") || "image/jpeg"};base64,${buffer.toString("base64")}`;
-    } catch (error) {
+    } catch {
       return null; // Silently fail image fetch for report stability
     }
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const photoContents: any[] = [];
   if (photos.length > 0) {
     for (const photo of photos) {

@@ -21,7 +21,7 @@ const STATUS_TO_CODE: Record<number, string> = {
 const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
   fastify.setErrorHandler((error, request, reply) => {
     request.log.error(error);
-    const errStatusCode = (error as any).statusCode || 500;
+    const errStatusCode = (error as { statusCode?: number }).statusCode || 500;
     if (
       errStatusCode >= 500 ||
       !(
@@ -122,6 +122,7 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
       message = "Internal server error";
     }
 
+    // eslint-disable-next-line security/detect-object-injection
     const code = STATUS_TO_CODE[statusCode] || "ERROR";
 
     return reply.status(statusCode).send({

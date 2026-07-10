@@ -15,7 +15,7 @@ export const perDiemApi = {
   },
 
   calculate: async (payload: CalculatePerDiemPayload) => {
-    const { data } = await api.post<{ data: any }>(
+    const { data } = await api.post<{ data: Record<string, unknown> }>(
       "/per-diem/calculate",
       payload,
     );

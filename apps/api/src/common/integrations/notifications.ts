@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@pillar/database";
+import type { PrismaClient, Prisma } from "@pillar/database";
 import { Queue } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { createRedisConnection } from "../redis.js";
@@ -38,7 +38,10 @@ type NotifyInput = {
   preferenceKey?: NotificationPreferenceKey;
 };
 
-export async function notifyUsers(_prisma: PrismaClient, input: NotifyInput) {
+export async function notifyUsers(
+  _prisma: PrismaClient | Prisma.TransactionClient,
+  input: NotifyInput,
+) {
   await backgroundQueue.add("process-notifications", input, {
     removeOnComplete: true,
     attempts: 3,

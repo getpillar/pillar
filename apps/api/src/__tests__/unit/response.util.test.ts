@@ -12,25 +12,28 @@ import type { FastifyReply } from "fastify";
 describe("Response Utils", () => {
   // Simple mock for FastifyReply
   const mockReply = () => {
-    const reply: any = {
+    const reply = {
       statusCode: 200,
-      payload: null,
-      status: (code: number) => {
-        reply.statusCode = code;
-        return reply;
+      payload: null as unknown,
+      status: function (code: number) {
+        this.statusCode = code;
+        return this;
       },
-      send: (payload: any) => {
-        reply.payload = payload;
-        return reply;
+      send: function (payload: unknown) {
+        this.payload = payload;
+        return this;
       },
     };
-    return reply as FastifyReply & { statusCode: number; payload: any };
+    return reply as unknown as FastifyReply & {
+      statusCode: number;
+      payload: unknown;
+    };
   };
 
   it("sendSuccess", () => {
     const reply = mockReply();
     sendSuccess(reply, { id: 1 });
-    
+
     expect(reply.statusCode).toBe(200);
     expect(reply.payload).toEqual({ success: true, data: { id: 1 } });
   });
@@ -38,7 +41,7 @@ describe("Response Utils", () => {
   it("sendCreated", () => {
     const reply = mockReply();
     sendCreated(reply, { id: 2 });
-    
+
     expect(reply.statusCode).toBe(201);
     expect(reply.payload).toEqual({ success: true, data: { id: 2 } });
   });
@@ -46,7 +49,7 @@ describe("Response Utils", () => {
   it("sendNotFound", () => {
     const reply = mockReply();
     sendNotFound(reply, "User");
-    
+
     expect(reply.statusCode).toBe(404);
     expect(reply.payload).toEqual({
       success: false,
@@ -57,7 +60,7 @@ describe("Response Utils", () => {
   it("sendBadRequest", () => {
     const reply = mockReply();
     sendBadRequest(reply, "INVALID_INPUT", "Bad format");
-    
+
     expect(reply.statusCode).toBe(400);
     expect(reply.payload).toEqual({
       success: false,
@@ -68,7 +71,7 @@ describe("Response Utils", () => {
   it("sendUnauthorized", () => {
     const reply = mockReply();
     sendUnauthorized(reply, "TOKEN_EXPIRED", "Token is dead");
-    
+
     expect(reply.statusCode).toBe(401);
     expect(reply.payload).toEqual({
       success: false,
@@ -79,7 +82,7 @@ describe("Response Utils", () => {
   it("sendForbidden", () => {
     const reply = mockReply();
     sendForbidden(reply, "NO_ACCESS", "Not allowed");
-    
+
     expect(reply.statusCode).toBe(403);
     expect(reply.payload).toEqual({
       success: false,

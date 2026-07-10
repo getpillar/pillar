@@ -27,6 +27,7 @@ function sanitizeFormData(
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(raw)) {
     if (value !== "" && value !== null && value !== undefined) {
+      // eslint-disable-next-line security/detect-object-injection
       clean[key] = value;
     }
   }
@@ -51,31 +52,46 @@ interface ProjectItem {
   _count?: { tasks: number; members: number };
 }
 
-const STATUS_STYLES: Record<string, { badge: string; border: string }> = {
-  planning: {
-    badge: "bg-[#718096]/10 text-[#718096] border border-[#718096]/20",
-    border: "border-t-[#718096]",
-  },
-  active: {
-    badge: "bg-[#A68B5B]/10 text-[#A68B5B] border border-[#A68B5B]/20",
-    border: "border-t-[#A68B5B]",
-  },
-  on_hold: {
-    badge: "bg-[#9E534F]/10 text-[#D4796E] border border-[#9E534F]/20",
-    border: "border-t-[#9E534F]",
-  },
-  completed: {
-    badge: "bg-[#4A9079]/10 text-[#4A9079] border border-[#4A9079]/20",
-    border: "border-t-[#4A9079]",
-  },
-  cancelled: {
-    badge: "bg-[#9E534F]/10 text-[#9E534F] border border-[#9E534F]/20",
-    border: "border-t-[#9E534F]",
-  },
-};
+const STATUS_STYLES = new Map<string, { badge: string; border: string }>([
+  [
+    "planning",
+    {
+      badge: "bg-[#718096]/10 text-[#718096] border border-[#718096]/20",
+      border: "border-t-[#718096]",
+    },
+  ],
+  [
+    "active",
+    {
+      badge: "bg-[#A68B5B]/10 text-[#A68B5B] border border-[#A68B5B]/20",
+      border: "border-t-[#A68B5B]",
+    },
+  ],
+  [
+    "on_hold",
+    {
+      badge: "bg-[#9E534F]/10 text-[#D4796E] border border-[#9E534F]/20",
+      border: "border-t-[#9E534F]",
+    },
+  ],
+  [
+    "completed",
+    {
+      badge: "bg-[#4A9079]/10 text-[#4A9079] border border-[#4A9079]/20",
+      border: "border-t-[#4A9079]",
+    },
+  ],
+  [
+    "cancelled",
+    {
+      badge: "bg-[#9E534F]/10 text-[#9E534F] border border-[#9E534F]/20",
+      border: "border-t-[#9E534F]",
+    },
+  ],
+]);
 
 function getStatusStyles(status: string) {
-  return STATUS_STYLES[status] || STATUS_STYLES.planning;
+  return STATUS_STYLES.get(status) || STATUS_STYLES.get("planning")!;
 }
 
 export function ProjectsPage() {
@@ -109,7 +125,7 @@ export function ProjectsPage() {
       });
       setShowCreate(false);
     },
-    onError: (error: any) => {
+    onError: (error: AxiosError<{ message?: string }>) => {
       toast.error("Failed to create project", {
         description: error?.response?.data?.message || "Please try again.",
       });
@@ -130,7 +146,8 @@ export function ProjectsPage() {
             Projects
           </h1>
           <p className="text-sm text-[#4A5568] mt-0.5">
-            Synchronize BIM sheets, budgets, and labor metrics across your workspaces
+            Synchronize BIM sheets, budgets, and labor metrics across your
+            workspaces
           </p>
         </div>
         <button
@@ -154,15 +171,15 @@ export function ProjectsPage() {
             className="w-full pl-11 pr-4 py-3 bg-[#0A0A0A] border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 transition-all duration-300 rounded"
           />
         </div>
-        
+
         <div className="flex items-center gap-2 bg-[#0A0A0A] border border-[#1A1A1A] rounded p-1">
-          <button 
+          <button
             onClick={() => setViewMode("grid")}
             className={`p-2 rounded flex items-center justify-center transition-colors ${viewMode === "grid" ? "bg-[#1A1A1A] text-white" : "text-[#4A5568] hover:text-[#718096]"}`}
           >
             <LayoutGrid className="h-4 w-4" />
           </button>
-          <button 
+          <button
             onClick={() => setViewMode("map")}
             className={`p-2 rounded flex items-center justify-center transition-colors ${viewMode === "map" ? "bg-[#1A1A1A] text-white" : "text-[#4A5568] hover:text-[#718096]"}`}
           >
@@ -211,31 +228,35 @@ export function ProjectsPage() {
               >
                 {/* Visual Glow */}
                 <div className="absolute inset-0 bg-gradient-to-br from-white/[0.005] to-transparent pointer-events-none" />
-                
+
                 <div>
                   <div className="flex items-start justify-between mb-4">
-                    <span className={`px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${style.badge}`}>
+                    <span
+                      className={`px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${style.badge}`}
+                    >
                       {project.status.replace("_", " ")}
                     </span>
                     <ArrowUpRight className="w-4 h-4 text-[#3A3A3A] group-hover:text-[#A68B5B] transition-colors duration-300" />
                   </div>
-                  
+
                   <h3 className="text-lg font-semibold text-white mb-2 group-hover:text-[#A68B5B] transition-colors duration-300 tracking-tight">
                     {project.name}
                   </h3>
-                  
+
                   <p className="text-sm text-[#555] group-hover:text-zinc-400 transition-colors line-clamp-2 mb-6">
                     {project.description || "No description provided."}
                   </p>
                 </div>
-                
+
                 <div className="space-y-4">
                   {/* Progress Bar (Defaults to 0 if not provided but we display it if present) */}
                   {project.progress !== undefined && (
                     <div>
                       <div className="flex justify-between text-[10px] text-[#4A5568] font-bold uppercase tracking-wider mb-1">
                         <span>Progress</span>
-                        <span className="font-mono text-zinc-300">{project.progress}%</span>
+                        <span className="font-mono text-zinc-300">
+                          {project.progress}%
+                        </span>
                       </div>
                       <div className="w-full h-1 bg-[#1A1A1A] rounded-full overflow-hidden">
                         <div
@@ -250,7 +271,9 @@ export function ProjectsPage() {
                   <div className="pt-4 border-t border-[#1A1A1A]/60 flex items-center justify-between text-xs text-[#4A5568]">
                     <div className="flex items-center gap-1.5 truncate pr-2">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-[#3A3A3A]" />
-                      <span className="truncate">{project.city || "Unspecified"}</span>
+                      <span className="truncate">
+                        {project.city || "Unspecified"}
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Tag className="h-3.5 w-3.5 text-[#3A3A3A]" />
@@ -259,17 +282,21 @@ export function ProjectsPage() {
                       </span>
                     </div>
                   </div>
-                  
+
                   {/* Task & Member Counts */}
                   {project._count && (
                     <div className="flex items-center gap-4 text-[10px] font-semibold text-[#4A5568] uppercase tracking-wider bg-[#111111]/30 p-2 border border-[#1A1A1A]/40 rounded-sm">
                       <span className="flex items-center gap-1.5">
                         <FolderKanban className="h-3.5 w-3.5 text-[#3A3A3A]" />
-                        <span className="text-zinc-400">{project._count.tasks} Tasks</span>
+                        <span className="text-zinc-400">
+                          {project._count.tasks} Tasks
+                        </span>
                       </span>
                       <span className="flex items-center gap-1.5">
                         <Users className="h-3.5 w-3.5 text-[#3A3A3A]" />
-                        <span className="text-zinc-400">{project._count.members} Members</span>
+                        <span className="text-zinc-400">
+                          {project._count.members} Members
+                        </span>
                       </span>
                     </div>
                   )}
@@ -286,7 +313,7 @@ export function ProjectsPage() {
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] w-full max-w-md p-8 shadow-2xl relative overflow-hidden rounded">
             {/* Top gold bar gradient */}
             <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#A68B5B]/40 to-transparent" />
-            
+
             <button
               onClick={() => setShowCreate(false)}
               className="absolute top-4 right-4 text-[#4A5568] hover:text-white transition-colors"
@@ -300,7 +327,7 @@ export function ProjectsPage() {
             <p className="text-xs text-[#4A5568] mb-6">
               Establish a new building project within your active tenant ledger
             </p>
-            
+
             <form
               onSubmit={(e) => {
                 e.preventDefault();

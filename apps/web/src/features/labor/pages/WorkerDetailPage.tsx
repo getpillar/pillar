@@ -239,6 +239,7 @@ export const WorkerDetailPage: React.FC = () => {
           </div>
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           <ShiftCalendar
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             shifts={(worker as any).shifts || []}
             startDate={format(new Date(), "yyyy-MM-dd")}
             endDate={format(new Date(), "yyyy-MM-dd")}

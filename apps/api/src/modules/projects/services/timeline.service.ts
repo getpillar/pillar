@@ -8,6 +8,7 @@ function getStatusColor(status: string): string {
     blocked: "#EF4444",
     on_hold: "#F59E0B",
   };
+  // eslint-disable-next-line security/detect-object-injection
   return colors[status] || "#6B7280";
 }
 

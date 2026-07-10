@@ -8,7 +8,11 @@ import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import * as ProjectService from "../services/project.service.js";
 import * as ScopeCreepService from "../services/scope-creep.service.js";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "../../../common/utils/response.util.js";
 
 const createProjectSchema = z.object({
   name: z.string().min(1),
@@ -48,7 +52,12 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       request.query,
     );
 
-    const cacheKey = fastify.cache.generateListCacheKey("projects", tenantId, { status, search, page, limit });
+    const cacheKey = fastify.cache.generateListCacheKey("projects", tenantId, {
+      status,
+      search,
+      page,
+      limit,
+    });
     const cached = await fastify.cache.get(cacheKey);
     if (cached) {
       return sendSuccess(reply, cached);
@@ -68,96 +77,114 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Get single project
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const cacheKey = `project:${tenantId}:${id}`;
-    const cachedProject = await fastify.cache.get(cacheKey);
-    if (cachedProject) {
-      return sendSuccess(reply, cachedProject);
-    }
+      const cacheKey = `project:${tenantId}:${id}`;
+      const cachedProject = await fastify.cache.get(cacheKey);
+      if (cachedProject) {
+        return sendSuccess(reply, cachedProject);
+      }
 
-    const project = await ProjectService.getProjectById(id, tenantId!);
+      const project = await ProjectService.getProjectById(id, tenantId!);
 
-    if (!project) {
-      return sendNotFound(reply, "Project");
-    }
-
-    await fastify.cache.set(cacheKey, project);
-    return sendSuccess(reply, project);
-  });
-
-  // Get project scope creep
-  fastify.get("/:id/scope-creep", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-
-    try {
-      const data = await ScopeCreepService.getScopeCreepData(id, tenantId);
-      return sendSuccess(reply, data);
-    } catch (error: any) {
-      if (error.message === "Project not found") {
+      if (!project) {
         return sendNotFound(reply, "Project");
       }
-      throw error;
-    }
-  });
+
+      await fastify.cache.set(cacheKey, project);
+      return sendSuccess(reply, project);
+    },
+  );
+
+  // Get project scope creep
+  fastify.get(
+    "/:id/scope-creep",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+
+      try {
+        const data = await ScopeCreepService.getScopeCreepData(id, tenantId);
+        return sendSuccess(reply, data);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } catch (error: any) {
+        if (error.message === "Project not found") {
+          return sendNotFound(reply, "Project");
+        }
+        throw error;
+      }
+    },
+  );
 
   // Create project
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createProjectSchema.parse(request.body);
+      const body = createProjectSchema.parse(request.body);
 
-    const project = await ProjectService.createProject({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const project = await ProjectService.createProject({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
+      await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
 
-    return sendCreated(reply, project);
-  });
+      return sendCreated(reply, project);
+    },
+  );
 
   // Update project
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const body = updateProjectSchema.parse(request.body);
+      const body = updateProjectSchema.parse(request.body);
 
-    const project = await ProjectService.updateProject(id, tenantId!, body);
+      const project = await ProjectService.updateProject(id, tenantId!, body);
 
-    if (!project) {
-      return sendNotFound(reply, "Project");
-    }
+      if (!project) {
+        return sendNotFound(reply, "Project");
+      }
 
-    await fastify.cache.del(`project:${tenantId}:${id}`);
-    await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
-    return sendSuccess(reply, project);
-  });
+      await fastify.cache.del(`project:${tenantId}:${id}`);
+      await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
+      return sendSuccess(reply, project);
+    },
+  );
 
   // Delete project
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const success = await ProjectService.deleteProject(id, tenantId!);
+      const success = await ProjectService.deleteProject(id, tenantId!);
 
-    if (!success) {
-      return sendNotFound(reply, "Project");
-    }
+      if (!success) {
+        return sendNotFound(reply, "Project");
+      }
 
-    await fastify.cache.del(`project:${tenantId}:${id}`);
-    await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
-    return reply.status(204).send();
-  });
+      await fastify.cache.del(`project:${tenantId}:${id}`);
+      await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
+      return reply.status(204).send();
+    },
+  );
 
   // Get project dashboard/summary
   fastify.get("/:id/dashboard", async (request, reply) => {
@@ -197,9 +224,8 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     // Use our new health service
-    const { getProjectHealth } = await import(
-      "../services/project-health.service.js"
-    );
+    const { getProjectHealth } =
+      await import("../services/project-health.service.js");
     const healthResult = await getProjectHealth(id, tenantId);
 
     if (!healthResult) {

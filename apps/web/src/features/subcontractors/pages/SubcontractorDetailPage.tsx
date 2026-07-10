@@ -24,7 +24,10 @@ export function SubcontractorDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [newAccessData, setNewAccessData] = useState<{ accessToken: string; portalUrl: string } | null>(null);
+  const [newAccessData, setNewAccessData] = useState<{
+    accessToken: string;
+    portalUrl: string;
+  } | null>(null);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["subcontractor", id],
@@ -32,7 +35,11 @@ export function SubcontractorDetailPage() {
     enabled: !!id,
   });
 
-  const { data: genomeData, refetch: refetchGenome, isFetching: isFetchingGenome } = useQuery({
+  const {
+    data: genomeData,
+    refetch: refetchGenome,
+    isFetching: isFetchingGenome,
+  } = useQuery({
     queryKey: ["subcontractor-genome", id],
     queryFn: () => api.get(`/subcontractors/${id}/genome`),
     enabled: !!id,
@@ -132,7 +139,7 @@ export function SubcontractorDetailPage() {
           {/* Performance Genome Section */}
           <section className="bg-[#0A0A0A] border border-[#A68B5B]/30 p-6 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-64 h-64 bg-[#A68B5B]/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-            
+
             <div className="flex items-center justify-between mb-6 relative z-10">
               <h2 className="text-sm font-medium text-white uppercase tracking-wider flex items-center gap-2">
                 <Activity className="h-4 w-4 text-[#A68B5B]" />
@@ -140,10 +147,14 @@ export function SubcontractorDetailPage() {
               </h2>
               <button
                 onClick={() => recalculateGenomeMutation.mutate()}
-                disabled={recalculateGenomeMutation.isPending || isFetchingGenome}
+                disabled={
+                  recalculateGenomeMutation.isPending || isFetchingGenome
+                }
                 className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-[#A68B5B] hover:text-white transition-colors disabled:opacity-50"
               >
-                <RefreshCw className={`h-3 w-3 ${recalculateGenomeMutation.isPending || isFetchingGenome ? "animate-spin" : ""}`} />
+                <RefreshCw
+                  className={`h-3 w-3 ${recalculateGenomeMutation.isPending || isFetchingGenome ? "animate-spin" : ""}`}
+                />
                 Recalculate
               </button>
             </div>
@@ -161,34 +172,68 @@ export function SubcontractorDetailPage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                   {[
-                    { label: "On-Time", score: genomeData.data.data.onTimeScore },
-                    { label: "Quality", score: genomeData.data.data.qualityScore },
-                    { label: "Safety", score: genomeData.data.data.safetyScore },
-                    { label: "Compliance", score: genomeData.data.data.complianceScore },
-                    { label: "Financial", score: genomeData.data.data.financialScore },
+                    {
+                      label: "On-Time",
+                      score: genomeData.data.data.onTimeScore,
+                    },
+                    {
+                      label: "Quality",
+                      score: genomeData.data.data.qualityScore,
+                    },
+                    {
+                      label: "Safety",
+                      score: genomeData.data.data.safetyScore,
+                    },
+                    {
+                      label: "Compliance",
+                      score: genomeData.data.data.complianceScore,
+                    },
+                    {
+                      label: "Financial",
+                      score: genomeData.data.data.financialScore,
+                    },
                   ].map((stat, i) => (
-                    <div key={i} className="bg-[#111111] border border-[#1A1A1A] p-3">
-                      <div className="text-[10px] text-[#718096] uppercase tracking-wider mb-1">{stat.label}</div>
-                      <div className="text-lg text-white font-medium">{Number(stat.score).toFixed(0)}</div>
+                    <div
+                      key={i}
+                      className="bg-[#111111] border border-[#1A1A1A] p-3"
+                    >
+                      <div className="text-[10px] text-[#718096] uppercase tracking-wider mb-1">
+                        {stat.label}
+                      </div>
+                      <div className="text-lg text-white font-medium">
+                        {Number(stat.score).toFixed(0)}
+                      </div>
                       <div className="w-full bg-[#1A1A1A] h-1 mt-2">
-                        <div 
-                          className="bg-[#A68B5B] h-1" 
-                          style={{ width: `${Math.max(0, Math.min(100, Number(stat.score)))}%` }} 
+                        <div
+                          className="bg-[#A68B5B] h-1"
+                          style={{
+                            width: `${Math.max(0, Math.min(100, Number(stat.score)))}%`,
+                          }}
                         />
                       </div>
                     </div>
                   ))}
                 </div>
-                
+
                 <div className="text-xs text-[#4A5568] flex justify-between items-center pt-2">
-                  <span>Based on {genomeData.data.data.totalTasks} total tasks evaluated.</span>
-                  <span>Updated: {new Date(genomeData.data.data.lastCalculatedAt).toLocaleDateString()}</span>
+                  <span>
+                    Based on {genomeData.data.data.totalTasks} total tasks
+                    evaluated.
+                  </span>
+                  <span>
+                    Updated:{" "}
+                    {new Date(
+                      genomeData.data.data.lastCalculatedAt,
+                    ).toLocaleDateString()}
+                  </span>
                 </div>
               </div>
             ) : (
               <div className="text-center py-6 relative z-10 border border-dashed border-[#1A1A1A]">
                 <TrendingUp className="h-6 w-6 text-[#4A5568] mx-auto mb-2" />
-                <p className="text-sm text-[#718096] mb-4">No performance genome generated yet.</p>
+                <p className="text-sm text-[#718096] mb-4">
+                  No performance genome generated yet.
+                </p>
                 <button
                   onClick={() => recalculateGenomeMutation.mutate()}
                   disabled={recalculateGenomeMutation.isPending}
@@ -255,6 +300,7 @@ export function SubcontractorDetailPage() {
             </h2>
             {sub.tasks && sub.tasks.length > 0 ? (
               <div className="space-y-4">
+                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                 {sub.tasks.map((task: any) => (
                   <div
                     key={task.id}
@@ -329,7 +375,9 @@ export function SubcontractorDetailPage() {
                             {newAccessData.portalUrl}
                           </code>
                           <button
-                            onClick={() => copyToClipboard(newAccessData.portalUrl)}
+                            onClick={() =>
+                              copyToClipboard(newAccessData.portalUrl)
+                            }
                             className="p-1.5 bg-[#1A1A1A] text-[#718096] hover:text-white"
                           >
                             <Copy className="h-4 w-4" />

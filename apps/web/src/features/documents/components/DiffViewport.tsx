@@ -54,17 +54,21 @@ export function DiffViewport({
   const { computeDiff, diffResult, isComputing } = useDiffEngine();
 
   // Helper to hex to RGBA array
-  const hexToRgba = (hex: string): [number, number, number, number] => {
+  const hexToRgba = (colorStr: string): [number, number, number, number] => {
     // This is a naive implementation assuming rgba string like "rgba(60, 180, 100, 0.5)"
-    const match = hex.match(
-      /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/,
-    );
-    if (match) {
+    if (!colorStr.startsWith("rgb")) return [0, 0, 0, 1];
+
+    const parts = colorStr
+      .replace(/^rgba?\(/, "")
+      .replace(/\)$/, "")
+      .split(",");
+
+    if (parts.length >= 3) {
       return [
-        parseInt(match[1]),
-        parseInt(match[2]),
-        parseInt(match[3]),
-        match[4] ? parseFloat(match[4]) : 1,
+        parseInt(parts[0].trim(), 10),
+        parseInt(parts[1].trim(), 10),
+        parseInt(parts[2].trim(), 10),
+        parts[3] ? parseFloat(parts[3].trim()) : 1,
       ];
     }
     return [0, 0, 0, 1]; // fallback

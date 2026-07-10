@@ -20,7 +20,8 @@ export const createRoutingRule = async (params: {
   assigneeId: string;
   defaultBallInCourt?: string;
 }) => {
-  const { tenantId, projectId, specSection, assigneeId, defaultBallInCourt } = params;
+  const { tenantId, projectId, specSection, assigneeId, defaultBallInCourt } =
+    params;
 
   try {
     const rule = await prisma.specSectionRoutingRule.upsert({
@@ -59,7 +60,7 @@ export const deleteRoutingRule = async (id: string, tenantId: string) => {
       where: { id, tenantId },
     });
     return { data: { success: true } };
-  } catch (error) {
+  } catch {
     return { error: "NOT_FOUND" };
   }
 };
@@ -69,14 +70,17 @@ export const deleteRoutingRule = async (id: string, tenantId: string) => {
  * Uses prefix matching (e.g. "03" matches "03 30 00").
  * Returns the most specific (longest) match.
  */
-export const resolveAssignee = async (projectId: string, specSection: string) => {
+export const resolveAssignee = async (
+  projectId: string,
+  specSection: string,
+) => {
   if (!specSection) return null;
 
   const rules = await prisma.specSectionRoutingRule.findMany({
     where: { projectId },
   });
 
-  let bestMatch: typeof rules[0] | null = null;
+  let bestMatch: (typeof rules)[0] | null = null;
   let bestMatchLength = 0;
 
   for (const rule of rules) {

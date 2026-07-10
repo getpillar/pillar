@@ -106,6 +106,7 @@ export async function processSyncQueue(
         if (op.data && typeof op.data === "object") {
           const dataObj = op.data as Record<string, string | Blob>;
           Object.keys(dataObj).forEach((key) => {
+            // eslint-disable-next-line security/detect-object-injection
             formData.append(key, dataObj[key]);
           });
         }

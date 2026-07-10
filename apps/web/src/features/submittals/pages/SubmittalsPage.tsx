@@ -131,6 +131,7 @@ export function SubmittalsPage() {
     queryKey: qk,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     queryFn: () =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       submittalsApi.listByProject(projectId!).then((r: any) => r.data),
     enabled: !!projectId,
   });
@@ -652,7 +653,7 @@ export function SubmittalsPage() {
                         })
                       }
                       disabled={updateMutation.isPending}
-                      className="px-3 py-1.5 text-[10px] uppercase tracking-wider border border-[#1A1A1A] text-[#718096] hover:text-[#A68B5B] hover:border-[#A68B5B]/40 transition-colors disabled:opacity-50 capitalize"
+                      className="px-3 py-1.5 text-[10px] tracking-wider border border-[#1A1A1A] text-[#718096] hover:text-[#A68B5B] hover:border-[#A68B5B]/40 transition-colors disabled:opacity-50 capitalize"
                     >
                       {b}
                     </button>

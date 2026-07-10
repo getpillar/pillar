@@ -6,10 +6,16 @@ export interface RecordLedgerEntryParams {
   amount: number | Prisma.Decimal;
   currency?: string;
   entryType: "CREDIT" | "DEBIT";
-  sourceCategory: "EXPENSE" | "PAYMENT_APPLICATION" | "PURCHASE_ORDER" | "CHECK_RUN" | "CHANGE_ORDER" | "RETAINAGE";
+  sourceCategory:
+    | "EXPENSE"
+    | "PAYMENT_APPLICATION"
+    | "PURCHASE_ORDER"
+    | "CHECK_RUN"
+    | "CHANGE_ORDER"
+    | "RETAINAGE";
   sourceId: string;
   description: string;
-  metadata?: any;
+  metadata?: Prisma.InputJsonValue;
   recordedBy?: string;
 }
 
@@ -26,7 +32,7 @@ export const ledgerService = {
     tx: Omit<
       Prisma.TransactionClient,
       "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends"
-    > = prisma
+    > = prisma,
   ) {
     return tx.financialLedgerRecord.create({
       data: {
@@ -53,7 +59,7 @@ export const ledgerService = {
     options?: {
       limit?: number;
       offset?: number;
-    }
+    },
   ) {
     const limit = options?.limit || 50;
     const offset = options?.offset || 0;
@@ -82,10 +88,20 @@ export const ledgerService = {
     });
 
     const totalCredits =
-      aggregates.find((a: any) => a.entryType === "CREDIT")?._sum.amount?.toNumber() || 0;
+      aggregates
+        .find(
+          (a: { entryType: string; _sum: { amount: Prisma.Decimal | null } }) =>
+            a.entryType === "CREDIT",
+        )
+        ?._sum.amount?.toNumber() || 0;
     const totalDebits =
-      aggregates.find((a: any) => a.entryType === "DEBIT")?._sum.amount?.toNumber() || 0;
-    
+      aggregates
+        .find(
+          (a: { entryType: string; _sum: { amount: Prisma.Decimal | null } }) =>
+            a.entryType === "DEBIT",
+        )
+        ?._sum.amount?.toNumber() || 0;
+
     const balance = totalCredits - totalDebits;
 
     return {

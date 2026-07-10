@@ -167,27 +167,33 @@ export const processCheckRun = async (id: string, tenantId: string) => {
         let vendorId: string | null = null;
 
         if (item.sourceType === "purchase_order" && item.sourceId) {
-          const po = await tx.purchaseOrder.findUnique({ where: { id: item.sourceId } });
+          const po = await tx.purchaseOrder.findUnique({
+            where: { id: item.sourceId },
+          });
           if (po) {
             projectId = po.projectId;
             vendorId = po.vendorId;
           }
         } else if (item.sourceType === "expense" && item.sourceId) {
-          const expense = await tx.expense.findUnique({ where: { id: item.sourceId } });
+          const expense = await tx.expense.findUnique({
+            where: { id: item.sourceId },
+          });
           if (expense) {
             projectId = expense.projectId;
             // Expense does not have vendorId
           }
         } else if (item.sourceType === "payment_application" && item.sourceId) {
-          const payApp = await tx.paymentApplication.findUnique({ where: { id: item.sourceId } });
+          const payApp = await tx.paymentApplication.findUnique({
+            where: { id: item.sourceId },
+          });
           if (payApp) {
             projectId = payApp.projectId;
             vendorId = payApp.subcontractorId;
           }
         } else if (item.sourceType === "retainage_release" && item.sourceId) {
-          const release = await tx.retainageRelease.findUnique({ 
+          const release = await tx.retainageRelease.findUnique({
             where: { id: item.sourceId },
-            include: { retainageRecord: true } 
+            include: { retainageRecord: true },
           });
           if (release) {
             projectId = release.retainageRecord.projectId;
@@ -195,9 +201,12 @@ export const processCheckRun = async (id: string, tenantId: string) => {
           }
         }
 
-        if (projectId && (item.payeeType === "vendor" || item.payeeType === "subcontractor")) {
+        if (
+          projectId &&
+          (item.payeeType === "vendor" || item.payeeType === "subcontractor")
+        ) {
           const finalVendorId = vendorId || item.payeeId;
-          
+
           const waiver = await tx.lienWaiver.create({
             data: {
               tenantId,
@@ -206,7 +215,7 @@ export const processCheckRun = async (id: string, tenantId: string) => {
               type: "UNCONDITIONAL",
               amount: item.amount,
               status: "DRAFT",
-            }
+            },
           });
 
           await backgroundQueue.add("generate-lien-waiver", {
@@ -219,12 +228,21 @@ export const processCheckRun = async (id: string, tenantId: string) => {
         }
 
         if (projectId) {
-          let sourceCategory: any = "CHECK_RUN";
+          let sourceCategory:
+            | "EXPENSE"
+            | "PAYMENT_APPLICATION"
+            | "PURCHASE_ORDER"
+            | "CHECK_RUN"
+            | "CHANGE_ORDER"
+            | "RETAINAGE" = "CHECK_RUN";
           if (item.sourceType === "expense") sourceCategory = "EXPENSE";
-          else if (item.sourceType === "payment_application") sourceCategory = "PAYMENT_APPLICATION";
-          else if (item.sourceType === "purchase_order") sourceCategory = "PURCHASE_ORDER";
-          else if (item.sourceType === "retainage_release") sourceCategory = "RETAINAGE";
-          
+          else if (item.sourceType === "payment_application")
+            sourceCategory = "PAYMENT_APPLICATION";
+          else if (item.sourceType === "purchase_order")
+            sourceCategory = "PURCHASE_ORDER";
+          else if (item.sourceType === "retainage_release")
+            sourceCategory = "RETAINAGE";
+
           await ledgerService.recordEntry(
             {
               tenantId,
@@ -236,7 +254,7 @@ export const processCheckRun = async (id: string, tenantId: string) => {
               sourceId: item.sourceId || item.id,
               description: `Payment cleared for ${item.sourceType} via Check Run`,
             },
-            tx
+            tx,
           );
         }
       }
