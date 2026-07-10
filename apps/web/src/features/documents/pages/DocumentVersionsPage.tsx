@@ -1,7 +1,4 @@
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams, Link } from "react-router-dom";
-import { documentApi, documentVersionApi } from "@/lib/api";
+import { Link } from "react-router-dom";
 import {
   Search,
   Plus,
@@ -35,148 +32,37 @@ const REVIEWER_ROLES = [
   "consultant",
 ] as const;
 
-interface DocRow {
-  id: string;
-  name: string;
-  type: string;
-  version: number;
-  lockedById?: string | null;
-  lockedAt?: string | null;
-  lockedBy?: { id: string; name: string } | null;
-}
-
-interface VersionRow {
-  id: string;
-  versionNumber: number;
-  fileName: string;
-  changeNotes?: string | null;
-  annotations?: unknown[];
-  sizeBytes?: number | null;
-  mimeType?: string | null;
-  createdAt: string;
-  uploader?: { id: string; name: string; avatarUrl?: string | null } | null;
-}
-
-interface ApprovalRow {
-  id: string;
-  versionNumber: number;
-  status: string;
-  reviewerRole?: string | null;
-  comments?: string | null;
-  stampLabel?: string | null;
-  reviewedAt?: string | null;
-  createdAt: string;
-  reviewer?: { id: string; name: string } | null;
-  requester?: { id: string; name: string } | null;
-}
+import { useDocumentVersions } from "../hooks/useDocumentVersions";
 
 export function DocumentVersionsPage() {
-  const { projectId } = useParams<{ projectId: string }>();
-  const qc = useQueryClient();
-  const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [showCreateVersion, setShowCreateVersion] = useState(false);
-  const [showRequestApproval, setShowRequestApproval] = useState(false);
-  const [versionForm, setVersionForm] = useState({
-    fileName: "",
-    changeNotes: "",
-  });
-  const [approvalForm, setApprovalForm] = useState({
-    versionNumber: 1,
-    reviewerRole: "",
-  });
-
-  const docsQuery = useQuery({
-    queryKey: ["docs-for-versions", projectId],
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    queryFn: () => documentApi.list(projectId!).then((r: any) => r.data),
-    enabled: !!projectId,
-  });
-
-  const versionsQuery = useQuery({
-    queryKey: ["doc-versions", selectedDocId],
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    queryFn: () =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      documentVersionApi.listVersions(selectedDocId!).then((r: any) => r.data),
-    enabled: !!selectedDocId,
-  });
-
-  const approvalsQuery = useQuery({
-    queryKey: ["doc-approvals", selectedDocId],
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    queryFn: () =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      documentVersionApi.listApprovals(selectedDocId!).then((r: any) => r.data),
-    enabled: !!selectedDocId,
-  });
-
-  const checkoutMut = useMutation({
-    mutationFn: (docId: string) => documentVersionApi.checkout(docId),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["docs-for-versions", projectId] });
-    },
-  });
-
-  const checkinMut = useMutation({
-    mutationFn: (docId: string) => documentVersionApi.checkin(docId),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["docs-for-versions", projectId] });
-    },
-  });
-
-  const createVersionMut = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
-      documentVersionApi.createVersion(payload),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["doc-versions", selectedDocId] });
-      qc.invalidateQueries({ queryKey: ["docs-for-versions", projectId] });
-      setShowCreateVersion(false);
-      setVersionForm({ fileName: "", changeNotes: "" });
-    },
-  });
-
-  const createApprovalMut = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
-      documentVersionApi.createApproval(payload),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["doc-approvals", selectedDocId] });
-      setShowRequestApproval(false);
-      setApprovalForm({ versionNumber: 1, reviewerRole: "" });
-    },
-  });
-
-  const updateApprovalMut = useMutation({
-    mutationFn: ({
-      id,
-      payload,
-    }: {
-      id: string;
-      payload: Record<string, unknown>;
-    }) => documentVersionApi.updateApproval(id, payload),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["doc-approvals", selectedDocId] });
-    },
-  });
-
-  const deleteVersionMut = useMutation({
-    mutationFn: (id: string) => documentVersionApi.deleteVersion(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["doc-versions", selectedDocId] });
-    },
-  });
-
-  const allDocs: DocRow[] = (docsQuery.data?.data ?? []).filter(
-    (d: DocRow) => d.type !== "folder",
-  );
-  const docs = searchTerm.trim()
-    ? allDocs.filter((d) =>
-        d.name.toLowerCase().includes(searchTerm.toLowerCase()),
-      )
-    : allDocs;
-  const selectedDoc = allDocs.find((d) => d.id === selectedDocId);
-  const versions: VersionRow[] = versionsQuery.data?.data ?? [];
-  const approvals: ApprovalRow[] = approvalsQuery.data?.data ?? [];
+  const {
+    versionsQuery,
+    approvalsQuery,
+    projectId,
+    selectedDocId,
+    setSelectedDocId,
+    searchTerm,
+    setSearchTerm,
+    showCreateVersion,
+    setShowCreateVersion,
+    showRequestApproval,
+    setShowRequestApproval,
+    versionForm,
+    setVersionForm,
+    approvalForm,
+    setApprovalForm,
+    docsQuery,
+    checkoutMut,
+    checkinMut,
+    createVersionMut,
+    createApprovalMut,
+    updateApprovalMut,
+    deleteVersionMut,
+    docs,
+    selectedDoc,
+    versions,
+    approvals,
+  } = useDocumentVersions();
 
   const formatLabel = (s: string) => s.replace(/_/g, " ");
 

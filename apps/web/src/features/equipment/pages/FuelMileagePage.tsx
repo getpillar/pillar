@@ -1,9 +1,5 @@
-import { useState } from "react";
-import { useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { Fuel, MapPin, DollarSign, Wind, Plus, X } from "lucide-react";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
-import { fuelMileageApi } from "@/lib/api";
 import { FuelLogForm } from "../components/FuelLogForm";
 import { MileageLogForm } from "../components/MileageLogForm";
 import { EmissionsChart } from "../components/EmissionsChart";
@@ -40,85 +36,26 @@ function KpiCard({
   );
 }
 
-// ── Trip type badge ──────────────────────────────────────────────────────────
-
-const TRIP_BADGE: Record<string, string> = {
-  business: "bg-green-500/10 text-green-400 border-green-500/20",
-  commute: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
-  personal: "bg-gray-500/10 text-gray-400 border-gray-500/20",
-};
-
-// ── Page ─────────────────────────────────────────────────────────────────────
+import { useFuelMileage, TRIP_BADGE } from "../hooks/useFuelMileage";
 
 export function FuelMileagePage() {
-  const { equipmentId, projectId } = useParams<{
-    equipmentId?: string;
-    projectId?: string;
-  }>();
-  const [activeTab, setActiveTab] = useState<"fuel" | "mileage">("fuel");
-  const [showFuelForm, setShowFuelForm] = useState(false);
-  const [showMileageForm, setShowMileageForm] = useState(false);
-  const [year] = useState(new Date().getFullYear());
-
-  // ── Fuel queries ─────────────────────────────────────────────────────────
-  const fuelLogsQuery = useQuery({
-    queryKey: ["fuel-logs", equipmentId ?? projectId],
-    queryFn: () =>
-      equipmentId
-        ? fuelMileageApi.getFuelLogsByEquipment(equipmentId, { limit: 50 })
-        : fuelMileageApi.getFuelLogsByProject(projectId!, { limit: 50 }),
-    enabled: !!(equipmentId || projectId),
-  });
-
-  const fuelSummaryQuery = useQuery({
-    queryKey: ["fuel-summary", equipmentId ?? projectId],
-    queryFn: () =>
-      equipmentId
-        ? fuelMileageApi.getFuelSummaryByEquipment(equipmentId)
-        : fuelMileageApi.getFuelSummaryByProject(projectId!),
-    enabled: !!(equipmentId || projectId),
-  });
-
-  // ── Mileage queries ───────────────────────────────────────────────────────
-  const mileageLogsQuery = useQuery({
-    queryKey: ["mileage-logs", equipmentId ?? projectId],
-    queryFn: () =>
-      equipmentId
-        ? fuelMileageApi.getMileageLogsByEquipment(equipmentId, { limit: 50 })
-        : fuelMileageApi.getMileageLogsByProject(projectId!, { limit: 50 }),
-    enabled: !!(equipmentId || projectId),
-  });
-
-  const mileageSummaryQuery = useQuery({
-    queryKey: ["mileage-summary", year],
-    queryFn: () => fuelMileageApi.getMileageSummaryYearly(year),
-  });
-
-  const fuelLogs = fuelLogsQuery.data?.data ?? [];
-  const fuelSummary = fuelSummaryQuery.data;
-  const mileageLogs = mileageLogsQuery.data?.data ?? [];
-  const mileageSummary = mileageSummaryQuery.data;
-
-  // Build monthly trend data from fuel logs (group by month)
-  const trendMap = new Map<string, { gallons: number; cost: number }>();
-  for (const log of fuelLogs) {
-    const d = new Date(log.fuelDate);
-    const key = d.toLocaleString("default", {
-      month: "short",
-      year: "2-digit",
-    });
-    const existing = trendMap.get(key) ?? { gallons: 0, cost: 0 };
-    trendMap.set(key, {
-      gallons: existing.gallons + Number(log.gallons),
-      cost: existing.cost + Number(log.totalCost ?? 0),
-    });
-  }
-  const trendData = Array.from(trendMap.entries()).map(([month, v]) => ({
-    month,
-    ...v,
-  }));
-
-  const isLoading = fuelLogsQuery.isLoading || mileageLogsQuery.isLoading;
+  const {
+    trendData,
+    equipmentId,
+    projectId,
+    activeTab,
+    setActiveTab,
+    showFuelForm,
+    setShowFuelForm,
+    showMileageForm,
+    setShowMileageForm,
+    year,
+    fuelLogs,
+    fuelSummary,
+    mileageLogs,
+    mileageSummary,
+    isLoading,
+  } = useFuelMileage();
 
   if (isLoading) {
     return (
