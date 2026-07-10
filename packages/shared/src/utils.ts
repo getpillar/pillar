@@ -40,9 +40,11 @@ export function formatFileSize(bytes: number | bigint): string {
     size /= 1024;
     unitIndex++;
   }
+  // eslint-disable-next-line security/detect-object-injection
   return `${size.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function debounce<T extends (...args: any[]) => any>(
   fn: T,
   delay: number,

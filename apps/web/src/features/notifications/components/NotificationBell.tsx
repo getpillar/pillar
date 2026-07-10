@@ -61,22 +61,27 @@ export function NotificationBell() {
     let eventSource: EventSource | null = null;
     let isMounted = true;
 
-    notificationsApi.getStreamUrl().then((streamUrl) => {
-      if (!isMounted) return;
-      eventSource = new EventSource(streamUrl);
+    notificationsApi
+      .getStreamUrl()
+      .then((streamUrl) => {
+        if (!isMounted) return;
+        eventSource = new EventSource(streamUrl);
 
-      eventSource.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          if (data.type === "NEW_NOTIFICATION" || data.type === "CONNECTED") {
-            queryClient.invalidateQueries({ queryKey: ["notifications-count"] });
-            queryClient.invalidateQueries({ queryKey: ["notifications"] });
+        eventSource.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === "NEW_NOTIFICATION" || data.type === "CONNECTED") {
+              queryClient.invalidateQueries({
+                queryKey: ["notifications-count"],
+              });
+              queryClient.invalidateQueries({ queryKey: ["notifications"] });
+            }
+          } catch {
+            // Ignore parse errors
           }
-        } catch (e) {
-          // Ignore parse errors
-        }
-      };
-    }).catch(console.error);
+        };
+      })
+      .catch(console.error);
 
     return () => {
       isMounted = false;

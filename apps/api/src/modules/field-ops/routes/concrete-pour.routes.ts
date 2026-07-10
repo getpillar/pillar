@@ -1,8 +1,16 @@
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendBadRequest } from "../../../common/utils/response.util.js";
-import { concretePourService, CreateConcretePourData, UpdateConcretePourData } from "../services/concrete-pour.service.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendBadRequest,
+} from "../../../common/utils/response.util.js";
+import {
+  concretePourService,
+  CreateConcretePourData,
+  UpdateConcretePourData,
+} from "../services/concrete-pour.service.js";
 
 export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -23,7 +31,7 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
 
       const pours = await concretePourService.getPours(tenantId, projectId);
       return sendSuccess(reply, pours);
-    }
+    },
   );
 
   fastify.post(
@@ -65,13 +73,13 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
           tenantId,
           projectId,
           userId,
-          request.body as CreateConcretePourData
+          request.body as CreateConcretePourData,
         );
         return sendCreated(reply, pour);
-      } catch (error: any) {
-        return sendBadRequest(reply, "BAD_REQUEST", error.message);
+      } catch (error: unknown) {
+        return sendBadRequest(reply, "BAD_REQUEST", (error as Error).message);
       }
-    }
+    },
   );
 
   fastify.put(
@@ -108,11 +116,15 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = request.tenantId!;
 
       try {
-        const pour = await concretePourService.updatePour(id, tenantId, request.body as UpdateConcretePourData);
+        const pour = await concretePourService.updatePour(
+          id,
+          tenantId,
+          request.body as UpdateConcretePourData,
+        );
         return sendSuccess(reply, pour);
-      } catch (error: any) {
-        return sendBadRequest(reply, "BAD_REQUEST", error.message);
+      } catch (error: unknown) {
+        return sendBadRequest(reply, "BAD_REQUEST", (error as Error).message);
       }
-    }
+    },
   );
 };

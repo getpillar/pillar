@@ -2,7 +2,11 @@ import { prisma } from "@pillar/database";
 import { calculateProjectHealth, ProjectHealthMetrics } from "@pillar/shared";
 import { logger } from "../../../common/logger.js";
 
-const withTimeout = <T>(promise: Promise<T>, timeoutMs = 10000, fallback?: T): Promise<T> => {
+const withTimeout = <T>(
+  promise: Promise<T>,
+  timeoutMs = 10000,
+  fallback?: T,
+): Promise<T> => {
   let timeoutHandle: NodeJS.Timeout;
   const timeoutPromise = new Promise<T>((resolve, reject) => {
     timeoutHandle = setTimeout(() => {
@@ -12,19 +16,21 @@ const withTimeout = <T>(promise: Promise<T>, timeoutMs = 10000, fallback?: T): P
   });
 
   return Promise.race([
-    promise.then(res => {
-      clearTimeout(timeoutHandle);
-      return res;
-    }).catch(err => {
-      clearTimeout(timeoutHandle);
-      if (fallback !== undefined) {
-        logger.warn(err, "Analytics query error or timeout, falling back");
-        return fallback;
-      }
-      logger.error(err, "Analytics query failed");
-      throw err;
-    }),
-    timeoutPromise
+    promise
+      .then((res) => {
+        clearTimeout(timeoutHandle);
+        return res;
+      })
+      .catch((err) => {
+        clearTimeout(timeoutHandle);
+        if (fallback !== undefined) {
+          logger.warn(err, "Analytics query error or timeout, falling back");
+          return fallback;
+        }
+        logger.error(err, "Analytics query failed");
+        throw err;
+      }),
+    timeoutPromise,
   ]);
 };
 
@@ -85,13 +91,44 @@ export const getAnalyticsSummary = async (tenantId: string) => {
   // 2. Non-critical Health Queries (Fallback to 0 if they timeout/error)
   const healthQueries = Promise.all([
     prisma.task.count({ where: { tenantId, status: { not: "completed" } } }),
-    prisma.task.count({ where: { tenantId, status: { not: "completed" }, dueDate: { lt: now } } }),
-    prisma.rFI.count({ where: { tenantId, status: { notIn: ["closed", "void", "answered"] } } }),
-    prisma.rFI.count({ where: { tenantId, status: { notIn: ["closed", "void", "answered"] }, dateRequired: { lt: now } } }),
-    prisma.rFI.count({ where: { tenantId, status: { notIn: ["closed", "void", "answered"] }, dateRequired: { lt: now }, priority: { in: ["high", "urgent"] } } }),
-    prisma.safetyIncident.count({ where: { tenantId, status: { notIn: ["resolved", "closed"] } } }),
-    prisma.safetyIncident.count({ where: { tenantId, status: { notIn: ["resolved", "closed"] }, severity: { in: ["high", "critical"] } } }),
-    prisma.safetyIncident.count({ where: { tenantId, status: { notIn: ["resolved", "closed"] }, oshaRecordable: true } }),
+    prisma.task.count({
+      where: { tenantId, status: { not: "completed" }, dueDate: { lt: now } },
+    }),
+    prisma.rFI.count({
+      where: { tenantId, status: { notIn: ["closed", "void", "answered"] } },
+    }),
+    prisma.rFI.count({
+      where: {
+        tenantId,
+        status: { notIn: ["closed", "void", "answered"] },
+        dateRequired: { lt: now },
+      },
+    }),
+    prisma.rFI.count({
+      where: {
+        tenantId,
+        status: { notIn: ["closed", "void", "answered"] },
+        dateRequired: { lt: now },
+        priority: { in: ["high", "urgent"] },
+      },
+    }),
+    prisma.safetyIncident.count({
+      where: { tenantId, status: { notIn: ["resolved", "closed"] } },
+    }),
+    prisma.safetyIncident.count({
+      where: {
+        tenantId,
+        status: { notIn: ["resolved", "closed"] },
+        severity: { in: ["high", "critical"] },
+      },
+    }),
+    prisma.safetyIncident.count({
+      where: {
+        tenantId,
+        status: { notIn: ["resolved", "closed"] },
+        oshaRecordable: true,
+      },
+    }),
   ]);
 
   const [
@@ -115,7 +152,16 @@ export const getAnalyticsSummary = async (tenantId: string) => {
     ],
   ] = await Promise.all([
     withTimeout(criticalQueries, 10000), // Fails if > 10s
-    withTimeout(healthQueries, 8000, [0, 0, 0, 0, 0, 0, 0, 0] as [number, number, number, number, number, number, number, number]), // Fallback to 0s if > 8s
+    withTimeout(healthQueries, 8000, [0, 0, 0, 0, 0, 0, 0, 0] as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ]), // Fallback to 0s if > 8s
   ]);
 
   const projectSummaries = projects.map((project) => {
@@ -244,23 +290,29 @@ export const getSubcontractorPerformance = async (tenantId: string) => {
     _count: true,
   });
 
-  const taskMap = taskStats.reduce((acc, stat) => {
-    if (stat.subcontractorId) {
-      if (!acc[stat.subcontractorId]) {
-        acc[stat.subcontractorId] = { total: 0, completed: 0 };
+  const taskMap = taskStats.reduce(
+    (acc, stat) => {
+      if (stat.subcontractorId) {
+        if (!acc[stat.subcontractorId]) {
+          acc[stat.subcontractorId] = { total: 0, completed: 0 };
+        }
+        acc[stat.subcontractorId].total += stat._count;
+        if (stat.status === "completed") {
+          acc[stat.subcontractorId].completed += stat._count;
+        }
       }
-      acc[stat.subcontractorId].total += stat._count;
-      if (stat.status === "completed") {
-        acc[stat.subcontractorId].completed += stat._count;
-      }
-    }
-    return acc;
-  }, {} as Record<string, { total: number; completed: number }>);
+      return acc;
+    },
+    {} as Record<string, { total: number; completed: number }>,
+  );
 
   const leaderboard = subcontractors.map((sub) => {
     const stats = taskMap[sub.id] || { total: 0, completed: 0 };
-    const taskCompletionPercent = stats.total > 0 ? (stats.completed / stats.total) * 100 : 0;
-    const computedOnTimePercent = sub.onTimePercent ? Number(sub.onTimePercent) : taskCompletionPercent;
+    const taskCompletionPercent =
+      stats.total > 0 ? (stats.completed / stats.total) * 100 : 0;
+    const computedOnTimePercent = sub.onTimePercent
+      ? Number(sub.onTimePercent)
+      : taskCompletionPercent;
 
     return {
       id: sub.id,
@@ -291,7 +343,7 @@ export const getTaskVelocity = async (projectId: string, tenantId: string) => {
   const WEEKS = 12;
   const now = new Date();
   const startDate = new Date();
-  startDate.setDate(now.getDate() - (WEEKS * 7));
+  startDate.setDate(now.getDate() - WEEKS * 7);
   startDate.setHours(0, 0, 0, 0);
 
   const completedTasks = await prisma.task.findMany({
@@ -311,19 +363,28 @@ export const getTaskVelocity = async (projectId: string, tenantId: string) => {
   });
 
   // Group by week
-  const velocityData: Record<string, { weekStartDate: Date; completedCount: number; estimatedHours: number; actualHours: number }> = {};
+  const velocityData: Record<
+    string,
+    {
+      weekStartDate: Date;
+      completedCount: number;
+      estimatedHours: number;
+      actualHours: number;
+    }
+  > = {};
 
   // Initialize last 12 weeks with 0
   for (let i = WEEKS - 1; i >= 0; i--) {
     const d = new Date(now);
-    d.setDate(d.getDate() - (i * 7));
+    d.setDate(d.getDate() - i * 7);
     // get start of week (Sunday)
     const day = d.getDay();
     const diff = d.getDate() - day;
     const weekStart = new Date(d.setDate(diff));
     weekStart.setHours(0, 0, 0, 0);
-    
+
     const weekKey = weekStart.toISOString().split("T")[0];
+    // eslint-disable-next-line security/detect-object-injection
     velocityData[weekKey] = {
       weekStartDate: weekStart,
       completedCount: 0,
@@ -334,26 +395,35 @@ export const getTaskVelocity = async (projectId: string, tenantId: string) => {
 
   completedTasks.forEach((task) => {
     if (!task.completedAt) return;
-    
+
     const d = new Date(task.completedAt);
     const day = d.getDay();
     const diff = d.getDate() - day;
     const weekStart = new Date(d.setDate(diff));
     weekStart.setHours(0, 0, 0, 0);
-    
+
     const weekKey = weekStart.toISOString().split("T")[0];
+    // eslint-disable-next-line security/detect-object-injection
     if (velocityData[weekKey]) {
+      // eslint-disable-next-line security/detect-object-injection
       velocityData[weekKey].completedCount += 1;
+      // eslint-disable-next-line security/detect-object-injection
       velocityData[weekKey].estimatedHours += Number(task.estimatedHours) || 0;
+      // eslint-disable-next-line security/detect-object-injection
       velocityData[weekKey].actualHours += Number(task.actualHours) || 0;
     }
   });
 
-  const sortedVelocity = Object.values(velocityData).sort((a, b) => a.weekStartDate.getTime() - b.weekStartDate.getTime());
+  const sortedVelocity = Object.values(velocityData).sort(
+    (a, b) => a.weekStartDate.getTime() - b.weekStartDate.getTime(),
+  );
 
   const formattedData = sortedVelocity.map((item) => {
     // Format "Week of Oct 12"
-    const weekStr = item.weekStartDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const weekStr = item.weekStartDate.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
     return {
       week: `Week of ${weekStr}`,
       completedTasks: item.completedCount,

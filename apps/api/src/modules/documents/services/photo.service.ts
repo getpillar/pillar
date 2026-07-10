@@ -73,7 +73,9 @@ export const getPhotosByDate = async (projectId: string, tenantId: string) => {
   const byDate: Record<string, typeof photos> = {};
   photos.forEach((photo) => {
     const dateKey = photo.takenAt.toISOString().split("T")[0];
+    // eslint-disable-next-line security/detect-object-injection
     if (!byDate[dateKey]) byDate[dateKey] = [];
+    // eslint-disable-next-line security/detect-object-injection
     byDate[dateKey].push(photo);
   });
 

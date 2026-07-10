@@ -15,7 +15,10 @@ import { api, projectsApi } from "@/lib/api";
 import { useAuthStore } from "@/features/auth/stores/auth.store";
 import type { AxiosError } from "axios";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
-import { MentionTextarea, renderTextWithMentions } from "@/components/ui/MentionTextarea";
+import {
+  MentionTextarea,
+  renderTextWithMentions,
+} from "@/components/ui/MentionTextarea";
 
 /** Strip empty-string values so optional fields don't fail Zod validation */
 function sanitizeFormData(
@@ -24,6 +27,7 @@ function sanitizeFormData(
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(raw)) {
     if (value !== "" && value !== null && value !== undefined) {
+      // eslint-disable-next-line security/detect-object-injection
       clean[key] = value;
     }
   }
@@ -83,14 +87,17 @@ export function DailyReportsPage() {
 
   const handleDownloadPdf = async (id: string) => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/reports/daily-reports/${id}/pdf`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${useAuthStore.getState().accessToken}`
-        }
-      });
-      if (!response.ok) throw new Error('Failed to download PDF');
-      
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL}/api/v1/reports/daily-reports/${id}/pdf`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${useAuthStore.getState().accessToken}`,
+          },
+        },
+      );
+      if (!response.ok) throw new Error("Failed to download PDF");
+
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -211,8 +218,8 @@ export function DailyReportsPage() {
                     Pending
                   </span>
                 )}
-                
-                <button 
+
+                <button
                   onClick={() => handleDownloadPdf(report.id)}
                   className="p-2 ml-4 text-[#4A5568] hover:text-white transition-colors"
                   title="Export to PDF"

@@ -69,6 +69,7 @@ export const getBudgetAnalytics = async (
   const dailySpending: Record<string, number> = {};
   expenses.forEach((exp) => {
     const dateKey = exp.expenseDate.toISOString().split("T")[0];
+    // eslint-disable-next-line security/detect-object-injection
     dailySpending[dateKey] = (dailySpending[dateKey] || 0) + Number(exp.amount);
   });
 

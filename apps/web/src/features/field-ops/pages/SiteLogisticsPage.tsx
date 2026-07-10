@@ -117,6 +117,7 @@ export function SiteLogisticsPage() {
       type,
       x,
       y,
+      // eslint-disable-next-line security/detect-object-injection
       label: MARKER_LABELS[type],
     };
 
@@ -227,9 +228,11 @@ export function SiteLogisticsPage() {
                         className="flex items-center gap-3 p-3 bg-[#111111] border border-[#1A1A1A] hover:border-[#A68B5B]/50 cursor-grab active:cursor-grabbing transition-colors"
                       >
                         <div className="bg-[#111111]/5 p-2 rounded-sm">
+                          {/* eslint-disable-next-line security/detect-object-injection */}
                           {MARKER_ICONS[type]}
                         </div>
                         <span className="text-sm text-white">
+                          {/* eslint-disable-next-line security/detect-object-injection */}
                           {MARKER_LABELS[type]}
                         </span>
                       </div>

@@ -161,14 +161,17 @@ export function WeatherDelaysPage() {
 
   const handleDownloadPdf = async () => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/reports/weather-delays/projects/${projectId}/summary/pdf`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${useAuthStore.getState().accessToken}`
-        }
-      });
-      if (!response.ok) throw new Error('Failed to download PDF');
-      
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL}/api/v1/reports/weather-delays/projects/${projectId}/summary/pdf`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${useAuthStore.getState().accessToken}`,
+          },
+        },
+      );
+      if (!response.ok) throw new Error("Failed to download PDF");
+
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -290,6 +293,7 @@ export function WeatherDelaysPage() {
                 className="flex items-center gap-2 px-3 py-2 bg-[#111111] border border-[#1A1A1A]"
               >
                 <span className="text-[#718096]">
+                  {/* eslint-disable-next-line security/detect-object-injection */}
                   {WEATHER_ICONS[type] || WEATHER_ICONS.other}
                 </span>
                 <span className="text-xs text-white font-medium capitalize">

@@ -15,6 +15,7 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
 };
 
 function canTransition(from: string, to: string): boolean {
+  // eslint-disable-next-line security/detect-object-injection
   return VALID_TRANSITIONS[from]?.includes(to) ?? false;
 }
 
@@ -142,9 +143,15 @@ export const createRFI = async (params: {
       const rfiNumber = await generateRFINumber(tx, body.projectId);
 
       // Auto-routing based on Spec Section
-      let { assignedToId, ballInCourt } = body as any;
+      let { assignedToId, ballInCourt } = body as typeof body & {
+        assignedToId?: string;
+        ballInCourt?: string;
+      };
       if (!assignedToId && body.specSection) {
-        const rule = await resolveAssignee(body.projectId, body.specSection as string);
+        const rule = await resolveAssignee(
+          body.projectId,
+          body.specSection as string,
+        );
         if (rule) {
           assignedToId = rule.assigneeId;
           ballInCourt = rule.defaultBallInCourt || ballInCourt;

@@ -21,6 +21,7 @@ function formatFileSize(bytes?: number | null) {
   const k = 1024;
   const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
+  // eslint-disable-next-line security/detect-object-injection
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
 }
 
@@ -76,6 +77,7 @@ export function DocumentsPage() {
       setBreadcrumbs([]);
       setCurrentFolder(null);
     } else {
+      // eslint-disable-next-line security/detect-object-injection
       const target = breadcrumbs[index];
       setBreadcrumbs(breadcrumbs.slice(0, index + 1));
       setCurrentFolder(target);

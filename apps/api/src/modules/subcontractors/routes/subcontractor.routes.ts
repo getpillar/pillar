@@ -6,7 +6,11 @@ import * as GenomeService from "../services/genome.service.js";
 import { prisma } from "@pillar/database";
 import { requireRoles } from "../../../plugins/rbac.plugin.js";
 import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "../../../common/utils/response.util.js";
 
 const createSubcontractorSchema = z.object({
   companyName: z.string().min(1),
@@ -32,14 +36,24 @@ const updateSubcontractorSchema = createSubcontractorSchema.partial().extend({
 export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = request.tenantId!;
-    const { trade, search, active, page: rawPage, limit: rawLimit } = request.query as Record<string, string>;
+    const {
+      trade,
+      search,
+      active,
+      page: rawPage,
+      limit: rawLimit,
+    } = request.query as Record<string, string>;
     const page = rawPage ? parseInt(rawPage, 10) : 1;
     const limit = rawLimit ? parseInt(rawLimit, 10) : 25;
 
-    const cacheKey = fastify.cache.generateListCacheKey("subcontractors", tenantId, { trade, search, active, page, limit });
+    const cacheKey = fastify.cache.generateListCacheKey(
+      "subcontractors",
+      tenantId,
+      { trade, search, active, page, limit },
+    );
     const cached = await fastify.cache.get(cacheKey);
     if (cached) {
-      return sendSuccess(reply, (cached as any).data);
+      return sendSuccess(reply, (cached as { data: unknown }).data);
     }
 
     const result = await SubcontractorService.getSubcontractors(tenantId, {
@@ -55,37 +69,49 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     return sendSuccess(reply, result.data);
   });
 
-  fastify.get("/trades/list", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/trades/list",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const result = await SubcontractorService.getTradesList(tenantId);
+      const result = await SubcontractorService.getTradesList(tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/compliance/expiring", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/compliance/expiring",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const result = await SubcontractorService.getExpiringCompliance(tenantId);
+      const result = await SubcontractorService.getExpiringCompliance(tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SubcontractorService.getSubcontractorById(
-      id,
-      tenantId,
-    );
+      const result = await SubcontractorService.getSubcontractorById(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Subcontractor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = request.tenantId!;
@@ -97,107 +123,152 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     });
 
-    await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+    await fastify.cache.invalidateByPattern(
+      `subcontractors:${tenantId}:list:*`,
+    );
 
     return sendCreated(reply, result.data);
   });
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateSubcontractorSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateSubcontractorSchema.parse(request.body);
 
-    const result = await SubcontractorService.updateSubcontractor(
-      id,
-      tenantId,
-      body,
-    );
+      const result = await SubcontractorService.updateSubcontractor(
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Subcontractor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
+      }
 
-    await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+      await fastify.cache.invalidateByPattern(
+        `subcontractors:${tenantId}:list:*`,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SubcontractorService.deleteSubcontractor(id, tenantId);
+      const result = await SubcontractorService.deleteSubcontractor(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Subcontractor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
+      }
 
-    await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+      await fastify.cache.invalidateByPattern(
+        `subcontractors:${tenantId}:list:*`,
+      );
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.post("/:id/portal-access", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/:id/portal-access",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SubcontractorService.enablePortalAccess(id, tenantId);
+      const result = await SubcontractorService.enablePortalAccess(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Subcontractor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
+      }
 
-    await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+      await fastify.cache.invalidateByPattern(
+        `subcontractors:${tenantId}:list:*`,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.delete("/:id/portal-access", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.delete(
+    "/:id/portal-access",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SubcontractorService.disablePortalAccess(id, tenantId);
+      const result = await SubcontractorService.disablePortalAccess(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Subcontractor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
+      }
 
-    await fastify.cache.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+      await fastify.cache.invalidateByPattern(
+        `subcontractors:${tenantId}:list:*`,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id/genome", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id/genome",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const genome = await prisma.subcontractorGenome.findFirst({
-      where: { subcontractorId: id, tenantId },
-    });
-    
-    // If not found, we can optionally calculate it immediately, but for now just return 404
-    if (!genome) {
-      return sendNotFound(reply, "SubcontractorGenome");
-    }
+      const genome = await prisma.subcontractorGenome.findFirst({
+        where: { subcontractorId: id, tenantId },
+      });
 
-    return sendSuccess(reply, genome);
-  });
+      // If not found, we can optionally calculate it immediately, but for now just return 404
+      if (!genome) {
+        return sendNotFound(reply, "SubcontractorGenome");
+      }
 
-  fastify.post("/:id/genome/recalculate", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      return sendSuccess(reply, genome);
+    },
+  );
 
-    // Check if sub exists
-    const sub = await prisma.subcontractor.findUnique({ where: { id, tenantId } });
-    if (!sub) {
-      return sendNotFound(reply, "Subcontractor");
-    }
+  fastify.post(
+    "/:id/genome/recalculate",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await GenomeService.calculateSubcontractorGenome(tenantId, id);
+      // Check if sub exists
+      const sub = await prisma.subcontractor.findUnique({
+        where: { id, tenantId },
+      });
+      if (!sub) {
+        return sendNotFound(reply, "Subcontractor");
+      }
 
-    return sendSuccess(reply, result);
-  });
+      const result = await GenomeService.calculateSubcontractorGenome(
+        tenantId,
+        id,
+      );
+
+      return sendSuccess(reply, result);
+    },
+  );
 };

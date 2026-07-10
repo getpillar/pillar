@@ -35,7 +35,7 @@ export const InventoryPage: React.FC = () => {
       if (result && result.id) {
         navigate(`/projects/${projectId}/inventory/${result.id}`);
       }
-    } catch (err) {
+    } catch {
       alert("Material not found for this QR code.");
     }
   };

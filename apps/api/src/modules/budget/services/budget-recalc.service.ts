@@ -54,12 +54,13 @@ export const recalculateBudgetItemActualCost = async (
 
   if (budgetItem.alertThreshold) {
     const thresholdLimit =
-      Number(budgetItem.estimatedCost) * (Number(budgetItem.alertThreshold) / 100);
+      Number(budgetItem.estimatedCost) *
+      (Number(budgetItem.alertThreshold) / 100);
 
     if (totalActualCost >= thresholdLimit) {
       if (!budgetItem.alertSent) {
         alertSent = true;
-        
+
         // Notify Project Managers and Admins
         const admins = await tx.tenantMembership.findMany({
           where: {
@@ -72,11 +73,10 @@ export const recalculateBudgetItemActualCost = async (
         const userIds = admins.map((m) => m.userId);
 
         if (userIds.length > 0) {
-          const { notifyUsers } = await import(
-            "../../../common/integrations/notifications.js"
-          );
-          
-          await notifyUsers(tx as any, {
+          const { notifyUsers } =
+            await import("../../../common/integrations/notifications.js");
+
+          await notifyUsers(tx, {
             tenantId,
             userIds,
             type: "budget_alert",

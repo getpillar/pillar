@@ -16,8 +16,12 @@ export function ScopeCreepCard({ projectId }: ScopeCreepCardProps) {
       try {
         const response = await projectsApi.getScopeCreep(projectId);
         setData(response.data.data);
-      } catch (err: any) {
-        setError(err.message || "Failed to load scope creep data");
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load scope creep data",
+        );
       } finally {
         setLoading(false);
       }
@@ -52,7 +56,9 @@ export function ScopeCreepCard({ projectId }: ScopeCreepCardProps) {
     return (
       <div className="p-6 bg-[#111111] rounded border border-[#1A1A1A]">
         <h3 className="text-lg font-semibold text-white mb-2">Scope Creep</h3>
-        <p className="text-[#718096] text-sm">Baseline Data Missing (Set Budget and Start/End Dates)</p>
+        <p className="text-[#718096] text-sm">
+          Baseline Data Missing (Set Budget and Start/End Dates)
+        </p>
       </div>
     );
   }
@@ -82,7 +88,9 @@ export function ScopeCreepCard({ projectId }: ScopeCreepCardProps) {
   return (
     <div className="p-6 bg-[#111111] rounded border border-[#1A1A1A]">
       <div className="flex items-center justify-between mb-6">
-        <h3 className="text-lg font-semibold text-white font-medium">Scope Creep (COs & RFIs)</h3>
+        <h3 className="text-lg font-semibold text-white font-medium">
+          Scope Creep (COs & RFIs)
+        </h3>
       </div>
 
       <div className="space-y-6">
@@ -90,12 +98,25 @@ export function ScopeCreepCard({ projectId }: ScopeCreepCardProps) {
         <div>
           <div className="flex justify-between items-end mb-2">
             <div>
-              <p className="text-sm font-medium text-[#E1E1E1]">Budget Impact</p>
+              <p className="text-sm font-medium text-[#E1E1E1]">
+                Budget Impact
+              </p>
               <p className="text-xs text-[#718096]">
-                ${data.budgetImpactAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / ${data.baselineBudget?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                $
+                {data.budgetImpactAmount.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                / $
+                {data.baselineBudget?.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
               </p>
             </div>
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getAlertColor(data.budgetAlertLevel)}`}>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getAlertColor(data.budgetAlertLevel)}`}
+            >
               {data.budgetCreepPercentage.toFixed(1)}%
             </span>
           </div>
@@ -111,19 +132,26 @@ export function ScopeCreepCard({ projectId }: ScopeCreepCardProps) {
         <div>
           <div className="flex justify-between items-end mb-2">
             <div>
-              <p className="text-sm font-medium text-[#E1E1E1]">Schedule Impact</p>
+              <p className="text-sm font-medium text-[#E1E1E1]">
+                Schedule Impact
+              </p>
               <p className="text-xs text-[#718096]">
-                {data.scheduleImpactDays} days / {data.baselineScheduleDays} days
+                {data.scheduleImpactDays} days / {data.baselineScheduleDays}{" "}
+                days
               </p>
             </div>
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getAlertColor(data.scheduleAlertLevel)}`}>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getAlertColor(data.scheduleAlertLevel)}`}
+            >
               {data.scheduleCreepPercentage.toFixed(1)}%
             </span>
           </div>
           <div className="w-full bg-[#1A1A1A] rounded-full h-2">
             <div
               className={`h-2 rounded-full ${getProgressColor(data.scheduleAlertLevel)} transition-all duration-500`}
-              style={{ width: `${Math.min(data.scheduleCreepPercentage, 100)}%` }}
+              style={{
+                width: `${Math.min(data.scheduleCreepPercentage, 100)}%`,
+              }}
             ></div>
           </div>
         </div>

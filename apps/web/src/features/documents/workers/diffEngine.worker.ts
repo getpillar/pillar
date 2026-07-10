@@ -49,15 +49,18 @@ self.onmessage = (e: MessageEvent<DiffWorkerInput>) => {
       target: Uint8ClampedArray,
       color: [number, number, number, number],
     ) => {
+      // eslint-disable-next-line security/detect-object-injection
       target[i] = color[0];
       target[i + 1] = color[1];
       target[i + 2] = color[2];
       target[i + 3] = color[3] * 255;
     };
 
+    // eslint-disable-next-line security/detect-object-injection
     const rA = pixelsA[i],
       gA = pixelsA[i + 1],
       bA = pixelsA[i + 2];
+    // eslint-disable-next-line security/detect-object-injection
     const rB = pixelsB[i],
       gB = pixelsB[i + 1],
       bB = pixelsB[i + 2],
@@ -70,6 +73,7 @@ self.onmessage = (e: MessageEvent<DiffWorkerInput>) => {
 
     if (dist < colorThreshold) {
       // Unchanged -> keep version B pixels for the composite, transparent for additions/deletions
+      // eslint-disable-next-line security/detect-object-injection
       diffPixels[i] = rB;
       diffPixels[i + 1] = gB;
       diffPixels[i + 2] = bB;

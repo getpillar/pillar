@@ -61,10 +61,20 @@ function HealthRing({ score }: { score: number }) {
   const circumference = 2 * Math.PI * radius;
   const animatedScore = useAnimatedCounter(score, 1500);
   const offset = circumference - (animatedScore / 100) * circumference;
-  
+
   const getStatusColor = (val: number) => {
-    if (val >= 80) return { stroke: "#4A9079", bg: "bg-[#4A9079]/10", text: "text-[#4A9079]" };
-    if (val >= 60) return { stroke: "#A68B5B", bg: "bg-[#A68B5B]/10", text: "text-[#A68B5B]" };
+    if (val >= 80)
+      return {
+        stroke: "#4A9079",
+        bg: "bg-[#4A9079]/10",
+        text: "text-[#4A9079]",
+      };
+    if (val >= 60)
+      return {
+        stroke: "#A68B5B",
+        bg: "bg-[#A68B5B]/10",
+        text: "text-[#A68B5B]",
+      };
     return { stroke: "#9E534F", bg: "bg-[#9E534F]/10", text: "text-[#9E534F]" };
   };
 
@@ -96,7 +106,9 @@ function HealthRing({ score }: { score: number }) {
           strokeLinecap="round"
         />
       </svg>
-      <span className={`absolute text-sm font-semibold tracking-tight ${colors.text}`}>
+      <span
+        className={`absolute text-sm font-semibold tracking-tight ${colors.text}`}
+      >
         {animatedScore}
       </span>
     </div>
@@ -125,7 +137,7 @@ function MetricCard({
     <div className="bg-[#0A0A0A] border border-[#1A1A1A] hover:border-[#A68B5B]/30 hover:bg-[#111111]/40 hover:-translate-y-0.5 transition-all duration-300 p-6 flex flex-col justify-between group relative overflow-hidden rounded">
       {/* Decorative hover gradient overlay */}
       <div className="absolute inset-0 bg-gradient-to-br from-white/[0.01] to-transparent pointer-events-none" />
-      
+
       <div className="flex items-start justify-between mb-4 relative z-10">
         <div className="w-9 h-9 border border-[#2A2A2A] flex items-center justify-center text-[#4A5568] group-hover:text-[#A68B5B] group-hover:border-[#A68B5B]/30 transition-all duration-300 bg-[#121212] rounded">
           <Icon className="w-4 h-4" strokeWidth={1.5} />
@@ -149,7 +161,7 @@ function MetricCard({
           </div>
         )}
       </div>
-      
+
       <div className="relative z-10">
         <div className="text-2xl font-semibold text-white tracking-tight mb-1">
           {typeof value === "string" ? value : animatedValue}
@@ -171,11 +183,30 @@ interface ProjectRowItem {
   status: string;
 }
 function ProjectRow({ project }: { project: ProjectRowItem }) {
-  const statusColors: Record<string, { dot: string; text: string; bg: string }> = {
-    active: { dot: "bg-[#A68B5B]", text: "text-[#A68B5B]", bg: "bg-[#A68B5B]/10" },
-    planning: { dot: "bg-[#718096]", text: "text-[#718096]", bg: "bg-[#718096]/10" },
-    completed: { dot: "bg-[#4A9079]", text: "text-[#4A9079]", bg: "bg-[#4A9079]/10" },
-    on_hold: { dot: "bg-[#9E534F]", text: "text-[#D4796E]", bg: "bg-[#9E534F]/10" },
+  const statusColors: Record<
+    string,
+    { dot: string; text: string; bg: string }
+  > = {
+    active: {
+      dot: "bg-[#A68B5B]",
+      text: "text-[#A68B5B]",
+      bg: "bg-[#A68B5B]/10",
+    },
+    planning: {
+      dot: "bg-[#718096]",
+      text: "text-[#718096]",
+      bg: "bg-[#718096]/10",
+    },
+    completed: {
+      dot: "bg-[#4A9079]",
+      text: "text-[#4A9079]",
+      bg: "bg-[#4A9079]/10",
+    },
+    on_hold: {
+      dot: "bg-[#9E534F]",
+      text: "text-[#D4796E]",
+      bg: "bg-[#9E534F]/10",
+    },
   };
 
   const style = statusColors[project.status] || statusColors.active;
@@ -186,7 +217,9 @@ function ProjectRow({ project }: { project: ProjectRowItem }) {
       className="flex items-center justify-between py-4 border-b border-[#1A1A1A] last:border-0 group hover:bg-[#111111]/[0.01] transition-colors duration-300 -mx-6 px-6"
     >
       <div className="flex items-center gap-4">
-        <span className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${style.bg} ${style.text} flex items-center gap-1.5`}>
+        <span
+          className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${style.bg} ${style.text} flex items-center gap-1.5`}
+        >
           <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
           {project.status.replace("_", " ")}
         </span>
@@ -204,7 +237,9 @@ function ProjectRow({ project }: { project: ProjectRowItem }) {
           <p className="text-sm font-medium text-white">
             {formatCurrency(project.budget || 0)}
           </p>
-          <p className="text-[10px] tracking-widest text-[#4A5568] uppercase font-bold">Budget</p>
+          <p className="text-[10px] tracking-widest text-[#4A5568] uppercase font-bold">
+            Budget
+          </p>
         </div>
         <ArrowUpRight className="w-4 h-4 text-[#3A3A3A] group-hover:text-[#A68B5B] transition-colors duration-300" />
       </div>
@@ -227,11 +262,17 @@ function ActivityItem({ activity }: { activity: ActivityItem }) {
         <Clock className="w-3.5 h-3.5" strokeWidth={1.5} />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm text-[#E1E1E1] truncate">{activity.description}</p>
+        <p className="text-sm text-[#E1E1E1] truncate">
+          {activity.description}
+        </p>
         <p className="text-xs text-[#4A5568] mt-1">
           {activity.projectName ? (
-            <span className="text-zinc-500 font-medium">{activity.projectName} • </span>
-          ) : ""}
+            <span className="text-zinc-500 font-medium">
+              {activity.projectName} •{" "}
+            </span>
+          ) : (
+            ""
+          )}
           {activity.time}
         </p>
       </div>
@@ -245,24 +286,34 @@ function ActivityItem({ activity }: { activity: ActivityItem }) {
 }
 
 // Custom Tooltip for Recharts
-const CustomTooltip = ({ active, payload, label }: any) => {
+const CustomTooltip = ({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: { name: string; value: number }[];
+  label?: string;
+}) => {
   if (active && payload && payload.length) {
     return (
       <div className="bg-[#0A0A0A]/95 backdrop-blur-md border border-[#222] p-4 shadow-2xl rounded text-xs">
         <p className="text-[#A68B5B] font-semibold mb-2.5 uppercase tracking-widest text-[10px]">
           {label}
         </p>
-        {payload.map((entry: any, index: number) => (
-          <div
-            key={index}
-            className="flex items-center gap-6 justify-between mb-1.5 last:mb-0"
-          >
-            <span className="text-[#888888] font-medium">{entry.name}:</span>
-            <span className="text-white font-semibold font-mono">
-              {formatCurrency(entry.value)}
-            </span>
-          </div>
-        ))}
+        {payload.map(
+          (entry: { name: string; value: number }, index: number) => (
+            <div
+              key={index}
+              className="flex items-center gap-6 justify-between mb-1.5 last:mb-0"
+            >
+              <span className="text-[#888888] font-medium">{entry.name}:</span>
+              <span className="text-white font-semibold font-mono">
+                {formatCurrency(entry.value)}
+              </span>
+            </div>
+          ),
+        )}
       </div>
     );
   }
@@ -317,15 +368,19 @@ export function DashboardPage() {
             Portfolio Overview
           </h1>
         </div>
-        
+
         {/* Portfolio Health Indicator */}
         {overview.portfolioHealth !== undefined && (
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-4 flex items-center gap-4 shadow-2xl rounded relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#A68B5B]/30 to-transparent" />
             <HealthRing score={overview.portfolioHealth} />
             <div>
-              <p className="text-sm font-semibold text-white tracking-tight">Portfolio Health</p>
-              <p className="text-xs text-[#555] mt-0.5">System aggregated score</p>
+              <p className="text-sm font-semibold text-white tracking-tight">
+                Portfolio Health
+              </p>
+              <p className="text-xs text-[#555] mt-0.5">
+                System aggregated score
+              </p>
             </div>
           </div>
         )}
@@ -335,7 +390,10 @@ export function DashboardPage() {
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
           {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className="h-32 bg-[#0A0A0A] border border-[#1A1A1A] animate-pulse rounded" />
+            <div
+              key={idx}
+              className="h-32 bg-[#0A0A0A] border border-[#1A1A1A] animate-pulse rounded"
+            />
           ))}
         </div>
       ) : (
@@ -415,9 +473,21 @@ export function DashboardPage() {
             <TableSkeleton columns={3} rows={5} />
           ) : projects.length > 0 ? (
             <div className="divide-y divide-[#121212]">
-              {projects.slice(0, 5).map((project: any) => (
-                <ProjectRow key={project.id} project={project} />
-              ))}
+              {projects
+                .slice(0, 5)
+                .map(
+                  (project: {
+                    id: string;
+                    name: string;
+                    status: string;
+                    totalBudget: number;
+                    spent: number;
+                    completion: number;
+                    createdAt: string;
+                  }) => (
+                    <ProjectRow key={project.id} project={project} />
+                  ),
+                )}
             </div>
           ) : (
             <div className="py-16 text-center">
@@ -441,7 +511,9 @@ export function DashboardPage() {
                 className="w-4 h-4 text-[#A68B5B]"
                 strokeWidth={1.5}
               />
-              <h3 className="text-sm font-semibold text-white tracking-tight">System Alerts</h3>
+              <h3 className="text-sm font-semibold text-white tracking-tight">
+                System Alerts
+              </h3>
             </div>
             <div className="space-y-4">
               {alerts.map((alert) => (
@@ -450,10 +522,16 @@ export function DashboardPage() {
                   className="py-3 border-b border-[#1A1A1A] last:border-0 hover:bg-[#111111]/[0.005] transition-colors px-2 rounded"
                 >
                   <div className="flex items-center gap-2">
-                    <span className={`w-1.5 h-1.5 rounded-full ${alert.type === "warning" ? "bg-[#9E534F]" : "bg-[#718096]"}`} />
-                    <p className="text-sm text-[#E1E1E1] font-medium">{alert.message}</p>
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${alert.type === "warning" ? "bg-[#9E534F]" : "bg-[#718096]"}`}
+                    />
+                    <p className="text-sm text-[#E1E1E1] font-medium">
+                      {alert.message}
+                    </p>
                   </div>
-                  <p className="text-xs text-[#4A5568] mt-1.5 ml-3.5 font-semibold uppercase tracking-wider text-[10px]">{alert.project}</p>
+                  <p className="text-xs text-[#4A5568] mt-1.5 ml-3.5 font-semibold uppercase tracking-wider text-[10px]">
+                    {alert.project}
+                  </p>
                 </div>
               ))}
             </div>
@@ -468,18 +546,28 @@ export function DashboardPage() {
               <TableSkeleton columns={1} rows={4} />
             ) : recentExpenses.length > 0 ? (
               <div className="max-h-[280px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-zinc-800 scrollbar-track-transparent">
-                {recentExpenses.map((expense: any) => (
-                  <ActivityItem
-                    key={expense.id}
-                    activity={{
-                      id: expense.id,
-                      description: expense.vendor || expense.category,
-                      time: expense.date,
-                      projectName: expense.projectName,
-                      amount: expense.amount,
-                    }}
-                  />
-                ))}
+                {recentExpenses.map(
+                  (expense: {
+                    id: string;
+                    vendor?: string;
+                    category?: string;
+                    date: string;
+                    projectName: string;
+                    amount: number;
+                  }) => (
+                    <ActivityItem
+                      key={expense.id}
+                      activity={{
+                        id: expense.id,
+                        description:
+                          expense.vendor || expense.category || "Unknown",
+                        time: expense.date,
+                        projectName: expense.projectName,
+                        amount: expense.amount,
+                      }}
+                    />
+                  ),
+                )}
               </div>
             ) : (
               <div className="py-8 text-center text-[#4A5568] text-sm">
@@ -499,7 +587,8 @@ export function DashboardPage() {
                   Budget by Category
                 </h3>
                 <p className="text-xs text-[#4A5568] mt-0.5">
-                  Comparison of estimated vs actual costs by construction category
+                  Comparison of estimated vs actual costs by construction
+                  category
                 </p>
               </div>
             </div>
@@ -558,14 +647,25 @@ export function DashboardPage() {
                     name="Actual Cost"
                     radius={[3, 3, 0, 0]}
                   >
-                    {budgetByCategory.map((entry: any, index: number) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={
-                          entry.actual > entry.estimated ? "#9E534F" : "#A68B5B"
-                        }
-                      />
-                    ))}
+                    {budgetByCategory.map(
+                      (
+                        entry: {
+                          actual: number;
+                          estimated: number;
+                          category: string;
+                        },
+                        index: number,
+                      ) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={
+                            entry.actual > entry.estimated
+                              ? "#9E534F"
+                              : "#A68B5B"
+                          }
+                        />
+                      ),
+                    )}
                   </Bar>
                   <Bar
                     dataKey="estimated"

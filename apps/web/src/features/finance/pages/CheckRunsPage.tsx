@@ -31,7 +31,15 @@ export function CheckRunsPage() {
       // Add items from pending
       if (pendingPayables?.data && pendingPayables.data.length > 0) {
         // Just add the first one as a demo
-        const item = pendingPayables.data[0];
+        const item = pendingPayables.data[0] as unknown as {
+          payeeType: "subcontractor" | "vendor" | "worker";
+          payeeId: string;
+          payeeName: string;
+          amount: number;
+          description: string;
+          sourceType: string;
+          sourceId: string;
+        };
         await checkRunsApi.addItem(newRun.data.id, {
           payeeType: item.payeeType,
           payeeId: item.payeeId,
@@ -181,6 +189,7 @@ export function CheckRunsPage() {
                   </tr>
                 </thead>
                 <tbody className="bg-[#111111] divide-y divide-[#1A1A1A]">
+                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                   {pendingPayables.data.map((item: any) => (
                     <tr key={item.sourceId}>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">

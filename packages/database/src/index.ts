@@ -43,6 +43,7 @@ const tenantModels = Prisma.dmmf.datamodel.models
 const myExtension = Prisma.defineExtension({
   query: {
     $allModels: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       async $allOperations(params: any) {
         const { model, operation, args, query } = params;
         const store = tenantContext.getStore();
@@ -62,6 +63,7 @@ const myExtension = Prisma.defineExtension({
             operation === "createManyAndReturn"
           ) {
             if (Array.isArray(queryArgs.data)) {
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
               queryArgs.data.forEach((d: any) => (d.tenantId = tenantId));
             } else if (queryArgs.data) {
               queryArgs.data.tenantId = tenantId;
@@ -138,6 +140,7 @@ const myExtension = Prisma.defineExtension({
         }
 
         // Universal Audit Logging (Pre)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         let oldData: any = null;
         const isMutation = ["create", "update", "delete"].includes(operation);
         const isAuditable =
@@ -161,6 +164,7 @@ const myExtension = Prisma.defineExtension({
               if (softDeletableModels.includes(model)) {
                 auditWhere.deletedAt = null;
               }
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any, security/detect-object-injection
               oldData = await (basePrisma as any)[model].findFirst({
                 where: auditWhere,
               });
@@ -174,6 +178,7 @@ const myExtension = Prisma.defineExtension({
         // to preserve the Prisma extension chain. Fall back to basePrisma only when
         // the operation type was rewritten (e.g. delete→update for soft deletes,
         // findUnique→findFirst for tenant-scoped models).
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         let result: any;
         const operationWasRewritten = opToRun !== operation;
 
@@ -197,6 +202,7 @@ const myExtension = Prisma.defineExtension({
               );
             }
           } else if (operation === "createMany" || operation === "updateMany") {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const processData = (d: any) => {
               if (d.credentials) d.credentials = encryptField(d.credentials);
               if (d.refreshToken) d.refreshToken = encryptField(d.refreshToken);
@@ -216,6 +222,7 @@ const myExtension = Prisma.defineExtension({
           // Operation type changed (e.g. delete→update, findUnique→findFirst).
           // We must use basePrisma directly since query() is bound to the
           // original operation type.
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any, security/detect-object-injection
           result = await (basePrisma as any)[model][opToRun](queryArgs);
         } else {
           // Use the extension continuation to preserve the chain.
@@ -235,9 +242,12 @@ const myExtension = Prisma.defineExtension({
           }
 
           const signature = `${model}.${operation}`;
+          // eslint-disable-next-line security/detect-object-injection
           telemetry.querySignatures[signature] =
+            // eslint-disable-next-line security/detect-object-injection
             (telemetry.querySignatures[signature] || 0) + 1;
 
+          // eslint-disable-next-line security/detect-object-injection
           if (telemetry.querySignatures[signature] === 15) {
             console.warn(
               `[N+1 Anomaly] High query volume detected: ${signature} has executed 15 times in the current request. Use 'include' or batch fetching.`,
@@ -248,6 +258,7 @@ const myExtension = Prisma.defineExtension({
         // Field-Level Encryption Post-hook (ErpConnection reads)
         if (model === "ErpConnection" && result) {
           const { decryptField } = await import("./crypto.js");
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const processRecord = (record: any) => {
             if (record?.credentials)
               record.credentials = decryptField(record.credentials);
@@ -267,6 +278,7 @@ const myExtension = Prisma.defineExtension({
         // Universal Audit Logging (Post)
         if (isAuditable && isMutation) {
           try {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             let newData: any = null;
             let recordId = "bulk";
 
@@ -277,6 +289,7 @@ const myExtension = Prisma.defineExtension({
               recordId = oldData?.id || queryArgs.where?.id || "unknown";
             }
 
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             (basePrisma as any).systemAuditLog
               .create({
                 data: {
@@ -289,6 +302,7 @@ const myExtension = Prisma.defineExtension({
                   newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
                 },
               })
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
               .catch((e: any) =>
                 console.error("Audit log failed to write:", e),
               );

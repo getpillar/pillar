@@ -2,8 +2,7 @@ import React, { useState, useRef, KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
-interface MentionTextareaProps
-  extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+interface MentionTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   projectId: string;
 }
 
@@ -43,8 +42,9 @@ export function MentionTextarea({
   });
 
   const contacts = data?.data || [];
-  const filteredContacts = contacts.filter((c: any) =>
-    c.name.toLowerCase().includes(mentionState.query.toLowerCase()),
+  const filteredContacts = contacts.filter(
+    (c: { id: string; name: string; email?: string }) =>
+      c.name.toLowerCase().includes(mentionState.query.toLowerCase()),
   );
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -59,7 +59,10 @@ export function MentionTextarea({
       e.preventDefault();
       setMentionState((prev) => ({
         ...prev,
-        selectedIndex: Math.min(prev.selectedIndex + 1, filteredContacts.length - 1),
+        selectedIndex: Math.min(
+          prev.selectedIndex + 1,
+          filteredContacts.length - 1,
+        ),
       }));
       return;
     }
@@ -159,27 +162,38 @@ export function MentionTextarea({
       {mentionState.active && (
         <div className="absolute z-50 left-0 right-0 mt-1 bg-[#111111] border border-[#2A2A2A] rounded shadow-lg overflow-hidden max-h-48 overflow-y-auto">
           {filteredContacts.length === 0 ? (
-            <div className="p-3 text-xs text-[#4A5568]">No members found matching "{mentionState.query}"</div>
+            <div className="p-3 text-xs text-[#4A5568]">
+              No members found matching "{mentionState.query}"
+            </div>
           ) : (
-            filteredContacts.map((c: any, idx: number) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => insertMention(c)}
-                className={`w-full text-left px-4 py-2.5 text-sm transition-colors border-b border-[#2A2A2A] last:border-0 flex flex-col ${
-                  idx === mentionState.selectedIndex
-                    ? "bg-[#1A1A1A] border-l-2 border-l-[#A68B5B]"
-                    : "bg-[#111111] hover:bg-[#1A1A1A]"
-                }`}
-              >
-                <span className={`font-medium ${idx === mentionState.selectedIndex ? 'text-white' : 'text-[#E1E1E1]'}`}>
-                  {c.name}
-                </span>
-                <span className="text-xs text-[#4A5568]">
-                  {c.role || c.type}
-                </span>
-              </button>
-            ))
+            filteredContacts.map(
+              (
+                c: { id: string; name: string; email?: string },
+                idx: number,
+              ) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => insertMention(c)}
+                  className={`w-full text-left px-4 py-2.5 text-sm transition-colors border-b border-[#2A2A2A] last:border-0 flex flex-col ${
+                    idx === mentionState.selectedIndex
+                      ? "bg-[#1A1A1A] border-l-2 border-l-[#A68B5B]"
+                      : "bg-[#111111] hover:bg-[#1A1A1A]"
+                  }`}
+                >
+                  <span
+                    className={`font-medium ${idx === mentionState.selectedIndex ? "text-white" : "text-[#E1E1E1]"}`}
+                  >
+                    {c.name}
+                  </span>
+                  <span className="text-xs text-[#4A5568]">
+                    {c.email ||
+                      (c as Record<string, string>).role ||
+                      (c as Record<string, string>).type}
+                  </span>
+                </button>
+              ),
+            )
           )}
         </div>
       )}
@@ -205,13 +219,16 @@ export function renderTextWithMentions(text: string) {
     }
     // Push the formatted mention
     parts.push(
-      <span key={match.index} className="text-[#A68B5B] font-medium bg-[#A68B5B]/10 px-1 rounded">
+      <span
+        key={match.index}
+        className="text-[#A68B5B] font-medium bg-[#A68B5B]/10 px-1 rounded"
+      >
         @{match[1]}
-      </span>
+      </span>,
     );
     lastIndex = regex.lastIndex;
   }
-  
+
   // Push the remaining text
   if (lastIndex < text.length) {
     parts.push(text.slice(lastIndex));

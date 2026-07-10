@@ -158,6 +158,7 @@ export async function generateSafetyRiskSnapshot(
 
   const weatherCorrelation = {
     highRiskWeather: Object.keys(weatherCount).filter(
+      // eslint-disable-next-line security/detect-object-injection
       (w) => weatherCount[w] >= 2,
     ),
     incidentsByWeather: weatherCount,

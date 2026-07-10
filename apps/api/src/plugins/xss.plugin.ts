@@ -19,6 +19,7 @@ const sanitizeValue = (value: unknown): unknown => {
     const obj = value as Record<string, unknown>;
     const sanitizedObj: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(obj)) {
+      // eslint-disable-next-line security/detect-object-injection
       sanitizedObj[key] = sanitizeValue(val);
     }
     return sanitizedObj;

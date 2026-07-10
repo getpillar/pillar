@@ -102,7 +102,8 @@ interface AnalyticsSummaryResponse {
 export function GlobalAnalyticsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["analytics-summary"],
-    queryFn: () => api.get<{ data: AnalyticsSummaryResponse }>("/analytics/summary"),
+    queryFn: () =>
+      api.get<{ data: AnalyticsSummaryResponse }>("/analytics/summary"),
   });
 
   const analytics = data?.data?.data;
@@ -243,7 +244,7 @@ export function GlobalAnalyticsPage() {
             View All <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
-        {(projectBreakdown).length === 0 ? (
+        {projectBreakdown.length === 0 ? (
           <div className="p-12 text-center text-[#4A5568] text-sm">
             No projects to display
           </div>
@@ -271,7 +272,7 @@ export function GlobalAnalyticsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1A1A1A]">
-                {(projectBreakdown).map((project) => (
+                {projectBreakdown.map((project) => (
                   <tr
                     key={project.id}
                     className="hover:bg-[#111111]/[0.01] transition-colors"
@@ -338,13 +339,13 @@ export function GlobalAnalyticsPage() {
         <div className="p-6 border-b border-[#1A1A1A]">
           <h3 className="text-sm font-medium text-white">Recent Expenses</h3>
         </div>
-        {(recentExpenses).length === 0 ? (
+        {recentExpenses.length === 0 ? (
           <div className="p-12 text-center text-[#4A5568] text-sm">
             No expenses recorded yet
           </div>
         ) : (
           <div className="divide-y divide-[#1A1A1A]">
-            {(recentExpenses).map((expense) => (
+            {recentExpenses.map((expense) => (
               <div
                 key={expense.id}
                 className="p-4 flex items-center justify-between hover:bg-[#111111]/[0.01] transition-colors"
@@ -565,6 +566,7 @@ function ProjectStatusBadge({ status }: { status: string }) {
 
   return (
     <span
+      // eslint-disable-next-line security/detect-object-injection
       className={`inline-block px-2.5 py-1 text-xs tracking-wide uppercase ${styles[status] || styles.planning}`}
     >
       {status.replace("_", " ")}

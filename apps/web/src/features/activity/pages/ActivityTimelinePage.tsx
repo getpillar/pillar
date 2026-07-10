@@ -63,7 +63,9 @@ export function ActivityTimelinePage() {
       month: "long",
       day: "numeric",
     });
+    // eslint-disable-next-line security/detect-object-injection
     if (!groupedActivities[date]) groupedActivities[date] = [];
+    // eslint-disable-next-line security/detect-object-injection
     groupedActivities[date].push(activity);
   });
 
@@ -175,15 +177,18 @@ export function ActivityTimelinePage() {
                                   <span className="font-medium tracking-wide uppercase text-xs">
                                     {field}:
                                   </span>
+                                  {/* eslint-disable-next-line security/detect-object-injection */}
                                   {changes[field].old !== undefined && (
                                     <>
                                       <span className="text-[#9E534F] line-through decoration-[#9E534F]/50">
+                                        {/* eslint-disable-next-line security/detect-object-injection */}
                                         {String(changes[field].old)}
                                       </span>
                                       <ArrowRight className="h-3 w-3 text-[#4A5568]" />
                                     </>
                                   )}
                                   <span className="text-[#4A9079]">
+                                    {/* eslint-disable-next-line security/detect-object-injection */}
                                     {String(changes[field].new)}
                                   </span>
                                 </div>

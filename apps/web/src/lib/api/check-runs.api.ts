@@ -56,7 +56,7 @@ export const checkRunsApi = {
 
   getPendingPayables: async () => {
     // Returns items that can be paid (e.g. from expenses, retainage, per diem)
-    const { data } = await api.get<{ data: any[] }>(
+    const { data } = await api.get<{ data: Record<string, unknown>[] }>(
       "/check-runs/pending-payables",
     );
     return data;

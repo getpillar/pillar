@@ -234,6 +234,7 @@ export const getWeeklySummary = async (
     if (sum) {
       const dateStr = tc.cardDate.toISOString().split("T")[0];
       const daysRecord = sum.days as Record<string, number>;
+      // eslint-disable-next-line security/detect-object-injection
       daysRecord[dateStr] = (daysRecord[dateStr] || 0) + Number(tc.totalHours);
       sum.totalHours = (sum.totalHours as number) + Number(tc.totalHours);
     }

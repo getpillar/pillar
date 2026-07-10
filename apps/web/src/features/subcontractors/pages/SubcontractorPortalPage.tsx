@@ -93,6 +93,7 @@ export function SubcontractorPortalPage() {
     progressPercent: number,
   ) => {
     // Prevent overlapping updates for the same task
+    // eslint-disable-next-line security/detect-object-injection
     if (inFlightUpdates[taskId]) return;
 
     setInFlightUpdates((prev) => ({ ...prev, [taskId]: true }));

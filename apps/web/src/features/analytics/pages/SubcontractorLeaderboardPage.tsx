@@ -34,14 +34,16 @@ type SortField =
 
 export function SubcontractorLeaderboardPage() {
   const [search, setSearch] = useState("");
-  const [sortField, setSortField] = useState<SortField>("taskCompletionPercent");
+  const [sortField, setSortField] = useState<SortField>(
+    "taskCompletionPercent",
+  );
   const [sortDesc, setSortDesc] = useState(true);
 
   const { data, isLoading } = useQuery({
     queryKey: ["subcontractor-performance"],
     queryFn: () =>
       api.get<{ data: SubcontractorPerformance[] }>(
-        "/analytics/subcontractor-performance"
+        "/analytics/subcontractor-performance",
       ),
   });
 
@@ -54,12 +56,14 @@ export function SubcontractorLeaderboardPage() {
       result = result.filter(
         (s) =>
           s.companyName.toLowerCase().includes(q) ||
-          s.trade.toLowerCase().includes(q)
+          s.trade.toLowerCase().includes(q),
       );
     }
 
     result.sort((a, b) => {
+      // eslint-disable-next-line security/detect-object-injection
       const aVal = a[sortField];
+      // eslint-disable-next-line security/detect-object-injection
       const bVal = b[sortField];
 
       if (typeof aVal === "string" && typeof bVal === "string") {
@@ -223,8 +227,8 @@ export function SubcontractorLeaderboardPage() {
                           sub.rating >= 4.5
                             ? "text-[#A68B5B]"
                             : sub.rating >= 3.5
-                            ? "text-[#4A9079]"
-                            : "text-[#D4796E]"
+                              ? "text-[#4A9079]"
+                              : "text-[#D4796E]"
                         }`}
                       >
                         {sub.rating.toFixed(2)}
@@ -238,13 +242,13 @@ export function SubcontractorLeaderboardPage() {
                               sub.taskCompletionPercent >= 90
                                 ? "bg-[#4A9079]"
                                 : sub.taskCompletionPercent >= 70
-                                ? "bg-[#A68B5B]"
-                                : "bg-[#9E534F]"
+                                  ? "bg-[#A68B5B]"
+                                  : "bg-[#9E534F]"
                             }`}
                             style={{
                               width: `${Math.min(
                                 sub.taskCompletionPercent,
-                                100
+                                100,
                               )}%`,
                             }}
                           />

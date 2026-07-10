@@ -446,6 +446,7 @@ export function LandingPage() {
     }, 4000);
   };
 
+  // eslint-disable-next-line security/detect-object-injection
   const curHeroProject = projectProfiles[activeHeroProject];
 
   return (
