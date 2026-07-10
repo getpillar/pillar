@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DollarSign,
   Plus,
@@ -11,7 +9,6 @@ import {
   Search,
   Building2,
 } from "lucide-react";
-import { expenseApi } from "@/lib/api";
 import type { Expense } from "@pillar/shared";
 import { formatCurrency } from "@pillar/shared";
 import { ExpenseCreateModal } from "@/features/budget/components/ExpenseCreateModal";
@@ -28,37 +25,24 @@ const STATUS_ICONS: Record<string, React.ReactNode> = {
   rejected: <XCircle className="h-4 w-4" />,
 };
 
+import { expenseApi } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
+import { useExpenses } from "../hooks/useExpenses";
+
 export function ExpensesPage() {
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [search, setSearch] = useState("");
   const queryClient = useQueryClient();
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["expenses", statusFilter],
-    queryFn: () => {
-      const params: Record<string, string> = {};
-      if (statusFilter !== "all") params.status = statusFilter;
-      return expenseApi.list(params).then((res) => res.data);
-    },
-  });
-
-  const expenses = data?.data || [];
-
-  const filteredExpenses = expenses.filter((expense: Expense) => {
-    if (!search) return true;
-    const lowerSearch = search.toLowerCase();
-    return (
-      (expense.description?.toLowerCase() || "").includes(lowerSearch) ||
-      (expense.vendor?.toLowerCase() || "").includes(lowerSearch) ||
-      (expense.project?.name?.toLowerCase() || "").includes(lowerSearch)
-    );
-  });
-
-  const generateReport = () => {
-    // Demo function for exporting to CSV/PDF
-    alert("Expense report export started...");
-  };
+  const {
+    isModalOpen,
+    setIsModalOpen,
+    statusFilter,
+    setStatusFilter,
+    search,
+    setSearch,
+    isLoading,
+    expenses,
+    filteredExpenses,
+    generateReport,
+  } = useExpenses();
 
   return (
     <div className="max-w-7xl mx-auto">
