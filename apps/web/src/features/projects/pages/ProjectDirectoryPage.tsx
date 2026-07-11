@@ -1,5 +1,3 @@
-import { useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Users,
   Mail,
@@ -10,55 +8,32 @@ import {
   Briefcase,
   Star,
   Trash2,
+  X,
 } from "lucide-react";
-import { api } from "@/lib/api";
-import { useState } from "react";
 
-interface Contact {
-  id: string;
-  type: "project_contact" | "subcontractor" | "team_member";
-  name: string;
-  company: string | null;
-  role: string;
-  email: string | null;
-  phone: string | null;
-  address: string | null;
-  isPrimary: boolean;
-  notes: string | null;
-}
+import { useProjectDirectory } from "../hooks/useProjectDirectory";
+
+import { useQueryClient } from "@tanstack/react-query";
 
 export function ProjectDirectoryPage() {
-  const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<
-    "all" | "project_contact" | "subcontractor" | "team_member"
-  >("all");
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const {
+    projectId,
+    search,
+    setSearch,
+    filter,
+    setFilter,
+    contactsTotal,
+    isAddModalOpen,
+    setIsAddModalOpen,
 
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["directory", projectId],
-    queryFn: () => api.get(`/directory/projects/${projectId}`),
-    enabled: !!projectId,
-  });
+    isLoading,
+    isError,
+    error,
+    filteredContacts,
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => api.delete(`/directory/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["directory", projectId] });
-    },
-  });
-
-  const contacts: Contact[] = data?.data?.data || [];
-
-  const filteredContacts = contacts.filter((c) => {
-    const matchesSearch =
-      (c.name?.toLowerCase() || "").includes(search.toLowerCase()) ||
-      (c.company?.toLowerCase() || "").includes(search.toLowerCase()) ||
-      (c.role?.toLowerCase() || "").includes(search.toLowerCase());
-    const matchesFilter = filter === "all" || c.type === filter;
-    return matchesSearch && matchesFilter;
-  });
+    deleteMutation,
+  } = useProjectDirectory();
 
   if (isLoading) {
     return (
@@ -87,7 +62,7 @@ export function ProjectDirectoryPage() {
             Project Directory
           </h2>
           <p className="text-sm text-[#718096]">
-            Unified contact list for {contacts.length} project members and
+            Unified contact list for {contactsTotal} project members and
             partners.
           </p>
         </div>
@@ -254,6 +229,8 @@ export function ProjectDirectoryPage() {
   );
 }
 
+import { useAddContact } from "../hooks/useAddContact";
+
 function AddContactModal({
   projectId,
   onClose,
@@ -263,45 +240,25 @@ function AddContactModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [formData, setFormData] = useState({
-    name: "",
-    company: "",
-    role: "",
-    email: "",
-    phone: "",
-    address: "",
-    isPrimary: false,
-    notes: "",
-  });
-
-  const mutation = useMutation({
-    mutationFn: (data: Partial<Contact>) =>
-      api.post(`/directory`, { ...data, projectId }),
+  const { formData, setFormData, mutation, handleSubmit } = useAddContact(
+    projectId,
     onSuccess,
-  });
+  );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-[#111111] rounded border border-[#1A1A1A] shadow-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#1A1A1A] flex items-center justify-between bg-[#0A0A0A]">
-          <h3 className="text-lg font-semibold text-white">
-            Add External Contact
-          </h3>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      <div className="w-full max-w-xl bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between p-4 border-b border-[#1A1A1A]">
+          <h3 className="text-lg font-bold text-white">Add New Contact</h3>
           <button
             onClick={onClose}
-            className="text-[#4A5568] hover:text-white transition-colors text-xl font-bold"
+            className="text-[#718096] hover:text-white transition-colors"
           >
-            &times;
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            mutation.mutate(formData);
-          }}
-          className="p-6 space-y-4"
-        >
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
               Name *
@@ -383,9 +340,27 @@ function AddContactModal({
               }
               className="rounded text-[#A68B5B] bg-[#0A0A0A] border-[#1A1A1A] focus:ring-0 focus:ring-offset-0"
             />
-            <label htmlFor="isPrimary" className="text-sm text-[#718096] select-none cursor-pointer hover:text-white transition-colors">
+            <label
+              htmlFor="isPrimary"
+              className="text-sm text-[#718096] select-none cursor-pointer hover:text-white transition-colors"
+            >
               Set as Primary Contact
             </label>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-[#E1E1E1] mb-1">
+              Notes
+            </label>
+            <textarea
+              id="notes"
+              name="notes"
+              value={formData.notes}
+              onChange={(e) =>
+                setFormData({ ...formData, notes: e.target.value })
+              }
+              className="w-full bg-[#1A1A1A] border border-[#333] rounded px-3 py-2 text-white h-24 resize-none focus:outline-none focus:border-[#A68B5B]/50 transition-colors"
+            />
           </div>
 
           <div className="pt-4 flex justify-end gap-3 border-t border-[#1A1A1A] mt-6">

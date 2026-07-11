@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   Plus,
@@ -10,23 +8,9 @@ import {
   AlertTriangle,
   CheckCircle,
 } from "lucide-react";
-import { api } from "@/lib/api";
+
 import type { AxiosError } from "axios";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
-
-/** Strip empty-string values so optional fields don't fail Zod validation */
-function sanitizeFormData(
-  raw: Record<string, unknown>,
-): Record<string, unknown> {
-  const clean: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (value !== "" && value !== null && value !== undefined) {
-      // eslint-disable-next-line security/detect-object-injection
-      clean[key] = value;
-    }
-  }
-  return clean;
-}
 
 interface ExpiringSubEntry {
   id: string;
@@ -53,32 +37,22 @@ interface SubcontractorItem {
   licenseExpiring?: boolean;
 }
 
+import {
+  useSubcontractors,
+  sanitizeFormData,
+} from "../hooks/useSubcontractors";
+
 export function SubcontractorsPage() {
-  const [search, setSearch] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
-  const queryClient = useQueryClient();
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["subcontractors", search],
-    queryFn: () => api.get("/subcontractors", { params: { search } }),
-  });
-
-  const { data: expiringData } = useQuery({
-    queryKey: ["subcontractors-expiring"],
-    queryFn: () => api.get("/subcontractors/compliance/expiring"),
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
-      api.post("/subcontractors", data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["subcontractors"] });
-      setShowCreate(false);
-    },
-  });
-
-  const subcontractors = data?.data?.data?.items || [];
-  const expiring = expiringData?.data?.data || { insurance: [], license: [] };
+  const {
+    search,
+    setSearch,
+    showCreate,
+    setShowCreate,
+    isLoading,
+    subcontractors,
+    expiring,
+    createMutation,
+  } = useSubcontractors();
 
   return (
     <div className="max-w-7xl mx-auto">

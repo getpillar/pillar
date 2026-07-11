@@ -1,14 +1,10 @@
-import React, { useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { PageHeader, LoadingSpinner } from "@/components/ui";
-import { workerApi, shiftApi } from "@/lib/api";
+import React from "react";
+import { Link } from "react-router-dom";
 import { format } from "date-fns";
-import type {
-  CreateWorkerSkillInput,
-  CreateShiftAssignmentInput,
-} from "@pillar/shared";
+import { PageHeader, LoadingSpinner } from "@/components/ui";
+
 import { ShiftCalendar } from "../components/ShiftCalendar";
+import { useWorkerDetail } from "../hooks/useWorkerDetail";
 
 const Button = ({
   children,
@@ -61,54 +57,19 @@ const Modal = ({
 };
 
 export const WorkerDetailPage: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
-  const queryClient = useQueryClient();
-  const [isSkillModalOpen, setIsSkillModalOpen] = useState(false);
-  const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
-
-  const { data: worker, isLoading } = useQuery({
-    queryKey: ["worker", id],
-    queryFn: () => workerApi.getWorker(id!),
-    enabled: !!id,
-  });
-
-  const addSkillMutation = useMutation({
-    mutationFn: (data: CreateWorkerSkillInput) =>
-      workerApi.addSkill({ id: id!, data }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["worker", id] });
-      setIsSkillModalOpen(false);
-    },
-    onError: (error: unknown) => {
-      alert(
-        (error as { response?: { data?: { error?: string } } }).response?.data
-          ?.error || "Failed to add skill",
-      );
-    },
-  });
-
-  const removeSkillMutation = useMutation({
-    mutationFn: (skillId: string) =>
-      workerApi.removeSkill({ id: id!, skillId }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["worker", id] });
-    },
-  });
-
-  const addShiftMutation = useMutation({
-    mutationFn: (data: CreateShiftAssignmentInput) =>
-      shiftApi.createShift(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["worker", id] });
-      setIsShiftModalOpen(false);
-    },
-    onError: (error: unknown) => {
-      alert(
-        (error as { response?: { data?: { error?: string } } }).response?.data
-          ?.error || "Failed to assign shift (Possible conflict)",
-      );
-    },
-  });
+  const {
+    isSkillModalOpen,
+    setIsSkillModalOpen,
+    isShiftModalOpen,
+    setIsShiftModalOpen,
+    worker,
+    isLoading,
+    addSkillMutation,
+    removeSkillMutation,
+    addShiftMutation,
+    handleAddSkill,
+    handleAddShift,
+  } = useWorkerDetail();
 
   if (isLoading)
     return (
@@ -117,32 +78,6 @@ export const WorkerDetailPage: React.FC = () => {
       </div>
     );
   if (!worker) return <div className="p-8 text-white">Worker not found</div>;
-
-  const handleAddSkill = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    addSkillMutation.mutate({
-      skillName: formData.get("skillName") as string,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      proficiency: formData.get("proficiency") as any,
-      certRequired: formData.get("certRequired") === "on",
-    });
-  };
-
-  const handleAddShift = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    addShiftMutation.mutate({
-      workerId: id!,
-      projectId: formData.get("projectId") as string,
-      shiftDate: formData.get("shiftDate") as string,
-      startTime: formData.get("startTime") as string,
-      endTime: formData.get("endTime") as string,
-      hoursScheduled: Number(formData.get("hoursScheduled")),
-      status: "scheduled",
-      shiftType: "regular",
-    });
-  };
 
   return (
     <div className="space-y-6">

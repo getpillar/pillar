@@ -1,7 +1,4 @@
-import { useParams, Link } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
-import { useBreadcrumbStore } from "@/stores/useBreadcrumbStore";
+import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   MapPin,
@@ -20,11 +17,10 @@ import {
   Sparkles,
   ChevronRight,
 } from "lucide-react";
-import { clientPortalApi, projectUpdatesApi, projectsApi } from "@/lib/api";
 import { formatCurrency, formatDate } from "@pillar/shared";
 import type { LucideIcon } from "lucide-react";
 import type { AxiosError } from "axios";
-import { toast } from "sonner";
+
 import { ScopeCreepCard } from "../components/ScopeCreepCard";
 import { ProjectForecastCard } from "../components/ProjectForecastCard";
 import { CashFlowProjectionCard } from "../components/CashFlowProjectionCard";
@@ -49,109 +45,33 @@ interface UpdateItem {
   author?: { name: string };
 }
 
-interface ClientPortalResponse {
-  accessToken: string;
-  portalUrl: string;
-}
-
 const TASK_STATUS_COLORS: Record<string, string> = {
   completed: "bg-[#4A9079]",
   in_progress: "bg-[#A68B5B]",
   todo: "bg-[#3A3A3A]",
 };
 
+import { useProjectDetail } from "../hooks/useProjectDetail";
+
 export function ProjectDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const [showUpdateForm, setShowUpdateForm] = useState(false);
-  const [portalLink, setPortalLink] = useState<string | null>(null);
-  const [portalLinkCopied, setPortalLinkCopied] = useState(false);
-  const queryClient = useQueryClient();
+  const {
+    id,
+    project,
+    isLoading,
+    error,
+    showUpdateForm,
+    setShowUpdateForm,
+    portalLink,
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["project", id],
-    queryFn: () => projectsApi.get(id!),
-    enabled: !!id,
-  });
-
-  const setEntityName = useBreadcrumbStore((state) => state.setEntityName);
-
-  useEffect(() => {
-    if (data?.data?.data?.name && id) {
-      setEntityName(id, data.data.data.name);
-    }
-  }, [data, id, setEntityName]);
-
-  const healthQuery = useQuery({
-    queryKey: ["project-health", id],
-    queryFn: () => projectsApi.getHealth(id!),
-    enabled: !!id,
-  });
-
-  const updatesQuery = useQuery({
-    queryKey: ["project-updates", id],
-    queryFn: () => projectUpdatesApi.list(id!),
-    enabled: !!id,
-  });
-
-  const createUpdateMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
-      projectUpdatesApi.create(id!, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["project-updates", id] });
-      toast.success("Project update posted", {
-        description: "Your team has been notified.",
-      });
-      setShowUpdateForm(false);
-    },
-    onError: (error: AxiosError<{ message?: string }>) => {
-      toast.error("Failed to post update", {
-        description: error?.response?.data?.message || "Please try again.",
-      });
-    },
-  });
-
-  const enablePortalMutation = useMutation({
-    mutationFn: async (): Promise<ClientPortalResponse> => {
-      const response = await clientPortalApi.enable(id!);
-      return response.data.data;
-    },
-    onSuccess: (response: ClientPortalResponse) => {
-      queryClient.invalidateQueries({ queryKey: ["project", id] });
-      setPortalLink(response.portalUrl);
-      setPortalLinkCopied(false);
-      toast.success("Client portal enabled", {
-        description: "A secure link has been generated.",
-      });
-    },
-    onError: (error: AxiosError<{ message?: string }>) => {
-      toast.error("Failed to enable portal", {
-        description: error?.response?.data?.message || "Please try again.",
-      });
-    },
-  });
-
-  const regeneratePortalMutation = useMutation({
-    mutationFn: async (): Promise<ClientPortalResponse> => {
-      const response = await clientPortalApi.regenerate(id!);
-      return response.data.data;
-    },
-    onSuccess: (response: ClientPortalResponse) => {
-      queryClient.invalidateQueries({ queryKey: ["project", id] });
-      setPortalLink(response.portalUrl);
-      setPortalLinkCopied(false);
-    },
-  });
-
-  const disablePortalMutation = useMutation({
-    mutationFn: () => clientPortalApi.disable(id!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["project", id] });
-      setPortalLink(null);
-      setPortalLinkCopied(false);
-    },
-  });
-
-  const project = data?.data?.data;
+    portalLinkCopied,
+    setPortalLinkCopied,
+    healthQuery,
+    updatesQuery,
+    createUpdateMutation,
+    enablePortalMutation,
+    regeneratePortalMutation,
+    disablePortalMutation,
+  } = useProjectDetail();
 
   if (isLoading) {
     return (

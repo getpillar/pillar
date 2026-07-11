@@ -1,0 +1,43 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { format, addDays } from "date-fns";
+import { capacityApi, shiftApi } from "@/lib/api";
+
+export function useCapacityPlanner() {
+  const [startDate, setStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [endDate, setEndDate] = useState(
+    format(addDays(new Date(), 7), "yyyy-MM-dd"),
+  );
+  const [projectId, setProjectId] = useState<string>("");
+
+  const { data: summary, isLoading: isLoadingSummary } = useQuery({
+    queryKey: ["capacity-summary", startDate, endDate, projectId],
+    queryFn: () => capacityApi.getSummary({ startDate, endDate, projectId }),
+  });
+
+  const { data: alerts, isLoading: isLoadingAlerts } = useQuery({
+    queryKey: ["burnout-alerts"],
+    queryFn: capacityApi.getBurnoutAlerts,
+  });
+
+  const { data: shifts, isLoading: isLoadingShifts } = useQuery({
+    queryKey: ["all-shifts", startDate, endDate, projectId],
+    queryFn: () => shiftApi.getProjectShifts(projectId, { startDate, endDate }),
+    enabled: !!projectId,
+  });
+
+  return {
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
+    projectId,
+    setProjectId,
+    summary,
+    isLoadingSummary,
+    alerts,
+    isLoadingAlerts,
+    shifts,
+    isLoadingShifts,
+  };
+}

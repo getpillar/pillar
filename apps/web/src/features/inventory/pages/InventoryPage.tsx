@@ -1,50 +1,26 @@
-import React, { useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
-import { materialsApi } from "@/lib/api";
 import { QrScannerModal } from "../components/QrScannerModal";
 import { StockLevelBar } from "../components/StockLevelBar";
 
+import { useInventory } from "../hooks/useInventory";
+
 export const InventoryPage: React.FC = () => {
-  const { projectId } = useParams<{ projectId: string }>();
-  const navigate = useNavigate();
-  const [isScannerOpen, setIsScannerOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filterStatus, setFilterStatus] = useState("");
+  const {
+    projectId,
+    isScannerOpen,
+    setIsScannerOpen,
+    searchTerm,
+    setSearchTerm,
+    filterStatus,
+    setFilterStatus,
+    summary,
+    isLoadingSummary,
 
-  const { data: summary, isLoading: isLoadingSummary } = useQuery({
-    queryKey: ["inventory-summary", projectId],
-    queryFn: () => materialsApi.getSummary(projectId!),
-    enabled: !!projectId,
-  });
-
-  const { data: materials, isLoading: isLoadingMaterials } = useQuery({
-    queryKey: ["materials", projectId, filterStatus],
-    queryFn: () =>
-      materialsApi.getProjectMaterials(
-        projectId!,
-        filterStatus ? { status: filterStatus } : undefined,
-      ),
-    enabled: !!projectId,
-  });
-
-  const handleScan = async (qrCode: string) => {
-    try {
-      const result = await materialsApi.scanQrCode(qrCode);
-      if (result && result.id) {
-        navigate(`/projects/${projectId}/inventory/${result.id}`);
-      }
-    } catch {
-      alert("Material not found for this QR code.");
-    }
-  };
-
-  const filteredMaterials = materials?.filter(
-    (m) =>
-      m.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      m.sku.toLowerCase().includes(searchTerm.toLowerCase()),
-  );
+    isLoadingMaterials,
+    filteredMaterials,
+    handleScan,
+  } = useInventory();
 
   if (isLoadingSummary || isLoadingMaterials)
     return (

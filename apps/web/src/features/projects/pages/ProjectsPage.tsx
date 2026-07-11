@@ -1,6 +1,4 @@
-import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   Plus,
   Search,
@@ -14,10 +12,7 @@ import {
   LayoutGrid,
   Map as MapIcon,
 } from "lucide-react";
-import { projectsApi } from "@/lib/api";
-import type { AxiosError } from "axios";
 import { CardGridSkeleton } from "@/components/ui/CardSkeleton";
-import { toast } from "sonner";
 import { ProjectMapView } from "../components/ProjectMapView";
 
 /** Strip empty-string values so optional fields don't fail Zod validation */
@@ -94,45 +89,20 @@ function getStatusStyles(status: string) {
   return STATUS_STYLES.get(status) || STATUS_STYLES.get("planning")!;
 }
 
+import { useProjectsList } from "../hooks/useProjects";
+
 export function ProjectsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [search, setSearch] = useState("");
-  const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
-  const [showCreate, setShowCreate] = useState(
-    searchParams.get("create") === "true",
-  );
-  const queryClient = useQueryClient();
-
-  useEffect(() => {
-    if (searchParams.get("create") === "true") {
-      setShowCreate(true);
-      searchParams.delete("create");
-      setSearchParams(searchParams, { replace: true });
-    }
-  }, [searchParams, setSearchParams]);
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["projects", search],
-    queryFn: () => projectsApi.list({ search }),
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => projectsApi.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects"] });
-      toast.success("Project created successfully", {
-        description: "The new project has been added to your portfolio.",
-      });
-      setShowCreate(false);
-    },
-    onError: (error: AxiosError<{ message?: string }>) => {
-      toast.error("Failed to create project", {
-        description: error?.response?.data?.message || "Please try again.",
-      });
-    },
-  });
-
-  const projects = data?.data?.data?.items || [];
+  const {
+    projects,
+    isLoading,
+    search,
+    setSearch,
+    viewMode,
+    setViewMode,
+    showCreate,
+    setShowCreate,
+    createMutation,
+  } = useProjectsList();
 
   return (
     <div className="max-w-7xl mx-auto space-y-8">
@@ -345,9 +315,9 @@ export function ProjectsPage() {
               {createMutation.isError && (
                 <div className="mb-6 p-4 bg-[#9E534F]/10 border border-[#9E534F]/30 text-xs text-[#D4796E] rounded">
                   {(
-                    createMutation.error as AxiosError<{
-                      error?: { message?: string };
-                    }>
+                    createMutation.error as {
+                      response?: { data?: { error?: { message?: string } } };
+                    }
                   )?.response?.data?.error?.message ||
                     "Failed to register project details"}
                 </div>

@@ -1,5 +1,4 @@
-import { useParams, Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { formatCurrency } from "@pillar/shared";
 import {
   DollarSign,
@@ -8,17 +7,20 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { api, budgetApi } from "@/lib/api";
 import { BudgetBurndownChart } from "../components/BudgetBurndownChart";
+import {
+  useBudgetAnalytics,
+  useBudgetBurndown,
+} from "../hooks/useBudgetAnalytics";
 
-function BurndownChartSection({ projectId, currency }: { projectId: string, currency: string }) {
-  const { data, isLoading } = useQuery({
-    queryKey: ["budget-burndown", projectId],
-    queryFn: () => budgetApi.getBurndown(projectId),
-    enabled: !!projectId,
-  });
-
-  const burndownData = data?.data?.data || [];
+function BurndownChartSection({
+  projectId,
+  currency,
+}: {
+  projectId: string;
+  currency: string;
+}) {
+  const { burndownData, isLoading } = useBudgetBurndown(projectId);
 
   return (
     <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-6">
@@ -63,15 +65,7 @@ type TrendDatum = {
 };
 
 export function BudgetAnalyticsPage() {
-  const { projectId } = useParams<{ projectId: string }>();
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["budget-analytics", projectId],
-    queryFn: () => api.get(`/budget/projects/${projectId}/analytics`),
-    enabled: !!projectId,
-  });
-
-  const analytics = data?.data?.data;
+  const { projectId, analytics, isLoading } = useBudgetAnalytics();
 
   if (isLoading) {
     return (
@@ -96,7 +90,13 @@ export function BudgetAnalyticsPage() {
     );
   }
 
-  const { summary, byCategory, overBudgetItems, spendingTrend, currency = "USD" } = analytics;
+  const {
+    summary,
+    byCategory,
+    overBudgetItems,
+    spendingTrend,
+    currency = "USD",
+  } = analytics;
   const categoryData = Object.entries(
     byCategory as Record<
       string,
@@ -200,7 +200,10 @@ export function BudgetAnalyticsPage() {
           <h3 className="text-sm font-medium text-white mb-6">
             Daily Spending (Last 30 Days)
           </h3>
-          <TrendBarChart data={spendingTrend as TrendDatum[]} currency={currency} />
+          <TrendBarChart
+            data={spendingTrend as TrendDatum[]}
+            currency={currency}
+          />
         </div>
       )}
 
@@ -244,7 +247,13 @@ export function BudgetAnalyticsPage() {
   );
 }
 
-function CategoryDonutChart({ data, currency }: { data: CategoryDatum[], currency: string }) {
+function CategoryDonutChart({
+  data,
+  currency,
+}: {
+  data: CategoryDatum[];
+  currency: string;
+}) {
   const total = data.reduce((sum, item) => sum + item.estimated, 0);
   let offset = 0;
   const gradientStops = data
@@ -308,7 +317,13 @@ function CategoryDonutChart({ data, currency }: { data: CategoryDatum[], currenc
   );
 }
 
-function CategoryComparisonChart({ data, currency }: { data: CategoryDatum[], currency: string }) {
+function CategoryComparisonChart({
+  data,
+  currency,
+}: {
+  data: CategoryDatum[];
+  currency: string;
+}) {
   const maxValue = Math.max(
     ...data.flatMap((item) => [item.estimated, item.actual]),
     1,
@@ -349,7 +364,13 @@ function CategoryComparisonChart({ data, currency }: { data: CategoryDatum[], cu
   );
 }
 
-function TrendBarChart({ data, currency }: { data: TrendDatum[], currency: string }) {
+function TrendBarChart({
+  data,
+  currency,
+}: {
+  data: TrendDatum[];
+  currency: string;
+}) {
   const maxAmount = Math.max(...data.map((item) => item.amount), 1);
 
   return (

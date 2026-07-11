@@ -1,6 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { useState, useEffect } from "react";
 import type { LucideIcon } from "lucide-react";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import {
@@ -16,7 +14,7 @@ import {
   FileQuestion,
   ShieldAlert,
 } from "lucide-react";
-import { analyticsApi } from "@/lib/api";
+
 import { formatCurrency } from "@pillar/shared";
 import {
   BarChart,
@@ -29,32 +27,7 @@ import {
   Cell,
 } from "recharts";
 
-// Animated counter hook
-function useAnimatedCounter(end: number, duration: number = 1200) {
-  const [count, setCount] = useState(0);
-
-  useEffect(() => {
-    if (end === 0) return;
-    let startTime: number;
-    let animationFrame: number;
-
-    const animate = (timestamp: number) => {
-      if (!startTime) startTime = timestamp;
-      const progress = Math.min((timestamp - startTime) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setCount(Math.floor(eased * end));
-      if (progress < 1) {
-        animationFrame = requestAnimationFrame(animate);
-      }
-    };
-
-    animationFrame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationFrame);
-  }, [end, duration]);
-
-  return count;
-}
-
+import { useAnimatedCounter } from "../hooks/useAnimatedCounter";
 // Premium Circular Progress Ring for Health Index
 function HealthRing({ score }: { score: number }) {
   const radius = 22;
@@ -320,41 +293,11 @@ const CustomTooltip = ({
   return null;
 };
 
+import { useDashboard } from "../hooks/useDashboard";
+
 export function DashboardPage() {
-  const { data: analyticsData, isLoading } = useQuery({
-    queryKey: ["analytics-summary"],
-    queryFn: () => analyticsApi.getSummary(),
-  });
-
-  const data = analyticsData?.data?.data;
-
-  // Derive charts and stats
-  const projects = data?.projectBreakdown || [];
-  const overview = data?.overview || {
-    totalProjects: 0,
-    activeProjects: 0,
-    totalBudget: 0,
-    totalActual: 0,
-    overallUtilization: 0,
-  };
-  const recentExpenses = data?.recentExpenses || [];
-  const budgetByCategory = data?.budgetByCategory || [];
-
-  // Mock alerts for now
-  const alerts = [
-    {
-      id: 1,
-      type: "warning",
-      message: "Safety Compliance Expiring",
-      project: "General Portfolio",
-    },
-    {
-      id: 2,
-      type: "info",
-      message: "New submittal requires review",
-      project: "Meridian Tower",
-    },
-  ];
+  const { isLoading, overview, projects, recentExpenses, budgetByCategory } =
+    useDashboard();
 
   return (
     <div className="max-w-7xl mx-auto space-y-8">
@@ -516,24 +459,31 @@ export function DashboardPage() {
               </h3>
             </div>
             <div className="space-y-4">
-              {alerts.map((alert) => (
-                <div
-                  key={alert.id}
-                  className="py-3 border-b border-[#1A1A1A] last:border-0 hover:bg-[#111111]/[0.005] transition-colors px-2 rounded"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${alert.type === "warning" ? "bg-[#9E534F]" : "bg-[#718096]"}`}
-                    />
-                    <p className="text-sm text-[#E1E1E1] font-medium">
-                      {alert.message}
+              {[].map(
+                (alert: {
+                  id: string;
+                  type: string;
+                  message: string;
+                  project: string;
+                }) => (
+                  <div
+                    key={alert.id}
+                    className="py-3 border-b border-[#1A1A1A] last:border-0 hover:bg-[#111111]/[0.005] transition-colors px-2 rounded"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${alert.type === "warning" ? "bg-[#9E534F]" : "bg-[#718096]"}`}
+                      />
+                      <p className="text-sm text-[#E1E1E1] font-medium">
+                        {alert.message}
+                      </p>
+                    </div>
+                    <p className="text-xs text-[#4A5568] mt-1.5 ml-3.5 font-semibold uppercase tracking-wider text-[10px]">
+                      {alert.project}
                     </p>
                   </div>
-                  <p className="text-xs text-[#4A5568] mt-1.5 ml-3.5 font-semibold uppercase tracking-wider text-[10px]">
-                    {alert.project}
-                  </p>
-                </div>
-              ))}
+                ),
+              )}
             </div>
           </div>
 

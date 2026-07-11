@@ -1,7 +1,4 @@
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams, Link } from "react-router-dom";
-import { submittalsApi } from "@/lib/api";
+import { Link } from "react-router-dom";
 import {
   Search,
   Plus,
@@ -16,210 +13,41 @@ import {
   Trash2,
 } from "lucide-react";
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
-import type { StatusVariant } from "@/components/ui/StatusBadge";
 
-// ── Constants ────────────────────────────────────────────────────────────────
-
-const SUBMITTAL_TYPES = [
-  "product_data",
-  "shop_drawing",
-  "sample",
-  "mockup",
-  "other",
-] as const;
-
-const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
-
-const BALL_IN_COURT_OPTIONS = [
-  "contractor",
-  "architect",
-  "engineer",
-  "owner",
-  "consultant",
-] as const;
-
-const STATUS_OPTIONS = [
-  "draft",
-  "open",
-  "under_review",
-  "approved",
-  "approved_as_noted",
-  "revise_and_resubmit",
-  "rejected",
-  "closed",
-] as const;
-
-const FILTER_TABS = [
-  { value: "all", label: "All" },
-  { value: "draft", label: "Draft" },
-  { value: "open", label: "Open" },
-  { value: "under_review", label: "Under Review" },
-  { value: "approved", label: "Approved" },
-  { value: "rejected", label: "Rejected" },
-  { value: "closed", label: "Closed" },
-];
-
-const STATUS_VARIANT: Record<string, StatusVariant> = {
-  draft: "neutral",
-  open: "warning",
-  under_review: "warning",
-  approved: "success",
-  approved_as_noted: "success",
-  closed: "success",
-  revise_and_resubmit: "danger",
-  rejected: "danger",
-};
-
-// ── Types ────────────────────────────────────────────────────────────────────
-
-interface SubmittalRow {
-  id: string;
-  submittalNumber: string;
-  title: string;
-  description?: string | null;
-  type: string;
-  specSection?: string | null;
-  status: string;
-  priority: string;
-  ballInCourt: string;
-  dueDate: string;
-  dateSubmitted?: string | null;
-  dateReviewed?: string | null;
-  officialResponse?: string | null;
-  assignedTo?: { id: string; name: string; avatarUrl?: string | null } | null;
-  creator?: { id: string; name: string } | null;
-  reviewedBy?: { id: string; name: string } | null;
-  createdAt: string;
-}
-
-interface CreateForm {
-  title: string;
-  description: string;
-  type: string;
-  specSection: string;
-  priority: string;
-  dueDate: string;
-  assignedToId: string;
-}
-
-const defaultCreateForm: CreateForm = {
-  title: "",
-  description: "",
-  type: "product_data",
-  specSection: "",
-  priority: "normal",
-  dueDate: new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0],
-  assignedToId: "",
-};
-
-// ── Component ────────────────────────────────────────────────────────────────
+import {
+  useSubmittals,
+  SUBMITTAL_TYPES,
+  PRIORITIES,
+  BALL_IN_COURT_OPTIONS,
+  STATUS_OPTIONS,
+  FILTER_TABS,
+  STATUS_VARIANT,
+} from "../hooks/useSubmittals";
 
 export function SubmittalsPage() {
-  const { projectId } = useParams<{ projectId: string }>();
-  const queryClient = useQueryClient();
-  const [filter, setFilter] = useState("all");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [form, setForm] = useState<CreateForm>(defaultCreateForm);
-
-  const qk = ["submittals", projectId];
-
-  // ── Queries ──────────────────────────────────────────────────────────────
-
-  const { data, isLoading } = useQuery({
-    queryKey: qk,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    queryFn: () =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      submittalsApi.listByProject(projectId!).then((r: any) => r.data),
-    enabled: !!projectId,
-  });
-
-  const detailQuery = useQuery({
-    queryKey: ["submittal-detail", selectedId],
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    queryFn: () => submittalsApi.get(selectedId!).then((r: any) => r.data),
-    enabled: !!selectedId,
-  });
-
-  // ── Mutations ────────────────────────────────────────────────────────────
-
-  const createMutation = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
-      submittalsApi.create(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: qk });
-      setShowCreate(false);
-      setForm(defaultCreateForm);
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({
-      id,
-      payload,
-    }: {
-      id: string;
-      payload: Record<string, unknown>;
-    }) => submittalsApi.update(id, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: qk });
-      if (selectedId)
-        queryClient.invalidateQueries({
-          queryKey: ["submittal-detail", selectedId],
-        });
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => submittalsApi.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: qk });
-      setSelectedId(null);
-    },
-  });
-
-  // ── Derived data ─────────────────────────────────────────────────────────
-
-  const allSubmittals: SubmittalRow[] = data?.data ?? [];
-  let submittals =
-    filter === "all"
-      ? allSubmittals
-      : allSubmittals.filter((s) => s.status === filter);
-
-  if (searchTerm.trim()) {
-    const q = searchTerm.toLowerCase();
-    submittals = submittals.filter(
-      (s) =>
-        s.title.toLowerCase().includes(q) ||
-        s.submittalNumber.toLowerCase().includes(q) ||
-        s.specSection?.toLowerCase().includes(q),
-    );
-  }
-
-  const selectedSubmittal: SubmittalRow | undefined = detailQuery.data?.data;
+  const {
+    projectId,
+    filter,
+    setFilter,
+    searchTerm,
+    setSearchTerm,
+    showCreate,
+    setShowCreate,
+    selectedId,
+    setSelectedId,
+    form,
+    setForm,
+    isLoading,
+    submittals,
+    selectedSubmittal,
+    createMutation,
+    updateMutation,
+    deleteMutation,
+    handleCreate,
+    handleStatusChange,
+  } = useSubmittals();
 
   const formatLabel = (s: string) => s.replace(/_/g, " ");
-
-  // ── Handlers ─────────────────────────────────────────────────────────────
-
-  const handleCreate = () => {
-    createMutation.mutate({
-      projectId,
-      title: form.title,
-      description: form.description || undefined,
-      type: form.type,
-      specSection: form.specSection || undefined,
-      priority: form.priority,
-      dueDate: form.dueDate,
-      assignedToId: form.assignedToId || undefined,
-    });
-  };
-
-  const handleStatusChange = (id: string, status: string) => {
-    updateMutation.mutate({ id, payload: { status } });
-  };
 
   // ── Render helpers ───────────────────────────────────────────────────────
 

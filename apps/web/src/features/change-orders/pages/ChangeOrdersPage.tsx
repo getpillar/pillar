@@ -1,6 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams, Link } from "react-router-dom";
-import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   FileDiff,
   Plus,
@@ -16,7 +14,7 @@ import {
   Trash2,
   AlertTriangle,
 } from "lucide-react";
-import { changeOrderApi } from "@/lib/api";
+
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import { CHANGE_ORDER_STATUS_VARIANT } from "@/lib/constants";
 
@@ -37,164 +35,38 @@ const ITEM_CATEGORIES = [
   { value: "other", label: "Other" },
 ];
 
-interface CreateForm {
-  title: string;
-  description: string;
-  reason: string;
-  priority: string;
-  drawingRef: string;
-  specSection: string;
-}
-
-interface ItemForm {
-  category: string;
-  description: string;
-  quantity: string;
-  unitCost: string;
-  notes: string;
-}
-
-const defaultForm: CreateForm = {
-  title: "",
-  description: "",
-  reason: "",
-  priority: "medium",
-  drawingRef: "",
-  specSection: "",
-};
-
-const defaultItemForm: ItemForm = {
-  category: "labor",
-  description: "",
-  quantity: "1",
-  unitCost: "",
-  notes: "",
-};
+import { useChangeOrders } from "../hooks/useChangeOrders";
 
 export function ChangeOrdersPage() {
-  const { projectId } = useParams<{ projectId: string }>();
-  const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
-  const [showAddItem, setShowAddItem] = useState<string | null>(null);
-  const [rejectingId, setRejectingId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
-  const [form, setForm] = useState<CreateForm>(defaultForm);
-  const [itemForm, setItemForm] = useState<ItemForm>(defaultItemForm);
+  const {
+    summary,
+    deleteMutation,
+    projectId,
+    statusFilter,
+    setStatusFilter,
+    showCreate,
+    setShowCreate,
+    showAddItem,
+    setShowAddItem,
+    rejectingId,
+    setRejectingId,
+    rejectReason,
+    setRejectReason,
+    form,
+    setForm,
+    itemForm,
+    setItemForm,
+    isLoading,
+    changeOrders,
+    createMutation,
+    submitMutation,
+    approveMutation,
+    rejectMutation,
+    addItemMutation,
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["change-orders", projectId, statusFilter],
-    queryFn: () =>
-      changeOrderApi.listByProject(projectId!, {
-        ...(statusFilter && { status: statusFilter }),
-      }),
-    enabled: !!projectId,
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => changeOrderApi.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
-      });
-      setShowCreate(false);
-      setForm(defaultForm);
-    },
-  });
-
-  const submitMutation = useMutation({
-    mutationFn: (id: string) => changeOrderApi.submit(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
-      });
-    },
-  });
-
-  const approveMutation = useMutation({
-    mutationFn: (id: string) => changeOrderApi.approve(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
-      });
-    },
-  });
-
-  const rejectMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      changeOrderApi.reject(id, { reason }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
-      });
-      setRejectingId(null);
-      setRejectReason("");
-    },
-  });
-
-  const addItemMutation = useMutation({
-    mutationFn: ({
-      coId,
-      data,
-    }: {
-      coId: string;
-      data: Record<string, unknown>;
-    }) => changeOrderApi.addItem(coId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
-      });
-      setShowAddItem(null);
-      setItemForm(defaultItemForm);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => changeOrderApi.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
-      });
-    },
-  });
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const responseData = data?.data?.data as any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const changeOrders = (responseData?.items as any[]) ?? [];
-  const summary = responseData?.summary ?? {
-    totalCount: 0,
-    totalEstimated: 0,
-    totalApproved: 0,
-    pendingCount: 0,
-    approvedCount: 0,
-    rejectedCount: 0,
-  };
-
-  const handleCreate = () => {
-    createMutation.mutate({
-      projectId,
-      title: form.title,
-      description: form.description || undefined,
-      reason: form.reason || undefined,
-      priority: form.priority,
-      drawingRef: form.drawingRef || undefined,
-      specSection: form.specSection || undefined,
-    });
-  };
-
-  const handleAddItem = (coId: string) => {
-    addItemMutation.mutate({
-      coId,
-      data: {
-        category: itemForm.category,
-        description: itemForm.description,
-        quantity: Number(itemForm.quantity) || 1,
-        unitCost: Number(itemForm.unitCost) || 0,
-        notes: itemForm.notes || undefined,
-      },
-    });
-  };
+    handleCreate,
+    handleAddItem,
+  } = useChangeOrders();
 
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat("en-US", {

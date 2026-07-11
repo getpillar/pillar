@@ -1,6 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, CheckCircle2, Printer, PlayCircle } from "lucide-react";
-import { checkRunsApi } from "@/lib/api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { CheckRunDTO } from "@pillar/shared";
@@ -12,59 +10,18 @@ function formatCurrency(amount: number | string) {
   }).format(Number(amount));
 }
 
+import { useCheckRuns } from "../hooks/useCheckRuns";
+
 export function CheckRunsPage() {
-  const queryClient = useQueryClient();
-
-  const { data: runs, isLoading } = useQuery({
-    queryKey: ["check-runs"],
-    queryFn: checkRunsApi.getRuns,
-  });
-
-  const { data: pendingPayables } = useQuery({
-    queryKey: ["pending-payables"],
-    queryFn: checkRunsApi.getPendingPayables,
-  });
-
-  const createRunMutation = useMutation({
-    mutationFn: checkRunsApi.createRun,
-    onSuccess: async (newRun) => {
-      // Add items from pending
-      if (pendingPayables?.data && pendingPayables.data.length > 0) {
-        // Just add the first one as a demo
-        const item = pendingPayables.data[0] as unknown as {
-          payeeType: "subcontractor" | "vendor" | "worker";
-          payeeId: string;
-          payeeName: string;
-          amount: number;
-          description: string;
-          sourceType: string;
-          sourceId: string;
-        };
-        await checkRunsApi.addItem(newRun.data.id, {
-          payeeType: item.payeeType,
-          payeeId: item.payeeId,
-          payeeName: item.payeeName,
-          amount: item.amount,
-          description: item.description,
-          sourceType: item.sourceType,
-          sourceId: item.sourceId,
-        });
-      }
-      queryClient.invalidateQueries({ queryKey: ["check-runs"] });
-    },
-  });
-
-  const approveMutation = useMutation({
-    mutationFn: checkRunsApi.approveRun,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["check-runs"] }),
-  });
-
-  const processMutation = useMutation({
-    mutationFn: checkRunsApi.processRun,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["check-runs"] }),
-  });
+  const {
+    pendingPayables,
+    runs,
+    isLoading,
+    createRunMutation,
+    approveMutation,
+    processMutation,
+    handleCreateRun,
+  } = useCheckRuns();
 
   if (isLoading) return <LoadingSpinner />;
 
@@ -75,13 +32,7 @@ export function CheckRunsPage() {
         description="Process and approve bulk vendor payments"
         actions={
           <button
-            onClick={() =>
-              createRunMutation.mutate({
-                title: `AP Run - ${new Date().toLocaleDateString()}`,
-                runDate: new Date().toISOString(),
-                paymentMethod: "check",
-              })
-            }
+            onClick={handleCreateRun}
             disabled={createRunMutation.isPending}
             className="inline-flex items-center justify-center rounded-md border border-transparent bg-[#A68B5B] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#A68B5B]/90 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
           >

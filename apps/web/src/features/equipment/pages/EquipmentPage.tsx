@@ -1,8 +1,5 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { equipmentApi } from "@/lib/api";
-import type { Equipment } from "@pillar/shared";
+
 import {
   Wrench,
   Search,
@@ -16,23 +13,17 @@ import {
   HardHat,
 } from "lucide-react";
 
+import { useEquipment } from "../hooks/useEquipment";
+
 export function EquipmentPage() {
-  const [filter, setFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-
-  const { data, isLoading } = useQuery<{ success: boolean; data: Equipment[] }>(
-    {
-      queryKey: ["equipment", filter, categoryFilter],
-      queryFn: () => {
-        const params: Record<string, string> = {};
-        if (filter !== "all") params.status = filter;
-        if (categoryFilter !== "all") params.category = categoryFilter;
-        return equipmentApi.list(params).then((res) => res.data);
-      },
-    },
-  );
-
-  const equipmentList = data?.data || [];
+  const {
+    filter,
+    setFilter,
+    categoryFilter,
+    setCategoryFilter,
+    equipmentList,
+    isLoading,
+  } = useEquipment();
 
   const getStatusColor = (status: string) => {
     switch (status) {

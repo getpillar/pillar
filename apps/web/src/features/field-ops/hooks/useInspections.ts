@@ -1,0 +1,97 @@
+import { useState } from "react";
+import { useParams } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { inspectionApi } from "@/lib/api";
+
+export interface CreateForm {
+  title: string;
+  inspectionType: string;
+  scheduledDate: string;
+  scheduledTime: string;
+  inspectorName: string;
+  inspectorCompany: string;
+  location: string;
+  description: string;
+}
+
+export const defaultForm: CreateForm = {
+  title: "",
+  inspectionType: "structural",
+  scheduledDate: "",
+  scheduledTime: "",
+  inspectorName: "",
+  inspectorCompany: "",
+  location: "",
+  description: "",
+};
+
+export function useInspections() {
+  const { projectId } = useParams<{ projectId: string }>();
+  const queryClient = useQueryClient();
+  const [statusFilter, setStatusFilter] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState<CreateForm>(defaultForm);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["inspections", projectId, statusFilter],
+    queryFn: () =>
+      inspectionApi.listByProject(projectId!, {
+        ...(statusFilter && { status: statusFilter }),
+      }),
+    enabled: !!projectId,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: Record<string, unknown>) => inspectionApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["inspections", projectId] });
+      setShowCreate(false);
+      setForm(defaultForm);
+    },
+  });
+
+  const completeMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
+      inspectionApi.complete(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["inspections", projectId] });
+    },
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const inspections = (data?.data?.data as any[]) ?? [];
+
+  const handleCreate = () => {
+    // Combine date and time
+    let scheduledAt = form.scheduledDate;
+    if (form.scheduledDate && form.scheduledTime) {
+      scheduledAt = `${form.scheduledDate}T${form.scheduledTime}:00Z`;
+    }
+
+    createMutation.mutate({
+      projectId,
+      title: form.title,
+      type: form.inspectionType,
+      scheduledAt: scheduledAt || undefined,
+      inspectorName: form.inspectorName || undefined,
+      inspectorCompany: form.inspectorCompany || undefined,
+      location: form.location || undefined,
+      description: form.description || undefined,
+    });
+  };
+
+  return {
+    projectId,
+    statusFilter,
+    setStatusFilter,
+    showCreate,
+    setShowCreate,
+    form,
+    setForm,
+    isLoading,
+    inspections,
+    createMutation,
+    completeMutation,
+    handleCreate,
+  };
+}

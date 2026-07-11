@@ -1,19 +1,18 @@
-import { useParams, Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { lienWaiversApi, type LienWaiver } from "../../../lib/api";
-import { ArrowLeft, FileText, Download, Clock, CheckCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { type LienWaiver } from "@/lib/api";
+import {
+  ArrowLeft,
+  FileText,
+  Download,
+  Clock,
+  CheckCircle,
+} from "lucide-react";
 import { formatCurrency, formatDate } from "@pillar/shared";
 
+import { useLienWaivers } from "../hooks/useLienWaivers";
+
 export function LienWaiversPage() {
-  const { id } = useParams<{ id: string }>();
-
-  const { data: response, isLoading } = useQuery({
-    queryKey: ["project-lien-waivers", id],
-    queryFn: () => lienWaiversApi.list(id!),
-    enabled: !!id,
-  });
-
-  const waivers = response?.data?.data || [];
+  const { id, isLoading, waivers } = useLienWaivers();
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -53,9 +52,7 @@ export function LienWaiversPage() {
 
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white mb-1">
-            Lien Waivers
-          </h1>
+          <h1 className="text-2xl font-bold text-white mb-1">Lien Waivers</h1>
           <p className="text-sm text-[#718096]">
             Automatically generated Conditional and Unconditional Lien Waivers.
           </p>
@@ -64,7 +61,9 @@ export function LienWaiversPage() {
 
       <div className="bg-[#111111] rounded border border-[#1A1A1A] overflow-hidden">
         {isLoading ? (
-          <div className="p-8 text-center text-[#718096]">Loading waivers...</div>
+          <div className="p-8 text-center text-[#718096]">
+            Loading waivers...
+          </div>
         ) : waivers.length === 0 ? (
           <div className="p-12 text-center">
             <FileText className="h-12 w-12 text-[#3A3A3A] mx-auto mb-4" />
@@ -72,8 +71,9 @@ export function LienWaiversPage() {
               No Lien Waivers found
             </h3>
             <p className="text-sm text-[#718096]">
-              Conditional waivers are generated when Purchase Orders are approved.
-              Unconditional waivers are generated when Check Run payments clear.
+              Conditional waivers are generated when Purchase Orders are
+              approved. Unconditional waivers are generated when Check Run
+              payments clear.
             </p>
           </div>
         ) : (
@@ -103,7 +103,10 @@ export function LienWaiversPage() {
               </thead>
               <tbody className="bg-[#111111] divide-y divide-[#1A1A1A]">
                 {waivers.map((waiver: LienWaiver) => (
-                  <tr key={waiver.id} className="hover:bg-[#111111]/[0.01] transition-colors">
+                  <tr
+                    key={waiver.id}
+                    className="hover:bg-[#111111]/[0.01] transition-colors"
+                  >
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <FileText className="h-5 w-5 text-[#4A5568] mr-2" />
@@ -113,11 +116,13 @@ export function LienWaiversPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
-                        waiver.type === "CONDITIONAL" 
-                          ? "bg-amber-950/20 text-amber-400 border-amber-900/30" 
-                          : "bg-indigo-950/20 text-indigo-400 border-indigo-900/30"
-                      }`}>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                          waiver.type === "CONDITIONAL"
+                            ? "bg-amber-950/20 text-amber-400 border-amber-900/30"
+                            : "bg-indigo-950/20 text-indigo-400 border-indigo-900/30"
+                        }`}
+                      >
                         {waiver.type}
                       </span>
                     </td>
@@ -145,7 +150,9 @@ export function LienWaiversPage() {
                           View PDF
                         </a>
                       ) : (
-                        <span className="text-[#4A5568] text-sm">Generating...</span>
+                        <span className="text-[#4A5568] text-sm">
+                          Generating...
+                        </span>
                       )}
                     </td>
                   </tr>

@@ -1,6 +1,3 @@
-import { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Building2,
@@ -16,65 +13,24 @@ import {
   RefreshCw,
   TrendingUp,
 } from "lucide-react";
-import { api } from "@/lib/api";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
-import { toast } from "sonner";
+
+import { useSubcontractorDetail } from "../hooks/useSubcontractorDetail";
 
 export function SubcontractorDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [newAccessData, setNewAccessData] = useState<{
-    accessToken: string;
-    portalUrl: string;
-  } | null>(null);
-
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["subcontractor", id],
-    queryFn: () => api.get(`/subcontractors/${id}`),
-    enabled: !!id,
-  });
-
   const {
-    data: genomeData,
-    refetch: refetchGenome,
-    isFetching: isFetchingGenome,
-  } = useQuery({
-    queryKey: ["subcontractor-genome", id],
-    queryFn: () => api.get(`/subcontractors/${id}/genome`),
-    enabled: !!id,
-    retry: false,
-  });
-
-  const generatePortalAccessMutation = useMutation({
-    mutationFn: () => api.post(`/subcontractors/${id}/portal-access`),
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["subcontractor", id] });
-      setNewAccessData(res.data.data);
-      toast.success("Portal access generated successfully.");
-    },
-    onError: () => toast.error("Failed to generate portal access."),
-  });
-
-  const recalculateGenomeMutation = useMutation({
-    mutationFn: () => api.post(`/subcontractors/${id}/genome/recalculate`),
-    onSuccess: () => {
-      refetchGenome();
-      queryClient.invalidateQueries({ queryKey: ["subcontractor", id] });
-      toast.success("Performance Genome recalculated successfully.");
-    },
-    onError: () => toast.error("Failed to recalculate genome."),
-  });
-
-  const revokePortalAccessMutation = useMutation({
-    mutationFn: () => api.delete(`/subcontractors/${id}/portal-access`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["subcontractor", id] });
-      setNewAccessData(null);
-      toast.success("Portal access revoked successfully.");
-    },
-    onError: () => toast.error("Failed to revoke portal access."),
-  });
+    navigate,
+    newAccessData,
+    isLoading,
+    isError,
+    sub,
+    genomeData,
+    isFetchingGenome,
+    generatePortalAccessMutation,
+    recalculateGenomeMutation,
+    revokePortalAccessMutation,
+    copyToClipboard,
+  } = useSubcontractorDetail();
 
   if (isLoading) {
     return (
@@ -84,20 +40,13 @@ export function SubcontractorDetailPage() {
     );
   }
 
-  if (isError || !data?.data?.data) {
+  if (isError || !sub) {
     return (
       <div className="text-center py-12 text-[#4A5568]">
         Failed to load subcontractor details.
       </div>
     );
   }
-
-  const sub = data.data.data;
-
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success("Copied to clipboard!");
-  };
 
   return (
     <div className="max-w-5xl mx-auto pb-12">

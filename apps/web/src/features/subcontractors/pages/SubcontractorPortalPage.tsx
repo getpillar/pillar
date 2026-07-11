@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   HardHat,
   LogIn,
@@ -9,122 +8,27 @@ import {
   Briefcase,
 } from "lucide-react";
 
-interface SubProfile {
-  id: string;
-  companyName: string;
-  contactName: string;
-  email: string;
-  trade: string;
-}
-
-interface SubTask {
-  id: string;
-  title: string;
-  description?: string;
-  status: string;
-  priority: string;
-  progressPercent: number;
-  dueDate?: string;
-  project: { id: string; name: string };
-}
-
-const API_BASE = "/api/v1";
+import { useSubcontractorPortal } from "../hooks/useSubcontractorPortal";
 
 export function SubcontractorPortalPage() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [token, setToken] = useState("");
-  const [profile, setProfile] = useState<SubProfile | null>(null);
-  const [tasks, setTasks] = useState<SubTask[]>([]);
-  const [tenantId, setTenantId] = useState("");
-  const [email, setEmail] = useState("");
-  const [accessToken, setAccessToken] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [inFlightUpdates, setInFlightUpdates] = useState<
-    Record<string, boolean>
-  >({});
-
-  const handleLogin = async () => {
-    setIsLoading(true);
-    setLoginError("");
-    try {
-      const res = await fetch(`${API_BASE}/sub-portal/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // Use the actual tenantId entered by the user
-        body: JSON.stringify({ email, accessToken, tenantId }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setLoginError(data.error?.message || "Login failed");
-        return;
-      }
-      setToken(data.data.token);
-      setProfile(data.data.subcontractor);
-      setIsLoggedIn(true);
-      await fetchTasks(data.data.token);
-    } catch {
-      setLoginError("Connection error. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const fetchTasks = async (authToken: string) => {
-    try {
-      const res = await fetch(`${API_BASE}/sub-portal/tasks`, {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      const data = await res.json();
-      if (data.success) setTasks(data.data);
-    } catch {
-      // Silently handle
-    }
-  };
-
-  const updateProgressLocal = (taskId: string, progressPercent: number) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, progressPercent } : t)),
-    );
-  };
-
-  const commitProgressUpdate = async (
-    taskId: string,
-    progressPercent: number,
-  ) => {
-    // Prevent overlapping updates for the same task
-    // eslint-disable-next-line security/detect-object-injection
-    if (inFlightUpdates[taskId]) return;
-
-    setInFlightUpdates((prev) => ({ ...prev, [taskId]: true }));
-    try {
-      const res = await fetch(
-        `${API_BASE}/sub-portal/tasks/${taskId}/progress`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ progressPercent }),
-        },
-      );
-      const data = await res.json();
-      if (data.success) {
-        setTasks((prev) =>
-          prev.map((t) =>
-            t.id === taskId
-              ? { ...t, progressPercent, status: data.data.status }
-              : t,
-          ),
-        );
-      }
-    } catch {
-      // Silently handle
-    } finally {
-      setInFlightUpdates((prev) => ({ ...prev, [taskId]: false }));
-    }
-  };
+  const {
+    isLoggedIn,
+    profile,
+    tasks,
+    tenantId,
+    setTenantId,
+    email,
+    setEmail,
+    accessToken,
+    setAccessToken,
+    loginError,
+    isLoading,
+    inFlightUpdates,
+    handleLogin,
+    handleLogout,
+    updateProgressLocal,
+    commitProgressUpdate,
+  } = useSubcontractorPortal();
 
   const getStatusIcon = (status: string) => {
     if (status === "completed")
@@ -236,15 +140,7 @@ export function SubcontractorPortalPage() {
               <p className="text-xs text-[#718096]">{profile?.trade}</p>
             </div>
             <button
-              onClick={() => {
-                setIsLoggedIn(false);
-                setToken("");
-                setProfile(null);
-                setTasks([]);
-                setTenantId("");
-                setEmail("");
-                setAccessToken("");
-              }}
+              onClick={handleLogout}
               className="px-4 py-2 text-xs text-[#718096] hover:text-[#A68B5B] uppercase tracking-wider transition-colors"
             >
               Sign Out

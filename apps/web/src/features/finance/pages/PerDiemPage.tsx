@@ -1,8 +1,5 @@
-import { useState } from "react";
-import { useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Calculator, MapPin, CalendarDays, User } from "lucide-react";
-import { perDiemApi } from "@/lib/api";
+
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { PerDiemRecordDTO } from "@pillar/shared";
@@ -14,61 +11,24 @@ function formatCurrency(amount: number | string) {
   }).format(Number(amount));
 }
 
+import { usePerDiem } from "../hooks/usePerDiem";
+
 export function PerDiemPage() {
-  const { projectId } = useParams<{ projectId: string }>();
-  const queryClient = useQueryClient();
-  const [zipCode, setZipCode] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-
-  // Use a hardcoded project ID if not provided in URL
-  const activeProjectId = projectId || "00000000-0000-0000-0000-000000000000";
-
-  const { data: records, isLoading: recordsLoading } = useQuery({
-    queryKey: ["per-diem", activeProjectId],
-    queryFn: () => perDiemApi.getRecords(activeProjectId),
-  });
-
-  const calculateMutation = useMutation({
-    mutationFn: perDiemApi.calculate,
-  });
-
-  const createMutation = useMutation({
-    mutationFn: perDiemApi.createRecord,
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["per-diem", activeProjectId],
-      });
-      calculateMutation.reset();
-    },
-  });
-
-  const approveMutation = useMutation({
-    mutationFn: perDiemApi.approveRecord,
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: ["per-diem", activeProjectId],
-      }),
-  });
-
-  const handleCalculate = (e: React.FormEvent) => {
-    e.preventDefault();
-    calculateMutation.mutate({
-      jobSiteZip: zipCode,
-      startDate,
-      endDate,
-    });
-  };
-
-  const handleCreate = () => {
-    createMutation.mutate({
-      projectId: activeProjectId,
-      workerId: "00000000-0000-0000-0000-000000000001", // Demo worker
-      startDate,
-      endDate,
-      jobSiteZip: zipCode,
-    });
-  };
+  const {
+    zipCode,
+    setZipCode,
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
+    records,
+    recordsLoading,
+    calculateMutation,
+    createMutation,
+    approveMutation,
+    handleCalculate,
+    handleCreate,
+  } = usePerDiem();
 
   return (
     <div className="space-y-6">

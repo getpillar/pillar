@@ -1,6 +1,3 @@
-import { useState } from "react";
-import { useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
   FileCheck,
@@ -9,7 +6,7 @@ import {
   CheckCircle,
   XCircle,
 } from "lucide-react";
-import { api } from "@/lib/api";
+
 import { formatCurrency } from "@pillar/shared";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 
@@ -73,27 +70,11 @@ const statusConfig: Record<
   },
 };
 
+import { usePermits } from "../hooks/usePermits";
+
 export function PermitsPage() {
-  const { projectId } = useParams<{ projectId: string }>();
-  const [showCreate, setShowCreate] = useState(false);
-  const queryClient = useQueryClient();
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["permits", projectId],
-    queryFn: () => api.get(`/permits/projects/${projectId}`),
-    enabled: !!projectId,
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
-      api.post("/permits", { ...data, projectId }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["permits"] });
-      setShowCreate(false);
-    },
-  });
-
-  const permits = data?.data?.data || [];
+  const { showCreate, setShowCreate, isLoading, permits, createMutation } =
+    usePermits();
 
   return (
     <div className="p-6">
@@ -114,7 +95,9 @@ export function PermitsPage() {
         <div className="text-center py-12 bg-[#111111] rounded border border-[#1A1A1A]">
           <FileCheck className="h-12 w-12 text-[#3A3A3A] mx-auto mb-4" />
           <h3 className="font-medium text-white mb-1">No permits tracked</h3>
-          <p className="text-[#718096] text-sm">Add permits to track their status.</p>
+          <p className="text-[#718096] text-sm">
+            Add permits to track their status.
+          </p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -155,13 +138,17 @@ export function PermitsPage() {
                   {permit.submittedAt && (
                     <div>
                       <span className="text-[#718096]">Submitted:</span>{" "}
-                      <span className="text-[#E1E1E1]">{new Date(permit.submittedAt).toLocaleDateString()}</span>
+                      <span className="text-[#E1E1E1]">
+                        {new Date(permit.submittedAt).toLocaleDateString()}
+                      </span>
                     </div>
                   )}
                   {permit.approvedAt && (
                     <div>
                       <span className="text-[#718096]">Approved:</span>{" "}
-                      <span className="text-[#E1E1E1]">{new Date(permit.approvedAt).toLocaleDateString()}</span>
+                      <span className="text-[#E1E1E1]">
+                        {new Date(permit.approvedAt).toLocaleDateString()}
+                      </span>
                     </div>
                   )}
                   {permit.expiresAt && (
@@ -193,7 +180,9 @@ export function PermitsPage() {
                 {permit.fees && (
                   <div className="mt-3 pt-3 border-t border-[#1A1A1A] text-sm">
                     <span className="text-[#718096]">Fees:</span>{" "}
-                    <span className="text-[#E1E1E1]">{formatCurrency(Number(permit.fees))}</span>
+                    <span className="text-[#E1E1E1]">
+                      {formatCurrency(Number(permit.fees))}
+                    </span>
                   </div>
                 )}
 
