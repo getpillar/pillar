@@ -1,6 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Users,
   Plus,
@@ -11,7 +9,7 @@ import {
   ArrowRight,
   CheckCircle,
 } from "lucide-react";
-import { meetingsApi } from "@/lib/api";
+
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import { MEETING_STATUS_VARIANT } from "@/lib/constants";
 import type { MeetingMinutes, MeetingType } from "@pillar/shared";
@@ -25,46 +23,20 @@ const MEETING_TYPES: { value: MeetingType; label: string }[] = [
   { value: "other", label: "Other" },
 ];
 
+import { useMeetingMinutes } from "../hooks/useMeetingMinutes";
+
 export function MeetingMinutesPage() {
-  const { projectId } = useParams<{ projectId: string }>();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({
-    title: "",
-    meetingType: "oac" as MeetingType,
-    date: new Date().toISOString().split("T")[0],
-    startTime: "09:00",
-    endTime: "10:00",
-    location: "",
-  });
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["meetings", projectId],
-    queryFn: () => meetingsApi.list(projectId!),
-    enabled: !!projectId,
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => meetingsApi.create(data),
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({
-        queryKey: ["meetings", projectId],
-      });
-      setShowCreate(false);
-      // Navigate to the newly created meeting details page
-      navigate(`/projects/${projectId}/meetings/${res.data.data.id}`);
-    },
-  });
-
-  const meetings = (data?.data?.data as MeetingMinutes[]) ?? [];
-
-  const handleCreate = () => {
-    createMutation.mutate({
-      projectId,
-      ...form,
-    });
-  };
+  const {
+    projectId,
+    meetings,
+    isLoading,
+    showCreate,
+    setShowCreate,
+    form,
+    setForm,
+    handleCreate,
+    createMutation,
+  } = useMeetingMinutes();
 
   if (isLoading) {
     return (

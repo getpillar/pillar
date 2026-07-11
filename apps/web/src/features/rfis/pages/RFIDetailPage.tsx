@@ -1,8 +1,4 @@
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams, Link } from "react-router-dom";
-import { rfiApi } from "@/lib/api";
-import { useAuthStore } from "@/features/auth/stores/auth.store";
+import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   FileQuestion,
@@ -12,35 +8,27 @@ import {
   Send,
   MessageSquare,
 } from "lucide-react";
-import { MentionTextarea, renderTextWithMentions } from "@/components/ui/MentionTextarea";
+import {
+  MentionTextarea,
+  renderTextWithMentions,
+} from "@/components/ui/MentionTextarea";
+
+import { useRFIDetail } from "../hooks/useRFIDetail";
 
 export function RFIDetailPage() {
-  const { projectId, rfiId } = useParams<{
-    projectId: string;
-    rfiId: string;
-  }>();
-  const queryClient = useQueryClient();
-  const { user } = useAuthStore();
-  const [newResponse, setNewResponse] = useState("");
-  const [isOfficial, setIsOfficial] = useState(false);
+  const {
+    projectId,
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["rfi", rfiId],
-    queryFn: () => rfiApi.get(rfiId!).then((res) => res.data),
-    enabled: !!rfiId,
-  });
-
-  const respondMutation = useMutation({
-    mutationFn: (data: { response: string; isOfficial: boolean }) =>
-      rfiApi.respond(rfiId!, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["rfi", rfiId] });
-      setNewResponse("");
-      setIsOfficial(false);
-    },
-  });
-
-  const rfi = data?.data;
+    user,
+    newResponse,
+    setNewResponse,
+    isOfficial,
+    setIsOfficial,
+    isLoading,
+    rfi,
+    respondMutation,
+    getStatusStyle,
+  } = useRFIDetail();
 
   if (isLoading) {
     return <div className="p-8 text-[#4A5568]">Loading RFI details...</div>;
@@ -49,21 +37,6 @@ export function RFIDetailPage() {
   if (!rfi) {
     return <div className="p-8 text-[#9E534F]">RFI not found</div>;
   }
-
-  const getStatusStyle = (status: string) => {
-    switch (status) {
-      case "open":
-      case "under_review":
-        return "text-[#6B8EC4] border-[#6B8EC4]/20 bg-[#6B8EC4]/10";
-      case "answered":
-      case "closed":
-        return "text-[#4A9079] border-[#4A9079]/20 bg-[#4A9079]/10";
-      case "void":
-        return "text-[#9E534F] border-[#9E534F]/20 bg-[#9E534F]/10";
-      default:
-        return "text-[#4A5568] border-[#2A2A2A] bg-[#111111]";
-    }
-  };
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">

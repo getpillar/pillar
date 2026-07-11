@@ -1,6 +1,5 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useParams, Link } from "react-router-dom";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   Calendar,
@@ -14,139 +13,49 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { meetingsApi } from "@/lib/api";
+
 import { StatusBadge } from "@/components/ui";
 import { MEETING_STATUS_VARIANT } from "@/lib/constants";
 import type {
-  MeetingMinutes,
   MeetingActionItem,
   MeetingAttendee,
   ActionItemPriority,
 } from "@pillar/shared";
 
+import { useMeetingDetail } from "../hooks/useMeetingDetail";
+
 export function MeetingDetailPage() {
-  const { projectId, meetingId } = useParams<{
-    projectId: string;
-    meetingId: string;
-  }>();
-  const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"notes" | "attendees" | "actions">(
-    "notes",
-  );
+  const {
+    projectId,
+    activeTab,
+    setActiveTab,
+    showAddAction,
+    setShowAddAction,
+    actionForm,
+    setActionForm,
+    showAddAttendee,
+    setShowAddAttendee,
+    attendeeForm,
+    setAttendeeForm,
+    notesForm,
+    setNotesForm,
+    meeting,
 
-  // Forms
-  const [showAddAction, setShowAddAction] = useState(false);
-  const [actionForm, setActionForm] = useState({
-    description: "",
-    assigneeName: "",
-    priority: "medium" as ActionItemPriority,
+    publishMutation,
+    updateMutation,
+    updateActionMutation,
+    deleteActionMutation,
+    handleSaveNotes,
+    handleCreateAction,
+    toggleAttendeePresence,
+  } = useMeetingDetail();
+
+  const [, setIsActionItemModalOpen] = useState(false);
+  const [newActionItem, setNewActionItem] = useState({
+    title: "",
+    assigneeId: "",
+    dueDate: "",
   });
-
-  const [showAddAttendee, setShowAddAttendee] = useState(false);
-  const [attendeeForm, setAttendeeForm] = useState({
-    name: "",
-    company: "",
-    role: "",
-    email: "",
-  });
-
-  const [notesForm, setNotesForm] = useState({
-    agenda: "",
-    notes: "",
-  });
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["meeting", meetingId],
-    queryFn: () => meetingsApi.get(meetingId!),
-    enabled: !!meetingId,
-  });
-
-  const meeting = data?.data?.data as MeetingMinutes;
-
-  const publishMutation = useMutation({
-    mutationFn: () => meetingsApi.publish(meetingId!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
-      queryClient.invalidateQueries({ queryKey: ["meetings", projectId] });
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: (updateData: Record<string, unknown>) =>
-      meetingsApi.update(meetingId!, updateData),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
-    },
-  });
-
-  const addActionMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
-      meetingsApi.createActionItem(meetingId!, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
-      setShowAddAction(false);
-      setActionForm({ description: "", assigneeName: "", priority: "medium" });
-    },
-  });
-
-  const updateActionMutation = useMutation({
-    mutationFn: ({
-      actionId,
-      data,
-    }: {
-      actionId: string;
-      data: Record<string, unknown>;
-    }) => meetingsApi.updateActionItem(meetingId!, actionId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
-    },
-  });
-
-  const deleteActionMutation = useMutation({
-    mutationFn: (actionId: string) =>
-      meetingsApi.deleteActionItem(meetingId!, actionId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
-    },
-  });
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-8 h-8 border border-[#A68B5B] border-t-transparent animate-spin" />
-      </div>
-    );
-  }
-
-  if (!meeting) return <div>Meeting not found</div>;
-
-  const handleSaveNotes = () => {
-    updateMutation.mutate({
-      agenda: notesForm.agenda || meeting.agenda,
-      notes: notesForm.notes || meeting.notes,
-    });
-  };
-
-  const handleCreateAction = () => {
-    addActionMutation.mutate({
-      description: actionForm.description,
-      assigneeName: actionForm.assigneeName || undefined,
-      priority: actionForm.priority,
-    });
-  };
-
-  const toggleAttendeePresence = (index: number) => {
-    if (!meeting.attendees) return;
-    const newAttendees = [...meeting.attendees];
-    // eslint-disable-next-line security/detect-object-injection
-    newAttendees[index] = {
-      // eslint-disable-next-line security/detect-object-injection
-      ...newAttendees[index],
-      // eslint-disable-next-line security/detect-object-injection
-      isPresent: !newAttendees[index].isPresent,
-    };
-    updateMutation.mutate({ attendees: newAttendees });
-  };
 
   const handleAddAttendee = () => {
     const newAttendees = [
@@ -454,6 +363,15 @@ export function MeetingDetailPage() {
                 >
                   <div className="mt-1">
                     <select
+                      onClick={() => {
+                        if (!newActionItem.title.trim()) return;
+                        setIsActionItemModalOpen(false);
+                        setNewActionItem({
+                          title: "",
+                          assigneeId: "",
+                          dueDate: "",
+                        });
+                      }}
                       value={item.status}
                       onChange={(e) =>
                         updateActionMutation.mutate({
@@ -692,11 +610,11 @@ export function MeetingDetailPage() {
               <button
                 onClick={handleCreateAction}
                 disabled={
-                  !actionForm.description || addActionMutation.isPending
+                  !actionForm.description || updateActionMutation.isPending
                 }
                 className="px-5 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium uppercase tracking-wider disabled:opacity-50"
               >
-                {addActionMutation.isPending ? "Adding..." : "Add Item"}
+                {updateActionMutation.isPending ? "Adding..." : "Add Item"}
               </button>
             </div>
           </div>
