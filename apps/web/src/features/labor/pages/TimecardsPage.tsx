@@ -1,67 +1,29 @@
-import React, { useState } from "react";
-import { useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import React from "react";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
-import { timecardApi } from "@/lib/api/timecards.api";
-import { workerApi } from "@/lib/api/labor.api";
-import { api } from "@/lib/api/core";
 import { ClockButton } from "../components/ClockButton";
 import { GeofenceMap } from "../components/GeofenceMap";
-import { format } from "date-fns";
-
+import { useTimecards } from "../hooks/useTimecards";
 export const TimecardsPage: React.FC = () => {
-  const { projectId } = useParams<{ projectId: string }>();
-  const queryClient = useQueryClient();
+  const {
+    selectedWorkerId,
+    setSelectedWorkerId,
+    project,
+    isLoadingProject,
+    workers,
+    timecards,
+    isLoadingCards,
+    clockInMutation,
+    clockOutMutation,
 
-  // In a real app, the workerId might come from user context if they are a worker,
-  // or they select it if they are a foreman punching for someone else.
-  // For this milestone, we'll fetch workers and let them pick one to simulate.
-  const [selectedWorkerId, setSelectedWorkerId] = useState<string>("");
+    activeEntry,
+    isClockedIn,
+    handleClockEvent,
+  } = useTimecards();
 
-  const { data: project, isLoading: isLoadingProject } = useQuery({
-    queryKey: ["project", projectId],
-    queryFn: async () => {
-      const res = await api.get<{
-        data: {
-          latitude?: number;
-          longitude?: number;
-          name: string;
-          geofenceRadius?: number;
-        };
-      }>(`/projects/${projectId}`);
-      return res.data.data;
-    },
-    enabled: !!projectId,
-  });
-
-  const { data: workers } = useQuery({
-    queryKey: ["workers"],
-    queryFn: () => workerApi.getWorkers(),
-  });
-
-  const { data: timecards, isLoading: isLoadingCards } = useQuery({
-    queryKey: ["timecards", projectId],
-    queryFn: () => timecardApi.getProjectTimecards(projectId!),
-    enabled: !!projectId,
-  });
-
-  const clockInMutation = useMutation({
-    mutationFn: timecardApi.clockIn,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["timecards", projectId] }),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (err: any) =>
-      alert(err.response?.data?.error?.message || "Failed to clock in"),
-  });
-
-  const clockOutMutation = useMutation({
-    mutationFn: timecardApi.clockOut,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["timecards", projectId] }),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (err: any) =>
-      alert(err.response?.data?.error?.message || "Failed to clock out"),
-  });
+  // Provide fallback coords if project lacks them
+  const pLat = project?.latitude || 40.7128;
+  const pLng = project?.longitude || -74.006;
+  const pRad = (project as { geofenceRadius?: number })?.geofenceRadius || 150;
 
   if (isLoadingProject || isLoadingCards)
     return (
@@ -70,49 +32,6 @@ export const TimecardsPage: React.FC = () => {
       </div>
     );
   if (!project) return <div className="text-white">Project not found</div>;
-
-  // Find active entry for selected worker
-  const activeTimecard = timecards?.find(
-    (tc) =>
-      tc.workerId === selectedWorkerId &&
-      new Date(tc.cardDate).toISOString().split("T")[0] ===
-        format(new Date(), "yyyy-MM-dd"),
-  );
-
-  const activeEntry = activeTimecard?.entries?.find((e) => !e.clockOutAt);
-  const isClockedIn = !!activeEntry;
-
-  const handleClockEvent = (lat: number, lng: number, accuracy: number) => {
-    if (!selectedWorkerId) {
-      alert("Please select a worker first.");
-      return;
-    }
-
-    if (!isClockedIn) {
-      clockInMutation.mutate({
-        workerId: selectedWorkerId,
-        projectId: projectId!,
-        latitude: lat,
-        longitude: lng,
-        accuracy,
-        entryType: "regular",
-      });
-    } else {
-      clockOutMutation.mutate({
-        entryId: activeEntry!.id,
-        data: {
-          latitude: lat,
-          longitude: lng,
-          accuracy,
-        },
-      });
-    }
-  };
-
-  // Provide fallback coords if project lacks them
-  const pLat = project.latitude || 40.7128;
-  const pLng = project.longitude || -74.006;
-  const pRad = (project as { geofenceRadius?: number }).geofenceRadius || 150;
 
   return (
     <div className="space-y-6">

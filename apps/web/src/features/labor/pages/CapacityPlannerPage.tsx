@@ -1,34 +1,27 @@
-import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import React from "react";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
-import { capacityApi, shiftApi } from "@/lib/api";
+
 import { CapacityHeatmap } from "../components/CapacityHeatmap";
 import { BurnoutAlerts } from "../components/BurnoutAlerts";
 import { ShiftCalendar } from "../components/ShiftCalendar";
-import { format, addDays } from "date-fns";
+
+import { useCapacityPlanner } from "../hooks/useCapacityPlanner";
 
 export const CapacityPlannerPage: React.FC = () => {
-  const [startDate, setStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [endDate, setEndDate] = useState(
-    format(addDays(new Date(), 7), "yyyy-MM-dd"),
-  );
-  const [projectId, setProjectId] = useState<string>("");
-
-  const { data: summary, isLoading: isLoadingSummary } = useQuery({
-    queryKey: ["capacity-summary", startDate, endDate, projectId],
-    queryFn: () => capacityApi.getSummary({ startDate, endDate, projectId }),
-  });
-
-  const { data: alerts, isLoading: isLoadingAlerts } = useQuery({
-    queryKey: ["burnout-alerts"],
-    queryFn: capacityApi.getBurnoutAlerts,
-  });
-
-  const { data: shifts, isLoading: isLoadingShifts } = useQuery({
-    queryKey: ["all-shifts", startDate, endDate, projectId],
-    queryFn: () => shiftApi.getProjectShifts(projectId, { startDate, endDate }),
-    enabled: !!projectId,
-  });
+  const {
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
+    projectId,
+    setProjectId,
+    summary,
+    isLoadingSummary,
+    alerts,
+    isLoadingAlerts,
+    shifts,
+    isLoadingShifts,
+  } = useCapacityPlanner();
 
   return (
     <div className="space-y-6">
