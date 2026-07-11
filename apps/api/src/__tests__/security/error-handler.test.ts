@@ -8,7 +8,7 @@ describe("Error Handler", () => {
 
   beforeAll(async () => {
     app = (await import("fastify")).default();
-    const { errorHandler } = await import("../../plugins/error.plugin.js");
+    const { errorHandler } = await import("@/plugins/error.plugin.js");
     await app.register(errorHandler);
 
     app.post("/validation", async () => {

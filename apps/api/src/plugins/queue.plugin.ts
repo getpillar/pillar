@@ -1,8 +1,6 @@
 import fp from "fastify-plugin";
 import { Queue } from "bullmq";
-import {
-  backgroundQueue,
-} from "../common/integrations/notifications.js";
+import { backgroundQueue } from "@/common/integrations/notifications.js";
 
 export const queuePlugin = fp(async (fastify) => {
   // Use the queue exported from notifications

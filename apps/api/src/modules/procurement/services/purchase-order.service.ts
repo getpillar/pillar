@@ -1,8 +1,8 @@
 import { prisma } from "@pillar/database";
 import type { CreatePurchaseOrderItemInput } from "@pillar/shared";
-import { generateSequence } from "../../../common/utils/sequence.util.js";
-import { backgroundQueue } from "../../../common/integrations/notifications.js";
-import { ledgerService } from "../../finance/services/ledger.service.js";
+import { generateSequence } from "@/common/utils/sequence.util.js";
+import { backgroundQueue } from "@/common/integrations/notifications.js";
+import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 
 const generatePONumber = async (_tenantId: string, projectId: string) => {
   return generateSequence(prisma, projectId, "PO", "PO", 3);
@@ -410,7 +410,7 @@ export const changePurchaseOrderStatus = async (
           description: `Purchase Order ${po.poNumber} approved`,
           recordedBy: userId,
         },
-        tx
+        tx,
       );
     }
 

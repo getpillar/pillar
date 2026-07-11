@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import * as SubcontractorPortalService from "../services/subcontractor-portal.service.js";
-import { sendSuccess, sendNotFound } from "../../../common/utils/response.util.js";
+import * as SubcontractorPortalService from "@/modules/subcontractors/services/subcontractor-portal.service.js";
+import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
 
 const loginSchema = z.object({
   tenantId: z.string().uuid(),

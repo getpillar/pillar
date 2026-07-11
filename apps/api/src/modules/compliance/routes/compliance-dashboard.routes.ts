@@ -1,69 +1,99 @@
 import type { FastifyPluginAsync } from "fastify";
-import { idParamSchema } from "../../../common/schemas/common.schema.js";
-import * as ComplianceDashboardService from "../services/compliance-dashboard.service.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+import { idParamSchema } from "@/common/schemas/common.schema.js";
+import * as ComplianceDashboardService from "@/modules/compliance/services/compliance-dashboard.service.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 export const complianceDashboardRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
-  fastify.get("/dashboard", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/dashboard",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const result =
-      await ComplianceDashboardService.getDashboardSummary(tenantId);
+      const result =
+        await ComplianceDashboardService.getDashboardSummary(tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/alerts", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const query = request.query as Record<string, string>;
+  fastify.get(
+    "/alerts",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const query = request.query as Record<string, string>;
 
-    const result = await ComplianceDashboardService.getAlerts(tenantId, query);
+      const result = await ComplianceDashboardService.getAlerts(
+        tenantId,
+        query,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/alerts/:id/acknowledge", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/alerts/:id/acknowledge",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ComplianceDashboardService.acknowledgeAlert(
-      id,
-      tenantId,
-      request.userId!,
-    );
+      const result = await ComplianceDashboardService.acknowledgeAlert(
+        id,
+        tenantId,
+        request.userId!,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Alert or not active");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Alert or not active");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/alerts/:id/dismiss", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/alerts/:id/dismiss",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ComplianceDashboardService.dismissAlert(id, tenantId);
+      const result = await ComplianceDashboardService.dismissAlert(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Alert");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Alert");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.post("/scan", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/scan",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const result = await ComplianceDashboardService.triggerScan(tenantId);
+      const result = await ComplianceDashboardService.triggerScan(tenantId);
 
-    if (result.error === "SCAN_FAILED") {
-      return sendBadRequest(reply, "INTERNAL_ERROR", "Failed to run scan");
-    }
+      if (result.error === "SCAN_FAILED") {
+        return sendBadRequest(reply, "INTERNAL_ERROR", "Failed to run scan");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

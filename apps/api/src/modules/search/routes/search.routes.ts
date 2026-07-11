@@ -1,8 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { searchService } from "../services/search.service.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess } from "../../../common/utils/response.util.js";
+import { searchService } from "@/modules/search/services/search.service.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { sendSuccess } from "@/common/utils/response.util.js";
 
 export const searchRoutes: FastifyPluginAsync = async (app) => {
   app.get("/", { preHandler: [requireTenant] }, async (request, reply) => {

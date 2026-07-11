@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
-import { logger } from "../../../common/logger.js";
+import { logger } from "@/common/logger.js";
 
 export const getProjects = async (params: {
   tenantId: string;
@@ -95,7 +95,9 @@ export const updateProject = async (
       data: {
         ...rest,
         startDate: startDate ? new Date(startDate as string) : undefined,
-        estimatedEnd: estimatedEnd ? new Date(estimatedEnd as string) : undefined,
+        estimatedEnd: estimatedEnd
+          ? new Date(estimatedEnd as string)
+          : undefined,
       },
     });
   } catch (error) {

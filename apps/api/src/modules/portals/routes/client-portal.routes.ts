@@ -1,9 +1,13 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
-import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
-import * as ClientPortalService from "../services/client-portal.service.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendNotFound, sendUnauthorized } from "../../../common/utils/response.util.js";
+import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import * as ClientPortalService from "@/modules/portals/services/client-portal.service.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendNotFound,
+  sendUnauthorized,
+} from "@/common/utils/response.util.js";
 
 const tokenParamSchema = z.object({
   token: z.string().min(1, "Token is required"),

@@ -1,9 +1,14 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createVendorSchema, updateVendorSchema } from "@pillar/shared";
-import * as VendorService from "../services/vendor.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+import * as VendorService from "@/modules/procurement/services/vendor.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -14,18 +19,22 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
     return sendSuccess(reply, result.data);
   });
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = request.tenantId!;
 
-    const result = await VendorService.getVendorById(id, tenantId);
+      const result = await VendorService.getVendorById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Vendor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Vendor");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = request.tenantId!;
@@ -39,39 +48,48 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (result.error === "BAD_REQUEST") {
-      return sendBadRequest(reply, "BAD_REQUEST", "Vendor with this email already exists");
+      return sendBadRequest(
+        reply,
+        "BAD_REQUEST",
+        "Vendor with this email already exists",
+      );
     }
 
     return sendCreated(reply, result.data);
   });
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const tenantId = request.tenantId!;
-    const body = updateVendorSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = request.tenantId!;
+      const body = updateVendorSchema.parse(request.body);
 
-    const result = await VendorService.updateVendor(id, tenantId, body);
+      const result = await VendorService.updateVendor(id, tenantId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Vendor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Vendor");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const tenantId = request.tenantId!;
+      const { id } = request.params as { id: string };
+      const tenantId = request.tenantId!;
 
-    const result = await VendorService.deleteVendor(id, tenantId);
+      const result = await VendorService.deleteVendor(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Vendor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Vendor");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

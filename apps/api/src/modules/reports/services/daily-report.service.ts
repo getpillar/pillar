@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
-import { notifyMentions } from "../../notifications/services/mention.service.js";
-import { logger } from "../../../common/logger.js";
+import { notifyMentions } from "@/modules/notifications/services/mention.service.js";
+import { logger } from "@/common/logger.js";
 
 export const getDailyReports = async (params: {
   projectId: string;
@@ -102,7 +102,9 @@ export const createDailyReport = async (params: {
       },
     });
 
-    const textToParse = [body.workSummary, body.issues, body.safetyNotes].filter(Boolean).join("\n");
+    const textToParse = [body.workSummary, body.issues, body.safetyNotes]
+      .filter(Boolean)
+      .join("\n");
     await notifyMentions(textToParse, {
       tenantId,
       actorId: userId,
@@ -117,7 +119,10 @@ export const createDailyReport = async (params: {
     return { data: report };
   } catch (err: unknown) {
     if ((err as { code?: string })?.code === "P2002") {
-      logger.warn({ projectId: body.projectId, tenantId, reportDate: reportDateStr }, "Duplicate daily report creation attempt");
+      logger.warn(
+        { projectId: body.projectId, tenantId, reportDate: reportDateStr },
+        "Duplicate daily report creation attempt",
+      );
       return { error: "DUPLICATE" };
     }
     logger.error(err, "Failed to create daily report");
@@ -144,7 +149,9 @@ export const updateDailyReport = async (
   });
 
   if (updated) {
-    const textToParse = [data.workSummary, data.issues, data.safetyNotes].filter(Boolean).join("\n");
+    const textToParse = [data.workSummary, data.issues, data.safetyNotes]
+      .filter(Boolean)
+      .join("\n");
     await notifyMentions(textToParse, {
       tenantId,
       actorId: "system", // We don't have actorId in updateDailyReport args, but usually not an issue

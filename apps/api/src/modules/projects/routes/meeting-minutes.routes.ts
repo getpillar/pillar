@@ -3,11 +3,15 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import * as MeetingMinutesService from "../services/meeting-minutes.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import * as MeetingMinutesService from "@/modules/projects/services/meeting-minutes.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 const attendeeSchema = z.object({
   name: z.string(),
@@ -69,148 +73,181 @@ const meetingActionIdParamSchema = z.object({
 });
 
 export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await MeetingMinutesService.getMeetings(projectId, tenantId);
+      const result = await MeetingMinutesService.getMeetings(
+        projectId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await MeetingMinutesService.getMeetingById(id, tenantId);
+      const result = await MeetingMinutesService.getMeetingById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Meeting");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Meeting");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createMeetingSchema.parse(request.body);
+      const body = createMeetingSchema.parse(request.body);
 
-    const result = await MeetingMinutesService.createMeeting({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await MeetingMinutesService.createMeeting({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateMeetingSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateMeetingSchema.parse(request.body);
 
-    const result = await MeetingMinutesService.updateMeeting(
-      id,
-      tenantId,
-      body,
-    );
+      const result = await MeetingMinutesService.updateMeeting(
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Meeting");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Meeting");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await MeetingMinutesService.deleteMeeting(id, tenantId);
+      const result = await MeetingMinutesService.deleteMeeting(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Meeting");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Meeting");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.post("/:id/publish", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/:id/publish",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await MeetingMinutesService.publishMeeting(id, tenantId);
+      const result = await MeetingMinutesService.publishMeeting(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Meeting");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Meeting");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/actions", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = createActionItemSchema.parse(request.body);
+  fastify.post(
+    "/:id/actions",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = createActionItemSchema.parse(request.body);
 
-    const result = await MeetingMinutesService.createActionItem(
-      id,
-      tenantId,
-      body,
-    );
+      const result = await MeetingMinutesService.createActionItem(
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Meeting");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Meeting");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id/actions/:actionId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id, actionId } = meetingActionIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateActionItemSchema.parse(request.body);
+  fastify.patch(
+    "/:id/actions/:actionId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id, actionId } = meetingActionIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateActionItemSchema.parse(request.body);
 
-    const result = await MeetingMinutesService.updateActionItem(
-      actionId,
-      id,
-      tenantId,
-      body,
-    );
+      const result = await MeetingMinutesService.updateActionItem(
+        actionId,
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Meeting or action item");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Meeting or action item");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id/actions/:actionId",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id, actionId } = meetingActionIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id, actionId } = meetingActionIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await MeetingMinutesService.deleteActionItem(
-      actionId,
-      id,
-      tenantId,
-    );
+      const result = await MeetingMinutesService.deleteActionItem(
+        actionId,
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Meeting or action item");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Meeting or action item");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

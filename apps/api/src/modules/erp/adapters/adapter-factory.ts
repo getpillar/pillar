@@ -1,6 +1,6 @@
 import type { ErpConnection } from "@pillar/database";
-import type { ErpAdapter } from "./erp-adapter.interface.js";
-import { QuickBooksAdapter } from "./quickbooks.adapter.js";
+import type { ErpAdapter } from "@/modules/erp/adapters/erp-adapter.interface.js";
+import { QuickBooksAdapter } from "@/modules/erp/adapters/quickbooks.adapter.js";
 
 export function createErpAdapter(connection: ErpConnection): ErpAdapter {
   switch (connection.provider) {

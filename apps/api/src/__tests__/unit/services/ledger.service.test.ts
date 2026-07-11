@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ledgerService } from "../../../modules/finance/services/ledger.service";
+import { ledgerService } from "@/modules/finance/services/ledger.service";
 import { prisma, Prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", () => {

@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { generateSequence } from "../../../common/utils/sequence.util.js";
+import { generateSequence } from "@/common/utils/sequence.util.js";
 
 export const getSubmittals = async (projectId: string, tenantId: string) => {
   const submittals = await prisma.submittal.findMany({

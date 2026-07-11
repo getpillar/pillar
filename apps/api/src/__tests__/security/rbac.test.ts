@@ -6,7 +6,7 @@ import {
   createAuthenticatedUser,
   seedProject,
   cleanDatabase,
-} from "../helpers/test-helpers.js";
+} from "@/__tests__/helpers/test-helpers.js";
 
 describe("RBAC (Role-Based Access Control)", () => {
   let ctx: TestContext;

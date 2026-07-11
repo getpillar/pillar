@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
-import { logger } from "../../../common/logger.js";
+import { logger } from "@/common/logger.js";
 export function formatActivityDescription(
   action: string,
   entityType: string,

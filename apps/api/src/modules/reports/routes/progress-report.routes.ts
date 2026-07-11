@@ -1,13 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import PdfPrinter from "pdfmake";
-import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
-import * as ProgressReportService from "../services/progress-report.service.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import {
-  sendSuccess,
-  sendNotFound,
-} from "../../../common/utils/response.util.js";
+import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import * as ProgressReportService from "@/modules/reports/services/progress-report.service.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
 
 const weeklyQuerySchema = z.object({
   weekStart: z

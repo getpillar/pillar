@@ -2,14 +2,11 @@ import type { FastifyPluginAsync } from "fastify";
 import { authConfig } from "@pillar/config";
 import { z } from "zod";
 import rateLimit from "@fastify/rate-limit";
-import { RateLimiter } from "../../../common/utils/rate-limiter.util.js";
-import { TTLCache } from "../../../common/utils/cache.util.js";
-import {
-  hashToken,
-  issueRefreshToken,
-} from "../../../common/utils/token.util.js";
-import * as AuthService from "../services/auth.service.js";
-import type { UserWithMemberships } from "../services/auth.service.js";
+import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
+import { TTLCache } from "@/common/utils/cache.util.js";
+import { hashToken, issueRefreshToken } from "@/common/utils/token.util.js";
+import * as AuthService from "@/modules/auth/services/auth.service.js";
+import type { UserWithMemberships } from "@/modules/auth/services/auth.service.js";
 import {
   sendSuccess,
   sendCreated,
@@ -17,7 +14,7 @@ import {
   sendBadRequest,
   sendUnauthorized,
   sendForbidden,
-} from "../../../common/utils/response.util.js";
+} from "@/common/utils/response.util.js";
 
 const loginBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
 const userProfileCache = new TTLCache<UserWithMemberships | null>(60 * 1000); // 1 minute cache for /me queries

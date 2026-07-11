@@ -74,7 +74,7 @@ export const recalculateBudgetItemActualCost = async (
 
         if (userIds.length > 0) {
           const { notifyUsers } =
-            await import("../../../common/integrations/notifications.js");
+            await import("@/common/integrations/notifications.js");
 
           await notifyUsers(tx, {
             tenantId,

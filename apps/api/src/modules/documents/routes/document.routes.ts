@@ -3,11 +3,16 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import * as DocumentService from "../services/document.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import * as DocumentService from "@/modules/documents/services/document.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 const createDocumentSchema = z.object({
   projectId: z.string().uuid(),
@@ -29,97 +34,122 @@ const updateDocumentSchema = z.object({
 });
 
 export const documentRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const { folderId } = request.query as Record<string, string>;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const { folderId } = request.query as Record<string, string>;
 
-    const cacheKey = fastify.cache.generateListCacheKey("documents", tenantId, { projectId, folderId });
-    const cached = await fastify.cache.get(cacheKey);
-    if (cached) {
-      return sendSuccess(reply, cached);
-    }
+      const cacheKey = fastify.cache.generateListCacheKey(
+        "documents",
+        tenantId,
+        { projectId, folderId },
+      );
+      const cached = await fastify.cache.get(cacheKey);
+      if (cached) {
+        return sendSuccess(reply, cached);
+      }
 
-    const result = await DocumentService.getDocuments({
-      projectId,
-      tenantId,
-      folderId,
-    });
+      const result = await DocumentService.getDocuments({
+        projectId,
+        tenantId,
+        folderId,
+      });
 
-    await fastify.cache.set(cacheKey, result.data, 60);
+      await fastify.cache.set(cacheKey, result.data, 60);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await DocumentService.getDocumentById(id, tenantId);
+      const result = await DocumentService.getDocumentById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Document");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createDocumentSchema.parse(request.body);
+      const body = createDocumentSchema.parse(request.body);
 
-    const result = await DocumentService.createDocument({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await DocumentService.createDocument({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    if (result.error === "INVALID_FOLDER") {
-      return sendBadRequest(reply, "INVALID_FOLDER", "Parent folder is invalid");
-    }
+      if (result.error === "INVALID_FOLDER") {
+        return sendBadRequest(
+          reply,
+          "INVALID_FOLDER",
+          "Parent folder is invalid",
+        );
+      }
 
-    await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
+      await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateDocumentSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateDocumentSchema.parse(request.body);
 
-    const result = await DocumentService.updateDocument(id, tenantId, body);
+      const result = await DocumentService.updateDocument(id, tenantId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Document");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
 
-    await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
+      await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await DocumentService.deleteDocument(id, tenantId);
+      const result = await DocumentService.deleteDocument(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Document");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
 
-    await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
+      await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

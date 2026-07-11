@@ -1,2 +1,2 @@
-export * from "./routes/client-portal.routes.js";
-export * as ClientPortalService from "./services/client-portal.service.js";
+export * from "@/modules/portals/routes/client-portal.routes.js";
+export * as ClientPortalService from "@/modules/portals/services/client-portal.service.js";

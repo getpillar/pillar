@@ -1,9 +1,19 @@
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { bidPackageService, type CreateBidPackageData } from "../services/bid-package.service.js";
-import { bidLevelingService, type AddAdjustmentData } from "../services/bid-leveling.service.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import {
+  bidPackageService,
+  type CreateBidPackageData,
+} from "@/modules/procurement/services/bid-package.service.js";
+import {
+  bidLevelingService,
+  type AddAdjustmentData,
+} from "@/modules/procurement/services/bid-leveling.service.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -21,9 +31,12 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = request.params as { projectId: string };
       const tenantId = request.tenantId!;
 
-      const packages = await bidPackageService.getBidPackages(tenantId, projectId);
+      const packages = await bidPackageService.getBidPackages(
+        tenantId,
+        projectId,
+      );
       return sendSuccess(reply, packages);
-    }
+    },
   );
 
   fastify.post(
@@ -40,13 +53,15 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
           title: z.string(),
           scopeOfWork: z.string().optional(),
           dueDate: z.string().optional(),
-          items: z.array(
-            z.object({
-              description: z.string(),
-              estimatedQuantity: z.number().optional(),
-              unit: z.string().optional(),
-            })
-          ).min(1),
+          items: z
+            .array(
+              z.object({
+                description: z.string(),
+                estimatedQuantity: z.number().optional(),
+                unit: z.string().optional(),
+              }),
+            )
+            .min(1),
         }),
       },
     },
@@ -54,9 +69,13 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = request.params as { projectId: string };
       const tenantId = request.tenantId!;
 
-      const pkg = await bidPackageService.createBidPackage(tenantId, projectId, request.body as CreateBidPackageData);
+      const pkg = await bidPackageService.createBidPackage(
+        tenantId,
+        projectId,
+        request.body as CreateBidPackageData,
+      );
       return sendCreated(reply, pkg);
-    }
+    },
   );
 
   fastify.get(
@@ -82,7 +101,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendSuccess(reply, matrix);
-    }
+    },
   );
 
   fastify.post(
@@ -106,8 +125,12 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
       const { bidId } = request.params as { bidId: string };
       const userId = request.userId!;
 
-      const adjustment = await bidLevelingService.addAdjustment(bidId, userId, request.body as AddAdjustmentData);
+      const adjustment = await bidLevelingService.addAdjustment(
+        bidId,
+        userId,
+        request.body as AddAdjustmentData,
+      );
       return sendCreated(reply, adjustment);
-    }
+    },
   );
 };

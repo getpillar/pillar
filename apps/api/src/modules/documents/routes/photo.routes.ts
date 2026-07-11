@@ -3,11 +3,16 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import * as PhotoService from "../services/photo.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import * as PhotoService from "@/modules/documents/services/photo.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 const uploadPhotoSchema = z.object({
   projectId: z.string().uuid(),
@@ -55,138 +60,171 @@ const updatePhotoSchema = z.object({
 });
 
 export const photoRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const {
-      category,
-      startDate,
-      endDate,
-      page = "1",
-      limit = "50",
-    } = request.query as Record<string, string>;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const {
+        category,
+        startDate,
+        endDate,
+        page = "1",
+        limit = "50",
+      } = request.query as Record<string, string>;
 
-    const result = await PhotoService.getPhotos({
-      projectId,
-      tenantId,
-      category,
-      startDate,
-      endDate,
-      page,
-      limit,
-    });
+      const result = await PhotoService.getPhotos({
+        projectId,
+        tenantId,
+        category,
+        startDate,
+        endDate,
+        page,
+        limit,
+      });
 
-    return sendSuccess(reply, result);
-  });
+      return sendSuccess(reply, result);
+    },
+  );
 
-  fastify.get("/projects/:projectId/by-date", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId/by-date",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await PhotoService.getPhotosByDate(projectId, tenantId);
+      const result = await PhotoService.getPhotosByDate(projectId, tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await PhotoService.getPhotoById(id, tenantId);
+      const result = await PhotoService.getPhotoById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Photo");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Photo");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = uploadPhotoSchema.parse(request.body);
+      const body = uploadPhotoSchema.parse(request.body);
 
-    const result = await PhotoService.uploadPhoto({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await PhotoService.uploadPhoto({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.post("/bulk", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/bulk",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const { projectId, photos } = request.body as {
-      projectId: string;
-      photos: Array<{ url: string; caption?: string; category?: string }>;
-    };
+      const { projectId, photos } = request.body as {
+        projectId: string;
+        photos: Array<{ url: string; caption?: string; category?: string }>;
+      };
 
-    const result = await PhotoService.bulkUploadPhotos({
-      tenantId,
-      userId,
-      projectId,
-      photos,
-    });
+      const result = await PhotoService.bulkUploadPhotos({
+        tenantId,
+        userId,
+        projectId,
+        photos,
+      });
 
-    if (result.error === "INVALID_INPUT") {
-      return sendBadRequest(reply, "INVALID_INPUT", "Photos array required");
-    }
+      if (result.error === "INVALID_INPUT") {
+        return sendBadRequest(reply, "INVALID_INPUT", "Photos array required");
+      }
 
-    if (result.error === "TOO_MANY") {
-      return sendBadRequest(reply, "TOO_MANY", "Maximum 50 photos per request");
-    }
+      if (result.error === "TOO_MANY") {
+        return sendBadRequest(
+          reply,
+          "TOO_MANY",
+          "Maximum 50 photos per request",
+        );
+      }
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updatePhotoSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updatePhotoSchema.parse(request.body);
 
-    const result = await PhotoService.updatePhoto(id, tenantId, body);
+      const result = await PhotoService.updatePhoto(id, tenantId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Photo");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Photo");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await PhotoService.deletePhoto(id, tenantId);
+      const result = await PhotoService.deletePhoto(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Photo");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Photo");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.get("/projects/:projectId/stats", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId/stats",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await PhotoService.getPhotoStats(projectId, tenantId);
+      const result = await PhotoService.getPhotoStats(projectId, tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

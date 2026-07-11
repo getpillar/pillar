@@ -6,7 +6,7 @@ import {
   sendBadRequest,
   sendUnauthorized,
   sendForbidden,
-} from "../../common/utils/response.util.js";
+} from "@/common/utils/response.util.js";
 import type { FastifyReply } from "fastify";
 
 describe("Response Utils", () => {

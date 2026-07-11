@@ -1,2 +1,2 @@
-export * from "./routes/search.routes.js";
-export * as SearchService from "./services/search.service.js";
+export * from "@/modules/search/routes/search.routes.js";
+export * as SearchService from "@/modules/search/services/search.service.js";

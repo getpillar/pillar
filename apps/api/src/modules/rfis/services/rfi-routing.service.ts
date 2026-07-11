@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { logger } from "../../../common/logger.js";
+import { logger } from "@/common/logger.js";
 
 export const getRoutingRules = async (projectId: string, tenantId: string) => {
   const rules = await prisma.specSectionRoutingRule.findMany({

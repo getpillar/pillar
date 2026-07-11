@@ -1,7 +1,7 @@
 import { prisma } from "@pillar/database";
 import crypto from "node:crypto";
 import { serverConfig } from "@pillar/config";
-import { hashToken } from "../../../common/utils/token.util.js";
+import { hashToken } from "@/common/utils/token.util.js";
 
 export const getSubcontractors = async (
   tenantId: string,

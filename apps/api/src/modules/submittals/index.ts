@@ -1,2 +1,2 @@
-export * from "./routes/submittal.routes.js";
-export * as SubmittalService from "./services/submittal.service.js";
+export * from "@/modules/submittals/routes/submittal.routes.js";
+export * as SubmittalService from "@/modules/submittals/services/submittal.service.js";

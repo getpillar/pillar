@@ -1,10 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import { createFuelLogSchema, updateFuelLogSchema } from "@pillar/shared";
 import { z } from "zod";
-import * as FuelLogService from "../services/fuel-log.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import * as FuelLogService from "@/modules/equipment/services/fuel-log.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 export async function fuelLogRoutes(fastify: FastifyInstance) {
   fastify.get(
@@ -117,7 +121,10 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant], schema: { params: z.object({ id: z.string().uuid() }) } },
+    {
+      preHandler: [requireTenant],
+      schema: { params: z.object({ id: z.string().uuid() }) },
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;
@@ -132,27 +139,34 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     },
   );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
-    const body = createFuelLogSchema.parse(request.body);
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
+      const body = createFuelLogSchema.parse(request.body);
 
-    const result = await FuelLogService.createFuelLog({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await FuelLogService.createFuelLog({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Equipment");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Equipment");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant], schema: { params: z.object({ id: z.string().uuid() }) } },
+    {
+      preHandler: [requireTenant],
+      schema: { params: z.object({ id: z.string().uuid() }) },
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = request.tenantId!;

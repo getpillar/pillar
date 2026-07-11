@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { RateLimiter } from "../../common/utils/rate-limiter.util.js";
+import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
 describe("RateLimiter", () => {
   beforeEach(() => {
@@ -28,7 +28,7 @@ describe("RateLimiter", () => {
     limiter.check(key);
     limiter.check(key);
     limiter.check(key);
-    
+
     // 4th attempt should be blocked
     expect(limiter.check(key)).toBe(false);
   });
@@ -60,22 +60,22 @@ describe("RateLimiter", () => {
 
   it("should isolate limits per key", () => {
     const limiter = new RateLimiter(1, 5000);
-    
+
     expect(limiter.check("user-1")).toBe(true);
     expect(limiter.check("user-1")).toBe(false);
-    
+
     expect(limiter.check("user-2")).toBe(true); // Different key is unaffected
   });
 
   it("should prune expired entries during cleanup interval", () => {
     const limiter = new RateLimiter(1, 5000);
     limiter.check("expiring-key");
-    
+
     // The setInterval in the constructor runs every 60000ms
     vi.advanceTimersByTime(60001);
-    
-    // We can't directly check private state, but we can verify it doesn't crash 
+
+    // We can't directly check private state, but we can verify it doesn't crash
     // and behaves correctly. (In a real scenario, we might use prototype inspection or any casting if needed, but black-box is better)
-    expect(limiter.check("expiring-key")).toBe(true); 
+    expect(limiter.check("expiring-key")).toBe(true);
   });
 });

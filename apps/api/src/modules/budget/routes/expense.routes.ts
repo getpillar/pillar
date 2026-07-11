@@ -3,11 +3,16 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import * as ExpenseService from "../services/expense.service.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import * as ExpenseService from "@/modules/budget/services/expense.service.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 const createExpenseSchema = z.object({
   projectId: z.string().uuid(),
@@ -39,123 +44,154 @@ const updateExpenseSchema = z.object({
 });
 
 export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const {
-      category,
-      status,
-      startDate,
-      endDate,
-      page: rawPage = "1",
-      limit: rawLimit = "20",
-    } = request.query as Record<string, string>;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const {
+        category,
+        status,
+        startDate,
+        endDate,
+        page: rawPage = "1",
+        limit: rawLimit = "20",
+      } = request.query as Record<string, string>;
 
-    const parsedPage = Number(rawPage);
-    const parsedLimit = Number(rawLimit);
+      const parsedPage = Number(rawPage);
+      const parsedLimit = Number(rawLimit);
 
-    if (!Number.isFinite(parsedPage) || !Number.isFinite(parsedLimit)) {
-      return sendBadRequest(reply, "INVALID_PARAMS", "page and limit must be valid numbers");
-    }
+      if (!Number.isFinite(parsedPage) || !Number.isFinite(parsedLimit)) {
+        return sendBadRequest(
+          reply,
+          "INVALID_PARAMS",
+          "page and limit must be valid numbers",
+        );
+      }
 
-    const page = Math.max(Math.floor(parsedPage), 1);
-    const limit = Math.min(Math.max(Math.floor(parsedLimit), 1), 100);
+      const page = Math.max(Math.floor(parsedPage), 1);
+      const limit = Math.min(Math.max(Math.floor(parsedLimit), 1), 100);
 
-    const result = await ExpenseService.getExpenses(projectId, tenantId, {
-      category,
-      status,
-      startDate,
-      endDate,
-      page,
-      limit,
-    });
+      const result = await ExpenseService.getExpenses(projectId, tenantId, {
+        category,
+        status,
+        startDate,
+        endDate,
+        page,
+        limit,
+      });
 
-    return sendSuccess(reply, result);
-  });
+      return sendSuccess(reply, result);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createExpenseSchema.parse(request.body);
+      const body = createExpenseSchema.parse(request.body);
 
-    const result = await ExpenseService.createExpense({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await ExpenseService.createExpense({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    if (result.error === "INVALID_BUDGET_ITEM") {
-      return sendBadRequest(reply, "INVALID_BUDGET_ITEM", "Budget item does not belong to this project");
-    }
+      if (result.error === "INVALID_BUDGET_ITEM") {
+        return sendBadRequest(
+          reply,
+          "INVALID_BUDGET_ITEM",
+          "Budget item does not belong to this project",
+        );
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateExpenseSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateExpenseSchema.parse(request.body);
 
-    const result = await ExpenseService.updateExpense(id, tenantId, body);
+      const result = await ExpenseService.updateExpense(id, tenantId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Expense");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Expense");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ExpenseService.deleteExpense(id, tenantId);
+      const result = await ExpenseService.deleteExpense(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Expense");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Expense");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
   fastify.post(
     "/:id/approve",
-    { preHandler: [requireTenant, requireUser, requireRoles(["owner", "admin", "manager"])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles(["owner", "admin", "manager"]),
+      ],
+    },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const result = await ExpenseService.approveExpense(id, tenantId, userId);
+      const result = await ExpenseService.approveExpense(id, tenantId, userId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Expense or already processed");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Expense or already processed");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.post(
     "/:id/reject",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin", "manager"])] },
+    {
+      preHandler: [requireTenant, requireRoles(["owner", "admin", "manager"])],
+    },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ExpenseService.rejectExpense(id, tenantId);
+      const result = await ExpenseService.rejectExpense(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Expense or already processed");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Expense or already processed");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

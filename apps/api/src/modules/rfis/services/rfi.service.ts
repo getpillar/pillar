@@ -1,8 +1,8 @@
 import { prisma } from "@pillar/database";
-import { notifyUsers } from "../../../common/integrations/notifications.js";
-import { notifyMentions } from "../../notifications/services/mention.service.js";
-import { generateSequence } from "../../../common/utils/sequence.util.js";
-import { resolveAssignee } from "./rfi-routing.service.js";
+import { notifyUsers } from "@/common/integrations/notifications.js";
+import { notifyMentions } from "@/modules/notifications/services/mention.service.js";
+import { generateSequence } from "@/common/utils/sequence.util.js";
+import { resolveAssignee } from "@/modules/rfis/services/rfi-routing.service.js";
 import type { Prisma } from "@pillar/database";
 
 const VALID_TRANSITIONS: Record<string, string[]> = {

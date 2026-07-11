@@ -1,8 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { backgroundQueue } from "../../../common/integrations/notifications.js"; // Using shared queue instance
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess } from "../../../common/utils/response.util.js";
+import { backgroundQueue } from "@/common/integrations/notifications.js"; // Using shared queue instance
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { sendSuccess } from "@/common/utils/response.util.js";
 
 export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
   const createSchema = z.object({
@@ -11,50 +11,58 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     amount: z.number().positive(),
   });
 
-  fastify.post("/projects/:projectId/lien-waivers", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/projects/:projectId/lien-waivers",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const tenantId = request.tenantId!;
 
-    const data = createSchema.parse(request.body);
+      const data = createSchema.parse(request.body);
 
-    // 1. Create the DRAFT record in the DB instantly
-    const waiver = await fastify.prisma.lienWaiver.create({
-      data: {
+      // 1. Create the DRAFT record in the DB instantly
+      const waiver = await fastify.prisma.lienWaiver.create({
+        data: {
+          tenantId,
+          projectId,
+          vendorId: data.vendorId,
+          type: data.type,
+          amount: data.amount,
+          status: "DRAFT",
+        },
+      });
+
+      // 2. Offload the heavy PDF generation to BullMQ background worker
+      await backgroundQueue.add("generate-lien-waiver", {
         tenantId,
         projectId,
-        vendorId: data.vendorId,
+        waiverId: waiver.id,
         type: data.type,
         amount: data.amount,
-        status: "DRAFT",
-      },
-    });
+      });
 
-    // 2. Offload the heavy PDF generation to BullMQ background worker
-    await backgroundQueue.add("generate-lien-waiver", {
-      tenantId,
-      projectId,
-      waiverId: waiver.id,
-      type: data.type,
-      amount: data.amount,
-    });
+      // 3. Return a 202 Accepted immediately so the frontend doesn't hang
+      return reply.status(202).send({
+        success: true,
+        message: "Lien Waiver generation started in the background",
+        data: waiver,
+      });
+    },
+  );
 
-    // 3. Return a 202 Accepted immediately so the frontend doesn't hang
-    return reply.status(202).send({
-      success: true,
-      message: "Lien Waiver generation started in the background",
-      data: waiver,
-    });
-  });
+  fastify.get(
+    "/projects/:projectId/lien-waivers",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const tenantId = request.tenantId!;
 
-  fastify.get("/projects/:projectId/lien-waivers", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId!;
+      const waivers = await fastify.prisma.lienWaiver.findMany({
+        where: { tenantId, projectId },
+        orderBy: { createdAt: "desc" },
+      });
 
-    const waivers = await fastify.prisma.lienWaiver.findMany({
-      where: { tenantId, projectId },
-      orderBy: { createdAt: "desc" },
-    });
-
-    return sendSuccess(reply, waivers);
-  });
+      return sendSuccess(reply, waivers);
+    },
+  );
 };

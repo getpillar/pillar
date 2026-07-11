@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
 
-import { RateLimiter } from "../common/utils/rate-limiter.util.js";
+import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
 // Allow 2000 JWT verifications per minute per IP (a generous baseline)
 const jwtVerifyLimiter = new RateLimiter(2000, 60 * 1000);

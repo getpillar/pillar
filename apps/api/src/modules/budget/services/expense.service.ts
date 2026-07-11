@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { recalculateBudgetItemActualCost } from "./budget-recalc.service.js";
+import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
 
 export const getExpenses = async (
   projectId: string,
@@ -149,11 +149,19 @@ export const updateExpense = async (
     });
 
     if (existing.budgetItemId) {
-      await recalculateBudgetItemActualCost(tx, existing.budgetItemId, tenantId);
+      await recalculateBudgetItemActualCost(
+        tx,
+        existing.budgetItemId,
+        tenantId,
+      );
     }
     // If the budgetItemId changed, recalculate the new one too
     if (data.budgetItemId && data.budgetItemId !== existing.budgetItemId) {
-      await recalculateBudgetItemActualCost(tx, data.budgetItemId as string, tenantId);
+      await recalculateBudgetItemActualCost(
+        tx,
+        data.budgetItemId as string,
+        tenantId,
+      );
     }
 
     return updatedExp;
@@ -173,7 +181,11 @@ export const deleteExpense = async (id: string, tenantId: string) => {
   await prisma.$transaction(async (tx) => {
     await tx.expense.delete({ where: { id } });
     if (existing.budgetItemId) {
-      await recalculateBudgetItemActualCost(tx, existing.budgetItemId, tenantId);
+      await recalculateBudgetItemActualCost(
+        tx,
+        existing.budgetItemId,
+        tenantId,
+      );
     }
   });
 

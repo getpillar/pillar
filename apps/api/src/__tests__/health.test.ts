@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { getTestContext, TestContext } from "./helpers/test-helpers.js";
+import {
+  getTestContext,
+  TestContext,
+} from "@/__tests__/helpers/test-helpers.js";
 
 describe("Health Check API", () => {
   let ctx: TestContext;

@@ -1,9 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
-import * as ActivityService from "../services/activity.service.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess } from "../../../common/utils/response.util.js";
+import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import * as ActivityService from "@/modules/projects/services/activity.service.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { sendSuccess } from "@/common/utils/response.util.js";
 
 const entityParamSchema = z.object({
   entityType: z.string().min(1),
@@ -11,61 +11,77 @@ const entityParamSchema = z.object({
 });
 
 export const activityRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const {
-      entityType,
-      action,
-      page = "1",
-      limit = "50",
-    } = request.query as Record<string, string>;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const {
+        entityType,
+        action,
+        page = "1",
+        limit = "50",
+      } = request.query as Record<string, string>;
 
-    const result = await ActivityService.getProjectActivity({
-      projectId,
-      tenantId,
-      entityType,
-      action,
-      page,
-      limit,
-    });
+      const result = await ActivityService.getProjectActivity({
+        projectId,
+        tenantId,
+        entityType,
+        action,
+        page,
+        limit,
+      });
 
-    return sendSuccess(reply, result.data || result);
-  });
+      return sendSuccess(reply, result.data || result);
+    },
+  );
 
-  fastify.get("/recent", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const { limit = "20" } = request.query as Record<string, string>;
+  fastify.get(
+    "/recent",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const { limit = "20" } = request.query as Record<string, string>;
 
-    const result = await ActivityService.getRecentTenantActivity(
-      tenantId,
-      limit,
-    );
+      const result = await ActivityService.getRecentTenantActivity(
+        tenantId,
+        limit,
+      );
 
-    return sendSuccess(reply, result.data || result);
-  });
+      return sendSuccess(reply, result.data || result);
+    },
+  );
 
-  fastify.get("/entity/:entityType/:entityId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { entityType, entityId } = entityParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/entity/:entityType/:entityId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { entityType, entityId } = entityParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ActivityService.getEntityActivity(
-      entityType,
-      entityId,
-      tenantId,
-    );
+      const result = await ActivityService.getEntityActivity(
+        entityType,
+        entityId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data || result);
-  });
+      return sendSuccess(reply, result.data || result);
+    },
+  );
 
-  fastify.get("/stats", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const { days = "7" } = request.query as { days?: string };
+  fastify.get(
+    "/stats",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const { days = "7" } = request.query as { days?: string };
 
-    const result = await ActivityService.getActivityStats(tenantId, days);
+      const result = await ActivityService.getActivityStats(tenantId, days);
 
-    return sendSuccess(reply, result.data || result);
-  });
+      return sendSuccess(reply, result.data || result);
+    },
+  );
 };
 
 export const logActivity = ActivityService.logActivity;

@@ -1,10 +1,14 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { idParamSchema } from "../../../common/schemas/common.schema.js";
-import * as WorkerCertificationService from "../services/worker-certification.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import { idParamSchema } from "@/common/schemas/common.schema.js";
+import * as WorkerCertificationService from "@/modules/compliance/services/worker-certification.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 const categoryEnum = z.enum([
   "osha",
@@ -48,44 +52,56 @@ const updateCertSchema = createCertSchema
 export const workerCertificationRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
-  fastify.get("/worker/:workerId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { workerId } = z
-      .object({ workerId: z.string().uuid() })
-      .parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/worker/:workerId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { workerId } = z
+        .object({ workerId: z.string().uuid() })
+        .parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await WorkerCertificationService.getWorkerCertifications(
-      workerId,
-      tenantId,
-    );
+      const result = await WorkerCertificationService.getWorkerCertifications(
+        workerId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await WorkerCertificationService.getCertificationById(
-      id,
-      tenantId,
-    );
+      const result = await WorkerCertificationService.getCertificationById(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Certification");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Certification");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/expiring", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/expiring",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const result =
-      await WorkerCertificationService.getExpiringCertifications(tenantId);
+      const result =
+        await WorkerCertificationService.getExpiringCertifications(tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = request.tenantId!;
@@ -105,40 +121,45 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     return sendCreated(reply, result.data);
   });
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateCertSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateCertSchema.parse(request.body);
 
-    const result = await WorkerCertificationService.updateCertification(
-      id,
-      tenantId,
-      body,
-    );
+      const result = await WorkerCertificationService.updateCertification(
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Certification");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Certification");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await WorkerCertificationService.deleteCertification(
-      id,
-      tenantId,
-    );
+      const result = await WorkerCertificationService.deleteCertification(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Certification");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Certification");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

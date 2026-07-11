@@ -2,44 +2,56 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
+} from "@/common/schemas/common.schema.js";
 import {
   CreateSiteLogisticsPlanSchema,
   UpdateSiteLogisticsPlanSchema,
 } from "@pillar/shared";
-import * as SiteLogisticsService from "../services/site-logistics.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import * as SiteLogisticsService from "@/modules/field-ops/services/site-logistics.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SiteLogisticsService.getSiteLogisticsPlans(
-      projectId,
-      tenantId,
-    );
+      const result = await SiteLogisticsService.getSiteLogisticsPlans(
+        projectId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SiteLogisticsService.getSiteLogisticsPlanById(
-      id,
-      tenantId,
-    );
+      const result = await SiteLogisticsService.getSiteLogisticsPlanById(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Site logistics plan");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Site logistics plan");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = request.tenantId!;
@@ -58,40 +70,45 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
     return sendCreated(reply, result.data);
   });
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = UpdateSiteLogisticsPlanSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = UpdateSiteLogisticsPlanSchema.parse(request.body);
 
-    const result = await SiteLogisticsService.updateSiteLogisticsPlan(
-      id,
-      tenantId,
-      body,
-    );
+      const result = await SiteLogisticsService.updateSiteLogisticsPlan(
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Site logistics plan");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Site logistics plan");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SiteLogisticsService.deleteSiteLogisticsPlan(
-      id,
-      tenantId,
-    );
+      const result = await SiteLogisticsService.deleteSiteLogisticsPlan(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Site logistics plan");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Site logistics plan");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

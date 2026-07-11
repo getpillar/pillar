@@ -317,7 +317,7 @@ export const updateBudgetThreshold = async (
 
     // Dynamically import recalculate to avoid circular dependency issues if any
     const { recalculateBudgetItemActualCost } =
-      await import("./budget-recalc.service.js");
+      await import("@/modules/budget/services/budget-recalc.service.js");
     await recalculateBudgetItemActualCost(tx, id, tenantId);
 
     return tx.budgetItem.findFirst({ where: { id, tenantId } });

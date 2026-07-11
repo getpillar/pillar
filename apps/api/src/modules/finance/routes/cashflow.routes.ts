@@ -1,27 +1,37 @@
 import type { FastifyPluginAsync } from "fastify";
-import { getLatestCashFlowForecast } from "../services/cashflow.service.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess } from "../../../common/utils/response.util.js";
+import { getLatestCashFlowForecast } from "@/modules/finance/services/cashflow.service.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { sendSuccess } from "@/common/utils/response.util.js";
 
 export const cashFlowRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId/cash-flow", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const { projectId } = request.params as { projectId: string };
+  fastify.get(
+    "/projects/:projectId/cash-flow",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const { projectId } = request.params as { projectId: string };
 
-    const forecast = await getLatestCashFlowForecast(projectId, tenantId);
+      const forecast = await getLatestCashFlowForecast(projectId, tenantId);
 
-    return sendSuccess(reply, forecast);
-  });
+      return sendSuccess(reply, forecast);
+    },
+  );
 
-  fastify.post("/projects/:projectId/cash-flow/generate", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const { projectId } = request.params as { projectId: string };
+  fastify.post(
+    "/projects/:projectId/cash-flow/generate",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const { projectId } = request.params as { projectId: string };
 
-    await fastify.queues.background.add("generate-cashflow-forecast", {
-      projectId,
-      tenantId,
-    });
+      await fastify.queues.background.add("generate-cashflow-forecast", {
+        projectId,
+        tenantId,
+      });
 
-    return sendSuccess(reply, { message: "Cash flow forecast generation queued successfully." });
-  });
+      return sendSuccess(reply, {
+        message: "Cash flow forecast generation queued successfully.",
+      });
+    },
+  );
 };

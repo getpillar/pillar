@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Job, Worker } from "bullmq";
-import { generateLienWaiverPdf } from "../../common/integrations/pdf-generator.js";
+import { generateLienWaiverPdf } from "@/common/integrations/pdf-generator.js";
 import { prisma } from "@pillar/database";
 
 // Mock external dependencies
@@ -60,7 +60,7 @@ describe("Background Job Processors (worker.ts)", () => {
     // We dynamically import worker.ts to capture the processor function registered with BullMQ
     // Need to reset modules to ensure the worker script re-executes
     vi.resetModules();
-    await import("../../worker.js");
+    await import("@/worker.js");
 
     const WorkerMock = vi.mocked(Worker);
     // The processor is passed as the second argument to the Worker constructor
@@ -123,7 +123,7 @@ describe("Background Job Processors (worker.ts)", () => {
     } as Job;
 
     // Dynamically import logger to get the instance used by worker.ts
-    const { logger: workerLogger } = await import("../../common/logger.js");
+    const { logger: workerLogger } = await import("@/common/logger.js");
     const loggerSpy = vi
       .spyOn(workerLogger, "warn")
       .mockImplementation(() => {});

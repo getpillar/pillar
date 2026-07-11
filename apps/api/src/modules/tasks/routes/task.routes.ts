@@ -1,10 +1,14 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { idParamSchema } from "../../../common/schemas/common.schema.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import * as TaskService from "../services/task.service.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import { idParamSchema } from "@/common/schemas/common.schema.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import * as TaskService from "@/modules/tasks/services/task.service.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 const createTaskSchema = z.object({
   projectId: z.string().uuid(),
@@ -31,67 +35,86 @@ const updateTaskSchema = z.object({
 });
 
 export const taskRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/", { preHandler: [requireTenant, requireUser, requireRoles(["owner", "admin", "member"])] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles(["owner", "admin", "member"]),
+      ],
+    },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createTaskSchema.parse(request.body);
+      const body = createTaskSchema.parse(request.body);
 
-    const result = await TaskService.createTask({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await TaskService.createTask({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = updateTaskSchema.parse(request.body);
+      const body = updateTaskSchema.parse(request.body);
 
-    const result = await TaskService.updateTask(id, tenantId, userId, body);
+      const result = await TaskService.updateTask(id, tenantId, userId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Task");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Task");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await TaskService.deleteTask(id, tenantId);
+      const result = await TaskService.deleteTask(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Task");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Task");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.post("/:id/complete", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/:id/complete",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await TaskService.completeTask(id, tenantId);
+      const result = await TaskService.completeTask(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Task");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Task");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

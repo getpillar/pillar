@@ -1,16 +1,16 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { idParamSchema } from "../../../common/schemas/common.schema.js";
-import * as SubcontractorService from "../services/subcontractor.service.js";
-import * as GenomeService from "../services/genome.service.js";
+import { idParamSchema } from "@/common/schemas/common.schema.js";
+import * as SubcontractorService from "@/modules/subcontractors/services/subcontractor.service.js";
+import * as GenomeService from "@/modules/subcontractors/services/genome.service.js";
 import { prisma } from "@pillar/database";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
   sendNotFound,
-} from "../../../common/utils/response.util.js";
+} from "@/common/utils/response.util.js";
 
 const createSubcontractorSchema = z.object({
   companyName: z.string().min(1),

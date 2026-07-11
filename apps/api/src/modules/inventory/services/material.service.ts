@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
 import crypto from "crypto";
-import { logger } from "../../../common/logger.js";
+import { logger } from "@/common/logger.js";
 import {
   CreateMaterialItemInput,
   UpdateMaterialItemInput,
@@ -232,7 +232,10 @@ export const logMaterialTransaction = async (
     return { data: transaction };
   } catch (error) {
     if (error instanceof Error && error.message === "NOT_FOUND") {
-      logger.warn({ materialItemId: id, tenantId }, "Material item not found for transaction");
+      logger.warn(
+        { materialItemId: id, tenantId },
+        "Material item not found for transaction",
+      );
       return { error: "NOT_FOUND" };
     }
     logger.error(error, "Error logging material transaction");

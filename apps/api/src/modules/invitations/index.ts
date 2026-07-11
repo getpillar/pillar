@@ -1,2 +1,2 @@
-export * from "./routes/invitation.routes.js";
-export * as InvitationService from "./services/invitation.service.js";
+export * from "@/modules/invitations/routes/invitation.routes.js";
+export * as InvitationService from "@/modules/invitations/services/invitation.service.js";

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hashToken } from "../../common/utils/token.util.js";
+import { hashToken } from "@/common/utils/token.util.js";
 
 describe("Token Utils", () => {
   describe("hashToken", () => {
@@ -7,7 +7,7 @@ describe("Token Utils", () => {
       const input = "test-token-123";
       const result1 = hashToken(input);
       const result2 = hashToken(input);
-      
+
       expect(result1).toBe(result2);
       expect(result1).toHaveLength(64); // SHA-256 hex is 64 chars
     });

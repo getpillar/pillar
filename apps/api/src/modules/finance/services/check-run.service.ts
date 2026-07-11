@@ -1,7 +1,7 @@
 import { prisma } from "@pillar/database";
-import { generateSequence } from "../../../common/utils/sequence.util.js";
-import { backgroundQueue } from "../../../common/integrations/notifications.js";
-import { ledgerService } from "./ledger.service.js";
+import { generateSequence } from "@/common/utils/sequence.util.js";
+import { backgroundQueue } from "@/common/integrations/notifications.js";
+import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 
 export const getCheckRuns = async (tenantId: string) => {
   const runs = await prisma.checkRun.findMany({

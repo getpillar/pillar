@@ -1,2 +1,2 @@
-export * from "./routes/permit.routes.js";
-export * as PermitService from "./services/permit.service.js";
+export * from "@/modules/permits/routes/permit.routes.js";
+export * as PermitService from "@/modules/permits/services/permit.service.js";
