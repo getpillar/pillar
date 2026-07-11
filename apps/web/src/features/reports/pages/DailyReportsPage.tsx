@@ -18,7 +18,7 @@ import {
   useDailyReports,
   DailyReportItem,
   sanitizeFormData,
-} from "../hooks/useDailyReports";
+} from "@/features/reports/hooks/useDailyReports";
 
 export function DailyReportsPage() {
   const {

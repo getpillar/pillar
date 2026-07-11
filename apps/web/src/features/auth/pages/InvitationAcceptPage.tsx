@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowRight, Loader2 } from "lucide-react";
-import { useAuthStore } from "@/features/auth/stores/auth.store";
+import { useAuthStore } from "@/features/auth";
 
 type InvitationPreview = {
   email: string;

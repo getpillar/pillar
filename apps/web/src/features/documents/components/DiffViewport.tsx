@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import type { RenderParameters } from "pdfjs-dist/types/src/display/api";
-import { ComparisonSlider } from "./ComparisonSlider";
-import { useDiffEngine } from "../hooks/useDiffEngine";
+import { ComparisonSlider } from "@/features/documents/components/ComparisonSlider";
+import { useDiffEngine } from "@/features/documents/hooks/useDiffEngine";
 import type { DiffOptions } from "@pillar/shared";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(

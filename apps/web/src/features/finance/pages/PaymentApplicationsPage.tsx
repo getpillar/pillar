@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import { PaymentApplicationAPI } from "@/lib/api";
 
 // Removed invalid any
-import { usePaymentApplications } from "../hooks/usePaymentApplications";
+import { usePaymentApplications } from "@/features/finance/hooks/usePaymentApplications";
 
 export function PaymentApplicationsPage() {
   const {

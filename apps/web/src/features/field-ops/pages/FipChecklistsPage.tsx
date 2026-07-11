@@ -60,7 +60,7 @@ interface FipChecklistItem {
   result: "pass" | "fail" | "na" | "pending";
 }
 
-import { useFipChecklists } from "../hooks/useFipChecklists";
+import { useFipChecklists } from "@/features/field-ops/hooks/useFipChecklists";
 
 export function FipChecklistsPage() {
   const { projectId } = useParams<{ projectId: string }>();

@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 
-import { QrCodeLabel } from "../components/QrCodeLabel";
-import { StockLevelBar } from "../components/StockLevelBar";
-import { TransactionForm } from "../components/TransactionForm";
+import { QrCodeLabel } from "@/features/inventory/components/QrCodeLabel";
+import { StockLevelBar } from "@/features/inventory/components/StockLevelBar";
+import { TransactionForm } from "@/features/inventory/components/TransactionForm";
 
-import { useMaterialDetail } from "../hooks/useMaterialDetail";
+import { useMaterialDetail } from "@/features/inventory/hooks/useMaterialDetail";
 
 export const MaterialDetailPage: React.FC = () => {
   const {

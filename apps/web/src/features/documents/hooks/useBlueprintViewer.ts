@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { useOfflineBlueprints } from "../hooks/useOfflineBlueprints";
+import { useOfflineBlueprints } from "@/features/documents/hooks/useOfflineBlueprints";
 
 export function useBlueprintViewer() {
   const { projectId } = useParams<{ projectId: string }>();

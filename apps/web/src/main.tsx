@@ -6,7 +6,7 @@ import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persi
 import { get, set, del } from "idb-keyval";
 import { BrowserRouter } from "react-router-dom";
 import * as Sentry from "@sentry/react";
-import App from "./App";
+import App from "@/App";
 import "./styles/index.css";
 import { registerSW } from "virtual:pwa-register";
 
@@ -24,7 +24,6 @@ if (import.meta.env.VITE_SENTRY_DSN) {
     replaysOnErrorSampleRate: 1.0,
   });
 }
-
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,7 +47,13 @@ const asyncStoragePersister = createAsyncStoragePersister({
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Sentry.ErrorBoundary fallback={<div className="p-8 text-red-500">An unexpected error has occurred.</div>}>
+    <Sentry.ErrorBoundary
+      fallback={
+        <div className="p-8 text-red-500">
+          An unexpected error has occurred.
+        </div>
+      }
+    >
       <PersistQueryClientProvider
         client={queryClient}
         persistOptions={{

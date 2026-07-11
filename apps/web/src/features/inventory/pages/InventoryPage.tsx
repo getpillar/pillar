@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
-import { QrScannerModal } from "../components/QrScannerModal";
-import { StockLevelBar } from "../components/StockLevelBar";
+import { QrScannerModal } from "@/features/inventory/components/QrScannerModal";
+import { StockLevelBar } from "@/features/inventory/components/StockLevelBar";
 
-import { useInventory } from "../hooks/useInventory";
+import { useInventory } from "@/features/inventory/hooks/useInventory";
 
 export const InventoryPage: React.FC = () => {
   const {

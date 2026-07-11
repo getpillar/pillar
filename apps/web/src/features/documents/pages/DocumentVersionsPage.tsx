@@ -32,7 +32,7 @@ const REVIEWER_ROLES = [
   "consultant",
 ] as const;
 
-import { useDocumentVersions } from "../hooks/useDocumentVersions";
+import { useDocumentVersions } from "@/features/documents/hooks/useDocumentVersions";
 
 export function DocumentVersionsPage() {
   const {

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { formatCurrency, formatDate } from "@pillar/shared";
 
-import { useLienWaivers } from "../hooks/useLienWaivers";
+import { useLienWaivers } from "@/features/projects/hooks/useLienWaivers";
 
 export function LienWaiversPage() {
   const { id, isLoading, waivers } = useLienWaivers();

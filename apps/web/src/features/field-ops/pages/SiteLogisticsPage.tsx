@@ -20,7 +20,10 @@ const MARKER_ICONS: Record<SiteLogisticsMarkerType, React.ReactNode> = {
   restroom: <Bath className="h-5 w-5 text-blue-500" />,
 };
 
-import { useSiteLogistics, MARKER_LABELS } from "../hooks/useSiteLogistics";
+import {
+  useSiteLogistics,
+  MARKER_LABELS,
+} from "@/features/field-ops/hooks/useSiteLogistics";
 import { PageHeader, EmptyState } from "@/components/ui";
 
 export function SiteLogisticsPage() {

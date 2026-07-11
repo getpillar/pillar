@@ -9,7 +9,7 @@ import {
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
-import { useRetainage } from "../hooks/useRetainage";
+import { useRetainage } from "@/features/finance/hooks/useRetainage";
 
 export function RetainagePage() {
   const {

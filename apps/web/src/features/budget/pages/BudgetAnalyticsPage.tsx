@@ -7,11 +7,11 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { BudgetBurndownChart } from "../components/BudgetBurndownChart";
+import { BudgetBurndownChart } from "@/features/budget/components/BudgetBurndownChart";
 import {
   useBudgetAnalytics,
   useBudgetBurndown,
-} from "../hooks/useBudgetAnalytics";
+} from "@/features/budget/hooks/useBudgetAnalytics";
 
 function BurndownChartSection({
   projectId,

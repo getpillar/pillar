@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 
-import { useProjectDirectory } from "../hooks/useProjectDirectory";
+import { useProjectDirectory } from "@/features/projects/hooks/useProjectDirectory";
 
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -229,7 +229,7 @@ export function ProjectDirectoryPage() {
   );
 }
 
-import { useAddContact } from "../hooks/useAddContact";
+import { useAddContact } from "@/features/projects/hooks/useAddContact";
 
 function AddContactModal({
   projectId,

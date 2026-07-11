@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import type { Expense } from "@pillar/shared";
 import { formatCurrency } from "@pillar/shared";
-import { ExpenseCreateModal } from "@/features/budget/components/ExpenseCreateModal";
+import { ExpenseCreateModal } from "@/features/budget";
 
 const STATUS_COLORS: Record<string, string> = {
   approved: "text-[#4A9079] bg-[#4A9079]/10",
@@ -27,7 +27,7 @@ const STATUS_ICONS: Record<string, React.ReactNode> = {
 
 import { expenseApi } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
-import { useExpenses } from "../hooks/useExpenses";
+import { useExpenses } from "@/features/budget/hooks/useExpenses";
 
 export function ExpensesPage() {
   const queryClient = useQueryClient();

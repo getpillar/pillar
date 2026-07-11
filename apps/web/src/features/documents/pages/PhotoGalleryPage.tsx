@@ -1,13 +1,13 @@
 import { Image, Grid, List, X, PenTool } from "lucide-react";
 import { CardGridSkeleton } from "@/components/ui/CardSkeleton";
-import { PhotoMarkupTool } from "../components/PhotoMarkupTool";
+import { PhotoMarkupTool } from "@/features/documents/components/PhotoMarkupTool";
 
 import {
   usePhotoGallery,
   categoryColors,
   PhotoItem,
   CategoryStat,
-} from "../hooks/usePhotoGallery";
+} from "@/features/documents/hooks/usePhotoGallery";
 
 export function PhotoGalleryPage() {
   const {

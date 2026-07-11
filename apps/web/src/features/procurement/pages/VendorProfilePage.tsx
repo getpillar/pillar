@@ -3,8 +3,8 @@ import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 import { vendorRiskApi } from "@/lib/api";
-import { RiskRadarChart } from "../components/RiskRadarChart";
-import { PerformanceLogForm } from "../components/PerformanceLogForm";
+import { RiskRadarChart } from "@/features/procurement/components/RiskRadarChart";
+import { PerformanceLogForm } from "@/features/procurement/components/PerformanceLogForm";
 
 const RISK_BADGE: Record<string, string> = {
   low: "bg-green-500/10 text-green-400 border-green-500/20",

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { WifiOff, RefreshCcw } from "lucide-react";
-import { processSyncQueue, getSyncQueue } from "../../lib/offline/sync-queue";
-import { api } from "../../lib/api/core";
+import { processSyncQueue, getSyncQueue } from "@/lib/offline/sync-queue";
+import { api } from "@/lib/api/core";
 
 export const NetworkStatus = () => {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);

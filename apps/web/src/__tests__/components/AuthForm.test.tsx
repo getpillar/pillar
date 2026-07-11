@@ -11,7 +11,7 @@ vi.mock("react-router-dom", () => ({
 
 // Mocking the auth form component (assuming standard react-hook-form implementation)
 // In a real scenario, you import the actual component.
-// import { AuthForm } from "../../features/auth/components/AuthForm";
+// import { AuthForm } from "@/features/auth";
 
 // Dummy component to satisfy the test if AuthForm doesn't exist yet
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,9 +1,9 @@
-import { BlueprintSidebar } from "../components/BlueprintSidebar";
-import { PdfCanvas } from "../components/PdfCanvas";
-import { PinOverlay } from "../components/PinOverlay";
-import { OfflineBanner } from "../components/OfflineBanner";
+import { BlueprintSidebar } from "@/features/documents/components/BlueprintSidebar";
+import { PdfCanvas } from "@/features/documents/components/PdfCanvas";
+import { PinOverlay } from "@/features/documents/components/PinOverlay";
+import { OfflineBanner } from "@/features/documents/components/OfflineBanner";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useBlueprintViewer } from "../hooks/useBlueprintViewer";
+import { useBlueprintViewer } from "@/features/documents/hooks/useBlueprintViewer";
 
 export default function BlueprintViewerPage() {
   const {

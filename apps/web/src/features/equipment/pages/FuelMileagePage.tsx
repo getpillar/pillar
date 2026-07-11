@@ -1,9 +1,9 @@
 import { Fuel, MapPin, DollarSign, Wind, Plus, X } from "lucide-react";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
-import { FuelLogForm } from "../components/FuelLogForm";
-import { MileageLogForm } from "../components/MileageLogForm";
-import { EmissionsChart } from "../components/EmissionsChart";
-import { ConsumptionTrend } from "../components/ConsumptionTrend";
+import { FuelLogForm } from "@/features/equipment/components/FuelLogForm";
+import { MileageLogForm } from "@/features/equipment/components/MileageLogForm";
+import { EmissionsChart } from "@/features/equipment/components/EmissionsChart";
+import { ConsumptionTrend } from "@/features/equipment/components/ConsumptionTrend";
 
 // ── Reusable KPI card ───────────────────────────────────────────────────────
 
@@ -36,7 +36,10 @@ function KpiCard({
   );
 }
 
-import { useFuelMileage, TRIP_BADGE } from "../hooks/useFuelMileage";
+import {
+  useFuelMileage,
+  TRIP_BADGE,
+} from "@/features/equipment/hooks/useFuelMileage";
 
 export function FuelMileagePage() {
   const {

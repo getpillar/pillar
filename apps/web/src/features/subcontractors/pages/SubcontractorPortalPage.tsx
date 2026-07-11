@@ -8,7 +8,7 @@ import {
   Briefcase,
 } from "lucide-react";
 
-import { useSubcontractorPortal } from "../hooks/useSubcontractorPortal";
+import { useSubcontractorPortal } from "@/features/subcontractors/hooks/useSubcontractorPortal";
 
 export function SubcontractorPortalPage() {
   const {

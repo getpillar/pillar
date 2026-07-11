@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { weatherDelayApi } from "@/lib/api";
-import { useAuthStore } from "@/features/auth/stores/auth.store";
+import { useAuthStore } from "@/features/auth";
 
 export interface CreateForm {
   delayDate: string;

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { Annotation } from "../components/PhotoMarkupTool";
+import type { Annotation } from "@/features/documents/components/PhotoMarkupTool";
 
 export interface PhotoItem {
   id: string;

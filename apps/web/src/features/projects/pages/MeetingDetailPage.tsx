@@ -22,7 +22,7 @@ import type {
   ActionItemPriority,
 } from "@pillar/shared";
 
-import { useMeetingDetail } from "../hooks/useMeetingDetail";
+import { useMeetingDetail } from "@/features/projects/hooks/useMeetingDetail";
 
 export function MeetingDetailPage() {
   const {

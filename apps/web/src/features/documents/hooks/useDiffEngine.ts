@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import type {
   DiffWorkerInput,
   DiffWorkerOutput,
-} from "../workers/diffEngine.worker";
+} from "@/features/documents/workers/diffEngine.worker";
 
 export function useDiffEngine() {
   const workerRef = useRef<Worker | null>(null);

@@ -22,7 +22,7 @@ import {
   STATUS_OPTIONS,
   FILTER_TABS,
   STATUS_VARIANT,
-} from "../hooks/useSubmittals";
+} from "@/features/submittals/hooks/useSubmittals";
 
 export function SubmittalsPage() {
   const {

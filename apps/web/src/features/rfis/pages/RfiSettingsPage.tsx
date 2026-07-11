@@ -7,7 +7,7 @@ import {
   GitMerge,
   Search,
 } from "lucide-react";
-import { useRfiSettings } from "../hooks/useRfiSettings";
+import { useRfiSettings } from "@/features/rfis/hooks/useRfiSettings";
 
 export function RfiSettingsPage() {
   const {

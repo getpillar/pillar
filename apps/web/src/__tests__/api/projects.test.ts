@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, type Mock } from "vitest";
-import { projectsApi } from "../../lib/api/projects.api";
-import { api } from "../../lib/api/core";
+import { projectsApi } from "@/lib/api/projects.api";
+import { api } from "@/lib/api/core";
 
 vi.mock("../../lib/api/core", () => ({
   api: {

@@ -13,7 +13,7 @@ import {
   HardHat,
 } from "lucide-react";
 
-import { useEquipment } from "../hooks/useEquipment";
+import { useEquipment } from "@/features/equipment/hooks/useEquipment";
 
 export function EquipmentPage() {
   const {

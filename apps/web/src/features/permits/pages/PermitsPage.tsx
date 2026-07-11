@@ -70,7 +70,7 @@ const statusConfig: Record<
   },
 };
 
-import { usePermits } from "../hooks/usePermits";
+import { usePermits } from "@/features/permits/hooks/usePermits";
 
 export function PermitsPage() {
   const { showCreate, setShowCreate, isLoading, permits, createMutation } =

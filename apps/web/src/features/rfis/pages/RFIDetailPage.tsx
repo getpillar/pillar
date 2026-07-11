@@ -13,7 +13,7 @@ import {
   renderTextWithMentions,
 } from "@/components/ui/MentionTextarea";
 
-import { useRFIDetail } from "../hooks/useRFIDetail";
+import { useRFIDetail } from "@/features/rfis/hooks/useRFIDetail";
 
 export function RFIDetailPage() {
   const {

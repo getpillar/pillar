@@ -11,7 +11,7 @@ function formatCurrency(amount: number | string) {
   }).format(Number(amount));
 }
 
-import { usePerDiem } from "../hooks/usePerDiem";
+import { usePerDiem } from "@/features/finance/hooks/usePerDiem";
 
 export function PerDiemPage() {
   const {

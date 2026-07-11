@@ -16,7 +16,7 @@ import {
   Fuel,
 } from "lucide-react";
 
-import { useEquipmentDetail } from "../hooks/useEquipmentDetail";
+import { useEquipmentDetail } from "@/features/equipment/hooks/useEquipmentDetail";
 
 export function EquipmentDetailPage() {
   const {

@@ -27,7 +27,7 @@ import {
   Cell,
 } from "recharts";
 
-import { useAnimatedCounter } from "../hooks/useAnimatedCounter";
+import { useAnimatedCounter } from "@/features/dashboard/hooks/useAnimatedCounter";
 // Premium Circular Progress Ring for Health Index
 function HealthRing({ score }: { score: number }) {
   const radius = 22;
@@ -293,7 +293,7 @@ const CustomTooltip = ({
   return null;
 };
 
-import { useDashboard } from "../hooks/useDashboard";
+import { useDashboard } from "@/features/dashboard/hooks/useDashboard";
 
 export function DashboardPage() {
   const { isLoading, overview, projects, recentExpenses, budgetByCategory } =

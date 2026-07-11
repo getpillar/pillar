@@ -1,4 +1,4 @@
-import { api } from "./core";
+import { api } from "@/lib/api/core";
 
 export const meetingsApi = {
   list: (projectId: string, params?: Record<string, string>) =>

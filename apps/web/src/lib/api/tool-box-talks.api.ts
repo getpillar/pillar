@@ -1,4 +1,4 @@
-import { api } from "./core";
+import { api } from "@/lib/api/core";
 
 export const toolBoxTalkApi = {
   getTemplates: () => api.get("/tool-box-talks/templates"),

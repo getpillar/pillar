@@ -54,7 +54,7 @@ const Modal = ({
   );
 };
 
-import { useWorkers } from "../hooks/useWorkers";
+import { useWorkers } from "@/features/labor/hooks/useWorkers";
 
 export const WorkersPage: React.FC = () => {
   const {

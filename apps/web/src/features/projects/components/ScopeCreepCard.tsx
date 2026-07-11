@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ScopeCreepData } from "@pillar/shared";
-import { projectsApi } from "../../../lib/api";
+import { projectsApi } from "@/lib/api";
 
 interface ScopeCreepCardProps {
   projectId: string;

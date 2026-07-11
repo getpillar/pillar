@@ -2,7 +2,7 @@ import React from "react";
 import { MapContainer, TileLayer, Circle, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { useGeolocation } from "../hooks/useGeolocation";
+import { useGeolocation } from "@/features/labor/hooks/useGeolocation";
 
 // Fix for leaflet marker icons in React
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

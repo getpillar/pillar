@@ -1,10 +1,10 @@
 import { Suspense, useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { useAuthStore } from "@/features/auth/stores/auth.store";
+import { useAuthStore } from "@/features/auth";
 import { authApi } from "@/lib/api";
 import { LoadingSpinner } from "@/components/ui";
-import { PublicRoutes } from "./public.routes";
-import { ProtectedRoutes } from "./protected.routes";
+import { PublicRoutes } from "@/routes/public.routes";
+import { ProtectedRoutes } from "@/routes/protected.routes";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Toaster } from "sonner";
 

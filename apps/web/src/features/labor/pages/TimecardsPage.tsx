@@ -1,8 +1,8 @@
 import React from "react";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
-import { ClockButton } from "../components/ClockButton";
-import { GeofenceMap } from "../components/GeofenceMap";
-import { useTimecards } from "../hooks/useTimecards";
+import { ClockButton } from "@/features/labor/components/ClockButton";
+import { GeofenceMap } from "@/features/labor/components/GeofenceMap";
+import { useTimecards } from "@/features/labor/hooks/useTimecards";
 export const TimecardsPage: React.FC = () => {
   const {
     selectedWorkerId,
