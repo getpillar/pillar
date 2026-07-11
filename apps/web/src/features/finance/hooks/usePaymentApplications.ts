@@ -1,0 +1,43 @@
+import { useState } from "react";
+import { useParams } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { PaymentApplicationAPI } from "@/lib/api";
+
+export function usePaymentApplications() {
+  const { projectId } = useParams<{ projectId: string }>();
+  const queryClient = useQueryClient();
+
+  const [isCreating, setIsCreating] = useState(false);
+
+  const { data: appsData, isLoading } = useQuery({
+    queryKey: ["payment-applications", projectId],
+    queryFn: () => PaymentApplicationAPI.getForProject(projectId!),
+    enabled: !!projectId,
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({
+      id,
+      status,
+    }: {
+      id: string;
+      status: "draft" | "submitted" | "approved" | "paid";
+    }) => PaymentApplicationAPI.updateStatus(id, { status }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["payment-applications", projectId],
+      });
+    },
+  });
+
+  const applications = appsData?.data || [];
+
+  return {
+    projectId,
+    isCreating,
+    setIsCreating,
+    isLoading,
+    applications,
+    updateStatusMutation,
+  };
+}

@@ -1,6 +1,3 @@
-import { useState } from "react";
-import { useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   Wallet,
@@ -9,37 +6,21 @@ import {
   Check,
   Plus,
 } from "lucide-react";
-import { retainageApi } from "@/lib/api";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
+import { useRetainage } from "../hooks/useRetainage";
+
 export function RetainagePage() {
-  const { projectId } = useParams<{ projectId: string }>();
-  const queryClient = useQueryClient();
-
-  const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
-
-  // Queries
-  const { data: summary, isLoading: loadingSummary } = useQuery({
-    queryKey: ["retainage-summary", projectId],
-    queryFn: () => retainageApi.getProjectSummary(projectId!),
-    enabled: !!projectId,
-  });
-
-  const { data: records, isLoading: loadingRecords } = useQuery({
-    queryKey: ["retainage-records", projectId],
-    queryFn: () => retainageApi.getProjectRecords(projectId!),
-    enabled: !!projectId,
-  });
-
-  // Mutations
-  const approveReleaseMutation = useMutation({
-    mutationFn: (releaseId: string) => retainageApi.approveRelease(releaseId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["retainage-records"] });
-      queryClient.invalidateQueries({ queryKey: ["retainage-summary"] });
-    },
-  });
+  const {
+    selectedRecordId,
+    setSelectedRecordId,
+    summary,
+    loadingSummary,
+    records,
+    loadingRecords,
+    approveReleaseMutation,
+  } = useRetainage();
 
   if (loadingSummary || loadingRecords) {
     return (

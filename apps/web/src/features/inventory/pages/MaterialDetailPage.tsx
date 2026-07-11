@@ -1,24 +1,20 @@
-import React, { useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
-import { materialsApi } from "@/lib/api";
+
 import { QrCodeLabel } from "../components/QrCodeLabel";
 import { StockLevelBar } from "../components/StockLevelBar";
 import { TransactionForm } from "../components/TransactionForm";
 
-export const MaterialDetailPage: React.FC = () => {
-  const { projectId, materialId } = useParams<{
-    projectId: string;
-    materialId: string;
-  }>();
-  const [isLogTransactionOpen, setIsLogTransactionOpen] = useState(false);
+import { useMaterialDetail } from "../hooks/useMaterialDetail";
 
-  const { data: material, isLoading } = useQuery({
-    queryKey: ["material", materialId],
-    queryFn: () => materialsApi.getMaterial(materialId!),
-    enabled: !!materialId,
-  });
+export const MaterialDetailPage: React.FC = () => {
+  const {
+    projectId,
+    isLogTransactionOpen,
+    setIsLogTransactionOpen,
+    material,
+    isLoading,
+  } = useMaterialDetail();
 
   if (isLoading)
     return (
