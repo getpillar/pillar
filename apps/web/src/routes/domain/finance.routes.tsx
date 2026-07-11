@@ -1,0 +1,70 @@
+import { lazy } from "react";
+import { Route } from "react-router-dom";
+
+const BudgetAnalyticsPage = lazy(() =>
+  import("@/features/budget/pages/BudgetAnalyticsPage").then((m) => ({
+    default: m.BudgetAnalyticsPage,
+  })),
+);
+const ExpensesPage = lazy(() =>
+  import("@/features/budget/pages/ExpensesPage").then((m) => ({
+    default: m.ExpensesPage,
+  })),
+);
+const ChangeOrdersPage = lazy(() =>
+  import("@/features/change-orders/pages/ChangeOrdersPage").then((m) => ({
+    default: m.ChangeOrdersPage,
+  })),
+);
+const RetainagePage = lazy(() =>
+  import("@/features/finance/pages/RetainagePage").then((m) => ({
+    default: m.RetainagePage,
+  })),
+);
+const PaymentApplicationsPage = lazy(() =>
+  import("@/features/finance/pages/PaymentApplicationsPage").then((m) => ({
+    default: m.PaymentApplicationsPage,
+  })),
+);
+const CheckRunsPage = lazy(() =>
+  import("@/features/finance/pages/CheckRunsPage").then((m) => ({
+    default: m.CheckRunsPage,
+  })),
+);
+const PerDiemPage = lazy(() =>
+  import("@/features/finance/pages/PerDiemPage").then((m) => ({
+    default: m.PerDiemPage,
+  })),
+);
+const LienWaiversPage = lazy(() =>
+  import("@/features/projects/pages/LienWaiversPage").then((m) => ({
+    default: m.LienWaiversPage,
+  })),
+);
+
+export const FinanceRoutes = (
+  <>
+    <Route
+      path="/projects/:projectId/budget"
+      element={<BudgetAnalyticsPage />}
+    />
+    <Route path="/expenses" element={<ExpensesPage />} />
+    <Route
+      path="/projects/:projectId/change-orders"
+      element={<ChangeOrdersPage />}
+    />
+    <Route path="finance/check-runs" element={<CheckRunsPage />} />
+    <Route path="finance/retainage" element={<RetainagePage />} />
+    <Route path="finance/per-diem" element={<PerDiemPage />} />
+    <Route
+      path="projects/:projectId/payment-applications"
+      element={<PaymentApplicationsPage />}
+    />
+    <Route
+      path="projects/:projectId/lien-waivers"
+      element={<LienWaiversPage />}
+    />
+    <Route path="projects/:projectId/per-diem" element={<PerDiemPage />} />
+    <Route path="projects/:projectId/retainage" element={<RetainagePage />} />
+  </>
+);
