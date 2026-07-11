@@ -1,0 +1,74 @@
+import { Suspense, useEffect } from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
+import { useAuthStore } from "@/features/auth/stores/auth.store";
+import { authApi } from "@/lib/api";
+import { LoadingSpinner } from "@/components/ui";
+import { PublicRoutes } from "./public.routes";
+import { ProtectedRoutes } from "./protected.routes";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { Toaster } from "sonner";
+
+export function AuthBootstrap() {
+  const {
+    accessToken,
+    user,
+    currentTenantId,
+    restoreAuth,
+    setLoading,
+    logout,
+  } = useAuthStore();
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!accessToken || user) {
+      setLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setLoading(true);
+
+    authApi
+      .me()
+      .then((response) => {
+        if (cancelled) return;
+
+        const profile = response.data.data;
+        const tenantId =
+          profile.memberships?.find(
+            (m: { tenantId: string }) => m.tenantId === currentTenantId,
+          )?.tenantId ??
+          profile.memberships?.[0]?.tenantId ??
+          null;
+        restoreAuth(profile, tenantId);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        logout();
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken, currentTenantId, logout, restoreAuth, setLoading, user]);
+
+  return null;
+}
+
+export function AppRoutes() {
+  return (
+    <ErrorBoundary>
+      <AuthBootstrap />
+      <Suspense fallback={<LoadingSpinner />}>
+        <Routes>
+          {PublicRoutes}
+          {ProtectedRoutes}
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </Suspense>
+      <Toaster theme="dark" position="bottom-right" />
+    </ErrorBoundary>
+  );
+}

@@ -1,0 +1,44 @@
+import { lazy } from "react";
+import { Route } from "react-router-dom";
+
+const LandingPage = lazy(() =>
+  import("@/features/landing/pages/LandingPage").then((m) => ({
+    default: m.LandingPage,
+  })),
+);
+const LoginPage = lazy(() =>
+  import("@/features/auth/pages/LoginPage").then((m) => ({
+    default: m.LoginPage,
+  })),
+);
+const RegisterPage = lazy(() =>
+  import("@/features/auth/pages/RegisterPage").then((m) => ({
+    default: m.RegisterPage,
+  })),
+);
+const InvitationAcceptPage = lazy(() =>
+  import("@/features/auth/pages/InvitationAcceptPage").then((m) => ({
+    default: m.InvitationAcceptPage,
+  })),
+);
+const ClientPortalPage = lazy(() =>
+  import("@/features/portals/pages/ClientPortalPage").then((m) => ({
+    default: m.ClientPortalPage,
+  })),
+);
+const SubcontractorPortalPage = lazy(() =>
+  import("@/features/subcontractors/pages/SubcontractorPortalPage").then(
+    (m) => ({ default: m.SubcontractorPortalPage }),
+  ),
+);
+
+export const PublicRoutes = (
+  <>
+    <Route path="/" element={<LandingPage />} />
+    <Route path="/login" element={<LoginPage />} />
+    <Route path="/register" element={<RegisterPage />} />
+    <Route path="/invite/:token" element={<InvitationAcceptPage />} />
+    <Route path="/client/:token" element={<ClientPortalPage />} />
+    <Route path="/sub-portal" element={<SubcontractorPortalPage />} />
+  </>
+);
