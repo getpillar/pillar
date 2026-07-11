@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
-import { TOOL_BOX_TALK_TEMPLATES } from "../lib/tool-box-talk-templates.js";
-import { generateSequence } from "../../../common/utils/sequence.util.js";
+import { TOOL_BOX_TALK_TEMPLATES } from "@/modules/compliance/lib/tool-box-talk-templates.js";
+import { generateSequence } from "@/common/utils/sequence.util.js";
 
 async function getNextTalkNumber(projectId: string): Promise<string> {
   return generateSequence(prisma, projectId, "TOOL_BOX_TALK", "TBT", 3);

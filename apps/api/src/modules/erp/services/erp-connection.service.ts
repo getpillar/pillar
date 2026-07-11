@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
-import { ErpSyncEngine } from "../lib/erp-sync-engine.js";
-import { logger } from "../../../common/logger.js";
+import { ErpSyncEngine } from "@/modules/erp/lib/erp-sync-engine.js";
+import { logger } from "@/common/logger.js";
 
 const engine = new ErpSyncEngine(prisma);
 

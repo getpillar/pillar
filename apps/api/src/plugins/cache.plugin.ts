@@ -1,5 +1,5 @@
 import fp from "fastify-plugin";
-import { redis } from "../common/redis.js";
+import { redis } from "@/common/redis.js";
 
 // Options for the cache plugin
 export interface CachePluginOptions {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { useAuthStore } from "../../features/auth/stores/auth.store"; // Adjust based on your actual path
+import { useAuthStore } from "@/features/auth";
 
 describe("authStore", () => {
   beforeEach(() => {
@@ -20,8 +20,14 @@ describe("authStore", () => {
 
   it("should login correctly", () => {
     const mockUser = { id: "1", email: "test@example.com", name: "Test User" };
-    
-    useAuthStore.getState().setAuth(mockUser, { accessToken: "access-token-123", refreshToken: "refresh-token" }, "tenant-1");
+
+    useAuthStore
+      .getState()
+      .setAuth(
+        mockUser,
+        { accessToken: "access-token-123", refreshToken: "refresh-token" },
+        "tenant-1",
+      );
 
     const state = useAuthStore.getState();
     expect(state.user).toEqual(mockUser);
@@ -32,8 +38,14 @@ describe("authStore", () => {
 
   it("should logout correctly", () => {
     const mockUser = { id: "1", email: "test@example.com", name: "Test User" };
-    useAuthStore.getState().setAuth(mockUser, { accessToken: "access-token-123", refreshToken: "refresh-token" }, "tenant-1");
-    
+    useAuthStore
+      .getState()
+      .setAuth(
+        mockUser,
+        { accessToken: "access-token-123", refreshToken: "refresh-token" },
+        "tenant-1",
+      );
+
     useAuthStore.getState().logout();
 
     const state = useAuthStore.getState();

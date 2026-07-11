@@ -4,7 +4,7 @@ import {
   getTestContext,
   TestContext,
   injectAuthenticated,
-} from "../helpers/test-helpers.js";
+} from "@/__tests__/helpers/test-helpers.js";
 
 describe("Subcontractors API", () => {
   let ctx: TestContext;

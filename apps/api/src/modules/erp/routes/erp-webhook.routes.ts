@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import * as ErpWebhookService from "../services/erp-webhook.service.js";
-import { sendSuccess } from "../../../common/utils/response.util.js";
+import * as ErpWebhookService from "@/modules/erp/services/erp-webhook.service.js";
+import { sendSuccess } from "@/common/utils/response.util.js";
 
 const webhookParamSchema = z.object({
   provider: z.string(),

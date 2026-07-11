@@ -1,4 +1,4 @@
-import { api } from "./core";
+import { api } from "@/lib/api/core";
 import type { ErpConnection, ErpProvider } from "@pillar/shared";
 
 export const erpApi = {

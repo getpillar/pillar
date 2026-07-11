@@ -49,7 +49,7 @@ interface CalendarEvent {
   resource: ResourceBooking;
 }
 
-import { useResourceCalendar } from "../hooks/useResourceCalendar";
+import { useResourceCalendar } from "@/features/field-ops/hooks/useResourceCalendar";
 import { PageHeader } from "@/components/ui";
 
 export function ResourceCalendarPage() {

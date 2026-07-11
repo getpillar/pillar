@@ -11,7 +11,10 @@ import {
   Building2,
 } from "lucide-react";
 
-import { useDocuments, formatFileSize } from "../hooks/useDocuments";
+import {
+  useDocuments,
+  formatFileSize,
+} from "@/features/documents/hooks/useDocuments";
 
 const getFileIcon = (type: string) => {
   switch (type) {

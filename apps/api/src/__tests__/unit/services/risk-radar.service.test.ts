@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { generateRiskRadar } from "../../../modules/analytics/services/risk-radar.service";
+import { generateRiskRadar } from "@/modules/analytics/services/risk-radar.service";
 import { prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", () => {

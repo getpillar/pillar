@@ -3,7 +3,7 @@ import type {
   ExternalExpense,
   ExternalPO,
   ExternalAccount,
-} from "./erp-adapter.interface.js";
+} from "@/modules/erp/adapters/erp-adapter.interface.js";
 import type { ErpConnection } from "@pillar/database";
 
 export class QuickBooksAdapter implements ErpAdapter {

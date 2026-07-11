@@ -10,7 +10,7 @@ import {
   CheckCircle,
   Eye,
 } from "lucide-react";
-import { bimApi } from "../../../lib/api/bim.api";
+import { bimApi } from "@/lib/api/bim.api";
 import { BimModel, BimClash } from "@pillar/shared";
 
 type BimModelWithRelations = BimModel & { clashes?: BimClash[] };

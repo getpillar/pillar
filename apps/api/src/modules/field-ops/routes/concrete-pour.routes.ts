@@ -1,16 +1,16 @@
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
   sendBadRequest,
-} from "../../../common/utils/response.util.js";
+} from "@/common/utils/response.util.js";
 import {
   concretePourService,
   CreateConcretePourData,
   UpdateConcretePourData,
-} from "../services/concrete-pour.service.js";
+} from "@/modules/field-ops/services/concrete-pour.service.js";
 
 export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(

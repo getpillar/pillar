@@ -3,11 +3,16 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import * as ChangeOrderService from "../services/change-order.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import * as ChangeOrderService from "@/modules/change-orders/services/change-order.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 const createChangeOrderSchema = z.object({
   projectId: z.string().uuid(),
@@ -76,196 +81,266 @@ const approveSchema = z.object({
 });
 
 export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const { status } = request.query as Record<string, string>;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const { status } = request.query as Record<string, string>;
 
-    const result = await ChangeOrderService.getProjectChangeOrders(
-      projectId,
-      tenantId,
-      { status },
-    );
+      const result = await ChangeOrderService.getProjectChangeOrders(
+        projectId,
+        tenantId,
+        { status },
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ChangeOrderService.getChangeOrderById(id, tenantId);
+      const result = await ChangeOrderService.getChangeOrderById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Change order");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Change order");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createChangeOrderSchema.parse(request.body);
+      const body = createChangeOrderSchema.parse(request.body);
 
-    const result = await ChangeOrderService.createChangeOrder({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await ChangeOrderService.createChangeOrder({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    if (result.error === "INVALID_BUDGET_ITEM") {
-      return sendBadRequest(reply, "INVALID_BUDGET_ITEM", "Each linked budget item must belong to this project");
-    }
+      if (result.error === "INVALID_BUDGET_ITEM") {
+        return sendBadRequest(
+          reply,
+          "INVALID_BUDGET_ITEM",
+          "Each linked budget item must belong to this project",
+        );
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateChangeOrderSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateChangeOrderSchema.parse(request.body);
 
-    const result = await ChangeOrderService.updateChangeOrder(
-      id,
-      tenantId,
-      body,
-    );
+      const result = await ChangeOrderService.updateChangeOrder(
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Change order");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Change order");
+      }
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Only draft or submitted change orders can be edited");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Only draft or submitted change orders can be edited",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/submit", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/:id/submit",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ChangeOrderService.submitChangeOrder(id, tenantId);
+      const result = await ChangeOrderService.submitChangeOrder(id, tenantId);
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or not in draft status");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Change order not found or not in draft status",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/approve", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/:id/approve",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = approveSchema.parse(request.body ?? {});
+      const body = approveSchema.parse(request.body ?? {});
 
-    const result = await ChangeOrderService.approveChangeOrder(
-      id,
-      tenantId,
-      userId,
-      body,
-    );
+      const result = await ChangeOrderService.approveChangeOrder(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or not in a reviewable status");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Change order not found or not in a reviewable status",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/reject", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/:id/reject",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = rejectSchema.parse(request.body);
+      const body = rejectSchema.parse(request.body);
 
-    const result = await ChangeOrderService.rejectChangeOrder(
-      id,
-      tenantId,
-      userId,
-      body,
-    );
+      const result = await ChangeOrderService.rejectChangeOrder(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or not in a reviewable status");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Change order not found or not in a reviewable status",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/items", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/:id/items",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const body = addItemSchema.parse(request.body);
+      const body = addItemSchema.parse(request.body);
 
-    const result = await ChangeOrderService.addChangeOrderItem(
-      id,
-      tenantId,
-      body,
-    );
+      const result = await ChangeOrderService.addChangeOrderItem(
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or cannot be modified");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Change order not found or cannot be modified",
+        );
+      }
 
-    if (result.error === "INVALID_BUDGET_ITEM") {
-      return sendBadRequest(reply, "INVALID_BUDGET_ITEM", "Budget item must belong to this project");
-    }
+      if (result.error === "INVALID_BUDGET_ITEM") {
+        return sendBadRequest(
+          reply,
+          "INVALID_BUDGET_ITEM",
+          "Budget item must belong to this project",
+        );
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id/items/:itemId",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const { itemId } = z
-      .object({ itemId: z.string().uuid() })
-      .parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const { itemId } = z
+        .object({ itemId: z.string().uuid() })
+        .parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ChangeOrderService.removeChangeOrderItem(
-      id,
-      itemId,
-      tenantId,
-    );
+      const result = await ChangeOrderService.removeChangeOrderItem(
+        id,
+        itemId,
+        tenantId,
+      );
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or cannot be modified");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Change order not found or cannot be modified",
+        );
+      }
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Item");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Item");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ChangeOrderService.deleteChangeOrder(id, tenantId);
+      const result = await ChangeOrderService.deleteChangeOrder(id, tenantId);
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Change order not found or not in draft status");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Change order not found or not in draft status",
+        );
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

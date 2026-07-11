@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, type Mock } from "vitest";
-import { authApi } from "../../lib/api/auth.api"; // Adjust based on your actual path
-import { api } from "../../lib/api/core";
+import { authApi } from "@/lib/api/auth.api"; // Adjust based on your actual path
+import { api } from "@/lib/api/core";
 
 // Mock the core API client
 vi.mock("../../lib/api/core", () => {

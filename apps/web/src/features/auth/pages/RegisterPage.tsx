@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { Loader2, ArrowRight } from "lucide-react";
 import { authApi } from "@/lib/api";
-import { useAuthStore } from "@/features/auth/stores/auth.store";
+import { useAuthStore } from "@/features/auth";
 
 interface RegisterForm {
   name: string;
@@ -82,7 +82,11 @@ export function RegisterPage() {
           {/* Logo & Header */}
           <div className="mb-12">
             <div className="flex items-center gap-4 mb-12">
-              <img src="/logo-dark.png" alt="Pillar Logo" className="h-12 w-auto" />
+              <img
+                src="/logo-dark.png"
+                alt="Pillar Logo"
+                className="h-12 w-auto"
+              />
               <span className="text-white font-medium tracking-tight text-xl">
                 Pillar
               </span>

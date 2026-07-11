@@ -1,99 +1,130 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { createVendorPerformanceLogSchema } from "@pillar/shared";
-import * as VendorRiskService from "../services/vendor-risk.service.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import * as VendorRiskService from "@/modules/procurement/services/vendor-risk.service.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/leaderboard", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/leaderboard",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const result = await VendorRiskService.getLeaderboard(tenantId);
+      const result = await VendorRiskService.getLeaderboard(tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/vendors/:vendorId/profile", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { vendorId } = request.params as { vendorId: string };
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/vendors/:vendorId/profile",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const tenantId = request.tenantId!;
 
-    const result = await VendorRiskService.getVendorProfile(vendorId, tenantId);
+      const result = await VendorRiskService.getVendorProfile(
+        vendorId,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Vendor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Vendor");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/vendors/:vendorId/logs", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { vendorId } = request.params as { vendorId: string };
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/vendors/:vendorId/logs",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const tenantId = request.tenantId!;
 
-    const schema = z.object({
-      page: z.coerce.number().int().min(1).default(1),
-      limit: z.coerce.number().int().min(1).max(100).default(20),
-      category: z.string().optional(),
-    });
+      const schema = z.object({
+        page: z.coerce.number().int().min(1).default(1),
+        limit: z.coerce.number().int().min(1).max(100).default(20),
+        category: z.string().optional(),
+      });
 
-    const query = schema.parse(request.query);
+      const query = schema.parse(request.query);
 
-    const result = await VendorRiskService.getVendorLogs(
-      vendorId,
-      tenantId,
-      query,
-    );
+      const result = await VendorRiskService.getVendorLogs(
+        vendorId,
+        tenantId,
+        query,
+      );
 
-    return sendSuccess(reply, result);
-  });
+      return sendSuccess(reply, result);
+    },
+  );
 
-  fastify.post("/vendors/:vendorId/logs", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { vendorId } = request.params as { vendorId: string };
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/vendors/:vendorId/logs",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createVendorPerformanceLogSchema.parse(request.body);
+      const body = createVendorPerformanceLogSchema.parse(request.body);
 
-    const result = await VendorRiskService.createVendorLog({
-      ...body,
-      vendorId,
-      tenantId,
-      userId,
-    });
+      const result = await VendorRiskService.createVendorLog({
+        ...body,
+        vendorId,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Vendor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Vendor");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.post("/vendors/:vendorId/recalculate", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { vendorId } = request.params as { vendorId: string };
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/vendors/:vendorId/recalculate",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { vendorId } = request.params as { vendorId: string };
+      const tenantId = request.tenantId!;
 
-    const result = await VendorRiskService.recalculateVendorScore(
-      vendorId,
-      tenantId,
-    );
+      const result = await VendorRiskService.recalculateVendorScore(
+        vendorId,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Vendor");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Vendor");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/concentration/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/concentration/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const tenantId = request.tenantId!;
 
-    const result = await VendorRiskService.getProjectConcentrationRisk(
-      projectId,
-      tenantId,
-    );
+      const result = await VendorRiskService.getProjectConcentrationRisk(
+        projectId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

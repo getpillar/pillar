@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { logger } from "../../../common/logger.js";
+import { logger } from "@/common/logger.js";
 
 export const getProjectDirectory = async (
   projectId: string,
@@ -10,7 +10,10 @@ export const getProjectDirectory = async (
   });
 
   if (!project) {
-    logger.warn({ projectId, tenantId }, "Project not found when fetching directory");
+    logger.warn(
+      { projectId, tenantId },
+      "Project not found when fetching directory",
+    );
     return { error: "NOT_FOUND" };
   }
 
@@ -97,7 +100,10 @@ export const createProjectContact = async (params: {
   });
 
   if (!project) {
-    logger.warn({ projectId: data.projectId, tenantId }, "Project not found when creating project contact");
+    logger.warn(
+      { projectId: data.projectId, tenantId },
+      "Project not found when creating project contact",
+    );
     return { error: "NOT_FOUND" };
   }
 
@@ -109,7 +115,10 @@ export const createProjectContact = async (params: {
     },
   });
 
-  logger.info({ contactId: contact.id, projectId: data.projectId }, "Project contact created");
+  logger.info(
+    { contactId: contact.id, projectId: data.projectId },
+    "Project contact created",
+  );
   return { data: contact };
 };
 
@@ -123,7 +132,10 @@ export const updateProjectContact = async (
   });
 
   if (!existing) {
-    logger.warn({ contactId: id, tenantId }, "Project contact not found when updating");
+    logger.warn(
+      { contactId: id, tenantId },
+      "Project contact not found when updating",
+    );
     return { error: "NOT_FOUND" };
   }
 
@@ -142,7 +154,10 @@ export const deleteProjectContact = async (id: string, tenantId: string) => {
   });
 
   if (!existing) {
-    logger.warn({ contactId: id, tenantId }, "Project contact not found when deleting");
+    logger.warn(
+      { contactId: id, tenantId },
+      "Project contact not found when deleting",
+    );
     return { error: "NOT_FOUND" };
   }
 

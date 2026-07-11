@@ -49,8 +49,8 @@ const CONDITION_VARIANT: Record<
   poor: "danger",
 };
 
-import type { AnyItem } from "../hooks/useToolCrib";
-import { useToolCrib } from "../hooks/useToolCrib";
+import type { AnyItem } from "@/features/field-ops/hooks/useToolCrib";
+import { useToolCrib } from "@/features/field-ops/hooks/useToolCrib";
 
 export function ToolCribPage() {
   const {

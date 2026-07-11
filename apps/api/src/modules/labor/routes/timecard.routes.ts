@@ -1,72 +1,93 @@
 import type { FastifyPluginAsync } from "fastify";
-import { projectIdParamSchema } from "../../../common/schemas/common.schema.js";
+import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import { clockInSchema, clockOutSchema } from "@pillar/shared";
-import * as TimecardService from "../services/timecard.service.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+import * as TimecardService from "@/modules/labor/services/timecard.service.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post("/clock-in", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/clock-in",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const body = clockInSchema.parse(request.body);
+      const body = clockInSchema.parse(request.body);
 
-    const result = await TimecardService.clockIn({
-      ...body,
-      tenantId,
-    });
+      const result = await TimecardService.clockIn({
+        ...body,
+        tenantId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    if (result.error === "BAD_REQUEST") {
-      return sendBadRequest(reply, "BAD_REQUEST", "Already clocked in");
-    }
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(reply, "BAD_REQUEST", "Already clocked in");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.post("/clock-out/:entryId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { entryId } = request.params as { entryId: string };
-    const body = clockOutSchema.parse(request.body);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/clock-out/:entryId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { entryId } = request.params as { entryId: string };
+      const body = clockOutSchema.parse(request.body);
+      const tenantId = request.tenantId!;
 
-    const result = await TimecardService.clockOut({
-      ...body,
-      entryId,
-      tenantId,
-    });
+      const result = await TimecardService.clockOut({
+        ...body,
+        entryId,
+        tenantId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Entry");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Entry");
+      }
 
-    if (result.error === "BAD_REQUEST") {
-      return sendBadRequest(reply, "BAD_REQUEST", "Already clocked out");
-    }
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(reply, "BAD_REQUEST", "Already clocked out");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await TimecardService.getProjectTimecards(
-      projectId,
-      tenantId,
-    );
+      const result = await TimecardService.getProjectTimecards(
+        projectId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/summary/weekly", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const query = request.query as { projectId?: string };
+  fastify.get(
+    "/summary/weekly",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const query = request.query as { projectId?: string };
 
-    const result = await TimecardService.getWeeklySummary(tenantId, query);
+      const result = await TimecardService.getWeeklySummary(tenantId, query);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

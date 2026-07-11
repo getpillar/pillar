@@ -1,6 +1,6 @@
 import * as argon2 from "argon2";
 import { prisma } from "@pillar/database";
-import { logger } from "../../../common/logger.js";
+import { logger } from "@/common/logger.js";
 import type { Prisma } from "@pillar/database";
 
 export type UserWithMemberships = Prisma.UserGetPayload<{

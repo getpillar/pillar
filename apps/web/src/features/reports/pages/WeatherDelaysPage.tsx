@@ -49,7 +49,10 @@ const WEATHER_ICONS: Record<string, React.ReactNode> = {
 
 const FILTER_TABS = [{ value: "", label: "All" }, ...WEATHER_TYPES];
 
-import { useWeatherDelays, WeatherDelayItem } from "../hooks/useWeatherDelays";
+import {
+  useWeatherDelays,
+  WeatherDelayItem,
+} from "@/features/reports/hooks/useWeatherDelays";
 
 export function WeatherDelaysPage() {
   const {

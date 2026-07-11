@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
 import { calculateProjectHealth, ProjectHealthMetrics } from "@pillar/shared";
-import { logger } from "../../../common/logger.js";
+import { logger } from "@/common/logger.js";
 
 const withTimeout = <T>(
   promise: Promise<T>,

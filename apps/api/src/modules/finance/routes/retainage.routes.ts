@@ -4,139 +4,183 @@ import {
   CreateRetainageRecordSchema,
   RequestRetainageReleaseSchema,
 } from "@pillar/shared";
-import * as RetainageService from "../services/retainage.service.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+import * as RetainageService from "@/modules/finance/services/retainage.service.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/project/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/project/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const tenantId = request.tenantId!;
 
-    const result = await RetainageService.getProjectRetainageRecords(
-      projectId,
-      tenantId,
-    );
+      const result = await RetainageService.getProjectRetainageRecords(
+        projectId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/project/:projectId/summary", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/project/:projectId/summary",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const tenantId = request.tenantId!;
 
-    const cacheKey = `tenant:${tenantId}:project:${projectId}:retainage_summary`;
-    const cached = await fastify.cache.get(cacheKey);
-    if (cached) {
-      return sendSuccess(reply, cached, 200); // cached is true logically?
-    }
+      const cacheKey = `tenant:${tenantId}:project:${projectId}:retainage_summary`;
+      const cached = await fastify.cache.get(cacheKey);
+      if (cached) {
+        return sendSuccess(reply, cached, 200); // cached is true logically?
+      }
 
-    const result = await RetainageService.getProjectRetainageSummary(
-      projectId,
-      tenantId,
-    );
+      const result = await RetainageService.getProjectRetainageSummary(
+        projectId,
+        tenantId,
+      );
 
-    await fastify.cache.set(cacheKey, result.data, 60);
+      await fastify.cache.set(cacheKey, result.data, 60);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = request.tenantId!;
 
-    const result = await RetainageService.getRetainageRecordById(id, tenantId);
+      const result = await RetainageService.getRetainageRecordById(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Retainage record");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Retainage record");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = CreateRetainageRecordSchema.parse(request.body);
+      const body = CreateRetainageRecordSchema.parse(request.body);
 
-    const result = await RetainageService.createRetainageRecord({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await RetainageService.createRetainageRecord({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/releases", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/:id/releases",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = RequestRetainageReleaseSchema.parse(request.body);
+      const body = RequestRetainageReleaseSchema.parse(request.body);
 
-    const result = await RetainageService.requestRetainageRelease(
-      id,
-      tenantId,
-      userId,
-      body,
-    );
+      const result = await RetainageService.requestRetainageRelease(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Retainage record");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Retainage record");
+      }
 
-    if (result.error === "BAD_REQUEST") {
-      return sendBadRequest(reply, "BAD_REQUEST", "Release amount exceeds balance held");
-    }
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(
+          reply,
+          "BAD_REQUEST",
+          "Release amount exceeds balance held",
+        );
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.post("/releases/:releaseId/approve", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { releaseId } = request.params as { releaseId: string };
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/releases/:releaseId/approve",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { releaseId } = request.params as { releaseId: string };
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const result = await RetainageService.approveRetainageRelease(
-      releaseId,
-      tenantId,
-      userId,
-    );
+      const result = await RetainageService.approveRetainageRelease(
+        releaseId,
+        tenantId,
+        userId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Release");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Release");
+      }
 
-    if (result.error === "BAD_REQUEST") {
-      return sendBadRequest(reply, "BAD_REQUEST", "Release is not pending");
-    }
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(reply, "BAD_REQUEST", "Release is not pending");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/releases/:releaseId/mark-paid", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { releaseId } = request.params as { releaseId: string };
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/releases/:releaseId/mark-paid",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { releaseId } = request.params as { releaseId: string };
+      const tenantId = request.tenantId!;
 
-    const schema = z.object({ checkNumber: z.string().optional() });
-    const body = schema.parse(request.body);
+      const schema = z.object({ checkNumber: z.string().optional() });
+      const body = schema.parse(request.body);
 
-    const result = await RetainageService.markRetainageReleasePaid(
-      releaseId,
-      tenantId,
-      body,
-    );
+      const result = await RetainageService.markRetainageReleasePaid(
+        releaseId,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Release");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Release");
+      }
 
-    if (result.error === "BAD_REQUEST") {
-      return sendBadRequest(reply, "BAD_REQUEST", "Release must be approved before marking as paid");
-    }
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(
+          reply,
+          "BAD_REQUEST",
+          "Release must be approved before marking as paid",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

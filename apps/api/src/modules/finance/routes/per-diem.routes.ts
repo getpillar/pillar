@@ -3,10 +3,15 @@ import {
   CalculatePerDiemSchema,
   CreatePerDiemRecordSchema,
 } from "@pillar/shared";
-import * as PerDiemService from "../services/per-diem.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+import * as PerDiemService from "@/modules/finance/services/per-diem.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/rates/:zipCode", async (request, reply) => {
@@ -21,83 +26,104 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
     const result = await PerDiemService.calculatePerDiem(data);
 
     if (result.error === "BAD_REQUEST") {
-      return sendBadRequest(reply, "BAD_REQUEST", "End date must be after start date");
+      return sendBadRequest(
+        reply,
+        "BAD_REQUEST",
+        "End date must be after start date",
+      );
     }
 
     return sendSuccess(reply, result.data);
   });
 
-  fastify.get("/project/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = request.params as { projectId: string };
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/project/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const tenantId = request.tenantId!;
 
-    const result = await PerDiemService.getProjectPerDiemRecords(
-      projectId,
-      tenantId,
-    );
+      const result = await PerDiemService.getProjectPerDiemRecords(
+        projectId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = CreatePerDiemRecordSchema.parse(request.body);
+      const body = CreatePerDiemRecordSchema.parse(request.body);
 
-    const result = await PerDiemService.createPerDiemRecord({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await PerDiemService.createPerDiemRecord({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/submit", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/:id/submit",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = request.tenantId!;
 
-    const result = await PerDiemService.submitPerDiemRecord(id, tenantId);
+      const result = await PerDiemService.submitPerDiemRecord(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Per diem record");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Per diem record");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/approve", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/:id/approve",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const result = await PerDiemService.approvePerDiemRecord(
-      id,
-      tenantId,
-      userId,
-    );
+      const result = await PerDiemService.approvePerDiemRecord(
+        id,
+        tenantId,
+        userId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Per diem record");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Per diem record");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const tenantId = request.tenantId!;
+      const { id } = request.params as { id: string };
+      const tenantId = request.tenantId!;
 
-    const result = await PerDiemService.deletePerDiemRecord(id, tenantId);
+      const result = await PerDiemService.deletePerDiemRecord(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Per diem record");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Per diem record");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

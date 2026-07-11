@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
 import * as argon2 from "argon2";
-import { logger } from "../../../common/logger.js";
+import { logger } from "@/common/logger.js";
 
 const DUMMY_PORTAL_HASH =
   "$argon2id$v=19$m=65536,t=3,p=4$c29tZXJhbmRvbXNhbHQ$YXJnb24yaWRoYXNob3V0cHV0Zm9yZHVtbXk";

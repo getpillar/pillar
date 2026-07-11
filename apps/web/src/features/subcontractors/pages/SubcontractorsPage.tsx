@@ -40,7 +40,7 @@ interface SubcontractorItem {
 import {
   useSubcontractors,
   sanitizeFormData,
-} from "../hooks/useSubcontractors";
+} from "@/features/subcontractors/hooks/useSubcontractors";
 
 export function SubcontractorsPage() {
   const {

@@ -4,12 +4,12 @@ import {
   UpdatePaymentApplicationStatusSchema,
 } from "@pillar/shared";
 import PdfPrinter from "pdfmake";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
   sendNotFound,
-} from "../../../common/utils/response.util.js";
+} from "@/common/utils/response.util.js";
 
 // Note: ensure these plugins are correctly referenced or use fastify hooks/decorators directly if needed.
 // Given the other routes, we can just rely on request.tenantId and request.userId which are added globally or by earlier plugins.

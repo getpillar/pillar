@@ -1,4 +1,4 @@
-import { api } from "./core";
+import { api } from "@/lib/api/core";
 
 // RFI (Request for Information) API
 export const rfiApi = {
@@ -17,10 +17,16 @@ export const rfiApi = {
   delete: (id: string) => api.delete(`/rfis/${id}`),
 
   // Routing Rules
-  getRoutingRules: (projectId: string) => 
+  getRoutingRules: (projectId: string) =>
     api.get(`/rfis/${projectId}/rfis/routing-rules`),
-  createRoutingRule: (projectId: string, data: { specSection: string; assigneeId: string; defaultBallInCourt?: string }) => 
-    api.post(`/rfis/${projectId}/rfis/routing-rules`, data),
-  deleteRoutingRule: (projectId: string, ruleId: string) => 
+  createRoutingRule: (
+    projectId: string,
+    data: {
+      specSection: string;
+      assigneeId: string;
+      defaultBallInCourt?: string;
+    },
+  ) => api.post(`/rfis/${projectId}/rfis/routing-rules`, data),
+  deleteRoutingRule: (projectId: string, ruleId: string) =>
     api.delete(`/rfis/${projectId}/rfis/routing-rules/${ruleId}`),
 };

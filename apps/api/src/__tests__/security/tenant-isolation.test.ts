@@ -8,7 +8,7 @@ import {
   seedProject,
   seedTask,
   cleanDatabase,
-} from "../helpers/test-helpers.js";
+} from "@/__tests__/helpers/test-helpers.js";
 
 describe("Tenant Isolation", () => {
   let ctx: TestContext;

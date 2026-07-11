@@ -1,4 +1,4 @@
-import { api } from "./core";
+import { api } from "@/lib/api/core";
 
 export const clientPortalApi = {
   enable: (projectId: string) =>

@@ -1,5 +1,5 @@
 import { WifiOff } from "lucide-react";
-import { useOfflineBlueprints } from "../hooks/useOfflineBlueprints";
+import { useOfflineBlueprints } from "@/features/documents/hooks/useOfflineBlueprints";
 
 export function OfflineBanner() {
   const { isOffline } = useOfflineBlueprints();

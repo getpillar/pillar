@@ -3,11 +3,15 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import * as BudgetService from "../services/budget.service.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import * as BudgetService from "@/modules/budget/services/budget.service.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 const createBudgetItemSchema = z.object({
   projectId: z.string().uuid(),
@@ -42,45 +46,60 @@ const updateThresholdSchema = z.object({
 });
 
 export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId/analytics", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId/analytics",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await BudgetService.getBudgetAnalytics(projectId, tenantId);
+      const result = await BudgetService.getBudgetAnalytics(
+        projectId,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const query = request.query as Record<string, string>;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const query = request.query as Record<string, string>;
 
-    const result = await BudgetService.getBudgetItems(
-      projectId,
-      tenantId,
-      query,
-    );
+      const result = await BudgetService.getBudgetItems(
+        projectId,
+        tenantId,
+        query,
+      );
 
-    return sendSuccess(reply, result);
-  });
+      return sendSuccess(reply, result);
+    },
+  );
 
-  fastify.get("/projects/:projectId/burndown", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId/burndown",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await BudgetService.getBudgetBurndown(projectId, tenantId);
+      const result = await BudgetService.getBudgetBurndown(projectId, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendSuccess(reply, result);
-  });
+      return sendSuccess(reply, result);
+    },
+  );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = request.tenantId!;
@@ -99,23 +118,29 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     return sendCreated(reply, result.data);
   });
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateBudgetItemSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateBudgetItemSchema.parse(request.body);
 
-    const result = await BudgetService.updateBudgetItem(id, tenantId, body);
+      const result = await BudgetService.updateBudgetItem(id, tenantId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Budget item");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Budget item");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.patch(
     "/:id/threshold",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin", "manager"])] },
+    {
+      preHandler: [requireTenant, requireRoles(["owner", "admin", "manager"])],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = request.tenantId!;
@@ -139,15 +164,16 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await BudgetService.deleteBudgetItem(id, tenantId);
+      const result = await BudgetService.deleteBudgetItem(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Budget item");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Budget item");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

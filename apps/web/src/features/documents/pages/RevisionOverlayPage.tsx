@@ -1,9 +1,9 @@
-import { VersionSelector } from "../components/VersionSelector";
-import { DiffControls } from "../components/DiffControls";
-import { DiffViewport } from "../components/DiffViewport";
+import { VersionSelector } from "@/features/documents/components/VersionSelector";
+import { DiffControls } from "@/features/documents/components/DiffControls";
+import { DiffViewport } from "@/features/documents/components/DiffViewport";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 
-import { useRevisionOverlay } from "../hooks/useRevisionOverlay";
+import { useRevisionOverlay } from "@/features/documents/hooks/useRevisionOverlay";
 
 export default function RevisionOverlayPage() {
   const {

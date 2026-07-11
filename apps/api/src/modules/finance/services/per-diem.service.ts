@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { lookupGsaRate } from "../lib/gsa-rates.js";
+import { lookupGsaRate } from "@/modules/finance/lib/gsa-rates.js";
 
 export const getGsaRates = async (zipCode: string) => {
   const rate = await lookupGsaRate(zipCode);

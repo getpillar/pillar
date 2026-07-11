@@ -5,7 +5,7 @@ import {
   TestContext,
   injectAuthenticated,
   seedTask,
-} from "../helpers/test-helpers.js";
+} from "@/__tests__/helpers/test-helpers.js";
 
 describe("Tasks API", () => {
   let ctx: TestContext;

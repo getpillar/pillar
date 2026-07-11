@@ -1,14 +1,14 @@
 import type { FastifyPluginAsync } from "fastify";
 import { serverConfig } from "@pillar/config";
 import { z } from "zod";
-import { idParamSchema } from "../../../common/schemas/common.schema.js";
-import * as NotificationService from "../services/notification.service.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+import { idParamSchema } from "@/common/schemas/common.schema.js";
+import * as NotificationService from "@/modules/notifications/services/notification.service.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendNotFound,
   sendUnauthorized,
-} from "../../../common/utils/response.util.js";
+} from "@/common/utils/response.util.js";
 
 const listQuerySchema = z.object({
   status: z.enum(["all", "unread", "read"]).optional(),
@@ -78,7 +78,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       const { randomBytes } = await import("node:crypto");
       const ticket = randomBytes(32).toString("hex");
 
-      const { redis } = await import("../../../common/redis.js");
+      const { redis } = await import("@/common/redis.js");
       await redis.set(`ticket:${ticket}`, authHeader, "EX", 30);
 
       return sendSuccess(reply, { ticket });
@@ -92,7 +92,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       onRequest: async (request) => {
         const ticket = (request.query as { ticket?: string }).ticket;
         if (ticket && !request.headers.authorization) {
-          const { redis } = await import("../../../common/redis.js");
+          const { redis } = await import("@/common/redis.js");
           const authHeader = await redis.get(`ticket:${ticket}`);
           if (authHeader) {
             request.headers.authorization = authHeader;
@@ -117,8 +117,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       reply.raw.write('data: {"type":"CONNECTED"}\n\n');
 
       // Setup Redis Subscriber
-      const { createRedisConnection } =
-        await import("../../../common/redis.js");
+      const { createRedisConnection } = await import("@/common/redis.js");
       const subscriber = createRedisConnection();
       const channel = `user:notifications:${userId}`;
 

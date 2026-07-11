@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { dependencyService } from "../../../modules/tasks/services/dependency.service";
+import { dependencyService } from "@/modules/tasks/services/dependency.service";
 import { prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", () => {

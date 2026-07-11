@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 
-import { ShiftCalendar } from "../components/ShiftCalendar";
-import { useWorkerDetail } from "../hooks/useWorkerDetail";
+import { ShiftCalendar } from "@/features/labor/components/ShiftCalendar";
+import { useWorkerDetail } from "@/features/labor/hooks/useWorkerDetail";
 
 const Button = ({
   children,

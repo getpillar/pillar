@@ -3,11 +3,16 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import * as InsuranceCertificateService from "../services/insurance-certificate.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import * as InsuranceCertificateService from "@/modules/compliance/services/insurance-certificate.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 const certificateTypeEnum = z.enum([
   "general_liability",
@@ -70,61 +75,77 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     return sendSuccess(reply, result.data);
   });
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result =
-      await InsuranceCertificateService.getInsuranceCertificateById(
-        id,
-        tenantId,
+      const result =
+        await InsuranceCertificateService.getInsuranceCertificateById(
+          id,
+          tenantId,
+        );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Insurance certificate");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/project/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+
+      const result =
+        await InsuranceCertificateService.getProjectInsuranceCertificates(
+          projectId,
+          tenantId,
+        );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/subcontractor/:subcontractorId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { subcontractorId } = subcontractorIdParamSchema.parse(
+        request.params,
       );
+      const tenantId = request.tenantId!;
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Insurance certificate");
-    }
+      const result =
+        await InsuranceCertificateService.getSubcontractorInsuranceCertificates(
+          subcontractorId,
+          tenantId,
+        );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/project/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/expiring",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const result =
-      await InsuranceCertificateService.getProjectInsuranceCertificates(
-        projectId,
-        tenantId,
-      );
+      const result =
+        await InsuranceCertificateService.getExpiringInsuranceCertificates(
+          tenantId,
+        );
 
-    return sendSuccess(reply, result.data);
-  });
-
-  fastify.get("/subcontractor/:subcontractorId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { subcontractorId } = subcontractorIdParamSchema.parse(
-      request.params,
-    );
-    const tenantId = request.tenantId!;
-
-    const result =
-      await InsuranceCertificateService.getSubcontractorInsuranceCertificates(
-        subcontractorId,
-        tenantId,
-      );
-
-    return sendSuccess(reply, result.data);
-  });
-
-  fastify.get("/expiring", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-
-    const result =
-      await InsuranceCertificateService.getExpiringInsuranceCertificates(
-        tenantId,
-      );
-
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = request.tenantId!;
@@ -146,57 +167,72 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     return sendCreated(reply, result.data);
   });
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateCertificateSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateCertificateSchema.parse(request.body);
 
-    const result = await InsuranceCertificateService.updateInsuranceCertificate(
-      id,
-      tenantId,
-      body,
-    );
+      const result =
+        await InsuranceCertificateService.updateInsuranceCertificate(
+          id,
+          tenantId,
+          body,
+        );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Insurance certificate");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Insurance certificate");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await InsuranceCertificateService.deleteInsuranceCertificate(
-      id,
-      tenantId,
-    );
+      const result =
+        await InsuranceCertificateService.deleteInsuranceCertificate(
+          id,
+          tenantId,
+        );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Insurance certificate");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Insurance certificate");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.post("/:id/request-renewal", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/:id/request-renewal",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result =
-      await InsuranceCertificateService.requestInsuranceCertificateRenewal(
-        id,
-        tenantId,
-      );
+      const result =
+        await InsuranceCertificateService.requestInsuranceCertificateRenewal(
+          id,
+          tenantId,
+        );
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Certificate not found or not eligible for renewal request");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Certificate not found or not eligible for renewal request",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

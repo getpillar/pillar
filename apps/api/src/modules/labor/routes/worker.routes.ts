@@ -1,14 +1,18 @@
 import type { FastifyPluginAsync } from "fastify";
-import { idParamSchema } from "../../../common/schemas/common.schema.js";
+import { idParamSchema } from "@/common/schemas/common.schema.js";
 import {
   createWorkerSchema,
   updateWorkerSchema,
   createWorkerSkillSchema,
 } from "@pillar/shared";
-import * as WorkerService from "../services/worker.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import * as WorkerService from "@/modules/labor/services/worker.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 export const workerRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
@@ -19,18 +23,22 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     return sendSuccess(reply, result.data);
   });
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await WorkerService.getWorkerById(id, tenantId);
+      const result = await WorkerService.getWorkerById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Worker");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Worker");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = request.tenantId!;
@@ -45,64 +53,78 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     return sendCreated(reply, result.data);
   });
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateWorkerSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateWorkerSchema.parse(request.body);
 
-    const result = await WorkerService.updateWorker(id, tenantId, body);
+      const result = await WorkerService.updateWorker(id, tenantId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Worker");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Worker");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await WorkerService.deleteWorker(id, tenantId);
+      const result = await WorkerService.deleteWorker(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Worker");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Worker");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.post("/:id/skills", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = createWorkerSkillSchema.parse(request.body);
+  fastify.post(
+    "/:id/skills",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = createWorkerSkillSchema.parse(request.body);
 
-    const result = await WorkerService.createWorkerSkill(id, tenantId, body);
+      const result = await WorkerService.createWorkerSkill(id, tenantId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Worker");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Worker");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id/skills/:skillId",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const { skillId } = request.params as { skillId: string };
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const { skillId } = request.params as { skillId: string };
+      const tenantId = request.tenantId!;
 
-    const result = await WorkerService.deleteWorkerSkill(id, skillId, tenantId);
+      const result = await WorkerService.deleteWorkerSkill(
+        id,
+        skillId,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Worker");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Worker");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

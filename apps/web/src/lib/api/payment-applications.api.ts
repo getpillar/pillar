@@ -1,5 +1,5 @@
-import { api } from "./core";
-import { useAuthStore } from "@/features/auth/stores/auth.store";
+import { api } from "@/lib/api/core";
+import { useAuthStore } from "@/features/auth";
 import {
   PaymentApplication,
   CreatePaymentApplication,
@@ -8,7 +8,9 @@ import {
 
 export const PaymentApplicationAPI = {
   getForProject: async (projectId: string) => {
-    return api.get<PaymentApplication[]>(`/finance/payment-applications/projects/${projectId}`);
+    return api.get<PaymentApplication[]>(
+      `/finance/payment-applications/projects/${projectId}`,
+    );
   },
 
   getById: async (id: string) => {
@@ -20,20 +22,26 @@ export const PaymentApplicationAPI = {
   },
 
   updateStatus: async (id: string, data: UpdatePaymentApplicationStatus) => {
-    return api.put<PaymentApplication>(`/finance/payment-applications/${id}/status`, data);
+    return api.put<PaymentApplication>(
+      `/finance/payment-applications/${id}/status`,
+      data,
+    );
   },
 
   downloadPdf: async (id: string) => {
     // Generate URL or fetch blob directly
-    const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/finance/payment-applications/${id}/pdf`, {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${useAuthStore.getState().accessToken}`
-      }
-    });
+    const response = await fetch(
+      `${import.meta.env.VITE_API_URL}/api/v1/finance/payment-applications/${id}/pdf`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${useAuthStore.getState().accessToken}`,
+        },
+      },
+    );
 
     if (!response.ok) {
-      throw new Error('Failed to generate PDF');
+      throw new Error("Failed to generate PDF");
     }
 
     const blob = await response.blob();

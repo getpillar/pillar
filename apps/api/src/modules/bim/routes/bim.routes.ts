@@ -1,8 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
 import { CreateBimModelSchema, CreateBimClashSchema } from "@pillar/shared";
-import * as BimService from "../services/bim.service.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+import * as BimService from "@/modules/bim/services/bim.service.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 const bimRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(

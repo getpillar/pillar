@@ -1,7 +1,7 @@
 import type { PrismaClient, Prisma } from "@pillar/database";
 import { Queue } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
-import { createRedisConnection } from "../redis.js";
+import { createRedisConnection } from "@/common/redis.js";
 
 const connection = createRedisConnection();
 export const backgroundQueue = new Queue("background-jobs", {
@@ -93,7 +93,7 @@ export async function processNotificationsWork(
   await prisma.notification.createMany({ data });
 
   // Publish to Redis for SSE real-time updates
-  const { redis } = await import("../redis.js");
+  const { redis } = await import("@/common/redis.js");
   const promises = uniqueUserIds.map((userId) =>
     redis.publish(
       `user:notifications:${userId}`,

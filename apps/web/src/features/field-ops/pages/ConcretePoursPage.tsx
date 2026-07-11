@@ -1,7 +1,7 @@
 import { Plus, Edit2, Truck, Thermometer, X } from "lucide-react";
 
 import { format } from "date-fns";
-import { useConcretePoursPage } from "../hooks/useConcretePoursPage";
+import { useConcretePoursPage } from "@/features/field-ops/hooks/useConcretePoursPage";
 
 export function ConcretePoursPage() {
   const {

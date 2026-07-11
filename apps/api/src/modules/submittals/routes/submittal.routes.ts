@@ -3,89 +3,110 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
+} from "@/common/schemas/common.schema.js";
 import { createSubmittalSchema, updateSubmittalSchema } from "@pillar/shared";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import * as SubmittalService from "../services/submittal.service.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import * as SubmittalService from "@/modules/submittals/services/submittal.service.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SubmittalService.getSubmittals(projectId, tenantId);
+      const result = await SubmittalService.getSubmittals(projectId, tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SubmittalService.getSubmittalById(id, tenantId);
+      const result = await SubmittalService.getSubmittalById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Submittal");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Submittal");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createSubmittalSchema.parse(request.body);
+      const body = createSubmittalSchema.parse(request.body);
 
-    const result = await SubmittalService.createSubmittal({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await SubmittalService.createSubmittal({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = updateSubmittalSchema.parse(request.body);
+      const body = updateSubmittalSchema.parse(request.body);
 
-    const result = await SubmittalService.updateSubmittal(
-      id,
-      tenantId,
-      userId,
-      body,
-    );
+      const result = await SubmittalService.updateSubmittal(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Submittal");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Submittal");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SubmittalService.deleteSubmittal(id, tenantId);
+      const result = await SubmittalService.deleteSubmittal(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Submittal");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Submittal");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

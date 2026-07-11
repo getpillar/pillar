@@ -3,11 +3,15 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import * as DirectoryService from "../services/directory.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import * as DirectoryService from "@/modules/projects/services/directory.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 const createContactSchema = z.object({
   projectId: z.string().uuid(),
@@ -39,72 +43,85 @@ const updateContactSchema = z.object({
 });
 
 export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await DirectoryService.getProjectDirectory(
-      projectId,
-      tenantId,
-    );
+      const result = await DirectoryService.getProjectDirectory(
+        projectId,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createContactSchema.parse(request.body);
+      const body = createContactSchema.parse(request.body);
 
-    const result = await DirectoryService.createProjectContact({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await DirectoryService.createProjectContact({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateContactSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateContactSchema.parse(request.body);
 
-    const result = await DirectoryService.updateProjectContact(
-      id,
-      tenantId,
-      body,
-    );
+      const result = await DirectoryService.updateProjectContact(
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Contact");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Contact");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await DirectoryService.deleteProjectContact(id, tenantId);
+      const result = await DirectoryService.deleteProjectContact(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Contact");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Contact");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

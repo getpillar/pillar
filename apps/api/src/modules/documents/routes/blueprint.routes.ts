@@ -4,10 +4,10 @@ import {
   createBlueprintPinSchema,
   updateBlueprintPinSchema,
 } from "@pillar/shared";
-import * as BlueprintService from "../services/blueprint.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated } from "../../../common/utils/response.util.js";
+import * as BlueprintService from "@/modules/documents/services/blueprint.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import { sendSuccess, sendCreated } from "@/common/utils/response.util.js";
 
 const projectIdParamSchema = z.object({
   projectId: z.string().uuid("Invalid project ID"),
@@ -22,70 +22,87 @@ const pinIdParamSchema = z.object({
 });
 
 export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await BlueprintService.getApprovedBlueprints(
-      projectId,
-      tenantId,
-    );
+      const result = await BlueprintService.getApprovedBlueprints(
+        projectId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/pins/:documentVersionId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { documentVersionId } = documentVersionIdParamSchema.parse(
-      request.params,
-    );
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/pins/:documentVersionId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { documentVersionId } = documentVersionIdParamSchema.parse(
+        request.params,
+      );
+      const tenantId = request.tenantId!;
 
-    const result = await BlueprintService.getBlueprintPins(
-      documentVersionId,
-      tenantId,
-    );
+      const result = await BlueprintService.getBlueprintPins(
+        documentVersionId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/pins", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/pins",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const data = createBlueprintPinSchema.parse(request.body);
+      const data = createBlueprintPinSchema.parse(request.body);
 
-    const result = await BlueprintService.createBlueprintPin({
-      ...data,
-      tenantId,
-      userId,
-    });
+      const result = await BlueprintService.createBlueprintPin({
+        ...data,
+        tenantId,
+        userId,
+      });
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/pins/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = pinIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const data = updateBlueprintPinSchema.parse(request.body);
+  fastify.patch(
+    "/pins/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = pinIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const data = updateBlueprintPinSchema.parse(request.body);
 
-    const result = await BlueprintService.updateBlueprintPin(
-      id,
-      tenantId,
-      data,
-    );
+      const result = await BlueprintService.updateBlueprintPin(
+        id,
+        tenantId,
+        data,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/pins/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = pinIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = pinIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    await BlueprintService.deleteBlueprintPin(id, tenantId);
+      await BlueprintService.deleteBlueprintPin(id, tenantId);
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

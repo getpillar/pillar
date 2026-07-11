@@ -1,6 +1,6 @@
 import axios from "axios";
-import { useAuthStore } from "@/features/auth/stores/auth.store";
-import { enqueueSyncOperation } from "../offline/sync-queue";
+import { useAuthStore } from "@/features/auth";
+import { enqueueSyncOperation } from "@/lib/offline/sync-queue";
 
 export const api = axios.create({
   baseURL: "/api/v1",

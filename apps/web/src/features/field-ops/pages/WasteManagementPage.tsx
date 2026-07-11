@@ -71,7 +71,7 @@ const DISPOSAL_VARIANT: Record<
   other: "neutral",
 };
 
-import { useWasteManagement } from "../hooks/useWasteManagement";
+import { useWasteManagement } from "@/features/field-ops/hooks/useWasteManagement";
 
 export function WasteManagementPage() {
   const {

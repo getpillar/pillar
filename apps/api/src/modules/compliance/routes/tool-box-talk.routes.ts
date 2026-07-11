@@ -3,11 +3,16 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import * as ToolBoxTalkService from "../services/tool-box-talk.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import * as ToolBoxTalkService from "@/modules/compliance/services/tool-box-talk.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 const topicEnum = z.enum([
   "fall_protection",
@@ -69,205 +74,255 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     return sendSuccess(reply, result.data);
   });
 
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const query = request.query as Record<string, string>;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const query = request.query as Record<string, string>;
 
-    const result = await ToolBoxTalkService.getProjectTalks(
-      projectId,
-      tenantId,
-      query,
-    );
+      const result = await ToolBoxTalkService.getProjectTalks(
+        projectId,
+        tenantId,
+        query,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ToolBoxTalkService.getTalkById(id, tenantId);
+      const result = await ToolBoxTalkService.getTalkById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Tool-box talk");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Tool-box talk");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const body = createTalkSchema.parse(request.body);
+      const body = createTalkSchema.parse(request.body);
 
-    const result = await ToolBoxTalkService.createTalk({
-      ...body,
-      tenantId,
-      userId: request.userId!,
-    });
+      const result = await ToolBoxTalkService.createTalk({
+        ...body,
+        tenantId,
+        userId: request.userId!,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.post("/from-template/:templateTopic", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const { templateTopic } = request.params as { templateTopic: string };
+  fastify.post(
+    "/from-template/:templateTopic",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const { templateTopic } = request.params as { templateTopic: string };
 
-    const { projectId, scheduledDate, scheduledTime, location } =
-      request.body as {
-        projectId: string;
-        scheduledDate: string;
-        scheduledTime?: string;
-        location?: string;
-      };
+      const { projectId, scheduledDate, scheduledTime, location } =
+        request.body as {
+          projectId: string;
+          scheduledDate: string;
+          scheduledTime?: string;
+          location?: string;
+        };
 
-    if (!projectId || !scheduledDate) {
-      return sendBadRequest(reply, "MISSING_FIELDS", "projectId and scheduledDate are required");
-    }
+      if (!projectId || !scheduledDate) {
+        return sendBadRequest(
+          reply,
+          "MISSING_FIELDS",
+          "projectId and scheduledDate are required",
+        );
+      }
 
-    const result = await ToolBoxTalkService.createTalkFromTemplate({
-      tenantId,
-      userId: request.userId!,
-      templateTopic,
-      projectId,
-      scheduledDate,
-      scheduledTime,
-      location,
-    });
+      const result = await ToolBoxTalkService.createTalkFromTemplate({
+        tenantId,
+        userId: request.userId!,
+        templateTopic,
+        projectId,
+        scheduledDate,
+        scheduledTime,
+        location,
+      });
 
-    if (result.error === "TEMPLATE_NOT_FOUND") {
-      return sendNotFound(reply, "Template");
-    }
+      if (result.error === "TEMPLATE_NOT_FOUND") {
+        return sendNotFound(reply, "Template");
+      }
 
-    if (result.error === "PROJECT_NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "PROJECT_NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateTalkSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateTalkSchema.parse(request.body);
 
-    const result = await ToolBoxTalkService.updateTalk(id, tenantId, body);
+      const result = await ToolBoxTalkService.updateTalk(id, tenantId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Tool-box talk");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Tool-box talk");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/start", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/:id/start",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ToolBoxTalkService.startTalk(id, tenantId);
+      const result = await ToolBoxTalkService.startTalk(id, tenantId);
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Talk not found or not in scheduled status");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Talk not found or not in scheduled status",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/complete", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/:id/complete",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ToolBoxTalkService.completeTalk(
-      id,
-      tenantId,
-      request.userId!,
-    );
+      const result = await ToolBoxTalkService.completeTalk(
+        id,
+        tenantId,
+        request.userId!,
+      );
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Talk not found or already completed/cancelled");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Talk not found or already completed/cancelled",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ToolBoxTalkService.deleteTalk(id, tenantId);
+      const result = await ToolBoxTalkService.deleteTalk(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Tool-box talk");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Tool-box talk");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.post("/:id/attendees", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = addAttendeeSchema.parse(request.body);
+  fastify.post(
+    "/:id/attendees",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = addAttendeeSchema.parse(request.body);
 
-    const result = await ToolBoxTalkService.addAttendee(id, tenantId, body);
+      const result = await ToolBoxTalkService.addAttendee(id, tenantId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Tool-box talk");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Tool-box talk");
+      }
 
-    if (result.error === "DUPLICATE") {
-      return reply.status(409).send({
-        success: false,
-        error: {
-          code: "DUPLICATE",
-          message: "Attendee already signed in",
-        },
-      });
-    }
+      if (result.error === "DUPLICATE") {
+        return reply.status(409).send({
+          success: false,
+          error: {
+            code: "DUPLICATE",
+            message: "Attendee already signed in",
+          },
+        });
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/attendees/bulk", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const { attendees } = bulkAttendeeSchema.parse(request.body);
+  fastify.post(
+    "/:id/attendees/bulk",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const { attendees } = bulkAttendeeSchema.parse(request.body);
 
-    const result = await ToolBoxTalkService.bulkAddAttendees(
-      id,
-      tenantId,
-      attendees,
-    );
+      const result = await ToolBoxTalkService.bulkAddAttendees(
+        id,
+        tenantId,
+        attendees,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Tool-box talk");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Tool-box talk");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id/attendees/:attendeeId",
     { preHandler: requireRoles(["owner", "admin"]) },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const { attendeeId } = z
-      .object({ attendeeId: z.string().uuid() })
-      .parse(request.params);
+      const { id } = idParamSchema.parse(request.params);
+      const { attendeeId } = z
+        .object({ attendeeId: z.string().uuid() })
+        .parse(request.params);
 
-    const result = await ToolBoxTalkService.removeAttendee(id, attendeeId);
+      const result = await ToolBoxTalkService.removeAttendee(id, attendeeId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Attendee");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Attendee");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };

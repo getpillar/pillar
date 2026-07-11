@@ -10,7 +10,7 @@ function formatCurrency(amount: number | string) {
   }).format(Number(amount));
 }
 
-import { useCheckRuns } from "../hooks/useCheckRuns";
+import { useCheckRuns } from "@/features/finance/hooks/useCheckRuns";
 
 export function CheckRunsPage() {
   const {

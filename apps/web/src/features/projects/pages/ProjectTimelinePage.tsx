@@ -14,7 +14,7 @@ interface TimelineTaskItem {
   daysOverdue?: number;
 }
 
-import { useProjectTimeline } from "../hooks/useProjectTimeline";
+import { useProjectTimeline } from "@/features/projects/hooks/useProjectTimeline";
 
 export function ProjectTimelinePage() {
   const { isLoading, timelineData, overdueTasks } = useProjectTimeline();

@@ -48,7 +48,7 @@ const PRIORITY_COLORS: Record<string, string> = {
   critical: "text-[#9E534F]",
 };
 
-import { usePunchList } from "../hooks/usePunchList";
+import { usePunchList } from "@/features/field-ops/hooks/usePunchList";
 
 export function PunchListPage() {
   const { projectId } = useParams<{ projectId: string }>();

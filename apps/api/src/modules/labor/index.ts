@@ -1,8 +1,8 @@
-export * from "./routes/capacity.routes.js";
-export * from "./routes/shift.routes.js";
-export * from "./routes/timecard.routes.js";
-export * from "./routes/worker.routes.js";
-export * as CapacityService from "./services/capacity.service.js";
-export * as ShiftService from "./services/shift.service.js";
-export * as TimecardService from "./services/timecard.service.js";
-export * as WorkerService from "./services/worker.service.js";
+export * from "@/modules/labor/routes/capacity.routes.js";
+export * from "@/modules/labor/routes/shift.routes.js";
+export * from "@/modules/labor/routes/timecard.routes.js";
+export * from "@/modules/labor/routes/worker.routes.js";
+export * as CapacityService from "@/modules/labor/services/capacity.service.js";
+export * as ShiftService from "@/modules/labor/services/shift.service.js";
+export * as TimecardService from "@/modules/labor/services/timecard.service.js";
+export * as WorkerService from "@/modules/labor/services/worker.service.js";

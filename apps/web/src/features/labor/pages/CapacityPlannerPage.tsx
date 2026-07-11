@@ -1,11 +1,11 @@
 import React from "react";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 
-import { CapacityHeatmap } from "../components/CapacityHeatmap";
-import { BurnoutAlerts } from "../components/BurnoutAlerts";
-import { ShiftCalendar } from "../components/ShiftCalendar";
+import { CapacityHeatmap } from "@/features/labor/components/CapacityHeatmap";
+import { BurnoutAlerts } from "@/features/labor/components/BurnoutAlerts";
+import { ShiftCalendar } from "@/features/labor/components/ShiftCalendar";
 
-import { useCapacityPlanner } from "../hooks/useCapacityPlanner";
+import { useCapacityPlanner } from "@/features/labor/hooks/useCapacityPlanner";
 
 export const CapacityPlannerPage: React.FC = () => {
   const {

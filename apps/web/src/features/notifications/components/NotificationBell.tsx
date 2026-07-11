@@ -5,7 +5,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Bell, CheckCheck } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { notificationsApi } from "@/lib/api/notifications.api";
-import { useAuthStore } from "@/features/auth/stores/auth.store";
+import { useAuthStore } from "@/features/auth";
 
 type NotificationItem = {
   id: string;

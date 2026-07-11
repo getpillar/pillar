@@ -4,16 +4,16 @@ import PdfPrinter from "pdfmake";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import * as DailyReportService from "../services/daily-report.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+} from "@/common/schemas/common.schema.js";
+import * as DailyReportService from "@/modules/reports/services/daily-report.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
   sendNotFound,
   sendBadRequest,
-} from "../../../common/utils/response.util.js";
+} from "@/common/utils/response.util.js";
 
 const createReportSchema = z.object({
   projectId: z.string().uuid(),

@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
-import { useSubcontractorDetail } from "../hooks/useSubcontractorDetail";
+import { useSubcontractorDetail } from "@/features/subcontractors/hooks/useSubcontractorDetail";
 
 export function SubcontractorDetailPage() {
   const {

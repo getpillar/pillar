@@ -22,7 +22,7 @@ import {
   useProgressReports,
   formatDate,
   formatCurrency,
-} from "../hooks/useProgressReports";
+} from "@/features/reports/hooks/useProgressReports";
 
 export function ProgressReportsPage() {
   const {

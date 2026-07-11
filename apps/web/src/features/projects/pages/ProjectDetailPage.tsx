@@ -21,11 +21,11 @@ import { formatCurrency, formatDate } from "@pillar/shared";
 import type { LucideIcon } from "lucide-react";
 import type { AxiosError } from "axios";
 
-import { ScopeCreepCard } from "../components/ScopeCreepCard";
-import { ProjectForecastCard } from "../components/ProjectForecastCard";
-import { CashFlowProjectionCard } from "../components/CashFlowProjectionCard";
-import { RiskRadarCard } from "../components/RiskRadarCard";
-import { TaskVelocityCard } from "../components/TaskVelocityCard";
+import { ScopeCreepCard } from "@/features/projects/components/ScopeCreepCard";
+import { ProjectForecastCard } from "@/features/projects/components/ProjectForecastCard";
+import { CashFlowProjectionCard } from "@/features/projects/components/CashFlowProjectionCard";
+import { RiskRadarCard } from "@/features/projects/components/RiskRadarCard";
+import { TaskVelocityCard } from "@/features/projects/components/TaskVelocityCard";
 
 interface TaskItem {
   id: string;
@@ -51,7 +51,7 @@ const TASK_STATUS_COLORS: Record<string, string> = {
   todo: "bg-[#3A3A3A]",
 };
 
-import { useProjectDetail } from "../hooks/useProjectDetail";
+import { useProjectDetail } from "@/features/projects/hooks/useProjectDetail";
 
 export function ProjectDetailPage() {
   const {

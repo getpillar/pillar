@@ -13,7 +13,7 @@ import {
   Map as MapIcon,
 } from "lucide-react";
 import { CardGridSkeleton } from "@/components/ui/CardSkeleton";
-import { ProjectMapView } from "../components/ProjectMapView";
+import { ProjectMapView } from "@/features/projects/components/ProjectMapView";
 
 /** Strip empty-string values so optional fields don't fail Zod validation */
 function sanitizeFormData(
@@ -89,7 +89,7 @@ function getStatusStyles(status: string) {
   return STATUS_STYLES.get(status) || STATUS_STYLES.get("planning")!;
 }
 
-import { useProjectsList } from "../hooks/useProjects";
+import { useProjectsList } from "@/features/projects/hooks/useProjects";
 
 export function ProjectsPage() {
   const {

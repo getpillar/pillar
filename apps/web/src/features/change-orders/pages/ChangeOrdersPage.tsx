@@ -35,7 +35,7 @@ const ITEM_CATEGORIES = [
   { value: "other", label: "Other" },
 ];
 
-import { useChangeOrders } from "../hooks/useChangeOrders";
+import { useChangeOrders } from "@/features/change-orders/hooks/useChangeOrders";
 
 export function ChangeOrdersPage() {
   const {

@@ -1,16 +1,16 @@
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
-import { createRedisConnection } from "./common/redis.js";
-import { processNotificationsWork } from "./common/integrations/notifications.js";
+import { createRedisConnection } from "@/common/redis.js";
+import { processNotificationsWork } from "@/common/integrations/notifications.js";
 import {
   generateLienWaiverPdf,
   generateOwnerWeeklyReportPdf,
-} from "./common/integrations/pdf-generator.js";
-import { generateProjectForecast } from "./modules/analytics/services/forecaster.service.js";
-import { generateRiskRadar } from "./modules/analytics/services/risk-radar.service.js";
-import { generateCashFlowForecast } from "./modules/finance/services/cashflow.service.js";
+} from "@/common/integrations/pdf-generator.js";
+import { generateProjectForecast } from "@/modules/analytics/services/forecaster.service.js";
+import { generateRiskRadar } from "@/modules/analytics/services/risk-radar.service.js";
+import { generateCashFlowForecast } from "@/modules/finance/services/cashflow.service.js";
 import { prisma } from "@pillar/database";
-import { logger } from "./common/logger.js";
+import { logger } from "@/common/logger.js";
 
 const connection = createRedisConnection();
 
@@ -83,14 +83,18 @@ const worker = new Worker(
           `[Worker] Generating project forecast for project: ${job.data.projectId}`,
         );
         await generateProjectForecast(job.data.projectId, job.data.tenantId);
-        logger.info(`[Worker] Project forecast generated for ${job.data.projectId}`);
+        logger.info(
+          `[Worker] Project forecast generated for ${job.data.projectId}`,
+        );
         break;
       case "generate-cashflow-forecast":
         logger.info(
           `[Worker] Generating cash flow forecast for project: ${job.data.projectId}`,
         );
         await generateCashFlowForecast(job.data.projectId, job.data.tenantId);
-        logger.info(`[Worker] Cash flow forecast generated for ${job.data.projectId}`);
+        logger.info(
+          `[Worker] Cash flow forecast generated for ${job.data.projectId}`,
+        );
         break;
       case "generate-risk-radar":
         logger.info(

@@ -1,16 +1,16 @@
 import { FastifyInstance } from "fastify";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
 import {
   getRoutingRules,
   createRoutingRule,
   deleteRoutingRule,
-} from "../services/rfi-routing.service.js";
+} from "@/modules/rfis/services/rfi-routing.service.js";
 import {
   sendSuccess,
   sendCreated,
   sendNotFound,
   sendBadRequest,
-} from "../../../common/utils/response.util.js";
+} from "@/common/utils/response.util.js";
 
 export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
   // Get all routing rules for a project

@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "./core";
+import { api } from "@/lib/api/core";
 
 export interface BidPackage {
   id: string;
@@ -49,7 +49,7 @@ export const useBidPackages = (projectId: string) => {
     queryKey: ["bid-packages", projectId],
     queryFn: async () => {
       const { data } = await api.get<{ data: BidPackage[] }>(
-        `/bidding/projects/${projectId}/bid-packages`
+        `/bidding/projects/${projectId}/bid-packages`,
       );
       return data.data;
     },
@@ -57,12 +57,15 @@ export const useBidPackages = (projectId: string) => {
   });
 };
 
-export const useBidLevelingMatrix = (projectId: string, bidPackageId: string) => {
+export const useBidLevelingMatrix = (
+  projectId: string,
+  bidPackageId: string,
+) => {
   return useQuery({
     queryKey: ["bid-leveling-matrix", projectId, bidPackageId],
     queryFn: async () => {
       const { data } = await api.get<{ data: BidLevelingMatrix }>(
-        `/bidding/projects/${projectId}/bid-packages/${bidPackageId}/leveling-matrix`
+        `/bidding/projects/${projectId}/bid-packages/${bidPackageId}/leveling-matrix`,
       );
       return data.data;
     },
@@ -72,7 +75,7 @@ export const useBidLevelingMatrix = (projectId: string, bidPackageId: string) =>
 
 export const useAddLevelingAdjustment = () => {
   const queryClient = useQueryClient();
-  
+
   return useMutation({
     mutationFn: async (params: {
       bidId: string;
@@ -81,7 +84,10 @@ export const useAddLevelingAdjustment = () => {
       reason: string;
     }) => {
       const { bidId, ...body } = params;
-      const { data } = await api.post(`/bidding/bids/${bidId}/adjustments`, body);
+      const { data } = await api.post(
+        `/bidding/bids/${bidId}/adjustments`,
+        body,
+      );
       return data.data;
     },
     onSuccess: () => {

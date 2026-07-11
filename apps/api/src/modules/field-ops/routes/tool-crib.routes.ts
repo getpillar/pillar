@@ -2,154 +2,207 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
+} from "@/common/schemas/common.schema.js";
 import {
   CreateToolCribItemSchema,
   UpdateToolCribItemSchema,
   CreateToolCheckoutSchema,
   ReturnToolCheckoutSchema,
 } from "@pillar/shared";
-import * as ToolCribService from "../services/tool-crib.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+import * as ToolCribService from "@/modules/field-ops/services/tool-crib.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ToolCribService.getToolCribItems(projectId, tenantId);
+      const result = await ToolCribService.getToolCribItems(
+        projectId,
+        tenantId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ToolCribService.getToolCribItemById(id, tenantId);
+      const result = await ToolCribService.getToolCribItemById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Tool crib item");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Tool crib item");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = CreateToolCribItemSchema.parse(request.body);
+      const body = CreateToolCribItemSchema.parse(request.body);
 
-    const result = await ToolCribService.createToolCribItem({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await ToolCribService.createToolCribItem({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = UpdateToolCribItemSchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = UpdateToolCribItemSchema.parse(request.body);
 
-    const result = await ToolCribService.updateToolCribItem(id, tenantId, body);
+      const result = await ToolCribService.updateToolCribItem(
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Tool crib item");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Tool crib item");
+      }
 
-    if (result.error === "INVALID_QUANTITY") {
-      return sendBadRequest(reply, "INVALID_QUANTITY", `Cannot reduce quantity below ${result.checkedOut} (currently checked out)`);
-    }
+      if (result.error === "INVALID_QUANTITY") {
+        return sendBadRequest(
+          reply,
+          "INVALID_QUANTITY",
+          `Cannot reduce quantity below ${result.checkedOut} (currently checked out)`,
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ToolCribService.deleteToolCribItem(id, tenantId);
+      const result = await ToolCribService.deleteToolCribItem(id, tenantId);
 
-    if (result.error === "ACTIVE_CHECKOUTS") {
-      return sendBadRequest(reply, "ACTIVE_CHECKOUTS", `Cannot delete item with ${result.count} active checkout(s). Return all items first.`);
-    }
+      if (result.error === "ACTIVE_CHECKOUTS") {
+        return sendBadRequest(
+          reply,
+          "ACTIVE_CHECKOUTS",
+          `Cannot delete item with ${result.count} active checkout(s). Return all items first.`,
+        );
+      }
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Tool crib item");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Tool crib item");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.post("/:id/checkout", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/:id/checkout",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = CreateToolCheckoutSchema.parse(request.body);
+      const body = CreateToolCheckoutSchema.parse(request.body);
 
-    const result = await ToolCribService.checkoutToolCribItem(
-      id,
-      tenantId,
-      userId,
-      body,
-    );
+      const result = await ToolCribService.checkoutToolCribItem(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Tool crib item");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Tool crib item");
+      }
 
-    if (result.error === "INSUFFICIENT_QUANTITY") {
-      return sendBadRequest(reply, "INSUFFICIENT_QUANTITY", `Insufficient quantity. Available: ${result.availableQty}, Requested: ${body.quantity}`);
-    }
+      if (result.error === "INSUFFICIENT_QUANTITY") {
+        return sendBadRequest(
+          reply,
+          "INSUFFICIENT_QUANTITY",
+          `Insufficient quantity. Available: ${result.availableQty}, Requested: ${body.quantity}`,
+        );
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/return", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/:id/return",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = ReturnToolCheckoutSchema.parse(request.body);
+      const body = ReturnToolCheckoutSchema.parse(request.body);
 
-    const result = await ToolCribService.returnToolCribItem(
-      id,
-      tenantId,
-      userId,
-      body,
-    );
+      const result = await ToolCribService.returnToolCribItem(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Checkout");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Checkout");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id/history", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id/history",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await ToolCribService.getToolCribItemHistory(id, tenantId);
+      const result = await ToolCribService.getToolCribItemHistory(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Tool crib item");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Tool crib item");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

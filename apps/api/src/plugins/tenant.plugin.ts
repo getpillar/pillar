@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
 import { tenantContext } from "@pillar/database";
-import { TTLCache } from "../common/utils/cache.util.js";
+import { TTLCache } from "@/common/utils/cache.util.js";
 import type { FastifyRequest, FastifyReply } from "fastify";
 
 const PUBLIC_PATHS = [

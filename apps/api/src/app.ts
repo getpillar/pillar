@@ -9,34 +9,34 @@ import etag from "@fastify/etag";
 import fastifyRawBody from "fastify-raw-body";
 
 import { prisma, tenantContext } from "@pillar/database";
-import { redis } from "./common/redis.js";
+import { redis } from "@/common/redis.js";
 import { serverConfig, authConfig } from "@pillar/config";
 
-import { analyticsRoutes } from "./modules/analytics/index.js";
-import { authRoutes } from "./modules/auth/index.js";
-import { bimRoutes } from "./modules/bim/index.js";
-import { budgetRoutes, expenseRoutes } from "./modules/budget/index.js";
-import { changeOrderRoutes } from "./modules/change-orders/index.js";
+import { analyticsRoutes } from "@/modules/analytics/index.js";
+import { authRoutes } from "@/modules/auth/index.js";
+import { bimRoutes } from "@/modules/bim/index.js";
+import { budgetRoutes, expenseRoutes } from "@/modules/budget/index.js";
+import { changeOrderRoutes } from "@/modules/change-orders/index.js";
 import {
   complianceDashboardRoutes,
   insuranceCertificateRoutes,
   safetyIntelligenceRoutes,
   toolBoxTalkRoutes,
   workerCertificationRoutes,
-} from "./modules/compliance/index.js";
+} from "@/modules/compliance/index.js";
 import {
   blueprintRoutes,
   documentRoutes,
   documentVersionRoutes,
   photoRoutes,
   revisionOverlayRoutes,
-} from "./modules/documents/index.js";
+} from "@/modules/documents/index.js";
 import {
   equipmentRoutes,
   fuelLogRoutes,
   mileageLogRoutes,
-} from "./modules/equipment/index.js";
-import { erpConnectionRoutes, erpWebhookRoutes } from "./modules/erp/index.js";
+} from "@/modules/equipment/index.js";
+import { erpConnectionRoutes, erpWebhookRoutes } from "@/modules/erp/index.js";
 import {
   concretePourRoutes,
   fipChecklistRoutes,
@@ -48,7 +48,7 @@ import {
   toolCribRoutes,
   utilityLocateRoutes,
   wasteManagementRoutes,
-} from "./modules/field-ops/index.js";
+} from "@/modules/field-ops/index.js";
 import {
   checkRunRoutes,
   ledgerRoutes,
@@ -57,24 +57,24 @@ import {
   perDiemRoutes,
   retainageRoutes,
   cashFlowRoutes,
-} from "./modules/finance/index.js";
-import { materialRoutes } from "./modules/inventory/index.js";
-import { invitationRoutes } from "./modules/invitations/index.js";
+} from "@/modules/finance/index.js";
+import { materialRoutes } from "@/modules/inventory/index.js";
+import { invitationRoutes } from "@/modules/invitations/index.js";
 import {
   capacityRoutes,
   shiftRoutes,
   timecardRoutes,
   workerRoutes,
-} from "./modules/labor/index.js";
-import { notificationRoutes } from "./modules/notifications/index.js";
-import { permitRoutes } from "./modules/permits/index.js";
-import { clientPortalRoutes } from "./modules/portals/index.js";
+} from "@/modules/labor/index.js";
+import { notificationRoutes } from "@/modules/notifications/index.js";
+import { permitRoutes } from "@/modules/permits/index.js";
+import { clientPortalRoutes } from "@/modules/portals/index.js";
 import {
   biddingRoutes,
   purchaseOrderRoutes,
   vendorRiskRoutes,
   vendorRoutes,
-} from "./modules/procurement/index.js";
+} from "@/modules/procurement/index.js";
 import {
   activityRoutes,
   directoryRoutes,
@@ -82,21 +82,21 @@ import {
   projectRoutes,
   projectUpdateRoutes,
   timelineRoutes,
-} from "./modules/projects/index.js";
+} from "@/modules/projects/index.js";
 import {
   dailyReportRoutes,
   ownerReportRoutes,
   progressReportRoutes,
   weatherDelayRoutes,
-} from "./modules/reports/index.js";
-import { rfiRoutes } from "./modules/rfis/index.js";
-import { searchRoutes } from "./modules/search/index.js";
+} from "@/modules/reports/index.js";
+import { rfiRoutes } from "@/modules/rfis/index.js";
+import { searchRoutes } from "@/modules/search/index.js";
 import {
   subcontractorPortalRoutes,
   subcontractorRoutes,
-} from "./modules/subcontractors/index.js";
-import { submittalRoutes } from "./modules/submittals/index.js";
-import { taskRoutes } from "./modules/tasks/index.js";
+} from "@/modules/subcontractors/index.js";
+import { submittalRoutes } from "@/modules/submittals/index.js";
+import { taskRoutes } from "@/modules/tasks/index.js";
 import {
   tenantPlugin,
   errorHandler,
@@ -104,14 +104,14 @@ import {
   cachePlugin,
   queuePlugin,
   xssSanitizerPlugin,
-} from "./plugins/index.js";
+} from "@/plugins/index.js";
 import {
   serializerCompiler,
   validatorCompiler,
   ZodTypeProvider,
 } from "fastify-type-provider-zod";
 
-import { logger } from "./common/logger.js";
+import { logger } from "@/common/logger.js";
 
 export async function buildApp() {
   const app = Fastify({

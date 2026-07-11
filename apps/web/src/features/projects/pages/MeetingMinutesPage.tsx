@@ -23,7 +23,7 @@ const MEETING_TYPES: { value: MeetingType; label: string }[] = [
   { value: "other", label: "Other" },
 ];
 
-import { useMeetingMinutes } from "../hooks/useMeetingMinutes";
+import { useMeetingMinutes } from "@/features/projects/hooks/useMeetingMinutes";
 
 export function MeetingMinutesPage() {
   const {

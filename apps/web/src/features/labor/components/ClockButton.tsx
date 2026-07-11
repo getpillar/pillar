@@ -1,5 +1,5 @@
 import React from "react";
-import { useGeolocation } from "../hooks/useGeolocation";
+import { useGeolocation } from "@/features/labor/hooks/useGeolocation";
 
 interface ClockButtonProps {
   type: "in" | "out";

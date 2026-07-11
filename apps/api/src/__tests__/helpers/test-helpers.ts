@@ -1,5 +1,5 @@
 import { FastifyInstance, InjectOptions } from "fastify";
-import { buildApp } from "../../app.js";
+import { buildApp } from "@/app.js";
 import { prisma } from "@pillar/database";
 
 export async function createTestApp() {

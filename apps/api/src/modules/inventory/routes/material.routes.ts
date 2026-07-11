@@ -7,28 +7,36 @@ import {
   UpdateMaterialItemInput,
   CreateMaterialTransactionInput,
 } from "@pillar/shared";
-import * as MaterialService from "../services/material.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import * as MaterialService from "@/modules/inventory/services/material.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 export const materialRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{
     Params: { projectId: string };
     Querystring: { category?: string; status?: string };
-  }>("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = request.params;
-    const { category, status } = request.query;
-    const tenantId = request.tenantId!;
+  }>(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      const { category, status } = request.query;
+      const tenantId = request.tenantId!;
 
-    const result = await MaterialService.getProjectMaterials(
-      projectId,
-      tenantId,
-      { category, status },
-    );
+      const result = await MaterialService.getProjectMaterials(
+        projectId,
+        tenantId,
+        { category, status },
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.get<{ Params: { projectId: string } }>(
     "/projects/:projectId/summary",
@@ -84,18 +92,22 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.get<{ Params: { id: string } }>("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = request.params;
-    const tenantId = request.tenantId!;
+  fastify.get<{ Params: { id: string } }>(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = request.params;
+      const tenantId = request.tenantId!;
 
-    const result = await MaterialService.getMaterialById(id, tenantId);
+      const result = await MaterialService.getMaterialById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Material");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Material");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.post<{ Body: CreateMaterialItemInput }>(
     "/",
@@ -153,25 +165,29 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post<{
     Params: { id: string };
     Body: CreateMaterialTransactionInput;
-  }>("/:id/transactions", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = request.params;
-    const body = createMaterialTransactionSchema.parse(request.body);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  }>(
+    "/:id/transactions",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = request.params;
+      const body = createMaterialTransactionSchema.parse(request.body);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const result = await MaterialService.logMaterialTransaction(
-      id,
-      tenantId,
-      userId,
-      body,
-    );
+      const result = await MaterialService.logMaterialTransaction(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Material");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Material");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   fastify.get<{ Params: { id: string } }>(
     "/:id/transactions",

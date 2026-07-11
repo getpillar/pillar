@@ -15,7 +15,7 @@ import {
 
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import { INSPECTION_STATUS_VARIANT } from "@/lib/constants";
-import { useInspections } from "../hooks/useInspections";
+import { useInspections } from "@/features/field-ops/hooks/useInspections";
 
 const INSPECTION_TYPES = [
   { value: "structural", label: "Structural" },

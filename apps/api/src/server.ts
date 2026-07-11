@@ -14,7 +14,7 @@ if (monitoringConfig.sentryDsn) {
   });
 }
 
-import { buildApp } from "./app.js";
+import { buildApp } from "@/app.js";
 
 const PORT = serverConfig.port;
 const HOST = serverConfig.host;

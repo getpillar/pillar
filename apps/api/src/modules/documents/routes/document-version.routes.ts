@@ -1,195 +1,228 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { idParamSchema } from "../../../common/schemas/common.schema.js";
+import { idParamSchema } from "@/common/schemas/common.schema.js";
 import {
   createDocumentVersionSchema,
   createDocumentApprovalSchema,
   updateDocumentApprovalSchema,
 } from "@pillar/shared";
-import * as DocumentVersionService from "../services/document-version.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound } from "../../../common/utils/response.util.js";
+import * as DocumentVersionService from "@/modules/documents/services/document-version.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
 
 const documentIdParamSchema = z.object({
   documentId: z.string().uuid("Invalid document ID"),
 });
 
 export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/versions/documents/:documentId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { documentId } = documentIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/versions/documents/:documentId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { documentId } = documentIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await DocumentVersionService.getVersions(
-      documentId,
-      tenantId,
-    );
+      const result = await DocumentVersionService.getVersions(
+        documentId,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Document");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/versions", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/versions",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createDocumentVersionSchema.parse(request.body);
+      const body = createDocumentVersionSchema.parse(request.body);
 
-    const result = await DocumentVersionService.createVersion({
-      ...body,
-      tenantId,
-      userId,
-    });
-
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Document");
-    }
-
-    if (result.error === "LOCKED") {
-      return reply.status(409).send({
-        success: false,
-        error: {
-          code: "LOCKED",
-          message: "Document is checked out by another user",
-        },
+      const result = await DocumentVersionService.createVersion({
+        ...body,
+        tenantId,
+        userId,
       });
-    }
 
-    return sendCreated(reply, result.data);
-  });
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
 
-  fastify.post("/versions/checkout/:documentId", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { documentId } = documentIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+      if (result.error === "LOCKED") {
+        return reply.status(409).send({
+          success: false,
+          error: {
+            code: "LOCKED",
+            message: "Document is checked out by another user",
+          },
+        });
+      }
 
-    const result = await DocumentVersionService.checkoutDocument(
-      documentId,
-      tenantId,
-      userId,
-    );
+      return sendCreated(reply, result.data);
+    },
+  );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Document");
-    }
+  fastify.post(
+    "/versions/checkout/:documentId",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { documentId } = documentIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    if (result.error === "LOCKED") {
-      return reply.status(409).send({
-        success: false,
-        error: {
-          code: "LOCKED",
-          message: `Document is already checked out by ${result.lockedBy}`,
-        },
-      });
-    }
+      const result = await DocumentVersionService.checkoutDocument(
+        documentId,
+        tenantId,
+        userId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
 
-  fastify.post("/versions/checkin/:documentId", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { documentId } = documentIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+      if (result.error === "LOCKED") {
+        return reply.status(409).send({
+          success: false,
+          error: {
+            code: "LOCKED",
+            message: `Document is already checked out by ${result.lockedBy}`,
+          },
+        });
+      }
 
-    const result = await DocumentVersionService.checkinDocument(
-      documentId,
-      tenantId,
-      userId,
-    );
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Document");
-    }
+  fastify.post(
+    "/versions/checkin/:documentId",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { documentId } = documentIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    if (result.error === "LOCKED") {
-      return reply.status(409).send({
-        success: false,
-        error: {
-          code: "LOCKED",
-          message: "Document is checked out by another user",
-        },
-      });
-    }
+      const result = await DocumentVersionService.checkinDocument(
+        documentId,
+        tenantId,
+        userId,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
+
+      if (result.error === "LOCKED") {
+        return reply.status(409).send({
+          success: false,
+          error: {
+            code: "LOCKED",
+            message: "Document is checked out by another user",
+          },
+        });
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/versions/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await DocumentVersionService.deleteVersion(id, tenantId);
+      const result = await DocumentVersionService.deleteVersion(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Version");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Version");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.get("/approvals/documents/:documentId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { documentId } = documentIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/approvals/documents/:documentId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { documentId } = documentIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await DocumentVersionService.getApprovals(
-      documentId,
-      tenantId,
-    );
+      const result = await DocumentVersionService.getApprovals(
+        documentId,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Document");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/approvals", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/approvals",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createDocumentApprovalSchema.parse(request.body);
+      const body = createDocumentApprovalSchema.parse(request.body);
 
-    const result = await DocumentVersionService.requestApproval({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await DocumentVersionService.requestApproval({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Document");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
 
-    if (result.error === "VERSION_NOT_FOUND") {
-      return sendNotFound(reply, `Version ${body.versionNumber}`);
-    }
+      if (result.error === "VERSION_NOT_FOUND") {
+        return sendNotFound(reply, `Version ${body.versionNumber}`);
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/approvals/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.patch(
+    "/approvals/:id",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = updateDocumentApprovalSchema.parse(request.body);
+      const body = updateDocumentApprovalSchema.parse(request.body);
 
-    const result = await DocumentVersionService.updateApproval(
-      id,
-      tenantId,
-      userId,
-      body,
-    );
+      const result = await DocumentVersionService.updateApproval(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Approval");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Approval");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

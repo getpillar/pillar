@@ -45,7 +45,7 @@ const SEVERITY_COLORS: Record<string, string> = {
   critical: "bg-[#9E534F]/10 text-[#9E534F] border-[#9E534F]/20",
 };
 
-import { useSafetyIncidents } from "../hooks/useSafetyIncidents";
+import { useSafetyIncidents } from "@/features/field-ops/hooks/useSafetyIncidents";
 
 export function SafetyIncidentsPage() {
   const {

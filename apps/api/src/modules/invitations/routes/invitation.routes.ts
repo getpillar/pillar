@@ -1,10 +1,16 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
-import { idParamSchema } from "../../../common/schemas/common.schema.js";
-import { requireRole } from "../../../plugins/authorize.plugin.js";
-import * as InvitationService from "../services/invitation.service.js";
-import { requireTenant } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendUnauthorized, sendBadRequest } from "../../../common/utils/response.util.js";
+import { idParamSchema } from "@/common/schemas/common.schema.js";
+import { requireRole } from "@/plugins/authorize.plugin.js";
+import * as InvitationService from "@/modules/invitations/services/invitation.service.js";
+import { requireTenant } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendUnauthorized,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 const createInvitationSchema = z.object({
   email: z.string().email(),
@@ -20,17 +26,27 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     }
   };
 
-  fastify.get("/", { preHandler: [authHook, requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/",
+    { preHandler: [authHook, requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const result = await InvitationService.getPendingInvitations(tenantId);
+      const result = await InvitationService.getPendingInvitations(tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.post(
     "/",
-    { preHandler: [authHook, requireTenant, requireRole("admin", "manager", "owner")] },
+    {
+      preHandler: [
+        authHook,
+        requireTenant,
+        requireRole("admin", "manager", "owner"),
+      ],
+    },
     async (request, reply) => {
       const tenantId = request.tenantId!;
       const userId = request.userId!;
@@ -93,7 +109,11 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     if (result.error === "VALIDATION_ERROR") {
-      return sendBadRequest(reply, "VALIDATION_ERROR", "Name (min 2 chars) and password (min 8 chars) required for new user");
+      return sendBadRequest(
+        reply,
+        "VALIDATION_ERROR",
+        "Name (min 2 chars) and password (min 8 chars) required for new user",
+      );
     }
 
     return sendSuccess(reply, result.data);
@@ -101,7 +121,13 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [authHook, requireTenant, requireRole("admin", "manager", "owner")] },
+    {
+      preHandler: [
+        authHook,
+        requireTenant,
+        requireRole("admin", "manager", "owner"),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = request.tenantId!;
@@ -118,7 +144,13 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/resend",
-    { preHandler: [authHook, requireTenant, requireRole("admin", "manager", "owner")] },
+    {
+      preHandler: [
+        authHook,
+        requireTenant,
+        requireRole("admin", "manager", "owner"),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = request.tenantId!;

@@ -3,12 +3,17 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import * as RFIService from "../services/rfi.service.js";
-import rfiRoutingRoutes from "./rfi-routing.routes.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import * as RFIService from "@/modules/rfis/services/rfi.service.js";
+import rfiRoutingRoutes from "@/modules/rfis/routes/rfi-routing.routes.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 const RFI_PRIORITY = ["low", "normal", "high", "urgent"] as const;
 const BALL_IN_COURT = [
@@ -55,197 +60,270 @@ const closeRFISchema = z.object({
 export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.register(rfiRoutingRoutes);
 
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const query = request.query as Record<string, string>;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const query = request.query as Record<string, string>;
 
-    const result = await RFIService.getRFIs({
-      projectId,
-      tenantId,
-      ...query,
-    });
+      const result = await RFIService.getRFIs({
+        projectId,
+        tenantId,
+        ...query,
+      });
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await RFIService.getRFIById(id, tenantId);
+      const result = await RFIService.getRFIById(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "RFI");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const body = createRFISchema.parse(request.body);
+      const body = createRFISchema.parse(request.body);
 
-    const result = await RFIService.createRFI({
-      ...body,
-      tenantId,
-      userId,
-    });
+      const result = await RFIService.createRFI({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.patch("/:id", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
-    const body = updateRFISchema.parse(request.body);
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
+      const body = updateRFISchema.parse(request.body);
 
-    const result = await RFIService.updateRFI(id, tenantId, userId, body);
+      const result = await RFIService.updateRFI(id, tenantId, userId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "RFI");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Cannot edit RFI in current status");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Cannot edit RFI in current status",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/submit", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/:id/submit",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const result = await RFIService.submitRFI(id, tenantId, userId);
+      const result = await RFIService.submitRFI(id, tenantId, userId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "RFI");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
 
-    if (result.error === "INVALID_TRANSITION") {
-      return sendBadRequest(reply, "INVALID_TRANSITION", `Cannot submit RFI from status: ${result.status}`);
-    }
+      if (result.error === "INVALID_TRANSITION") {
+        return sendBadRequest(
+          reply,
+          "INVALID_TRANSITION",
+          `Cannot submit RFI from status: ${result.status}`,
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/respond", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
-    const body = respondToRFISchema.parse(request.body);
+  fastify.post(
+    "/:id/respond",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
+      const body = respondToRFISchema.parse(request.body);
 
-    const result = await RFIService.respondToRFI(id, tenantId, userId, body);
+      const result = await RFIService.respondToRFI(id, tenantId, userId, body);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "RFI");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Cannot respond to RFI in current status");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Cannot respond to RFI in current status",
+        );
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/close", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
-    const body = closeRFISchema.parse(request.body);
+  fastify.post(
+    "/:id/close",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
+      const body = closeRFISchema.parse(request.body);
 
-    const result = await RFIService.closeRFI(
-      id,
-      tenantId,
-      userId,
-      body.officialAnswer,
-    );
+      const result = await RFIService.closeRFI(
+        id,
+        tenantId,
+        userId,
+        body.officialAnswer,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "RFI");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
 
-    if (result.error === "INVALID_TRANSITION") {
-      return sendBadRequest(reply, "INVALID_TRANSITION", `Cannot close RFI from status: ${result.status}`);
-    }
+      if (result.error === "INVALID_TRANSITION") {
+        return sendBadRequest(
+          reply,
+          "INVALID_TRANSITION",
+          `Cannot close RFI from status: ${result.status}`,
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/:id/void", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/:id/void",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
 
-    const result = await RFIService.voidRFI(id, tenantId, userId);
+      const result = await RFIService.voidRFI(id, tenantId, userId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "RFI");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
 
-    if (result.error === "INVALID_TRANSITION") {
-      return sendBadRequest(reply, "INVALID_TRANSITION", `Cannot void RFI from status: ${result.status}`);
-    }
+      if (result.error === "INVALID_TRANSITION") {
+        return sendBadRequest(
+          reply,
+          "INVALID_TRANSITION",
+          `Cannot void RFI from status: ${result.status}`,
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await RFIService.deleteRFI(id, tenantId);
+      const result = await RFIService.deleteRFI(id, tenantId);
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "RFI");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
 
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Only draft RFIs can be deleted. Use void instead.");
-    }
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Only draft RFIs can be deleted. Use void instead.",
+        );
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 
-  fastify.get("/overdue", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/overdue",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const result = await RFIService.getOverdueRFIs(tenantId);
+      const result = await RFIService.getOverdueRFIs(tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/ball-in-court/:party", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { party } = request.params as { party: string };
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/ball-in-court/:party",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { party } = request.params as { party: string };
+      const tenantId = request.tenantId!;
 
-    if (!(BALL_IN_COURT as readonly string[]).includes(party)) {
-      return sendBadRequest(reply, "INVALID_PARAM", `Invalid party: ${party}`);
-    }
+      if (!(BALL_IN_COURT as readonly string[]).includes(party)) {
+        return sendBadRequest(
+          reply,
+          "INVALID_PARAM",
+          `Invalid party: ${party}`,
+        );
+      }
 
-    const result = await RFIService.getRFIsByBallInCourt(party, tenantId);
+      const result = await RFIService.getRFIsByBallInCourt(party, tenantId);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/projects/:projectId/stats", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId/stats",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await RFIService.getRFIStats(projectId, tenantId);
+      const result = await RFIService.getRFIStats(projectId, tenantId);
 
-    return sendSuccess(reply, result.data || result);
-  });
+      return sendSuccess(reply, result.data || result);
+    },
+  );
 };

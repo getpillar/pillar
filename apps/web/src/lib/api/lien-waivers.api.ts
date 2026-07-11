@@ -1,4 +1,4 @@
-import { api } from "./core";
+import { api } from "@/lib/api/core";
 
 export interface LienWaiver {
   id: string;
@@ -16,6 +16,6 @@ export interface LienWaiver {
 export const lienWaiversApi = {
   list: (projectId: string) =>
     api.get<{ success: true; data: LienWaiver[] }>(
-      `/projects/${projectId}/lien-waivers`
+      `/projects/${projectId}/lien-waivers`,
     ),
 };

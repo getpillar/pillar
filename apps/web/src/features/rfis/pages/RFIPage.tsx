@@ -12,7 +12,7 @@ import {
   Settings,
 } from "lucide-react";
 
-import { useRfis, getStatusColor } from "../hooks/useRfis";
+import { useRfis, getStatusColor } from "@/features/rfis/hooks/useRfis";
 
 export function RFIPage() {
   const { projectId, filter, setFilter, isLoading, rfis } = useRfis();

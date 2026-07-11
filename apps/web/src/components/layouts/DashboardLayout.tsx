@@ -26,11 +26,11 @@ import {
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
-import { useAuthStore } from "@/features/auth/stores/auth.store";
-import { NetworkStatus } from "../ui/NetworkStatus";
-import { CommandPalette } from "../ui/CommandPalette";
-import { Breadcrumbs } from "../ui";
-import { NotificationBell } from "@/features/notifications/components/NotificationBell";
+import { useAuthStore } from "@/features/auth";
+import { NetworkStatus } from "@/components/ui/NetworkStatus";
+import { CommandPalette } from "@/components/ui/CommandPalette";
+import { Breadcrumbs } from "@/components/ui";
+import { NotificationBell } from "@/features/notifications";
 
 const navGroups = [
   {

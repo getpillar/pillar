@@ -5,7 +5,7 @@ import {
   TestContext,
   createAuthenticatedUser,
   cleanDatabase,
-} from "../helpers/test-helpers.js";
+} from "@/__tests__/helpers/test-helpers.js";
 
 describe("Authentication & Security", () => {
   let ctx: TestContext;
@@ -239,14 +239,14 @@ describe("Authentication & Security", () => {
     it("should reject previously used (revoked) refresh token and revoke family", async () => {
       // The old token was already consumed in the previous test
       const oldToken = validRefreshToken;
-      
+
       // Perform another refresh to use the token
       const response1 = await app.inject({
         method: "POST",
         url: "/api/v1/auth/refresh",
         payload: { refreshToken: validRefreshToken },
       });
-      
+
       const newFamilyToken = response1.json().data.refreshToken;
 
       // Now attempt to reuse the old token (simulating theft)

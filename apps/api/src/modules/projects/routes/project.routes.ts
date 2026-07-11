@@ -3,16 +3,16 @@ import { z } from "zod";
 import {
   listQuerySchema,
   idParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import * as ProjectService from "../services/project.service.js";
-import * as ScopeCreepService from "../services/scope-creep.service.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
+} from "@/common/schemas/common.schema.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import * as ProjectService from "@/modules/projects/services/project.service.js";
+import * as ScopeCreepService from "@/modules/projects/services/scope-creep.service.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
   sendNotFound,
-} from "../../../common/utils/response.util.js";
+} from "@/common/utils/response.util.js";
 
 const createProjectSchema = z.object({
   name: z.string().min(1),
@@ -225,7 +225,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
 
     // Use our new health service
     const { getProjectHealth } =
-      await import("../services/project-health.service.js");
+      await import("@/modules/projects/services/project-health.service.js");
     const healthResult = await getProjectHealth(id, tenantId);
 
     if (!healthResult) {

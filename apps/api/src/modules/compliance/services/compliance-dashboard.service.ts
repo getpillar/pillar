@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
-import { runComplianceScan } from "../lib/compliance-scanner.js";
-import { logger } from "../../../common/logger.js";
+import { runComplianceScan } from "@/modules/compliance/lib/compliance-scanner.js";
+import { logger } from "@/common/logger.js";
 
 export const getDashboardSummary = async (tenantId: string) => {
   const alerts = await prisma.complianceAlert.findMany({

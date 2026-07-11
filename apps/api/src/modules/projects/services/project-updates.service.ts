@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { notifyUsers } from "../../../common/integrations/notifications.js";
+import { notifyUsers } from "@/common/integrations/notifications.js";
 
 const allowedRoles = new Set(["owner", "admin", "manager"]);
 

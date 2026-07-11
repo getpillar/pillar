@@ -5,7 +5,7 @@ import {
   TestContext,
   injectAuthenticated,
   seedProject,
-} from "../helpers/test-helpers.js";
+} from "@/__tests__/helpers/test-helpers.js";
 
 describe("Projects API", () => {
   let ctx: TestContext;
@@ -45,7 +45,7 @@ describe("Projects API", () => {
     expect(data.items.length).toBe(1);
     expect(meta.page).toBe(1);
     expect(meta.totalPages).toBeGreaterThanOrEqual(2);
-    
+
     // Strict Data Shape Assertion
     const projectItem = data.items[0];
     expect(projectItem).toHaveProperty("id");

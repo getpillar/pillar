@@ -1,5 +1,9 @@
-import { api } from "./core";
-import type { ProjectSummary, ProjectHealthResult, ScopeCreepData } from "@pillar/shared";
+import { api } from "@/lib/api/core";
+import type {
+  ProjectSummary,
+  ProjectHealthResult,
+  ScopeCreepData,
+} from "@pillar/shared";
 
 // Projects API
 export const projectsApi = {

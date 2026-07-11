@@ -32,7 +32,7 @@ const UTILITY_LOCATE_STATUS_VARIANT: Record<
   expired: "danger",
 };
 
-import { useUtilityLocates } from "../hooks/useUtilityLocates";
+import { useUtilityLocates } from "@/features/field-ops/hooks/useUtilityLocates";
 
 export function UtilityLocatesPage() {
   const {

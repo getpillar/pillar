@@ -3,7 +3,7 @@ import {
   paginationQuerySchema,
   listQuerySchema,
   idParamSchema,
-} from "../../common/schemas/common.schema.js";
+} from "@/common/schemas/common.schema.js";
 
 describe("Common Schemas", () => {
   describe("paginationQuerySchema", () => {
@@ -38,7 +38,12 @@ describe("Common Schemas", () => {
         search: "hello",
         status: "active",
       });
-      expect(result).toEqual({ page: 1, limit: 20, search: "hello", status: "active" });
+      expect(result).toEqual({
+        page: 1,
+        limit: 20,
+        search: "hello",
+        status: "active",
+      });
     });
   });
 
@@ -50,7 +55,9 @@ describe("Common Schemas", () => {
     });
 
     it("should reject invalid UUIDs", () => {
-      expect(() => idParamSchema.parse({ id: "12345" })).toThrow(/Invalid resource ID/);
+      expect(() => idParamSchema.parse({ id: "12345" })).toThrow(
+        /Invalid resource ID/,
+      );
     });
 
     it("should reject missing ID", () => {

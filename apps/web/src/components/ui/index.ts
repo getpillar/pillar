@@ -1,9 +1,9 @@
-export { LoadingSpinner } from "./LoadingSpinner";
-export { StatusBadge } from "./StatusBadge";
-export type { StatusVariant } from "./StatusBadge";
-export { EmptyState } from "./EmptyState";
-export { PageHeader } from "./PageHeader";
-export { Breadcrumbs } from "./Breadcrumbs";
-export { Skeleton } from "./Skeleton";
-export { TableSkeleton } from "./TableSkeleton";
-export { CardSkeleton, CardGridSkeleton } from "./CardSkeleton";
+export { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+export { StatusBadge } from "@/components/ui/StatusBadge";
+export type { StatusVariant } from "@/components/ui/StatusBadge";
+export { EmptyState } from "@/components/ui/EmptyState";
+export { PageHeader } from "@/components/ui/PageHeader";
+export { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+export { Skeleton } from "@/components/ui/Skeleton";
+export { TableSkeleton } from "@/components/ui/TableSkeleton";
+export { CardSkeleton, CardGridSkeleton } from "@/components/ui/CardSkeleton";

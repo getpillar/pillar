@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { blueprintsApi } from "@/lib/api";
 import { DownloadCloud, CheckCircle2, FileText } from "lucide-react";
-import { useOfflineBlueprints } from "../hooks/useOfflineBlueprints";
+import { useOfflineBlueprints } from "@/features/documents/hooks/useOfflineBlueprints";
 import type { BlueprintCacheEntry } from "@pillar/shared";
 
 interface BlueprintSidebarProps {

@@ -1,6 +1,6 @@
 import { prisma, Prisma } from "@pillar/database";
-import { generateSequence } from "../../../common/utils/sequence.util.js";
-import { logger } from "../../../common/logger.js";
+import { generateSequence } from "@/common/utils/sequence.util.js";
+import { logger } from "@/common/logger.js";
 
 export const getMeetings = async (projectId: string, tenantId: string) => {
   const meetings = await prisma.meetingMinutes.findMany({

@@ -1,10 +1,7 @@
 import { prisma } from "@pillar/database";
 import crypto from "node:crypto";
 import { serverConfig, authConfig } from "@pillar/config";
-import {
-  hashToken,
-  issueRefreshToken,
-} from "../../../common/utils/token.util.js";
+import { hashToken, issueRefreshToken } from "@/common/utils/token.util.js";
 
 export const getPendingInvitations = async (tenantId: string) => {
   const invitations = await prisma.invitation.findMany({

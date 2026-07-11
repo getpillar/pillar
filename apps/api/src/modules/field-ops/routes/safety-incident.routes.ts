@@ -3,11 +3,16 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-} from "../../../common/schemas/common.schema.js";
-import * as SafetyIncidentService from "../services/safety-incident.service.js";
-import { requireRoles } from "../../../plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "../../../plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated, sendNotFound, sendBadRequest } from "../../../common/utils/response.util.js";
+} from "@/common/schemas/common.schema.js";
+import * as SafetyIncidentService from "@/modules/field-ops/services/safety-incident.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 const createIncidentSchema = z.object({
   projectId: z.string().uuid(),
@@ -82,7 +87,11 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
 
     const queryResult = getSafetyIncidentsQuerySchema.safeParse(request.query);
     if (!queryResult.success) {
-      return sendBadRequest(reply, "VALIDATION_ERROR", "Invalid query parameters");
+      return sendBadRequest(
+        reply,
+        "VALIDATION_ERROR",
+        "Invalid query parameters",
+      );
     }
 
     const result = await SafetyIncidentService.getSafetyIncidents(
@@ -93,133 +102,168 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     return sendSuccess(reply, result.data);
   });
 
-  fastify.get("/projects/:projectId", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { projectId } = projectIdParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const queryResult = getSafetyIncidentsQuerySchema.safeParse(request.query);
-    if (!queryResult.success) {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Invalid query parameters",
-        },
+      const queryResult = getSafetyIncidentsQuerySchema.safeParse(
+        request.query,
+      );
+      if (!queryResult.success) {
+        return reply.status(400).send({
+          success: false,
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Invalid query parameters",
+          },
+        });
+      }
+
+      const result = await SafetyIncidentService.getSafetyIncidentsByProject(
+        projectId,
+        tenantId,
+        queryResult.data,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+
+      const result = await SafetyIncidentService.getSafetyIncidentById(
+        id,
+        tenantId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Safety incident");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
+
+      const body = createIncidentSchema.parse(request.body);
+
+      const result = await SafetyIncidentService.createSafetyIncident({
+        ...body,
+        tenantId,
+        userId,
       });
-    }
 
-    const result = await SafetyIncidentService.getSafetyIncidentsByProject(
-      projectId,
-      tenantId,
-      queryResult.data,
-    );
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
-  fastify.get("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+  fastify.patch(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = updateIncidentSchema.parse(request.body);
 
-    const result = await SafetyIncidentService.getSafetyIncidentById(
-      id,
-      tenantId,
-    );
+      const result = await SafetyIncidentService.updateSafetyIncident(
+        id,
+        tenantId,
+        body,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Safety incident");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Safety incident");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/", { preHandler: [requireTenant, requireUser] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
-    const userId = request.userId!;
+  fastify.post(
+    "/:id/investigate",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const body = createIncidentSchema.parse(request.body);
+      const result = await SafetyIncidentService.investigateSafetyIncident(
+        id,
+        tenantId,
+      );
 
-    const result = await SafetyIncidentService.createSafetyIncident({
-      ...body,
-      tenantId,
-      userId,
-    });
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Incident not found or not in reported status",
+        );
+      }
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-    return sendCreated(reply, result.data);
-  });
+  fastify.post(
+    "/:id/resolve",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
+      const body = resolveIncidentSchema.parse(request.body);
 
-  fastify.patch("/:id", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = updateIncidentSchema.parse(request.body);
+      const result = await SafetyIncidentService.resolveSafetyIncident(
+        id,
+        tenantId,
+        body,
+      );
 
-    const result = await SafetyIncidentService.updateSafetyIncident(
-      id,
-      tenantId,
-      body,
-    );
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Incident not found or not in a resolvable status",
+        );
+      }
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Safety incident");
-    }
-
-    return sendSuccess(reply, result.data);
-  });
-
-  fastify.post("/:id/investigate", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-
-    const result = await SafetyIncidentService.investigateSafetyIncident(
-      id,
-      tenantId,
-    );
-
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Incident not found or not in reported status");
-    }
-
-    return sendSuccess(reply, result.data);
-  });
-
-  fastify.post("/:id/resolve", { preHandler: [requireTenant] }, async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
-    const body = resolveIncidentSchema.parse(request.body);
-
-    const result = await SafetyIncidentService.resolveSafetyIncident(
-      id,
-      tenantId,
-      body,
-    );
-
-    if (result.error === "INVALID_STATE") {
-      return sendBadRequest(reply, "INVALID_STATE", "Incident not found or not in a resolvable status");
-    }
-
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = request.tenantId!;
 
-    const result = await SafetyIncidentService.deleteSafetyIncident(
-      id,
-      tenantId,
-    );
+      const result = await SafetyIncidentService.deleteSafetyIncident(
+        id,
+        tenantId,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Safety incident");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Safety incident");
+      }
 
-    return reply.status(204).send();
-  });
+      return reply.status(204).send();
+    },
+  );
 };
