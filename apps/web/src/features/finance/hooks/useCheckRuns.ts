@@ -1,16 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { checkRunsApi } from "@/lib/api";
+import { financeKeys } from "@/lib/query-keys";
 
 export function useCheckRuns() {
   const queryClient = useQueryClient();
 
   const { data: runs, isLoading } = useQuery({
-    queryKey: ["check-runs"],
+    queryKey: financeKeys.checkRuns(),
     queryFn: checkRunsApi.getRuns,
   });
 
   const { data: pendingPayables } = useQuery({
-    queryKey: ["pending-payables"],
+    queryKey: financeKeys.pendingPayables(),
     queryFn: checkRunsApi.getPendingPayables,
   });
 
@@ -37,7 +38,7 @@ export function useCheckRuns() {
           sourceId: item.sourceId,
         });
       }
-      queryClient.invalidateQueries({ queryKey: ["check-runs"] });
+      queryClient.invalidateQueries({ queryKey: financeKeys.checkRuns() });
     },
   });
 

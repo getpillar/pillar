@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { subcontractorKeys } from "@/lib/query-keys";
 import { toast } from "sonner";
 
 export function useSubcontractorDetail() {
@@ -14,7 +15,7 @@ export function useSubcontractorDetail() {
   } | null>(null);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["subcontractor", id],
+    queryKey: subcontractorKeys.detail(id!),
     queryFn: () => api.get(`/subcontractors/${id}`),
     enabled: !!id,
   });
@@ -24,7 +25,7 @@ export function useSubcontractorDetail() {
     refetch: refetchGenome,
     isFetching: isFetchingGenome,
   } = useQuery({
-    queryKey: ["subcontractor-genome", id],
+    queryKey: subcontractorKeys.genome(id!),
     queryFn: () => api.get(`/subcontractors/${id}/genome`),
     enabled: !!id,
     retry: false,
@@ -33,7 +34,9 @@ export function useSubcontractorDetail() {
   const generatePortalAccessMutation = useMutation({
     mutationFn: () => api.post(`/subcontractors/${id}/portal-access`),
     onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["subcontractor", id] });
+      queryClient.invalidateQueries({
+        queryKey: subcontractorKeys.detail(id!),
+      });
       setNewAccessData(res.data.data);
       toast.success("Portal access generated successfully.");
     },
@@ -44,7 +47,9 @@ export function useSubcontractorDetail() {
     mutationFn: () => api.post(`/subcontractors/${id}/genome/recalculate`),
     onSuccess: () => {
       refetchGenome();
-      queryClient.invalidateQueries({ queryKey: ["subcontractor", id] });
+      queryClient.invalidateQueries({
+        queryKey: subcontractorKeys.detail(id!),
+      });
       toast.success("Performance Genome recalculated successfully.");
     },
     onError: () => toast.error("Failed to recalculate genome."),
@@ -53,7 +58,9 @@ export function useSubcontractorDetail() {
   const revokePortalAccessMutation = useMutation({
     mutationFn: () => api.delete(`/subcontractors/${id}/portal-access`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["subcontractor", id] });
+      queryClient.invalidateQueries({
+        queryKey: subcontractorKeys.detail(id!),
+      });
       setNewAccessData(null);
       toast.success("Portal access revoked successfully.");
     },

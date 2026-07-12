@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatCurrency, formatDate } from "@pillar/shared";
 import { CashFlowApi } from "@/lib/api";
+import { projectKeys } from "@/lib/query-keys";
 import {
   LineChartIcon,
   AlertTriangle,
@@ -32,7 +33,7 @@ export function CashFlowProjectionCard({
   const [isGenerating, setIsGenerating] = useState(false);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["cashflow-forecast", projectId],
+    queryKey: projectKeys.cashflowForecast(projectId!),
     queryFn: () => CashFlowApi.getLatestForecast(projectId),
     enabled: !!projectId,
   });
@@ -46,7 +47,7 @@ export function CashFlowProjectionCard({
       });
       setTimeout(() => {
         queryClient.invalidateQueries({
-          queryKey: ["cashflow-forecast", projectId],
+          queryKey: projectKeys.cashflowForecast(projectId!),
         });
         setIsGenerating(false);
       }, 3000);

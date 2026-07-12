@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { rfiKeys } from "@/lib/query-keys";
 import { useParams } from "react-router-dom";
 import { rfiApi } from "@/lib/api";
 import { useAuthStore } from "@/features/auth";
@@ -15,7 +16,7 @@ export function useRFIDetail() {
   const [isOfficial, setIsOfficial] = useState(false);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["rfi", rfiId],
+    queryKey: rfiKeys.detail(rfiId!),
     queryFn: () => rfiApi.get(rfiId!).then((res) => res.data),
     enabled: !!rfiId,
   });
@@ -24,7 +25,7 @@ export function useRFIDetail() {
     mutationFn: (data: { response: string; isOfficial: boolean }) =>
       rfiApi.respond(rfiId!, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["rfi", rfiId] });
+      queryClient.invalidateQueries({ queryKey: rfiKeys.detail(rfiId!) });
       setNewResponse("");
       setIsOfficial(false);
     },

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { weatherDelayApi } from "@/lib/api";
+import { reportKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/features/auth";
 
 export interface CreateForm {
@@ -53,7 +54,7 @@ export function useWeatherDelays() {
   const [form, setForm] = useState<CreateForm>(defaultForm);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["weather-delays", projectId, typeFilter],
+    queryKey: reportKeys.weatherDelays(projectId!, typeFilter),
     queryFn: () =>
       weatherDelayApi.listByProject(projectId!, {
         ...(typeFilter && { weatherType: typeFilter }),
@@ -62,7 +63,7 @@ export function useWeatherDelays() {
   });
 
   const { data: summaryData } = useQuery({
-    queryKey: ["weather-delays-summary", projectId],
+    queryKey: reportKeys.weatherDelaysSummary(projectId!),
     queryFn: () => weatherDelayApi.summary(projectId!),
     enabled: !!projectId,
   });
@@ -71,10 +72,10 @@ export function useWeatherDelays() {
     mutationFn: (data: Record<string, unknown>) => weatherDelayApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["weather-delays", projectId],
+        queryKey: reportKeys.weatherDelays(projectId!),
       });
       queryClient.invalidateQueries({
-        queryKey: ["weather-delays-summary", projectId],
+        queryKey: reportKeys.weatherDelaysSummary(projectId!),
       });
       setShowCreate(false);
       setForm(defaultForm);
@@ -85,10 +86,10 @@ export function useWeatherDelays() {
     mutationFn: (id: string) => weatherDelayApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["weather-delays", projectId],
+        queryKey: reportKeys.weatherDelays(projectId!),
       });
       queryClient.invalidateQueries({
-        queryKey: ["weather-delays-summary", projectId],
+        queryKey: reportKeys.weatherDelaysSummary(projectId!),
       });
     },
   });

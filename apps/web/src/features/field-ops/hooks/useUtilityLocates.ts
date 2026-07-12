@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { utilityLocateApi } from "@/lib/api";
+import { fieldOpsKeys } from "@/lib/query-keys";
 
 export interface CreateForm {
   ticketNumber: string;
@@ -27,7 +28,7 @@ export function useUtilityLocates() {
   const [form, setForm] = useState<CreateForm>(defaultForm);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["utility-locates", projectId],
+    queryKey: fieldOpsKeys.utilityLocates(projectId!),
     queryFn: () => utilityLocateApi.listByProject(projectId!),
     enabled: !!projectId,
   });
@@ -37,7 +38,7 @@ export function useUtilityLocates() {
       utilityLocateApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["utility-locates", projectId],
+        queryKey: fieldOpsKeys.utilityLocates(projectId!),
       });
       setShowCreate(false);
       setForm(defaultForm);
@@ -49,7 +50,7 @@ export function useUtilityLocates() {
       utilityLocateApi.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["utility-locates", projectId],
+        queryKey: fieldOpsKeys.utilityLocates(projectId!),
       });
     },
   });

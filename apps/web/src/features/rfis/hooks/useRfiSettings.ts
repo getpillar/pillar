@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
+import { rfiKeys, projectKeys } from "@/lib/query-keys";
 import { useParams } from "react-router-dom";
 import { rfiApi, api } from "@/lib/api";
 
@@ -35,13 +36,13 @@ export function useRfiSettings() {
   const { data: rulesData, isLoading: isLoadingRules } = useQuery<{
     data: RoutingRule[];
   }>({
-    queryKey: ["rfi-routing-rules", projectId],
+    queryKey: rfiKeys.routingRules(projectId!),
     queryFn: () => rfiApi.getRoutingRules(projectId!).then((res) => res.data),
     enabled: !!projectId,
   });
 
   const { data: contactsData } = useQuery({
-    queryKey: ["directory", projectId],
+    queryKey: projectKeys.directory(projectId!),
     queryFn: () =>
       api.get(`/directory/projects/${projectId}`).then((res) => res.data),
     enabled: !!projectId,
@@ -55,7 +56,7 @@ export function useRfiSettings() {
     }) => rfiApi.createRoutingRule(projectId!, data),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["rfi-routing-rules", projectId],
+        queryKey: rfiKeys.routingRules(projectId!),
       });
       setIsAdding(false);
       setNewSpecSection("");
@@ -72,7 +73,7 @@ export function useRfiSettings() {
       rfiApi.deleteRoutingRule(projectId!, ruleId),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["rfi-routing-rules", projectId],
+        queryKey: rfiKeys.routingRules(projectId!),
       });
     },
   });

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { revisionOverlayApi } from "@/lib/api";
+import { documentKeys } from "@/lib/query-keys";
 import type { DiffOptions } from "@pillar/shared";
 
 export interface DiffStats {
@@ -34,7 +35,7 @@ export function useRevisionOverlay() {
   });
 
   const compareQuery = useQuery({
-    queryKey: ["revision-compare", documentId, versionA, versionB],
+    queryKey: documentKeys.revisionCompare(documentId!, versionA!, versionB!),
     queryFn: () =>
       revisionOverlayApi
         .compare(documentId!, versionA!, versionB!)
@@ -44,7 +45,7 @@ export function useRevisionOverlay() {
 
   // Fetch initial versions if none selected
   const versionsQuery = useQuery({
-    queryKey: ["document-versions", documentId],
+    queryKey: documentKeys.versions(documentId!),
     queryFn: () =>
       revisionOverlayApi.listVersions(documentId!).then((r) => r.data.data),
     enabled: !!documentId && !versionA && !versionB,

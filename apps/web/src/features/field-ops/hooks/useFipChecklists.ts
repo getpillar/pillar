@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fipChecklistApi } from "@/lib/api";
+import { fieldOpsKeys } from "@/lib/query-keys";
 
 export interface CreateFormItem {
   title: string;
@@ -36,7 +37,7 @@ export function useFipChecklists() {
   const [form, setForm] = useState<CreateForm>(defaultForm);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const qk = ["fip-checklists", projectId];
+  const qk = fieldOpsKeys.fipChecklists(projectId!);
 
   const { data, isLoading } = useQuery({
     queryKey: [...qk, filter],

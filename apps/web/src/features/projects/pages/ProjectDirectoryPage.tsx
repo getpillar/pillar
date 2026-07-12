@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 
+import { projectKeys } from "@/lib/query-keys";
 import { useProjectDirectory } from "@/features/projects/hooks/useProjectDirectory";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -220,7 +221,7 @@ export function ProjectDirectoryPage() {
           onSuccess={() => {
             setIsAddModalOpen(false);
             queryClient.invalidateQueries({
-              queryKey: ["directory", projectId],
+              queryKey: projectKeys.directory(projectId!),
             });
           }}
         />

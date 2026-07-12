@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { notificationsApi } from "@/lib/api";
+import { notificationKeys } from "@/lib/query-keys";
 
 const priorityStyles: Record<string, string> = {
   low: "bg-[#2A2A2A] text-[#E1E1E1]",
@@ -26,7 +27,7 @@ export function NotificationsPage() {
   const queryClient = useQueryClient();
 
   const notificationsQuery = useQuery({
-    queryKey: ["notifications", filter],
+    queryKey: notificationKeys.list(filter),
     queryFn: () =>
       notificationsApi.list({
         status: filter,
@@ -35,23 +36,23 @@ export function NotificationsPage() {
   });
 
   const preferencesQuery = useQuery({
-    queryKey: ["notification-preferences"],
+    queryKey: notificationKeys.preferences(),
     queryFn: () => notificationsApi.preferences(),
   });
 
   const markAllMutation = useMutation({
     mutationFn: () => notificationsApi.markAllRead(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
-      queryClient.invalidateQueries({ queryKey: ["notifications-count"] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.count() });
     },
   });
 
   const markReadMutation = useMutation({
     mutationFn: (id: string) => notificationsApi.markRead(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
-      queryClient.invalidateQueries({ queryKey: ["notifications-count"] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.count() });
     },
   });
 
@@ -59,7 +60,9 @@ export function NotificationsPage() {
     mutationFn: (data: Record<string, unknown>) =>
       notificationsApi.updatePreferences(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notification-preferences"] });
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.preferences(),
+      });
     },
   });
 

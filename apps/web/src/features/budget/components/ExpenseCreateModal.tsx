@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { X, Upload, CheckCircle2 } from "lucide-react";
 import { expenseApi, projectsApi } from "@/lib/api";
+import { projectKeys } from "@/lib/query-keys";
 
 interface ExpenseCreateModalProps {
   isOpen: boolean;
@@ -27,7 +28,7 @@ export function ExpenseCreateModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: projectsData } = useQuery({
-    queryKey: ["projects"],
+    queryKey: projectKeys.all,
     queryFn: () => projectsApi.list().then((res) => res.data),
     enabled: isOpen,
   });

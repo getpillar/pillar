@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, TrendingUp, Shield, Building2 } from "lucide-react";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 import { vendorRiskApi } from "@/lib/api";
+import { procurementKeys } from "@/lib/query-keys";
 
 // ── Risk badge ──────────────────────────────────────────────────────────────
 
@@ -72,7 +73,7 @@ export function VendorRiskPage() {
   const [search, setSearch] = useState("");
 
   const { data: leaderboard = [], isLoading } = useQuery({
-    queryKey: ["vendor-leaderboard"],
+    queryKey: procurementKeys.vendorLeaderboard(),
     queryFn: vendorRiskApi.getLeaderboard,
   });
 

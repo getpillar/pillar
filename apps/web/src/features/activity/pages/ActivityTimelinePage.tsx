@@ -11,6 +11,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { activityKeys } from "@/lib/query-keys";
 
 const actionIcons: Record<string, LucideIcon> = {
   created: Plus,
@@ -34,7 +35,7 @@ export function ActivityTimelinePage() {
   const { projectId } = useParams<{ projectId: string }>();
 
   const { data, isLoading } = useQuery({
-    queryKey: ["activity", projectId],
+    queryKey: activityKeys.list(projectId!),
     queryFn: () =>
       projectId
         ? api.get(`/activity/projects/${projectId}`)

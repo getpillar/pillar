@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { inspectionApi } from "@/lib/api";
+import { fieldOpsKeys } from "@/lib/query-keys";
 
 export interface CreateForm {
   title: string;
@@ -33,7 +34,7 @@ export function useInspections() {
   const [form, setForm] = useState<CreateForm>(defaultForm);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["inspections", projectId, statusFilter],
+    queryKey: fieldOpsKeys.inspections(projectId!, statusFilter),
     queryFn: () =>
       inspectionApi.listByProject(projectId!, {
         ...(statusFilter && { status: statusFilter }),
@@ -44,7 +45,9 @@ export function useInspections() {
   const createMutation = useMutation({
     mutationFn: (data: Record<string, unknown>) => inspectionApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["inspections", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: fieldOpsKeys.inspections(projectId!),
+      });
       setShowCreate(false);
       setForm(defaultForm);
     },
@@ -54,7 +57,9 @@ export function useInspections() {
     mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
       inspectionApi.complete(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["inspections", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: fieldOpsKeys.inspections(projectId!),
+      });
     },
   });
 

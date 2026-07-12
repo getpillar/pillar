@@ -10,6 +10,7 @@ import {
   CheckCircle,
 } from "lucide-react";
 import { insuranceCertificateApi, subcontractorApi } from "@/lib/api";
+import { complianceKeys, subcontractorKeys } from "@/lib/query-keys";
 import { formatCurrency } from "@pillar/shared";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 
@@ -67,7 +68,7 @@ export function InsuranceCertificatesPage() {
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ["insurance-certificates", projectId],
+    queryKey: complianceKeys.insuranceCertificates(projectId),
     queryFn: () =>
       projectId
         ? insuranceCertificateApi.getByProject(projectId)
@@ -75,7 +76,7 @@ export function InsuranceCertificatesPage() {
   });
 
   const { data: subcontractorsData } = useQuery({
-    queryKey: ["subcontractors"],
+    queryKey: subcontractorKeys.all,
     queryFn: () => subcontractorApi.list(),
   });
 
@@ -83,7 +84,9 @@ export function InsuranceCertificatesPage() {
     mutationFn: (data: Record<string, unknown>) =>
       insuranceCertificateApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["insurance-certificates"] });
+      queryClient.invalidateQueries({
+        queryKey: complianceKeys.insuranceCertificates(),
+      });
       setShowCreate(false);
     },
   });
@@ -116,9 +119,7 @@ export function InsuranceCertificatesPage() {
       ) : certificates.length === 0 ? (
         <div className="text-center py-12 bg-[#111111] rounded border border-[#1A1A1A]">
           <ShieldCheck className="h-12 w-12 text-[#4A5568] mx-auto mb-4" />
-          <h3 className="font-medium text-white">
-            No insurance certificates
-          </h3>
+          <h3 className="font-medium text-white">No insurance certificates</h3>
           <p className="text-[#718096]">
             Add a COI to start tracking compliance.
           </p>

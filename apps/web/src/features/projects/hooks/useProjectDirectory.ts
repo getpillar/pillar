@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { projectKeys } from "@/lib/query-keys";
 
 export interface Contact {
   id: string;
@@ -37,7 +38,7 @@ export function useProjectDirectory() {
   });
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["directory", projectId],
+    queryKey: projectKeys.directory(projectId!),
     queryFn: () => api.get(`/directory/projects/${projectId}`),
     enabled: !!projectId,
   });
@@ -45,7 +46,9 @@ export function useProjectDirectory() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/directory/${id}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["directory", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.directory(projectId!),
+      });
     },
   });
 
@@ -53,7 +56,9 @@ export function useProjectDirectory() {
     mutationFn: (newContact: Record<string, unknown>) =>
       api.post(`/directory/projects/${projectId}`, newContact),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["directory", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.directory(projectId!),
+      });
       setIsAddModalOpen(false);
       setFormData({
         type: "project_contact",

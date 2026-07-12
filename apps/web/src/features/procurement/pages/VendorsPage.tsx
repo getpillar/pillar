@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { vendorApi } from "@/lib/api/procurement.api";
+import { procurementKeys } from "@/lib/query-keys";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 import { CreateVendorInput } from "@pillar/shared";
 
@@ -88,14 +89,14 @@ export function VendorsPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const { data: vendors = [], isLoading } = useQuery({
-    queryKey: ["vendors"],
+    queryKey: procurementKeys.vendors(),
     queryFn: () => vendorApi.getVendors(),
   });
 
   const createMutation = useMutation({
     mutationFn: vendorApi.createVendor,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["vendors"] });
+      queryClient.invalidateQueries({ queryKey: procurementKeys.vendors() });
       setIsCreateModalOpen(false);
       alert("Vendor created successfully");
     },

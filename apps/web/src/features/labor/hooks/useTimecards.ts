@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { laborKeys, projectKeys } from "@/lib/query-keys";
 import { timecardApi } from "@/lib/api/timecards.api";
 import { workerApi } from "@/lib/api/labor.api";
 import { api } from "@/lib/api/core";
@@ -13,7 +14,7 @@ export function useTimecards() {
   const [selectedWorkerId, setSelectedWorkerId] = useState<string>("");
 
   const { data: project, isLoading: isLoadingProject } = useQuery({
-    queryKey: ["project", projectId],
+    queryKey: projectKeys.detail(projectId!),
     queryFn: async () => {
       const res = await api.get<{
         data: {
@@ -29,12 +30,12 @@ export function useTimecards() {
   });
 
   const { data: workers } = useQuery({
-    queryKey: ["workers"],
+    queryKey: laborKeys.workersList(),
     queryFn: () => workerApi.getWorkers(),
   });
 
   const { data: timecards, isLoading: isLoadingCards } = useQuery({
-    queryKey: ["timecards", projectId],
+    queryKey: laborKeys.timecards(projectId!),
     queryFn: () => timecardApi.getProjectTimecards(projectId!),
     enabled: !!projectId,
   });
@@ -42,7 +43,9 @@ export function useTimecards() {
   const clockInMutation = useMutation({
     mutationFn: timecardApi.clockIn,
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["timecards", projectId] }),
+      queryClient.invalidateQueries({
+        queryKey: laborKeys.timecards(projectId!),
+      }),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     onError: (err: any) =>
       alert(err.response?.data?.error?.message || "Failed to clock in"),
@@ -51,7 +54,9 @@ export function useTimecards() {
   const clockOutMutation = useMutation({
     mutationFn: timecardApi.clockOut,
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["timecards", projectId] }),
+      queryClient.invalidateQueries({
+        queryKey: laborKeys.timecards(projectId!),
+      }),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     onError: (err: any) =>
       alert(err.response?.data?.error?.message || "Failed to clock out"),

@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { analyticsApi } from "@/lib/api";
+import { analyticsKeys } from "@/lib/query-keys";
 
 export function useDashboard() {
   const { data: analyticsData, isLoading } = useQuery({
-    queryKey: ["analytics-summary"],
+    queryKey: analyticsKeys.summary(),
     queryFn: () => analyticsApi.getSummary(),
   });
 

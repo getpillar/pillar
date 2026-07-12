@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { equipmentApi } from "@/lib/api";
+import { equipmentKeys } from "@/lib/query-keys";
 import type { Equipment } from "@pillar/shared";
 
 export function useEquipment() {
@@ -9,7 +10,7 @@ export function useEquipment() {
 
   const { data, isLoading } = useQuery<{ success: boolean; data: Equipment[] }>(
     {
-      queryKey: ["equipment", filter, categoryFilter],
+      queryKey: equipmentKeys.list(filter, categoryFilter),
       queryFn: () => {
         const params: Record<string, string> = {};
         if (filter !== "all") params.status = filter;

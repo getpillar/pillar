@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { revisionOverlayApi } from "@/lib/api";
+import { documentKeys } from "@/lib/query-keys";
 import { Layers } from "lucide-react";
 
 interface VersionSelectorProps {
@@ -18,7 +19,7 @@ export function VersionSelector({
   onVersionBChange,
 }: VersionSelectorProps) {
   const versionsQuery = useQuery({
-    queryKey: ["document-versions", documentId],
+    queryKey: documentKeys.versions(documentId!),
     queryFn: () =>
       revisionOverlayApi.listVersions(documentId).then((r) => r.data.data),
     enabled: !!documentId,

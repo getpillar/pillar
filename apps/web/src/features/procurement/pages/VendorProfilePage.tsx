@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 import { vendorRiskApi } from "@/lib/api";
+import { procurementKeys } from "@/lib/query-keys";
 import { RiskRadarChart } from "@/features/procurement/components/RiskRadarChart";
 import { PerformanceLogForm } from "@/features/procurement/components/PerformanceLogForm";
 
@@ -34,13 +35,13 @@ export function VendorProfilePage() {
   const [isLogFormOpen, setIsLogFormOpen] = useState(false);
 
   const { data: profile, isLoading: profileLoading } = useQuery({
-    queryKey: ["vendor-profile", vendorId],
+    queryKey: procurementKeys.vendorProfile(vendorId!),
     queryFn: () => vendorRiskApi.getProfile(vendorId!),
     enabled: !!vendorId,
   });
 
   const { data: logsData, isLoading: logsLoading } = useQuery({
-    queryKey: ["vendor-logs", vendorId],
+    queryKey: procurementKeys.vendorLogs(vendorId!),
     queryFn: () => vendorRiskApi.getLogs(vendorId!, { limit: 50 }),
     enabled: !!vendorId,
   });
@@ -48,8 +49,12 @@ export function VendorProfilePage() {
   const recalcMutation = useMutation({
     mutationFn: () => vendorRiskApi.recalculate(vendorId!),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["vendor-profile", vendorId] });
-      queryClient.invalidateQueries({ queryKey: ["vendor-leaderboard"] });
+      queryClient.invalidateQueries({
+        queryKey: procurementKeys.vendorProfile(vendorId!),
+      });
+      queryClient.invalidateQueries({
+        queryKey: procurementKeys.vendorLeaderboard(),
+      });
     },
   });
 

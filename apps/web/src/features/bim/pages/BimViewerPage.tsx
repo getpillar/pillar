@@ -11,6 +11,7 @@ import {
   Eye,
 } from "lucide-react";
 import { bimApi } from "@/lib/api/bim.api";
+import { bimKeys } from "@/lib/query-keys";
 import { BimModel, BimClash } from "@pillar/shared";
 
 type BimModelWithRelations = BimModel & { clashes?: BimClash[] };
@@ -20,7 +21,7 @@ export const BimViewerPage = () => {
 
   // Fetch models for the project
   const { data: models = [], isLoading } = useQuery({
-    queryKey: ["bim-models", id],
+    queryKey: bimKeys.model(id!),
     queryFn: () => bimApi.getBimModels(id!),
     enabled: !!id,
   });

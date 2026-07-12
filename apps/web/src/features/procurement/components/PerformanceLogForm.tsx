@@ -1,6 +1,7 @@
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { vendorRiskApi } from "@/lib/api";
+import { procurementKeys } from "@/lib/query-keys";
 import type {
   CreateVendorPerformanceLogInput,
   PerformanceCategory,
@@ -72,9 +73,15 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
     mutationFn: (data: Omit<CreateVendorPerformanceLogInput, "vendorId">) =>
       vendorRiskApi.createLog(vendorId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["vendor-logs", vendorId] });
-      queryClient.invalidateQueries({ queryKey: ["vendor-profile", vendorId] });
-      queryClient.invalidateQueries({ queryKey: ["vendor-leaderboard"] });
+      queryClient.invalidateQueries({
+        queryKey: procurementKeys.vendorLogs(vendorId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: procurementKeys.vendorProfile(vendorId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: procurementKeys.vendorLeaderboard(),
+      });
       if (onSuccess) onSuccess();
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

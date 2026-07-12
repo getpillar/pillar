@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, projectsApi } from "@/lib/api";
+import { reportKeys, projectKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/features/auth";
 
 export interface DailyReportItem {
@@ -45,14 +46,14 @@ export function useDailyReports() {
 
   // Fetch projects list for the selector (only when no route param)
   const { data: projectsData } = useQuery({
-    queryKey: ["projects-list"],
+    queryKey: projectKeys.list(),
     queryFn: () => projectsApi.list({ limit: "100" }),
     enabled: !routeProjectId,
   });
   const projects: ProjectOption[] = projectsData?.data?.data?.items || [];
 
   const { data, isLoading } = useQuery({
-    queryKey: ["daily-reports", projectId],
+    queryKey: reportKeys.daily(projectId!),
     queryFn: () => api.get(`/daily-reports/projects/${projectId}`),
     enabled: !!projectId,
   });
@@ -61,7 +62,7 @@ export function useDailyReports() {
     mutationFn: (data: Record<string, unknown>) =>
       api.post("/daily-reports", { ...data, projectId }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["daily-reports"] });
+      queryClient.invalidateQueries({ queryKey: reportKeys.all });
       setShowCreate(false);
     },
   });

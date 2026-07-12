@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { reportKeys } from "@/lib/query-keys";
 import { progressReportApi } from "@/lib/api";
 import { useAuthStore } from "@/features/auth";
 
@@ -46,7 +47,7 @@ export function useProgressReports() {
   const monthStr = getMonthStr(offset);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["progress-report", projectId, period, offset],
+    queryKey: reportKeys.progress(projectId!, period, offset),
     queryFn: () =>
       period === "weekly"
         ? progressReportApi.weekly(projectId!, { weekStart })

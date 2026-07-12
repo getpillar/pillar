@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { fuelMileageApi } from "@/lib/api";
+import { equipmentKeys } from "@/lib/query-keys";
 
 export const TRIP_BADGE: Record<string, string> = {
   business: "bg-green-500/10 text-green-400 border-green-500/20",
@@ -20,7 +21,7 @@ export function useFuelMileage() {
   const [year] = useState(new Date().getFullYear());
 
   const fuelLogsQuery = useQuery({
-    queryKey: ["fuel-logs", equipmentId ?? projectId],
+    queryKey: equipmentKeys.fuelLogs(equipmentId ?? projectId!),
     queryFn: () =>
       equipmentId
         ? fuelMileageApi.getFuelLogsByEquipment(equipmentId, { limit: 50 })
@@ -29,7 +30,7 @@ export function useFuelMileage() {
   });
 
   const fuelSummaryQuery = useQuery({
-    queryKey: ["fuel-summary", equipmentId ?? projectId],
+    queryKey: equipmentKeys.fuelSummary(equipmentId ?? projectId!),
     queryFn: () =>
       equipmentId
         ? fuelMileageApi.getFuelSummaryByEquipment(equipmentId)
@@ -38,7 +39,7 @@ export function useFuelMileage() {
   });
 
   const mileageLogsQuery = useQuery({
-    queryKey: ["mileage-logs", equipmentId ?? projectId],
+    queryKey: equipmentKeys.mileageLogs(equipmentId ?? projectId!),
     queryFn: () =>
       equipmentId
         ? fuelMileageApi.getMileageLogsByEquipment(equipmentId, { limit: 50 })
@@ -47,7 +48,7 @@ export function useFuelMileage() {
   });
 
   const mileageSummaryQuery = useQuery({
-    queryKey: ["mileage-summary", year],
+    queryKey: equipmentKeys.mileageSummary(year),
     queryFn: () => fuelMileageApi.getMileageSummaryYearly(year),
   });
 

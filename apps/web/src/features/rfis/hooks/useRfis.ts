@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { rfiKeys } from "@/lib/query-keys";
 import { useParams } from "react-router-dom";
 import { rfiApi } from "@/lib/api";
 import { RFI } from "@pillar/shared";
@@ -9,7 +10,7 @@ export function useRfis() {
   const [filter, setFilter] = useState("all");
 
   const { data, isLoading } = useQuery<{ success: boolean; data: RFI[] }>({
-    queryKey: ["rfis", projectId, filter],
+    queryKey: rfiKeys.list(projectId!, filter),
     queryFn: () =>
       rfiApi
         .listByProject(projectId!, filter !== "all" ? { status: filter } : {})

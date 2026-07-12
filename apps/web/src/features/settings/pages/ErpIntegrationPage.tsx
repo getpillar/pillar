@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { erpApi } from "@/lib/api";
+import { settingKeys } from "@/lib/query-keys";
 import {
   Database,
   RefreshCw,
@@ -27,14 +28,14 @@ export function ErpIntegrationPage() {
   const [connecting, setConnecting] = useState<ErpProvider | null>(null);
 
   const { data: connections, isLoading } = useQuery({
-    queryKey: ["erp-connections"],
+    queryKey: settingKeys.erpConnections(),
     queryFn: erpApi.getConnections,
   });
 
   const connectMutation = useMutation({
     mutationFn: erpApi.createConnection,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["erp-connections"] });
+      queryClient.invalidateQueries({ queryKey: settingKeys.erpConnections() });
       setConnecting(null);
     },
   });
@@ -42,14 +43,14 @@ export function ErpIntegrationPage() {
   const disconnectMutation = useMutation({
     mutationFn: erpApi.deleteConnection,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["erp-connections"] });
+      queryClient.invalidateQueries({ queryKey: settingKeys.erpConnections() });
     },
   });
 
   const syncMutation = useMutation({
     mutationFn: erpApi.syncConnection,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["erp-connections"] });
+      queryClient.invalidateQueries({ queryKey: settingKeys.erpConnections() });
     },
   });
 
@@ -137,7 +138,9 @@ export function ErpIntegrationPage() {
                         ) : (
                           <AlertCircle className="w-3 h-3 text-amber-400" />
                         )}
-                        <span className="capitalize">{activeConnection.lastSyncStatus || "Pending"}</span>
+                        <span className="capitalize">
+                          {activeConnection.lastSyncStatus || "Pending"}
+                        </span>
                       </span>
                     </div>
                   </div>

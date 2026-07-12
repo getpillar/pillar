@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { workerApi } from "@/lib/api";
+import { laborKeys } from "@/lib/query-keys";
 import type { CreateWorkerInput } from "@pillar/shared";
 
 export function useWorkers() {
@@ -9,7 +10,7 @@ export function useWorkers() {
   const [tradeFilter, setTradeFilter] = useState("");
 
   const { data: workers, isLoading } = useQuery({
-    queryKey: ["workers", tradeFilter],
+    queryKey: laborKeys.workersList(tradeFilter),
     queryFn: () =>
       workerApi.getWorkers(tradeFilter ? { trade: tradeFilter } : undefined),
   });
@@ -17,7 +18,7 @@ export function useWorkers() {
   const createMutation = useMutation({
     mutationFn: workerApi.createWorker,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["workers"] });
+      queryClient.invalidateQueries({ queryKey: laborKeys.workersList() });
       setIsCreateModalOpen(false);
     },
     onError: (error: unknown) => {

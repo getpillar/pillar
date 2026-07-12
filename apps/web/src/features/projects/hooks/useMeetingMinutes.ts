@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { meetingsApi } from "@/lib/api";
+import { projectKeys } from "@/lib/query-keys";
 import type { MeetingMinutes, MeetingType } from "@pillar/shared";
 
 export function useMeetingMinutes() {
@@ -19,7 +20,7 @@ export function useMeetingMinutes() {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ["meetings", projectId],
+    queryKey: projectKeys.meetings(projectId!),
     queryFn: () => meetingsApi.list(projectId!),
     enabled: !!projectId,
   });
@@ -28,7 +29,7 @@ export function useMeetingMinutes() {
     mutationFn: (data: Record<string, unknown>) => meetingsApi.create(data),
     onSuccess: (res) => {
       queryClient.invalidateQueries({
-        queryKey: ["meetings", projectId],
+        queryKey: projectKeys.meetings(projectId!),
       });
       setShowCreate(false);
       navigate(`/projects/${projectId}/meetings/${res.data.data.id}`);

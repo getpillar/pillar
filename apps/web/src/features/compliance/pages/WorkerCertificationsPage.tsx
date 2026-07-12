@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { complianceApi } from "@/lib/api";
+import { complianceKeys, laborKeys } from "@/lib/query-keys";
 import { workerApi } from "@/lib/api/labor.api";
 
 import type { LucideIcon } from "lucide-react";
@@ -61,13 +62,12 @@ export function WorkerCertificationsPage() {
 
   // Get all workers for dropdown
   const { data: workersData } = useQuery({
-    queryKey: ["workers-list"],
+    queryKey: laborKeys.workersList(),
     queryFn: () => workerApi.getWorkers({}),
   });
 
-  // Get certs for selected worker
   const { data: certsData, isLoading } = useQuery({
-    queryKey: ["worker-certifications", selectedWorkerId],
+    queryKey: complianceKeys.workerCertifications(selectedWorkerId!),
     queryFn: () => complianceApi.getWorkerCertifications(selectedWorkerId),
     enabled: !!selectedWorkerId,
   });
@@ -77,7 +77,7 @@ export function WorkerCertificationsPage() {
       complianceApi.createWorkerCertification(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["worker-certifications", selectedWorkerId],
+        queryKey: complianceKeys.workerCertifications(selectedWorkerId!),
       });
       setShowCreate(false);
     },
@@ -136,9 +136,7 @@ export function WorkerCertificationsPage() {
       {!selectedWorkerId ? (
         <div className="text-center py-16 bg-[#111111] border border-[#1A1A1A] rounded">
           <Award className="mx-auto h-12 w-12 text-[#4A5568] mb-3" />
-          <h3 className="text-lg font-medium text-white">
-            No Worker Selected
-          </h3>
+          <h3 className="text-lg font-medium text-white">No Worker Selected</h3>
           <p className="text-[#718096]">
             Select a worker from the dropdown above to view or add
             certifications.

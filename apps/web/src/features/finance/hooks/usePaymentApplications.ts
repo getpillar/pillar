@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PaymentApplicationAPI } from "@/lib/api";
+import { financeKeys } from "@/lib/query-keys";
 
 export function usePaymentApplications() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -10,7 +11,7 @@ export function usePaymentApplications() {
   const [isCreating, setIsCreating] = useState(false);
 
   const { data: appsData, isLoading } = useQuery({
-    queryKey: ["payment-applications", projectId],
+    queryKey: financeKeys.paymentApplications(projectId!),
     queryFn: () => PaymentApplicationAPI.getForProject(projectId!),
     enabled: !!projectId,
   });
@@ -25,7 +26,7 @@ export function usePaymentApplications() {
     }) => PaymentApplicationAPI.updateStatus(id, { status }),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["payment-applications", projectId],
+        queryKey: financeKeys.paymentApplications(projectId!),
       });
     },
   });

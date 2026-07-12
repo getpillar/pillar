@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { subcontractorKeys } from "@/lib/query-keys";
 
 export function sanitizeFormData(
   raw: Record<string, unknown>,
@@ -21,12 +22,12 @@ export function useSubcontractors() {
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ["subcontractors", search],
+    queryKey: subcontractorKeys.list(search),
     queryFn: () => api.get("/subcontractors", { params: { search } }),
   });
 
   const { data: expiringData } = useQuery({
-    queryKey: ["subcontractors-expiring"],
+    queryKey: subcontractorKeys.expiring(),
     queryFn: () => api.get("/subcontractors/compliance/expiring"),
   });
 
@@ -34,7 +35,7 @@ export function useSubcontractors() {
     mutationFn: (data: Record<string, unknown>) =>
       api.post("/subcontractors", data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["subcontractors"] });
+      queryClient.invalidateQueries({ queryKey: subcontractorKeys.all });
       setShowCreate(false);
     },
   });
