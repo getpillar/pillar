@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { documentApi, projectsApi } from "@/lib/api";
+import { documentKeys, projectKeys } from "@/lib/query-keys";
 import type { ProjectDocument } from "@pillar/shared";
 
 export function formatFileSize(bytes?: number | null) {
@@ -26,12 +27,12 @@ export function useDocuments() {
   const queryClient = useQueryClient();
 
   const { data: projectsData } = useQuery({
-    queryKey: ["projects"],
+    queryKey: projectKeys.all,
     queryFn: () => projectsApi.list().then((res) => res.data),
   });
 
   const { data: docsData, isLoading } = useQuery({
-    queryKey: ["documents", selectedProjectId, currentFolder?.id],
+    queryKey: documentKeys.list(selectedProjectId!, currentFolder?.id),
     queryFn: () =>
       documentApi
         .list(selectedProjectId, currentFolder?.id)
@@ -76,7 +77,7 @@ export function useDocuments() {
       })
       .then(() => {
         queryClient.invalidateQueries({
-          queryKey: ["documents", selectedProjectId, currentFolder?.id],
+          queryKey: documentKeys.list(selectedProjectId!, currentFolder?.id),
         });
       });
   };

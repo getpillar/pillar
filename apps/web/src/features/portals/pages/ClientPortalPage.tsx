@@ -1,5 +1,7 @@
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+
+import { portalKeys } from "@/lib/query-keys";
 import {
   Loader2,
   Calendar,
@@ -86,7 +88,7 @@ export function ClientPortalPage() {
   const { token } = useParams<{ token: string }>();
 
   const portalQuery = useQuery({
-    queryKey: ["client-portal", token],
+    queryKey: portalKeys.client(token!),
     enabled: !!token,
     queryFn: async () => {
       const [overview, progress, photos, updates, budget] = await Promise.all([
@@ -300,22 +302,34 @@ export function ClientPortalPage() {
                 Budget Health
               </p>
               <div className="flex items-end justify-between gap-4 mb-2">
-                <span className={`text-4xl font-medium ${budget.percentSpent > 90 ? 'text-[#9E534F]' : budget.percentSpent > 70 ? 'text-[#A68B5B]' : 'text-[#4A9079]'}`}>
+                <span
+                  className={`text-4xl font-medium ${budget.percentSpent > 90 ? "text-[#9E534F]" : budget.percentSpent > 70 ? "text-[#A68B5B]" : "text-[#4A9079]"}`}
+                >
                   {budget.percentSpent}%
                 </span>
                 <span className="text-sm text-[#5F5548] text-right">
-                  Spent of<br/>
-                  <span className="font-medium">{formatCurrency(budget.totalBudget, budget.currency || "USD")}</span>
+                  Spent of
+                  <br />
+                  <span className="font-medium">
+                    {formatCurrency(
+                      budget.totalBudget,
+                      budget.currency || "USD",
+                    )}
+                  </span>
                 </span>
               </div>
               <div className="mt-4 h-2 bg-[#E9DDC8] overflow-hidden">
                 <div
-                  className={`h-full ${budget.percentSpent > 90 ? 'bg-[#9E534F]' : budget.percentSpent > 70 ? 'bg-[#A68B5B]' : 'bg-[#4A9079]'}`}
+                  className={`h-full ${budget.percentSpent > 90 ? "bg-[#9E534F]" : budget.percentSpent > 70 ? "bg-[#A68B5B]" : "bg-[#4A9079]"}`}
                   style={{ width: `${Math.min(budget.percentSpent, 100)}%` }}
                 />
               </div>
-              <p className={`mt-3 text-xs font-medium uppercase tracking-[0.1em] ${budget.isOnBudget ? 'text-[#4A9079]' : 'text-[#9E534F]'}`}>
-                {budget.isOnBudget ? '✓ Currently on budget' : '⚠ Currently over budget'}
+              <p
+                className={`mt-3 text-xs font-medium uppercase tracking-[0.1em] ${budget.isOnBudget ? "text-[#4A9079]" : "text-[#9E534F]"}`}
+              >
+                {budget.isOnBudget
+                  ? "✓ Currently on budget"
+                  : "⚠ Currently over budget"}
               </p>
             </div>
           )}
@@ -324,30 +338,30 @@ export function ClientPortalPage() {
             <p className="text-xs tracking-[0.2em] text-[#8A7048] uppercase mb-4">
               Key Milestones
             </p>
-          {progress.milestones.length === 0 ? (
-            <p className="text-sm text-[#6E6254]">
-              Milestones will appear here once the team schedules major tasks.
-            </p>
-          ) : (
-            <div className="space-y-4">
-              {progress.milestones.slice(0, 8).map((milestone) => (
-                <div
-                  key={`${milestone.title}-${milestone.dueDate || "na"}`}
-                  className="border-l-2 border-[#A68B5B] pl-4"
-                >
-                  <p className="text-sm font-medium">{milestone.title}</p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.15em] text-[#8A7048]">
-                    {milestone.status.replace("_", " ")}
-                  </p>
-                  <p className="mt-2 text-sm text-[#5F5548]">
-                    {milestone.dueDate
-                      ? formatDate(milestone.dueDate)
-                      : "Date to be confirmed"}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+            {progress.milestones.length === 0 ? (
+              <p className="text-sm text-[#6E6254]">
+                Milestones will appear here once the team schedules major tasks.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {progress.milestones.slice(0, 8).map((milestone) => (
+                  <div
+                    key={`${milestone.title}-${milestone.dueDate || "na"}`}
+                    className="border-l-2 border-[#A68B5B] pl-4"
+                  >
+                    <p className="text-sm font-medium">{milestone.title}</p>
+                    <p className="mt-1 text-xs uppercase tracking-[0.15em] text-[#8A7048]">
+                      {milestone.status.replace("_", " ")}
+                    </p>
+                    <p className="mt-2 text-sm text-[#5F5548]">
+                      {milestone.dueDate
+                        ? formatDate(milestone.dueDate)
+                        : "Date to be confirmed"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </aside>
       </main>

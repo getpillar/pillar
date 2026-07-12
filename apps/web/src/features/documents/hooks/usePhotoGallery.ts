@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { documentKeys } from "@/lib/query-keys";
 import type { Annotation } from "@/features/documents/components/PhotoMarkupTool";
 
 export interface PhotoItem {
@@ -40,7 +41,7 @@ export function usePhotoGallery() {
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ["photos", projectId, selectedCategory],
+    queryKey: documentKeys.photos(projectId!, selectedCategory),
     queryFn: () =>
       api.get(`/photos/projects/${projectId}`, {
         params: { category: selectedCategory || undefined },
@@ -49,7 +50,7 @@ export function usePhotoGallery() {
   });
 
   const { data: statsData } = useQuery({
-    queryKey: ["photo-stats", projectId],
+    queryKey: documentKeys.photoStats(projectId!),
     queryFn: () => api.get(`/photos/projects/${projectId}/stats`),
     enabled: !!projectId,
   });
@@ -66,7 +67,9 @@ export function usePhotoGallery() {
       return response.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["photos", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: documentKeys.photos(projectId!),
+      });
       setIsMarkupMode(false);
     },
   });

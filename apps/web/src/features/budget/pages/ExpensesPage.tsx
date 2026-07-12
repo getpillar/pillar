@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import type { Expense } from "@pillar/shared";
 import { formatCurrency } from "@pillar/shared";
-import { ExpenseCreateModal } from "@/features/budget";
+import { ExpenseCreateModal } from "../components/ExpenseCreateModal";
+import { budgetKeys } from "@/lib/query-keys";
 
 const STATUS_COLORS: Record<string, string> = {
   approved: "text-[#4A9079] bg-[#4A9079]/10",
@@ -248,7 +249,7 @@ export function ExpensesPage() {
                             onClick={() => {
                               expenseApi.approve(expense.id).then(() => {
                                 queryClient.invalidateQueries({
-                                  queryKey: ["expenses"],
+                                  queryKey: budgetKeys.expenses(),
                                 });
                               });
                             }}
@@ -261,7 +262,7 @@ export function ExpensesPage() {
                             onClick={() => {
                               expenseApi.reject(expense.id).then(() => {
                                 queryClient.invalidateQueries({
-                                  queryKey: ["expenses"],
+                                  queryKey: budgetKeys.expenses(),
                                 });
                               });
                             }}
@@ -284,7 +285,7 @@ export function ExpensesPage() {
         onClose={() => setIsModalOpen(false)}
         onSuccess={() => {
           setIsModalOpen(false);
-          queryClient.invalidateQueries({ queryKey: ["expenses"] });
+          queryClient.invalidateQueries({ queryKey: budgetKeys.expenses() });
         }}
       />
     </div>

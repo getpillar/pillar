@@ -9,6 +9,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { complianceApi } from "@/lib/api";
+import { complianceKeys } from "@/lib/query-keys";
 
 import type { LucideIcon } from "lucide-react";
 import type { ComplianceAlert, ComplianceAlertSeverity } from "@pillar/shared";
@@ -52,12 +53,12 @@ export function ComplianceDashboardPage() {
   const [filterSeverity, setFilterSeverity] = useState<string>("");
 
   const { data: summaryData, isLoading: isLoadingSummary } = useQuery({
-    queryKey: ["compliance-dashboard-summary"],
+    queryKey: complianceKeys.dashboardSummary(),
     queryFn: () => complianceApi.getDashboardSummary(),
   });
 
   const { data: alertsData, isLoading: isLoadingAlerts } = useQuery({
-    queryKey: ["compliance-alerts", filterSeverity],
+    queryKey: complianceKeys.alerts(filterSeverity),
     queryFn: () =>
       complianceApi.getAlerts(
         filterSeverity ? { severity: filterSeverity } : undefined,
@@ -68,25 +69,25 @@ export function ComplianceDashboardPage() {
     mutationFn: () => complianceApi.triggerScan(),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["compliance-dashboard-summary"],
+        queryKey: complianceKeys.dashboardSummary(),
       });
-      queryClient.invalidateQueries({ queryKey: ["compliance-alerts"] });
+      queryClient.invalidateQueries({ queryKey: complianceKeys.alerts() });
     },
   });
 
   const ackMutation = useMutation({
     mutationFn: (id: string) => complianceApi.acknowledgeAlert(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["compliance-alerts"] });
+      queryClient.invalidateQueries({ queryKey: complianceKeys.alerts() });
     },
   });
 
   const dismissMutation = useMutation({
     mutationFn: (id: string) => complianceApi.dismissAlert(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["compliance-alerts"] });
+      queryClient.invalidateQueries({ queryKey: complianceKeys.alerts() });
       queryClient.invalidateQueries({
-        queryKey: ["compliance-dashboard-summary"],
+        queryKey: complianceKeys.dashboardSummary(),
       });
     },
   });

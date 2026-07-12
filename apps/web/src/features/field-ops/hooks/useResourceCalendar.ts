@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { resourceBookingApi, subcontractorApi } from "@/lib/api";
+import { fieldOpsKeys, subcontractorKeys } from "@/lib/query-keys";
 import { Views, View } from "react-big-calendar";
 import {
   ResourceBooking,
@@ -22,13 +23,13 @@ export function useResourceCalendar() {
   const [showBookingModal, setShowBookingModal] = useState(false);
 
   const { data: bookingsData, isLoading: isLoadingBookings } = useQuery({
-    queryKey: ["resource-bookings", projectId],
+    queryKey: fieldOpsKeys.resourceBookings(projectId!),
     queryFn: () => resourceBookingApi.listByProject(projectId!),
     enabled: !!projectId,
   });
 
   const { data: subcontractorsData } = useQuery({
-    queryKey: ["subcontractors"],
+    queryKey: subcontractorKeys.all,
     queryFn: () => subcontractorApi.list({ limit: "100" }),
   });
 
@@ -37,7 +38,7 @@ export function useResourceCalendar() {
       resourceBookingApi.create(data as unknown as Record<string, unknown>),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["resource-bookings", projectId],
+        queryKey: fieldOpsKeys.resourceBookings(projectId!),
       });
       setShowBookingModal(false);
     },
@@ -54,7 +55,7 @@ export function useResourceCalendar() {
       resourceBookingApi.update(id, { status } as UpdateResourceBookingInput),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["resource-bookings", projectId],
+        queryKey: fieldOpsKeys.resourceBookings(projectId!),
       });
     },
   });

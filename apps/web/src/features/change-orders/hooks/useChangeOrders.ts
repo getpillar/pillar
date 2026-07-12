@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { changeOrderApi } from "@/lib/api";
+import { changeOrderKeys } from "@/lib/query-keys";
 
 export interface CreateForm {
   title: string;
@@ -49,7 +50,7 @@ export function useChangeOrders() {
   const [itemForm, setItemForm] = useState<ItemForm>(defaultItemForm);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["change-orders", projectId, statusFilter],
+    queryKey: changeOrderKeys.list(projectId!, statusFilter),
     queryFn: () =>
       changeOrderApi.listByProject(projectId!, {
         ...(statusFilter && { status: statusFilter }),
@@ -61,7 +62,7 @@ export function useChangeOrders() {
     mutationFn: (data: Record<string, unknown>) => changeOrderApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
+        queryKey: changeOrderKeys.project(projectId!),
       });
       setShowCreate(false);
       setForm(defaultForm);
@@ -72,7 +73,7 @@ export function useChangeOrders() {
     mutationFn: (id: string) => changeOrderApi.submit(id),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
+        queryKey: changeOrderKeys.project(projectId!),
       });
     },
   });
@@ -81,7 +82,7 @@ export function useChangeOrders() {
     mutationFn: (id: string) => changeOrderApi.approve(id),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
+        queryKey: changeOrderKeys.project(projectId!),
       });
     },
   });
@@ -91,7 +92,7 @@ export function useChangeOrders() {
       changeOrderApi.reject(id, { reason }),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
+        queryKey: changeOrderKeys.project(projectId!),
       });
       setRejectingId(null);
       setRejectReason("");
@@ -108,7 +109,7 @@ export function useChangeOrders() {
     }) => changeOrderApi.addItem(coId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
+        queryKey: changeOrderKeys.project(projectId!),
       });
       setShowAddItem(null);
       setItemForm(defaultItemForm);
@@ -120,7 +121,7 @@ export function useChangeOrders() {
       changeOrderApi.removeItem(coId, itemId),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["change-orders", projectId],
+        queryKey: changeOrderKeys.project(projectId!),
       });
     },
   });
@@ -131,7 +132,9 @@ export function useChangeOrders() {
   const deleteMutation = useMutation({
     mutationFn: changeOrderApi.delete,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["change-orders", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: changeOrderKeys.project(projectId!),
+      });
     },
   });
 

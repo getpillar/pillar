@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { blueprintsApi } from "@/lib/api";
+import { documentKeys } from "@/lib/query-keys";
 import { DownloadCloud, CheckCircle2, FileText } from "lucide-react";
 import { useOfflineBlueprints } from "@/features/documents/hooks/useOfflineBlueprints";
 import type { BlueprintCacheEntry } from "@pillar/shared";
@@ -24,7 +25,7 @@ export function BlueprintSidebar({
   } = useOfflineBlueprints();
 
   const query = useQuery({
-    queryKey: ["blueprints", projectId],
+    queryKey: documentKeys.blueprints(projectId!),
     queryFn: () =>
       blueprintsApi.listApproved(projectId).then((r) => r.data.data),
     enabled: !isOffline,

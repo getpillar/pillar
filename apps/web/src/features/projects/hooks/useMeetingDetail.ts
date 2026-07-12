@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { meetingsApi } from "@/lib/api";
+import { projectKeys } from "@/lib/query-keys";
 import type { MeetingMinutes, ActionItemPriority } from "@pillar/shared";
 
 export function useMeetingDetail() {
@@ -35,7 +36,7 @@ export function useMeetingDetail() {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ["meeting", meetingId],
+    queryKey: projectKeys.meetingDetail(meetingId!),
     queryFn: () => meetingsApi.get(meetingId!),
     enabled: !!meetingId,
   });
@@ -45,8 +46,12 @@ export function useMeetingDetail() {
   const publishMutation = useMutation({
     mutationFn: () => meetingsApi.publish(meetingId!),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
-      queryClient.invalidateQueries({ queryKey: ["meetings", projectId] });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.meetingDetail(meetingId!),
+      });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.meetings(projectId!),
+      });
     },
   });
 
@@ -54,7 +59,9 @@ export function useMeetingDetail() {
     mutationFn: (updateData: Record<string, unknown>) =>
       meetingsApi.update(meetingId!, updateData),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.meetingDetail(meetingId!),
+      });
     },
   });
 
@@ -62,7 +69,9 @@ export function useMeetingDetail() {
     mutationFn: (data: Record<string, unknown>) =>
       meetingsApi.createActionItem(meetingId!, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.meetingDetail(meetingId!),
+      });
       setShowAddAction(false);
       setActionForm({ description: "", assigneeName: "", priority: "medium" });
     },
@@ -77,7 +86,9 @@ export function useMeetingDetail() {
       data: Record<string, unknown>;
     }) => meetingsApi.updateActionItem(meetingId!, actionId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.meetingDetail(meetingId!),
+      });
     },
   });
 
@@ -85,7 +96,9 @@ export function useMeetingDetail() {
     mutationFn: (actionId: string) =>
       meetingsApi.deleteActionItem(meetingId!, actionId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meeting", meetingId] });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.meetingDetail(meetingId!),
+      });
     },
   });
 

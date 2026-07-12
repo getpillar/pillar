@@ -11,6 +11,7 @@ import {
   Link2,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { settingKeys } from "@/lib/query-keys";
 
 interface InvitationItem {
   id: string;
@@ -35,7 +36,7 @@ export function TeamSettingsPage() {
   const queryClient = useQueryClient();
 
   const { data: invitationsData, isLoading } = useQuery({
-    queryKey: ["invitations"],
+    queryKey: settingKeys.invitations(),
     queryFn: async (): Promise<InvitationItem[]> => {
       const response = await api.get<{ data: InvitationItem[] }>(
         "/invitations",
@@ -55,7 +56,7 @@ export function TeamSettingsPage() {
       return response.data.data;
     },
     onSuccess: (response: InvitationLinkState) => {
-      queryClient.invalidateQueries({ queryKey: ["invitations"] });
+      queryClient.invalidateQueries({ queryKey: settingKeys.invitations() });
       setLatestInvite({
         email: response.email,
         inviteUrl: response.inviteUrl,
@@ -82,7 +83,7 @@ export function TeamSettingsPage() {
       };
     },
     onSuccess: ({ email, inviteUrl }: InvitationLinkState) => {
-      queryClient.invalidateQueries({ queryKey: ["invitations"] });
+      queryClient.invalidateQueries({ queryKey: settingKeys.invitations() });
       setLatestInvite({ email, inviteUrl });
       setCopiedLink(false);
     },
@@ -91,7 +92,7 @@ export function TeamSettingsPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/invitations/${id}`),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["invitations"] }),
+      queryClient.invalidateQueries({ queryKey: settingKeys.invitations() }),
   });
 
   const invitations = invitationsData || [];

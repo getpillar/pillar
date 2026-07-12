@@ -12,6 +12,7 @@ import {
   Clock,
 } from "lucide-react";
 import { purchaseOrderApi } from "@/lib/api/procurement.api";
+import { procurementKeys } from "@/lib/query-keys";
 import { StatusBadge, LoadingSpinner } from "@/components/ui";
 import { format } from "date-fns";
 
@@ -92,7 +93,7 @@ export function PurchaseOrderDetailPage() {
   const [isReceiveModalOpen, setIsReceiveModalOpen] = useState(false);
 
   const { data: po, isLoading } = useQuery({
-    queryKey: ["purchase-orders", poId],
+    queryKey: procurementKeys.purchaseOrderDetail(poId!),
     queryFn: () => purchaseOrderApi.getPurchaseOrder(poId!),
     enabled: !!poId,
   });
@@ -100,7 +101,9 @@ export function PurchaseOrderDetailPage() {
   const addItemMutation = useMutation({
     mutationFn: purchaseOrderApi.addItem,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["purchase-orders", poId] });
+      queryClient.invalidateQueries({
+        queryKey: procurementKeys.purchaseOrderDetail(poId!),
+      });
       setIsAddItemModalOpen(false);
       alert("Item added successfully");
     },
@@ -115,7 +118,9 @@ export function PurchaseOrderDetailPage() {
   const statusMutation = useMutation({
     mutationFn: purchaseOrderApi.changeStatus,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["purchase-orders", poId] });
+      queryClient.invalidateQueries({
+        queryKey: procurementKeys.purchaseOrderDetail(poId!),
+      });
       alert("Status updated");
     },
     onError: (error: unknown) => {
@@ -129,7 +134,9 @@ export function PurchaseOrderDetailPage() {
   const receiveMutation = useMutation({
     mutationFn: purchaseOrderApi.receiveItems,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["purchase-orders", poId] });
+      queryClient.invalidateQueries({
+        queryKey: procurementKeys.purchaseOrderDetail(poId!),
+      });
       setIsReceiveModalOpen(false);
       alert("Items received");
     },
@@ -266,10 +273,10 @@ export function PurchaseOrderDetailPage() {
             <CardContent className="p-6">
               <div className="flex justify-between items-start mb-6">
                 <div>
-                  <h1 className="text-2xl font-bold text-white">
-                    {po.title}
-                  </h1>
-                  <p className="text-[#718096] mt-1">PO Number: {po.poNumber}</p>
+                  <h1 className="text-2xl font-bold text-white">{po.title}</h1>
+                  <p className="text-[#718096] mt-1">
+                    PO Number: {po.poNumber}
+                  </p>
                 </div>
                 <StatusBadge
                   label={po.status}

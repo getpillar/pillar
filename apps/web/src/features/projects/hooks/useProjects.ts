@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { projectsApi } from "@/lib/api";
+import { projectKeys } from "@/lib/query-keys";
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
 
@@ -23,14 +24,14 @@ export function useProjectsList() {
   }, [searchParams, setSearchParams]);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["projects", search],
+    queryKey: projectKeys.list(search),
     queryFn: () => projectsApi.list({ search }),
   });
 
   const createMutation = useMutation({
     mutationFn: (data: Record<string, unknown>) => projectsApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.all });
       toast.success("Project created successfully", {
         description: "The new project has been added to your portfolio.",
       });

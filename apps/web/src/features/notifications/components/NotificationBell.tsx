@@ -5,6 +5,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Bell, CheckCheck } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { notificationsApi } from "@/lib/api/notifications.api";
+import { notificationKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/features/auth";
 
 type NotificationItem = {
@@ -25,13 +26,13 @@ export function NotificationBell() {
 
   // Queries
   const { data: unreadData } = useQuery({
-    queryKey: ["notifications-count"],
+    queryKey: notificationKeys.count(),
     queryFn: () => notificationsApi.unreadCount(),
   });
   const unreadCount = unreadData?.data?.data?.count ?? 0;
 
   const { data: listData } = useQuery({
-    queryKey: ["notifications"],
+    queryKey: notificationKeys.list(),
     queryFn: () => notificationsApi.list({ limit: "10" }),
     enabled: isOpen,
   });
@@ -41,16 +42,16 @@ export function NotificationBell() {
   const markRead = useMutation({
     mutationFn: (id: string) => notificationsApi.markRead(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications-count"] });
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.count() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
     },
   });
 
   const markAllRead = useMutation({
     mutationFn: () => notificationsApi.markAllRead(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications-count"] });
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.count() });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
     },
   });
 
@@ -72,9 +73,11 @@ export function NotificationBell() {
             const data = JSON.parse(event.data);
             if (data.type === "NEW_NOTIFICATION" || data.type === "CONNECTED") {
               queryClient.invalidateQueries({
-                queryKey: ["notifications-count"],
+                queryKey: notificationKeys.count(),
               });
-              queryClient.invalidateQueries({ queryKey: ["notifications"] });
+              queryClient.invalidateQueries({
+                queryKey: notificationKeys.list(),
+              });
             }
           } catch {
             // Ignore parse errors

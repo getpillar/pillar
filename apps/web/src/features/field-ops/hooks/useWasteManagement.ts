@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { wasteManagementApi } from "@/lib/api";
+import { fieldOpsKeys } from "@/lib/query-keys";
 
 export interface CreateForm {
   swapDate: string;
@@ -46,7 +47,7 @@ export function useWasteManagement() {
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState<CreateForm>(defaultForm);
 
-  const qk = ["waste-management", projectId];
+  const qk = fieldOpsKeys.wasteManagement(projectId!);
 
   const { data, isLoading } = useQuery({
     queryKey: qk,

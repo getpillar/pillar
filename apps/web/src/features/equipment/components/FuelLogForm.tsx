@@ -1,6 +1,7 @@
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { fuelMileageApi } from "@/lib/api";
+import { equipmentKeys } from "@/lib/query-keys";
 import type { CreateFuelLogInput } from "@pillar/shared";
 import { EMISSION_FACTORS } from "@pillar/shared";
 
@@ -37,9 +38,11 @@ export const FuelLogForm: React.FC<FuelLogFormProps> = ({
     mutationFn: (data: CreateFuelLogInput) =>
       fuelMileageApi.createFuelLog(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["fuel-logs", equipmentId] });
       queryClient.invalidateQueries({
-        queryKey: ["fuel-summary", equipmentId],
+        queryKey: equipmentKeys.fuelLogs(equipmentId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: equipmentKeys.fuelSummary(equipmentId),
       });
       if (onSuccess) onSuccess();
     },

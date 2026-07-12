@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { punchListApi } from "@/lib/api";
+import { fieldOpsKeys } from "@/lib/query-keys";
 
 export interface PunchForm {
   title: string;
@@ -35,7 +36,7 @@ export function usePunchList() {
   const [form, setForm] = useState<PunchForm>(defaultForm);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["punch-list", projectId, statusFilter],
+    queryKey: fieldOpsKeys.punchList(projectId!, statusFilter),
     queryFn: () =>
       punchListApi.listByProject(projectId!, {
         ...(statusFilter && { status: statusFilter }),
@@ -46,7 +47,7 @@ export function usePunchList() {
   const createMut = useMutation({
     mutationFn: (d: Record<string, unknown>) => punchListApi.create(d),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["punch-list", projectId] });
+      qc.invalidateQueries({ queryKey: fieldOpsKeys.punchList(projectId!) });
       setShowCreate(false);
       setForm(defaultForm);
     },
@@ -56,7 +57,7 @@ export function usePunchList() {
     mutationFn: ({ id, resolution }: { id: string; resolution: string }) =>
       punchListApi.resolve(id, { resolution }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["punch-list", projectId] });
+      qc.invalidateQueries({ queryKey: fieldOpsKeys.punchList(projectId!) });
       setResolveId(null);
       setResolution("");
     },
@@ -65,7 +66,7 @@ export function usePunchList() {
   const verifyMut = useMutation({
     mutationFn: (id: string) => punchListApi.verify(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["punch-list", projectId] });
+      qc.invalidateQueries({ queryKey: fieldOpsKeys.punchList(projectId!) });
     },
   });
 

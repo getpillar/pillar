@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, XCircle } from "lucide-react";
 import { purchaseOrderApi, vendorApi } from "@/lib/api/procurement.api";
+import { procurementKeys } from "@/lib/query-keys";
 import { PageHeader, StatusBadge, LoadingSpinner } from "@/components/ui";
 import { format } from "date-fns";
 
@@ -70,14 +71,14 @@ export function PurchaseOrdersPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const { data: pos = [], isLoading } = useQuery({
-    queryKey: ["purchase-orders", projectId, statusFilter],
+    queryKey: procurementKeys.purchaseOrders(projectId!, statusFilter),
     queryFn: () =>
       purchaseOrderApi.getPurchaseOrders(projectId!, statusFilter || undefined),
     enabled: !!projectId,
   });
 
   const { data: vendors = [] } = useQuery({
-    queryKey: ["vendors"],
+    queryKey: procurementKeys.vendors(),
     queryFn: () => vendorApi.getVendors(),
   });
 
@@ -85,7 +86,7 @@ export function PurchaseOrdersPage() {
     mutationFn: purchaseOrderApi.createPurchaseOrder,
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["purchase-orders", projectId],
+        queryKey: procurementKeys.purchaseOrders(projectId!),
       });
       setIsCreateModalOpen(false);
       alert("Purchase Order created successfully");
@@ -207,21 +208,30 @@ export function PurchaseOrdersPage() {
         <table className="w-full text-left text-sm">
           <thead className="bg-[#0A0A0A] border-b border-[#1A1A1A]">
             <tr>
-              <th className="px-4 py-3 font-medium text-[#E1E1E1]">PO Number</th>
+              <th className="px-4 py-3 font-medium text-[#E1E1E1]">
+                PO Number
+              </th>
               <th className="px-4 py-3 font-medium text-[#E1E1E1]">Title</th>
               <th className="px-4 py-3 font-medium text-[#E1E1E1]">Vendor</th>
               <th className="px-4 py-3 font-medium text-[#E1E1E1]">Status</th>
               <th className="px-4 py-3 font-medium text-[#E1E1E1] text-right">
                 Amount
               </th>
-              <th className="px-4 py-3 font-medium text-[#E1E1E1]">Req. Date</th>
+              <th className="px-4 py-3 font-medium text-[#E1E1E1]">
+                Req. Date
+              </th>
               <th className="px-4 py-3"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1A1A1A]">
             {filteredPOs.map((po) => (
-              <tr key={po.id} className="hover:bg-[#111111]/[0.02] transition-colors">
-                <td className="px-4 py-3 font-medium text-white">{po.poNumber}</td>
+              <tr
+                key={po.id}
+                className="hover:bg-[#111111]/[0.02] transition-colors"
+              >
+                <td className="px-4 py-3 font-medium text-white">
+                  {po.poNumber}
+                </td>
                 <td className="px-4 py-3 text-[#E1E1E1]">{po.title}</td>
                 <td className="px-4 py-3 text-[#718096]">
                   {po.vendorName || "—"}
@@ -251,7 +261,10 @@ export function PurchaseOrdersPage() {
             ))}
             {filteredPOs.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-[#718096]">
+                <td
+                  colSpan={7}
+                  className="px-4 py-8 text-center text-[#718096]"
+                >
                   No purchase orders found matching your search.
                 </td>
               </tr>

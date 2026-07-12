@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { workerApi, shiftApi } from "@/lib/api";
+import { laborKeys } from "@/lib/query-keys";
 import type {
   CreateWorkerSkillInput,
   CreateShiftAssignmentInput,
@@ -14,7 +15,7 @@ export function useWorkerDetail() {
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
 
   const { data: worker, isLoading } = useQuery({
-    queryKey: ["worker", id],
+    queryKey: laborKeys.workerDetail(id!),
     queryFn: () => workerApi.getWorker(id!),
     enabled: !!id,
   });
@@ -23,7 +24,7 @@ export function useWorkerDetail() {
     mutationFn: (data: CreateWorkerSkillInput) =>
       workerApi.addSkill({ id: id!, data }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["worker", id] });
+      queryClient.invalidateQueries({ queryKey: laborKeys.workerDetail(id!) });
       setIsSkillModalOpen(false);
     },
     onError: (error: unknown) => {
@@ -38,7 +39,7 @@ export function useWorkerDetail() {
     mutationFn: (skillId: string) =>
       workerApi.removeSkill({ id: id!, skillId }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["worker", id] });
+      queryClient.invalidateQueries({ queryKey: laborKeys.workerDetail(id!) });
     },
   });
 
@@ -46,7 +47,7 @@ export function useWorkerDetail() {
     mutationFn: (data: CreateShiftAssignmentInput) =>
       shiftApi.createShift(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["worker", id] });
+      queryClient.invalidateQueries({ queryKey: laborKeys.workerDetail(id!) });
       setIsShiftModalOpen(false);
     },
     onError: (error: unknown) => {

@@ -1,5 +1,6 @@
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { complianceKeys } from "@/lib/query-keys";
 import { safetyIntelligenceApi } from "@/lib/api";
 import {
   AlertTriangle,
@@ -69,13 +70,13 @@ export function SafetyIntelligencePage() {
   const resolvedProjectId = projectId || "";
 
   const { data: snapshot, isLoading } = useQuery({
-    queryKey: ["safety-intelligence-dashboard", resolvedProjectId],
+    queryKey: complianceKeys.safetyDashboard(resolvedProjectId),
     queryFn: () => safetyIntelligenceApi.getDashboard(resolvedProjectId),
     enabled: !!resolvedProjectId,
   });
 
   const { data: trendsData } = useQuery({
-    queryKey: ["safety-intelligence-trends", resolvedProjectId],
+    queryKey: complianceKeys.safetyTrends(resolvedProjectId),
     queryFn: () => safetyIntelligenceApi.getTrends(resolvedProjectId),
     enabled: !!resolvedProjectId,
   });
@@ -203,7 +204,9 @@ export function SafetyIntelligencePage() {
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
               <div className="bg-[#0A0A0A] p-2 rounded">
-                <span className="text-[#718096] block text-xs">Near Misses</span>
+                <span className="text-[#718096] block text-xs">
+                  Near Misses
+                </span>
                 <span className="font-semibold">{snapshot.nearMissCount}</span>
               </div>
               <div className="bg-orange-50 p-2 rounded">
@@ -328,7 +331,9 @@ export function SafetyIntelligencePage() {
                       style={{ width: `${rf.score}%` }}
                     ></div>
                   </div>
-                  <p className="text-xs text-[#718096] mt-1">{rf.description}</p>
+                  <p className="text-xs text-[#718096] mt-1">
+                    {rf.description}
+                  </p>
                 </div>
               ))}
             </div>
@@ -480,15 +485,15 @@ export function SafetyIntelligencePage() {
                     Subcontractor
                   </th>
                   <th className="pb-3 font-medium text-[#718096]">Incidents</th>
-                  <th className="pb-3 font-medium text-[#718096]">Risk Score</th>
+                  <th className="pb-3 font-medium text-[#718096]">
+                    Risk Score
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {subcontractorRisks.map((sub) => (
                   <tr key={sub.subcontractorId}>
-                    <td className="py-3 font-medium text-white">
-                      {sub.name}
-                    </td>
+                    <td className="py-3 font-medium text-white">{sub.name}</td>
                     <td className="py-3 text-[#718096]">{sub.incidentCount}</td>
                     <td className="py-3">
                       <span

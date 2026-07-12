@@ -1,6 +1,7 @@
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { materialsApi } from "@/lib/api";
+import { inventoryKeys } from "@/lib/query-keys";
 import type { CreateMaterialTransactionInput } from "@pillar/shared";
 
 interface TransactionFormProps {
@@ -22,10 +23,14 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
     mutationFn: (data: CreateMaterialTransactionInput) =>
       materialsApi.logTransaction({ id: materialId, data }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["material", materialId] });
-      queryClient.invalidateQueries({ queryKey: ["materials", projectId] });
       queryClient.invalidateQueries({
-        queryKey: ["inventory-summary", projectId],
+        queryKey: inventoryKeys.material(materialId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: inventoryKeys.materials(projectId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: inventoryKeys.summary(projectId),
       });
       if (onSuccess) onSuccess();
     },

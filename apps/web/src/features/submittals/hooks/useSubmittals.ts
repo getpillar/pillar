@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { submittalsApi } from "@/lib/api";
+import { submittalKeys } from "@/lib/query-keys";
 
 export const SUBMITTAL_TYPES = [
   "product_data",
@@ -105,7 +106,7 @@ export function useSubmittals() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [form, setForm] = useState<CreateForm>(defaultCreateForm);
 
-  const qk = ["submittals", projectId];
+  const qk = submittalKeys.list(projectId!);
 
   const { data, isLoading } = useQuery({
     queryKey: qk,
@@ -117,7 +118,7 @@ export function useSubmittals() {
   });
 
   const detailQuery = useQuery({
-    queryKey: ["submittal-detail", selectedId],
+    queryKey: submittalKeys.detail(selectedId!),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     queryFn: () => submittalsApi.get(selectedId!).then((r: any) => r.data),
     enabled: !!selectedId,
@@ -145,7 +146,7 @@ export function useSubmittals() {
       queryClient.invalidateQueries({ queryKey: qk });
       if (selectedId)
         queryClient.invalidateQueries({
-          queryKey: ["submittal-detail", selectedId],
+          queryKey: submittalKeys.detail(selectedId!),
         });
     },
   });

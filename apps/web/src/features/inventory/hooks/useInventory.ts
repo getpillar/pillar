@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { materialsApi } from "@/lib/api";
+import { inventoryKeys } from "@/lib/query-keys";
 
 export function useInventory() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -11,13 +12,13 @@ export function useInventory() {
   const [filterStatus, setFilterStatus] = useState("");
 
   const { data: summary, isLoading: isLoadingSummary } = useQuery({
-    queryKey: ["inventory-summary", projectId],
+    queryKey: inventoryKeys.summary(projectId!),
     queryFn: () => materialsApi.getSummary(projectId!),
     enabled: !!projectId,
   });
 
   const { data: materials, isLoading: isLoadingMaterials } = useQuery({
-    queryKey: ["materials", projectId, filterStatus],
+    queryKey: inventoryKeys.materials(projectId!, filterStatus),
     queryFn: () =>
       materialsApi.getProjectMaterials(
         projectId!,

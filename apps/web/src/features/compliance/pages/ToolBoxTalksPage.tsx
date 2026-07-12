@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toolBoxTalkApi } from "@/lib/api";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
+import { complianceKeys } from "@/lib/query-keys";
 
 import type { LucideIcon } from "lucide-react";
 
@@ -61,13 +62,13 @@ export function ToolBoxTalksPage() {
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ["tool-box-talks", projectId],
+    queryKey: complianceKeys.toolBoxTalks(projectId),
     queryFn: () => toolBoxTalkApi.getByProject(projectId!),
     enabled: !!projectId,
   });
 
   const { data: templatesData } = useQuery({
-    queryKey: ["tool-box-talk-templates"],
+    queryKey: complianceKeys.toolBoxTalkTemplates(),
     queryFn: () => toolBoxTalkApi.getTemplates(),
   });
 
@@ -75,7 +76,9 @@ export function ToolBoxTalksPage() {
     mutationFn: (variables: { topic: string; data: Record<string, unknown> }) =>
       toolBoxTalkApi.createFromTemplate(variables.topic, variables.data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tool-box-talks"] });
+      queryClient.invalidateQueries({
+        queryKey: complianceKeys.toolBoxTalks(),
+      });
       setShowCreate(false);
     },
   });

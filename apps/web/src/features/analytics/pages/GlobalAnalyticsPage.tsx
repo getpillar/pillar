@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { analyticsKeys } from "@/lib/query-keys";
 import { formatCurrency } from "@pillar/shared";
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -101,7 +102,7 @@ interface AnalyticsSummaryResponse {
 
 export function GlobalAnalyticsPage() {
   const { data, isLoading } = useQuery({
-    queryKey: ["analytics-summary"],
+    queryKey: analyticsKeys.summary(),
     queryFn: () =>
       api.get<{ data: AnalyticsSummaryResponse }>("/analytics/summary"),
   });

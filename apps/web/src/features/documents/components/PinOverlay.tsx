@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { blueprintsApi } from "@/lib/api";
+import { documentKeys } from "@/lib/query-keys";
 import { MapPin, X, Check } from "lucide-react";
 import type { BlueprintPin, CreateBlueprintPinInput } from "@pillar/shared";
 
@@ -18,7 +19,7 @@ export function PinOverlay({ documentVersionId, pageNumber }: PinOverlayProps) {
   const [newLabel, setNewLabel] = useState("");
 
   const pinsQuery = useQuery({
-    queryKey: ["blueprint-pins", documentVersionId],
+    queryKey: documentKeys.blueprintPins(documentVersionId),
     queryFn: () =>
       blueprintsApi.listPins(documentVersionId).then((r) => r.data.data),
     enabled: !!documentVersionId,
@@ -28,7 +29,9 @@ export function PinOverlay({ documentVersionId, pageNumber }: PinOverlayProps) {
     mutationFn: (data: CreateBlueprintPinInput) =>
       blueprintsApi.createPin(data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["blueprint-pins", documentVersionId] });
+      qc.invalidateQueries({
+        queryKey: documentKeys.blueprintPins(documentVersionId),
+      });
       setCreatingPos(null);
       setNewLabel("");
     },
@@ -37,7 +40,9 @@ export function PinOverlay({ documentVersionId, pageNumber }: PinOverlayProps) {
   const deletePinMut = useMutation({
     mutationFn: (id: string) => blueprintsApi.deletePin(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["blueprint-pins", documentVersionId] });
+      qc.invalidateQueries({
+        queryKey: documentKeys.blueprintPins(documentVersionId),
+      });
     },
   });
 

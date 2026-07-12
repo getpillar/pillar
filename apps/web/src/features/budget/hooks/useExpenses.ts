@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { expenseApi } from "@/lib/api";
+import { budgetKeys } from "@/lib/query-keys";
 import type { Expense } from "@pillar/shared";
 
 export function useExpenses() {
@@ -9,7 +10,7 @@ export function useExpenses() {
   const [search, setSearch] = useState("");
 
   const { data, isLoading } = useQuery({
-    queryKey: ["expenses", statusFilter],
+    queryKey: budgetKeys.expensesList(statusFilter),
     queryFn: () => {
       const params: Record<string, string> = {};
       if (statusFilter !== "all") params.status = statusFilter;

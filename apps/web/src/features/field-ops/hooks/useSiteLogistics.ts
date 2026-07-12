@@ -2,6 +2,7 @@ import { useState, useRef, DragEvent } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { siteLogisticsApi } from "@/lib/api";
+import { fieldOpsKeys } from "@/lib/query-keys";
 import {
   SiteLogisticsMarker,
   SiteLogisticsMarkerType,
@@ -27,7 +28,7 @@ export function useSiteLogistics() {
   const mapContainerRef = useRef<HTMLDivElement>(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["site-logistics", projectId],
+    queryKey: fieldOpsKeys.siteLogistics(projectId!),
     queryFn: () => siteLogisticsApi.listByProject(projectId!),
     enabled: !!projectId,
   });
@@ -37,7 +38,7 @@ export function useSiteLogistics() {
       siteLogisticsApi.create(data),
     onSuccess: (res) => {
       queryClient.invalidateQueries({
-        queryKey: ["site-logistics", projectId],
+        queryKey: fieldOpsKeys.siteLogistics(projectId!),
       });
       setShowCreateModal(false);
       setNewPlanName("");
@@ -51,7 +52,7 @@ export function useSiteLogistics() {
       siteLogisticsApi.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["site-logistics", projectId],
+        queryKey: fieldOpsKeys.siteLogistics(projectId!),
       });
     },
   });

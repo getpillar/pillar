@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { perDiemApi } from "@/lib/api";
+import { financeKeys } from "@/lib/query-keys";
 
 export function usePerDiem() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -13,7 +14,7 @@ export function usePerDiem() {
   const activeProjectId = projectId || "00000000-0000-0000-0000-000000000000";
 
   const { data: records, isLoading: recordsLoading } = useQuery({
-    queryKey: ["per-diem", activeProjectId],
+    queryKey: financeKeys.perDiem(activeProjectId!),
     queryFn: () => perDiemApi.getRecords(activeProjectId),
   });
 
@@ -25,7 +26,7 @@ export function usePerDiem() {
     mutationFn: perDiemApi.createRecord,
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["per-diem", activeProjectId],
+        queryKey: financeKeys.perDiem(activeProjectId!),
       });
       calculateMutation.reset();
     },
@@ -35,7 +36,7 @@ export function usePerDiem() {
     mutationFn: perDiemApi.approveRecord,
     onSuccess: () =>
       queryClient.invalidateQueries({
-        queryKey: ["per-diem", activeProjectId],
+        queryKey: financeKeys.perDiem(activeProjectId!),
       }),
   });
 

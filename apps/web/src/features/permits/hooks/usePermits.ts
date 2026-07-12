@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { permitKeys } from "@/lib/query-keys";
 
 export function usePermits() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -9,7 +10,7 @@ export function usePermits() {
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ["permits", projectId],
+    queryKey: permitKeys.list(projectId),
     queryFn: () => api.get(`/permits/projects/${projectId}`),
     enabled: !!projectId,
   });
@@ -18,7 +19,7 @@ export function usePermits() {
     mutationFn: (data: Record<string, unknown>) =>
       api.post("/permits", { ...data, projectId }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["permits"] });
+      queryClient.invalidateQueries({ queryKey: permitKeys.all });
       setShowCreate(false);
     },
   });

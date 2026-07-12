@@ -1,6 +1,7 @@
 import React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { fuelMileageApi } from "@/lib/api";
+import { equipmentKeys } from "@/lib/query-keys";
 import type { CreateMileageLogInput } from "@pillar/shared";
 import { DEFAULT_IRS_RATE } from "@pillar/shared";
 
@@ -45,9 +46,11 @@ export const MileageLogForm: React.FC<MileageLogFormProps> = ({
       fuelMileageApi.createMileageLog(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: ["mileage-logs", equipmentId],
+        queryKey: equipmentKeys.mileageLogs(equipmentId),
       });
-      queryClient.invalidateQueries({ queryKey: ["mileage-summary"] });
+      queryClient.invalidateQueries({
+        queryKey: equipmentKeys.mileageSummary(),
+      });
       if (onSuccess) onSuccess();
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

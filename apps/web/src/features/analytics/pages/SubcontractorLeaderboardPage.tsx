@@ -10,6 +10,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { analyticsKeys } from "@/lib/query-keys";
 
 interface SubcontractorPerformance {
   id: string;
@@ -40,7 +41,7 @@ export function SubcontractorLeaderboardPage() {
   const [sortDesc, setSortDesc] = useState(true);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["subcontractor-performance"],
+    queryKey: analyticsKeys.subcontractorPerformance(),
     queryFn: () =>
       api.get<{ data: SubcontractorPerformance[] }>(
         "/analytics/subcontractor-performance",

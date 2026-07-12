@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/features/auth";
+import { authKeys } from "@/lib/query-keys";
 
 type InvitationPreview = {
   email: string;
@@ -49,7 +50,7 @@ export function InvitationAcceptPage() {
   const [password, setPassword] = useState("");
 
   const invitationQuery = useQuery({
-    queryKey: ["invitation-preview", token],
+    queryKey: authKeys.invitationPreview(token!),
     enabled: !!token,
     queryFn: async () => {
       const response = await readJson<{

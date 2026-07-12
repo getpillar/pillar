@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useBreadcrumbStore } from "@/stores/useBreadcrumbStore";
 import { clientPortalApi, projectUpdatesApi, projectsApi } from "@/lib/api";
+import { projectKeys } from "@/lib/query-keys";
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
 
@@ -19,7 +20,7 @@ export function useProjectDetail() {
   const queryClient = useQueryClient();
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["project", id],
+    queryKey: projectKeys.detail(id!),
     queryFn: () => projectsApi.get(id!),
     enabled: !!id,
   });
@@ -33,13 +34,13 @@ export function useProjectDetail() {
   }, [data, id, setEntityName]);
 
   const healthQuery = useQuery({
-    queryKey: ["project-health", id],
+    queryKey: projectKeys.health(id!),
     queryFn: () => projectsApi.getHealth(id!),
     enabled: !!id,
   });
 
   const updatesQuery = useQuery({
-    queryKey: ["project-updates", id],
+    queryKey: projectKeys.updates(id!),
     queryFn: () => projectUpdatesApi.list(id!),
     enabled: !!id,
   });
@@ -48,7 +49,7 @@ export function useProjectDetail() {
     mutationFn: (updateData: Record<string, unknown>) =>
       projectUpdatesApi.create(id!, updateData),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["project-updates", id] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.updates(id!) });
       toast.success("Project update posted", {
         description: "Your team has been notified.",
       });
@@ -67,7 +68,7 @@ export function useProjectDetail() {
       return response.data.data;
     },
     onSuccess: (response: ClientPortalResponse) => {
-      queryClient.invalidateQueries({ queryKey: ["project", id] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.detail(id!) });
       setPortalLink(response.portalUrl);
       setPortalLinkCopied(false);
       toast.success("Client portal enabled", {
@@ -87,7 +88,7 @@ export function useProjectDetail() {
       return response.data.data;
     },
     onSuccess: (response: ClientPortalResponse) => {
-      queryClient.invalidateQueries({ queryKey: ["project", id] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.detail(id!) });
       setPortalLink(response.portalUrl);
       setPortalLinkCopied(false);
     },
@@ -96,7 +97,7 @@ export function useProjectDetail() {
   const disablePortalMutation = useMutation({
     mutationFn: () => clientPortalApi.disable(id!),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["project", id] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.detail(id!) });
       setPortalLink(null);
       setPortalLinkCopied(false);
     },

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { safetyIncidentApi } from "@/lib/api";
+import { fieldOpsKeys } from "@/lib/query-keys";
 
 export interface IncidentForm {
   title: string;
@@ -37,7 +38,7 @@ export function useSafetyIncidents() {
   const isProjectScoped = !!projectId;
 
   const { data, isLoading } = useQuery({
-    queryKey: ["safety-incidents", projectId ?? "all", statusFilter],
+    queryKey: fieldOpsKeys.safetyIncidents(projectId, statusFilter),
     queryFn: () =>
       isProjectScoped
         ? safetyIncidentApi.listByProject(projectId!, {
@@ -51,7 +52,7 @@ export function useSafetyIncidents() {
   const createMut = useMutation({
     mutationFn: (d: Record<string, unknown>) => safetyIncidentApi.create(d),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["safety-incidents"] });
+      qc.invalidateQueries({ queryKey: fieldOpsKeys.safetyIncidents() });
       setShowCreate(false);
       setForm(defaultForm);
     },
@@ -60,7 +61,7 @@ export function useSafetyIncidents() {
   const investigateMut = useMutation({
     mutationFn: (id: string) => safetyIncidentApi.investigate(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["safety-incidents"] });
+      qc.invalidateQueries({ queryKey: fieldOpsKeys.safetyIncidents() });
     },
   });
 
