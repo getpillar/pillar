@@ -1,0 +1,306 @@
+/**
+ * Centralized Query Key Factories
+ *
+ * Used for React Query cache keys to ensure consistency and prevent typos.
+ * Follows the pattern: [domain, ...modifiers, ...identifiers]
+ */
+
+export const activityKeys = {
+  all: ["activity"] as const,
+  lists: () => [...activityKeys.all, "list"] as const,
+  list: (projectId: string) => [...activityKeys.lists(), projectId] as const,
+};
+
+export const analyticsKeys = {
+  all: ["analytics"] as const,
+  summary: () => [...analyticsKeys.all, "summary"] as const,
+  subcontractorPerformance: () =>
+    [...analyticsKeys.all, "subcontractor-performance"] as const,
+};
+
+export const authKeys = {
+  all: ["auth"] as const,
+  invitationPreview: (token: string) =>
+    [...authKeys.all, "invitation-preview", token] as const,
+};
+
+export const bimKeys = {
+  all: ["bim"] as const,
+  models: () => [...bimKeys.all, "models"] as const,
+  model: (id: string) => [...bimKeys.models(), id] as const,
+};
+
+export const budgetKeys = {
+  all: ["budget"] as const,
+  burndown: (projectId: string) =>
+    [...budgetKeys.all, "burndown", projectId] as const,
+  analytics: (projectId: string) =>
+    [...budgetKeys.all, "analytics", projectId] as const,
+  expenses: () => [...budgetKeys.all, "expenses"] as const,
+  expensesList: (statusFilter?: string) =>
+    [...budgetKeys.expenses(), statusFilter ?? "all"] as const,
+};
+
+export const changeOrderKeys = {
+  all: ["change-orders"] as const,
+  project: (projectId: string) => [...changeOrderKeys.all, projectId] as const,
+  list: (projectId: string, filter?: string) =>
+    [...changeOrderKeys.project(projectId), filter ?? "all"] as const,
+};
+
+export const complianceKeys = {
+  all: ["compliance"] as const,
+  workerCertifications: (workerId: string) =>
+    [...complianceKeys.all, "worker-certifications", workerId] as const,
+  toolBoxTalks: (projectId?: string) =>
+    [...complianceKeys.all, "tool-box-talks", projectId] as const,
+  toolBoxTalkTemplates: () =>
+    [...complianceKeys.all, "tool-box-talk-templates"] as const,
+  safetyDashboard: (projectId: string) =>
+    [
+      ...complianceKeys.all,
+      "safety-intelligence-dashboard",
+      projectId,
+    ] as const,
+  safetyTrends: (projectId: string) =>
+    [...complianceKeys.all, "safety-intelligence-trends", projectId] as const,
+  insuranceCertificates: (projectId?: string) =>
+    [...complianceKeys.all, "insurance-certificates", projectId] as const,
+  dashboardSummary: () =>
+    [...complianceKeys.all, "compliance-dashboard-summary"] as const,
+  alerts: (severity?: string) =>
+    [...complianceKeys.all, "compliance-alerts", severity] as const,
+};
+
+export const laborKeys = {
+  all: ["labor"] as const,
+  workersList: (tradeFilter?: string) =>
+    [...laborKeys.all, "workers-list", tradeFilter ?? "all"] as const,
+  workerDetail: (id: string) => [...laborKeys.all, "worker", id] as const,
+  timecards: (projectId?: string) =>
+    [...laborKeys.all, "timecards", projectId ?? "all"] as const,
+  capacitySummary: (startDate: string, endDate: string, projectId?: string) =>
+    [
+      ...laborKeys.all,
+      "capacity-summary",
+      startDate,
+      endDate,
+      projectId ?? "all",
+    ] as const,
+  burnoutAlerts: () => [...laborKeys.all, "burnout-alerts"] as const,
+  allShifts: (startDate: string, endDate: string, projectId?: string) =>
+    [
+      ...laborKeys.all,
+      "all-shifts",
+      startDate,
+      endDate,
+      projectId ?? "all",
+    ] as const,
+};
+
+export const documentKeys = {
+  all: ["documents"] as const,
+  project: (projectId: string) => [...documentKeys.all, projectId] as const,
+  list: (projectId: string, folderId?: string) =>
+    [...documentKeys.project(projectId), folderId ?? "root"] as const,
+  docsForVersions: (projectId: string) =>
+    [...documentKeys.all, "docs-for-versions", projectId] as const,
+  versions: (docId: string) =>
+    [...documentKeys.all, "doc-versions", docId] as const,
+  approvals: (docId: string) =>
+    [...documentKeys.all, "doc-approvals", docId] as const,
+  revisionCompare: (
+    docId: string,
+    versionA: string | number,
+    versionB: string | number,
+  ) =>
+    [
+      ...documentKeys.all,
+      "revision-compare",
+      docId,
+      String(versionA),
+      String(versionB),
+    ] as const,
+  photos: (projectId: string, category?: string) =>
+    [...documentKeys.all, "photos", projectId, category ?? "all"] as const,
+  photoStats: (projectId: string) =>
+    [...documentKeys.all, "photo-stats", projectId] as const,
+  blueprintPins: (versionId: string) =>
+    [...documentKeys.all, "blueprint-pins", versionId] as const,
+  blueprints: (projectId: string) =>
+    [...documentKeys.all, "blueprints", projectId] as const,
+};
+
+export const equipmentKeys = {
+  all: ["equipment"] as const,
+  detail: (id: string) => [...equipmentKeys.all, id] as const,
+  list: (filter?: string, category?: string) =>
+    [...equipmentKeys.all, filter ?? "all", category ?? "all"] as const,
+  fuelLogs: (id: string) => [...equipmentKeys.all, "fuel-logs", id] as const,
+  fuelSummary: (id: string) =>
+    [...equipmentKeys.all, "fuel-summary", id] as const,
+  mileageLogs: (id: string) =>
+    [...equipmentKeys.all, "mileage-logs", id] as const,
+  mileageSummary: (year?: number) =>
+    [
+      ...equipmentKeys.all,
+      "mileage-summary",
+      year?.toString() ?? "all",
+    ] as const,
+};
+export const fieldOpsKeys = {
+  all: ["field-ops"] as const,
+  utilityLocates: (projectId: string) =>
+    [...fieldOpsKeys.all, "utility-locates", projectId] as const,
+  siteLogistics: (projectId: string) =>
+    [...fieldOpsKeys.all, "site-logistics", projectId] as const,
+  safetyIncidents: (projectId?: string, status?: string) =>
+    [
+      ...fieldOpsKeys.all,
+      "safety-incidents",
+      projectId ?? "all",
+      status ?? "all",
+    ] as const,
+  resourceBookings: (projectId: string) =>
+    [...fieldOpsKeys.all, "resource-bookings", projectId] as const,
+  punchList: (projectId: string, status?: string) =>
+    [...fieldOpsKeys.all, "punch-list", projectId, status ?? "all"] as const,
+  inspections: (projectId: string, status?: string) =>
+    [...fieldOpsKeys.all, "inspections", projectId, status ?? "all"] as const,
+  fipChecklists: (projectId: string) =>
+    [...fieldOpsKeys.all, "fip-checklists", projectId] as const,
+  wasteManagement: (projectId: string) =>
+    [...fieldOpsKeys.all, "waste-management", projectId] as const,
+};
+export const financeKeys = {
+  all: ["finance"] as const,
+  retainageSummary: (projectId: string) =>
+    [...financeKeys.all, "retainage-summary", projectId] as const,
+  retainageRecords: (projectId: string) =>
+    [...financeKeys.all, "retainage-records", projectId] as const,
+  perDiem: (projectId: string) =>
+    [...financeKeys.all, "per-diem", projectId] as const,
+  paymentApplications: (projectId: string) =>
+    [...financeKeys.all, "payment-applications", projectId] as const,
+  checkRuns: () => [...financeKeys.all, "check-runs"] as const,
+  pendingPayables: () => [...financeKeys.all, "pending-payables"] as const,
+};
+export const inventoryKeys = {
+  all: ["inventory"] as const,
+  material: (id: string) => [...inventoryKeys.all, "material", id] as const,
+  summary: (projectId: string) =>
+    [...inventoryKeys.all, "summary", projectId] as const,
+  materials: (projectId: string, status?: string) =>
+    [...inventoryKeys.all, "materials", projectId, status ?? "all"] as const,
+};
+
+export const notificationKeys = {
+  all: ["notifications"] as const,
+  list: (filter?: string) =>
+    [...notificationKeys.all, "list", filter ?? "all"] as const,
+  count: () => [...notificationKeys.all, "count"] as const,
+  preferences: () => [...notificationKeys.all, "preferences"] as const,
+};
+
+export const permitKeys = {
+  all: ["permits"] as const,
+  list: (projectId?: string) =>
+    [...permitKeys.all, projectId ?? "all"] as const,
+};
+
+export const portalKeys = {
+  all: ["portals"] as const,
+  client: (token: string) => [...portalKeys.all, "client", token] as const,
+};
+
+export const procurementKeys = {
+  all: ["procurement"] as const,
+  vendors: () => [...procurementKeys.all, "vendors"] as const,
+  vendorLeaderboard: () =>
+    [...procurementKeys.all, "vendor-leaderboard"] as const,
+  vendorProfile: (id: string) =>
+    [...procurementKeys.all, "vendor-profile", id] as const,
+  vendorLogs: (id: string) =>
+    [...procurementKeys.all, "vendor-logs", id] as const,
+  purchaseOrders: (projectId: string, status?: string) =>
+    [
+      ...procurementKeys.all,
+      "purchase-orders",
+      projectId,
+      status ?? "all",
+    ] as const,
+  purchaseOrderDetail: (id: string) =>
+    [...procurementKeys.all, "purchase-order", id] as const,
+};
+
+export const projectKeys = {
+  all: ["projects"] as const,
+  list: (search?: string) =>
+    [...projectKeys.all, "list", search ?? "all"] as const,
+  detail: (id: string) => [...projectKeys.all, "detail", id] as const,
+  directory: (projectId: string) =>
+    [...projectKeys.all, "directory", projectId] as const,
+  timeline: (projectId: string) =>
+    [...projectKeys.all, "timeline", projectId] as const,
+  timelineOverdue: (projectId: string) =>
+    [...projectKeys.all, "timeline-overdue", projectId] as const,
+  health: (id: string) => [...projectKeys.all, "health", id] as const,
+  updates: (id: string) => [...projectKeys.all, "updates", id] as const,
+  meetings: (projectId: string) =>
+    [...projectKeys.all, "meetings", projectId] as const,
+  meetingDetail: (meetingId: string) =>
+    [...projectKeys.all, "meeting", meetingId] as const,
+  lienWaivers: (id: string) =>
+    [...projectKeys.all, "lien-waivers", id] as const,
+  taskVelocity: (projectId: string) =>
+    [...projectKeys.all, "task-velocity", projectId] as const,
+  riskRadar: (projectId: string) =>
+    [...projectKeys.all, "risk-radar", projectId] as const,
+  forecast: (projectId: string) =>
+    [...projectKeys.all, "forecast", projectId] as const,
+  cashflowForecast: (projectId: string) =>
+    [...projectKeys.all, "cashflow-forecast", projectId] as const,
+};
+export const reportKeys = {
+  all: ["reports"] as const,
+  weatherDelays: (projectId: string, typeFilter?: string) =>
+    [
+      ...reportKeys.all,
+      "weather-delays",
+      projectId,
+      typeFilter ?? "all",
+    ] as const,
+  weatherDelaysSummary: (projectId: string) =>
+    [...reportKeys.all, "weather-delays-summary", projectId] as const,
+  progress: (projectId: string, period: string, offset: number) =>
+    [...reportKeys.all, "progress", projectId, period, offset] as const,
+  daily: (projectId?: string) =>
+    [...reportKeys.all, "daily", projectId ?? "all"] as const,
+};
+export const rfiKeys = {
+  all: ["rfis"] as const,
+  list: (projectId: string, filter?: string) =>
+    [...rfiKeys.all, "list", projectId, filter ?? "all"] as const,
+  detail: (id: string) => [...rfiKeys.all, "detail", id] as const,
+  routingRules: (projectId: string) =>
+    [...rfiKeys.all, "routing-rules", projectId] as const,
+};
+export const settingKeys = {
+  all: ["settings"] as const,
+  invitations: () => [...settingKeys.all, "invitations"] as const,
+  erpConnections: () => [...settingKeys.all, "erp-connections"] as const,
+};
+export const subcontractorKeys = {
+  all: ["subcontractors"] as const,
+  list: (search?: string) =>
+    [...subcontractorKeys.all, "list", search ?? "all"] as const,
+  expiring: () => [...subcontractorKeys.all, "expiring"] as const,
+  detail: (id: string) => [...subcontractorKeys.all, "detail", id] as const,
+  genome: (id: string) => [...subcontractorKeys.all, "genome", id] as const,
+};
+export const submittalKeys = {
+  all: ["submittals"] as const,
+  list: (projectId: string) =>
+    [...submittalKeys.all, "list", projectId] as const,
+  detail: (id: string) => [...submittalKeys.all, "detail", id] as const,
+};
