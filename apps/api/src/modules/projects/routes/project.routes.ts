@@ -122,6 +122,33 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Bulk import projects
+  fastify.post(
+    "/bulk-import",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles(["admin", "owner", "manager"]),
+      ],
+    },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const userId = request.userId!;
+
+      const body = z.array(createProjectSchema).parse(request.body);
+
+      const result = await ProjectService.bulkCreateProjects(
+        tenantId,
+        userId,
+        body,
+      );
+
+      await fastify.cache.invalidateByPattern(`projects:${tenantId}:*`);
+      return sendCreated(reply, { count: result.count });
+    },
+  );
+
   // Create project
   fastify.post(
     "/",

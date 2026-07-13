@@ -119,3 +119,24 @@ export const completeTask = async (id: string, tenantId: string) => {
 
   return { data: task };
 };
+
+export const bulkCreateTasks = async (
+  tenantId: string,
+  projectId: string,
+  tasks: Record<string, unknown>[],
+) => {
+  const data = tasks.map((t) => ({
+    tenantId,
+    projectId,
+    title: String(t.title || ""),
+    description: t.description ? String(t.description) : null,
+    priority: t.priority ? String(t.priority) : "medium",
+    status: t.status ? String(t.status) : "todo",
+    startDate: t.startDate ? new Date(t.startDate as string) : undefined,
+    dueDate: t.dueDate ? new Date(t.dueDate as string) : undefined,
+  }));
+  return prisma.task.createMany({
+    data,
+    skipDuplicates: true,
+  });
+};

@@ -272,3 +272,24 @@ export const deleteBudgetItem = async (id: string, tenantId: string) => {
 
   return { data: true };
 };
+
+export const bulkCreateBudgetItems = async (
+  tenantId: string,
+  projectId: string,
+  items: Record<string, unknown>[],
+) => {
+  const data = items.map((i) => ({
+    tenantId,
+    projectId,
+    category: String(i.category || ""),
+    description: String(i.description || ""),
+    notes: i.notes ? String(i.notes) : null,
+    estimatedCost: Number(i.estimatedCost),
+    actualCost: i.actualCost ? Number(i.actualCost) : 0,
+    dueDate: i.dueDate ? new Date(i.dueDate as string) : undefined,
+  }));
+  return prisma.budgetItem.createMany({
+    data,
+    skipDuplicates: true,
+  });
+};

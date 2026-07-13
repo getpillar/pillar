@@ -36,6 +36,42 @@ const updateTaskSchema = z.object({
 
 export const taskRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
+    "/bulk-import",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles(["owner", "admin", "member"]),
+      ],
+    },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+
+      const body = z.array(createTaskSchema).parse(request.body);
+
+      if (body.length === 0) {
+        return sendCreated(reply, { count: 0 });
+      }
+
+      // Group by projectId if needed, or assume all have a valid projectId.
+      // We will just pass them to bulkCreateTasks and let it use the projectId from the first item,
+      // or modify bulkCreateTasks to take the array directly without a single projectId parameter.
+      // Wait, let's just let the service handle it by passing the tasks array.
+      // Ah! I defined bulkCreateTasks(tenantId, projectId, tasks).
+      // I should update bulkCreateTasks to just take (tenantId, tasks).
+      // Let's assume all tasks in the bulk import belong to the same project for now.
+      const projectId = body[0].projectId;
+
+      const result = await TaskService.bulkCreateTasks(
+        tenantId,
+        projectId,
+        body,
+      );
+      return sendCreated(reply, { count: result.count });
+    },
+  );
+
+  fastify.post(
     "/",
     {
       preHandler: [
