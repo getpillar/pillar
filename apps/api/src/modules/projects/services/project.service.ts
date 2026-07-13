@@ -150,3 +150,25 @@ export const getProjectDashboard = async (id: string, tenantId: string) => {
     tasksTotal: totalTasks,
   };
 };
+
+export const bulkCreateProjects = async (
+  tenantId: string,
+  userId: string | undefined,
+  projects: Record<string, unknown>[],
+) => {
+  const data = projects.map((p) => ({
+    tenantId,
+    createdBy: userId,
+    name: String(p.name || ""),
+    description: p.description ? String(p.description) : null,
+    status: p.status ? String(p.status) : "planning",
+    startDate: p.startDate ? new Date(p.startDate as string) : undefined,
+    estimatedEnd: p.estimatedEnd
+      ? new Date(p.estimatedEnd as string)
+      : undefined,
+  }));
+  return prisma.project.createMany({
+    data,
+    skipDuplicates: true,
+  });
+};

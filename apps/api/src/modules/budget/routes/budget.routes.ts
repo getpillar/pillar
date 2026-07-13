@@ -100,6 +100,28 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       return sendSuccess(reply, result);
     },
   );
+  fastify.post(
+    "/bulk-import",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+
+      const body = z.array(createBudgetItemSchema).parse(request.body);
+
+      if (body.length === 0) {
+        return sendCreated(reply, { count: 0 });
+      }
+
+      const projectId = body[0].projectId;
+      const result = await BudgetService.bulkCreateBudgetItems(
+        tenantId,
+        projectId,
+        body,
+      );
+
+      return sendCreated(reply, { count: result.count });
+    },
+  );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = request.tenantId!;
