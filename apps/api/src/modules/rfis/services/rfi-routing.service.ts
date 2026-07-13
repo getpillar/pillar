@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { logger } from "@/common/logger.js";
+import { resolveAssignee as resolveAssigneeRule } from "../domain/rfi-routing.rules.js";
 
 export const getRoutingRules = async (projectId: string, tenantId: string) => {
   const rules = await prisma.specSectionRoutingRule.findMany({
@@ -65,11 +66,6 @@ export const deleteRoutingRule = async (id: string, tenantId: string) => {
   }
 };
 
-/**
- * Resolves the assignee for an RFI based on its spec section.
- * Uses prefix matching (e.g. "03" matches "03 30 00").
- * Returns the most specific (longest) match.
- */
 export const resolveAssignee = async (
   projectId: string,
   specSection: string,
@@ -80,17 +76,5 @@ export const resolveAssignee = async (
     where: { projectId },
   });
 
-  let bestMatch: (typeof rules)[0] | null = null;
-  let bestMatchLength = 0;
-
-  for (const rule of rules) {
-    if (specSection.startsWith(rule.specSection)) {
-      if (rule.specSection.length > bestMatchLength) {
-        bestMatch = rule;
-        bestMatchLength = rule.specSection.length;
-      }
-    }
-  }
-
-  return bestMatch;
+  return resolveAssigneeRule(specSection, rules);
 };
