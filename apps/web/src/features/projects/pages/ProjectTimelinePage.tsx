@@ -1,4 +1,15 @@
-import { Calendar, AlertTriangle, Clock, CheckCircle } from "lucide-react";
+import {
+  Calendar,
+  AlertTriangle,
+  Clock,
+  CheckCircle,
+  Upload,
+} from "lucide-react";
+import { useParams } from "react-router-dom";
+import { useState } from "react";
+import { CsvImportModal } from "@/components/ui/CsvImportModal";
+import { tasksApi } from "@/lib/api/tasks.api";
+import { useQueryClient } from "@tanstack/react-query";
 
 interface TimelineTaskItem {
   id: string;
@@ -17,7 +28,17 @@ interface TimelineTaskItem {
 import { useProjectTimeline } from "@/features/projects/hooks/useProjectTimeline";
 
 export function ProjectTimelinePage() {
+  const { projectId } = useParams<{ projectId: string }>();
   const { isLoading, timelineData, overdueTasks } = useProjectTimeline();
+  const [showImport, setShowImport] = useState(false);
+  const queryClient = useQueryClient();
+
+  const handleImport = async (data: Record<string, unknown>[]) => {
+    // Add projectId to each task row before sending
+    const tasksWithProject = data.map((t) => ({ ...t, projectId }));
+    await tasksApi.bulkCreate(tasksWithProject);
+    await queryClient.invalidateQueries({ queryKey: ["timeline", projectId] });
+  };
 
   if (isLoading) {
     return (
@@ -102,7 +123,28 @@ export function ProjectTimelinePage() {
             </div>
           )}
         </div>
+        <button
+          onClick={() => setShowImport(true)}
+          className="inline-flex items-center justify-center gap-2 px-3 py-1.5 bg-[#111] border border-[#1A1A1A] text-white text-xs font-semibold tracking-[0.1em] uppercase hover:bg-[#1A1A1A] transition-all duration-300 rounded"
+        >
+          <Upload className="h-3 w-3" strokeWidth={1.5} />
+          Import
+        </button>
       </div>
+
+      <CsvImportModal
+        isOpen={showImport}
+        onClose={() => setShowImport(false)}
+        title="Import Tasks"
+        fields={[
+          { key: "title", label: "Task Title", required: true },
+          { key: "description", label: "Description" },
+          { key: "priority", label: "Priority (low, medium, high, urgent)" },
+          { key: "startDate", label: "Start Date (YYYY-MM-DD)" },
+          { key: "dueDate", label: "Due Date (YYYY-MM-DD)" },
+        ]}
+        onImport={handleImport}
+      />
 
       {/* Overdue Alert */}
       {overdueTasks.length > 0 && (

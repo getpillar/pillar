@@ -11,9 +11,14 @@ import {
   X,
   LayoutGrid,
   Map as MapIcon,
+  Upload,
 } from "lucide-react";
 import { CardGridSkeleton } from "@/components/ui/CardSkeleton";
 import { ProjectMapView } from "@/features/projects/components/ProjectMapView";
+import { CsvImportModal } from "@/components/ui/CsvImportModal";
+import { projectsApi } from "@/lib/api/projects.api";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 /** Strip empty-string values so optional fields don't fail Zod validation */
 function sanitizeFormData(
@@ -104,6 +109,14 @@ export function ProjectsPage() {
     createMutation,
   } = useProjectsList();
 
+  const [showImport, setShowImport] = useState(false);
+  const queryClient = useQueryClient();
+
+  const handleImport = async (data: Record<string, unknown>[]) => {
+    await projectsApi.bulkCreate(data);
+    await queryClient.invalidateQueries({ queryKey: ["projects"] });
+  };
+
   return (
     <div className="max-w-7xl mx-auto space-y-8">
       {/* Header */}
@@ -120,13 +133,22 @@ export function ProjectsPage() {
             workspaces
           </p>
         </div>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#A68B5B] text-[#0A0A0A] text-xs font-semibold tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-all duration-300 rounded shrink-0 self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" strokeWidth={1.5} />
-          New Project
-        </button>
+        <div className="flex items-center gap-3 shrink-0 self-start sm:self-auto">
+          <button
+            onClick={() => setShowImport(true)}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#111] border border-[#1A1A1A] text-white text-xs font-semibold tracking-[0.1em] uppercase hover:bg-[#1A1A1A] transition-all duration-300 rounded"
+          >
+            <Upload className="h-4 w-4" strokeWidth={1.5} />
+            Import CSV
+          </button>
+          <button
+            onClick={() => setShowCreate(true)}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#A68B5B] text-[#0A0A0A] text-xs font-semibold tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-all duration-300 rounded"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            New Project
+          </button>
+        </div>
       </div>
 
       {/* Search & Filter */}
@@ -141,6 +163,24 @@ export function ProjectsPage() {
             className="w-full pl-11 pr-4 py-3 bg-[#0A0A0A] border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 transition-all duration-300 rounded"
           />
         </div>
+
+        <CsvImportModal
+          isOpen={showImport}
+          onClose={() => setShowImport(false)}
+          title="Import Projects"
+          fields={[
+            { key: "name", label: "Project Name", required: true },
+            { key: "description", label: "Description" },
+            {
+              key: "projectType",
+              label: "Type (e.g. commercial, residential)",
+            },
+            { key: "status", label: "Status (e.g. active, planning)" },
+            { key: "address", label: "Address" },
+            { key: "budget", label: "Budget" },
+          ]}
+          onImport={handleImport}
+        />
 
         <div className="flex items-center gap-2 bg-[#0A0A0A] border border-[#1A1A1A] rounded p-1">
           <button

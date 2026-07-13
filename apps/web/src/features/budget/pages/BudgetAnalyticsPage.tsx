@@ -5,9 +5,14 @@ import {
   TrendingUp,
   TrendingDown,
   AlertTriangle,
+  Upload,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { BudgetBurndownChart } from "@/features/budget/components/BudgetBurndownChart";
+import { CsvImportModal } from "@/components/ui/CsvImportModal";
+import { budgetApi } from "@/lib/api/budget.api";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import {
   useBudgetAnalytics,
   useBudgetBurndown,
@@ -66,6 +71,14 @@ type TrendDatum = {
 
 export function BudgetAnalyticsPage() {
   const { projectId, analytics, isLoading } = useBudgetAnalytics();
+  const [showImport, setShowImport] = useState(false);
+  const queryClient = useQueryClient();
+
+  const handleImport = async (data: Record<string, unknown>[]) => {
+    const itemsWithProject = data.map((d) => ({ ...d, projectId }));
+    await budgetApi.bulkCreate(itemsWithProject);
+    await queryClient.invalidateQueries({ queryKey: ["budget", projectId] });
+  };
 
   if (isLoading) {
     return (
@@ -121,14 +134,42 @@ export function BudgetAnalyticsPage() {
             Budget Analytics
           </h1>
         </div>
-        <Link
-          to="/expenses"
-          className="flex items-center gap-2 px-4 py-2 bg-[#A68B5B]/10 text-[#A68B5B] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#A68B5B]/20 transition-colors border border-[#A68B5B]/20"
-        >
-          <DollarSign className="h-4 w-4" />
-          View Expense Log
-        </Link>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowImport(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-[#111] border border-[#1A1A1A] text-white text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#1A1A1A] transition-colors rounded"
+          >
+            <Upload className="h-4 w-4" />
+            Import CSV
+          </button>
+          <Link
+            to="/expenses"
+            className="flex items-center gap-2 px-4 py-2 bg-[#A68B5B]/10 text-[#A68B5B] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#A68B5B]/20 transition-colors border border-[#A68B5B]/20 rounded"
+          >
+            <DollarSign className="h-4 w-4" />
+            View Expense Log
+          </Link>
+        </div>
       </div>
+
+      <CsvImportModal
+        isOpen={showImport}
+        onClose={() => setShowImport(false)}
+        title="Import Budget Items"
+        fields={[
+          {
+            key: "category",
+            label: "Category (labor, materials, equipment, etc)",
+            required: true,
+          },
+          { key: "description", label: "Description", required: true },
+          { key: "estimatedCost", label: "Estimated Cost", required: true },
+          { key: "actualCost", label: "Actual Cost" },
+          { key: "notes", label: "Notes" },
+          { key: "dueDate", label: "Due Date (YYYY-MM-DD)" },
+        ]}
+        onImport={handleImport}
+      />
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
