@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { generateLevelingMatrix } from "../domain/bid-leveling.rules.js";
 
 export interface AddAdjustmentData {
   bidPackageItemId?: string;
@@ -27,50 +28,37 @@ export const bidLevelingService = {
 
     if (!pkg) return null;
 
-    // Build the matrix data structure
-    const matrix = {
-      bidPackage: {
-        id: pkg.id,
-        title: pkg.title,
-      },
-      bids: pkg.bids.map((bid) => {
-        let adjustedTotal = bid.totalAmount.toNumber();
-        
-        // Add all plugs to the adjusted total
-        for (const adj of bid.adjustments) {
-          adjustedTotal += adj.amount.toNumber();
-        }
-
-        return {
-          id: bid.id,
-          subcontractorId: bid.subcontractorId,
-          subcontractorName: bid.subcontractor.companyName,
-          totalAmount: bid.totalAmount.toNumber(),
-          adjustedTotal,
-          items: bid.items.map((item) => ({
-            id: item.id,
-            bidPackageItemId: item.bidPackageItemId,
-            amount: item.amount.toNumber(),
-            isIncluded: item.isIncluded,
-            notes: item.notes,
-          })),
-          adjustments: bid.adjustments.map((adj) => ({
-            id: adj.id,
-            bidPackageItemId: adj.bidPackageItemId,
-            amount: adj.amount.toNumber(),
-            reason: adj.reason,
-          })),
-        };
-      }),
-      packageItems: pkg.items.map((item) => ({
+    const formattedPkg = {
+      id: pkg.id,
+      title: pkg.title,
+      items: pkg.items.map((item) => ({
         id: item.id,
         description: item.description,
-        estimatedQuantity: item.estimatedQuantity?.toNumber(),
+        estimatedQuantity: item.estimatedQuantity?.toNumber() ?? null,
         unit: item.unit,
+      })),
+      bids: pkg.bids.map((bid) => ({
+        id: bid.id,
+        subcontractorId: bid.subcontractorId,
+        subcontractorName: bid.subcontractor.companyName,
+        totalAmount: bid.totalAmount.toNumber(),
+        items: bid.items.map((item) => ({
+          id: item.id,
+          bidPackageItemId: item.bidPackageItemId,
+          amount: item.amount.toNumber(),
+          isIncluded: item.isIncluded,
+          notes: item.notes,
+        })),
+        adjustments: bid.adjustments.map((adj) => ({
+          id: adj.id,
+          bidPackageItemId: adj.bidPackageItemId,
+          amount: adj.amount.toNumber(),
+          reason: adj.reason,
+        })),
       })),
     };
 
-    return matrix;
+    return generateLevelingMatrix(formattedPkg);
   },
 
   async addAdjustment(bidId: string, userId: string, data: AddAdjustmentData) {
