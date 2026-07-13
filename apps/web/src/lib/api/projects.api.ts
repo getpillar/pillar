@@ -10,6 +10,8 @@ export const projectsApi = {
   list: (params?: Record<string, string>) => api.get("/projects", { params }),
   get: (id: string) => api.get(`/projects/${id}`),
   create: (data: Record<string, unknown>) => api.post("/projects", data),
+  bulkCreate: (data: Record<string, unknown>[]) =>
+    api.post("/projects/bulk-import", data),
   update: (id: string, data: Record<string, unknown>) =>
     api.patch(`/projects/${id}`, data),
   delete: (id: string) => api.delete(`/projects/${id}`),
