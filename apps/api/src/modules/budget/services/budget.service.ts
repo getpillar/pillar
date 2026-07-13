@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { calculateBudgetBurndown } from "../domain/burndown.rules.js";
 
 export const getBudgetAnalytics = async (
   projectId: string,
@@ -131,85 +132,19 @@ export const getBudgetBurndown = async (
     where: { projectId, tenantId },
   });
 
-  const totalBudget = budgetItems.reduce(
-    (sum, item) => sum + Number(item.estimatedCost),
-    0,
-  );
+  const inputs = {
+    project,
+    budgetItems: budgetItems.map((i) => ({
+      estimatedCost: Number(i.estimatedCost),
+    })),
+    expenses: expenses.map((e) => ({
+      expenseDate: e.expenseDate,
+      amount: Number(e.amount),
+    })),
+    tasks,
+  };
 
-  const totalTasks = tasks.length;
-
-  const start = project.startDate || project.createdAt;
-  const end =
-    project.estimatedEnd ||
-    new Date(start.getTime() + 180 * 24 * 60 * 60 * 1000); // default 6 months if missing
-
-  const periods: Date[] = [];
-  let current = new Date(start.getFullYear(), start.getMonth(), 1); // Start of first month
-  const endDate = new Date(end.getFullYear(), end.getMonth() + 1, 0); // End of last month
-
-  while (current <= endDate) {
-    const periodEnd = new Date(
-      current.getFullYear(),
-      current.getMonth() + 1,
-      0,
-    ); // last day of month
-    periods.push(periodEnd);
-    current = new Date(current.getFullYear(), current.getMonth() + 1, 1);
-  }
-
-  // Ensure today's month is included if the project is currently active
-  const today = new Date();
-  const todayPeriodEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-  if (!periods.some((p) => p.getTime() === todayPeriodEnd.getTime())) {
-    if (todayPeriodEnd >= periods[0]) {
-      // If it hasn't ended yet
-      periods.push(todayPeriodEnd);
-    }
-  }
-
-  // Sort periods to be sure
-  periods.sort((a, b) => a.getTime() - b.getTime());
-
-  const totalDays = Math.max(
-    1,
-    (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
-  );
-
-  const data = periods.map((periodEnd) => {
-    // PV: Linear distribution
-    const elapsedDays = Math.max(
-      0,
-      (periodEnd.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
-    );
-    let plannedValue = 0;
-    if (elapsedDays >= totalDays) {
-      plannedValue = totalBudget;
-    } else {
-      plannedValue = totalBudget * (elapsedDays / totalDays);
-    }
-
-    // AC: Sum of expenses
-    const actualCost = expenses
-      .filter((e) => e.expenseDate <= periodEnd)
-      .reduce((sum, e) => sum + Number(e.amount), 0);
-
-    // EV: Earned Value
-    const completedTasksCount = tasks.filter((t) => {
-      const completedDate =
-        t.completedAt || (t.status === "completed" ? t.updatedAt : null);
-      return completedDate && completedDate <= periodEnd;
-    }).length;
-
-    const earnedValue =
-      totalTasks > 0 ? totalBudget * (completedTasksCount / totalTasks) : 0;
-
-    return {
-      date: periodEnd.toISOString().substring(0, 7), // "YYYY-MM"
-      plannedValue: Math.round(plannedValue),
-      actualCost: Math.round(actualCost),
-      earnedValue: Math.round(earnedValue),
-    };
-  });
+  const data = calculateBudgetBurndown(inputs);
 
   return { data };
 };
