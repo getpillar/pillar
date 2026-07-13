@@ -1,6 +1,7 @@
 import { prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
+import { calculateChangeOrderSummary } from "../domain/change-order.rules.js";
 
 export const validateBudgetItemIds = async (
   tenantId: string,
@@ -53,25 +54,7 @@ export const getProjectChangeOrders = async (
     take: 50,
   });
 
-  const summary = {
-    totalCount: changeOrders.length,
-    totalEstimated: changeOrders.reduce(
-      (sum, co) => sum + (Number(co.estimatedCost) || 0),
-      0,
-    ),
-    totalApproved: changeOrders
-      .filter((co) => co.status === "approved")
-      .reduce(
-        (sum, co) =>
-          sum + (Number(co.approvedCost) || Number(co.estimatedCost) || 0),
-        0,
-      ),
-    pendingCount: changeOrders.filter((co) =>
-      ["draft", "submitted", "under_review"].includes(co.status),
-    ).length,
-    approvedCount: changeOrders.filter((co) => co.status === "approved").length,
-    rejectedCount: changeOrders.filter((co) => co.status === "rejected").length,
-  };
+  const summary = calculateChangeOrderSummary(changeOrders);
 
   return { data: { items: changeOrders, summary } };
 };

@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { calculateCapacitySummary } from "../domain/capacity.rules.js";
 
 export const getCapacitySummary = async (
   tenantId: string,
@@ -20,8 +21,6 @@ export const getCapacitySummary = async (
   const workers = await prisma.worker.findMany({
     where: workersWhere,
   });
-
-  const totalWorkers = workers.length;
 
   const shiftWhere: Record<string, unknown> = {
     tenantId,
@@ -47,55 +46,23 @@ export const getCapacitySummary = async (
     },
   });
 
-  const projectsMap = new Map<
-    string,
-    {
-      projectId: string;
-      projectName: string;
-      workersAssigned: Set<string>;
-      hoursScheduled: number;
-    }
-  >();
-  let totalHoursScheduled = 0;
-
-  for (const shift of shifts) {
-    totalHoursScheduled += Number(shift.hoursScheduled);
-
-    const projectId = shift.projectId;
-    let projectData = projectsMap.get(projectId);
-    if (!projectData) {
-      projectData = {
-        projectId,
-        projectName: shift.project.name,
-        workersAssigned: new Set<string>(),
-        hoursScheduled: 0,
-      };
-      projectsMap.set(projectId, projectData);
-    }
-
-    projectData.workersAssigned.add(shift.workerId);
-    projectData.hoursScheduled += Number(shift.hoursScheduled);
-  }
-
-  let totalHoursAvailable = 0;
-  const msPerDay = 1000 * 60 * 60 * 24;
-  const numDays =
-    Math.ceil((endDate.getTime() - startDate.getTime()) / msPerDay) + 1;
-  const numWorkDays = Math.max(0, numDays);
-
-  for (const worker of workers) {
-    totalHoursAvailable += (worker.maxHoursPerWeek / 5) * numWorkDays;
-  }
+  const result = calculateCapacitySummary({
+    startDate,
+    endDate,
+    workers: workers.map((w) => ({
+      maxHoursPerWeek: Number(w.maxHoursPerWeek),
+    })),
+    shifts: shifts.map((s) => ({
+      projectId: s.projectId,
+      projectName: s.project.name,
+      workerId: s.workerId,
+      hoursScheduled: Number(s.hoursScheduled),
+    })),
+  });
 
   const summary = {
     date: `${query.startDate} to ${query.endDate}`,
-    totalWorkers,
-    totalHoursScheduled,
-    totalHoursAvailable,
-    projects: Array.from(projectsMap.values()).map((p) => ({
-      ...p,
-      workersAssigned: p.workersAssigned.size,
-    })),
+    ...result,
   };
 
   return { data: summary };

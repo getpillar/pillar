@@ -10,7 +10,7 @@ export interface GsaRate {
 }
 
 // Static mock of GSA rates for demonstration purposes.
-// In a real application, this might load from a JSON file updated annually
+// Todo: this might load from a JSON file updated annually
 // or make a request to https://api.gsa.gov/travel/perdiem/v2/
 const MOCK_GSA_RATES: Record<string, GsaRate> = {
   "10001": {

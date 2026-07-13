@@ -1,30 +1,8 @@
 import { prisma } from "@pillar/database";
-
-interface ScoreEntry {
-  score: number;
-  weight: { toNumber: () => number } | number;
-}
-
-function weightedAvg(entries: ScoreEntry[]): number | null {
-  if (entries.length === 0) return null;
-  const total = entries.reduce((s, e) => {
-    const w = typeof e.weight === "number" ? e.weight : e.weight.toNumber();
-    return s + w;
-  }, 0);
-  if (total === 0) return null;
-  const sum = entries.reduce((s, e) => {
-    const w = typeof e.weight === "number" ? e.weight : e.weight.toNumber();
-    return s + e.score * w;
-  }, 0);
-  return sum / total;
-}
-
-function riskCategory(overall: number): "low" | "medium" | "high" | "critical" {
-  if (overall >= 80) return "low";
-  if (overall >= 60) return "medium";
-  if (overall >= 40) return "high";
-  return "critical";
-}
+import {
+  computeVendorScoreRule,
+  calculateProjectConcentrationRisk,
+} from "../domain/vendor-risk.rules.js";
 
 export const computeVendorScore = async (
   vendorId: string,
@@ -35,28 +13,14 @@ export const computeVendorScore = async (
     orderBy: { loggedAt: "desc" },
   });
 
-  const delivery = logs.filter((l) => l.category.startsWith("delivery_"));
-  const quality = logs.filter((l) => l.category.startsWith("quality_"));
-  const price = logs.filter((l) => l.category.startsWith("price_"));
+  const formattedLogs = logs.map((l) => ({
+    category: l.category,
+    score: l.score,
+    weight: typeof l.weight === "number" ? l.weight : l.weight.toNumber(),
+    loggedAt: l.loggedAt,
+  }));
 
-  const deliveryScore = weightedAvg(delivery as ScoreEntry[]);
-  const qualityScore = weightedAvg(quality as ScoreEntry[]);
-  const priceScore = weightedAvg(price as ScoreEntry[]);
-
-  const overall =
-    (deliveryScore ?? 50) * 0.4 +
-    (qualityScore ?? 50) * 0.35 +
-    (priceScore ?? 50) * 0.25;
-
-  return {
-    deliveryScore,
-    qualityScore,
-    priceScore,
-    overall,
-    riskCategory: riskCategory(overall),
-    totalLogs: logs.length,
-    lastLoggedAt: logs[0]?.loggedAt ?? null,
-  };
+  return computeVendorScoreRule(formattedLogs);
 };
 
 export const getLeaderboard = async (tenantId: string) => {
@@ -219,52 +183,13 @@ export const getProjectConcentrationRisk = async (
     select: { vendorId: true, vendorName: true, totalAmount: true },
   });
 
-  const vendorMap = new Map<
-    string,
-    {
-      vendorId: string | null;
-      vendorName: string | null;
-      totalSpend: number;
-      poCount: number;
-    }
-  >();
-
-  for (const po of pos) {
-    const key = po.vendorId ?? "__unassigned__";
-    const existing = vendorMap.get(key) ?? {
-      vendorId: po.vendorId,
-      vendorName: po.vendorName,
-      totalSpend: 0,
-      poCount: 0,
-    };
-    existing.totalSpend += po.totalAmount.toNumber();
-    existing.poCount += 1;
-    vendorMap.set(key, existing);
-  }
-
-  const totalProjectSpend = Array.from(vendorMap.values()).reduce(
-    (s, v) => s + v.totalSpend,
-    0,
-  );
-
-  const vendors = Array.from(vendorMap.values()).map((v) => {
-    const concentrationPct =
-      totalProjectSpend > 0 ? (v.totalSpend / totalProjectSpend) * 100 : 0;
-    return {
-      ...v,
-      concentrationPct: Math.round(concentrationPct * 10) / 10,
-      isHighRisk: concentrationPct > 40,
-    };
-  });
-
-  vendors.sort((a, b) => b.totalSpend - a.totalSpend);
+  const formattedPOs = pos.map((po) => ({
+    vendorId: po.vendorId,
+    vendorName: po.vendorName,
+    totalAmount: po.totalAmount.toNumber(),
+  }));
 
   return {
-    data: {
-      projectId,
-      totalProjectSpend,
-      vendors,
-      hasHighRisk: vendors.some((v) => v.isHighRisk),
-    },
+    data: calculateProjectConcentrationRisk(projectId, formattedPOs),
   };
 };

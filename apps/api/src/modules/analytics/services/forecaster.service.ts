@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { calculateProjectForecast } from "../domain/forecaster.rules.js";
 
 export const generateProjectForecast = async (
   projectId: string,
@@ -17,12 +18,6 @@ export const generateProjectForecast = async (
   }
 
   const now = new Date();
-  const topFactors: Array<{
-    factor: string;
-    impact: string;
-    description?: string;
-  }> = [];
-
   // Fetch Signals
   // Task Velocity
   const tasks = await prisma.task.aggregate({
@@ -33,8 +28,6 @@ export const generateProjectForecast = async (
     where: { projectId, tenantId, status: "completed" },
     _count: { _all: true },
   });
-  const taskCompletionRate =
-    tasks._count._all > 0 ? completedTasks._count._all / tasks._count._all : 1;
 
   // Open RFIs
   const openRfis = await prisma.rFI.count({
@@ -53,7 +46,6 @@ export const generateProjectForecast = async (
   const totalWeatherDelayHours = Number(weatherDelays._sum.hoursLost || 0);
 
   // Financials
-  const budget = Number(project.budget || 0);
   const expenses = await prisma.expense.aggregate({
     where: { projectId, tenantId, status: { not: "rejected" } },
     _sum: { amount: true },
@@ -66,77 +58,33 @@ export const generateProjectForecast = async (
   });
   const totalCOs = Number(changeOrders._sum.approvedCost || 0);
 
-  // Heuristic Model
-  let scheduleRiskScore = 10; // Base risk
-  let addedDays = 0;
+  const inputs = {
+    project: {
+      startDate: project.startDate,
+      estimatedEnd: project.estimatedEnd,
+      budget: Number(project.budget || 0),
+    },
+    now,
+    tasks: {
+      total: tasks._count._all,
+      completed: completedTasks._count._all,
+    },
+    openRfis,
+    totalWeatherDelayHours,
+    financials: {
+      totalExpenses,
+      totalCOs,
+    },
+  };
 
-  if (
-    taskCompletionRate < 0.5 &&
-    now >
-      new Date(
-        project.startDate.getTime() +
-          (project.estimatedEnd.getTime() - project.startDate.getTime()) / 2,
-      )
-  ) {
-    scheduleRiskScore += 30;
-    addedDays += 14;
-    topFactors.push({
-      factor: "Low Task Velocity",
-      impact: "high",
-      description: "Less than 50% tasks completed past midpoint.",
-    });
-  }
-
-  if (openRfis > 5) {
-    scheduleRiskScore += 15;
-    addedDays += 5;
-    topFactors.push({
-      factor: "High Open RFIs",
-      impact: "medium",
-      description: `${openRfis} open RFIs delaying progress.`,
-    });
-  }
-
-  if (totalWeatherDelayHours > 24) {
-    scheduleRiskScore += 10;
-    addedDays += Math.floor(totalWeatherDelayHours / 8);
-    topFactors.push({
-      factor: "Weather Delays",
-      impact: "medium",
-      description: `${totalWeatherDelayHours} hours lost to weather.`,
-    });
-  }
-
-  scheduleRiskScore = Math.min(100, Math.max(0, scheduleRiskScore));
-
-  const predictedEndDate = new Date(project.estimatedEnd);
-  predictedEndDate.setDate(predictedEndDate.getDate() + addedDays);
-
-  const p50Date = new Date(predictedEndDate);
-  const p80Date = new Date(predictedEndDate);
-  p80Date.setDate(p80Date.getDate() + Math.floor(addedDays * 1.5) + 5);
-  const p95Date = new Date(predictedEndDate);
-  p95Date.setDate(p95Date.getDate() + Math.floor(addedDays * 2.0) + 14);
-
-  const predictedCostAtCompletion = budget + totalCOs + totalExpenses * 0.1; // Naive heuristic
-
-  let trendDirection = "stable";
-  if (scheduleRiskScore > 50) trendDirection = "deteriorating";
-  else if (scheduleRiskScore < 20) trendDirection = "improving";
+  const result = calculateProjectForecast(inputs);
 
   // Save to Database
   const forecast = await prisma.projectForecast.create({
     data: {
       tenantId,
       projectId,
-      predictedEndDate,
-      p50Date,
-      p80Date,
-      p95Date,
-      predictedCostAtCompletion,
-      scheduleRiskScore,
-      topFactors,
-      trendDirection,
+      ...result,
     },
   });
 

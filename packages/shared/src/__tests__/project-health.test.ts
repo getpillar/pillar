@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { calculateProjectHealth, ProjectHealthMetrics } from "../project-health.js";
+import {
+  calculateProjectHealth,
+  ProjectHealthMetrics,
+} from "../domain/project-health.rules.js";
 
 describe("Project Health Calculation", () => {
   const getBaseMetrics = (): ProjectHealthMetrics => ({
@@ -89,7 +92,7 @@ describe("Project Health Calculation", () => {
     metrics.tasks.overdue = 5; // 50 schedule -> -15 to overall
     metrics.budget.spent = 125000; // 50 budget -> -15 to overall
     // Score should be 70
-    
+
     const result = calculateProjectHealth(metrics);
     expect(result.score).toBe(70);
     expect(result.status).toBe("at_risk");
@@ -100,7 +103,7 @@ describe("Project Health Calculation", () => {
     metrics.tasks.overdue = 10; // 0 schedule -> -30 to overall
     metrics.budget.spent = 150000; // 0 budget -> -30 to overall
     // Score should be 40
-    
+
     const result = calculateProjectHealth(metrics);
     expect(result.score).toBe(40);
     expect(result.status).toBe("off_track");
@@ -108,7 +111,7 @@ describe("Project Health Calculation", () => {
 
   it("should override status to 'at_risk' if OSHA recordable incident exists, even if score is >= 80", () => {
     const metrics = getBaseMetrics();
-    // Only one OSHA incident: safety score is 50. 
+    // Only one OSHA incident: safety score is 50.
     // Overall score = (100*.3) + (100*.3) + (100*.2) + (50*.2) = 30 + 30 + 20 + 10 = 90
     metrics.safety.oshaRecordable = 1;
 

@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { calculateEquipmentStatus } from "../domain/equipment.rules.js";
 
 export const getEquipmentList = async (
   tenantId: string,
@@ -28,16 +29,11 @@ export const getEquipmentList = async (
   });
 
   const now = new Date();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const enriched = equipment.map((eq: any) => {
-    const maintenanceDue = eq.nextMaintenanceDate
-      ? new Date(eq.nextMaintenanceDate) <= now
-      : false;
+  const enriched = equipment.map((eq: (typeof equipment)[0]) => {
+    const status = calculateEquipmentStatus(eq, now);
     return {
       ...eq,
-      maintenanceDue,
-      totalAssignments: eq._count.assignments,
-      totalMaintenanceRecords: eq._count.maintenanceRecords,
+      ...status,
     };
   });
 

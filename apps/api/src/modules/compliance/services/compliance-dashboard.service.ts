@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { runComplianceScan } from "@/modules/compliance/lib/compliance-scanner.js";
+import { runComplianceScan } from "@/modules/compliance/domain/compliance-scanner.rules.js";
 import { logger } from "@/common/logger.js";
 
 export const getDashboardSummary = async (tenantId: string) => {

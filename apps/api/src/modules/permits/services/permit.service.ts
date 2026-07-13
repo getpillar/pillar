@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { calculatePermitStatus } from "../domain/permit.rules.js";
 
 export const getProjectPermits = async (
   projectId: string,
@@ -15,19 +16,17 @@ export const getProjectPermits = async (
 
   const now = new Date();
   const enriched = permits.map((permit) => {
-    const daysToExpiry = permit.expiresAt
-      ? Math.ceil(
-          (permit.expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-        )
-      : null;
+    const status = calculatePermitStatus(
+      {
+        expiresAt: permit.expiresAt,
+        reminderDays: permit.reminderDays,
+      },
+      now,
+    );
+
     return {
       ...permit,
-      daysToExpiry,
-      isExpired: permit.expiresAt && permit.expiresAt < now,
-      isExpiringSoon:
-        daysToExpiry !== null &&
-        daysToExpiry <= permit.reminderDays &&
-        daysToExpiry > 0,
+      ...status,
     };
   });
 
@@ -174,13 +173,20 @@ export const getExpiringPermits = async (tenantId: string) => {
     take: 50,
   });
 
-  const enriched = expiring.map((p) => ({
-    ...p,
-    daysToExpiry: Math.ceil(
-      (p.expiresAt!.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-    ),
-    isExpired: p.expiresAt! < now,
-  }));
+  const enriched = expiring.map((p) => {
+    const status = calculatePermitStatus(
+      {
+        expiresAt: p.expiresAt,
+        reminderDays: p.reminderDays,
+      },
+      now,
+    );
+
+    return {
+      ...p,
+      ...status,
+    };
+  });
 
   return { data: enriched };
 };
