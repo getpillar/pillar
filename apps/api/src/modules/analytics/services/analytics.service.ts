@@ -62,6 +62,11 @@ export const getAnalyticsSummary = async (tenantId: string) => {
       where: { tenantId },
       _count: true,
     }),
+    prisma.task.groupBy({
+      by: ["projectId", "status"],
+      where: { tenantId },
+      _count: true,
+    }),
     prisma.budgetItem.groupBy({
       by: ["category"],
       where: { tenantId },
@@ -137,6 +142,7 @@ export const getAnalyticsSummary = async (tenantId: string) => {
       projects,
       projectBudgetStats,
       budgetStatusRaw,
+      taskStatusRaw,
       budgetCategoryRaw,
       expenses,
       recentExpenses,
@@ -171,6 +177,27 @@ export const getAnalyticsSummary = async (tenantId: string) => {
     const actual = Number(stats?._sum?.actualCost || 0);
     const projectBudget = Number(project.budget) || estimated;
 
+    const projectTasks = taskStatusRaw.filter(
+      (t) => t.projectId === project.id,
+    );
+    const totalTasks = projectTasks.reduce((acc, t) => acc + t._count, 0);
+    const completedTasks =
+      projectTasks.find((t) => t.status === "completed")?._count || 0;
+
+    const taskCompletionRatio =
+      totalTasks > 0 ? completedTasks / totalTasks : 0;
+
+    // Predictive EAC (Estimate at Completion)
+    let eac = estimated;
+    if (taskCompletionRatio > 0 && taskCompletionRatio < 1 && actual > 0) {
+      // Extrapolate final cost based on current actual cost and task progress
+      eac = actual / taskCompletionRatio;
+    } else if (taskCompletionRatio === 1) {
+      eac = actual;
+    }
+
+    const isAtRisk = eac > projectBudget && projectBudget > 0;
+
     return {
       id: project.id,
       name: project.name,
@@ -179,6 +206,8 @@ export const getAnalyticsSummary = async (tenantId: string) => {
       estimated,
       actual,
       variance: estimated - actual,
+      eac: Math.round(eac),
+      isAtRisk,
       utilization:
         projectBudget > 0 ? Math.round((actual / projectBudget) * 100) : 0,
       taskCount: project._count.tasks,
@@ -249,6 +278,7 @@ export const getAnalyticsSummary = async (tenantId: string) => {
         overallUtilization:
           totalBudget > 0 ? Math.round((totalActual / totalBudget) * 100) : 0,
         overBudgetCount: overBudgetProjects.length,
+        atRiskCount: projectSummaries.filter((p) => p.isAtRisk).length,
         portfolioHealth: portfolioHealth.score,
         openRfis: openRfisCount,
         openIncidents: openIncidentsCount,
