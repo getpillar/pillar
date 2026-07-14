@@ -4,6 +4,9 @@ export * from "./crypto.js";
 
 import { PrismaClient, Prisma } from "@prisma/client";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { EventEmitter } from "node:events";
+
+export const dbEventEmitter = new EventEmitter();
 
 export interface RequestTelemetry {
   queryCount: number;
@@ -309,6 +312,11 @@ const myExtension = Prisma.defineExtension({
           } catch (e) {
             console.error(`Audit log post-processing failed for ${model}`, e);
           }
+        }
+
+        // Cache Invalidation Event Emission
+        if (isMutation && tenantId) {
+          dbEventEmitter.emit("mutation", { model, operation, tenantId });
         }
 
         return result;
