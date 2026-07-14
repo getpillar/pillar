@@ -6,7 +6,11 @@ export function getStatusColor(status: string): string {
     blocked: "#EF4444",
     on_hold: "#F59E0B",
   };
-  return colors[status] || "#6B7280";
+  if (Object.prototype.hasOwnProperty.call(colors, status)) {
+    // eslint-disable-next-line security/detect-object-injection
+    return colors[status];
+  }
+  return "#6B7280";
 }
 
 export interface TimelineTaskInput {
