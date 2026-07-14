@@ -9,6 +9,7 @@ import {
 import { generateProjectForecast } from "@/modules/analytics/services/forecaster.service.js";
 import { generateRiskRadar } from "@/modules/analytics/services/risk-radar.service.js";
 import { generateCashFlowForecast } from "@/modules/finance/services/cashflow.service.js";
+import { bulkCreateBudgetItems } from "@/modules/budget/services/budget.service.js";
 import { prisma } from "@pillar/database";
 import { logger } from "@/common/logger.js";
 
@@ -103,6 +104,35 @@ const worker = new Worker(
         await generateRiskRadar(job.data.projectId, job.data.tenantId);
         logger.info(`[Worker] Risk radar generated for ${job.data.projectId}`);
         break;
+      case "bulk-import-budget": {
+        logger.info(
+          `[Worker] Processing bulk import of ${job.data.items?.length || 0} items for project: ${job.data.projectId}`,
+        );
+
+        // Simulating validation dry-run
+        await job.updateProgress(10);
+        const { redis } = await import("@/common/redis.js");
+
+        await bulkCreateBudgetItems(
+          job.data.tenantId,
+          job.data.projectId,
+          job.data.items,
+        );
+
+        await job.updateProgress(100);
+
+        // Notify frontend that bulk import is complete
+        await redis.publish(
+          `user:notifications:${job.data.tenantId}`,
+          JSON.stringify({
+            type: "BULK_IMPORT_COMPLETED",
+            projectId: job.data.projectId,
+          }),
+        );
+
+        logger.info(`[Worker] Bulk import completed for ${job.data.projectId}`);
+        break;
+      }
       default:
         logger.warn(`[Worker] Unknown job type: ${job.name}`);
     }
