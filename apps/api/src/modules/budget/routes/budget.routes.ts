@@ -11,7 +11,9 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendAccepted,
 } from "@/common/utils/response.util.js";
+import { backgroundQueue } from "@/common/integrations/notifications.js";
 
 const createBudgetItemSchema = z.object({
   projectId: z.string().uuid(),
@@ -102,7 +104,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
   );
   fastify.post(
     "/bulk-import",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant, fastify.requireIdempotency] },
     async (request, reply) => {
       const tenantId = request.tenantId!;
 
@@ -113,32 +115,48 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const projectId = body[0].projectId;
-      const result = await BudgetService.bulkCreateBudgetItems(
-        tenantId,
-        projectId,
-        body,
+
+      // Dispatch to background queue for asynchronous processing
+      const job = await backgroundQueue.add(
+        "bulk-import-budget",
+        {
+          tenantId,
+          projectId,
+          items: body,
+        },
+        {
+          removeOnComplete: true,
+        },
       );
 
-      return sendCreated(reply, { count: result.count });
+      return sendAccepted(reply, {
+        message: "Bulk import queued for processing",
+        jobId: job.id,
+        count: body.length,
+      });
     },
   );
 
-  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+  fastify.post(
+    "/",
+    { preHandler: [requireTenant, fastify.requireIdempotency] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
 
-    const body = createBudgetItemSchema.parse(request.body);
+      const body = createBudgetItemSchema.parse(request.body);
 
-    const result = await BudgetService.createBudgetItem({
-      ...body,
-      tenantId,
-    });
+      const result = await BudgetService.createBudgetItem({
+        ...body,
+        tenantId,
+      });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   fastify.patch(
     "/:id",

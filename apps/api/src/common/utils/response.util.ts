@@ -6,6 +6,9 @@ export const sendSuccess = (reply: FastifyReply, data: unknown, status = 200) =>
 export const sendCreated = (reply: FastifyReply, data: unknown) =>
   sendSuccess(reply, data, 201);
 
+export const sendAccepted = (reply: FastifyReply, data: unknown) =>
+  sendSuccess(reply, data, 202);
+
 export const sendNotFound = (reply: FastifyReply, resource: string) =>
   reply.status(404).send({
     success: false,
