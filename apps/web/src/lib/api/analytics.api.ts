@@ -19,4 +19,30 @@ export const analyticsApi = {
   getTaskVelocity: async (projectId: string) => {
     return api.get(`/analytics/projects/${projectId}/task-velocity`);
   },
+  exportData: async (type: "portfolio" | "expenses" | "subcontractors") => {
+    const response = await api.get(`/analytics/export/${type}`, {
+      responseType: "blob", // Important for file downloads
+    });
+    // Create a download link and click it programmatically
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement("a");
+    link.href = url;
+
+    // Attempt to parse filename from Content-Disposition header if possible, or fallback
+    const disposition = response.headers["content-disposition"];
+    let filename = `analytics-${type}.csv`;
+    if (disposition && disposition.indexOf("filename=") !== -1) {
+      const matches = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/.exec(
+        disposition,
+      );
+      if (matches != null && matches[1]) {
+        filename = matches[1].replace(/['"]/g, "");
+      }
+    }
+
+    link.setAttribute("download", filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  },
 };
