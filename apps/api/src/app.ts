@@ -8,7 +8,7 @@ import rateLimit from "@fastify/rate-limit";
 import etag from "@fastify/etag";
 import fastifyRawBody from "fastify-raw-body";
 
-import { prisma, tenantContext } from "@pillar/database";
+import { prisma, tenantContext, dbEventEmitter } from "@pillar/database";
 import { redis } from "@/common/redis.js";
 import { serverConfig, authConfig } from "@pillar/config";
 
@@ -104,6 +104,7 @@ import {
   cachePlugin,
   queuePlugin,
   xssSanitizerPlugin,
+  idempotencyPlugin,
 } from "@/plugins/index.js";
 import {
   serializerCompiler,
@@ -224,9 +225,29 @@ export async function buildApp() {
   await app.register(cachePlugin, { ttl: 300 });
   await app.register(queuePlugin);
   await app.register(xssSanitizerPlugin);
+  await app.register(idempotencyPlugin);
 
   // Decorate with prisma
   app.decorate("prisma", prisma);
+
+  // Listen for database mutations to automatically invalidate caches
+  dbEventEmitter.on("mutation", ({ model, operation, tenantId }) => {
+    app.log.debug(
+      `[Cache] Event-driven invalidation for ${model} (${operation}) in tenant ${tenantId}`,
+    );
+
+    // Invalidate lists associated with this model
+    app.cache
+      .invalidateByPattern(`*${model.toLowerCase()}*:${tenantId}:list:*`)
+      .catch((e) => {
+        app.log.warn(`[Cache] Error invalidating model cache: ${e}`);
+      });
+
+    // Always invalidate analytics/summary caches as they aggregate across many models
+    app.cache.invalidateByPattern(`*analytics*:${tenantId}:*`).catch((e) => {
+      app.log.warn(`[Cache] Error invalidating analytics cache: ${e}`);
+    });
+  });
 
   // Health check
   app.get("/health", async () => ({
