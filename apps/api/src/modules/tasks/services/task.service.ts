@@ -24,6 +24,36 @@ export const createTask = async (params: {
     return { error: "NOT_FOUND" };
   }
 
+  // Auto-Assignment Engine
+  if (!body.subcontractorId && !body.assignedTo) {
+    const titleLower = body.title.toLowerCase();
+    const descLower = (body.description || "").toLowerCase();
+
+    // Fetch available subcontractors for this tenant
+    const availableSubs = await prisma.subcontractor.findMany({
+      where: { tenantId },
+      select: { id: true, trade: true, rating: true, onTimePercent: true },
+    });
+
+    const matchedSubs = availableSubs.filter((sub) => {
+      if (!sub.trade) return false;
+      const tradeLower = sub.trade.toLowerCase();
+      return titleLower.includes(tradeLower) || descLower.includes(tradeLower);
+    });
+
+    if (matchedSubs.length > 0) {
+      // Sort by performance (rating * onTimePercent)
+      matchedSubs.sort((a, b) => {
+        const scoreA = (Number(a.rating) || 0) * (Number(a.onTimePercent) || 0);
+        const scoreB = (Number(b.rating) || 0) * (Number(b.onTimePercent) || 0);
+        return scoreB - scoreA;
+      });
+
+      // Auto-assign to the best matched subcontractor
+      body.subcontractorId = matchedSubs[0].id;
+    }
+  }
+
   const task = await prisma.task.create({
     data: {
       ...body,
