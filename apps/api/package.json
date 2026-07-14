@@ -19,6 +19,7 @@
     "argon2": "^0.31.2",
     "bullmq": "^5.79.0",
     "csv-parse": "^7.0.1",
+    "csv-stringify": "^6.8.1",
     "fastify": "^5.8.5",
     "fastify-plugin": "^5.0.0",
     "fastify-raw-body": "^5.0.0",
