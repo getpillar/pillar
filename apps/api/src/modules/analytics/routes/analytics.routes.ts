@@ -132,4 +132,28 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       return sendSuccess(reply, result.data);
     },
   );
+  fastify.get(
+    "/export/:type",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = request.tenantId!;
+      const { type } = request.params as { type: string };
+
+      if (!["portfolio", "expenses", "subcontractors"].includes(type)) {
+        return reply.status(400).send({ error: "Invalid export type" });
+      }
+
+      const csvData = await AnalyticsService.exportAnalytics(
+        tenantId,
+        type as "portfolio" | "expenses" | "subcontractors",
+      );
+
+      const timestamp = new Date().toISOString().split("T")[0];
+      const filename = `analytics-${type}-${timestamp}.csv`;
+
+      reply.header("Content-Type", "text/csv");
+      reply.header("Content-Disposition", `attachment; filename="${filename}"`);
+      return reply.send(csvData);
+    },
+  );
 };

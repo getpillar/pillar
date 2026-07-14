@@ -1,6 +1,7 @@
 import { prisma } from "@pillar/database";
 import { calculateProjectHealth, ProjectHealthMetrics } from "@pillar/shared";
 import { logger } from "@/common/logger.js";
+import { stringify } from "csv-stringify/sync";
 
 const withTimeout = <T>(
   promise: Promise<T>,
@@ -435,4 +436,61 @@ export const getTaskVelocity = async (projectId: string, tenantId: string) => {
   return {
     data: formattedData,
   };
+};
+
+export const exportAnalytics = async (
+  tenantId: string,
+  type: "portfolio" | "expenses" | "subcontractors",
+): Promise<string> => {
+  let records: Record<string, string | number | boolean>[] = [];
+
+  if (type === "portfolio") {
+    const summary = await getAnalyticsSummary(tenantId);
+    records = summary.data.projectBreakdown.map((p) => ({
+      ID: p.id,
+      "Project Name": p.name,
+      Status: p.status,
+      "Budget ($)": p.budget,
+      "Estimated Cost ($)": p.estimated,
+      "Actual Cost ($)": p.actual,
+      "Variance ($)": p.variance,
+      "Utilization (%)": p.utilization,
+      "Total Tasks": p.taskCount,
+    }));
+  } else if (type === "expenses") {
+    // Get a reasonable number of expenses for export, e.g., the last 1000
+    const expenses = await prisma.expense.findMany({
+      where: { tenantId },
+      include: { project: { select: { name: true } } },
+      orderBy: { expenseDate: "desc" },
+      take: 1000,
+    });
+
+    records = expenses.map((e) => ({
+      ID: e.id,
+      "Expense Date": e.expenseDate.toISOString().split("T")[0],
+      "Project Name": e.project?.name || "N/A",
+      Category: e.category,
+      Vendor: e.vendor || "N/A",
+      Description: e.description || "N/A",
+      "Amount ($)": Number(e.amount),
+    }));
+  } else if (type === "subcontractors") {
+    const subStats = await getSubcontractorPerformance(tenantId);
+    records = subStats.data.map((s) => ({
+      ID: s.id,
+      "Company Name": s.companyName,
+      Trade: s.trade,
+      "Rating (1-5)": s.rating,
+      "Completed Jobs": s.completedJobs,
+      "Total Tasks Assigned": s.totalTasksAssigned,
+      "Task Completion (%)": s.taskCompletionPercent.toFixed(2),
+      "On-Time Delivery (%)": s.onTimePercent.toFixed(2),
+    }));
+  } else {
+    throw new Error(`Unsupported export type: ${String(type)}`);
+  }
+
+  // Convert objects to CSV string
+  return stringify(records, { header: true });
 };
