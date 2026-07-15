@@ -115,3 +115,13 @@ export type CreateUnitPricingInput = z.infer<typeof CreateUnitPricingSchema>;
 
 export const UpdateUnitPricingSchema = CreateUnitPricingSchema.partial();
 export type UpdateUnitPricingInput = z.infer<typeof UpdateUnitPricingSchema>;
+
+export const GenerateTowerSchema = z.object({
+  name: z.string().min(1).max(100),
+  type: z.enum(["residential", "commercial", "mixed"]).default("residential"),
+  totalFloors: z.number().int().min(1).max(200),
+  unitsPerFloor: z.number().int().min(1).max(100),
+  unitType: z.enum(["1BHK", "2BHK", "3BHK", "shop", "office"]).default("2BHK"),
+  basePrice: z.number().optional(),
+});
+export type GenerateTowerInput = z.infer<typeof GenerateTowerSchema>;
