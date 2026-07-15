@@ -1,7 +1,9 @@
 import { test, expect } from "./fixtures/auth.fixture.js";
 
 test.describe("Projects Management", () => {
-  test("user can create and view a project", async ({ authenticatedPage: page }) => {
+  test("user can create and view a project", async ({
+    authenticatedPage: page,
+  }) => {
     await page.goto("/projects");
     await page.click("text=New Project");
 
@@ -17,7 +19,7 @@ test.describe("Projects Management", () => {
 
     // Click to view details
     await page.click(`text=${projectName}`);
-    
+
     // Should be on project detail page
     await expect(page).toHaveURL(/\/projects\/.+/);
     await expect(page.locator("h1")).toHaveText(projectName);

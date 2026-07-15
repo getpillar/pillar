@@ -35,7 +35,7 @@ describe("Shared Utils", () => {
       // We hardcode en-US to ensure test stability across different environments
       const formatted = formatDate("2024-01-15T00:00:00Z", "en-US");
       // Format might depend on timezone of test runner, but typically "Jan 15, 2024" or "Jan 14, 2024"
-      expect(formatted).toMatch(/Jan 1[45], 2024/); 
+      expect(formatted).toMatch(/Jan 1[45], 2024/);
     });
 
     it("should format Date object", () => {
@@ -117,18 +117,18 @@ describe("Shared Utils", () => {
       const fn = () => {
         callCount++;
       };
-      
+
       const debouncedFn = debounce(fn, 50);
-      
+
       debouncedFn();
       debouncedFn();
       debouncedFn();
-      
+
       expect(callCount).toBe(0); // Not called immediately
-      
+
       // Wait for delay
       await new Promise((resolve) => setTimeout(resolve, 60));
-      
+
       expect(callCount).toBe(1); // Called exactly once
     });
 
@@ -137,14 +137,14 @@ describe("Shared Utils", () => {
       const fn = (a: number, b: number) => {
         result = a + b;
       };
-      
+
       const debouncedFn = debounce(fn, 50);
-      
+
       debouncedFn(1, 2);
       debouncedFn(3, 4); // This one should be executed
-      
+
       await new Promise((resolve) => setTimeout(resolve, 60));
-      
+
       expect(result).toBe(7);
     });
   });

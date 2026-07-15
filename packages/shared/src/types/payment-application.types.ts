@@ -60,7 +60,7 @@ export const CreatePaymentApplicationSchema = z.object({
       workCompletedFromPrevious: z.number().min(0),
       workCompletedThisPeriod: z.number().min(0),
       materialsPresentlyStored: z.number().min(0),
-    })
+    }),
   ),
 });
 
@@ -69,6 +69,12 @@ export const UpdatePaymentApplicationStatusSchema = z.object({
 });
 
 export type PaymentApplication = z.infer<typeof PaymentApplicationSchema>;
-export type PaymentApplicationLineItem = z.infer<typeof PaymentApplicationLineItemSchema>;
-export type CreatePaymentApplication = z.infer<typeof CreatePaymentApplicationSchema>;
-export type UpdatePaymentApplicationStatus = z.infer<typeof UpdatePaymentApplicationStatusSchema>;
+export type PaymentApplicationLineItem = z.infer<
+  typeof PaymentApplicationLineItemSchema
+>;
+export type CreatePaymentApplication = z.infer<
+  typeof CreatePaymentApplicationSchema
+>;
+export type UpdatePaymentApplicationStatus = z.infer<
+  typeof UpdatePaymentApplicationStatusSchema
+>;

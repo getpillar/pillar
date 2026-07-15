@@ -16,7 +16,9 @@ test.describe("Authentication Flows", () => {
 
     // Should redirect to dashboard
     await expect(page).toHaveURL("/dashboard", { timeout: 30000 });
-    await expect(page.locator("text=Portfolio Overview")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("text=Portfolio Overview")).toBeVisible({
+      timeout: 30000,
+    });
   });
 
   test("user can login and logout", async ({ page, request }) => {
@@ -33,7 +35,10 @@ test.describe("Authentication Flows", () => {
         tenantName,
       },
     });
-    expect(response.ok(), `Registration failed: ${await response.text()}`).toBeTruthy();
+    expect(
+      response.ok(),
+      `Registration failed: ${await response.text()}`,
+    ).toBeTruthy();
 
     // Login via UI
     await page.goto("/login");

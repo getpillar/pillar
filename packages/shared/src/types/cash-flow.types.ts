@@ -3,11 +3,11 @@ export interface CashFlowForecast {
   tenantId: string;
   projectId: string;
   forecastDate: string; // ISO Date
-  
+
   dailyProjections: DailyCashProjection[];
   cashGapAlerts: CashGapAlert[];
   recommendations: CashFlowRecommendation[];
-  
+
   createdAt: string;
   updatedAt: string;
 }

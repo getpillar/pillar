@@ -20,8 +20,11 @@ export const test = base.extend<{
         tenantName: `E2E Tenant ${uniqueId}`,
       },
     });
-    
-    expect(response.ok(), `Registration failed: ${await response.text()}`).toBeTruthy();
+
+    expect(
+      response.ok(),
+      `Registration failed: ${await response.text()}`,
+    ).toBeTruthy();
 
     // 2. Login via UI
     await page.goto("/login");

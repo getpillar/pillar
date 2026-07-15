@@ -44,9 +44,13 @@ export const bidPackageService = {
     });
   },
 
-  async createBidPackage(tenantId: string, projectId: string, data: CreateBidPackageData) {
+  async createBidPackage(
+    tenantId: string,
+    projectId: string,
+    data: CreateBidPackageData,
+  ) {
     const { title, scopeOfWork, dueDate, items } = data;
-    
+
     return prisma.bidPackage.create({
       data: {
         tenantId,

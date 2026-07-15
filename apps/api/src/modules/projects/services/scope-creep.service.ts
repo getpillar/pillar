@@ -3,7 +3,7 @@ import type { ScopeCreepData } from "@pillar/shared";
 
 export const getScopeCreepData = async (
   projectId: string,
-  tenantId: string
+  tenantId: string,
 ): Promise<ScopeCreepData> => {
   const project = await prisma.project.findUnique({
     where: { id: projectId, tenantId },
@@ -16,7 +16,9 @@ export const getScopeCreepData = async (
   const baselineBudget = project.budget ? project.budget.toNumber() : null;
   let baselineScheduleDays: number | null = null;
   if (project.startDate && project.estimatedEnd) {
-    const diffTime = Math.abs(project.estimatedEnd.getTime() - project.startDate.getTime());
+    const diffTime = Math.abs(
+      project.estimatedEnd.getTime() - project.startDate.getTime(),
+    );
     baselineScheduleDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   }
 
@@ -35,10 +37,7 @@ export const getScopeCreepData = async (
       projectId,
       tenantId,
       status: { in: ["open", "under_review"] },
-      OR: [
-        { costImpact: true },
-        { scheduleImpact: true }
-      ]
+      OR: [{ costImpact: true }, { scheduleImpact: true }],
     },
   });
 
@@ -61,7 +60,10 @@ export const getScopeCreepData = async (
     }
   }
 
-  const hasBaseline = baselineBudget !== null && baselineScheduleDays !== null && baselineScheduleDays > 0;
+  const hasBaseline =
+    baselineBudget !== null &&
+    baselineScheduleDays !== null &&
+    baselineScheduleDays > 0;
 
   let budgetCreepPercentage = 0;
   if (baselineBudget && baselineBudget > 0) {

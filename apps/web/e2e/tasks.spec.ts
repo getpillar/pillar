@@ -2,7 +2,10 @@ import { test, expect } from "./fixtures/auth.fixture.js";
 
 test.describe("Task Management", () => {
   // TODO: Un-skip this test when the frontend Task Creation UI is implemented.
-  test.skip("user can create and complete a task", async ({ authenticatedPage: page, request }) => {
+  test.skip("user can create and complete a task", async ({
+    authenticatedPage: page,
+    request,
+  }) => {
     const authState = await page.evaluate(() => {
       const storage = sessionStorage.getItem("pillar-auth");
       return storage ? JSON.parse(storage).state : {};
@@ -30,8 +33,10 @@ test.describe("Task Management", () => {
 
     // Mark as complete
     await page.click('button[aria-label="Mark task complete"]'); // Assuming this exists
-    
+
     // Verify it moved to completed state
-    await expect(page.locator(".completed-task-list >> text=Install drywall")).toBeVisible();
+    await expect(
+      page.locator(".completed-task-list >> text=Install drywall"),
+    ).toBeVisible();
   });
 });
