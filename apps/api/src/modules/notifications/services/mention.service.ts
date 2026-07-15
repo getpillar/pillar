@@ -29,7 +29,7 @@ export function extractMentions(text: string): string[] {
  */
 export async function notifyMentions(text: string, context: MentionContext) {
   const userIds = extractMentions(text);
-  
+
   // Exclude the actor (they shouldn't notify themselves)
   const notifyIds = userIds.filter((id) => id !== context.actorId);
 
@@ -40,13 +40,13 @@ export async function notifyMentions(text: string, context: MentionContext) {
     where: {
       id: { in: notifyIds },
       memberships: {
-        some: { tenantId: context.tenantId }
-      }
+        some: { tenantId: context.tenantId },
+      },
     },
     select: { id: true },
   });
 
-  const validUserIds = validUsers.map(u => u.id);
+  const validUserIds = validUsers.map((u) => u.id);
 
   if (validUserIds.length === 0) return;
 

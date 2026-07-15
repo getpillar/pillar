@@ -18,10 +18,10 @@ describe("uiStore", () => {
 
   it("should toggle sidebar", () => {
     expect(useUIStore.getState().sidebarOpen).toBe(true);
-    
+
     useUIStore.getState().toggleSidebar();
     expect(useUIStore.getState().sidebarOpen).toBe(false);
-    
+
     useUIStore.getState().toggleSidebar();
     expect(useUIStore.getState().sidebarOpen).toBe(true);
   });

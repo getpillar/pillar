@@ -45,9 +45,11 @@ interface ProjectMapViewProps {
 }
 
 // Helper component to auto-fit bounds
-const AutoFitBounds: React.FC<{ markers: [number, number][] }> = ({ markers }) => {
+const AutoFitBounds: React.FC<{ markers: [number, number][] }> = ({
+  markers,
+}) => {
   const map = useMap();
-  
+
   React.useEffect(() => {
     if (markers.length > 0) {
       const bounds = L.latLngBounds(markers);
@@ -60,10 +62,12 @@ const AutoFitBounds: React.FC<{ markers: [number, number][] }> = ({ markers }) =
 
 export const ProjectMapView: React.FC<ProjectMapViewProps> = ({ projects }) => {
   const mapProjects = projects.filter(
-    (p) => typeof p.latitude === "number" && typeof p.longitude === "number"
+    (p) => typeof p.latitude === "number" && typeof p.longitude === "number",
   );
 
-  const markerPositions = mapProjects.map((p) => [p.latitude!, p.longitude!] as [number, number]);
+  const markerPositions = mapProjects.map(
+    (p) => [p.latitude!, p.longitude!] as [number, number],
+  );
 
   // Default center (e.g., center of US) if no projects have coords
   const defaultCenter: [number, number] = [39.8283, -98.5795];
@@ -81,12 +85,14 @@ export const ProjectMapView: React.FC<ProjectMapViewProps> = ({ projects }) => {
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        {markerPositions.length > 0 && <AutoFitBounds markers={markerPositions} />}
+        {markerPositions.length > 0 && (
+          <AutoFitBounds markers={markerPositions} />
+        )}
 
         {mapProjects.map((project) => (
-          <Marker 
-            key={project.id} 
-            position={[project.latitude!, project.longitude!]} 
+          <Marker
+            key={project.id}
+            position={[project.latitude!, project.longitude!]}
             icon={customIcon}
           >
             <Popup className="project-popup">
@@ -95,9 +101,13 @@ export const ProjectMapView: React.FC<ProjectMapViewProps> = ({ projects }) => {
                   <span className="text-[10px] uppercase font-bold tracking-wider text-[#A68B5B] bg-[#A68B5B]/10 px-2 py-0.5 rounded-sm">
                     {project.status.replace("_", " ")}
                   </span>
-                  <span className="text-[10px] text-gray-500 font-bold uppercase">{project.projectType || "General"}</span>
+                  <span className="text-[10px] text-gray-500 font-bold uppercase">
+                    {project.projectType || "General"}
+                  </span>
                 </div>
-                <h3 className="font-semibold text-gray-900 text-sm mb-1">{project.name}</h3>
+                <h3 className="font-semibold text-gray-900 text-sm mb-1">
+                  {project.name}
+                </h3>
                 <p className="text-xs text-gray-600 mb-3 line-clamp-2">
                   {project.description || "No description provided."}
                 </p>

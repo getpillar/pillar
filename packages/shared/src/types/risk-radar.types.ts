@@ -17,7 +17,7 @@ export interface ProjectRiskScore {
   snapshotDate: Date | string;
   overallScore: number;
   trendDirection: "improving" | "stable" | "deteriorating";
-  
+
   scheduleRiskScore: number;
   financialRiskScore: number;
   safetyRiskScore: number;

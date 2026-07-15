@@ -1,8 +1,5 @@
 import { prisma } from "@pillar/database";
-import {
-  calculateProjectHealth,
-  ProjectHealthMetrics,
-} from "@pillar/shared";
+import { calculateProjectHealth, ProjectHealthMetrics } from "@pillar/shared";
 
 export const getProjectHealth = async (id: string, tenantId: string) => {
   const now = new Date();

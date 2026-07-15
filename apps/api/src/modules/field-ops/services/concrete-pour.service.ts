@@ -34,7 +34,12 @@ export const concretePourService = {
     });
   },
 
-  async createPour(tenantId: string, projectId: string, userId: string, data: CreateConcretePourData) {
+  async createPour(
+    tenantId: string,
+    projectId: string,
+    userId: string,
+    data: CreateConcretePourData,
+  ) {
     // If tied to a budget item, we must enforce that the total poured volume does not exceed estimatedQuantity
     if (data.budgetItemId) {
       const budgetItem = await prisma.budgetItem.findUnique({
@@ -52,8 +57,13 @@ export const concretePourService = {
         });
 
         const currentTotal = existingPours._sum.volume?.toNumber() || 0;
-        if (currentTotal + data.volume > budgetItem.estimatedQuantity.toNumber()) {
-          throw new Error(`Cannot exceed estimated budget quantity of ${budgetItem.estimatedQuantity.toNumber()} ${budgetItem.unit || 'units'}. Current total: ${currentTotal}, Attempting to add: ${data.volume}`);
+        if (
+          currentTotal + data.volume >
+          budgetItem.estimatedQuantity.toNumber()
+        ) {
+          throw new Error(
+            `Cannot exceed estimated budget quantity of ${budgetItem.estimatedQuantity.toNumber()} ${budgetItem.unit || "units"}. Current total: ${currentTotal}, Attempting to add: ${data.volume}`,
+          );
         }
       }
     }
@@ -91,10 +101,17 @@ export const concretePourService = {
       throw new Error("Concrete pour not found");
     }
 
-    const budgetItemId = data.budgetItemId !== undefined ? data.budgetItemId : existing.budgetItemId;
-    
+    const budgetItemId =
+      data.budgetItemId !== undefined
+        ? data.budgetItemId
+        : existing.budgetItemId;
+
     // Check volume limit again if volume is being updated and there is an associated budget item
-    if (budgetItemId && data.volume !== undefined && data.volume !== existing.volume.toNumber()) {
+    if (
+      budgetItemId &&
+      data.volume !== undefined &&
+      data.volume !== existing.volume.toNumber()
+    ) {
       const budgetItem = await prisma.budgetItem.findUnique({
         where: { id: budgetItemId, tenantId },
       });
@@ -106,8 +123,13 @@ export const concretePourService = {
         });
 
         const otherTotal = otherPours._sum.volume?.toNumber() || 0;
-        if (otherTotal + data.volume > budgetItem.estimatedQuantity.toNumber()) {
-          throw new Error(`Cannot exceed estimated budget quantity of ${budgetItem.estimatedQuantity.toNumber()} ${budgetItem.unit || 'units'}. Other pours total: ${otherTotal}, Attempting to update to: ${data.volume}`);
+        if (
+          otherTotal + data.volume >
+          budgetItem.estimatedQuantity.toNumber()
+        ) {
+          throw new Error(
+            `Cannot exceed estimated budget quantity of ${budgetItem.estimatedQuantity.toNumber()} ${budgetItem.unit || "units"}. Other pours total: ${otherTotal}, Attempting to update to: ${data.volume}`,
+          );
         }
       }
     }
@@ -120,10 +142,26 @@ export const concretePourService = {
         mixDesign: data.mixDesign,
         volume: data.volume,
         unit: data.unit,
-        dispatchTime: data.dispatchTime ? new Date(data.dispatchTime) : (data.dispatchTime === null ? null : undefined),
-        arrivalTime: data.arrivalTime ? new Date(data.arrivalTime) : (data.arrivalTime === null ? null : undefined),
-        pourStartTime: data.pourStartTime ? new Date(data.pourStartTime) : (data.pourStartTime === null ? null : undefined),
-        finishTime: data.finishTime ? new Date(data.finishTime) : (data.finishTime === null ? null : undefined),
+        dispatchTime: data.dispatchTime
+          ? new Date(data.dispatchTime)
+          : data.dispatchTime === null
+            ? null
+            : undefined,
+        arrivalTime: data.arrivalTime
+          ? new Date(data.arrivalTime)
+          : data.arrivalTime === null
+            ? null
+            : undefined,
+        pourStartTime: data.pourStartTime
+          ? new Date(data.pourStartTime)
+          : data.pourStartTime === null
+            ? null
+            : undefined,
+        finishTime: data.finishTime
+          ? new Date(data.finishTime)
+          : data.finishTime === null
+            ? null
+            : undefined,
         slump: data.slump,
         airContent: data.airContent,
         temperature: data.temperature,

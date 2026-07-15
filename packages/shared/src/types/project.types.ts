@@ -64,19 +64,23 @@ export interface ScopeCreepData {
 
 export const ScopeCreepResponseSchema = z.object({
   success: z.boolean(),
-  data: z.object({
-    hasBaseline: z.boolean(),
-    baselineBudget: z.number().nullable(),
-    baselineScheduleDays: z.number().nullable(),
-    budgetImpactAmount: z.number(),
-    budgetCreepPercentage: z.number(),
-    budgetAlertLevel: z.enum(["ok", "warning", "critical"]),
-    scheduleImpactDays: z.number(),
-    scheduleCreepPercentage: z.number(),
-    scheduleAlertLevel: z.enum(["ok", "warning", "critical"]),
-  }).optional(),
-  error: z.object({
-    code: z.string(),
-    message: z.string(),
-  }).optional(),
+  data: z
+    .object({
+      hasBaseline: z.boolean(),
+      baselineBudget: z.number().nullable(),
+      baselineScheduleDays: z.number().nullable(),
+      budgetImpactAmount: z.number(),
+      budgetCreepPercentage: z.number(),
+      budgetAlertLevel: z.enum(["ok", "warning", "critical"]),
+      scheduleImpactDays: z.number(),
+      scheduleCreepPercentage: z.number(),
+      scheduleAlertLevel: z.enum(["ok", "warning", "critical"]),
+    })
+    .optional(),
+  error: z
+    .object({
+      code: z.string(),
+      message: z.string(),
+    })
+    .optional(),
 });
