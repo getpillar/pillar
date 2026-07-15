@@ -18,6 +18,7 @@ import {
   UpdateUnitSchema,
   CreateUnitPricingSchema,
   UpdateUnitPricingSchema,
+  GenerateTowerSchema,
 } from "@pillar/shared";
 
 const projectIdSchema = z.object({ projectId: z.string().uuid() });
@@ -50,6 +51,23 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = projectIdSchema.parse(request.params);
       const data = CreateTowerSchema.parse(request.body);
       const tower = await PropertyService.createTower(
+        request.tenantId!,
+        projectId,
+        data,
+      );
+      return sendCreated(reply, tower);
+    },
+  );
+
+  fastify.post(
+    "/projects/:projectId/towers/generate",
+    {
+      preHandler: [requireRoles(["owner", "admin", "manager"])],
+    },
+    async (request, reply) => {
+      const { projectId } = projectIdSchema.parse(request.params);
+      const data = GenerateTowerSchema.parse(request.body);
+      const tower = await PropertyService.generateTower(
         request.tenantId!,
         projectId,
         data,
