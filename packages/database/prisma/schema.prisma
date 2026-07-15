@@ -290,6 +290,7 @@ model Project {
   forecasts             ProjectForecast[]
   cashFlowForecasts     CashFlowForecast[]
   projectRiskScores     ProjectRiskScore[]
+  towers                Tower[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -321,6 +322,93 @@ model ProjectUpdate {
   @@index([projectId, tenantId])
   @@index([audience])
   @@map("project_updates")
+}
+
+// PROPERTY HIERARCHY
+
+model Tower {
+  id          String   @id @default(uuid())
+  tenantId    String
+  projectId   String
+  name        String   @db.VarChar(255)
+  totalFloors Int      @default(1)
+  type        String   @default("residential") @db.VarChar(50) // residential, commercial, mixed
+  status      String   @default("planning") @db.VarChar(50) // planning, under_construction, completed
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  project Project @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  floors  Floor[]
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([deletedAt])
+  @@map("towers")
+}
+
+model Floor {
+  id          String   @id @default(uuid())
+  tenantId    String
+  towerId     String
+  floorNumber Int
+  type        String   @default("typical") @db.VarChar(50) // podium, typical, penthouse, basement
+  status      String   @default("planning") @db.VarChar(50)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  tower Tower  @relation(fields: [towerId], references: [id], onDelete: Cascade)
+  units Unit[]
+
+  @@index([tenantId])
+  @@index([towerId])
+  @@index([deletedAt])
+  @@map("floors")
+}
+
+model Unit {
+  id               String   @id @default(uuid())
+  tenantId         String
+  floorId          String
+  unitNumber       String   @db.VarChar(50)
+  unitType         String   @db.VarChar(50) // 1BHK, 2BHK, 3BHK, shop, office
+  carpetArea       Float?
+  builtUpArea      Float?
+  superBuiltUpArea Float?
+  facingDirection  String?  @db.VarChar(50)
+  status           String   @default("available") @db.VarChar(50) // available, booked, sold, blocked
+  basePrice        Decimal? @db.Decimal(15, 2)
+  premiums         Json     @default("{}") // e.g. floor-rise, view, corner
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  deletedAt        DateTime?
+
+  floor   Floor         @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  pricing UnitPricing[]
+
+  @@index([tenantId])
+  @@index([floorId])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("units")
+}
+
+model UnitPricing {
+  id         String   @id @default(uuid())
+  tenantId   String
+  unitId     String
+  component  String   @db.VarChar(100) // base, floor-rise, parking, stamp-duty, GST
+  amount     Decimal  @db.Decimal(15, 2)
+  isEditable Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([unitId])
+  @@map("unit_pricing")
 }
 
 // BUDGET & COSTS
