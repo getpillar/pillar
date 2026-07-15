@@ -39,3 +39,4 @@ export * from "@/lib/api/compliance.api";
 export * from "@/lib/api/safety-intelligence.api";
 export * from "@/lib/api/erp.api";
 export * from "@/lib/api/lien-waivers.api";
+export * from "@/lib/api/properties.api";

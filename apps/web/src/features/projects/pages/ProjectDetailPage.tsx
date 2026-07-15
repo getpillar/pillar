@@ -16,6 +16,7 @@ import {
   CalendarClock,
   Sparkles,
   ChevronRight,
+  Building,
 } from "lucide-react";
 import { formatCurrency, formatDate } from "@pillar/shared";
 import type { LucideIcon } from "lucide-react";
@@ -187,6 +188,14 @@ export function ProjectDetailPage() {
         { to: `/projects/${id}/document-versions`, label: "Document Versions" },
         { to: `/projects/${id}/submittals`, label: "Submittals Registry" },
         { to: `/projects/${id}/bim`, label: "BIM 3D Model Viewer" },
+      ],
+    },
+    {
+      title: "Properties",
+      icon: Building,
+      links: [
+        { to: `/projects/${id}/properties`, label: "Property Hierarchy" },
+        { to: `/projects/${id}/availability`, label: "Availability Matrix" },
       ],
     },
   ];

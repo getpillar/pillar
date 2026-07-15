@@ -36,6 +36,16 @@ const BimViewerPage = lazy(() =>
     default: m.BimViewerPage,
   })),
 );
+const PropertyHierarchyPage = lazy(() =>
+  import("@/features/properties").then((m) => ({
+    default: m.PropertyHierarchyPage,
+  })),
+);
+const AvailabilityMatrixPage = lazy(() =>
+  import("@/features/properties").then((m) => ({
+    default: m.AvailabilityMatrixPage,
+  })),
+);
 
 export const ProjectRoutes = (
   <>
@@ -58,5 +68,13 @@ export const ProjectRoutes = (
       element={<MeetingDetailPage />}
     />
     <Route path="/projects/:projectId/bim" element={<BimViewerPage />} />
+    <Route
+      path="/projects/:projectId/properties"
+      element={<PropertyHierarchyPage />}
+    />
+    <Route
+      path="/projects/:projectId/availability"
+      element={<AvailabilityMatrixPage />}
+    />
   </>
 );
