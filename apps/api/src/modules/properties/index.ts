@@ -1,2 +1,2 @@
-export * from "./routes/property.routes.js";
-export * as PropertyService from "./services/property.service.js";
+export * from "@/modules/properties/routes/property.routes.js";
+export * as PropertyService from "@/modules/properties/services/property.service.js";

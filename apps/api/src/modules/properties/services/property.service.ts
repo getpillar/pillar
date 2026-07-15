@@ -63,6 +63,58 @@ export async function deleteTower(tenantId: string, towerId: string) {
   });
 }
 
+export async function generateTower(
+  tenantId: string,
+  projectId: string,
+  data: import("@pillar/shared").GenerateTowerInput,
+) {
+  const floors = Array.from({ length: data.totalFloors }).map((_, f) => {
+    const floorNumber = f + 1;
+    const units = Array.from({ length: data.unitsPerFloor }).map((_, u) => {
+      const unitNum = `${floorNumber}${(u + 1).toString().padStart(2, "0")}`;
+      return {
+        tenantId,
+        unitNumber: unitNum,
+        unitType: data.unitType,
+        status: "available" as const,
+        basePrice: data.basePrice || null,
+        premiums: {},
+      };
+    });
+
+    return {
+      tenantId,
+      floorNumber,
+      type: "typical" as const,
+      status: "planning" as const,
+      units: {
+        create: units,
+      },
+    };
+  });
+
+  return prisma.tower.create({
+    data: {
+      tenantId,
+      projectId,
+      name: data.name,
+      totalFloors: data.totalFloors,
+      type: data.type,
+      status: "planning" as const,
+      floors: {
+        create: floors,
+      },
+    },
+    include: {
+      floors: {
+        include: {
+          units: true,
+        },
+      },
+    },
+  });
+}
+
 // --- FLOORS ---
 
 export async function getFloors(tenantId: string, towerId: string) {

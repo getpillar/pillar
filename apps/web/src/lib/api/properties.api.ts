@@ -21,6 +21,11 @@ export const propertiesApi = {
   getTower: (towerId: string) => api.get<Tower>(`/towers/${towerId}`),
   createTower: (projectId: string, data: CreateTowerInput) =>
     api.post<{ data: Tower }>(`/projects/${projectId}/properties/towers`, data),
+  generateTower: (
+    projectId: string,
+    data: import("@pillar/shared").GenerateTowerInput,
+  ) =>
+    api.post<{ data: Tower }>(`/projects/${projectId}/towers/generate`, data),
   updateTower: (towerId: string, data: UpdateTowerInput) =>
     api.patch<Tower>(`/towers/${towerId}`, data),
   deleteTower: (towerId: string) =>
