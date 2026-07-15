@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, Building, Plus } from "lucide-react";
 import { useTowers } from "../hooks/usePropertyHierarchy";
+import { GenerateTowerModal } from "../components/GenerateTowerModal";
 import type { Tower } from "@pillar/shared";
 
 export function PropertyHierarchyPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const { data: response, isLoading } = useTowers(projectId!);
   const towers = response?.data?.data || [];
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   if (isLoading) return <div className="p-8">Loading towers...</div>;
 
@@ -29,9 +32,12 @@ export function PropertyHierarchyPage() {
             </p>
           </div>
         </div>
-        <button className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700">
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700"
+        >
           <Plus className="w-4 h-4" />
-          Add Tower
+          Generate Tower
         </button>
       </div>
 
@@ -68,10 +74,16 @@ export function PropertyHierarchyPage() {
         ))}
         {towers.length === 0 && (
           <div className="col-span-full py-12 text-center text-gray-500 bg-white rounded-xl border border-dashed border-gray-300">
-            No towers added yet. Click "Add Tower" to get started.
+            No towers added yet. Click "Generate Tower" to get started.
           </div>
         )}
       </div>
+
+      <GenerateTowerModal
+        projectId={projectId!}
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+      />
     </div>
   );
 }

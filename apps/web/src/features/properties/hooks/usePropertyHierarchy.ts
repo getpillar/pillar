@@ -52,6 +52,27 @@ export function useCreateTower() {
   });
 }
 
+export function useGenerateTower() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      data,
+    }: {
+      projectId: string;
+      data: import("@pillar/shared").GenerateTowerInput;
+    }) => propertiesApi.generateTower(projectId, data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: propertyKeys.towers(variables.projectId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: propertyKeys.availability(variables.projectId),
+      });
+    },
+  });
+}
+
 export function useCreateFloor() {
   const queryClient = useQueryClient();
   return useMutation({
