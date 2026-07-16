@@ -42,4 +42,6 @@ export * from "./tool-box-talk.types.js";
 export * from "./payment-application.types.js";
 export * from "./analytics.types.js";
 export * from "./cash-flow.types.js";
+export * from "./auth.types.js";
 export * from "./property.types.js";
+export * from "./crm.types.js";

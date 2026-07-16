@@ -46,6 +46,11 @@ const navGroups = [
     ],
   },
   {
+    label: "Sales & CRM",
+    id: "sales",
+    items: [{ to: "/crm/leads", icon: Users, label: "CRM Pipeline" }],
+  },
+  {
     label: "Supply Chain",
     id: "supply",
     items: [
