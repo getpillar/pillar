@@ -2,6 +2,7 @@
   "name": "@pillar/web",
   "version": "0.0.1",
   "dependencies": {
+    "@hello-pangea/dnd": "^18.0.1",
     "@mdx-js/react": "^3.1.1",
     "@pillar/config": "workspace:*",
     "@pillar/shared": "workspace:*",
