@@ -123,7 +123,13 @@ export function GenerateTowerModal({
               <select
                 value={formData.type}
                 onChange={(e) =>
-                  setFormData({ ...formData, type: e.target.value as any })
+                  setFormData({
+                    ...formData,
+                    type: e.target.value as
+                      | "residential"
+                      | "commercial"
+                      | "mixed",
+                  })
                 }
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
@@ -139,7 +145,15 @@ export function GenerateTowerModal({
               <select
                 value={formData.unitType}
                 onChange={(e) =>
-                  setFormData({ ...formData, unitType: e.target.value as any })
+                  setFormData({
+                    ...formData,
+                    unitType: e.target.value as
+                      | "1BHK"
+                      | "2BHK"
+                      | "3BHK"
+                      | "shop"
+                      | "office",
+                  })
                 }
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
