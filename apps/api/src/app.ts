@@ -84,6 +84,7 @@ import {
   timelineRoutes,
 } from "@/modules/projects/index.js";
 import { propertyRoutes } from "@/modules/properties/index.js";
+import { crmRoutes } from "@/modules/crm/index.js";
 import {
   dailyReportRoutes,
   ownerReportRoutes,
@@ -279,6 +280,7 @@ export async function buildApp() {
       // Core
       await instance.register(projectRoutes, { prefix: "/projects" });
       await instance.register(propertyRoutes);
+      await instance.register(crmRoutes, { prefix: "/crm" });
       await instance.register(taskRoutes, { prefix: "/tasks" });
 
       // Budget & Expenses
