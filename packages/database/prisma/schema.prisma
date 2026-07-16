@@ -45,6 +45,11 @@ model Tenant {
   cashFlowForecasts       CashFlowForecast[]
   subcontractorGenomes    SubcontractorGenome[]
 
+  leads                   Lead[]
+  leadActivities          LeadActivity[]
+  siteVisits              SiteVisit[]
+  bookings                Booking[]
+
   @@map("tenants")
 }
 
@@ -156,6 +161,10 @@ model User {
   reportedBimClashes BimClash[] @relation("ClashReporter")
 
   specSectionRoutingRules SpecSectionRoutingRule[]
+
+  assignedLeads     Lead[] @relation("LeadAssignee")
+  createdLeadActivities LeadActivity[] @relation("LeadActivityCreator")
+  assignedSiteVisits SiteVisit[] @relation("SiteVisitAssignee")
 
   @@map("users")
 }
@@ -291,6 +300,7 @@ model Project {
   cashFlowForecasts     CashFlowForecast[]
   projectRiskScores     ProjectRiskScore[]
   towers                Tower[]
+  leads                 Lead[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -386,6 +396,7 @@ model Unit {
 
   floor   Floor         @relation(fields: [floorId], references: [id], onDelete: Cascade)
   pricing UnitPricing[]
+  bookings Booking[]
 
   @@index([tenantId])
   @@index([floorId])
@@ -3830,4 +3841,112 @@ model ProjectRiskScore {
   @@index([tenantId])
   @@index([projectId])
   @@map("project_risk_scores")
+}
+
+// ==========================================
+// MODULE 2: PROPERTY SALES CRM
+// ==========================================
+
+model Lead {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  projectId          String?
+  name               String    @db.VarChar(255)
+  email              String?   @db.VarChar(255)
+  phone              String?   @db.VarChar(50)
+  source             String    @default("walk_in") @db.VarChar(50)
+  status             String    @default("new") @db.VarChar(50)
+  interestedUnitType String?   @db.VarChar(50)
+  budget             Decimal?  @db.Decimal(15, 2)
+  assignedToId       String?
+  score              Int       @default(0)
+  lastContactedAt    DateTime?
+  nextFollowUpAt     DateTime?
+  notes              String?   @db.Text
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project    Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  assignedTo User?          @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  activities LeadActivity[]
+  siteVisits SiteVisit[]
+  bookings   Booking[]
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([assignedToId])
+  @@map("leads")
+}
+
+model LeadActivity {
+  id          String   @id @default(uuid())
+  tenantId    String
+  leadId      String
+  type        String   @db.VarChar(50)
+  summary     String   @db.Text
+  createdById String
+  metadata    Json     @default("{}")
+
+  createdAt DateTime @default(now())
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead      Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdBy User   @relation("LeadActivityCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@map("lead_activities")
+}
+
+model SiteVisit {
+  id           String    @id @default(uuid())
+  tenantId     String
+  leadId       String
+  scheduledAt  DateTime
+  completedAt  DateTime?
+  status       String    @default("scheduled") @db.VarChar(50)
+  feedback     String?   @db.Text
+  assignedToId String
+  unitIds      Json      @default("[]") // Units shown during visit
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead       Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedTo User   @relation("SiteVisitAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@map("site_visits")
+}
+
+model Booking {
+  id             String    @id @default(uuid())
+  tenantId       String
+  leadId         String
+  unitId         String
+  bookingDate    DateTime  @default(now())
+  agreementValue Decimal   @db.Decimal(15, 2)
+  bookingAmount  Decimal   @db.Decimal(15, 2)
+  paymentPlan    Json      @default("[]")
+  status         String    @default("booked") @db.VarChar(50)
+  cancellationReason String? @db.Text
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  unit   Unit   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@index([unitId])
+  @@map("bookings")
 }
