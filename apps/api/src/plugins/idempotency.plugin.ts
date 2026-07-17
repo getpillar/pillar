@@ -1,6 +1,7 @@
 import fp from "fastify-plugin";
 import { redis } from "@/common/redis.js";
 import { FastifyRequest, FastifyReply } from "fastify";
+import { sendBadRequest, sendConflict } from "@/common/utils/response.util.js";
 
 export const idempotencyPlugin = fp(async (fastify) => {
   fastify.decorate(
@@ -11,14 +12,20 @@ export const idempotencyPlugin = fp(async (fastify) => {
         | undefined;
 
       if (!idempotencyKey) {
-        return reply.status(400).send({
-          error: "Idempotency-Key header is required for this operation.",
-        });
+        return sendBadRequest(
+          reply,
+          "MISSING_HEADER",
+          "Idempotency-Key header is required for this operation.",
+        );
       }
 
       const tenantId = request.tenantId;
       if (!tenantId) {
-        return reply.status(400).send({ error: "Tenant context is required." });
+        return sendBadRequest(
+          reply,
+          "MISSING_TENANT",
+          "Tenant context is required.",
+        );
       }
 
       const redisKey = `idempotency:${tenantId}:${idempotencyKey}`;
@@ -30,10 +37,11 @@ export const idempotencyPlugin = fp(async (fastify) => {
         const parsed = JSON.parse(existing);
 
         if (parsed.status === "IN_PROGRESS") {
-          return reply.status(409).send({
-            error:
-              "A request with this Idempotency-Key is already in progress.",
-          });
+          return sendConflict(
+            reply,
+            "IN_PROGRESS",
+            "A request with this Idempotency-Key is already in progress.",
+          );
         }
 
         if (parsed.status === "DONE") {
