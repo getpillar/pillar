@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import * as CustomerService from "../services/customer.service.js";
-import * as TicketService from "../services/ticket.service.js";
+import * as CustomerService from "@/modules/portals/services/customer.service.js";
+import * as TicketService from "@/modules/portals/services/ticket.service.js";
 import { requireCustomer } from "@/common/middleware/customer-auth.guard.js";
 import {
   CreateCustomerTicketSchema,
@@ -10,7 +10,7 @@ import {
 } from "@pillar/shared";
 import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
 
-const customerPortalRoutes: FastifyPluginAsync = async (fastify) => {
+export const customerPortalRoutes: FastifyPluginAsync = async (fastify) => {
   // Add the customer auth guard to all routes in this plugin
   fastify.addHook("preHandler", requireCustomer);
 
@@ -73,14 +73,10 @@ const customerPortalRoutes: FastifyPluginAsync = async (fastify) => {
     );
     if (result.error === "NOT_FOUND") return sendNotFound(reply, "Customer");
     if (result.error === "FORBIDDEN")
-      return reply
-        .status(403)
-        .send({
-          success: false,
-          error: { code: "FORBIDDEN", message: result.message },
-        });
+      return reply.status(403).send({
+        success: false,
+        error: { code: "FORBIDDEN", message: result.message },
+      });
     return sendSuccess(reply, result.data);
   });
 };
-
-export default customerPortalRoutes;
