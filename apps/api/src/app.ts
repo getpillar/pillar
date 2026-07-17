@@ -68,7 +68,11 @@ import {
 } from "@/modules/labor/index.js";
 import { notificationRoutes } from "@/modules/notifications/index.js";
 import { permitRoutes } from "@/modules/permits/index.js";
-import { clientPortalRoutes } from "@/modules/portals/index.js";
+import {
+  clientPortalRoutes,
+  customerAuthRoutes,
+  customerPortalRoutes,
+} from "@/modules/portals/index.js";
 import {
   biddingRoutes,
   purchaseOrderRoutes,
@@ -264,6 +268,8 @@ export async function buildApp() {
   // — they handle auth per-route internally
   await app.register(invitationRoutes, { prefix: "/api/v1/invitations" });
   await app.register(clientPortalRoutes, { prefix: "/api/v1/client" });
+  await app.register(customerAuthRoutes, { prefix: "/api/v1/customer/auth" });
+  await app.register(customerPortalRoutes, { prefix: "/api/v1/customer" });
 
   await app.register(subcontractorPortalRoutes, {
     prefix: "/api/v1/sub-portal",
