@@ -84,14 +84,14 @@ export const createProject = async (params: {
 
 export const updateProject = async (
   id: string,
-  _tenantId: string,
+  tenantId: string,
   data: Record<string, unknown>,
 ) => {
   const { startDate, estimatedEnd, ...rest } = data;
 
   try {
     return await prisma.project.update({
-      where: { id },
+      where: { id, tenantId },
       data: {
         ...rest,
         startDate: startDate ? new Date(startDate as string) : undefined,
