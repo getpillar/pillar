@@ -1,6 +1,6 @@
 import { prisma } from "@pillar/database";
 import { logger } from "@/common/logger.js";
-import { resolveAssignee as resolveAssigneeRule } from "../domain/rfi-routing.rules.js";
+import { resolveAssignee as resolveAssigneeRule } from "@/modules/rfis/domain/rfi-routing.rules.js";
 
 export const getRoutingRules = async (projectId: string, tenantId: string) => {
   const rules = await prisma.specSectionRoutingRule.findMany({

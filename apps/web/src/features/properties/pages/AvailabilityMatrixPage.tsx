@@ -1,6 +1,6 @@
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { useAvailabilityMatrix } from "../hooks/usePropertyHierarchy";
+import { useAvailabilityMatrix } from "@/features/properties/hooks/usePropertyHierarchy";
 import type { Unit } from "@pillar/shared";
 
 export function AvailabilityMatrixPage() {

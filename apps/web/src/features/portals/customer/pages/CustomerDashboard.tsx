@@ -1,4 +1,4 @@
-import { useCustomerDashboard } from "../hooks/useCustomerPortal";
+import { useCustomerDashboard } from "@/features/portals/customer/hooks/useCustomerPortal";
 import { LoadingSpinner } from "@/components/ui";
 import {
   Building,

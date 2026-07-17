@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { calculateCapacitySummary } from "../domain/capacity.rules.js";
+import { calculateCapacitySummary } from "@/modules/labor/domain/capacity.rules.js";
 
 export const getCapacitySummary = async (
   tenantId: string,

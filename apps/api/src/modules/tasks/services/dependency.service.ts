@@ -3,7 +3,7 @@ import {
   validateNoCyclesRule,
   calculateCriticalPathUpdates,
   DependencyTask,
-} from "../domain/dependency.rules.js";
+} from "@/modules/tasks/domain/dependency.rules.js";
 
 export const dependencyService = {
   /**

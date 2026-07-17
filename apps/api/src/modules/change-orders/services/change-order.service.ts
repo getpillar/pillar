@@ -1,7 +1,7 @@
 import { prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
-import { calculateChangeOrderSummary } from "../domain/change-order.rules.js";
+import { calculateChangeOrderSummary } from "@/modules/change-orders/domain/change-order.rules.js";
 
 export const validateBudgetItemIds = async (
   tenantId: string,

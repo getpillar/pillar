@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import { sendSuccess, sendCreated } from "@/common/utils/response.util.js";
-import { CrmService } from "../services/crm.service.js";
+import { CrmService } from "@/modules/crm/services/crm.service.js";
 import {
   CreateLeadSchema,
   UpdateLeadSchema,

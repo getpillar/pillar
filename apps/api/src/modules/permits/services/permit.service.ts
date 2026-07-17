@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { calculatePermitStatus } from "../domain/permit.rules.js";
+import { calculatePermitStatus } from "@/modules/permits/domain/permit.rules.js";
 
 export const getProjectPermits = async (
   projectId: string,

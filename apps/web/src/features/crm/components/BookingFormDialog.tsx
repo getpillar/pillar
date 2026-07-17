@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { X, CheckCircle } from "lucide-react";
-import { useCreateBooking } from "../hooks/useCrm";
+import { useCreateBooking } from "@/features/crm/hooks/useCrm";
 import type { CreateBookingInput } from "@pillar/shared";
 
 interface BookingFormDialogProps {

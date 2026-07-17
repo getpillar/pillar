@@ -1,5 +1,5 @@
 import { prisma, Prisma } from "@pillar/database";
-import { calculateRiskRadar } from "../domain/risk-radar.rules.js";
+import { calculateRiskRadar } from "@/modules/analytics/domain/risk-radar.rules.js";
 
 export const generateRiskRadar = async (
   projectId: string,

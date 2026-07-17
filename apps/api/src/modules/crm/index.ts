@@ -1,2 +1,2 @@
-export * from "./routes/crm.routes.js";
-export * as CrmService from "./services/crm.service.js";
+export * from "@/modules/crm/routes/crm.routes.js";
+export * as CrmService from "@/modules/crm/services/crm.service.js";

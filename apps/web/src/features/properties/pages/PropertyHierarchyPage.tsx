@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, Building, Plus } from "lucide-react";
-import { useTowers } from "../hooks/usePropertyHierarchy";
-import { GenerateTowerModal } from "../components/GenerateTowerModal";
+import { useTowers } from "@/features/properties/hooks/usePropertyHierarchy";
+import { GenerateTowerModal } from "@/features/properties/components/GenerateTowerModal";
 import type { Tower } from "@pillar/shared";
 
 export function PropertyHierarchyPage() {

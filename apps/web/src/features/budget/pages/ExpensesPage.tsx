@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import type { Expense } from "@pillar/shared";
 import { formatCurrency } from "@pillar/shared";
-import { ExpenseCreateModal } from "../components/ExpenseCreateModal";
+import { ExpenseCreateModal } from "@/features/budget/components/ExpenseCreateModal";
 import { budgetKeys } from "@/lib/query-keys";
 
 const STATUS_COLORS: Record<string, string> = {
