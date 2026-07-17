@@ -45,10 +45,15 @@ model Tenant {
   cashFlowForecasts       CashFlowForecast[]
   subcontractorGenomes    SubcontractorGenome[]
 
-  leads                   Lead[]
-  leadActivities          LeadActivity[]
-  siteVisits              SiteVisit[]
-  bookings                Booking[]
+  leads          Lead[]
+  leadActivities LeadActivity[]
+  siteVisits     SiteVisit[]
+  bookings       Booking[]
+
+  customerAccounts       CustomerAccount[]
+  customerTickets        CustomerTicket[]
+  warrantyClaims         WarrantyClaim[]
+  constructionMilestones ConstructionMilestone[]
 
   @@map("tenants")
 }
@@ -162,9 +167,11 @@ model User {
 
   specSectionRoutingRules SpecSectionRoutingRule[]
 
-  assignedLeads     Lead[] @relation("LeadAssignee")
+  assignedLeads         Lead[]         @relation("LeadAssignee")
   createdLeadActivities LeadActivity[] @relation("LeadActivityCreator")
-  assignedSiteVisits SiteVisit[] @relation("SiteVisitAssignee")
+  assignedSiteVisits    SiteVisit[]    @relation("SiteVisitAssignee")
+
+  assignedCustomerTickets CustomerTicket[]
 
   @@map("users")
 }
@@ -242,37 +249,37 @@ model Project {
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
 
-  tenant               Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  creator              User?                 @relation("ProjectCreator", fields: [createdBy], references: [id])
-  budgetItems          BudgetItem[]
-  dailyReports         DailyReport[]
-  tasks                Task[]
-  documents            Document[]
-  permits              Permit[]
-  photos               Photo[]
-  expenses             Expense[]
-  activityLogs         ActivityLog[]
-  rfis                 RFI[]
-  currentEquipment     Equipment[]           @relation("CurrentEquipment")
-  equipmentAssignments EquipmentAssignment[]
-  updates              ProjectUpdate[]
-  inspections          Inspection[]
-  punchListItems       PunchListItem[]
-  safetyIncidents      SafetyIncident[]
-  changeOrders         ChangeOrder[]
-  contacts             ProjectContact[]
-  weatherDelays        WeatherDelay[]
-  meetings             MeetingMinutes[]
-  fipChecklists        FipChecklist[]
-  utilityLocates       UtilityLocate[]
-  siteLogisticsPlans   SiteLogisticsPlan[]
-  resourceBookings     ResourceBooking[]
-  toolCribItems        ToolCribItem[]
-  dumpsterSwaps        DumpsterSwap[]
-  submittals           Submittal[]
-  purchaseOrders       PurchaseOrder[]
-  shiftAssignments     ShiftAssignment[]
-  timecards            Timecard[]
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creator                 User?                    @relation("ProjectCreator", fields: [createdBy], references: [id])
+  budgetItems             BudgetItem[]
+  dailyReports            DailyReport[]
+  tasks                   Task[]
+  documents               Document[]
+  permits                 Permit[]
+  photos                  Photo[]
+  expenses                Expense[]
+  activityLogs            ActivityLog[]
+  rfis                    RFI[]
+  currentEquipment        Equipment[]              @relation("CurrentEquipment")
+  equipmentAssignments    EquipmentAssignment[]
+  updates                 ProjectUpdate[]
+  inspections             Inspection[]
+  punchListItems          PunchListItem[]
+  safetyIncidents         SafetyIncident[]
+  changeOrders            ChangeOrder[]
+  contacts                ProjectContact[]
+  weatherDelays           WeatherDelay[]
+  meetings                MeetingMinutes[]
+  fipChecklists           FipChecklist[]
+  utilityLocates          UtilityLocate[]
+  siteLogisticsPlans      SiteLogisticsPlan[]
+  resourceBookings        ResourceBooking[]
+  toolCribItems           ToolCribItem[]
+  dumpsterSwaps           DumpsterSwap[]
+  submittals              Submittal[]
+  purchaseOrders          PurchaseOrder[]
+  shiftAssignments        ShiftAssignment[]
+  timecards               Timecard[]
   specSectionRoutingRules SpecSectionRoutingRule[]
 
   // Geofenced Timecards
@@ -285,22 +292,23 @@ model Project {
   bimModels BimModel[]
 
   // Compliance, Safety & Financial Integrity
-  insuranceCertificates InsuranceCertificate[]
-  toolBoxTalks          ToolBoxTalk[]
-  safetyRiskSnapshots   SafetyRiskSnapshot[]
-  retainageRecords      RetainageRecord[]
-  perDiemRecords        PerDiemRecord[]
-  lienWaivers           LienWaiver[]
-  ownerWeeklyReports    OwnerWeeklyReport[]
-  PaymentApplication    PaymentApplication[]
-  FinancialLedgerRecord FinancialLedgerRecord[]
-  BidPackage            BidPackage[]
-  ConcretePour          ConcretePour[]
-  forecasts             ProjectForecast[]
-  cashFlowForecasts     CashFlowForecast[]
-  projectRiskScores     ProjectRiskScore[]
-  towers                Tower[]
-  leads                 Lead[]
+  insuranceCertificates  InsuranceCertificate[]
+  toolBoxTalks           ToolBoxTalk[]
+  safetyRiskSnapshots    SafetyRiskSnapshot[]
+  retainageRecords       RetainageRecord[]
+  perDiemRecords         PerDiemRecord[]
+  lienWaivers            LienWaiver[]
+  ownerWeeklyReports     OwnerWeeklyReport[]
+  PaymentApplication     PaymentApplication[]
+  FinancialLedgerRecord  FinancialLedgerRecord[]
+  BidPackage             BidPackage[]
+  ConcretePour           ConcretePour[]
+  forecasts              ProjectForecast[]
+  cashFlowForecasts      CashFlowForecast[]
+  projectRiskScores      ProjectRiskScore[]
+  towers                 Tower[]
+  leads                  Lead[]
+  constructionMilestones ConstructionMilestone[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -337,15 +345,15 @@ model ProjectUpdate {
 // PROPERTY HIERARCHY
 
 model Tower {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   tenantId    String
   projectId   String
-  name        String   @db.VarChar(255)
-  totalFloors Int      @default(1)
-  type        String   @default("residential") @db.VarChar(50) // residential, commercial, mixed
-  status      String   @default("planning") @db.VarChar(50) // planning, under_construction, completed
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  name        String    @db.VarChar(255)
+  totalFloors Int       @default(1)
+  type        String    @default("residential") @db.VarChar(50) // residential, commercial, mixed
+  status      String    @default("planning") @db.VarChar(50) // planning, under_construction, completed
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
   project Project @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
@@ -358,14 +366,14 @@ model Tower {
 }
 
 model Floor {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   tenantId    String
   towerId     String
   floorNumber Int
-  type        String   @default("typical") @db.VarChar(50) // podium, typical, penthouse, basement
-  status      String   @default("planning") @db.VarChar(50)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  type        String    @default("typical") @db.VarChar(50) // podium, typical, penthouse, basement
+  status      String    @default("planning") @db.VarChar(50)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
   tower Tower  @relation(fields: [towerId], references: [id], onDelete: Cascade)
@@ -378,25 +386,26 @@ model Floor {
 }
 
 model Unit {
-  id               String   @id @default(uuid())
+  id               String    @id @default(uuid())
   tenantId         String
   floorId          String
-  unitNumber       String   @db.VarChar(50)
-  unitType         String   @db.VarChar(50) // 1BHK, 2BHK, 3BHK, shop, office
+  unitNumber       String    @db.VarChar(50)
+  unitType         String    @db.VarChar(50) // 1BHK, 2BHK, 3BHK, shop, office
   carpetArea       Float?
   builtUpArea      Float?
   superBuiltUpArea Float?
-  facingDirection  String?  @db.VarChar(50)
-  status           String   @default("available") @db.VarChar(50) // available, booked, sold, blocked
-  basePrice        Decimal? @db.Decimal(15, 2)
-  premiums         Json     @default("{}") // e.g. floor-rise, view, corner
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  facingDirection  String?   @db.VarChar(50)
+  status           String    @default("available") @db.VarChar(50) // available, booked, sold, blocked
+  basePrice        Decimal?  @db.Decimal(15, 2)
+  premiums         Json      @default("{}") // e.g. floor-rise, view, corner
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
   deletedAt        DateTime?
 
-  floor   Floor         @relation(fields: [floorId], references: [id], onDelete: Cascade)
-  pricing UnitPricing[]
-  bookings Booking[]
+  floor          Floor           @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  pricing        UnitPricing[]
+  bookings       Booking[]
+  warrantyClaims WarrantyClaim[]
 
   @@index([tenantId])
   @@index([floorId])
@@ -425,18 +434,18 @@ model UnitPricing {
 // BUDGET & COSTS
 
 model BudgetItem {
-  id            String    @id @default(uuid())
-  tenantId      String
-  projectId     String
-  category      String    @db.VarChar(100)
-  description   String    @db.Text
-  estimatedCost Decimal   @db.Decimal(15, 2)
+  id                String    @id @default(uuid())
+  tenantId          String
+  projectId         String
+  category          String    @db.VarChar(100)
+  description       String    @db.Text
+  estimatedCost     Decimal   @db.Decimal(15, 2)
   actualCost        Decimal   @default(0) @db.Decimal(15, 2)
   estimatedQuantity Decimal?  @db.Decimal(15, 2)
   unit              String?   @db.VarChar(20)
   status            String    @default("pending") @db.VarChar(50)
   notes             String?   @db.Text
-  dueDate       DateTime? @db.Date
+  dueDate           DateTime? @db.Date
 
   // Alert thresholds
   alertThreshold Decimal? @db.Decimal(5, 2) // Percentage (e.g., 80% = alert when 80% spent)
@@ -1120,20 +1129,20 @@ model RFIDistribution {
 }
 
 model SpecSectionRoutingRule {
-  id          String   @id @default(uuid())
-  tenantId    String
-  projectId   String
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
 
-  specSection String   @db.VarChar(100)
-  assigneeId  String
+  specSection        String @db.VarChar(100)
+  assigneeId         String
   defaultBallInCourt String @default("architect") @db.VarChar(50)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  assignee    User     @relation(fields: [assigneeId], references: [id])
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignee User    @relation(fields: [assigneeId], references: [id])
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, specSection])
   @@index([tenantId])
@@ -2860,22 +2869,22 @@ model Timecard {
 }
 
 model SubcontractorGenome {
-  id              String   @id @default(uuid())
+  id              String @id @default(uuid())
   tenantId        String
-  subcontractorId String   @unique
-  
-  overallScore    Decimal  @db.Decimal(5, 2)
-  onTimeScore     Decimal  @db.Decimal(5, 2)
-  qualityScore    Decimal  @db.Decimal(5, 2)
-  safetyScore     Decimal  @db.Decimal(5, 2)
-  complianceScore Decimal  @db.Decimal(5, 2)
-  financialScore  Decimal  @db.Decimal(5, 2)
-  
-  totalProjects   Int      @default(0)
-  totalTasks      Int      @default(0)
-  
+  subcontractorId String @unique
+
+  overallScore    Decimal @db.Decimal(5, 2)
+  onTimeScore     Decimal @db.Decimal(5, 2)
+  qualityScore    Decimal @db.Decimal(5, 2)
+  safetyScore     Decimal @db.Decimal(5, 2)
+  complianceScore Decimal @db.Decimal(5, 2)
+  financialScore  Decimal @db.Decimal(5, 2)
+
+  totalProjects Int @default(0)
+  totalTasks    Int @default(0)
+
   lastCalculatedAt DateTime @default(now())
-  
+
   tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   subcontractor Subcontractor @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
 
@@ -3711,42 +3720,43 @@ model OwnerWeeklyReport {
   @@index([projectId])
   @@map("owner_weekly_reports")
 }
+
 // CONCRETE POUR TICKETING
 model ConcretePour {
-  id             String   @id @default(uuid())
-  tenantId       String
-  projectId      String
-  budgetItemId   String?
-  
-  ticketNumber   String   @db.VarChar(100)
-  supplier       String   @db.VarChar(255)
-  mixDesign      String   @db.VarChar(255) // E.g. "4000 PSI", "Self-Consolidating"
-  volume         Decimal  @db.Decimal(10, 2)
-  unit           String   @default("CY") @db.VarChar(20) // Cubic Yards / Cubic Meters
-  
+  id           String  @id @default(uuid())
+  tenantId     String
+  projectId    String
+  budgetItemId String?
+
+  ticketNumber String  @db.VarChar(100)
+  supplier     String  @db.VarChar(255)
+  mixDesign    String  @db.VarChar(255) // E.g. "4000 PSI", "Self-Consolidating"
+  volume       Decimal @db.Decimal(10, 2)
+  unit         String  @default("CY") @db.VarChar(20) // Cubic Yards / Cubic Meters
+
   // Timestamps
-  dispatchTime   DateTime?
-  arrivalTime    DateTime?
-  pourStartTime  DateTime?
-  finishTime     DateTime?
+  dispatchTime  DateTime?
+  arrivalTime   DateTime?
+  pourStartTime DateTime?
+  finishTime    DateTime?
 
   // Quality Control Testing
-  slump          Decimal? @db.Decimal(5, 2)
-  airContent     Decimal? @db.Decimal(5, 2)
-  temperature    Decimal? @db.Decimal(5, 2)
-  
-  location       String?  @db.VarChar(255) // Where it was poured
-  notes          String?  @db.Text
-  
-  createdBy      String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
+  slump       Decimal? @db.Decimal(5, 2)
+  airContent  Decimal? @db.Decimal(5, 2)
+  temperature Decimal? @db.Decimal(5, 2)
 
-  project        Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  tenant         Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  budgetItem     BudgetItem? @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
-  
+  location String? @db.VarChar(255) // Where it was poured
+  notes    String? @db.Text
+
+  createdBy String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  budgetItem BudgetItem? @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
+
   @@index([tenantId])
   @@index([projectId])
   @@index([ticketNumber])
@@ -3756,28 +3766,28 @@ model ConcretePour {
 // ANALYTICS & FORECASTING
 
 model ProjectForecast {
-  id                        String   @id @default(uuid())
-  tenantId                  String
-  projectId                 String
-  snapshotDate              DateTime @default(now())
-  
-  predictedEndDate          DateTime @db.Date
-  p50Date                   DateTime @db.Date
-  p80Date                   DateTime @db.Date
-  p95Date                   DateTime @db.Date
-  
-  predictedCostAtCompletion Decimal  @db.Decimal(15, 2)
-  scheduleRiskScore         Decimal  @db.Decimal(5, 2)
-  
-  topFactors                Json     @default("[]")
-  trendDirection            String   @db.VarChar(50) // improving, stable, deteriorating
-  
-  createdAt                 DateTime @default(now())
-  updatedAt                 DateTime @updatedAt
-  deletedAt                 DateTime?
+  id           String   @id @default(uuid())
+  tenantId     String
+  projectId    String
+  snapshotDate DateTime @default(now())
 
-  tenant                    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project                   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  predictedEndDate DateTime @db.Date
+  p50Date          DateTime @db.Date
+  p80Date          DateTime @db.Date
+  p95Date          DateTime @db.Date
+
+  predictedCostAtCompletion Decimal @db.Decimal(15, 2)
+  scheduleRiskScore         Decimal @db.Decimal(5, 2)
+
+  topFactors     Json   @default("[]")
+  trendDirection String @db.VarChar(50) // improving, stable, deteriorating
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([projectId])
@@ -3786,21 +3796,21 @@ model ProjectForecast {
 }
 
 model CashFlowForecast {
-  id                        String   @id @default(uuid())
-  tenantId                  String
-  projectId                 String
-  forecastDate              DateTime @default(now())
-  
-  dailyProjections          Json     @default("[]") // { date, projectedCashPosition, inflows, outflows }
-  cashGapAlerts             Json     @default("[]") // { date, amount, description }
-  recommendations           Json     @default("[]") // { action, impact, description }
-  
-  createdAt                 DateTime @default(now())
-  updatedAt                 DateTime @updatedAt
-  deletedAt                 DateTime?
+  id           String   @id @default(uuid())
+  tenantId     String
+  projectId    String
+  forecastDate DateTime @default(now())
 
-  tenant                    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project                   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  dailyProjections Json @default("[]") // { date, projectedCashPosition, inflows, outflows }
+  cashGapAlerts    Json @default("[]") // { date, amount, description }
+  recommendations  Json @default("[]") // { action, impact, description }
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([projectId])
@@ -3818,24 +3828,24 @@ model ProjectRiskScore {
   projectId String
 
   snapshotDate DateTime @db.Date
-  
-  overallScore Decimal @db.Decimal(5, 2)
-  trendDirection String @default("stable") @db.VarChar(20)
+
+  overallScore   Decimal @db.Decimal(5, 2)
+  trendDirection String  @default("stable") @db.VarChar(20)
 
   // Sub-scores
-  scheduleRiskScore Decimal @default(0) @db.Decimal(5, 2)
-  financialRiskScore Decimal @default(0) @db.Decimal(5, 2)
-  safetyRiskScore Decimal @default(0) @db.Decimal(5, 2)
-  qualityRiskScore Decimal @default(0) @db.Decimal(5, 2)
+  scheduleRiskScore   Decimal @default(0) @db.Decimal(5, 2)
+  financialRiskScore  Decimal @default(0) @db.Decimal(5, 2)
+  safetyRiskScore     Decimal @default(0) @db.Decimal(5, 2)
+  qualityRiskScore    Decimal @default(0) @db.Decimal(5, 2)
   complianceRiskScore Decimal @default(0) @db.Decimal(5, 2)
 
   // JSON Arrays
-  activeRisks Json @default("[]") // [{ category, description, severity, impactScore }]
+  activeRisks     Json @default("[]") // [{ category, description, severity, impactScore }]
   recommendations Json @default("[]") // [{ action, rationale }]
 
   createdAt DateTime @default(now())
 
-  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, snapshotDate])
   @@index([tenantId])
@@ -3882,13 +3892,13 @@ model Lead {
 }
 
 model LeadActivity {
-  id          String   @id @default(uuid())
+  id          String @id @default(uuid())
   tenantId    String
   leadId      String
-  type        String   @db.VarChar(50)
-  summary     String   @db.Text
+  type        String @db.VarChar(50)
+  summary     String @db.Text
   createdById String
-  metadata    Json     @default("{}")
+  metadata    Json   @default("{}")
 
   createdAt DateTime @default(now())
 
@@ -3926,27 +3936,148 @@ model SiteVisit {
 }
 
 model Booking {
-  id             String    @id @default(uuid())
-  tenantId       String
-  leadId         String
-  unitId         String
-  bookingDate    DateTime  @default(now())
-  agreementValue Decimal   @db.Decimal(15, 2)
-  bookingAmount  Decimal   @db.Decimal(15, 2)
-  paymentPlan    Json      @default("[]")
-  status         String    @default("booked") @db.VarChar(50)
-  cancellationReason String? @db.Text
+  id                 String   @id @default(uuid())
+  tenantId           String
+  leadId             String
+  unitId             String
+  bookingDate        DateTime @default(now())
+  agreementValue     Decimal  @db.Decimal(15, 2)
+  bookingAmount      Decimal  @db.Decimal(15, 2)
+  paymentPlan        Json     @default("[]")
+  status             String   @default("booked") @db.VarChar(50)
+  cancellationReason String?  @db.Text
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  unit   Unit   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead            Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  unit            Unit             @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  customerBooking CustomerBooking?
 
   @@index([tenantId])
   @@index([leadId])
   @@index([unitId])
   @@map("bookings")
+}
+
+// ==========================================
+// MODULE 3: CUSTOMER PORTAL
+// ==========================================
+
+model CustomerAccount {
+  id             String    @id @default(uuid())
+  tenantId       String
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email          String
+  passwordHash   String
+  firstName      String
+  lastName       String
+  phone          String?
+  profilePicture String?
+  isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  customerBookings CustomerBooking[]
+  tickets          CustomerTicket[]
+  warrantyClaims   WarrantyClaim[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@map("customer_accounts")
+}
+
+model CustomerBooking {
+  id                String          @id @default(uuid())
+  customerAccountId String
+  customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Cascade)
+  bookingId         String          @unique
+  booking           Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([customerAccountId])
+  @@map("customer_bookings")
+}
+
+model CustomerTicket {
+  id                String          @id @default(uuid())
+  tenantId          String
+  tenant            Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerAccountId String
+  customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Cascade)
+  subject           String          @db.VarChar(255)
+  status            String          @default("open") @db.VarChar(50)
+  priority          String          @default("medium") @db.VarChar(50)
+  category          String          @default("general") @db.VarChar(50)
+  assignedToId      String?
+  assignedTo        User?           @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  resolvedAt        DateTime?
+
+  messages CustomerTicketMessage[]
+
+  @@index([tenantId])
+  @@index([customerAccountId])
+  @@index([assignedToId])
+  @@map("customer_tickets")
+}
+
+model CustomerTicketMessage {
+  id          String         @id @default(uuid())
+  ticketId    String
+  ticket      CustomerTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderType  String         @db.VarChar(50) // "customer" or "staff"
+  senderId    String         @db.VarChar(255)
+  content     String         @db.Text
+  attachments Json           @default("[]")
+  createdAt   DateTime       @default(now())
+
+  @@index([ticketId])
+  @@map("customer_ticket_messages")
+}
+
+model ConstructionMilestone {
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String    @db.VarChar(255)
+  description String?   @db.Text
+  status      String    @default("pending") @db.VarChar(50) // pending, in_progress, completed
+  imageUrl    String?   @db.VarChar(255)
+  targetDate  DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("construction_milestones")
+}
+
+model WarrantyClaim {
+  id                String          @id @default(uuid())
+  tenantId          String
+  tenant            Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerAccountId String
+  customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Cascade)
+  unitId            String
+  unit              Unit            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  title             String          @db.VarChar(255)
+  description       String          @db.Text
+  status            String          @default("submitted") @db.VarChar(50) // submitted, reviewing, approved, rejected, resolved
+  attachments       Json            @default("[]")
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([tenantId])
+  @@index([customerAccountId])
+  @@index([unitId])
+  @@map("warranty_claims")
 }

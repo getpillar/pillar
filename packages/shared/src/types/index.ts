@@ -45,3 +45,4 @@ export * from "./cash-flow.types.js";
 export * from "./auth.types.js";
 export * from "./property.types.js";
 export * from "./crm.types.js";
+export * from "./customer.types.js";
