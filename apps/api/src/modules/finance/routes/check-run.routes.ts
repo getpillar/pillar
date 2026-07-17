@@ -129,7 +129,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Check run or item");
       }
 
-      return reply.send({ success: true });
+      return sendSuccess(reply, null);
     },
   );
 

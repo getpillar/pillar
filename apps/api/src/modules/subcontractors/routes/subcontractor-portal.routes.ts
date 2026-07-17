@@ -1,7 +1,12 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import * as SubcontractorPortalService from "@/modules/subcontractors/services/subcontractor-portal.service.js";
-import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendNotFound,
+  sendUnauthorized,
+  sendForbidden,
+} from "@/common/utils/response.util.js";
 
 const loginSchema = z.object({
   tenantId: z.string().uuid(),
@@ -33,13 +38,11 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
     );
 
     if (result.error === "INVALID_CREDENTIALS") {
-      return reply.status(401).send({
-        success: false,
-        error: {
-          code: "INVALID_CREDENTIALS",
-          message: "Invalid email or access token",
-        },
-      });
+      return sendUnauthorized(
+        reply,
+        "INVALID_CREDENTIALS",
+        "Invalid email or access token",
+      );
     }
 
     const subcontractor = result.data!;
@@ -66,37 +69,28 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
   });
 
   const verifySubToken = async (
-    request: {
-      headers: { authorization?: string };
-      subcontractorId?: string;
-      tenantId?: string;
-    },
-    reply: { status: (code: number) => { send: (body: unknown) => void } },
+    request: FastifyRequest,
+    reply: FastifyReply,
   ) => {
     const authHeader = request.headers.authorization;
     if (!authHeader?.startsWith("Bearer ")) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Access token required" },
-      });
+      return sendUnauthorized(reply, "UNAUTHORIZED", "Access token required");
     }
 
     try {
       const token = authHeader.slice(7);
       const decoded = fastify.jwt.verify<SubcontractorPortalJwtPayload>(token);
       if (decoded.type !== "subcontractor") {
-        return reply.status(403).send({
-          success: false,
-          error: { code: "FORBIDDEN", message: "Invalid token type" },
-        });
+        return sendForbidden(reply, "FORBIDDEN", "Invalid token type");
       }
       request.subcontractorId = decoded.subcontractorId;
       request.tenantId = decoded.tenantId;
     } catch {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Invalid or expired token" },
-      });
+      return sendUnauthorized(
+        reply,
+        "UNAUTHORIZED",
+        "Invalid or expired token",
+      );
     }
   };
 

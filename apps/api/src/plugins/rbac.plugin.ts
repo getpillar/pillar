@@ -1,15 +1,14 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
+import { sendForbidden } from "@/common/utils/response.util.js";
 
 export const requireRoles = (allowedRoles: string[]) => {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     if (!request.userRole || !allowedRoles.includes(request.userRole)) {
-      return reply.status(403).send({
-        success: false,
-        error: {
-          code: "FORBIDDEN",
-          message: "Insufficient role permissions to access this resource",
-        },
-      });
+      return sendForbidden(
+        reply,
+        "FORBIDDEN",
+        "Insufficient role permissions to access this resource",
+      );
     }
   };
 };
@@ -17,13 +16,11 @@ export const requireRoles = (allowedRoles: string[]) => {
 export const requirePermissions = (requiredPermissions: string[]) => {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     if (!request.userPermissions) {
-      return reply.status(403).send({
-        success: false,
-        error: {
-          code: "FORBIDDEN",
-          message: "Insufficient permissions to access this resource",
-        },
-      });
+      return sendForbidden(
+        reply,
+        "FORBIDDEN",
+        "Insufficient permissions to access this resource",
+      );
     }
 
     const hasAll = requiredPermissions.every((p) =>
@@ -31,13 +28,11 @@ export const requirePermissions = (requiredPermissions: string[]) => {
     );
 
     if (!hasAll) {
-      return reply.status(403).send({
-        success: false,
-        error: {
-          code: "FORBIDDEN",
-          message: "Insufficient permissions to access this resource",
-        },
-      });
+      return sendForbidden(
+        reply,
+        "FORBIDDEN",
+        "Insufficient permissions to access this resource",
+      );
     }
   };
 };

@@ -216,7 +216,7 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "FIP Checklist");
       }
 
-      return reply.send({ success: true });
+      return sendSuccess(reply, null);
     },
   );
 };

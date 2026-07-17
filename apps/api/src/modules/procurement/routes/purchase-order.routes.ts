@@ -48,10 +48,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Purchase Order not found" },
-        });
+        return sendNotFound(reply, "Purchase Order");
       }
 
       return sendSuccess(reply, result.data);
@@ -73,7 +70,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       });
 
-      return reply.status(201).send({ success: true, data: result.data });
+      return sendCreated(reply, result.data);
     },
   );
 
@@ -92,10 +89,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Purchase Order not found" },
-        });
+        return sendNotFound(reply, "Purchase Order");
       }
 
       return sendSuccess(reply, result.data);

@@ -1,5 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
 import fp from "fastify-plugin";
+import {
+  sendForbidden,
+  sendUnauthorized,
+  sendBadRequest,
+} from "@/common/utils/response.util.js";
 
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
@@ -34,32 +39,18 @@ const authGuardAsync: FastifyPluginAsync = async (fastify) => {
     try {
       const decoded = await request.jwtVerify<{ type?: string }>();
       if (decoded && decoded.type === "subcontractor") {
-        return reply.status(403).send({
-          success: false,
-          error: {
-            code: "FORBIDDEN",
-            message: "Subcontractor tokens are not allowed on this route",
-          },
-        });
+        return sendForbidden(
+          reply,
+          "FORBIDDEN",
+          "Subcontractor tokens are not allowed on this route",
+        );
       }
     } catch {
-      return reply.status(401).send({
-        success: false,
-        error: {
-          code: "UNAUTHORIZED",
-          message: "Authentication required",
-        },
-      });
+      return sendUnauthorized(reply, "UNAUTHORIZED", "Authentication required");
     }
 
     if (!request.tenantId) {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "NO_TENANT",
-          message: "Tenant context required",
-        },
-      });
+      return sendBadRequest(reply, "NO_TENANT", "Tenant context required");
     }
   });
 };

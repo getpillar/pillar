@@ -15,6 +15,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendConflict,
 } from "@/common/utils/response.util.js";
 
 export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
@@ -72,13 +73,11 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       if (result.error === "CONFLICT") {
-        return reply.status(409).send({
-          success: false,
-          error: {
-            code: "CONFLICT",
-            message: "Worker already assigned during this time",
-          },
-        });
+        return sendConflict(
+          reply,
+          "CONFLICT",
+          "Worker already assigned during this time",
+        );
       }
 
       return sendCreated(reply, result.data);

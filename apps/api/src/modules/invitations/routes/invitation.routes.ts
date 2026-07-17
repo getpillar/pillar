@@ -10,6 +10,7 @@ import {
   sendNotFound,
   sendUnauthorized,
   sendBadRequest,
+  sendConflict,
 } from "@/common/utils/response.util.js";
 
 const createInvitationSchema = z.object({
@@ -60,23 +61,19 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "ALREADY_MEMBER") {
-        return reply.status(409).send({
-          success: false,
-          error: {
-            code: "ALREADY_MEMBER",
-            message: "User is already a member of this organization",
-          },
-        });
+        return sendConflict(
+          reply,
+          "ALREADY_MEMBER",
+          "User is already a member of this organization",
+        );
       }
 
       if (result.error === "ALREADY_INVITED") {
-        return reply.status(409).send({
-          success: false,
-          error: {
-            code: "ALREADY_INVITED",
-            message: "Invitation already pending for this email",
-          },
-        });
+        return sendConflict(
+          reply,
+          "ALREADY_INVITED",
+          "Invitation already pending for this email",
+        );
       }
 
       return sendCreated(reply, result.data);

@@ -141,13 +141,10 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await InspectionService.getInspectionById(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Inspection not found" },
-        });
+        return sendNotFound(reply, "Inspection");
       }
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 

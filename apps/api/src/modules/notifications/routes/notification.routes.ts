@@ -156,7 +156,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Notification");
       }
 
-      return reply.send({ success: true });
+      return sendSuccess(reply, null);
     },
   );
 
@@ -169,7 +169,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
       await NotificationService.markAllAsRead(tenantId, userId);
 
-      return reply.send({ success: true });
+      return sendSuccess(reply, null);
     },
   );
 
