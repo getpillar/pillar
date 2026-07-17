@@ -15,7 +15,7 @@ import { logger } from "@/common/logger.js";
 
 const connection = createRedisConnection();
 
-console.info("Starting BullMQ Background Worker...");
+logger.info("Starting BullMQ Background Worker...");
 
 const worker = new Worker(
   "background-jobs",
@@ -142,7 +142,7 @@ const worker = new Worker(
 );
 
 worker.on("completed", (job) => {
-  console.info(`[Worker] Job ${job.id} completed!`);
+  logger.info(`[Worker] Job ${job.id} completed!`);
 });
 
 worker.on("failed", (job, err) => {
@@ -150,14 +150,14 @@ worker.on("failed", (job, err) => {
 });
 
 process.on("SIGTERM", async () => {
-  console.info("SIGTERM received, shutting down worker gracefully...");
+  logger.info("SIGTERM received, shutting down worker gracefully...");
   await worker.close();
   connection.disconnect();
   process.exit(0);
 });
 
 process.on("SIGINT", async () => {
-  console.info("SIGINT received, shutting down worker gracefully...");
+  logger.info("SIGINT received, shutting down worker gracefully...");
   await worker.close();
   connection.disconnect();
   process.exit(0);

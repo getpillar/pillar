@@ -8,6 +8,16 @@ import { EventEmitter } from "node:events";
 
 export const dbEventEmitter = new EventEmitter();
 
+let dbLogger: { info: Function; warn: Function; error: Function } = console;
+
+export const setDbLogger = (logger: {
+  info: Function;
+  warn: Function;
+  error: Function;
+}) => {
+  dbLogger = logger;
+};
+
 export interface RequestTelemetry {
   queryCount: number;
   slowQueries: number;
@@ -239,7 +249,7 @@ const myExtension = Prisma.defineExtension({
 
           if (duration > 200) {
             telemetry.slowQueries++;
-            console.warn(
+            dbLogger.warn(
               `[Slow Query] ${model}.${operation} took ${duration}ms`,
             );
           }
@@ -252,7 +262,7 @@ const myExtension = Prisma.defineExtension({
 
           // eslint-disable-next-line security/detect-object-injection
           if (telemetry.querySignatures[signature] === 15) {
-            console.warn(
+            dbLogger.warn(
               `[N+1 Anomaly] High query volume detected: ${signature} has executed 15 times in the current request. Use 'include' or batch fetching.`,
             );
           }
@@ -307,10 +317,10 @@ const myExtension = Prisma.defineExtension({
               })
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               .catch((e: any) =>
-                console.error("Audit log failed to write:", e),
+                dbLogger.error("Audit log failed to write:", e),
               );
           } catch (e) {
-            console.error(`Audit log post-processing failed for ${model}`, e);
+            dbLogger.error(`Audit log post-processing failed for ${model}`, e);
           }
         }
 
