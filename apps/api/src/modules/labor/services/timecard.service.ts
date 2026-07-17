@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { isWithinGeofence } from "../domain/geofence.rules.js";
+import { isWithinGeofence } from "@/modules/labor/domain/geofence.rules.js";
 
 export const clockIn = async (params: {
   tenantId: string;

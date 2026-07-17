@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { X, Building2 } from "lucide-react";
-import { useGenerateTower } from "../hooks/usePropertyHierarchy";
+import { useGenerateTower } from "@/features/properties/hooks/usePropertyHierarchy";
 import type { GenerateTowerInput } from "@pillar/shared";
 
 interface GenerateTowerModalProps {

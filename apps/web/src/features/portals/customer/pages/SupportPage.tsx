@@ -3,7 +3,7 @@ import {
   useCustomerTickets,
   useCreateCustomerTicket,
   useReplyCustomerTicket,
-} from "../hooks/useCustomerPortal";
+} from "@/features/portals/customer/hooks/useCustomerPortal";
 import { LoadingSpinner } from "@/components/ui";
 import {
   Plus,

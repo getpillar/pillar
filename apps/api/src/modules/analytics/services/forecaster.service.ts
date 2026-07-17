@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { calculateProjectForecast } from "../domain/forecaster.rules.js";
+import { calculateProjectForecast } from "@/modules/analytics/domain/forecaster.rules.js";
 
 export const generateProjectForecast = async (
   projectId: string,

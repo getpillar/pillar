@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { calculateBudgetBurndown } from "../domain/burndown.rules.js";
+import { calculateBudgetBurndown } from "@/modules/budget/domain/burndown.rules.js";
 
 export const getBudgetAnalytics = async (
   projectId: string,

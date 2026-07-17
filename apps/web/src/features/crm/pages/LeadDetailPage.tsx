@@ -1,5 +1,5 @@
 import { useParams, Link } from "react-router-dom";
-import { useLead } from "../hooks/useCrm";
+import { useLead } from "@/features/crm/hooks/useCrm";
 import {
   ArrowLeft,
   User,

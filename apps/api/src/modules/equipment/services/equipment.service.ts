@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { calculateEquipmentStatus } from "../domain/equipment.rules.js";
+import { calculateEquipmentStatus } from "@/modules/equipment/domain/equipment.rules.js";
 
 export const getEquipmentList = async (
   tenantId: string,

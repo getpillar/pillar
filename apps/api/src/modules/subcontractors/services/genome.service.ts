@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { calculateSubcontractorGenomeRules } from "../domain/genome.rules.js";
+import { calculateSubcontractorGenomeRules } from "@/modules/subcontractors/domain/genome.rules.js";
 
 export const calculateSubcontractorGenome = async (
   tenantId: string,

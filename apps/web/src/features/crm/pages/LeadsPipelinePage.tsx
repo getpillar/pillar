@@ -6,7 +6,7 @@ import {
   DropResult,
 } from "@hello-pangea/dnd";
 import { Plus, Phone, Mail, MoreVertical } from "lucide-react";
-import { useLeads, useUpdateLead } from "../hooks/useCrm";
+import { useLeads, useUpdateLead } from "@/features/crm/hooks/useCrm";
 import type { Lead, LeadStatus } from "@pillar/shared";
 import { Link } from "react-router-dom";
 

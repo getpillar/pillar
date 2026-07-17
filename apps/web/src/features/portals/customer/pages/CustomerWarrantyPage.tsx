@@ -3,7 +3,7 @@ import {
   useWarrantyClaims,
   useCreateWarrantyClaim,
   useCustomerDashboard,
-} from "../hooks/useCustomerPortal";
+} from "@/features/portals/customer/hooks/useCustomerPortal";
 import { LoadingSpinner } from "@/components/ui";
 import { ShieldCheck, Plus, Clock } from "lucide-react";
 import { format } from "date-fns";

@@ -2,7 +2,7 @@ import { prisma } from "@pillar/database";
 import {
   computeVendorScoreRule,
   calculateProjectConcentrationRisk,
-} from "../domain/vendor-risk.rules.js";
+} from "@/modules/procurement/domain/vendor-risk.rules.js";
 
 export const computeVendorScore = async (
   vendorId: string,

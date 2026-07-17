@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import { generateLevelingMatrix } from "../domain/bid-leveling.rules.js";
+import { generateLevelingMatrix } from "@/modules/procurement/domain/bid-leveling.rules.js";
 
 export interface AddAdjustmentData {
   bidPackageItemId?: string;

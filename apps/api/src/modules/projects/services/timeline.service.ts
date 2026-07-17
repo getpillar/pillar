@@ -2,7 +2,7 @@ import { prisma } from "@pillar/database";
 import {
   generateTimelineData,
   extractCriticalPath,
-} from "../domain/timeline.rules.js";
+} from "@/modules/projects/domain/timeline.rules.js";
 
 export const getTimelineData = async (projectId: string, tenantId: string) => {
   const project = await prisma.project.findFirst({
