@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
-import { requireRole } from "@/plugins/authorize.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as InvitationService from "@/modules/invitations/services/invitation.service.js";
 import { requireTenant } from "@/plugins/tenant.plugin.js";
 import {
@@ -44,7 +44,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         authHook,
         requireTenant,
-        requireRole("admin", "manager", "owner"),
+        requireRoles(["admin", "manager", "owner"]),
       ],
     },
     async (request, reply) => {
@@ -125,7 +125,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         authHook,
         requireTenant,
-        requireRole("admin", "manager", "owner"),
+        requireRoles(["admin", "manager", "owner"]),
       ],
     },
     async (request, reply) => {
@@ -148,7 +148,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         authHook,
         requireTenant,
-        requireRole("admin", "manager", "owner"),
+        requireRoles(["admin", "manager", "owner"]),
       ],
     },
     async (request, reply) => {
