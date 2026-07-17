@@ -1,5 +1,4 @@
 export * from "@/plugins/auth-guard.plugin.js";
-export * from "@/plugins/authorize.plugin.js";
 export * from "@/plugins/cache.plugin.js";
 export * from "@/plugins/idempotency.plugin.js";
 export * from "@/plugins/error.plugin.js";
