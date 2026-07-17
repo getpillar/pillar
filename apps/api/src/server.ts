@@ -15,6 +15,10 @@ if (monitoringConfig.sentryDsn) {
 }
 
 import { buildApp } from "@/app.js";
+import { logger } from "@/common/logger.js";
+import { setDbLogger } from "@pillar/database";
+
+setDbLogger(logger);
 
 const PORT = serverConfig.port;
 const HOST = serverConfig.host;
