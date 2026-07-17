@@ -47,3 +47,14 @@ export const sendForbidden = (
     error: { code, message },
   });
 };
+
+export const sendConflict = (
+  reply: FastifyReply,
+  code: string,
+  message: string,
+) => {
+  return reply.status(409).send({
+    success: false,
+    error: { code, message },
+  });
+};

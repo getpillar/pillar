@@ -221,7 +221,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const cacheKey = `tenant:${tenantId}:project:${id}:dashboard`;
     const cached = await fastify.cache.get(cacheKey);
     if (cached) {
-      return reply.send({ success: true, data: cached, cached: true });
+      return sendSuccess(reply, cached);
     }
 
     const summary = await ProjectService.getProjectDashboard(id, tenantId);
@@ -232,11 +232,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
 
     await fastify.cache.set(cacheKey, summary, 60);
 
-    return reply.send({
-      success: true,
-      data: summary,
-      cached: false,
-    });
+    return sendSuccess(reply, summary);
   });
 
   // Get project health score
@@ -247,7 +243,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const cacheKey = `tenant:${tenantId}:project:${id}:health`;
     const cached = await fastify.cache.get(cacheKey);
     if (cached) {
-      return reply.send({ success: true, data: cached, cached: true });
+      return sendSuccess(reply, cached);
     }
 
     // Use our new health service
@@ -261,10 +257,6 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
 
     await fastify.cache.set(cacheKey, healthResult, 60);
 
-    return reply.send({
-      success: true,
-      data: healthResult,
-      cached: false,
-    });
+    return sendSuccess(reply, healthResult);
   });
 };

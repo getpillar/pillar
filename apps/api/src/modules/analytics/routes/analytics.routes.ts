@@ -3,7 +3,7 @@ import * as AnalyticsService from "@/modules/analytics/services/analytics.servic
 import { getLatestProjectForecast } from "@/modules/analytics/services/forecaster.service.js";
 import { getLatestRiskRadar } from "@/modules/analytics/services/risk-radar.service.js";
 import { requireTenant } from "@/plugins/tenant.plugin.js";
-import { sendSuccess } from "@/common/utils/response.util.js";
+import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
 
 export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -140,7 +140,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       const { type } = request.params as { type: string };
 
       if (!["portfolio", "expenses", "subcontractors"].includes(type)) {
-        return reply.status(400).send({ error: "Invalid export type" });
+        return sendBadRequest(reply, "INVALID_INPUT", "Invalid export type");
       }
 
       const csvData = await AnalyticsService.exportAnalytics(

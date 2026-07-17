@@ -13,6 +13,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendConflict,
 } from "@/common/utils/response.util.js";
 
 const createReportSchema = z.object({
@@ -267,13 +268,11 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (result.error === "DUPLICATE") {
-        return reply.status(409).send({
-          success: false,
-          error: {
-            code: "DUPLICATE",
-            message: "Report already exists for this date",
-          },
-        });
+        return sendConflict(
+          reply,
+          "DUPLICATE",
+          "Report already exists for this date",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -367,7 +366,7 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
         month,
       );
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 };

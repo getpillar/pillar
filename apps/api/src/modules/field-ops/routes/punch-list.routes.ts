@@ -103,13 +103,10 @@ export const punchListRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await PunchListService.getPunchListItemById(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Punch list item not found" },
-        });
+        return sendNotFound(reply, "Punch list item");
       }
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -151,13 +148,10 @@ export const punchListRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Punch list item not found" },
-        });
+        return sendNotFound(reply, "Punch list item");
       }
 
-      return reply.send({ success: true, data: result.data });
+      return sendSuccess(reply, result.data);
     },
   );
 

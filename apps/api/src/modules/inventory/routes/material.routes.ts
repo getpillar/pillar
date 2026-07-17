@@ -83,9 +83,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply
-          .status(404)
-          .send({ error: { message: "Material not found" } });
+        return sendNotFound(reply, "Material");
       }
 
       return sendSuccess(reply, result.data);
