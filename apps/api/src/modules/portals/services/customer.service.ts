@@ -1,0 +1,138 @@
+import { prisma, type ConstructionMilestone } from "@pillar/database";
+import * as argon2 from "argon2";
+import type { CustomerLoginInput, CustomerRegisterInput } from "@pillar/shared";
+
+export const login = async (tenantId: string, input: CustomerLoginInput) => {
+  const customer = await prisma.customerAccount.findUnique({
+    where: {
+      tenantId_email: {
+        tenantId,
+        email: input.email.toLowerCase(),
+      },
+    },
+  });
+
+  if (!customer || !customer.isActive) {
+    return {
+      error: "UNAUTHORIZED",
+      message: "Invalid credentials or inactive account",
+    };
+  }
+
+  const isValid = await argon2.verify(customer.passwordHash, input.password);
+  if (!isValid) {
+    return { error: "UNAUTHORIZED", message: "Invalid credentials" };
+  }
+
+  await prisma.customerAccount.update({
+    where: { id: customer.id },
+    data: { lastLoginAt: new Date() },
+  });
+
+  return { data: customer };
+};
+
+export const register = async (
+  tenantId: string,
+  input: CustomerRegisterInput,
+) => {
+  const existing = await prisma.customerAccount.findUnique({
+    where: {
+      tenantId_email: {
+        tenantId,
+        email: input.email.toLowerCase(),
+      },
+    },
+  });
+
+  if (existing) {
+    return { error: "CONFLICT", message: "Customer account already exists" };
+  }
+
+  const passwordHash = await argon2.hash(input.password);
+
+  const customer = await prisma.customerAccount.create({
+    data: {
+      tenantId,
+      email: input.email.toLowerCase(),
+      passwordHash,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      phone: input.phone,
+    },
+  });
+
+  return { data: customer };
+};
+
+export const getDashboardData = async (
+  tenantId: string,
+  customerId: string,
+) => {
+  const customer = await prisma.customerAccount.findUnique({
+    where: { id: customerId, tenantId },
+    include: {
+      customerBookings: {
+        include: {
+          booking: {
+            include: {
+              unit: {
+                include: {
+                  floor: {
+                    include: {
+                      tower: true,
+                    },
+                  },
+                },
+              },
+              lead: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!customer) {
+    return { error: "NOT_FOUND", message: "Customer not found" };
+  }
+
+  const activeBookings = customer.customerBookings.filter(
+    (cb) => cb.booking.status === "booked",
+  );
+
+  // Fetch upcoming milestones for units/projects booked by customer
+  const projectIds = activeBookings
+    .map((cb) => cb.booking.unit.floor.tower.projectId)
+    .filter(Boolean) as string[];
+  const uniqueProjectIds = [...new Set(projectIds)];
+
+  let milestones: ConstructionMilestone[] = [];
+  if (uniqueProjectIds.length > 0) {
+    milestones = await prisma.constructionMilestone.findMany({
+      where: {
+        tenantId,
+        projectId: { in: uniqueProjectIds },
+      },
+      orderBy: { targetDate: "asc" },
+      take: 5,
+    });
+  }
+
+  return {
+    data: {
+      customer: {
+        firstName: customer.firstName,
+        lastName: customer.lastName,
+        email: customer.email,
+      },
+      bookings: activeBookings.map((cb) => ({
+        id: cb.bookingId,
+        unitNo: cb.booking.unit.unitNumber,
+        agreementValue: cb.booking.agreementValue,
+        bookingDate: cb.booking.bookingDate,
+      })),
+      upcomingMilestones: milestones,
+    },
+  };
+};
