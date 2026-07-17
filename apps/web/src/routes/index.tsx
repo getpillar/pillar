@@ -5,6 +5,7 @@ import { authApi } from "@/lib/api";
 import { LoadingSpinner } from "@/components/ui";
 import { PublicRoutes } from "@/routes/public.routes";
 import { ProtectedRoutes } from "@/routes/protected.routes";
+import { CustomerRoutes } from "@/routes/domain/customer.routes";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Toaster } from "sonner";
 
@@ -65,6 +66,7 @@ export function AppRoutes() {
         <Routes>
           {PublicRoutes}
           {ProtectedRoutes}
+          {CustomerRoutes}
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </Suspense>
