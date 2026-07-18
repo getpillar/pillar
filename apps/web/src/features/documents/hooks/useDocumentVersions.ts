@@ -3,6 +3,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { documentApi, documentVersionApi } from "@/lib/api";
 import { documentKeys } from "@/lib/query-keys";
+import type {
+  CreateDocumentVersionInput,
+  CreateDocumentApprovalInput,
+  UpdateDocumentApprovalInput,
+} from "@pillar/shared";
 
 export interface DocRow {
   id: string;
@@ -99,7 +104,7 @@ export function useDocumentVersions() {
   });
 
   const createVersionMut = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
+    mutationFn: (payload: CreateDocumentVersionInput) =>
       documentVersionApi.createVersion(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: documentKeys.versions(selectedDocId!) });
@@ -112,7 +117,7 @@ export function useDocumentVersions() {
   });
 
   const createApprovalMut = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
+    mutationFn: (payload: CreateDocumentApprovalInput) =>
       documentVersionApi.createApproval(payload),
     onSuccess: () => {
       qc.invalidateQueries({
@@ -129,7 +134,7 @@ export function useDocumentVersions() {
       payload,
     }: {
       id: string;
-      payload: Record<string, unknown>;
+      payload: UpdateDocumentApprovalInput;
     }) => documentVersionApi.updateApproval(id, payload),
     onSuccess: () => {
       qc.invalidateQueries({

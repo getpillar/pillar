@@ -3,6 +3,11 @@ import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { inspectionApi } from "@/lib/api";
 import { fieldOpsKeys } from "@/lib/query-keys";
+import type {
+  CreateInspectionInput,
+  UpdateInspectionInput,
+  InspectionType,
+} from "@pillar/shared";
 
 export interface CreateForm {
   title: string;
@@ -43,7 +48,7 @@ export function useInspections() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => inspectionApi.create(data),
+    mutationFn: (data: CreateInspectionInput) => inspectionApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: fieldOpsKeys.inspections(projectId!),
@@ -54,7 +59,7 @@ export function useInspections() {
   });
 
   const completeMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
+    mutationFn: ({ id, data }: { id: string; data: UpdateInspectionInput }) =>
       inspectionApi.complete(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -74,15 +79,15 @@ export function useInspections() {
     }
 
     createMutation.mutate({
-      projectId,
+      projectId: projectId!,
       title: form.title,
-      type: form.inspectionType,
+      inspectionType: form.inspectionType as unknown as InspectionType,
       scheduledAt: scheduledAt || undefined,
       inspectorName: form.inspectorName || undefined,
       inspectorCompany: form.inspectorCompany || undefined,
       location: form.location || undefined,
       description: form.description || undefined,
-    });
+    } as unknown as CreateInspectionInput);
   };
 
   return {

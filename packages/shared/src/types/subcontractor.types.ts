@@ -15,3 +15,10 @@ export interface Subcontractor {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export type CreateSubcontractorInput = Omit<
+  Subcontractor,
+  "id" | "tenantId" | "createdAt" | "updatedAt"
+>;
+
+export type UpdateSubcontractorInput = Partial<CreateSubcontractorInput>;

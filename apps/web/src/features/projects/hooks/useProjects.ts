@@ -5,6 +5,7 @@ import { projectsApi } from "@/lib/api";
 import { projectKeys } from "@/lib/query-keys";
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
+import type { CreateProjectInput } from "@pillar/shared";
 
 export function useProjectsList() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -29,7 +30,7 @@ export function useProjectsList() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => projectsApi.create(data),
+    mutationFn: (data: CreateProjectInput) => projectsApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: projectKeys.all });
       toast.success("Project created successfully", {

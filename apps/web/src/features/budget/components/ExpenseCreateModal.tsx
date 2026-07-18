@@ -1,7 +1,8 @@
 import { useState, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { X, Upload, CheckCircle2 } from "lucide-react";
-import { expenseApi, projectsApi } from "@/lib/api";
+import { projectsApi, expenseApi } from "@/lib/api";
+import type { CreateExpenseInput } from "@pillar/shared";
 import { projectKeys } from "@/lib/query-keys";
 
 interface ExpenseCreateModalProps {
@@ -36,7 +37,9 @@ export function ExpenseCreateModal({
   const createMutation = useMutation({
     mutationFn: async (data: Record<string, string | number>) => {
       // 1. Create expense
-      const res = await expenseApi.create(data);
+      const res = await expenseApi.create(
+        data as unknown as CreateExpenseInput,
+      );
       const expenseId = res.data.data.id;
 
       // 2. Upload receipt if exists

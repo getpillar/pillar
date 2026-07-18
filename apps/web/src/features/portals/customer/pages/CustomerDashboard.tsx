@@ -10,6 +10,22 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 
+interface Booking {
+  id: string;
+  unitNo: string;
+  project: { name: string; address?: string };
+  bookingDate: string | Date;
+  agreementValue?: number;
+}
+
+interface Milestone {
+  id: string;
+  title: string;
+  status: string;
+  date: string | Date;
+  targetDate?: string | Date;
+}
+
 export function CustomerDashboard() {
   const { data, isLoading } = useCustomerDashboard();
 
@@ -43,7 +59,7 @@ export function CustomerDashboard() {
             </h2>
           </div>
 
-          {data.bookings.map((booking: any) => (
+          {data.bookings.map((booking: Booking) => (
             <div
               key={booking.id}
               className="group relative overflow-hidden rounded-2xl border bg-white p-6 shadow-sm transition-all hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
@@ -102,7 +118,7 @@ export function CustomerDashboard() {
               </p>
             ) : (
               <div className="relative space-y-6 before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-blue-200 before:via-slate-200 before:to-transparent dark:before:from-blue-900 dark:before:via-slate-800">
-                {data.upcomingMilestones.map((milestone: any) => (
+                {data.upcomingMilestones.map((milestone: Milestone) => (
                   <div
                     key={milestone.id}
                     className="relative flex items-center gap-4"

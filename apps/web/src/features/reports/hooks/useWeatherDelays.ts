@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { CreateWeatherDelayInput } from "@pillar/shared";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { weatherDelayApi } from "@/lib/api";
@@ -69,7 +70,7 @@ export function useWeatherDelays() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => weatherDelayApi.create(data),
+    mutationFn: (data: CreateWeatherDelayInput) => weatherDelayApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: reportKeys.weatherDelays(projectId!),
@@ -100,8 +101,8 @@ export function useWeatherDelays() {
 
   const handleCreate = () => {
     createMutation.mutate({
-      projectId,
-      delayDate: form.delayDate,
+      projectId: projectId!,
+      delayDate: new Date(form.delayDate),
       weatherType: form.weatherType,
       hoursLost: parseFloat(form.hoursLost),
       fullDayLost: form.fullDayLost,

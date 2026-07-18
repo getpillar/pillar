@@ -19,15 +19,7 @@ export function useCheckRuns() {
     mutationFn: checkRunsApi.createRun,
     onSuccess: async (newRun) => {
       if (pendingPayables?.data && pendingPayables.data.length > 0) {
-        const item = pendingPayables.data[0] as unknown as {
-          payeeType: "subcontractor" | "vendor" | "worker";
-          payeeId: string;
-          payeeName: string;
-          amount: number;
-          description: string;
-          sourceType: string;
-          sourceId: string;
-        };
+        const item = pendingPayables.data[0];
         await checkRunsApi.addItem(newRun.data.id, {
           payeeType: item.payeeType,
           payeeId: item.payeeId,

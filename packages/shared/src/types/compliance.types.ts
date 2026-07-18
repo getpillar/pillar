@@ -52,12 +52,74 @@ export interface WorkerCertification {
   };
 }
 
+export type CreateWorkerCertificationInput = Omit<
+  WorkerCertification,
+  | "id"
+  | "tenantId"
+  | "status"
+  | "alertSentAt"
+  | "verifiedBy"
+  | "verifiedAt"
+  | "createdAt"
+  | "updatedAt"
+  | "daysToExpiry"
+  | "worker"
+>;
+
+export type UpdateWorkerCertificationInput =
+  Partial<CreateWorkerCertificationInput>;
+
 export type ComplianceEntityType =
   | "worker_certification"
   | "insurance_certificate"
   | "permit"
   | "equipment_document"
   | "subcontractor_license";
+
+export interface InsuranceCertificate {
+  id: string;
+  tenantId: string;
+  subcontractorId: string;
+  projectId?: string | null;
+  certificateType: string;
+  policyNumber: string;
+  insurer: string;
+  agentName?: string | null;
+  agentPhone?: string | null;
+  agentEmail?: string | null;
+  coverageAmount?: number | null;
+  aggregateLimit?: number | null;
+  deductible?: number | null;
+  effectiveDate: Date | string;
+  expirationDate: Date | string;
+  status: string;
+  holderName?: string | null;
+  additionalInsured: boolean;
+  certificateUrl?: string | null;
+  fileName?: string | null;
+  reminderDays: number;
+  alertSentAt?: Date | string | null;
+  renewalRequestedAt?: Date | string | null;
+  notes?: string | null;
+  createdBy?: string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  deletedAt?: Date | string | null;
+}
+
+export type CreateInsuranceCertificateInput = Omit<
+  InsuranceCertificate,
+  | "id"
+  | "tenantId"
+  | "createdAt"
+  | "updatedAt"
+  | "deletedAt"
+  | "alertSentAt"
+  | "renewalRequestedAt"
+>;
+
+export type UpdateInsuranceCertificateInput =
+  Partial<CreateInsuranceCertificateInput>;
 
 export type ComplianceAlertSeverity =
   | "info"

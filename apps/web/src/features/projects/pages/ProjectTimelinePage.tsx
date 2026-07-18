@@ -26,6 +26,7 @@ interface TimelineTaskItem {
 }
 
 import { useProjectTimeline } from "@/features/projects/hooks/useProjectTimeline";
+import type { CreateTaskInput } from "@pillar/shared";
 
 export function ProjectTimelinePage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -33,9 +34,12 @@ export function ProjectTimelinePage() {
   const [showImport, setShowImport] = useState(false);
   const queryClient = useQueryClient();
 
-  const handleImport = async (data: Record<string, unknown>[]) => {
+  const handleImport = async (data: Partial<CreateTaskInput>[]) => {
     // Add projectId to each task row before sending
-    const tasksWithProject = data.map((t) => ({ ...t, projectId }));
+    const tasksWithProject = data.map((t) => ({
+      ...t,
+      projectId,
+    })) as CreateTaskInput[];
     await tasksApi.bulkCreate(tasksWithProject);
     await queryClient.invalidateQueries({ queryKey: ["timeline", projectId] });
   };

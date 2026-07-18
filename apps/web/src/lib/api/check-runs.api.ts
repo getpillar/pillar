@@ -4,6 +4,7 @@ import {
   CheckRunItemDTO,
   CreateCheckRunPayload,
   AddCheckRunItemPayload,
+  PendingPayable,
 } from "@pillar/shared";
 
 export const checkRunsApi = {
@@ -56,7 +57,7 @@ export const checkRunsApi = {
 
   getPendingPayables: async () => {
     // Returns items that can be paid (e.g. from expenses, retainage, per diem)
-    const { data } = await api.get<{ data: Record<string, unknown>[] }>(
+    const { data } = await api.get<{ data: PendingPayable[] }>(
       "/check-runs/pending-payables",
     );
     return data;

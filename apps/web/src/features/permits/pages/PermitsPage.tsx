@@ -73,8 +73,14 @@ const statusConfig: Record<
 import { usePermits } from "@/features/permits/hooks/usePermits";
 
 export function PermitsPage() {
-  const { showCreate, setShowCreate, isLoading, permits, createMutation } =
-    usePermits();
+  const {
+    projectId,
+    showCreate,
+    setShowCreate,
+    isLoading,
+    permits,
+    createMutation,
+  } = usePermits();
 
   return (
     <div className="p-6">
@@ -212,14 +218,20 @@ export function PermitsPage() {
                 e.preventDefault();
                 const formData = new FormData(e.currentTarget);
                 createMutation.mutate({
-                  permitType: formData.get("permitType"),
-                  permitNumber: formData.get("permitNumber") || undefined,
-                  issuingAgency: formData.get("issuingAgency") || undefined,
+                  projectId: projectId!,
+                  permitType: formData.get("permitType") as string,
+                  permitNumber:
+                    (formData.get("permitNumber") as string) || undefined,
+                  issuingAgency:
+                    (formData.get("issuingAgency") as string) || undefined,
+                  status: "pending",
                   fees: formData.get("fees")
                     ? Number(formData.get("fees"))
                     : undefined,
-                  expiresAt: formData.get("expiresAt") || undefined,
-                  notes: formData.get("notes") || undefined,
+                  expiresAt: formData.get("expiresAt")
+                    ? new Date(formData.get("expiresAt") as string)
+                    : undefined,
+                  notes: (formData.get("notes") as string) || undefined,
                 });
               }}
             >

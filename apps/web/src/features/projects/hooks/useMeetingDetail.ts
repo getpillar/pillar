@@ -3,7 +3,13 @@ import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { meetingsApi } from "@/lib/api";
 import { projectKeys } from "@/lib/query-keys";
-import type { MeetingMinutes, ActionItemPriority } from "@pillar/shared";
+import type {
+  MeetingMinutes,
+  ActionItemPriority,
+  UpdateMeetingMinutesInput,
+  CreateMeetingActionItemInput,
+  UpdateMeetingActionItemInput,
+} from "@pillar/shared";
 
 export function useMeetingDetail() {
   const { projectId, meetingId } = useParams<{
@@ -56,7 +62,7 @@ export function useMeetingDetail() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (updateData: Record<string, unknown>) =>
+    mutationFn: (updateData: UpdateMeetingMinutesInput) =>
       meetingsApi.update(meetingId!, updateData),
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -66,7 +72,7 @@ export function useMeetingDetail() {
   });
 
   const addActionMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
+    mutationFn: (data: CreateMeetingActionItemInput) =>
       meetingsApi.createActionItem(meetingId!, data),
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -83,7 +89,7 @@ export function useMeetingDetail() {
       data,
     }: {
       actionId: string;
-      data: Record<string, unknown>;
+      data: UpdateMeetingActionItemInput;
     }) => meetingsApi.updateActionItem(meetingId!, actionId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -111,9 +117,11 @@ export function useMeetingDetail() {
 
   const handleCreateAction = () => {
     addActionMutation.mutate({
+      meetingId: meetingId!,
       description: actionForm.description,
       assigneeName: actionForm.assigneeName || undefined,
       priority: actionForm.priority,
+      status: "open",
     });
   };
 

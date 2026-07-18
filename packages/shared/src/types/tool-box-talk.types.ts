@@ -80,3 +80,17 @@ export interface ToolBoxTalkTemplate {
   content: string;
   durationMins: number;
 }
+
+export type CreateToolBoxTalkInput = Omit<
+  ToolBoxTalk,
+  | "id"
+  | "tenantId"
+  | "talkNumber"
+  | "createdAt"
+  | "updatedAt"
+  | "deletedAt"
+  | "project"
+  | "attendees"
+>;
+
+export type UpdateToolBoxTalkInput = Partial<CreateToolBoxTalkInput>;

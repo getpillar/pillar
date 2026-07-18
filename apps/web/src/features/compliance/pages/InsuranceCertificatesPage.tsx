@@ -9,6 +9,7 @@ import {
   Building2,
   CheckCircle,
 } from "lucide-react";
+import type { CreateInsuranceCertificateInput } from "@pillar/shared";
 import { insuranceCertificateApi, subcontractorApi } from "@/lib/api";
 import { complianceKeys, subcontractorKeys } from "@/lib/query-keys";
 import { formatCurrency } from "@pillar/shared";
@@ -81,7 +82,7 @@ export function InsuranceCertificatesPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
+    mutationFn: (data: CreateInsuranceCertificateInput) =>
       insuranceCertificateApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -224,16 +225,19 @@ export function InsuranceCertificatesPage() {
                 e.preventDefault();
                 const formData = new FormData(e.currentTarget);
                 createMutation.mutate({
-                  subcontractorId: formData.get("subcontractorId"),
+                  subcontractorId: formData.get("subcontractorId") as string,
                   projectId: projectId || undefined,
-                  certificateType: formData.get("certificateType"),
-                  policyNumber: formData.get("policyNumber"),
-                  insurer: formData.get("insurer"),
-                  effectiveDate: formData.get("effectiveDate"),
-                  expirationDate: formData.get("expirationDate"),
+                  certificateType: formData.get("certificateType") as string,
+                  policyNumber: formData.get("policyNumber") as string,
+                  insurer: formData.get("insurer") as string,
+                  effectiveDate: formData.get("effectiveDate") as string,
+                  expirationDate: formData.get("expirationDate") as string,
                   coverageAmount: formData.get("coverageAmount")
                     ? Number(formData.get("coverageAmount"))
                     : undefined,
+                  status: "active",
+                  additionalInsured: false,
+                  reminderDays: 30,
                 });
               }}
             >

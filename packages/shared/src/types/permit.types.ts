@@ -23,6 +23,13 @@ export interface Permit {
   updatedAt: Date;
 }
 
+export type CreatePermitInput = Omit<
+  Permit,
+  "id" | "tenantId" | "createdAt" | "updatedAt"
+>;
+
+export type UpdatePermitInput = Partial<CreatePermitInput>;
+
 // Communication Types
 export type NotificationPriority = "low" | "normal" | "high" | "urgent";
 
@@ -60,6 +67,13 @@ export interface NotificationPreference {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export type UpdateNotificationPreferenceInput = Partial<
+  Omit<
+    NotificationPreference,
+    "id" | "tenantId" | "userId" | "createdAt" | "updatedAt"
+  >
+>;
 
 export type ProjectUpdateAudience = "internal" | "client";
 

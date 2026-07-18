@@ -3,16 +3,19 @@ import type {
   ProjectSummary,
   ProjectHealthResult,
   ScopeCreepData,
+  CreateProjectInput,
+  UpdateProjectInput,
+  CreateProjectUpdateInput,
 } from "@pillar/shared";
 
 // Projects API
 export const projectsApi = {
   list: (params?: Record<string, string>) => api.get("/projects", { params }),
   get: (id: string) => api.get(`/projects/${id}`),
-  create: (data: Record<string, unknown>) => api.post("/projects", data),
-  bulkCreate: (data: Record<string, unknown>[]) =>
+  create: (data: CreateProjectInput) => api.post("/projects", data),
+  bulkCreate: (data: CreateProjectInput[]) =>
     api.post("/projects/bulk-import", data),
-  update: (id: string, data: Record<string, unknown>) =>
+  update: (id: string, data: UpdateProjectInput) =>
     api.patch(`/projects/${id}`, data),
   delete: (id: string) => api.delete(`/projects/${id}`),
   getDashboard: (id: string) =>
@@ -27,6 +30,6 @@ export const projectsApi = {
 export const projectUpdatesApi = {
   list: (projectId: string, params?: Record<string, string>) =>
     api.get(`/projects/${projectId}/updates`, { params }),
-  create: (projectId: string, data: Record<string, unknown>) =>
+  create: (projectId: string, data: CreateProjectUpdateInput) =>
     api.post(`/projects/${projectId}/updates`, data),
 };

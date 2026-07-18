@@ -66,3 +66,38 @@ export interface EquipmentAssignment {
   checkedInBy?: { id: string; name: string } | null;
   project?: { id: string; name: string } | null;
 }
+
+export type CreateEquipmentInput = Omit<
+  Equipment,
+  | "id"
+  | "tenantId"
+  | "createdAt"
+  | "updatedAt"
+  | "currentProject"
+  | "totalAssignments"
+  | "totalMaintenanceRecords"
+  | "maintenanceDue"
+>;
+
+export type UpdateEquipmentInput = Partial<CreateEquipmentInput>;
+
+export type EquipmentCheckoutInput = Omit<
+  EquipmentAssignment,
+  | "id"
+  | "tenantId"
+  | "equipmentId"
+  | "checkedOutAt"
+  | "checkedInAt"
+  | "checkedInById"
+  | "conditionIn"
+  | "assignedTo"
+  | "assignedBy"
+  | "checkedInBy"
+  | "project"
+>;
+
+export type EquipmentCheckinInput = {
+  conditionIn: EquipmentCondition;
+  checkedInById?: string;
+  notes?: string;
+};

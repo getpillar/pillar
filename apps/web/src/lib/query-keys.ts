@@ -304,3 +304,35 @@ export const submittalKeys = {
     [...submittalKeys.all, "list", projectId] as const,
   detail: (id: string) => [...submittalKeys.all, "detail", id] as const,
 };
+
+export const biddingKeys = {
+  all: ["bidding"] as const,
+  projects: () => [...biddingKeys.all, "projects"] as const,
+  project: (id: string) => [...biddingKeys.projects(), id] as const,
+  bids: (projectId: string) =>
+    [...biddingKeys.project(projectId), "bids"] as const,
+  bid: (id: string) => [...biddingKeys.all, "bid", id] as const,
+};
+
+export const crmKeys = {
+  all: ["crm"] as const,
+  contacts: () => [...crmKeys.all, "contacts"] as const,
+  contact: (id: string) => [...crmKeys.contacts(), id] as const,
+  leads: () => [...crmKeys.all, "leads"] as const,
+  lead: (id: string) => [...crmKeys.leads(), id] as const,
+};
+
+export const propertyKeys = {
+  all: ["properties"] as const,
+  list: () => [...propertyKeys.all, "list"] as const,
+  detail: (id: string) => [...propertyKeys.all, "detail", id] as const,
+};
+
+export const concreteKeys = {
+  all: ["concrete"] as const,
+  pours: (projectId: string) =>
+    [...concreteKeys.all, "pours", projectId] as const,
+  pour: (id: string) => [...concreteKeys.all, "pour", id] as const,
+  mixDesigns: (projectId: string) =>
+    [...concreteKeys.all, "mix-designs", projectId] as const,
+};

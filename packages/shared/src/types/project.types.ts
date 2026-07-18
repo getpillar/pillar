@@ -40,6 +40,19 @@ export interface Project {
   clientAccessEnabled?: boolean;
 }
 
+export type CreateProjectInput = Omit<
+  Project,
+  "id" | "tenantId" | "createdAt" | "updatedAt" | "createdBy" | "progress"
+>;
+
+export type UpdateProjectInput = Partial<CreateProjectInput>;
+
+export interface CreateProjectUpdateInput {
+  title: string;
+  body: string;
+  audience?: string;
+}
+
 export interface ProjectSummary {
   id: string;
   name: string;
@@ -84,3 +97,34 @@ export const ScopeCreepResponseSchema = z.object({
     })
     .optional(),
 });
+
+export interface ProjectContact {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  name: string;
+  company?: string | null;
+  role: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  notes?: string | null;
+  isPrimary: boolean;
+  createdBy?: string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  deletedAt?: Date | string | null;
+}
+
+export type CreateProjectContactInput = Omit<
+  ProjectContact,
+  | "id"
+  | "tenantId"
+  | "createdAt"
+  | "updatedAt"
+  | "deletedAt"
+  | "createdBy"
+  | "projectId"
+>;
+
+export type UpdateProjectContactInput = Partial<CreateProjectContactInput>;

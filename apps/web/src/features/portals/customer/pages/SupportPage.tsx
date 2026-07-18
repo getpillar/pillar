@@ -15,6 +15,22 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 
+interface Message {
+  id: string;
+  content: string;
+  senderType: string;
+  createdAt: string | Date;
+}
+
+interface Ticket {
+  id: string;
+  title: string;
+  subject?: string;
+  status: string;
+  messages: Message[];
+  updatedAt: string | Date;
+}
+
 export function SupportPage() {
   const { data: tickets, isLoading } = useCustomerTickets();
   const createMutation = useCreateCustomerTicket();
@@ -31,7 +47,7 @@ export function SupportPage() {
 
   if (isLoading) return <LoadingSpinner />;
 
-  const activeTicket = tickets?.find((t: any) => t.id === activeTicketId);
+  const activeTicket = tickets?.find((t: Ticket) => t.id === activeTicketId);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,7 +100,7 @@ export function SupportPage() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
-          {tickets?.map((ticket: any) => (
+          {tickets?.map((ticket: Ticket) => (
             <button
               key={ticket.id}
               onClick={() => {
@@ -207,7 +223,7 @@ export function SupportPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
-              {activeTicket.messages.map((msg: any) => {
+              {(activeTicket.messages as Message[]).map((msg: Message) => {
                 const isCustomer = msg.senderType === "customer";
                 return (
                   <div

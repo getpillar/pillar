@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
+import type {
+  EquipmentCheckoutInput,
+  EquipmentCheckinInput,
+  EquipmentCondition,
+} from "@pillar/shared";
 import { equipmentApi } from "@/lib/api";
 import { equipmentKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/features/auth";
@@ -24,7 +29,7 @@ export function useEquipmentDetail() {
   });
 
   const checkoutMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
+    mutationFn: (data: EquipmentCheckoutInput) =>
       equipmentApi.checkout(id!, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: equipmentKeys.detail(id!) });
@@ -34,7 +39,7 @@ export function useEquipmentDetail() {
   });
 
   const checkinMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
+    mutationFn: (data: EquipmentCheckinInput) =>
       equipmentApi.checkin(id!, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: equipmentKeys.detail(id!) });
@@ -50,8 +55,9 @@ export function useEquipmentDetail() {
     if (!user) return;
     checkoutMutation.mutate({
       assignedToId: user.id,
+      assignedById: user.id,
       projectId: projectId || undefined,
-      notes,
+      conditionOut: condition as unknown as EquipmentCondition,
     });
   };
 
@@ -59,9 +65,9 @@ export function useEquipmentDetail() {
     e.preventDefault();
     if (!user) return;
     checkinMutation.mutate({
-      condition,
+      conditionIn: condition as unknown as EquipmentCondition,
       notes,
-      returnedById: user.id,
+      checkedInById: user.id,
     });
   };
 

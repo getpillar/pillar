@@ -6,6 +6,7 @@ import { clientPortalApi, projectUpdatesApi, projectsApi } from "@/lib/api";
 import { projectKeys } from "@/lib/query-keys";
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
+import type { CreateProjectUpdateInput } from "@pillar/shared";
 
 interface ClientPortalResponse {
   accessToken: string;
@@ -46,7 +47,7 @@ export function useProjectDetail() {
   });
 
   const createUpdateMutation = useMutation({
-    mutationFn: (updateData: Record<string, unknown>) =>
+    mutationFn: (updateData: CreateProjectUpdateInput) =>
       projectUpdatesApi.create(id!, updateData),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: projectKeys.updates(id!) });

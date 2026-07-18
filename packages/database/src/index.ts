@@ -8,13 +8,15 @@ import { EventEmitter } from "node:events";
 
 export const dbEventEmitter = new EventEmitter();
 
-let dbLogger: { info: Function; warn: Function; error: Function } = console;
+export interface DbLogger {
+  info: (...args: unknown[]) => void;
+  warn: (...args: unknown[]) => void;
+  error: (...args: unknown[]) => void;
+}
 
-export const setDbLogger = (logger: {
-  info: Function;
-  warn: Function;
-  error: Function;
-}) => {
+let dbLogger: DbLogger = console;
+
+export const setDbLogger = (logger: DbLogger) => {
   dbLogger = logger;
 };
 
@@ -53,39 +55,59 @@ const tenantModels = Prisma.dmmf.datamodel.models
   .filter((m) => m.fields.some((f) => f.name === "tenantId"))
   .map((m) => m.name);
 
+type DynamicPrisma = Record<
+  string,
+  {
+    findFirst: (args: unknown) => Promise<unknown>;
+    [key: string]: (args: unknown) => Promise<unknown>;
+  }
+>;
+
+type DynamicArgs = Record<string, unknown>;
+
 const myExtension = Prisma.defineExtension({
   query: {
     $allModels: {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      async $allOperations(params: any) {
+      async $allOperations(params: {
+        model: string;
+        operation: string;
+        args: Record<string, unknown>;
+        query: (args: unknown) => Promise<unknown>;
+      }) {
         const { model, operation, args, query } = params;
         const store = tenantContext.getStore();
         const tenantId = store?.tenantId;
         const telemetry = store?.telemetry;
 
         // Ensure args exist
-        const queryArgs = args || {};
+        const queryArgs = (args as DynamicArgs) || {};
 
         // Tenant Data Isolation Enforcement
         if (tenantId && tenantModels.includes(model)) {
           if (operation === "create") {
-            queryArgs.data = queryArgs.data || {};
-            queryArgs.data.tenantId = tenantId;
+            const data = (queryArgs.data as DynamicArgs) || {};
+            data.tenantId = tenantId;
+            queryArgs.data = data;
           } else if (
             operation === "createMany" ||
             operation === "createManyAndReturn"
           ) {
             if (Array.isArray(queryArgs.data)) {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              queryArgs.data.forEach((d: any) => (d.tenantId = tenantId));
+              (queryArgs.data as DynamicArgs[]).forEach(
+                (d) => (d.tenantId = tenantId),
+              );
             } else if (queryArgs.data) {
-              queryArgs.data.tenantId = tenantId;
+              const data = queryArgs.data as DynamicArgs;
+              data.tenantId = tenantId;
             }
           } else if (operation === "upsert") {
-            queryArgs.where = queryArgs.where || {};
-            queryArgs.where.tenantId = tenantId;
+            const where = (queryArgs.where as DynamicArgs) || {};
+            where.tenantId = tenantId;
+            queryArgs.where = where;
+
             if (queryArgs.create) {
-              queryArgs.create.tenantId = tenantId;
+              const create = queryArgs.create as DynamicArgs;
+              create.tenantId = tenantId;
             }
             if (queryArgs.update) {
               // Usually not needed for update if injected in where, but safe
@@ -106,8 +128,9 @@ const myExtension = Prisma.defineExtension({
               "findFirstOrThrow",
             ].includes(operation)
           ) {
-            queryArgs.where = queryArgs.where || {};
-            queryArgs.where.tenantId = tenantId;
+            const where = (queryArgs.where as DynamicArgs) || {};
+            where.tenantId = tenantId;
+            queryArgs.where = where;
           }
         }
 
@@ -132,8 +155,9 @@ const myExtension = Prisma.defineExtension({
             queryArgs.data = { deletedAt: new Date() };
           } else if (operation === "deleteMany") {
             opToRun = "updateMany";
-            queryArgs.data = queryArgs.data || {};
-            queryArgs.data.deletedAt = new Date();
+            const data = (queryArgs.data as DynamicArgs) || {};
+            data.deletedAt = new Date();
+            queryArgs.data = data;
           } else if (
             [
               "findMany",
@@ -145,16 +169,16 @@ const myExtension = Prisma.defineExtension({
               "findUniqueOrThrow",
             ].includes(operation)
           ) {
-            queryArgs.where = queryArgs.where || {};
-            if (queryArgs.where.deletedAt === undefined) {
-              queryArgs.where.deletedAt = null;
+            const where = (queryArgs.where as DynamicArgs) || {};
+            if (where.deletedAt === undefined) {
+              where.deletedAt = null;
             }
+            queryArgs.where = where;
           }
         }
 
         // Universal Audit Logging (Pre)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let oldData: any = null;
+        let oldData: Record<string, unknown> | null = null;
         const isMutation = ["create", "update", "delete"].includes(operation);
         const isAuditable =
           tenantId && model !== "SystemAuditLog" && model !== "ActivityLog";
@@ -164,12 +188,13 @@ const myExtension = Prisma.defineExtension({
           isMutation &&
           ["update", "delete"].includes(operation)
         ) {
-          if (queryArgs.where?.id) {
+          const whereArgs = queryArgs.where as Record<string, unknown>;
+          if (whereArgs?.id) {
             try {
               // Include tenantId in the audit pre-fetch to prevent cross-tenant
               // data from leaking into audit log snapshots.
               const auditWhere: Record<string, unknown> = {
-                id: queryArgs.where.id,
+                id: whereArgs.id,
               };
               if (tenantId && tenantModels.includes(model)) {
                 auditWhere.tenantId = tenantId;
@@ -177,10 +202,12 @@ const myExtension = Prisma.defineExtension({
               if (softDeletableModels.includes(model)) {
                 auditWhere.deletedAt = null;
               }
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any, security/detect-object-injection
-              oldData = await (basePrisma as any)[model].findFirst({
+              // eslint-disable-next-line security/detect-object-injection
+              oldData = (await (basePrisma as unknown as DynamicPrisma)[
+                model
+              ]?.findFirst({
                 where: auditWhere,
-              });
+              })) as Record<string, unknown> | null;
             } catch (e) {
               dbLogger.error(`Audit log pre-fetch failed for ${model}`, e);
             }
@@ -189,43 +216,39 @@ const myExtension = Prisma.defineExtension({
 
         // Execute the query. Prefer the extension continuation function `query(args)`
         // to preserve the Prisma extension chain. Fall back to basePrisma only when
+        // to preserve the Prisma extension chain. Fall back to basePrisma only when
         // the operation type was rewritten (e.g. delete→update for soft deletes,
         // findUnique→findFirst for tenant-scoped models).
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let result: any;
+        let result: unknown;
         const operationWasRewritten = opToRun !== operation;
 
         // Field-Level Encryption Pre-hook (ErpConnection writes)
         if (model === "ErpConnection") {
           const { encryptField } = await import("./crypto.js");
           if (operation === "create" || operation === "update") {
-            if (queryArgs.data?.credentials) {
-              queryArgs.data.credentials = encryptField(
-                queryArgs.data.credentials as string,
-              );
+            const data = queryArgs.data as DynamicArgs;
+            if (data?.credentials) {
+              data.credentials = encryptField(data.credentials as string);
             }
-            if (queryArgs.data?.refreshToken) {
-              queryArgs.data.refreshToken = encryptField(
-                queryArgs.data.refreshToken as string,
-              );
+            if (data?.refreshToken) {
+              data.refreshToken = encryptField(data.refreshToken as string);
             }
-            if (queryArgs.data?.webhookSecret) {
-              queryArgs.data.webhookSecret = encryptField(
-                queryArgs.data.webhookSecret as string,
-              );
+            if (data?.webhookSecret) {
+              data.webhookSecret = encryptField(data.webhookSecret as string);
             }
           } else if (operation === "createMany" || operation === "updateMany") {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const processData = (d: any) => {
-              if (d.credentials) d.credentials = encryptField(d.credentials);
-              if (d.refreshToken) d.refreshToken = encryptField(d.refreshToken);
+            const processData = (d: DynamicArgs) => {
+              if (d.credentials)
+                d.credentials = encryptField(d.credentials as string);
+              if (d.refreshToken)
+                d.refreshToken = encryptField(d.refreshToken as string);
               if (d.webhookSecret)
-                d.webhookSecret = encryptField(d.webhookSecret);
+                d.webhookSecret = encryptField(d.webhookSecret as string);
             };
             if (Array.isArray(queryArgs.data)) {
-              queryArgs.data.forEach(processData);
+              (queryArgs.data as DynamicArgs[]).forEach(processData);
             } else if (queryArgs.data) {
-              processData(queryArgs.data);
+              processData(queryArgs.data as DynamicArgs);
             }
           }
         }
@@ -235,8 +258,10 @@ const myExtension = Prisma.defineExtension({
           // Operation type changed (e.g. delete→update, findUnique→findFirst).
           // We must use basePrisma directly since query() is bound to the
           // original operation type.
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any, security/detect-object-injection
-          result = await (basePrisma as any)[model][opToRun](queryArgs);
+          // eslint-disable-next-line security/detect-object-injection
+          result = await (basePrisma as unknown as DynamicPrisma)[model]?.[
+            opToRun
+          ]?.(queryArgs);
         } else {
           // Use the extension continuation to preserve the chain.
           result = await query(queryArgs);
@@ -271,40 +296,41 @@ const myExtension = Prisma.defineExtension({
         // Field-Level Encryption Post-hook (ErpConnection reads)
         if (model === "ErpConnection" && result) {
           const { decryptField } = await import("./crypto.js");
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const processRecord = (record: any) => {
+          const processRecord = (record: DynamicArgs) => {
             if (record?.credentials)
-              record.credentials = decryptField(record.credentials);
+              record.credentials = decryptField(record.credentials as string);
             if (record?.refreshToken)
-              record.refreshToken = decryptField(record.refreshToken);
+              record.refreshToken = decryptField(record.refreshToken as string);
             if (record?.webhookSecret)
-              record.webhookSecret = decryptField(record.webhookSecret);
+              record.webhookSecret = decryptField(
+                record.webhookSecret as string,
+              );
           };
 
           if (Array.isArray(result)) {
-            result.forEach(processRecord);
+            (result as DynamicArgs[]).forEach(processRecord);
           } else {
-            processRecord(result);
+            processRecord(result as DynamicArgs);
           }
         }
 
         // Universal Audit Logging (Post)
         if (isAuditable && isMutation) {
           try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            let newData: any = null;
+            let newData: Record<string, unknown> | null = null;
             let recordId = "bulk";
 
             if (["create", "update"].includes(operation)) {
-              newData = result;
-              recordId = result?.id || "unknown";
+              newData = result as Record<string, unknown> | null;
+              recordId = (newData?.id as string) || "unknown";
             } else if (operation === "delete") {
-              recordId = oldData?.id || queryArgs.where?.id || "unknown";
+              const where = queryArgs.where as Record<string, unknown>;
+              recordId =
+                (oldData?.id as string) || (where?.id as string) || "unknown";
             }
 
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (basePrisma as any).systemAuditLog
-              .create({
+            (basePrisma as unknown as DynamicPrisma).systemAuditLog
+              ?.create({
                 data: {
                   tenantId,
                   userId: store?.userId || null,
@@ -315,8 +341,7 @@ const myExtension = Prisma.defineExtension({
                   newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
                 },
               })
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              .catch((e: any) =>
+              .catch((e: unknown) =>
                 dbLogger.error("Audit log failed to write:", e),
               );
           } catch (e) {

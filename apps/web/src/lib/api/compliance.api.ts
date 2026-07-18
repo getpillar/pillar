@@ -1,4 +1,8 @@
 import { api } from "@/lib/api/core";
+import type {
+  CreateWorkerCertificationInput,
+  UpdateWorkerCertificationInput,
+} from "@pillar/shared";
 
 export const complianceApi = {
   // Worker Certifications
@@ -8,10 +12,12 @@ export const complianceApi = {
     api.get(`/worker-certifications/${id}`),
   getExpiringWorkerCertifications: () =>
     api.get("/worker-certifications/expiring"),
-  createWorkerCertification: (data: Record<string, unknown>) =>
+  createWorkerCertification: (data: CreateWorkerCertificationInput) =>
     api.post("/worker-certifications", data),
-  updateWorkerCertification: (id: string, data: Record<string, unknown>) =>
-    api.patch(`/worker-certifications/${id}`, data),
+  updateWorkerCertification: (
+    id: string,
+    data: UpdateWorkerCertificationInput,
+  ) => api.patch(`/worker-certifications/${id}`, data),
   deleteWorkerCertification: (id: string) =>
     api.delete(`/worker-certifications/${id}`),
 

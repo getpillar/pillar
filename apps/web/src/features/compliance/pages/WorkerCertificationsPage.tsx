@@ -9,6 +9,10 @@ import {
   AlertTriangle,
   XCircle,
 } from "lucide-react";
+import type {
+  CreateWorkerCertificationInput,
+  WorkerCertificationCategory,
+} from "@pillar/shared";
 import { complianceApi } from "@/lib/api";
 import { complianceKeys, laborKeys } from "@/lib/query-keys";
 import { workerApi } from "@/lib/api/labor.api";
@@ -73,7 +77,7 @@ export function WorkerCertificationsPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
+    mutationFn: (data: CreateWorkerCertificationInput) =>
       complianceApi.createWorkerCertification(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -252,12 +256,17 @@ export function WorkerCertificationsPage() {
                 const formData = new FormData(e.currentTarget);
                 createMutation.mutate({
                   workerId: selectedWorkerId,
-                  certName: formData.get("certName"),
-                  category: formData.get("category"),
-                  certNumber: formData.get("certNumber") || undefined,
-                  issuingBody: formData.get("issuingBody") || undefined,
-                  issuedAt: formData.get("issuedAt"),
-                  expiresAt: formData.get("expiresAt") || undefined,
+                  certName: formData.get("certName") as string,
+                  category: formData.get(
+                    "category",
+                  ) as WorkerCertificationCategory,
+                  certNumber:
+                    (formData.get("certNumber") as string) || undefined,
+                  issuingBody:
+                    (formData.get("issuingBody") as string) || undefined,
+                  issuedAt: formData.get("issuedAt") as string,
+                  expiresAt: (formData.get("expiresAt") as string) || undefined,
+                  reminderDays: 30,
                 });
               }}
               className="space-y-4"

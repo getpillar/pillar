@@ -26,3 +26,16 @@ export interface ProjectDocument {
   uploader?: { id: string; name: string } | null;
   project?: { id: string; name: string } | null;
 }
+
+export type CreateDocumentInput = Omit<
+  ProjectDocument,
+  | "id"
+  | "tenantId"
+  | "createdAt"
+  | "updatedAt"
+  | "uploader"
+  | "project"
+  | "version"
+>;
+
+export type UpdateDocumentInput = Partial<CreateDocumentInput>;

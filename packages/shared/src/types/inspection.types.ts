@@ -55,3 +55,53 @@ export interface Inspection {
   inspector?: { id: string; name: string } | null;
   creator?: { id: string; name: string } | null;
 }
+
+export type CreateInspectionInput = Omit<
+  Inspection,
+  | "id"
+  | "tenantId"
+  | "inspectionNumber"
+  | "createdAt"
+  | "updatedAt"
+  | "project"
+  | "inspector"
+  | "creator"
+>;
+
+export type UpdateInspectionInput = Partial<CreateInspectionInput>;
+
+export interface PunchListItem {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  title: string;
+  category?: string;
+  priority?: string;
+  location?: string;
+  floor?: string;
+  room?: string;
+  description: string;
+  dueDate?: Date | string;
+  status: string;
+  resolution?: string | null;
+  resolvedAt?: Date | null;
+  resolvedBy?: string | null;
+  verifiedAt?: Date | null;
+  verifiedBy?: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type CreatePunchListItemInput = Omit<
+  PunchListItem,
+  | "id"
+  | "tenantId"
+  | "createdAt"
+  | "updatedAt"
+  | "resolvedAt"
+  | "resolvedBy"
+  | "verifiedAt"
+  | "verifiedBy"
+>;
+
+export type UpdatePunchListItemInput = Partial<CreatePunchListItemInput>;

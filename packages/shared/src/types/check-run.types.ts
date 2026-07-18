@@ -109,3 +109,16 @@ export const BulkAddItemsSchema = z.object({
   items: z.array(AddCheckRunItemSchema),
 });
 export type BulkAddItemsPayload = z.infer<typeof BulkAddItemsSchema>;
+
+export interface PendingPayable {
+  id: string;
+  sourceType: string;
+  sourceId: string;
+  payeeType: PayeeType;
+  payeeId: string;
+  payeeName: string;
+  amount: number;
+  description: string;
+  dueDate: Date | string;
+  invoiceNumbers?: string;
+}
