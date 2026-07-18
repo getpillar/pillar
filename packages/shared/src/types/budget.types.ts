@@ -24,3 +24,10 @@ export interface BudgetItem {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export type CreateBudgetItemInput = Omit<
+  BudgetItem,
+  "id" | "tenantId" | "createdAt" | "updatedAt"
+>;
+
+export type UpdateBudgetItemInput = Partial<CreateBudgetItemInput>;

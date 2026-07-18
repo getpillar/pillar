@@ -22,3 +22,10 @@ export interface Task {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export type CreateTaskInput = Omit<
+  Task,
+  "id" | "tenantId" | "createdAt" | "updatedAt"
+>;
+
+export type UpdateTaskInput = Partial<CreateTaskInput>;

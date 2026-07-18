@@ -60,3 +60,18 @@ export interface MeetingActionItem {
   updatedAt: string;
   assignee?: { id: string; name: string };
 }
+
+export type CreateMeetingMinutesInput = Omit<
+  MeetingMinutes,
+  "id" | "tenantId" | "meetingNumber" | "status" | "createdAt" | "updatedAt"
+>;
+
+export type UpdateMeetingMinutesInput = Partial<CreateMeetingMinutesInput>;
+
+export type CreateMeetingActionItemInput = Omit<
+  MeetingActionItem,
+  "id" | "createdAt" | "updatedAt" | "assignee"
+>;
+
+export type UpdateMeetingActionItemInput =
+  Partial<CreateMeetingActionItemInput>;
