@@ -8,9 +8,9 @@ if (monitoringConfig.sentryDsn) {
     environment: serverConfig.nodeEnv,
     integrations: [nodeProfilingIntegration()],
     // Performance Monitoring
-    tracesSampleRate: 1.0, // Capture 100% of the transactions
+    tracesSampleRate: serverConfig.nodeEnv === "production" ? 0.1 : 1.0,
     // Set sampling rate for profiling
-    profilesSampleRate: 1.0,
+    profilesSampleRate: serverConfig.nodeEnv === "production" ? 0.1 : 1.0,
   });
 }
 
