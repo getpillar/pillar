@@ -182,7 +182,7 @@ const myExtension = Prisma.defineExtension({
                 where: auditWhere,
               });
             } catch (e) {
-              console.error(`Audit log pre-fetch failed for ${model}`, e);
+              dbLogger.error(`Audit log pre-fetch failed for ${model}`, e);
             }
           }
         }
