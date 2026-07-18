@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
-import { submittalsApi } from "@/lib/api";
+import { submittalsApi } from "@/lib/api/submittals.api";
 import { submittalKeys } from "@/lib/query-keys";
+import type {
+  CreateSubmittalInput,
+  UpdateSubmittalInput,
+} from "@pillar/shared";
 
 export const SUBMITTAL_TYPES = [
   "product_data",
@@ -125,7 +129,7 @@ export function useSubmittals() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
+    mutationFn: (payload: CreateSubmittalInput) =>
       submittalsApi.create(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk });
@@ -140,7 +144,7 @@ export function useSubmittals() {
       payload,
     }: {
       id: string;
-      payload: Record<string, unknown>;
+      payload: UpdateSubmittalInput;
     }) => submittalsApi.update(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: qk });
@@ -179,19 +183,22 @@ export function useSubmittals() {
 
   const handleCreate = () => {
     createMutation.mutate({
-      projectId,
+      projectId: projectId!,
       title: form.title,
-      description: form.description || undefined,
-      type: form.type,
-      specSection: form.specSection || undefined,
-      priority: form.priority,
-      dueDate: form.dueDate,
-      assignedToId: form.assignedToId || undefined,
-    });
+      description: form.description || null,
+      type: form.type as unknown as CreateSubmittalInput["type"],
+      specSection: form.specSection || null,
+      priority: form.priority as unknown as CreateSubmittalInput["priority"],
+      dueDate: new Date(form.dueDate),
+      assignedToId: form.assignedToId || null,
+    } as unknown as CreateSubmittalInput);
   };
 
   const handleStatusChange = (id: string, status: string) => {
-    updateMutation.mutate({ id, payload: { status } });
+    updateMutation.mutate({
+      id,
+      payload: { status: status as unknown as UpdateSubmittalInput["status"] },
+    });
   };
 
   return {

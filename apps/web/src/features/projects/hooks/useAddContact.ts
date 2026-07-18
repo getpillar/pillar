@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import type { CreateProjectContactInput } from "@pillar/shared";
 
 export function useAddContact(projectId: string, onSuccess: () => void) {
   const [formData, setFormData] = useState({
@@ -15,7 +16,7 @@ export function useAddContact(projectId: string, onSuccess: () => void) {
   });
 
   const mutation = useMutation({
-    mutationFn: (newContact: Record<string, unknown>) =>
+    mutationFn: (newContact: CreateProjectContactInput) =>
       api.post(`/directory/projects/${projectId}`, newContact),
     onSuccess: () => {
       onSuccess();

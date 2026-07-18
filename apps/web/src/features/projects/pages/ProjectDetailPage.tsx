@@ -518,9 +518,9 @@ export function ProjectDetailPage() {
                 event.preventDefault();
                 const formData = new FormData(event.currentTarget);
                 createUpdateMutation.mutate({
-                  title: formData.get("title"),
-                  body: formData.get("body"),
-                  audience: formData.get("audience"),
+                  title: formData.get("title") as string,
+                  body: formData.get("body") as string,
+                  audience: (formData.get("audience") as string) || undefined,
                 });
               }}
               className="space-y-4"

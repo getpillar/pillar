@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { permitKeys } from "@/lib/query-keys";
+import type { CreatePermitInput } from "@pillar/shared";
 
 export function usePermits() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -16,7 +17,7 @@ export function usePermits() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
+    mutationFn: (data: CreatePermitInput) =>
       api.post("/permits", { ...data, projectId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: permitKeys.all });

@@ -70,10 +70,11 @@ export function useDocuments() {
     if (!name) return;
     documentApi
       .create({
-        projectId: selectedProjectId,
+        projectId: selectedProjectId!,
         folderId: currentFolder?.id || null,
         name,
         type: "folder",
+        tags: [],
       })
       .then(() => {
         queryClient.invalidateQueries({

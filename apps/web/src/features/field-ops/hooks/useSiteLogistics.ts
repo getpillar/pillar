@@ -7,6 +7,8 @@ import {
   SiteLogisticsMarker,
   SiteLogisticsMarkerType,
   SiteLogisticsPlan,
+  CreateSiteLogisticsPlanInput,
+  UpdateSiteLogisticsPlanInput,
 } from "@pillar/shared";
 
 export const MARKER_LABELS: Record<SiteLogisticsMarkerType, string> = {
@@ -34,7 +36,7 @@ export function useSiteLogistics() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
+    mutationFn: (data: CreateSiteLogisticsPlanInput) =>
       siteLogisticsApi.create(data),
     onSuccess: (res) => {
       queryClient.invalidateQueries({
@@ -48,8 +50,13 @@ export function useSiteLogistics() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
-      siteLogisticsApi.update(id, data),
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdateSiteLogisticsPlanInput;
+    }) => siteLogisticsApi.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: fieldOpsKeys.siteLogistics(projectId!),
@@ -64,7 +71,7 @@ export function useSiteLogistics() {
   const handleCreatePlan = () => {
     if (!newPlanName) return;
     createMutation.mutate({
-      projectId,
+      projectId: projectId!,
       name: newPlanName,
     });
   };

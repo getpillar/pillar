@@ -19,11 +19,10 @@ import { CsvImportModal } from "@/components/ui/CsvImportModal";
 import { projectsApi } from "@/lib/api/projects.api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import type { CreateProjectInput } from "@pillar/shared";
 
 /** Strip empty-string values so optional fields don't fail Zod validation */
-function sanitizeFormData(
-  raw: Record<string, unknown>,
-): Record<string, unknown> {
+function sanitizeFormData(raw: Record<string, unknown>): CreateProjectInput {
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(raw)) {
     if (value !== "" && value !== null && value !== undefined) {
@@ -31,7 +30,7 @@ function sanitizeFormData(
       clean[key] = value;
     }
   }
-  return clean;
+  return clean as unknown as CreateProjectInput;
 }
 
 interface ProjectItem {
@@ -112,7 +111,7 @@ export function ProjectsPage() {
   const [showImport, setShowImport] = useState(false);
   const queryClient = useQueryClient();
 
-  const handleImport = async (data: Record<string, unknown>[]) => {
+  const handleImport = async (data: CreateProjectInput[]) => {
     await projectsApi.bulkCreate(data);
     await queryClient.invalidateQueries({ queryKey: ["projects"] });
   };

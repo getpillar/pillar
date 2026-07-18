@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import type { ActionItemStatus } from "@pillar/shared";
 import {
   ArrowLeft,
   Calendar,
@@ -376,7 +377,7 @@ export function MeetingDetailPage() {
                       onChange={(e) =>
                         updateActionMutation.mutate({
                           actionId: item.id,
-                          data: { status: e.target.value },
+                          data: { status: e.target.value as ActionItemStatus },
                         })
                       }
                       className={`text-xs uppercase font-medium tracking-wider outline-none cursor-pointer border-none bg-transparent ${

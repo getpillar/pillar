@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { projectKeys } from "@/lib/query-keys";
+import type { CreateProjectContactInput } from "@pillar/shared";
 
 export interface Contact {
   id: string;
@@ -53,7 +54,7 @@ export function useProjectDirectory() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (newContact: Record<string, unknown>) =>
+    mutationFn: (newContact: CreateProjectContactInput) =>
       api.post(`/directory/projects/${projectId}`, newContact),
     onSuccess: () => {
       queryClient.invalidateQueries({

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { punchListApi } from "@/lib/api";
+import { punchListApi } from "@/lib/api/field-ops.api";
 import { fieldOpsKeys } from "@/lib/query-keys";
+import type { CreatePunchListItemInput } from "@pillar/shared";
 
 export interface PunchForm {
   title: string;
@@ -45,7 +46,7 @@ export function usePunchList() {
   });
 
   const createMut = useMutation({
-    mutationFn: (d: Record<string, unknown>) => punchListApi.create(d),
+    mutationFn: (d: CreatePunchListItemInput) => punchListApi.create(d),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: fieldOpsKeys.punchList(projectId!) });
       setShowCreate(false);
@@ -75,14 +76,15 @@ export function usePunchList() {
 
   const handleCreate = () => {
     createMut.mutate({
-      projectId,
+      projectId: projectId!,
       title: form.title,
       category: form.category,
       priority: form.priority,
       location: form.location || undefined,
       floor: form.floor || undefined,
       room: form.room || undefined,
-      description: form.description || undefined,
+      description: form.description || "N/A",
+      status: "open",
       dueDate: form.dueDate || undefined,
     });
   };

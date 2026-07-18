@@ -1,4 +1,8 @@
 import { api } from "@/lib/api/core";
+import type {
+  CreateInsuranceCertificateInput,
+  UpdateInsuranceCertificateInput,
+} from "@pillar/shared";
 
 export const insuranceCertificateApi = {
   list: (params?: Record<string, string>) =>
@@ -9,9 +13,9 @@ export const insuranceCertificateApi = {
   getBySubcontractor: (subcontractorId: string) =>
     api.get(`/insurance-certificates/subcontractor/${subcontractorId}`),
   getExpiring: () => api.get("/insurance-certificates/expiring"),
-  create: (data: Record<string, unknown>) =>
+  create: (data: CreateInsuranceCertificateInput) =>
     api.post("/insurance-certificates", data),
-  update: (id: string, data: Record<string, unknown>) =>
+  update: (id: string, data: UpdateInsuranceCertificateInput) =>
     api.patch(`/insurance-certificates/${id}`, data),
   delete: (id: string) => api.delete(`/insurance-certificates/${id}`),
   requestRenewal: (id: string) =>

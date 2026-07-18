@@ -1,14 +1,24 @@
 import { api } from "@/lib/api/core";
+import type {
+  CreateSafetyIncidentInput,
+  UpdateSafetyIncidentInput,
+  CreateInspectionInput,
+  UpdateInspectionInput,
+  CreateSiteLogisticsPlanInput,
+  UpdateSiteLogisticsPlanInput,
+  CreatePunchListItemInput,
+  UpdatePunchListItemInput,
+} from "@pillar/shared";
 
 // Inspection API
 export const inspectionApi = {
   listByProject: (projectId: string, params?: Record<string, string>) =>
     api.get(`/inspections/projects/${projectId}`, { params }),
   get: (id: string) => api.get(`/inspections/${id}`),
-  create: (data: Record<string, unknown>) => api.post("/inspections", data),
-  update: (id: string, data: Record<string, unknown>) =>
+  create: (data: CreateInspectionInput) => api.post("/inspections", data),
+  update: (id: string, data: UpdateInspectionInput) =>
     api.patch(`/inspections/${id}`, data),
-  complete: (id: string, data: Record<string, unknown>) =>
+  complete: (id: string, data: UpdateInspectionInput) =>
     api.post(`/inspections/${id}/complete`, data),
   delete: (id: string) => api.delete(`/inspections/${id}`),
 };
@@ -18,8 +28,8 @@ export const punchListApi = {
   listByProject: (projectId: string, params?: Record<string, string>) =>
     api.get(`/punch-list/projects/${projectId}`, { params }),
   get: (id: string) => api.get(`/punch-list/${id}`),
-  create: (data: Record<string, unknown>) => api.post("/punch-list", data),
-  update: (id: string, data: Record<string, unknown>) =>
+  create: (data: CreatePunchListItemInput) => api.post("/punch-list", data),
+  update: (id: string, data: UpdatePunchListItemInput) =>
     api.patch(`/punch-list/${id}`, data),
   resolve: (id: string, data: { resolution: string }) =>
     api.post(`/punch-list/${id}/resolve`, data),
@@ -34,12 +44,12 @@ export const safetyIncidentApi = {
   listByProject: (projectId: string, params?: Record<string, string>) =>
     api.get(`/safety-incidents/projects/${projectId}`, { params }),
   get: (id: string) => api.get(`/safety-incidents/${id}`),
-  create: (data: Record<string, unknown>) =>
+  create: (data: CreateSafetyIncidentInput) =>
     api.post("/safety-incidents", data),
-  update: (id: string, data: Record<string, unknown>) =>
+  update: (id: string, data: UpdateSafetyIncidentInput) =>
     api.patch(`/safety-incidents/${id}`, data),
   investigate: (id: string) => api.post(`/safety-incidents/${id}/investigate`),
-  resolve: (id: string, data: Record<string, unknown>) =>
+  resolve: (id: string, data: { resolution: string }) =>
     api.post(`/safety-incidents/${id}/resolve`, data),
   delete: (id: string) => api.delete(`/safety-incidents/${id}`),
 };
@@ -60,8 +70,9 @@ export const siteLogisticsApi = {
   listByProject: (projectId: string) =>
     api.get(`/site-logistics/projects/${projectId}`),
   get: (id: string) => api.get(`/site-logistics/${id}`),
-  create: (data: Record<string, unknown>) => api.post("/site-logistics", data),
-  update: (id: string, data: Record<string, unknown>) =>
+  create: (data: CreateSiteLogisticsPlanInput) =>
+    api.post("/site-logistics", data),
+  update: (id: string, data: UpdateSiteLogisticsPlanInput) =>
     api.patch(`/site-logistics/${id}`, data),
   delete: (id: string) => api.delete(`/site-logistics/${id}`),
 };

@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
+import type {
+  CreateChangeOrderInput,
+  CreateChangeOrderItemInput,
+} from "@pillar/shared";
 import { changeOrderApi } from "@/lib/api";
 import { changeOrderKeys } from "@/lib/query-keys";
 
@@ -59,7 +63,7 @@ export function useChangeOrders() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) => changeOrderApi.create(data),
+    mutationFn: (data: CreateChangeOrderInput) => changeOrderApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: changeOrderKeys.project(projectId!),
@@ -100,13 +104,8 @@ export function useChangeOrders() {
   });
 
   const addItemMutation = useMutation({
-    mutationFn: ({
-      coId,
-      data,
-    }: {
-      coId: string;
-      data: Record<string, unknown>;
-    }) => changeOrderApi.addItem(coId, data),
+    mutationFn: (variables: { id: string; data: CreateChangeOrderItemInput }) =>
+      changeOrderApi.addItem(variables.id, variables.data),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: changeOrderKeys.project(projectId!),
@@ -147,14 +146,14 @@ export function useChangeOrders() {
 
   const handleCreate = () => {
     createMutation.mutate({
-      projectId,
+      projectId: projectId!,
       ...form,
-    });
+    } as unknown as CreateChangeOrderInput);
   };
 
   const handleAddItem = (coId: string) => {
     addItemMutation.mutate({
-      coId,
+      id: coId,
       data: {
         category: itemForm.category,
         description: itemForm.description,

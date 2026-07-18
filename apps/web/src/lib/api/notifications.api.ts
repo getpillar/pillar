@@ -1,4 +1,5 @@
 import { api } from "@/lib/api/core";
+import type { UpdateNotificationPreferenceInput } from "@pillar/shared";
 
 // Notifications API
 export const notificationsApi = {
@@ -8,7 +9,7 @@ export const notificationsApi = {
   markRead: (id: string) => api.post(`/notifications/${id}/read`),
   markAllRead: () => api.post("/notifications/read-all"),
   preferences: () => api.get("/notifications/preferences"),
-  updatePreferences: (data: Record<string, unknown>) =>
+  updatePreferences: (data: UpdateNotificationPreferenceInput) =>
     api.put("/notifications/preferences", data),
   getStreamUrl: async () => {
     const res = await api.post("/notifications/stream/ticket");

@@ -1,3 +1,4 @@
+import type { CreateDailyReportInput } from "@pillar/shared";
 import {
   Plus,
   Calendar,
@@ -211,18 +212,21 @@ export function DailyReportsPage() {
                 const formData = new FormData(e.currentTarget);
                 createMutation.mutate(
                   sanitizeFormData({
-                    reportDate: formData.get("reportDate"),
-                    weather: formData.get("weather"),
+                    projectId: projectId!,
+                    reportDate: formData.get("reportDate") as string,
+                    weather: formData.get("weather") as string,
                     temperature: formData.get("temperature")
                       ? Number(formData.get("temperature"))
                       : undefined,
                     workersCount: formData.get("workersCount")
                       ? Number(formData.get("workersCount"))
                       : undefined,
-                    workSummary: formData.get("workSummary"),
-                    issues: formData.get("issues"),
-                    safetyNotes: formData.get("safetyNotes"),
-                  }),
+                    workSummary: formData.get("workSummary") as string,
+                    issues: (formData.get("issues") as string) || undefined,
+                    safetyNotes:
+                      (formData.get("safetyNotes") as string) || undefined,
+                    photos: [],
+                  }) as unknown as CreateDailyReportInput,
                 );
               }}
             >

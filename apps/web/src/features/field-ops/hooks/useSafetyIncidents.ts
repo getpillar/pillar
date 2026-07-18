@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type {
+  CreateSafetyIncidentInput,
+  SafetyIncidentType,
+  SafetySeverity,
+} from "@pillar/shared";
 import { safetyIncidentApi } from "@/lib/api";
 import { fieldOpsKeys } from "@/lib/query-keys";
 
@@ -50,7 +55,7 @@ export function useSafetyIncidents() {
   });
 
   const createMut = useMutation({
-    mutationFn: (d: Record<string, unknown>) => safetyIncidentApi.create(d),
+    mutationFn: (d: CreateSafetyIncidentInput) => safetyIncidentApi.create(d),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: fieldOpsKeys.safetyIncidents() });
       setShowCreate(false);
@@ -74,14 +79,14 @@ export function useSafetyIncidents() {
       projectId,
       title: form.title,
       description: form.description,
-      incidentType: form.incidentType,
-      severity: form.severity,
-      incidentDate: form.incidentDate,
+      incidentType: form.incidentType as SafetyIncidentType,
+      severity: form.severity as SafetySeverity,
+      incidentDate: new Date(form.incidentDate),
       incidentTime: form.incidentTime || undefined,
       location: form.location || undefined,
       injuredParty: form.injuredParty || undefined,
       immediateAction: form.immediateAction || undefined,
-    });
+    } as unknown as CreateSafetyIncidentInput);
   };
 
   const reportedCount = incidents.filter(

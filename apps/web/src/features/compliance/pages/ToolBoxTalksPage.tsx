@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { CreateToolBoxTalkInput } from "@pillar/shared";
 import {
   Plus,
   BookOpen,
@@ -73,7 +74,7 @@ export function ToolBoxTalksPage() {
   });
 
   const createFromTemplateMutation = useMutation({
-    mutationFn: (variables: { topic: string; data: Record<string, unknown> }) =>
+    mutationFn: (variables: { topic: string; data: CreateToolBoxTalkInput }) =>
       toolBoxTalkApi.createFromTemplate(variables.topic, variables.data),
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -191,10 +192,13 @@ export function ToolBoxTalksPage() {
                   topic,
                   data: {
                     projectId,
-                    scheduledDate: formData.get("scheduledDate"),
-                    scheduledTime: formData.get("scheduledTime") || undefined,
-                    location: formData.get("location") || undefined,
-                  },
+                    scheduledDate: new Date(
+                      formData.get("scheduledDate") as string,
+                    ),
+                    scheduledTime:
+                      (formData.get("scheduledTime") as string) || undefined,
+                    location: (formData.get("location") as string) || undefined,
+                  } as unknown as CreateToolBoxTalkInput,
                 });
               }}
             >

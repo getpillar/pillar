@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { UpdateNotificationPreferenceInput } from "@pillar/shared";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { notificationsApi } from "@/lib/api";
@@ -57,7 +58,7 @@ export function NotificationsPage() {
   });
 
   const updatePreferencesMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
+    mutationFn: (data: UpdateNotificationPreferenceInput) =>
       notificationsApi.updatePreferences(data),
     onSuccess: () => {
       queryClient.invalidateQueries({

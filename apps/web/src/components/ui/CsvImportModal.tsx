@@ -16,23 +16,23 @@ interface FieldDefinition {
   required?: boolean;
 }
 
-interface CsvImportModalProps {
+interface CsvImportModalProps<T = Record<string, unknown>> {
   isOpen: boolean;
   onClose: () => void;
   title: string;
   fields: FieldDefinition[];
-  onImport: (data: Record<string, unknown>[]) => Promise<void>;
+  onImport: (data: T[]) => Promise<void>;
   schema?: z.ZodType<unknown>;
 }
 
-export function CsvImportModal({
+export function CsvImportModal<T = Record<string, unknown>>({
   isOpen,
   onClose,
   title,
   fields,
   onImport,
   schema,
-}: CsvImportModalProps) {
+}: CsvImportModalProps<T>) {
   const [step, setStep] = useState<"upload" | "map" | "preview" | "importing">(
     "upload",
   );
@@ -40,7 +40,7 @@ export function CsvImportModal({
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
   const [csvData, setCsvData] = useState<Record<string, unknown>[]>([]);
   const [mapping, setMapping] = useState<Record<string, string>>({});
-  const [mappedData, setMappedData] = useState<Record<string, unknown>[]>([]);
+  const [mappedData, setMappedData] = useState<T[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -53,7 +53,7 @@ export function CsvImportModal({
     setCsvHeaders([]);
     setCsvData([]);
     setMapping({});
-    setMappedData([]);
+    setMappedData([] as T[]);
     setErrors([]);
   };
 
@@ -159,7 +159,7 @@ export function CsvImportModal({
       setErrors([]);
     }
 
-    setMappedData(processedData);
+    setMappedData(processedData as unknown as T[]);
     setStep("preview");
   };
 
@@ -324,7 +324,9 @@ export function CsvImportModal({
                             key={f.key}
                             className="px-4 py-3 text-gray-300 truncate max-w-[150px]"
                           >
-                            {String(row[f.key] || "-")}
+                            {String(
+                              (row as Record<string, unknown>)[f.key] || "-",
+                            )}
                           </td>
                         ))}
                       </tr>

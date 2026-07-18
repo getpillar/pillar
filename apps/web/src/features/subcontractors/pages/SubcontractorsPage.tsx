@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import type { AxiosError } from "axios";
+import type { CreateSubcontractorInput } from "@pillar/shared";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 
 interface ExpiringSubEntry {
@@ -253,13 +254,16 @@ export function SubcontractorsPage() {
                 const formData = new FormData(e.currentTarget);
                 createMutation.mutate(
                   sanitizeFormData({
-                    companyName: formData.get("companyName"),
-                    contactName: formData.get("contactName"),
-                    email: formData.get("email"),
-                    phone: formData.get("phone"),
-                    trade: formData.get("trade"),
-                    licenseNumber: formData.get("licenseNumber"),
-                  }),
+                    companyName: formData.get("companyName") as string,
+                    contactName:
+                      (formData.get("contactName") as string) || undefined,
+                    email: (formData.get("email") as string) || undefined,
+                    phone: (formData.get("phone") as string) || undefined,
+                    trade: formData.get("trade") as string,
+                    licenseNumber:
+                      (formData.get("licenseNumber") as string) || undefined,
+                    isActive: true,
+                  }) as unknown as CreateSubcontractorInput,
                 );
               }}
             >

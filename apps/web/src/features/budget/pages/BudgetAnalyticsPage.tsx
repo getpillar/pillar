@@ -8,6 +8,7 @@ import {
   Upload,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import type { CreateBudgetItemInput } from "@pillar/shared";
 import { BudgetBurndownChart } from "@/features/budget/components/BudgetBurndownChart";
 import { CsvImportModal } from "@/components/ui/CsvImportModal";
 import { budgetApi } from "@/lib/api/budget.api";
@@ -74,8 +75,11 @@ export function BudgetAnalyticsPage() {
   const [showImport, setShowImport] = useState(false);
   const queryClient = useQueryClient();
 
-  const handleImport = async (data: Record<string, unknown>[]) => {
-    const itemsWithProject = data.map((d) => ({ ...d, projectId }));
+  const handleImport = async (data: Partial<CreateBudgetItemInput>[]) => {
+    const itemsWithProject = data.map((t) => ({
+      ...t,
+      projectId,
+    })) as CreateBudgetItemInput[];
     await budgetApi.bulkCreate(itemsWithProject);
     await queryClient.invalidateQueries({ queryKey: ["budget", projectId] });
   };

@@ -1,12 +1,19 @@
 import { api } from "@/lib/api/core";
+import type {
+  CreateDocumentInput,
+  UpdateDocumentInput,
+  CreateDocumentVersionInput,
+  CreateDocumentApprovalInput,
+  UpdateDocumentApprovalInput,
+} from "@pillar/shared";
 
 // Document Management API
 export const documentApi = {
   list: (projectId: string, folderId?: string) =>
     api.get(`/documents/projects/${projectId}`, { params: { folderId } }),
   get: (id: string) => api.get(`/documents/${id}`),
-  create: (data: Record<string, unknown>) => api.post("/documents", data),
-  update: (id: string, data: Record<string, unknown>) =>
+  create: (data: CreateDocumentInput) => api.post("/documents", data),
+  update: (id: string, data: UpdateDocumentInput) =>
     api.patch(`/documents/${id}`, data),
   delete: (id: string) => api.delete(`/documents/${id}`),
 };
@@ -15,7 +22,7 @@ export const documentApi = {
 export const documentVersionApi = {
   listVersions: (documentId: string) =>
     api.get(`/document-versions/versions/documents/${documentId}`),
-  createVersion: (data: Record<string, unknown>) =>
+  createVersion: (data: CreateDocumentVersionInput) =>
     api.post("/document-versions/versions", data),
   checkout: (documentId: string) =>
     api.post(`/document-versions/versions/checkout/${documentId}`),
@@ -25,8 +32,8 @@ export const documentVersionApi = {
     api.delete(`/document-versions/versions/${id}`),
   listApprovals: (documentId: string) =>
     api.get(`/document-versions/approvals/documents/${documentId}`),
-  createApproval: (data: Record<string, unknown>) =>
+  createApproval: (data: CreateDocumentApprovalInput) =>
     api.post("/document-versions/approvals", data),
-  updateApproval: (id: string, data: Record<string, unknown>) =>
+  updateApproval: (id: string, data: UpdateDocumentApprovalInput) =>
     api.patch(`/document-versions/approvals/${id}`, data),
 };
