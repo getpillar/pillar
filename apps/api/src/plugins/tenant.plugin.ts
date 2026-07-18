@@ -137,3 +137,30 @@ export const requireUser = async (
     return sendUnauthorized(reply, "UNAUTHORIZED", "User context required");
   }
 };
+
+/**
+ * Safely extract tenantId from a request that has passed through auth guard.
+ * Throws an error if missing — this should never happen in a properly guarded route.
+ */
+export function requireTenantId(request: FastifyRequest): string {
+  const tenantId = request.tenantId;
+  if (!tenantId) {
+    throw new Error(
+      "tenantId missing from request, route may not be properly guarded",
+    );
+  }
+  return tenantId;
+}
+
+/**
+ * Safely extract userId from a request that has passed through auth guard.
+ */
+export function requireUserId(request: FastifyRequest): string {
+  const userId = request.userId;
+  if (!userId) {
+    throw new Error(
+      "userId missing from request, route may not be properly guarded",
+    );
+  }
+  return userId;
+}

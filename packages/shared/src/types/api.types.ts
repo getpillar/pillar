@@ -1,9 +1,20 @@
-// API Response Types
-export interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  error?: { code: string; message: string };
+export interface ApiSuccessResponse<T> {
+  success: true;
+  data: T;
 }
+
+export interface ApiErrorResponse {
+  success: false;
+  error: ApiError;
+}
+
+export interface ApiError {
+  code: string;
+  message: string;
+  details?: Record<string, string[]>;
+}
+
+export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
 
 export interface PaginationMeta {
   page: number;
@@ -15,4 +26,9 @@ export interface PaginationMeta {
 export interface PaginatedResponse<T> {
   items: T[];
   meta: PaginationMeta;
+}
+
+export interface ApiListResponse<T> {
+  data: T[];
+  meta?: PaginationMeta;
 }
