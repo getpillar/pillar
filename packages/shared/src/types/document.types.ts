@@ -27,15 +27,16 @@ export interface ProjectDocument {
   project?: { id: string; name: string } | null;
 }
 
-export type CreateDocumentInput = Omit<
-  ProjectDocument,
-  | "id"
-  | "tenantId"
-  | "createdAt"
-  | "updatedAt"
-  | "uploader"
-  | "project"
-  | "version"
->;
+export interface CreateDocumentInput {
+  projectId: string;
+  folderId?: string | null;
+  name: string;
+  type: DocumentFolderType;
+  mimeType?: string | null;
+  sizeBytes?: number | null;
+  storagePath?: string | null;
+  version?: number;
+  tags?: string[];
+}
 
 export type UpdateDocumentInput = Partial<CreateDocumentInput>;

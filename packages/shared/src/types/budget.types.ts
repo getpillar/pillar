@@ -25,9 +25,14 @@ export interface BudgetItem {
   updatedAt: Date;
 }
 
-export type CreateBudgetItemInput = Omit<
-  BudgetItem,
-  "id" | "tenantId" | "createdAt" | "updatedAt"
->;
+export interface CreateBudgetItemInput {
+  projectId: string;
+  category: BudgetCategory;
+  description: string;
+  estimatedCost: number;
+  notes?: string;
+  dueDate?: string;
+  alertThreshold?: number;
+}
 
 export type UpdateBudgetItemInput = Partial<CreateBudgetItemInput>;

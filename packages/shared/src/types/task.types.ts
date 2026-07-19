@@ -23,9 +23,16 @@ export interface Task {
   updatedAt: Date;
 }
 
-export type CreateTaskInput = Omit<
-  Task,
-  "id" | "tenantId" | "createdAt" | "updatedAt"
->;
+export interface CreateTaskInput {
+  projectId: string;
+  title: string;
+  description?: string;
+  parentId?: string;
+  priority?: "low" | "medium" | "high" | "urgent";
+  startDate?: string;
+  dueDate?: string;
+  assignedTo?: string;
+  subcontractorId?: string;
+}
 
 export type UpdateTaskInput = Partial<CreateTaskInput>;

@@ -56,17 +56,20 @@ export interface Inspection {
   creator?: { id: string; name: string } | null;
 }
 
-export type CreateInspectionInput = Omit<
-  Inspection,
-  | "id"
-  | "tenantId"
-  | "inspectionNumber"
-  | "createdAt"
-  | "updatedAt"
-  | "project"
-  | "inspector"
-  | "creator"
->;
+export interface CreateInspectionInput {
+  projectId: string;
+  inspectionType: InspectionType;
+  title: string;
+  description?: string;
+  inspectorId?: string;
+  inspectorName?: string;
+  inspectorCompany?: string;
+  scheduledDate: string;
+  scheduledTime?: string;
+  location?: string;
+  drawingRef?: string;
+  specSection?: string;
+}
 
 export type UpdateInspectionInput = Partial<CreateInspectionInput>;
 
@@ -92,16 +95,27 @@ export interface PunchListItem {
   updatedAt: Date;
 }
 
-export type CreatePunchListItemInput = Omit<
-  PunchListItem,
-  | "id"
-  | "tenantId"
-  | "createdAt"
-  | "updatedAt"
-  | "resolvedAt"
-  | "resolvedBy"
-  | "verifiedAt"
-  | "verifiedBy"
->;
+export interface CreatePunchListItemInput {
+  projectId: string;
+  title: string;
+  description?: string;
+  category?:
+    | "general"
+    | "electrical"
+    | "plumbing"
+    | "hvac"
+    | "structural"
+    | "finish"
+    | "landscape"
+    | "other";
+  priority?: "low" | "medium" | "high" | "critical";
+  location?: string;
+  floor?: string;
+  room?: string;
+  drawingRef?: string;
+  assignedToId?: string;
+  dueDate?: string;
+  notes?: string;
+}
 
 export type UpdatePunchListItemInput = Partial<CreatePunchListItemInput>;

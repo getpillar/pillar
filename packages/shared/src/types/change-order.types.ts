@@ -1,4 +1,16 @@
-// Change Order Types
+export type ChangeOrderPriority = "low" | "medium" | "high" | "urgent";
+export type ChangeOrderStatus =
+  | "pending"
+  | "reviewed"
+  | "approved"
+  | "rejected";
+export type ChangeOrderItemCategory =
+  | "labor"
+  | "materials"
+  | "equipment"
+  | "subcontractor"
+  | "other";
+
 export interface ChangeOrder {
   id: string;
   tenantId: string;
@@ -7,8 +19,8 @@ export interface ChangeOrder {
   title: string;
   description?: string | null;
   reason?: string | null;
-  status: string;
-  priority: string;
+  status: ChangeOrderStatus;
+  priority: ChangeOrderPriority;
   estimatedCost?: number | null;
   approvedCost?: number | null;
   scheduleDays?: number | null;
@@ -34,7 +46,7 @@ export interface ChangeOrderItem {
   tenantId: string;
   changeOrderId: string;
   budgetItemId?: string | null;
-  category: string;
+  category: ChangeOrderItemCategory;
   description: string;
   quantity: number;
   unitCost: number;
@@ -45,34 +57,37 @@ export interface ChangeOrderItem {
   deletedAt?: Date | string | null;
 }
 
-export type CreateChangeOrderInput = Omit<
-  ChangeOrder,
-  | "id"
-  | "tenantId"
-  | "coNumber"
-  | "createdAt"
-  | "updatedAt"
-  | "deletedAt"
-  | "submittedAt"
-  | "reviewedAt"
-  | "approvedAt"
-  | "rejectedAt"
-  | "approvedById"
-  | "rejectionReason"
-  | "items"
->;
+export interface CreateChangeOrderInput {
+  projectId: string;
+  title: string;
+  description?: string;
+  reason?: string;
+  priority?: string;
+  estimatedCost?: number;
+  scheduleDays?: number;
+  scheduleImpact?: boolean;
+  drawingRef?: string;
+  specSection?: string;
+  items?: {
+    category: string;
+    description: string;
+    quantity?: number;
+    unitCost: number;
+    budgetItemId?: string;
+    notes?: string;
+  }[];
+}
 
 export type UpdateChangeOrderInput = Partial<CreateChangeOrderInput>;
 
-export type CreateChangeOrderItemInput = Omit<
-  ChangeOrderItem,
-  | "id"
-  | "tenantId"
-  | "changeOrderId"
-  | "createdAt"
-  | "updatedAt"
-  | "deletedAt"
-  | "totalCost"
->;
+export interface CreateChangeOrderItemInput {
+  changeOrderId: string;
+  category: ChangeOrderItemCategory;
+  description: string;
+  quantity?: number;
+  unitCost: number;
+  budgetItemId?: string;
+  notes?: string;
+}
 
 export type UpdateChangeOrderItemInput = Partial<CreateChangeOrderItemInput>;

@@ -23,10 +23,18 @@ export interface Permit {
   updatedAt: Date;
 }
 
-export type CreatePermitInput = Omit<
-  Permit,
-  "id" | "tenantId" | "createdAt" | "updatedAt"
->;
+export interface CreatePermitInput {
+  projectId: string;
+  permitType: string;
+  permitNumber?: string;
+  issuingAgency?: string;
+  submittedAt?: string;
+  expiresAt?: string;
+  fees?: number;
+  notes?: string;
+  applicationUrl?: string;
+  reminderDays?: number;
+}
 
 export type UpdatePermitInput = Partial<CreatePermitInput>;
 

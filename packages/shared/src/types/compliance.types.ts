@@ -52,19 +52,19 @@ export interface WorkerCertification {
   };
 }
 
-export type CreateWorkerCertificationInput = Omit<
-  WorkerCertification,
-  | "id"
-  | "tenantId"
-  | "status"
-  | "alertSentAt"
-  | "verifiedBy"
-  | "verifiedAt"
-  | "createdAt"
-  | "updatedAt"
-  | "daysToExpiry"
-  | "worker"
->;
+export interface CreateWorkerCertificationInput {
+  workerId: string;
+  certName: string;
+  certNumber?: string;
+  issuingBody?: string;
+  category: WorkerCertificationCategory;
+  issuedAt: string;
+  expiresAt?: string;
+  documentUrl?: string;
+  fileName?: string;
+  reminderDays?: number;
+  notes?: string;
+}
 
 export type UpdateWorkerCertificationInput =
   Partial<CreateWorkerCertificationInput>;
@@ -107,16 +107,27 @@ export interface InsuranceCertificate {
   deletedAt?: Date | string | null;
 }
 
-export type CreateInsuranceCertificateInput = Omit<
-  InsuranceCertificate,
-  | "id"
-  | "tenantId"
-  | "createdAt"
-  | "updatedAt"
-  | "deletedAt"
-  | "alertSentAt"
-  | "renewalRequestedAt"
->;
+export interface CreateInsuranceCertificateInput {
+  subcontractorId: string;
+  projectId?: string;
+  certificateType: string;
+  policyNumber: string;
+  insurer: string;
+  agentName?: string;
+  agentPhone?: string;
+  agentEmail?: string;
+  coverageAmount?: number;
+  aggregateLimit?: number;
+  deductible?: number;
+  effectiveDate: string;
+  expirationDate: string;
+  holderName?: string;
+  additionalInsured?: boolean;
+  certificateUrl?: string;
+  fileName?: string;
+  reminderDays?: number;
+  notes?: string;
+}
 
 export type UpdateInsuranceCertificateInput =
   Partial<CreateInsuranceCertificateInput>;

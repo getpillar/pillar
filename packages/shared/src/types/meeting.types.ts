@@ -61,17 +61,31 @@ export interface MeetingActionItem {
   assignee?: { id: string; name: string };
 }
 
-export type CreateMeetingMinutesInput = Omit<
-  MeetingMinutes,
-  "id" | "tenantId" | "meetingNumber" | "status" | "createdAt" | "updatedAt"
->;
+export interface CreateMeetingMinutesInput {
+  projectId: string;
+  title: string;
+  meetingType: MeetingType;
+  date: string;
+  startTime?: string;
+  endTime?: string;
+  location?: string;
+  agenda?: string;
+  notes?: string;
+  attendees?: MeetingAttendee[];
+}
 
 export type UpdateMeetingMinutesInput = Partial<CreateMeetingMinutesInput>;
 
-export type CreateMeetingActionItemInput = Omit<
-  MeetingActionItem,
-  "id" | "createdAt" | "updatedAt" | "assignee"
->;
+export interface CreateMeetingActionItemInput {
+  meetingId: string;
+  description: string;
+  assignedTo?: string;
+  assigneeName?: string;
+  dueDate?: string;
+  status?: ActionItemStatus;
+  priority?: ActionItemPriority;
+  notes?: string;
+}
 
 export type UpdateMeetingActionItemInput =
   Partial<CreateMeetingActionItemInput>;

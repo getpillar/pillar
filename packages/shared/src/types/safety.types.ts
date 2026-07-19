@@ -53,18 +53,21 @@ export interface SafetyIncident {
   reporter?: { id: string; name: string } | null;
 }
 
-export type CreateSafetyIncidentInput = Omit<
-  SafetyIncident,
-  | "id"
-  | "tenantId"
-  | "incidentNumber"
-  | "createdAt"
-  | "updatedAt"
-  | "investigatedAt"
-  | "resolvedAt"
-  | "closedAt"
-  | "project"
-  | "reporter"
->;
+export interface CreateSafetyIncidentInput {
+  projectId: string;
+  title: string;
+  description: string;
+  incidentType: SafetyIncidentType;
+  severity?: SafetySeverity;
+  incidentDate: string;
+  incidentTime?: string;
+  location?: string;
+  weather?: string;
+  injuredParty?: string;
+  witnesses?: string;
+  workersOnSite?: number;
+  immediateAction?: string;
+  photoUrls?: string[];
+}
 
 export type UpdateSafetyIncidentInput = Partial<CreateSafetyIncidentInput>;

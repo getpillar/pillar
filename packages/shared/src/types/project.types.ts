@@ -40,10 +40,19 @@ export interface Project {
   clientAccessEnabled?: boolean;
 }
 
-export type CreateProjectInput = Omit<
-  Project,
-  "id" | "tenantId" | "createdAt" | "updatedAt" | "createdBy" | "progress"
->;
+export interface CreateProjectInput {
+  name: string;
+  description?: string;
+  projectType?: ProjectType;
+  address?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: string;
+  startDate?: string;
+  targetEndDate?: string;
+  budget?: number;
+}
 
 export type UpdateProjectInput = Partial<CreateProjectInput>;
 
@@ -116,15 +125,16 @@ export interface ProjectContact {
   deletedAt?: Date | string | null;
 }
 
-export type CreateProjectContactInput = Omit<
-  ProjectContact,
-  | "id"
-  | "tenantId"
-  | "createdAt"
-  | "updatedAt"
-  | "deletedAt"
-  | "createdBy"
-  | "projectId"
->;
+export interface CreateProjectContactInput {
+  projectId: string;
+  name: string;
+  company?: string | null;
+  role: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  notes?: string | null;
+  isPrimary?: boolean;
+}
 
 export type UpdateProjectContactInput = Partial<CreateProjectContactInput>;
