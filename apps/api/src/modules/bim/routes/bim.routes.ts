@@ -1,7 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
 import { CreateBimModelSchema, CreateBimClashSchema } from "@pillar/shared";
 import * as BimService from "@/modules/bim/services/bim.service.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -25,7 +30,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await BimService.getProjectBimModels(projectId, tenantId);
 
@@ -74,8 +79,8 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const parsed = CreateBimModelSchema.safeParse(request.body);
       if (!parsed.success) {
@@ -108,7 +113,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const userId = request.userId!;
+      const userId = requireUserId(request);
 
       const parsed = CreateBimClashSchema.safeParse(request.body);
       if (!parsed.success) {

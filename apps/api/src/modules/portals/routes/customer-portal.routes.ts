@@ -9,13 +9,14 @@ import {
   CreateWarrantyClaimSchema,
 } from "@pillar/shared";
 import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
+import { requireTenantId } from "@/plugins/tenant.plugin.js";
 
 export const customerPortalRoutes: FastifyPluginAsync = async (fastify) => {
   // Add the customer auth guard to all routes in this plugin
   fastify.addHook("preHandler", requireCustomer);
 
   fastify.get("/dashboard", async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
     const customerId = request.customerId!;
     const result = await CustomerService.getDashboardData(tenantId, customerId);
     if (result.error === "NOT_FOUND") return sendNotFound(reply, "Customer");
@@ -23,14 +24,14 @@ export const customerPortalRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.get("/tickets", async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
     const customerId = request.customerId!;
     const result = await TicketService.getCustomerTickets(tenantId, customerId);
     return sendSuccess(reply, result.data);
   });
 
   fastify.post("/tickets", async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
     const customerId = request.customerId!;
     const body = CreateCustomerTicketSchema.parse(request.body);
     const result = await TicketService.createTicket(tenantId, customerId, body);
@@ -38,7 +39,7 @@ export const customerPortalRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.post("/tickets/:id/reply", async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
     const customerId = request.customerId!;
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
     const body = ReplyCustomerTicketSchema.parse(request.body);
@@ -53,7 +54,7 @@ export const customerPortalRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.get("/warranty-claims", async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
     const customerId = request.customerId!;
     const result = await TicketService.getCustomerWarrantyClaims(
       tenantId,
@@ -63,7 +64,7 @@ export const customerPortalRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.post("/warranty-claims", async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
     const customerId = request.customerId!;
     const body = CreateWarrantyClaimSchema.parse(request.body);
     const result = await TicketService.createWarrantyClaim(

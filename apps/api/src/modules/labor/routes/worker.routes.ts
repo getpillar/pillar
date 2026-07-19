@@ -7,7 +7,7 @@ import {
 } from "@pillar/shared";
 import * as WorkerService from "@/modules/labor/services/worker.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -16,7 +16,7 @@ import {
 
 export const workerRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const result = await WorkerService.getWorkers(tenantId);
 
@@ -28,7 +28,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await WorkerService.getWorkerById(id, tenantId);
 
@@ -41,7 +41,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const body = createWorkerSchema.parse(request.body);
 
@@ -58,7 +58,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateWorkerSchema.parse(request.body);
 
       const result = await WorkerService.updateWorker(id, tenantId, body);
@@ -76,7 +76,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await WorkerService.deleteWorker(id, tenantId);
 
@@ -93,7 +93,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = createWorkerSkillSchema.parse(request.body);
 
       const result = await WorkerService.createWorkerSkill(id, tenantId, body);
@@ -112,7 +112,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const { skillId } = request.params as { skillId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await WorkerService.deleteWorkerSkill(
         id,

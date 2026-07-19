@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as ActivityService from "@/modules/projects/services/activity.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess } from "@/common/utils/response.util.js";
 
 const entityParamSchema = z.object({
@@ -16,7 +16,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const {
         entityType,
         action,
@@ -41,7 +41,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
     "/recent",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { limit = "20" } = request.query as Record<string, string>;
 
       const result = await ActivityService.getRecentTenantActivity(
@@ -58,7 +58,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { entityType, entityId } = entityParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ActivityService.getEntityActivity(
         entityType,
@@ -74,7 +74,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
     "/stats",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { days = "7" } = request.query as { days?: string };
 
       const result = await ActivityService.getActivityStats(tenantId, days);

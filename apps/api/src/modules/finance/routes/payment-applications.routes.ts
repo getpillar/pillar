@@ -4,7 +4,7 @@ import {
   UpdatePaymentApplicationStatusSchema,
 } from "@pillar/shared";
 import PdfPrinter from "pdfmake";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -21,7 +21,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const apps = await fastify.prisma.paymentApplication.findMany({
         where: { tenantId, projectId, deletedAt: null },
@@ -53,7 +53,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const payApp = await fastify.prisma.paymentApplication.findUnique({
         where: { id, tenantId },
@@ -93,7 +93,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
 
   // 3. Create a payment application
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const data = CreatePaymentApplicationSchema.parse(request.body);
 
@@ -233,7 +233,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const { status } = UpdatePaymentApplicationStatusSchema.parse(
         request.body,
@@ -273,7 +273,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const payApp = await fastify.prisma.paymentApplication.findUnique({
         where: { id, tenantId },

@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import * as AnalyticsService from "@/modules/analytics/services/analytics.service.js";
 import { getLatestProjectForecast } from "@/modules/analytics/services/forecaster.service.js";
 import { getLatestRiskRadar } from "@/modules/analytics/services/risk-radar.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
 
 export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
@@ -10,7 +10,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     "/summary",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const cacheKey = `analytics:${tenantId}:summary`;
       const cached = await fastify.cache.get(cacheKey);
@@ -30,7 +30,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     "/subcontractor-performance",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const cacheKey = `analytics:${tenantId}:subcontractor-performance`;
       const cached = await fastify.cache.get(cacheKey);
@@ -51,7 +51,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/forecast",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
       const forecast = await getLatestProjectForecast(projectId, tenantId);
@@ -64,7 +64,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/forecast/generate",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
       await fastify.queues.background.add("generate-project-forecast", {
@@ -82,7 +82,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/risk-radar",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
       const riskRadar = await getLatestRiskRadar(projectId, tenantId);
@@ -95,7 +95,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/risk-radar/generate",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
       await fastify.queues.background.add("generate-risk-radar", {
@@ -113,7 +113,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/task-velocity",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
       const cacheKey = `analytics:${tenantId}:${projectId}:task-velocity`;
@@ -136,7 +136,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     "/export/:type",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { type } = request.params as { type: string };
 
       if (!["portfolio", "expenses", "subcontractors"].includes(type)) {

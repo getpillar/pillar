@@ -2,7 +2,12 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { createVendorPerformanceLogSchema } from "@pillar/shared";
 import * as VendorRiskService from "@/modules/procurement/services/vendor-risk.service.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -14,7 +19,7 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     "/leaderboard",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await VendorRiskService.getLeaderboard(tenantId);
 
@@ -27,7 +32,7 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { vendorId } = request.params as { vendorId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await VendorRiskService.getVendorProfile(
         vendorId,
@@ -47,7 +52,7 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { vendorId } = request.params as { vendorId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const schema = z.object({
         page: z.coerce.number().int().min(1).default(1),
@@ -72,8 +77,8 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { vendorId } = request.params as { vendorId: string };
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createVendorPerformanceLogSchema.parse(request.body);
 
@@ -97,7 +102,7 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { vendorId } = request.params as { vendorId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await VendorRiskService.recalculateVendorScore(
         vendorId,
@@ -117,7 +122,7 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await VendorRiskService.getProjectConcentrationRisk(
         projectId,

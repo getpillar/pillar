@@ -6,7 +6,12 @@ import {
 } from "@/common/schemas/common.schema.js";
 import * as SafetyIncidentService from "@/modules/field-ops/services/safety-incident.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -83,7 +88,7 @@ const getSafetyIncidentsQuerySchema = z.object({
 
 export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const queryResult = getSafetyIncidentsQuerySchema.safeParse(request.query);
     if (!queryResult.success) {
@@ -107,7 +112,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const queryResult = getSafetyIncidentsQuerySchema.safeParse(
         request.query,
@@ -137,7 +142,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SafetyIncidentService.getSafetyIncidentById(
         id,
@@ -156,8 +161,8 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createIncidentSchema.parse(request.body);
 
@@ -180,7 +185,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateIncidentSchema.parse(request.body);
 
       const result = await SafetyIncidentService.updateSafetyIncident(
@@ -202,7 +207,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SafetyIncidentService.investigateSafetyIncident(
         id,
@@ -226,7 +231,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = resolveIncidentSchema.parse(request.body);
 
       const result = await SafetyIncidentService.resolveSafetyIncident(
@@ -252,7 +257,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SafetyIncidentService.deleteSafetyIncident(
         id,

@@ -9,7 +9,7 @@ import {
 } from "@pillar/shared";
 import * as SiteLogisticsService from "@/modules/field-ops/services/site-logistics.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -22,7 +22,7 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SiteLogisticsService.getSiteLogisticsPlans(
         projectId,
@@ -38,7 +38,7 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SiteLogisticsService.getSiteLogisticsPlanById(
         id,
@@ -54,7 +54,7 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const body = CreateSiteLogisticsPlanSchema.parse(request.body);
 
@@ -75,7 +75,7 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = UpdateSiteLogisticsPlanSchema.parse(request.body);
 
       const result = await SiteLogisticsService.updateSiteLogisticsPlan(
@@ -97,7 +97,7 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SiteLogisticsService.deleteSiteLogisticsPlan(
         id,

@@ -3,7 +3,12 @@ import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import * as EquipmentService from "@/modules/equipment/services/equipment.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -141,7 +146,7 @@ const updateMaintenanceSchema = createMaintenanceSchema
 
 export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
     const query = request.query as Record<string, string>;
 
     const result = await EquipmentService.getEquipmentList(tenantId, query);
@@ -153,7 +158,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await EquipmentService.getEquipmentById(id, tenantId);
 
@@ -169,8 +174,8 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createEquipmentSchema.parse(request.body);
 
@@ -196,8 +201,8 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = updateEquipmentSchema.parse(request.body);
 
@@ -221,7 +226,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await EquipmentService.deleteEquipment(id, tenantId);
 
@@ -238,8 +243,8 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = checkoutEquipmentSchema.parse(request.body);
 
@@ -271,8 +276,8 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = checkinEquipmentSchema.parse(request.body);
 
@@ -312,7 +317,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await EquipmentService.getEquipmentHistory(id, tenantId);
 
@@ -328,8 +333,8 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     "/maintenance",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createMaintenanceSchema.parse(request.body);
 
@@ -352,8 +357,8 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = updateMaintenanceSchema.parse(request.body);
 
@@ -376,7 +381,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     "/due-maintenance",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const query = request.query as { days?: string };
       const days = parseInt(query.days || "30", 10);
 
@@ -390,7 +395,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     "/analytics",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const query = request.query as { startDate?: string; endDate?: string };
 
       const startDate = query.startDate

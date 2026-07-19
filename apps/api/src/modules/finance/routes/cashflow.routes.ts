@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { getLatestCashFlowForecast } from "@/modules/finance/services/cashflow.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess } from "@/common/utils/response.util.js";
 
 export const cashFlowRoutes: FastifyPluginAsync = async (fastify) => {
@@ -8,7 +8,7 @@ export const cashFlowRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/cash-flow",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
       const forecast = await getLatestCashFlowForecast(projectId, tenantId);
@@ -21,7 +21,7 @@ export const cashFlowRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/cash-flow/generate",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
       await fastify.queues.background.add("generate-cashflow-forecast", {

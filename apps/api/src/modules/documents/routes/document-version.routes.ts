@@ -8,7 +8,12 @@ import {
 } from "@pillar/shared";
 import * as DocumentVersionService from "@/modules/documents/services/document-version.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -25,7 +30,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { documentId } = documentIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await DocumentVersionService.getVersions(
         documentId,
@@ -44,8 +49,8 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     "/versions",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createDocumentVersionSchema.parse(request.body);
 
@@ -78,8 +83,8 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { documentId } = documentIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await DocumentVersionService.checkoutDocument(
         documentId,
@@ -110,8 +115,8 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { documentId } = documentIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await DocumentVersionService.checkinDocument(
         documentId,
@@ -142,7 +147,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await DocumentVersionService.deleteVersion(id, tenantId);
 
@@ -159,7 +164,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { documentId } = documentIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await DocumentVersionService.getApprovals(
         documentId,
@@ -178,8 +183,8 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     "/approvals",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createDocumentApprovalSchema.parse(request.body);
 
@@ -206,8 +211,8 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = updateDocumentApprovalSchema.parse(request.body);
 

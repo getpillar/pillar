@@ -6,7 +6,12 @@ import {
 } from "@pillar/shared";
 import * as BlueprintService from "@/modules/documents/services/blueprint.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendCreated } from "@/common/utils/response.util.js";
 
 const projectIdParamSchema = z.object({
@@ -27,7 +32,7 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await BlueprintService.getApprovedBlueprints(
         projectId,
@@ -45,7 +50,7 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
       const { documentVersionId } = documentVersionIdParamSchema.parse(
         request.params,
       );
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await BlueprintService.getBlueprintPins(
         documentVersionId,
@@ -60,8 +65,8 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
     "/pins",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const data = createBlueprintPinSchema.parse(request.body);
 
@@ -80,7 +85,7 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = pinIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const data = updateBlueprintPinSchema.parse(request.body);
 
       const result = await BlueprintService.updateBlueprintPin(
@@ -98,7 +103,7 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = pinIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       await BlueprintService.deleteBlueprintPin(id, tenantId);
 

@@ -6,7 +6,7 @@ import {
 } from "@/common/schemas/common.schema.js";
 import * as InsuranceCertificateService from "@/modules/compliance/services/insurance-certificate.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -64,7 +64,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
     const query = request.query as Record<string, string>;
 
     const result = await InsuranceCertificateService.getInsuranceCertificates(
@@ -80,7 +80,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result =
         await InsuranceCertificateService.getInsuranceCertificateById(
@@ -101,7 +101,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result =
         await InsuranceCertificateService.getProjectInsuranceCertificates(
@@ -120,7 +120,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       const { subcontractorId } = subcontractorIdParamSchema.parse(
         request.params,
       );
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result =
         await InsuranceCertificateService.getSubcontractorInsuranceCertificates(
@@ -136,7 +136,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     "/expiring",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result =
         await InsuranceCertificateService.getExpiringInsuranceCertificates(
@@ -148,7 +148,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
   );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const body = createCertificateSchema.parse(request.body);
 
@@ -172,7 +172,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateCertificateSchema.parse(request.body);
 
       const result =
@@ -195,7 +195,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result =
         await InsuranceCertificateService.deleteInsuranceCertificate(
@@ -216,7 +216,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result =
         await InsuranceCertificateService.requestInsuranceCertificateRenewal(

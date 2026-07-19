@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import { clockInSchema, clockOutSchema } from "@pillar/shared";
 import * as TimecardService from "@/modules/labor/services/timecard.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -15,7 +15,7 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     "/clock-in",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const body = clockInSchema.parse(request.body);
 
@@ -42,7 +42,7 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { entryId } = request.params as { entryId: string };
       const body = clockOutSchema.parse(request.body);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await TimecardService.clockOut({
         ...body,
@@ -67,7 +67,7 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await TimecardService.getProjectTimecards(
         projectId,
@@ -82,7 +82,7 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     "/summary/weekly",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const query = request.query as { projectId?: string };
 
       const result = await TimecardService.getWeeklySummary(tenantId, query);

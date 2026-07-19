@@ -3,7 +3,12 @@ import { createFuelLogSchema, updateFuelLogSchema } from "@pillar/shared";
 import { z } from "zod";
 import * as FuelLogService from "@/modules/equipment/services/fuel-log.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -35,7 +40,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
         page: number;
         limit: number;
       };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await FuelLogService.getEquipmentFuelLogs(
         equipmentId,
@@ -69,7 +74,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
         page: number;
         limit: number;
       };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await FuelLogService.getProjectFuelLogs(
         projectId,
@@ -89,7 +94,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { equipmentId } = request.params as { equipmentId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await FuelLogService.getEquipmentFuelSummary(
         equipmentId,
@@ -108,7 +113,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await FuelLogService.getProjectFuelSummary(
         projectId,
@@ -127,7 +132,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await FuelLogService.getFuelLogById(id, tenantId);
 
@@ -143,8 +148,8 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
       const body = createFuelLogSchema.parse(request.body);
 
       const result = await FuelLogService.createFuelLog({
@@ -169,7 +174,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateFuelLogSchema.parse(request.body);
 
       const result = await FuelLogService.updateFuelLog(id, tenantId, body);
@@ -190,7 +195,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await FuelLogService.deleteFuelLog(id, tenantId);
 

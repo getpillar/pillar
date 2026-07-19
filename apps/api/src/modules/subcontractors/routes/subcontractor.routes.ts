@@ -5,7 +5,7 @@ import * as SubcontractorService from "@/modules/subcontractors/services/subcont
 import * as GenomeService from "@/modules/subcontractors/services/genome.service.js";
 import { prisma } from "@pillar/database";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -35,7 +35,7 @@ const updateSubcontractorSchema = createSubcontractorSchema.partial().extend({
 
 export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
     const {
       trade,
       search,
@@ -73,7 +73,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     "/trades/list",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SubcontractorService.getTradesList(tenantId);
 
@@ -85,7 +85,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     "/compliance/expiring",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SubcontractorService.getExpiringCompliance(tenantId);
 
@@ -98,7 +98,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SubcontractorService.getSubcontractorById(
         id,
@@ -114,7 +114,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const body = createSubcontractorSchema.parse(request.body);
 
@@ -135,7 +135,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateSubcontractorSchema.parse(request.body);
 
       const result = await SubcontractorService.updateSubcontractor(
@@ -161,7 +161,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SubcontractorService.deleteSubcontractor(
         id,
@@ -185,7 +185,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SubcontractorService.enablePortalAccess(
         id,
@@ -209,7 +209,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SubcontractorService.disablePortalAccess(
         id,
@@ -233,7 +233,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const genome = await prisma.subcontractorGenome.findFirst({
         where: { subcontractorId: id, tenantId },
@@ -253,7 +253,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       // Check if sub exists
       const sub = await prisma.subcontractor.findUnique({

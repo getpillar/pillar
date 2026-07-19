@@ -7,7 +7,12 @@ import {
 } from "@/common/schemas/common.schema.js";
 import * as WeatherDelayService from "@/modules/reports/services/weather-delay.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -68,7 +73,7 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const queryResult = getWeatherDelaysQuerySchema.safeParse(request.query);
       if (!queryResult.success) {
@@ -94,7 +99,7 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await WeatherDelayService.getWeatherDelaySummary(
         projectId,
@@ -110,7 +115,7 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await WeatherDelayService.getWeatherDelaySummary(
         projectId,
@@ -221,7 +226,7 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await WeatherDelayService.getWeatherDelayById(
         id,
@@ -240,8 +245,8 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createWeatherDelaySchema.parse(request.body);
 
@@ -264,7 +269,7 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateWeatherDelaySchema.parse(request.body);
 
       const result = await WeatherDelayService.updateWeatherDelay(
@@ -286,7 +291,7 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await WeatherDelayService.deleteWeatherDelay(id, tenantId);
 

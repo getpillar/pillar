@@ -3,7 +3,12 @@ import { serverConfig } from "@pillar/config";
 import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import * as NotificationService from "@/modules/notifications/services/notification.service.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendNotFound,
@@ -32,8 +37,8 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const query = listQuerySchema.parse(request.query);
       const page = query.page ?? 1;
@@ -53,8 +58,8 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     "/unread-count",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await NotificationService.getUnreadCount(tenantId, userId);
 
@@ -102,7 +107,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const userId = request.userId!;
+      const userId = requireUserId(request);
 
       reply.raw.setHeader("Content-Type", "text/event-stream");
       reply.raw.setHeader("Cache-Control", "no-cache");
@@ -147,8 +152,8 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await NotificationService.markAsRead(id, tenantId, userId);
 
@@ -164,8 +169,8 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     "/read-all",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       await NotificationService.markAllAsRead(tenantId, userId);
 
@@ -177,8 +182,8 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     "/preferences",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await NotificationService.getPreferences(tenantId, userId);
 
@@ -190,8 +195,8 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     "/preferences",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const updates = preferenceSchema.parse(request.body);
 

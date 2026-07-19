@@ -6,7 +6,12 @@ import {
 } from "@/common/schemas/common.schema.js";
 import * as MeetingMinutesService from "@/modules/projects/services/meeting-minutes.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -78,7 +83,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MeetingMinutesService.getMeetings(
         projectId,
@@ -94,7 +99,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MeetingMinutesService.getMeetingById(id, tenantId);
 
@@ -110,8 +115,8 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createMeetingSchema.parse(request.body);
 
@@ -134,7 +139,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateMeetingSchema.parse(request.body);
 
       const result = await MeetingMinutesService.updateMeeting(
@@ -156,7 +161,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MeetingMinutesService.deleteMeeting(id, tenantId);
 
@@ -173,7 +178,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MeetingMinutesService.publishMeeting(id, tenantId);
 
@@ -190,7 +195,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = createActionItemSchema.parse(request.body);
 
       const result = await MeetingMinutesService.createActionItem(
@@ -212,7 +217,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id, actionId } = meetingActionIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateActionItemSchema.parse(request.body);
 
       const result = await MeetingMinutesService.updateActionItem(
@@ -235,7 +240,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id, actionId } = meetingActionIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MeetingMinutesService.deleteActionItem(
         actionId,

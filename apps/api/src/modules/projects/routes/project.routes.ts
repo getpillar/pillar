@@ -7,7 +7,12 @@ import {
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as ProjectService from "@/modules/projects/services/project.service.js";
 import * as ScopeCreepService from "@/modules/projects/services/scope-creep.service.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -46,7 +51,7 @@ const updateProjectSchema = createProjectSchema.partial().extend({
 export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // List projects
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const { status, search, page, limit } = listQuerySchema.parse(
       request.query,
@@ -82,7 +87,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const cacheKey = `project:${tenantId}:${id}`;
       const cachedProject = await fastify.cache.get(cacheKey);
@@ -107,7 +112,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       try {
         const data = await ScopeCreepService.getScopeCreepData(id, tenantId);
@@ -133,8 +138,8 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       ],
     },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = z.array(createProjectSchema).parse(request.body);
 
@@ -154,8 +159,8 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createProjectSchema.parse(request.body);
 
@@ -177,7 +182,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const body = updateProjectSchema.parse(request.body);
 
@@ -199,7 +204,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const success = await ProjectService.deleteProject(id, tenantId!);
 
@@ -216,7 +221,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Get project dashboard/summary
   fastify.get("/:id/dashboard", async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const cacheKey = `tenant:${tenantId}:project:${id}:dashboard`;
     const cached = await fastify.cache.get(cacheKey);
@@ -238,7 +243,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Get project health score
   fastify.get("/:id/health", async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const cacheKey = `tenant:${tenantId}:project:${id}:health`;
     const cached = await fastify.cache.get(cacheKey);
