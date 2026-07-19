@@ -5,7 +5,12 @@ import {
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import * as RFIService from "@/modules/rfis/services/rfi.service.js";
 import rfiRoutingRoutes from "@/modules/rfis/routes/rfi-routing.routes.js";
 import {
@@ -65,7 +70,7 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const query = request.query as Record<string, string>;
 
       const result = await RFIService.getRFIs({
@@ -83,7 +88,7 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await RFIService.getRFIById(id, tenantId);
 
@@ -99,8 +104,8 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createRFISchema.parse(request.body);
 
@@ -123,8 +128,8 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
       const body = updateRFISchema.parse(request.body);
 
       const result = await RFIService.updateRFI(id, tenantId, userId, body);
@@ -150,8 +155,8 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await RFIService.submitRFI(id, tenantId, userId);
 
@@ -176,8 +181,8 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
       const body = respondToRFISchema.parse(request.body);
 
       const result = await RFIService.respondToRFI(id, tenantId, userId, body);
@@ -203,8 +208,8 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
       const body = closeRFISchema.parse(request.body);
 
       const result = await RFIService.closeRFI(
@@ -235,8 +240,8 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await RFIService.voidRFI(id, tenantId, userId);
 
@@ -261,7 +266,7 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await RFIService.deleteRFI(id, tenantId);
 
@@ -285,7 +290,7 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     "/overdue",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await RFIService.getOverdueRFIs(tenantId);
 
@@ -298,7 +303,7 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { party } = request.params as { party: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       if (!(BALL_IN_COURT as readonly string[]).includes(party)) {
         return sendBadRequest(
@@ -319,7 +324,7 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await RFIService.getRFIStats(projectId, tenantId);
 

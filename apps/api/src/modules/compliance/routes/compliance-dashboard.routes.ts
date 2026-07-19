@@ -1,7 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import * as ComplianceDashboardService from "@/modules/compliance/services/compliance-dashboard.service.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendNotFound,
@@ -15,7 +20,7 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     "/dashboard",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result =
         await ComplianceDashboardService.getDashboardSummary(tenantId);
@@ -28,7 +33,7 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     "/alerts",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const query = request.query as Record<string, string>;
 
       const result = await ComplianceDashboardService.getAlerts(
@@ -45,12 +50,12 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ComplianceDashboardService.acknowledgeAlert(
         id,
         tenantId,
-        request.userId!,
+        requireUserId(request),
       );
 
       if (result.error === "NOT_FOUND") {
@@ -66,7 +71,7 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ComplianceDashboardService.dismissAlert(
         id,
@@ -85,7 +90,7 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     "/scan",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ComplianceDashboardService.triggerScan(tenantId);
 

@@ -6,7 +6,12 @@ import {
 } from "@/common/schemas/common.schema.js";
 import * as ToolBoxTalkService from "@/modules/compliance/services/tool-box-talk.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -79,7 +84,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const query = request.query as Record<string, string>;
 
       const result = await ToolBoxTalkService.getProjectTalks(
@@ -97,7 +102,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ToolBoxTalkService.getTalkById(id, tenantId);
 
@@ -113,14 +118,14 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const body = createTalkSchema.parse(request.body);
 
       const result = await ToolBoxTalkService.createTalk({
         ...body,
         tenantId,
-        userId: request.userId!,
+        userId: requireUserId(request),
       });
 
       if (result.error === "NOT_FOUND") {
@@ -135,7 +140,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     "/from-template/:templateTopic",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { templateTopic } = request.params as { templateTopic: string };
 
       const { projectId, scheduledDate, scheduledTime, location } =
@@ -156,7 +161,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
 
       const result = await ToolBoxTalkService.createTalkFromTemplate({
         tenantId,
-        userId: request.userId!,
+        userId: requireUserId(request),
         templateTopic,
         projectId,
         scheduledDate,
@@ -181,7 +186,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateTalkSchema.parse(request.body);
 
       const result = await ToolBoxTalkService.updateTalk(id, tenantId, body);
@@ -199,7 +204,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ToolBoxTalkService.startTalk(id, tenantId);
 
@@ -220,12 +225,12 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ToolBoxTalkService.completeTalk(
         id,
         tenantId,
-        request.userId!,
+        requireUserId(request),
       );
 
       if (result.error === "INVALID_STATE") {
@@ -245,7 +250,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ToolBoxTalkService.deleteTalk(id, tenantId);
 
@@ -262,7 +267,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = addAttendeeSchema.parse(request.body);
 
       const result = await ToolBoxTalkService.addAttendee(id, tenantId, body);
@@ -290,7 +295,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { attendees } = bulkAttendeeSchema.parse(request.body);
 
       const result = await ToolBoxTalkService.bulkAddAttendees(

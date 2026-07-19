@@ -6,7 +6,12 @@ import {
 } from "@/common/schemas/common.schema.js";
 import * as ChangeOrderService from "@/modules/change-orders/services/change-order.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -86,7 +91,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { status } = request.query as Record<string, string>;
 
       const result = await ChangeOrderService.getProjectChangeOrders(
@@ -104,7 +109,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ChangeOrderService.getChangeOrderById(id, tenantId);
 
@@ -120,8 +125,8 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createChangeOrderSchema.parse(request.body);
 
@@ -152,7 +157,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateChangeOrderSchema.parse(request.body);
 
       const result = await ChangeOrderService.updateChangeOrder(
@@ -182,7 +187,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ChangeOrderService.submitChangeOrder(id, tenantId);
 
@@ -203,8 +208,8 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = approveSchema.parse(request.body ?? {});
 
@@ -232,8 +237,8 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = rejectSchema.parse(request.body);
 
@@ -261,7 +266,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const body = addItemSchema.parse(request.body);
 
@@ -299,7 +304,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
       const { itemId } = z
         .object({ itemId: z.string().uuid() })
         .parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ChangeOrderService.removeChangeOrderItem(
         id,
@@ -328,7 +333,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ChangeOrderService.deleteChangeOrder(id, tenantId);
 

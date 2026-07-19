@@ -5,7 +5,7 @@ import {
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import * as BudgetService from "@/modules/budget/services/budget.service.js";
 import {
   sendSuccess,
@@ -53,7 +53,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await BudgetService.getBudgetAnalytics(
         projectId,
@@ -73,7 +73,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const query = request.query as Record<string, string>;
 
       const result = await BudgetService.getBudgetItems(
@@ -91,7 +91,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await BudgetService.getBudgetBurndown(projectId, tenantId);
 
@@ -106,7 +106,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     "/bulk-import",
     { preHandler: [requireTenant, fastify.requireIdempotency] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const body = z.array(createBudgetItemSchema).parse(request.body);
 
@@ -141,7 +141,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, fastify.requireIdempotency] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const body = createBudgetItemSchema.parse(request.body);
 
@@ -163,7 +163,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateBudgetItemSchema.parse(request.body);
 
       const result = await BudgetService.updateBudgetItem(id, tenantId, body);
@@ -183,7 +183,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateThresholdSchema.parse(request.body);
 
       const result = await BudgetService.updateBudgetThreshold(
@@ -205,7 +205,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await BudgetService.deleteBudgetItem(id, tenantId);
 

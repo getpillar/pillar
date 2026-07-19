@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import * as RevisionOverlayService from "@/modules/documents/services/revision-overlay.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
 
 const documentIdParamSchema = z.object({
@@ -20,7 +20,7 @@ export const revisionOverlayRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { documentId } = documentIdParamSchema.parse(request.params);
       const { versionA, versionB } = compareQuerySchema.parse(request.query);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await RevisionOverlayService.getComparisonVersions(
         documentId,
@@ -46,7 +46,7 @@ export const revisionOverlayRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { documentId } = documentIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await RevisionOverlayService.getDocumentVersions(
         documentId,

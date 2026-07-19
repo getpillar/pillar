@@ -2,7 +2,11 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import * as PropertyService from "@/modules/properties/services/property.service.js";
 import {
   sendSuccess,
@@ -36,7 +40,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/projects/:projectId/towers", async (request, reply) => {
     const { projectId } = projectIdSchema.parse(request.params);
     const towers = await PropertyService.getTowers(
-      request.tenantId!,
+      requireTenantId(request),
       projectId,
     );
     return sendSuccess(reply, towers);
@@ -51,7 +55,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = projectIdSchema.parse(request.params);
       const data = CreateTowerSchema.parse(request.body);
       const tower = await PropertyService.createTower(
-        request.tenantId!,
+        requireTenantId(request),
         projectId,
         data,
       );
@@ -68,7 +72,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = projectIdSchema.parse(request.params);
       const data = GenerateTowerSchema.parse(request.body);
       const tower = await PropertyService.generateTower(
-        request.tenantId!,
+        requireTenantId(request),
         projectId,
         data,
       );
@@ -78,7 +82,10 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get("/towers/:towerId", async (request, reply) => {
     const { towerId } = towerIdSchema.parse(request.params);
-    const tower = await PropertyService.getTower(request.tenantId!, towerId);
+    const tower = await PropertyService.getTower(
+      requireTenantId(request),
+      towerId,
+    );
     if (!tower) return sendNotFound(reply, "Tower not found");
     return sendSuccess(reply, tower);
   });
@@ -92,7 +99,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { towerId } = towerIdSchema.parse(request.params);
       const data = UpdateTowerSchema.parse(request.body);
       const tower = await PropertyService.updateTower(
-        request.tenantId!,
+        requireTenantId(request),
         towerId,
         data,
       );
@@ -107,7 +114,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { towerId } = towerIdSchema.parse(request.params);
-      await PropertyService.deleteTower(request.tenantId!, towerId);
+      await PropertyService.deleteTower(requireTenantId(request), towerId);
       return sendSuccess(reply, { success: true });
     },
   );
@@ -116,7 +123,10 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get("/towers/:towerId/floors", async (request, reply) => {
     const { towerId } = towerIdSchema.parse(request.params);
-    const floors = await PropertyService.getFloors(request.tenantId!, towerId);
+    const floors = await PropertyService.getFloors(
+      requireTenantId(request),
+      towerId,
+    );
     return sendSuccess(reply, floors);
   });
 
@@ -129,7 +139,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { towerId } = towerIdSchema.parse(request.params);
       const data = CreateFloorSchema.parse(request.body);
       const floor = await PropertyService.createFloor(
-        request.tenantId!,
+        requireTenantId(request),
         towerId,
         data,
       );
@@ -146,7 +156,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { towerId } = towerIdSchema.parse(request.params);
       const data = z.array(CreateFloorSchema).parse(request.body);
       const result = await PropertyService.bulkCreateFloors(
-        request.tenantId!,
+        requireTenantId(request),
         towerId,
         data,
       );
@@ -163,7 +173,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { floorId } = floorIdSchema.parse(request.params);
       const data = UpdateFloorSchema.parse(request.body);
       const floor = await PropertyService.updateFloor(
-        request.tenantId!,
+        requireTenantId(request),
         floorId,
         data,
       );
@@ -178,7 +188,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { floorId } = floorIdSchema.parse(request.params);
-      await PropertyService.deleteFloor(request.tenantId!, floorId);
+      await PropertyService.deleteFloor(requireTenantId(request), floorId);
       return sendSuccess(reply, { success: true });
     },
   );
@@ -187,7 +197,10 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get("/floors/:floorId/units", async (request, reply) => {
     const { floorId } = floorIdSchema.parse(request.params);
-    const units = await PropertyService.getUnits(request.tenantId!, floorId);
+    const units = await PropertyService.getUnits(
+      requireTenantId(request),
+      floorId,
+    );
     return sendSuccess(reply, units);
   });
 
@@ -196,7 +209,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = projectIdSchema.parse(request.params);
       const units = await PropertyService.getProjectUnits(
-        request.tenantId!,
+        requireTenantId(request),
         projectId,
       );
       return sendSuccess(reply, units);
@@ -205,7 +218,10 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get("/units/:unitId", async (request, reply) => {
     const { unitId } = unitIdSchema.parse(request.params);
-    const unit = await PropertyService.getUnit(request.tenantId!, unitId);
+    const unit = await PropertyService.getUnit(
+      requireTenantId(request),
+      unitId,
+    );
     if (!unit) return sendNotFound(reply, "Unit not found");
     return sendSuccess(reply, unit);
   });
@@ -219,7 +235,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { floorId } = floorIdSchema.parse(request.params);
       const data = CreateUnitSchema.parse(request.body);
       const unit = await PropertyService.createUnit(
-        request.tenantId!,
+        requireTenantId(request),
         floorId,
         data,
       );
@@ -236,7 +252,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { floorId } = floorIdSchema.parse(request.params);
       const data = z.array(CreateUnitSchema).parse(request.body);
       const result = await PropertyService.bulkCreateUnits(
-        request.tenantId!,
+        requireTenantId(request),
         floorId,
         data,
       );
@@ -253,7 +269,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { unitId } = unitIdSchema.parse(request.params);
       const data = UpdateUnitSchema.parse(request.body);
       const unit = await PropertyService.updateUnit(
-        request.tenantId!,
+        requireTenantId(request),
         unitId,
         data,
       );
@@ -268,7 +284,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { unitId } = unitIdSchema.parse(request.params);
-      await PropertyService.deleteUnit(request.tenantId!, unitId);
+      await PropertyService.deleteUnit(requireTenantId(request), unitId);
       return sendSuccess(reply, { success: true });
     },
   );
@@ -284,7 +300,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { unitId } = unitIdSchema.parse(request.params);
       const data = CreateUnitPricingSchema.parse(request.body);
       const pricing = await PropertyService.addUnitPricing(
-        request.tenantId!,
+        requireTenantId(request),
         unitId,
         data,
       );
@@ -301,7 +317,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const data = UpdateUnitPricingSchema.parse(request.body);
       const pricing = await PropertyService.updateUnitPricing(
-        request.tenantId!,
+        requireTenantId(request),
         id,
         data,
       );
@@ -316,7 +332,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      await PropertyService.removeUnitPricing(request.tenantId!, id);
+      await PropertyService.removeUnitPricing(requireTenantId(request), id);
       return sendSuccess(reply, { success: true });
     },
   );

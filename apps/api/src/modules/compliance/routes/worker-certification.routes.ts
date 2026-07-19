@@ -3,7 +3,7 @@ import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import * as WorkerCertificationService from "@/modules/compliance/services/worker-certification.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -59,7 +59,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
       const { workerId } = z
         .object({ workerId: z.string().uuid() })
         .parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await WorkerCertificationService.getWorkerCertifications(
         workerId,
@@ -75,7 +75,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await WorkerCertificationService.getCertificationById(
         id,
@@ -94,7 +94,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     "/expiring",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result =
         await WorkerCertificationService.getExpiringCertifications(tenantId);
@@ -104,7 +104,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
   );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const body = createCertSchema.parse(request.body);
 
@@ -126,7 +126,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateCertSchema.parse(request.body);
 
       const result = await WorkerCertificationService.updateCertification(
@@ -148,7 +148,7 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await WorkerCertificationService.deleteCertification(
         id,

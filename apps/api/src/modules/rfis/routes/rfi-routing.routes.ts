@@ -1,5 +1,5 @@
 import { FastifyInstance } from "fastify";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   getRoutingRules,
   createRoutingRule,
@@ -32,7 +32,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const rules = await getRoutingRules(projectId, tenantId);
       return sendSuccess(reply, rules.data);
@@ -72,7 +72,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
         assigneeId: string;
         defaultBallInCourt?: string;
       };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const rule = await createRoutingRule({
         tenantId,
@@ -111,7 +111,7 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await deleteRoutingRule(id, tenantId);
       if (result.error) {

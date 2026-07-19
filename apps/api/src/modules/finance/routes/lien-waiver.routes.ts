@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { backgroundQueue } from "@/common/integrations/notifications.js"; // Using shared queue instance
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess } from "@/common/utils/response.util.js";
 
 export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
@@ -16,7 +16,7 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const data = createSchema.parse(request.body);
 
@@ -55,7 +55,7 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const waivers = await fastify.prisma.lienWaiver.findMany({
         where: { tenantId, projectId },

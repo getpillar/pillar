@@ -1,6 +1,11 @@
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -27,7 +32,7 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const pours = await concretePourService.getPours(tenantId, projectId);
       return sendSuccess(reply, pours);
@@ -65,8 +70,8 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       try {
         const pour = await concretePourService.createPour(
@@ -113,7 +118,7 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       try {
         const pour = await concretePourService.updatePour(

@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { createVendorSchema, updateVendorSchema } from "@pillar/shared";
 import * as VendorService from "@/modules/procurement/services/vendor.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -12,7 +12,7 @@ import {
 
 export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const result = await VendorService.getVendors(tenantId);
 
@@ -24,7 +24,7 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await VendorService.getVendorById(id, tenantId);
 
@@ -37,7 +37,7 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const body = createVendorSchema.parse(request.body);
 
@@ -63,7 +63,7 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateVendorSchema.parse(request.body);
 
       const result = await VendorService.updateVendor(id, tenantId, body);
@@ -81,7 +81,7 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await VendorService.deleteVendor(id, tenantId);
 

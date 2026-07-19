@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as TimelineService from "@/modules/projects/services/timeline.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendNotFound,
@@ -19,7 +19,7 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await TimelineService.getTimelineData(projectId, tenantId);
 
@@ -36,7 +36,7 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { startDate, dueDate } = request.body as {
         startDate?: string;
         dueDate?: string;
@@ -70,7 +70,7 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { dependsOn } = request.body as { dependsOn: string[] };
 
       const result = await TimelineService.updateTaskDependencies({
@@ -116,7 +116,7 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const { progress } = request.body as { progress: number };
 
       const result = await TimelineService.updateTaskProgress({
@@ -142,7 +142,7 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await TimelineService.getCriticalPath(projectId, tenantId);
 
@@ -155,7 +155,7 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await TimelineService.getOverdueTasks(projectId, tenantId);
 

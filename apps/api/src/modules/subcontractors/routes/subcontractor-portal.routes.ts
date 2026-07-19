@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import * as SubcontractorPortalService from "@/modules/subcontractors/services/subcontractor-portal.service.js";
+import { requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendNotFound,
@@ -99,7 +100,7 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
     { preHandler: [verifySubToken] },
     async (request, reply) => {
       const subId = request.subcontractorId!;
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SubcontractorPortalService.getSubcontractorProfile(
         subId,
@@ -119,7 +120,7 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
     { preHandler: [verifySubToken] },
     async (request, reply) => {
       const subId = request.subcontractorId!;
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await SubcontractorPortalService.getSubcontractorTasks(
         subId,
@@ -138,7 +139,7 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
         .object({ taskId: z.string().uuid() })
         .parse(request.params);
       const subId = request.subcontractorId!;
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateProgressSchema.parse(request.body);
 
       const result = await SubcontractorPortalService.updateTaskProgress(

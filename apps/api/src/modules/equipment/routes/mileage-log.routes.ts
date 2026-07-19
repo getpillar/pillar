@@ -3,7 +3,12 @@ import { createMileageLogSchema, updateMileageLogSchema } from "@pillar/shared";
 import { z } from "zod";
 import * as MileageLogService from "@/modules/equipment/services/mileage-log.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -36,7 +41,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
         page: number;
         limit: number;
       };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MileageLogService.getEquipmentMileageLogs(
         equipmentId,
@@ -70,7 +75,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
         page: number;
         limit: number;
       };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MileageLogService.getProjectMileageLogs(
         projectId,
@@ -98,7 +103,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { year } = request.query as { year: number };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MileageLogService.getYearlyMileageSummary(
         year,
@@ -117,7 +122,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MileageLogService.getMileageLogById(id, tenantId);
 
@@ -133,8 +138,8 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
       const body = createMileageLogSchema.parse(request.body);
 
       const result = await MileageLogService.createMileageLog({
@@ -167,7 +172,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updateMileageLogSchema.parse(request.body);
 
       const result = await MileageLogService.updateMileageLog(
@@ -192,7 +197,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MileageLogService.deleteMileageLog(id, tenantId);
 

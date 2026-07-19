@@ -8,7 +8,12 @@ import {
 } from "@pillar/shared";
 import * as PurchaseOrderService from "@/modules/procurement/services/purchase-order.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -23,7 +28,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
       const { status } = request.query as { status?: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await PurchaseOrderService.getPurchaseOrders(
         projectId,
@@ -40,7 +45,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await PurchaseOrderService.getPurchaseOrderById(
         id,
@@ -59,8 +64,8 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createPurchaseOrderSchema.parse(request.body);
 
@@ -79,7 +84,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updatePurchaseOrderSchema.parse(request.body);
 
       const result = await PurchaseOrderService.updatePurchaseOrder(
@@ -101,7 +106,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await PurchaseOrderService.deletePurchaseOrder(
         id,
@@ -129,7 +134,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = createPurchaseOrderItemSchema.parse(request.body);
 
       const result = await PurchaseOrderService.addPurchaseOrderItem(
@@ -151,7 +156,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id, itemId } = request.params as { id: string; itemId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updatePurchaseOrderItemSchema.parse(request.body);
 
       const result = await PurchaseOrderService.updatePurchaseOrderItem(
@@ -178,7 +183,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id, itemId } = request.params as { id: string; itemId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await PurchaseOrderService.deletePurchaseOrderItem(
         id,
@@ -203,8 +208,8 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const schema = z.object({
         status: z.enum([
@@ -246,8 +251,8 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const schema = z.object({
         items: z.array(

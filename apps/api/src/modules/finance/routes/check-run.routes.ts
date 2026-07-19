@@ -2,7 +2,12 @@ import type { FastifyPluginAsync } from "fastify";
 import { CreateCheckRunSchema, AddCheckRunItemSchema } from "@pillar/shared";
 import * as CheckRunService from "@/modules/finance/services/check-run.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -11,7 +16,7 @@ import {
 
 export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const result = await CheckRunService.getCheckRuns(tenantId);
 
@@ -23,7 +28,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await CheckRunService.getCheckRunById(id, tenantId);
 
@@ -39,8 +44,8 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = CreateCheckRunSchema.parse(request.body);
 
@@ -59,7 +64,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const body = AddCheckRunItemSchema.parse(request.body);
 
@@ -78,8 +83,8 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await CheckRunService.approveCheckRun(
         id,
@@ -100,7 +105,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await CheckRunService.processCheckRun(id, tenantId);
 
@@ -117,7 +122,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id, itemId } = request.params as { id: string; itemId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await CheckRunService.deleteCheckRunItem(
         id,
@@ -137,7 +142,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     "/pending-payables",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await CheckRunService.getPendingPayables(tenantId);
 

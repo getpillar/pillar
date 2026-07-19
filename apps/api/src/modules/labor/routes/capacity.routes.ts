@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { capacityQuerySchema } from "@pillar/shared";
 import * as CapacityService from "@/modules/labor/services/capacity.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
 
 export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
@@ -9,7 +9,7 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     "/summary",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const query = capacityQuerySchema.parse(request.query);
 
@@ -32,7 +32,7 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     "/burnout-alerts",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await CapacityService.getBurnoutAlerts(tenantId);
 
@@ -44,7 +44,7 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     "/availability",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const query = request.query as { date: string; trade?: string };
 
       const result = await CapacityService.getAvailability(tenantId, query);

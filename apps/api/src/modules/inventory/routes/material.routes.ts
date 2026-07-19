@@ -9,7 +9,12 @@ import {
 } from "@pillar/shared";
 import * as MaterialService from "@/modules/inventory/services/material.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -26,7 +31,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = request.params;
       const { category, status } = request.query;
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getProjectMaterials(
         projectId,
@@ -43,7 +48,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = request.params;
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getInventorySummary(
         projectId,
@@ -59,7 +64,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = request.params;
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getReorderAlerts(
         projectId,
@@ -75,7 +80,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { qrCode } = request.params;
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getMaterialByQrCode(
         qrCode,
@@ -95,7 +100,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params;
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getMaterialById(id, tenantId);
 
@@ -112,8 +117,8 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const data = createMaterialItemSchema.parse(request.body);
-      const tenantId = request.tenantId!;
-      const createdBy = request.userId!;
+      const tenantId = requireTenantId(request);
+      const createdBy = requireUserId(request);
 
       const result = await MaterialService.createMaterial({
         ...data,
@@ -131,7 +136,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = request.params;
       const data = updateMaterialItemSchema.parse(request.body);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MaterialService.updateMaterial(id, tenantId, data);
 
@@ -148,7 +153,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = request.params;
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MaterialService.deleteMaterial(id, tenantId);
 
@@ -169,8 +174,8 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = request.params;
       const body = createMaterialTransactionSchema.parse(request.body);
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await MaterialService.logMaterialTransaction(
         id,
@@ -192,7 +197,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params;
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getMaterialTransactions(
         id,

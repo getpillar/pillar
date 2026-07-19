@@ -1,7 +1,7 @@
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { ledgerService } from "@/modules/finance/services/ledger.service";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess } from "@/common/utils/response.util.js";
 
 export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
@@ -27,7 +27,7 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
         limit: number;
         offset: number;
       };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const ledgerData = await ledgerService.getProjectLedger(
         tenantId,

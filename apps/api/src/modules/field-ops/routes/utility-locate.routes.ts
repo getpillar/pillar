@@ -9,7 +9,12 @@ import {
 } from "@pillar/shared";
 import * as UtilityLocateService from "@/modules/field-ops/services/utility-locate.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -22,7 +27,7 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await UtilityLocateService.getUtilityLocates(
         projectId,
@@ -38,7 +43,7 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await UtilityLocateService.getUtilityLocateById(
         id,
@@ -57,8 +62,8 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = CreateUtilityLocateSchema.parse(request.body);
 
@@ -81,7 +86,7 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = UpdateUtilityLocateSchema.parse(request.body);
 
       const result = await UtilityLocateService.updateUtilityLocate(
@@ -103,7 +108,7 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await UtilityLocateService.deleteUtilityLocate(
         id,

@@ -3,7 +3,11 @@ import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as InvitationService from "@/modules/invitations/services/invitation.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -31,7 +35,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [authHook, requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await InvitationService.getPendingInvitations(tenantId);
 
@@ -49,8 +53,8 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       ],
     },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createInvitationSchema.parse(request.body);
 
@@ -127,7 +131,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await InvitationService.revokeInvitation(id, tenantId);
 
@@ -150,7 +154,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await InvitationService.resendInvitation(id, tenantId);
 

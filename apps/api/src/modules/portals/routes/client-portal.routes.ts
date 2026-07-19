@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as ClientPortalService from "@/modules/portals/services/client-portal.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendNotFound,
@@ -27,7 +27,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authHook, requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ClientPortalService.enableClientAccess(
         projectId,
@@ -47,7 +47,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authHook, requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       await ClientPortalService.disableClientAccess(projectId, tenantId!);
 
@@ -60,7 +60,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authHook, requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await ClientPortalService.regenerateAccessToken(
         projectId,

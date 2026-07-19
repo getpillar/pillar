@@ -5,7 +5,12 @@ import {
   RequestRetainageReleaseSchema,
 } from "@pillar/shared";
 import * as RetainageService from "@/modules/finance/services/retainage.service.js";
-import { requireTenant, requireUser } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -19,7 +24,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await RetainageService.getProjectRetainageRecords(
         projectId,
@@ -35,7 +40,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const cacheKey = `tenant:${tenantId}:project:${projectId}:retainage_summary`;
       const cached = await fastify.cache.get(cacheKey);
@@ -59,7 +64,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await RetainageService.getRetainageRecordById(
         id,
@@ -78,8 +83,8 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = CreateRetainageRecordSchema.parse(request.body);
 
@@ -98,8 +103,8 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = RequestRetainageReleaseSchema.parse(request.body);
 
@@ -131,8 +136,8 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
       const { releaseId } = request.params as { releaseId: string };
-      const tenantId = request.tenantId!;
-      const userId = request.userId!;
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await RetainageService.approveRetainageRelease(
         releaseId,
@@ -157,7 +162,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { releaseId } = request.params as { releaseId: string };
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const schema = z.object({ checkNumber: z.string().optional() });
       const body = schema.parse(request.body);

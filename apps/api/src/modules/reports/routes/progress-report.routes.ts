@@ -3,7 +3,7 @@ import { z } from "zod";
 import PdfPrinter from "pdfmake";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as ProgressReportService from "@/modules/reports/services/progress-report.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
 
 const weeklyQuerySchema = z.object({
@@ -78,7 +78,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const query = weeklyQuerySchema.parse(request.query);
       const { start, end } = getWeekRange(query.weekStart);
@@ -104,7 +104,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const query = monthlyQuerySchema.parse(request.query);
       const { start, end } = getMonthRange(query.month);
@@ -229,7 +229,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const query = weeklyQuerySchema.parse(request.query);
       const { start, end } = getWeekRange(query.weekStart);
@@ -268,7 +268,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const query = monthlyQuerySchema.parse(request.query);
       const { start, end } = getMonthRange(query.month);

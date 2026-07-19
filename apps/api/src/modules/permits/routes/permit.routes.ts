@@ -6,7 +6,7 @@ import {
 } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as PermitService from "@/modules/permits/services/permit.service.js";
-import { requireTenant } from "@/plugins/tenant.plugin.js";
+import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -51,7 +51,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const query = request.query as Record<string, string>;
 
       const result = await PermitService.getProjectPermits(
@@ -69,7 +69,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await PermitService.getPermitById(id, tenantId);
 
@@ -82,7 +82,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = request.tenantId!;
+    const tenantId = requireTenantId(request);
 
     const body = createPermitSchema.parse(request.body);
 
@@ -103,7 +103,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = updatePermitSchema.parse(request.body);
 
       const result = await PermitService.updatePermit(id, tenantId, body);
@@ -121,7 +121,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await PermitService.submitPermit(id, tenantId);
 
@@ -142,7 +142,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
       const body = request.body as {
         permitNumber?: string;
         expiresAt?: string;
@@ -167,7 +167,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await PermitService.deletePermit(id, tenantId);
 
@@ -183,7 +183,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     "/expiring",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const tenantId = request.tenantId!;
+      const tenantId = requireTenantId(request);
 
       const result = await PermitService.getExpiringPermits(tenantId);
 
