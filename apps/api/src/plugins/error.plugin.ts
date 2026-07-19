@@ -18,10 +18,16 @@ const STATUS_TO_CODE: Record<number, string> = {
   503: "SERVICE_UNAVAILABLE",
 };
 
+interface FastifyErrorWithStatus extends Error {
+  statusCode?: number;
+  code?: string;
+}
+
 const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
   fastify.setErrorHandler((error, request, reply) => {
     request.log.error(error);
-    const errStatusCode = (error as { statusCode?: number }).statusCode || 500;
+    const err = error as FastifyErrorWithStatus;
+    const errStatusCode = err.statusCode || 500;
     if (
       errStatusCode >= 500 ||
       !(
@@ -90,9 +96,6 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
         });
       }
     }
-
-    // Handle Fastify JWT errors and other specific fastify codes
-    const err = error as Error & { statusCode?: number; code?: string };
 
     if (err.code && err.code.startsWith("FST_JWT_")) {
       return reply.status(401).send({

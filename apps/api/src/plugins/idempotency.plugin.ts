@@ -48,8 +48,7 @@ export const idempotencyPlugin = fp(async (fastify) => {
           // Replay the cached response
           reply.status(parsed.statusCode);
           for (const [key, value] of Object.entries(parsed.headers)) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            reply.header(key, value as any);
+            reply.header(key, value as string);
           }
           return reply.send(parsed.body);
         }
