@@ -28,15 +28,16 @@ export interface Expense {
   creator?: { id: string; name: string } | null;
 }
 
-export type CreateExpenseInput = Omit<
-  Expense,
-  | "id"
-  | "tenantId"
-  | "createdAt"
-  | "updatedAt"
-  | "creator"
-  | "project"
-  | "budgetItem"
->;
+export interface CreateExpenseInput {
+  projectId: string;
+  budgetItemId?: string;
+  amount: number;
+  currency?: string;
+  vendor?: string;
+  description: string;
+  category: BudgetCategory | "travel";
+  receiptUrl?: string;
+  expenseDate: string;
+}
 
 export type UpdateExpenseInput = Partial<CreateExpenseInput>;

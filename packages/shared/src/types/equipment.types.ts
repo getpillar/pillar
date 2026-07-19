@@ -67,17 +67,21 @@ export interface EquipmentAssignment {
   project?: { id: string; name: string } | null;
 }
 
-export type CreateEquipmentInput = Omit<
-  Equipment,
-  | "id"
-  | "tenantId"
-  | "createdAt"
-  | "updatedAt"
-  | "currentProject"
-  | "totalAssignments"
-  | "totalMaintenanceRecords"
-  | "maintenanceDue"
->;
+export interface CreateEquipmentInput {
+  assetTag: string;
+  name: string;
+  category: EquipmentCategory;
+  model?: string;
+  serialNumber?: string;
+  status?: EquipmentStatus;
+  condition: EquipmentCondition;
+  currentProjectId?: string;
+  maintenanceIntervalDays?: number;
+  nextMaintenanceDate?: string;
+  lastMaintenanceDate?: string;
+  imageUrl?: string;
+  isActive?: boolean;
+}
 
 export type UpdateEquipmentInput = Partial<CreateEquipmentInput>;
 

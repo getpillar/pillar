@@ -16,10 +16,19 @@ export interface DailyReport {
   updatedAt: Date;
 }
 
-export type CreateDailyReportInput = Omit<
-  DailyReport,
-  "id" | "tenantId" | "createdAt" | "updatedAt"
->;
+export interface CreateDailyReportInput {
+  projectId: string;
+  reportDate: string;
+  weather?: string;
+  temperature?: number;
+  humidity?: number;
+  workSummary?: string;
+  issues?: string;
+  safetyNotes?: string;
+  workersCount?: number;
+  equipmentUsed?: string;
+  materialsUsed?: string;
+}
 
 export type UpdateDailyReportInput = Partial<CreateDailyReportInput>;
 
@@ -38,9 +47,16 @@ export interface WeatherDelay {
   updatedAt: Date;
 }
 
-export type CreateWeatherDelayInput = Omit<
-  WeatherDelay,
-  "id" | "tenantId" | "createdAt" | "updatedAt"
->;
+export interface CreateWeatherDelayInput {
+  projectId: string;
+  delayDate: string;
+  weatherType: string;
+  hoursLost: number;
+  fullDayLost?: boolean;
+  description?: string;
+  impactedTrades?: string;
+  reportedToOwner?: boolean;
+  dailyReportId?: string;
+}
 
 export type UpdateWeatherDelayInput = Partial<CreateWeatherDelayInput>;
