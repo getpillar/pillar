@@ -36,12 +36,11 @@ export const getWorkerById = async (id: string, tenantId: string) => {
   return { data: worker };
 };
 
-export const createWorker = async (params: {
-  tenantId: string;
-  [key: string]: unknown;
-}) => {
+export const createWorker = async (
+  params: Prisma.WorkerUncheckedCreateInput,
+) => {
   const worker = await prisma.worker.create({
-    data: params as unknown as Prisma.WorkerUncheckedCreateInput,
+    data: params,
   });
 
   return { data: worker };

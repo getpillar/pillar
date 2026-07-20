@@ -80,7 +80,9 @@ export const generateRiskRadar = async (
       projectId,
       snapshotDate: now,
       ...result,
+      // TYPE-CAST-REASON: Prisma JSON field requires InputJsonValue cast
       activeRisks: result.activeRisks as unknown as Prisma.InputJsonValue,
+      // TYPE-CAST-REASON: Prisma JSON field requires InputJsonValue cast
       recommendations:
         result.recommendations as unknown as Prisma.InputJsonValue,
     },

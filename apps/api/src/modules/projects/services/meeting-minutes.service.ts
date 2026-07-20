@@ -94,6 +94,7 @@ export const createMeeting = async (params: {
         tenantId,
         meetingNumber,
         date: new Date(rest.date),
+        // TYPE-CAST-REASON: Prisma JSON field requires InputJsonValue cast
         attendees: attendees as unknown as Prisma.InputJsonValue,
         createdBy: userId,
       },
