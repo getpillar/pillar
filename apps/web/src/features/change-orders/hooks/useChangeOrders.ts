@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import type {
   CreateChangeOrderInput,
   CreateChangeOrderItemInput,
+  ChangeOrderItemCategory,
 } from "@pillar/shared";
 import { changeOrderApi } from "@/lib/api";
 import { changeOrderKeys } from "@/lib/query-keys";
@@ -18,7 +19,7 @@ export interface CreateForm {
 }
 
 export interface ItemForm {
-  category: string;
+  category: ChangeOrderItemCategory;
   description: string;
   quantity: string;
   unitCost: string;
@@ -155,6 +156,7 @@ export function useChangeOrders() {
     addItemMutation.mutate({
       id: coId,
       data: {
+        changeOrderId: coId,
         category: itemForm.category,
         description: itemForm.description,
         quantity: parseFloat(itemForm.quantity),

@@ -102,7 +102,7 @@ export function useWeatherDelays() {
   const handleCreate = () => {
     createMutation.mutate({
       projectId: projectId!,
-      delayDate: new Date(form.delayDate),
+      delayDate: form.delayDate,
       weatherType: form.weatherType,
       hoursLost: parseFloat(form.hoursLost),
       fullDayLost: form.fullDayLost,

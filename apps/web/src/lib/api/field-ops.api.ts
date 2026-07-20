@@ -8,6 +8,7 @@ import type {
   UpdateSiteLogisticsPlanInput,
   CreatePunchListItemInput,
   UpdatePunchListItemInput,
+  CompleteInspectionInput,
 } from "@pillar/shared";
 
 // Inspection API
@@ -18,7 +19,7 @@ export const inspectionApi = {
   create: (data: CreateInspectionInput) => api.post("/inspections", data),
   update: (id: string, data: UpdateInspectionInput) =>
     api.patch(`/inspections/${id}`, data),
-  complete: (id: string, data: UpdateInspectionInput) =>
+  complete: (id: string, data: CompleteInspectionInput) =>
     api.post(`/inspections/${id}/complete`, data),
   delete: (id: string) => api.delete(`/inspections/${id}`),
 };

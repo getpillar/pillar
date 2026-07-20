@@ -73,6 +73,17 @@ export interface CreateInspectionInput {
 
 export type UpdateInspectionInput = Partial<CreateInspectionInput>;
 
+export interface CompleteInspectionInput {
+  result: "pass" | "fail" | "conditional_pass";
+  findings?: string;
+  deficiencies?: string;
+  correctiveActions?: string;
+  costImpact?: boolean;
+  scheduleImpact?: boolean;
+  estimatedCost?: number;
+  delayDays?: number;
+}
+
 export interface PunchListItem {
   id: string;
   tenantId: string;

@@ -235,7 +235,6 @@ export function InsuranceCertificatesPage() {
                   coverageAmount: formData.get("coverageAmount")
                     ? Number(formData.get("coverageAmount"))
                     : undefined,
-                  status: "active",
                   additionalInsured: false,
                   reminderDays: 30,
                 });
