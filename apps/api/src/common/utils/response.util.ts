@@ -1,12 +1,12 @@
 import type { FastifyReply } from "fastify";
 
-export const sendSuccess = (reply: FastifyReply, data: unknown, status = 200) =>
-  reply.status(status).send({ success: true, data });
+export const sendSuccess = <T>(reply: FastifyReply, data: T, status = 200) =>
+  reply.status(status).send({ success: true as const, data });
 
-export const sendCreated = (reply: FastifyReply, data: unknown) =>
+export const sendCreated = <T>(reply: FastifyReply, data: T) =>
   sendSuccess(reply, data, 201);
 
-export const sendAccepted = (reply: FastifyReply, data: unknown) =>
+export const sendAccepted = <T>(reply: FastifyReply, data: T) =>
   sendSuccess(reply, data, 202);
 
 export const sendNotFound = (reply: FastifyReply, resource: string) =>
