@@ -5,6 +5,7 @@ export * from "./crypto.js";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
+import { serverConfig } from "@pillar/config";
 
 export const dbEventEmitter = new EventEmitter();
 
@@ -32,6 +33,7 @@ export const tenantContext = new AsyncLocalStorage<{
   telemetry?: RequestTelemetry;
 }>();
 
+// TYPE-CAST-REASON: globalThis typing for singleton pattern (prevents multiple Prisma instances in dev)
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
@@ -39,10 +41,10 @@ const globalForPrisma = globalThis as unknown as {
 const basePrisma =
   globalForPrisma.prisma ??
   new PrismaClient({
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+    log: serverConfig.nodeEnv === "development" ? ["error", "warn"] : ["error"],
   });
 
-if (process.env.NODE_ENV !== "production") {
+if (serverConfig.nodeEnv !== "production") {
   globalForPrisma.prisma = basePrisma;
 }
 
@@ -203,6 +205,7 @@ const myExtension = Prisma.defineExtension({
                 auditWhere.deletedAt = null;
               }
               // eslint-disable-next-line security/detect-object-injection
+              // TYPE-CAST-REASON: Dynamic Prisma model access (no typed API)
               oldData = (await (basePrisma as unknown as DynamicPrisma)[
                 model
               ]?.findFirst({
@@ -259,6 +262,7 @@ const myExtension = Prisma.defineExtension({
           // We must use basePrisma directly since query() is bound to the
           // original operation type.
           // eslint-disable-next-line security/detect-object-injection
+          // TYPE-CAST-REASON: Dynamic Prisma model access (no typed API)
           result = await (basePrisma as unknown as DynamicPrisma)[model]?.[
             opToRun
           ]?.(queryArgs);
@@ -329,6 +333,7 @@ const myExtension = Prisma.defineExtension({
                 (oldData?.id as string) || (where?.id as string) || "unknown";
             }
 
+            // TYPE-CAST-REASON: Dynamic Prisma model access (no typed API)
             (basePrisma as unknown as DynamicPrisma).systemAuditLog
               ?.create({
                 data: {

@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
+import { securityConfig } from "@pillar/config";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;
 const ENCRYPTION_PREFIX = "aes256gcm:";
 
 function getEncryptionKey(): Buffer {
-  const keyHex = process.env.ENCRYPTION_KEY;
+  const keyHex = securityConfig.encryptionKey;
   if (!keyHex || keyHex.length !== 64) {
     throw new Error(
       "ENCRYPTION_KEY must be exactly 64 hex characters (32 bytes) for AES-256",
