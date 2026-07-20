@@ -149,8 +149,11 @@ export const generateCashFlowForecast = async (
       tenantId,
       projectId,
       forecastDate: now,
+      // TYPE-CAST-REASON: Prisma JSON field requires InputJsonValue cast
       dailyProjections: dailyProjections as unknown as Prisma.InputJsonValue,
+      // TYPE-CAST-REASON: Prisma JSON field requires InputJsonValue cast
       cashGapAlerts: alerts as unknown as Prisma.InputJsonValue,
+      // TYPE-CAST-REASON: Prisma JSON field requires InputJsonValue cast
       recommendations: recommendations as unknown as Prisma.InputJsonValue,
     },
   });

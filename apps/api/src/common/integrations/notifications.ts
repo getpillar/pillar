@@ -4,11 +4,23 @@ import type { ConnectionOptions } from "bullmq";
 import { createRedisConnection } from "@/common/redis.js";
 
 const connection = createRedisConnection();
+// TYPE-CAST-REASON: BullMQ ConnectionOptions type mismatch with ioredis
 export const backgroundQueue = new Queue("background-jobs", {
   connection: connection as unknown as ConnectionOptions,
 });
 
-const defaultPreference = {
+interface NotificationPreferenceFlags {
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
+  digestFrequency: string;
+  notifyTaskAssigned: boolean;
+  notifyRfiAssigned: boolean;
+  notifyRfiResponse: boolean;
+  notifyProjectUpdates: boolean;
+  notifyBudgetAlerts: boolean;
+}
+
+const defaultPreference: NotificationPreferenceFlags = {
   inAppEnabled: true,
   emailEnabled: false,
   digestFrequency: "immediate",
@@ -66,10 +78,14 @@ export async function processNotificationsWork(
   const prefMap = new Map(preferences.map((pref) => [pref.userId, pref]));
 
   const data = uniqueUserIds.flatMap((userId) => {
-    const pref = prefMap.get(userId) ?? defaultPreference;
+    const rawPref = prefMap.get(userId);
+    const pref: NotificationPreferenceFlags = rawPref
+      ? { ...defaultPreference, ...rawPref }
+      : defaultPreference;
+
     const allowEvent =
       !input.preferenceKey ||
-      (pref as typeof defaultPreference)[input.preferenceKey];
+      Boolean(pref[input.preferenceKey as keyof NotificationPreferenceFlags]);
 
     if (!pref.inAppEnabled || !allowEvent) {
       return [];

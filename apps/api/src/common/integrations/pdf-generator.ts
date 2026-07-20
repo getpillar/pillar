@@ -17,17 +17,27 @@ const fonts = {
   },
 };
 
+interface PdfFontDefinition {
+  normal?: string;
+  bold?: string;
+  italics?: string;
+  bolditalics?: string;
+}
+
 interface IPdfDocument extends Readable {
   end(): void;
 }
 
+interface PdfPrinterConstructor {
+  new (fonts: Record<string, PdfFontDefinition>): {
+    createPdfKitDocument(docDefinition: TDocumentDefinitions): IPdfDocument;
+  };
+}
+
 const ActualPdfPrinterImport =
   (PdfPrinterImport as { default?: unknown }).default || PdfPrinterImport;
-const PdfPrinter = ActualPdfPrinterImport as unknown as new (
-  fonts: unknown,
-) => {
-  createPdfKitDocument(docDefinition: TDocumentDefinitions): IPdfDocument;
-};
+// TYPE-CAST-REASON: pdfmake constructor typing mismatch
+const PdfPrinter = ActualPdfPrinterImport as unknown as PdfPrinterConstructor;
 const printer = new PdfPrinter(fonts);
 
 /**

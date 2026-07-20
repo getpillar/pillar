@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ledgerService } from "@/modules/finance/services/ledger.service";
+import { mockFinancialLedgerRecord } from "../test-utils/mock-factories";
 import { prisma, Prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", () => {
@@ -38,9 +39,9 @@ describe("Ledger Service", () => {
 
   describe("recordEntry", () => {
     it("should create a new ledger record", async () => {
-      vi.mocked(prisma.financialLedgerRecord.create).mockResolvedValue({
-        id: "ledger-1",
-      } as any);
+      vi.mocked(prisma.financialLedgerRecord.create).mockResolvedValue(
+        mockFinancialLedgerRecord({ id: "ledger-1" }),
+      );
 
       const params = {
         tenantId,
@@ -96,8 +97,8 @@ describe("Ledger Service", () => {
   describe("getProjectLedger", () => {
     it("should fetch records, total count, and correctly calculate balance", async () => {
       vi.mocked(prisma.financialLedgerRecord.findMany).mockResolvedValue([
-        { id: "rec-1" },
-      ] as any);
+        mockFinancialLedgerRecord({ id: "rec-1" }),
+      ]);
       vi.mocked(prisma.financialLedgerRecord.count).mockResolvedValue(10);
 
       // Mocking groupBy which returns an array of aggregate objects
