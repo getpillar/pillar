@@ -2,14 +2,15 @@
   "name": "@pillar/database",
   "version": "0.0.1",
   "dependencies": {
+    "@pillar/config": "workspace:^",
     "@prisma/client": "^5.9.0"
   },
   "devDependencies": {
+    "@pillar/eslint-config": "workspace:*",
     "prisma": "^5.9.0",
     "tsup": "catalog:",
     "tsx": "catalog:",
-    "typescript": "catalog:",
-    "@pillar/eslint-config": "workspace:*"
+    "typescript": "catalog:"
   },
   "exports": {
     ".": {
