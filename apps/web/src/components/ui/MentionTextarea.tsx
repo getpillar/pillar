@@ -1,6 +1,7 @@
 import React, { useState, useRef, KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import type { ProjectContact } from "@pillar/shared";
 
 interface MentionTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   projectId: string;
@@ -42,9 +43,8 @@ export function MentionTextarea({
   });
 
   const contacts = data?.data || [];
-  const filteredContacts = contacts.filter(
-    (c: { id: string; name: string; email?: string }) =>
-      c.name.toLowerCase().includes(mentionState.query.toLowerCase()),
+  const filteredContacts = contacts.filter((c: ProjectContact) =>
+    c.name.toLowerCase().includes(mentionState.query.toLowerCase()),
   );
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -111,7 +111,7 @@ export function MentionTextarea({
     }
   };
 
-  const insertMention = (user: { id: string; name: string }) => {
+  const insertMention = (user: Pick<ProjectContact, "id" | "name">) => {
     if (!textareaRef.current) return;
 
     const val = (currentValue as string) || "";
@@ -166,34 +166,29 @@ export function MentionTextarea({
               No members found matching "{mentionState.query}"
             </div>
           ) : (
-            filteredContacts.map(
-              (
-                c: { id: string; name: string; email?: string },
-                idx: number,
-              ) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => insertMention(c)}
-                  className={`w-full text-left px-4 py-2.5 text-sm transition-colors border-b border-[#2A2A2A] last:border-0 flex flex-col ${
-                    idx === mentionState.selectedIndex
-                      ? "bg-[#1A1A1A] border-l-2 border-l-[#A68B5B]"
-                      : "bg-[#111111] hover:bg-[#1A1A1A]"
-                  }`}
+            filteredContacts.map((c: ProjectContact, idx: number) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => insertMention(c)}
+                className={`w-full text-left px-4 py-2.5 text-sm transition-colors border-b border-[#2A2A2A] last:border-0 flex flex-col ${
+                  idx === mentionState.selectedIndex
+                    ? "bg-[#1A1A1A] border-l-2 border-l-[#A68B5B]"
+                    : "bg-[#111111] hover:bg-[#1A1A1A]"
+                }`}
+              >
+                <span
+                  className={`font-medium ${idx === mentionState.selectedIndex ? "text-white" : "text-[#E1E1E1]"}`}
                 >
-                  <span
-                    className={`font-medium ${idx === mentionState.selectedIndex ? "text-white" : "text-[#E1E1E1]"}`}
-                  >
-                    {c.name}
-                  </span>
-                  <span className="text-xs text-[#4A5568]">
-                    {c.email ||
-                      (c as Record<string, string>).role ||
-                      (c as Record<string, string>).type}
-                  </span>
-                </button>
-              ),
-            )
+                  {c.name}
+                </span>
+                <span className="text-xs text-[#4A5568]">
+                  {c.email ||
+                    c.role ||
+                    (c as unknown as { type?: string }).type}
+                </span>
+              </button>
+            ))
           )}
         </div>
       )}
