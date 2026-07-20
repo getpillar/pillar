@@ -4,7 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useGeolocation } from "@/features/labor/hooks/useGeolocation";
 
-// Fix for leaflet marker icons in React
+// TYPE-CAST-REASON: Leaflet default icon URL fix requires private property access
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
