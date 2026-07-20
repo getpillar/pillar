@@ -8,20 +8,7 @@ import { LoadingSpinner } from "@/components/ui";
 import { ShieldCheck, Plus, Clock } from "lucide-react";
 import { format } from "date-fns";
 
-interface Booking {
-  id: string;
-  unitNo: string;
-}
-
-interface Claim {
-  id: string;
-  title: string;
-  status: string;
-  unitNumber?: string;
-  description?: string;
-  unit?: { unitNo?: string; unitNumber?: string };
-  createdAt: string | Date;
-}
+import type { CustomerBooking, CustomerWarrantyClaim } from "@pillar/shared";
 
 export function CustomerWarrantyPage() {
   const { data: claims, isLoading: claimsLoading } = useWarrantyClaims();
@@ -90,7 +77,7 @@ export function CustomerWarrantyPage() {
                 className="w-full p-3 bg-slate-50 border rounded-xl dark:bg-slate-800 dark:border-slate-700"
               >
                 <option value="">Select a unit...</option>
-                {dashboardData?.bookings.map((booking: Booking) => (
+                {dashboardData?.bookings.map((booking: CustomerBooking) => (
                   <option key={booking.id} value={booking.id}>
                     Unit {booking.unitNo}
                   </option>
@@ -148,7 +135,7 @@ export function CustomerWarrantyPage() {
             </p>
           </div>
         ) : (
-          claims?.map((claim: Claim) => (
+          claims?.map((claim: CustomerWarrantyClaim) => (
             <div
               key={claim.id}
               className="bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-2xl p-6"
