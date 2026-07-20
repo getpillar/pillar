@@ -25,7 +25,7 @@ export function useAddContact(projectId: string, onSuccess: () => void) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    mutation.mutate(formData);
+    mutation.mutate({ ...formData, projectId });
   };
 
   return {

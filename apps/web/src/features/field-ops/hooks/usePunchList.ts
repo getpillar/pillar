@@ -5,10 +5,13 @@ import { punchListApi } from "@/lib/api/field-ops.api";
 import { fieldOpsKeys } from "@/lib/query-keys";
 import type { CreatePunchListItemInput } from "@pillar/shared";
 
+type PunchCategory = NonNullable<CreatePunchListItemInput["category"]>;
+type PunchPriority = NonNullable<CreatePunchListItemInput["priority"]>;
+
 export interface PunchForm {
   title: string;
-  category: string;
-  priority: string;
+  category: PunchCategory;
+  priority: PunchPriority;
   location: string;
   floor: string;
   room: string;
@@ -84,7 +87,6 @@ export function usePunchList() {
       floor: form.floor || undefined,
       room: form.room || undefined,
       description: form.description || "N/A",
-      status: "open",
       dueDate: form.dueDate || undefined,
     });
   };

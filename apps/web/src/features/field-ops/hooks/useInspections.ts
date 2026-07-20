@@ -5,8 +5,8 @@ import { inspectionApi } from "@/lib/api";
 import { fieldOpsKeys } from "@/lib/query-keys";
 import type {
   CreateInspectionInput,
-  UpdateInspectionInput,
   InspectionType,
+  CompleteInspectionInput,
 } from "@pillar/shared";
 
 export interface CreateForm {
@@ -59,7 +59,7 @@ export function useInspections() {
   });
 
   const completeMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateInspectionInput }) =>
+    mutationFn: ({ id, data }: { id: string; data: CompleteInspectionInput }) =>
       inspectionApi.complete(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({

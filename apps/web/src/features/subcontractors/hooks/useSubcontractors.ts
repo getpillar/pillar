@@ -4,9 +4,7 @@ import { api } from "@/lib/api";
 import { subcontractorKeys } from "@/lib/query-keys";
 import type { CreateSubcontractorInput } from "@pillar/shared";
 
-export function sanitizeFormData<T extends Record<string, unknown>>(
-  raw: T,
-): Partial<T> {
+export function sanitizeFormData<T extends object>(raw: T): Partial<T> {
   const clean: Partial<T> = {};
   for (const [key, value] of Object.entries(raw)) {
     if (value !== "" && value !== null && value !== undefined) {

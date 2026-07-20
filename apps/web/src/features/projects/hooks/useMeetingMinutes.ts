@@ -45,7 +45,6 @@ export function useMeetingMinutes() {
   const handleCreate = () => {
     createMutation.mutate({
       projectId: projectId!,
-      createdBy: "current_user",
       ...form,
     });
   };
