@@ -3,16 +3,7 @@ import { LoadingSpinner } from "@/components/ui";
 import { CheckCircle2, Clock } from "lucide-react";
 import { format } from "date-fns";
 
-interface Milestone {
-  id: string;
-  title: string;
-  status: string;
-  date: string | Date;
-  targetDate?: string | Date;
-  completedAt?: string | Date;
-  imageUrl?: string;
-  description?: string;
-}
+import type { CustomerMilestone } from "@pillar/shared";
 
 export function ConstructionTimelinePage() {
   const { data, isLoading } = useCustomerDashboard();
@@ -35,7 +26,7 @@ export function ConstructionTimelinePage() {
         {data.upcomingMilestones.length === 0 ? (
           <div className="pl-6 text-slate-500">No milestones tracked yet.</div>
         ) : (
-          data.upcomingMilestones.map((milestone: Milestone) => {
+          data.upcomingMilestones.map((milestone: CustomerMilestone) => {
             const isCompleted = milestone.status === "completed";
             const isInProgress = milestone.status === "in_progress";
 

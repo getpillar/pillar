@@ -15,21 +15,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 
-interface Message {
-  id: string;
-  content: string;
-  senderType: string;
-  createdAt: string | Date;
-}
-
-interface Ticket {
-  id: string;
-  title: string;
-  subject?: string;
-  status: string;
-  messages: Message[];
-  updatedAt: string | Date;
-}
+import type { CustomerTicket, CustomerTicketMessage } from "@pillar/shared";
 
 export function SupportPage() {
   const { data: tickets, isLoading } = useCustomerTickets();
@@ -47,7 +33,9 @@ export function SupportPage() {
 
   if (isLoading) return <LoadingSpinner />;
 
-  const activeTicket = tickets?.find((t: Ticket) => t.id === activeTicketId);
+  const activeTicket = tickets?.find(
+    (t: CustomerTicket) => t.id === activeTicketId,
+  );
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,7 +88,7 @@ export function SupportPage() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-2 space-y-2">
-          {tickets?.map((ticket: Ticket) => (
+          {tickets?.map((ticket: CustomerTicket) => (
             <button
               key={ticket.id}
               onClick={() => {
@@ -223,28 +211,30 @@ export function SupportPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
-              {(activeTicket.messages as Message[]).map((msg: Message) => {
-                const isCustomer = msg.senderType === "customer";
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex ${isCustomer ? "justify-end" : "justify-start"}`}
-                  >
+              {(activeTicket.messages as CustomerTicketMessage[]).map(
+                (msg: CustomerTicketMessage) => {
+                  const isCustomer = msg.senderType === "customer";
+                  return (
                     <div
-                      className={`max-w-[80%] rounded-2xl p-4 ${isCustomer ? "bg-blue-600 text-white rounded-tr-sm" : "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white rounded-tl-sm"}`}
+                      key={msg.id}
+                      className={`flex ${isCustomer ? "justify-end" : "justify-start"}`}
                     >
-                      <p className="text-sm whitespace-pre-wrap">
-                        {msg.content}
-                      </p>
-                      <span
-                        className={`text-[10px] mt-2 block ${isCustomer ? "text-blue-200" : "text-slate-400"}`}
+                      <div
+                        className={`max-w-[80%] rounded-2xl p-4 ${isCustomer ? "bg-blue-600 text-white rounded-tr-sm" : "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white rounded-tl-sm"}`}
                       >
-                        {format(new Date(msg.createdAt), "MMM dd, hh:mm a")}
-                      </span>
+                        <p className="text-sm whitespace-pre-wrap">
+                          {msg.content}
+                        </p>
+                        <span
+                          className={`text-[10px] mt-2 block ${isCustomer ? "text-blue-200" : "text-slate-400"}`}
+                        >
+                          {format(new Date(msg.createdAt), "MMM dd, hh:mm a")}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                },
+              )}
             </div>
 
             <div className="p-4 border-t dark:border-slate-800">
