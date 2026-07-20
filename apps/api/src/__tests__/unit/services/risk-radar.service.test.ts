@@ -1,7 +1,15 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { generateRiskRadar } from "@/modules/analytics/services/risk-radar.service";
-import { prisma } from "@pillar/database";
+import {
+  mockRFI,
+  mockInspection,
+  mockBudgetItem,
+  mockSafetyIncident,
+  mockComplianceAlert,
+  mockProjectRiskScore,
+} from "../test-utils/mock-factories";
+import { prisma, Prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", () => {
   return {
@@ -38,7 +46,10 @@ describe("RiskRadar Service", () => {
         prisma.projectRiskScore.create,
       ) as unknown as import("vitest").MockInstance
     ).mockImplementation(async (args: { data: unknown }) => {
-      return { id: "risk-1", ...(args.data as Record<string, unknown>) } as any;
+      return mockProjectRiskScore({
+        id: "risk-1",
+        ...(args.data as Record<string, unknown>),
+      });
     });
   });
 
@@ -64,7 +75,7 @@ describe("RiskRadar Service", () => {
   it("should calculate high schedule risk for overdue RFIs", async () => {
     // 6 overdue RFIs -> 6 * 10 = 60 impact. > 5 is critical severity
     vi.mocked(prisma.rFI.findMany).mockResolvedValue(
-      new Array(6).fill({ id: "rfi" }) as any,
+      new Array(6).fill(null).map(() => mockRFI({ id: "rfi" })),
     );
 
     const result = await generateRiskRadar(projectId, tenantId);
@@ -88,12 +99,27 @@ describe("RiskRadar Service", () => {
   it("should calculate financial risk for budget overruns", async () => {
     // 4 items over budget -> 4 * 15 = 60 impact. > 3 is high severity
     vi.mocked(prisma.budgetItem.findMany).mockResolvedValue([
-      { estimatedCost: 100, actualCost: 150 },
-      { estimatedCost: 200, actualCost: 250 },
-      { estimatedCost: 50, actualCost: 60 },
-      { estimatedCost: 1000, actualCost: 1100 },
-      { estimatedCost: 500, actualCost: 400 }, // under budget
-    ] as any);
+      mockBudgetItem({
+        estimatedCost: new Prisma.Decimal(100),
+        actualCost: new Prisma.Decimal(150),
+      }),
+      mockBudgetItem({
+        estimatedCost: new Prisma.Decimal(200),
+        actualCost: new Prisma.Decimal(250),
+      }),
+      mockBudgetItem({
+        estimatedCost: new Prisma.Decimal(50),
+        actualCost: new Prisma.Decimal(60),
+      }),
+      mockBudgetItem({
+        estimatedCost: new Prisma.Decimal(1000),
+        actualCost: new Prisma.Decimal(1100),
+      }),
+      mockBudgetItem({
+        estimatedCost: new Prisma.Decimal(500),
+        actualCost: new Prisma.Decimal(400),
+      }),
+    ]);
 
     const result = await generateRiskRadar(projectId, tenantId);
 
@@ -116,7 +142,7 @@ describe("RiskRadar Service", () => {
   it("should calculate critical safety risk and cap at 100", async () => {
     // 5 incidents -> 5 * 25 = 125 impact. Should cap at 100
     vi.mocked(prisma.safetyIncident.findMany).mockResolvedValue(
-      new Array(5).fill({ id: "incident" }) as any,
+      new Array(5).fill(null).map(() => mockSafetyIncident({ id: "incident" })),
     );
 
     const result = await generateRiskRadar(projectId, tenantId);
@@ -140,16 +166,16 @@ describe("RiskRadar Service", () => {
   it("should aggregate all risks into a deteriorating trend", async () => {
     // Return items for everything to push overall score > 50
     vi.mocked(prisma.rFI.findMany).mockResolvedValue(
-      new Array(5).fill({}) as any,
+      new Array(5).fill(null).map(() => mockRFI()),
     ); // 50 schedule
     vi.mocked(prisma.inspection.findMany).mockResolvedValue(
-      new Array(3).fill({}) as any,
+      new Array(3).fill(null).map(() => mockInspection()),
     ); // 60 quality
     vi.mocked(prisma.safetyIncident.findMany).mockResolvedValue(
-      new Array(4).fill({}) as any,
+      new Array(4).fill(null).map(() => mockSafetyIncident()),
     ); // 100 safety
     vi.mocked(prisma.complianceAlert.findMany).mockResolvedValue(
-      new Array(2).fill({}) as any,
+      new Array(2).fill(null).map(() => mockComplianceAlert()),
     ); // 60 compliance
 
     const result = await generateRiskRadar(projectId, tenantId);

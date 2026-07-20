@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { dependencyService } from "@/modules/tasks/services/dependency.service";
+import { mockTask } from "../test-utils/mock-factories";
 import { prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", () => {
@@ -26,9 +27,9 @@ describe("Dependency Service", () => {
     it("should allow a valid dependency", async () => {
       // Mock returning no cyclic chain
       vi.mocked(prisma.task.findMany).mockResolvedValue([
-        { id: "task-1", dependsOn: [] },
-        { id: "task-2", dependsOn: ["task-1"] },
-      ] as any);
+        mockTask({ id: "task-1", dependsOn: [] }),
+        mockTask({ id: "task-2", dependsOn: ["task-1"] }),
+      ]);
 
       const result = await dependencyService.validateNoCycles(
         tenantId,
@@ -42,9 +43,9 @@ describe("Dependency Service", () => {
     it("should throw an error when a direct cycle is detected", async () => {
       // Task 1 depends on Task 2, and we are trying to make Task 2 depend on Task 1
       vi.mocked(prisma.task.findMany).mockResolvedValue([
-        { id: "task-1", dependsOn: ["task-2"] },
-        { id: "task-2", dependsOn: [] },
-      ] as any);
+        mockTask({ id: "task-1", dependsOn: ["task-2"] }),
+        mockTask({ id: "task-2", dependsOn: [] }),
+      ]);
 
       await expect(
         dependencyService.validateNoCycles(
@@ -59,10 +60,10 @@ describe("Dependency Service", () => {
     it("should throw an error when a deep cycle is detected", async () => {
       // A -> B -> C -> A
       vi.mocked(prisma.task.findMany).mockResolvedValue([
-        { id: "task-A", dependsOn: ["task-C"] },
-        { id: "task-B", dependsOn: ["task-A"] },
-        { id: "task-C", dependsOn: ["task-B"] },
-      ] as any);
+        mockTask({ id: "task-A", dependsOn: ["task-C"] }),
+        mockTask({ id: "task-B", dependsOn: ["task-A"] }),
+        mockTask({ id: "task-C", dependsOn: ["task-B"] }),
+      ]);
 
       await expect(
         dependencyService.validateNoCycles(
@@ -80,14 +81,14 @@ describe("Dependency Service", () => {
       const baseDate = new Date("2026-07-01");
 
       vi.mocked(prisma.task.findMany).mockResolvedValue([
-        {
+        mockTask({
           id: "task-1",
           dependsOn: [],
           startDate: baseDate,
           estimatedHours: 24,
-        }, // 3 days
-        { id: "task-2", dependsOn: ["task-1"], estimatedHours: 16 }, // 2 days
-      ] as any);
+        }),
+        mockTask({ id: "task-2", dependsOn: ["task-1"], estimatedHours: 16 }),
+      ]);
 
       await dependencyService.calculateCriticalPath(tenantId, projectId);
 
