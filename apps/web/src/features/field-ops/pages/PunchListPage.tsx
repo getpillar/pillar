@@ -368,7 +368,10 @@ export function PunchListPage() {
                   <select
                     value={form.category}
                     onChange={(e) =>
-                      setForm({ ...form, category: e.target.value })
+                      setForm({
+                        ...form,
+                        category: e.target.value as typeof form.category,
+                      })
                     }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   >
@@ -386,7 +389,10 @@ export function PunchListPage() {
                   <select
                     value={form.priority}
                     onChange={(e) =>
-                      setForm({ ...form, priority: e.target.value })
+                      setForm({
+                        ...form,
+                        priority: e.target.value as typeof form.priority,
+                      })
                     }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   >

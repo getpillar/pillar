@@ -14,6 +14,7 @@ import {
   Trash2,
   AlertTriangle,
 } from "lucide-react";
+import type { ChangeOrderItemCategory } from "@pillar/shared";
 
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import { CHANGE_ORDER_STATUS_VARIANT } from "@/lib/constants";
@@ -523,7 +524,10 @@ export function ChangeOrdersPage() {
                   <select
                     value={itemForm.category}
                     onChange={(e) =>
-                      setItemForm({ ...itemForm, category: e.target.value })
+                      setItemForm({
+                        ...itemForm,
+                        category: e.target.value as ChangeOrderItemCategory,
+                      })
                     }
                     className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
                   >

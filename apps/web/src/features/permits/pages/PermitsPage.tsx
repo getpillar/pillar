@@ -224,12 +224,11 @@ export function PermitsPage() {
                     (formData.get("permitNumber") as string) || undefined,
                   issuingAgency:
                     (formData.get("issuingAgency") as string) || undefined,
-                  status: "pending",
                   fees: formData.get("fees")
                     ? Number(formData.get("fees"))
                     : undefined,
                   expiresAt: formData.get("expiresAt")
-                    ? new Date(formData.get("expiresAt") as string)
+                    ? (formData.get("expiresAt") as string)
                     : undefined,
                   notes: (formData.get("notes") as string) || undefined,
                 });
