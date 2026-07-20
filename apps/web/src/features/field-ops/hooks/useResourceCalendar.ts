@@ -10,6 +10,7 @@ import {
   ResourceBookingStatus,
   CreateResourceBookingInput,
   UpdateResourceBookingInput,
+  Subcontractor,
 } from "@pillar/shared";
 
 export function useResourceCalendar() {
@@ -28,10 +29,15 @@ export function useResourceCalendar() {
     enabled: !!projectId,
   });
 
-  const { data: subcontractorsData } = useQuery({
+  const { data: subcontractorsResponse } = useQuery({
     queryKey: subcontractorKeys.all,
     queryFn: () => subcontractorApi.list({ limit: "100" }),
   });
+
+  const subcontractors = useMemo(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (subcontractorsResponse?.data?.data?.items || []) as Subcontractor[];
+  }, [subcontractorsResponse]);
 
   const createMutation = useMutation({
     mutationFn: (data: CreateResourceBookingInput) =>
@@ -87,7 +93,7 @@ export function useResourceCalendar() {
     showBookingModal,
     setShowBookingModal,
     isLoadingBookings,
-    subcontractorsData,
+    subcontractors,
     createMutation,
     updateStatusMutation,
     events,
