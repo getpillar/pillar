@@ -14,9 +14,9 @@ const weeklyQuerySchema = z.object({
     .transform((val) => {
       if (!val) return undefined;
       const parts = val.split("-");
-      const year = parseInt(parts[0], 10);
-      const month = parseInt(parts[1], 10) - 1;
-      const day = parseInt(parts[2], 10);
+      const year = parseInt(parts[0] ?? "0", 10);
+      const month = parseInt(parts[1] ?? "0", 10) - 1;
+      const day = parseInt(parts[2] ?? "0", 10);
       const date = new Date(year, month, day);
       if (
         date.getFullYear() !== year ||
@@ -37,8 +37,8 @@ const monthlyQuerySchema = z.object({
     .transform((val) => {
       if (!val) return undefined;
       const parts = val.split("-");
-      const year = parseInt(parts[0], 10);
-      const month = parseInt(parts[1], 10) - 1;
+      const year = parseInt(parts[0] ?? "0", 10);
+      const month = parseInt(parts[1] ?? "0", 10) - 1;
       const date = new Date(year, month, 1);
       if (date.getFullYear() !== year || date.getMonth() !== month) {
         throw new Error("Invalid month");

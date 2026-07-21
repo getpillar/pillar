@@ -50,7 +50,10 @@ export const createTask = async (params: {
       });
 
       // Auto-assign to the best matched subcontractor
-      body.subcontractorId = matchedSubs[0].id;
+      const bestMatch = matchedSubs[0];
+      if (bestMatch) {
+        body.subcontractorId = bestMatch.id;
+      }
     }
   }
 

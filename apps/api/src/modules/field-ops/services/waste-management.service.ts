@@ -43,12 +43,14 @@ export const getDumpsterSwapSummary = async (
     totalTons += tons;
     totalCost += cost;
 
-    if (!byMethod[swap.disposalMethod]) {
-      byMethod[swap.disposalMethod] = { count: 0, tons: 0, cost: 0 };
+    let methodData = byMethod[swap.disposalMethod];
+    if (!methodData) {
+      methodData = { count: 0, tons: 0, cost: 0 };
+      byMethod[swap.disposalMethod] = methodData;
     }
-    byMethod[swap.disposalMethod].count += 1;
-    byMethod[swap.disposalMethod].tons += tons;
-    byMethod[swap.disposalMethod].cost += cost;
+    methodData.count += 1;
+    methodData.tons += tons;
+    methodData.cost += cost;
 
     if (
       swap.disposalMethod === "recycling" ||

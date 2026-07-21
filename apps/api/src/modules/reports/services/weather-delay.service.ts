@@ -52,11 +52,13 @@ export const getWeatherDelaySummary = async (
     totalHoursLost += hours;
     if (delay.fullDayLost) totalFullDaysLost++;
 
-    if (!byType[delay.weatherType]) {
-      byType[delay.weatherType] = { count: 0, hoursLost: 0 };
+    let typeStats = byType[delay.weatherType];
+    if (!typeStats) {
+      typeStats = { count: 0, hoursLost: 0 };
+      byType[delay.weatherType] = typeStats;
     }
-    byType[delay.weatherType].count++;
-    byType[delay.weatherType].hoursLost += hours;
+    typeStats.count++;
+    typeStats.hoursLost += hours;
   }
 
   return {
