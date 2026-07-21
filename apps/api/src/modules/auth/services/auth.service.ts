@@ -39,7 +39,12 @@ export const registerUser = async ({
   password,
   name,
   tenantName,
-}: Record<string, string>) => {
+}: {
+  email: string;
+  password: string;
+  name: string;
+  tenantName: string;
+}) => {
   const existingUser = await prisma.user.findUnique({
     where: { email },
   });
@@ -105,7 +110,10 @@ export const registerUser = async ({
 export const loginUser = async ({
   email,
   password,
-}: Record<string, string>) => {
+}: {
+  email: string;
+  password: string;
+}) => {
   const user = await prisma.user.findUnique({
     where: { email },
     include: { memberships: { include: { tenant: true } } },

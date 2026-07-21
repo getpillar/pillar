@@ -64,9 +64,11 @@ describe("Background Job Processors (worker.ts)", () => {
 
     const WorkerMock = vi.mocked(Worker);
     // The processor is passed as the second argument to the Worker constructor
-    processor = WorkerMock.mock.calls[0][1] as (
-      job: Job,
-    ) => Promise<{ success: boolean }>;
+    const firstCall = WorkerMock.mock.calls[0];
+    if (!firstCall) {
+      throw new Error("Worker constructor was not called");
+    }
+    processor = firstCall[1] as (job: Job) => Promise<{ success: boolean }>;
   });
 
   it("should process process-notifications job successfully", async () => {
