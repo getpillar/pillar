@@ -20,7 +20,9 @@ export function extractMentions(text: string): string[] {
   const regex = /@\[.*?\]\((.*?)\)/g;
   const matches = [...text.matchAll(regex)];
   // Use Set to remove duplicates in case the same user is mentioned multiple times
-  const userIds = [...new Set(matches.map((m) => m[1]))];
+  const userIds = [...new Set(matches.map((m) => m[1]))].filter(
+    (id): id is string => Boolean(id),
+  );
   return userIds;
 }
 
