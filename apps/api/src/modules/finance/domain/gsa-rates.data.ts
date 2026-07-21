@@ -64,14 +64,14 @@ export async function lookupGsaRate(zipCode: string): Promise<GsaRate> {
   const shortZip = zipCode.substring(0, 5);
 
   // eslint-disable-next-line security/detect-object-injection
-  if (MOCK_GSA_RATES[shortZip]) {
-    // eslint-disable-next-line security/detect-object-injection
-    return MOCK_GSA_RATES[shortZip];
+  const rate = MOCK_GSA_RATES[shortZip];
+  if (rate) {
+    return rate;
   }
 
   // Fallback to standard rate
   return {
-    ...MOCK_GSA_RATES["default"],
+    ...MOCK_GSA_RATES["default"]!,
     zipCode: shortZip,
   };
 }

@@ -110,11 +110,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
 
       const body = z.array(createBudgetItemSchema).parse(request.body);
 
-      if (body.length === 0) {
+      const firstItem = body[0];
+      if (!firstItem) {
         return sendCreated(reply, { count: 0 });
       }
-
-      const projectId = body[0].projectId;
+      const projectId = firstItem.projectId;
 
       // Dispatch to background queue for asynchronous processing
       const job = await backgroundQueue.add(

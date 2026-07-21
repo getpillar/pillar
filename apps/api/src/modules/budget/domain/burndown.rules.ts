@@ -67,7 +67,7 @@ export const calculateBudgetBurndown = (
   const today = new Date();
   const todayPeriodEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
   if (!periods.some((p) => p.getTime() === todayPeriodEnd.getTime())) {
-    if (todayPeriodEnd >= periods[0]) {
+    if (periods[0] && todayPeriodEnd >= periods[0]) {
       // If it hasn't ended yet
       periods.push(todayPeriodEnd);
     }

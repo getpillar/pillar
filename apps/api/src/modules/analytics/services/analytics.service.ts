@@ -324,12 +324,14 @@ export const getSubcontractorPerformance = async (tenantId: string) => {
   const taskMap = taskStats.reduce(
     (acc, stat) => {
       if (stat.subcontractorId) {
-        if (!acc[stat.subcontractorId]) {
-          acc[stat.subcontractorId] = { total: 0, completed: 0 };
+        let subAcc = acc[stat.subcontractorId];
+        if (!subAcc) {
+          subAcc = { total: 0, completed: 0 };
+          acc[stat.subcontractorId] = subAcc;
         }
-        acc[stat.subcontractorId].total += stat._count;
+        subAcc.total += stat._count;
         if (stat.status === "completed") {
-          acc[stat.subcontractorId].completed += stat._count;
+          subAcc.completed += stat._count;
         }
       }
       return acc;
@@ -414,7 +416,7 @@ export const getTaskVelocity = async (projectId: string, tenantId: string) => {
     const weekStart = new Date(d.setDate(diff));
     weekStart.setHours(0, 0, 0, 0);
 
-    const weekKey = weekStart.toISOString().split("T")[0];
+    const weekKey = weekStart.toISOString().split("T")[0] ?? "";
     // eslint-disable-next-line security/detect-object-injection
     velocityData[weekKey] = {
       weekStartDate: weekStart,
@@ -433,15 +435,13 @@ export const getTaskVelocity = async (projectId: string, tenantId: string) => {
     const weekStart = new Date(d.setDate(diff));
     weekStart.setHours(0, 0, 0, 0);
 
-    const weekKey = weekStart.toISOString().split("T")[0];
+    const weekKey = weekStart.toISOString().split("T")[0] ?? "";
     // eslint-disable-next-line security/detect-object-injection
-    if (velocityData[weekKey]) {
-      // eslint-disable-next-line security/detect-object-injection
-      velocityData[weekKey].completedCount += 1;
-      // eslint-disable-next-line security/detect-object-injection
-      velocityData[weekKey].estimatedHours += Number(task.estimatedHours) || 0;
-      // eslint-disable-next-line security/detect-object-injection
-      velocityData[weekKey].actualHours += Number(task.actualHours) || 0;
+    const weekData = velocityData[weekKey];
+    if (weekData) {
+      weekData.completedCount += 1;
+      weekData.estimatedHours += Number(task.estimatedHours) || 0;
+      weekData.actualHours += Number(task.actualHours) || 0;
     }
   });
 
@@ -498,7 +498,7 @@ export const exportAnalytics = async (
 
     records = expenses.map((e) => ({
       ID: e.id,
-      "Expense Date": e.expenseDate.toISOString().split("T")[0],
+      "Expense Date": e.expenseDate.toISOString().split("T")[0] ?? "",
       "Project Name": e.project?.name || "N/A",
       Category: e.category,
       Vendor: e.vendor || "N/A",

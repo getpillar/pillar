@@ -34,19 +34,15 @@ export const getBudgetAnalytics = async (
     { estimated: number; actual: number; variance: number; count: number }
   > = {};
   budgetItems.forEach((item) => {
-    if (!byCategory[item.category]) {
-      byCategory[item.category] = {
-        estimated: 0,
-        actual: 0,
-        variance: 0,
-        count: 0,
-      };
+    let cat = byCategory[item.category];
+    if (!cat) {
+      cat = { estimated: 0, actual: 0, variance: 0, count: 0 };
+      byCategory[item.category] = cat;
     }
-    byCategory[item.category].estimated += Number(item.estimatedCost);
-    byCategory[item.category].actual += Number(item.actualCost);
-    byCategory[item.category].variance =
-      byCategory[item.category].estimated - byCategory[item.category].actual;
-    byCategory[item.category].count += 1;
+    cat.estimated += Number(item.estimatedCost);
+    cat.actual += Number(item.actualCost);
+    cat.variance = cat.estimated - cat.actual;
+    cat.count += 1;
   });
 
   const byStatus = {
@@ -69,7 +65,7 @@ export const getBudgetAnalytics = async (
 
   const dailySpending: Record<string, number> = {};
   expenses.forEach((exp) => {
-    const dateKey = exp.expenseDate.toISOString().split("T")[0];
+    const dateKey = exp.expenseDate.toISOString().split("T")[0] ?? "";
     // eslint-disable-next-line security/detect-object-injection
     dailySpending[dateKey] = (dailySpending[dateKey] || 0) + Number(exp.amount);
   });
