@@ -37,7 +37,7 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
 
   fastify.addHook("preHandler", async (request, reply) => {
     // Skip for public routes — match exact path or path segment boundary
-    const pathname = request.url.split("?")[0];
+    const pathname = request.url.split("?")[0] ?? "";
     const isPublic = PUBLIC_PATHS.some(
       (path) => pathname === path || pathname.startsWith(path + "/"),
     );

@@ -334,21 +334,29 @@ const myExtension = Prisma.defineExtension({
             }
 
             // TYPE-CAST-REASON: Dynamic Prisma model access (no typed API)
-            (basePrisma as unknown as DynamicPrisma).systemAuditLog
-              ?.create({
-                data: {
-                  tenantId,
-                  userId: store?.userId || null,
-                  action: operation,
-                  model,
-                  recordId,
-                  oldData: oldData ? JSON.parse(JSON.stringify(oldData)) : null,
-                  newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
-                },
-              })
-              .catch((e: unknown) =>
-                dbLogger.error("Audit log failed to write:", e),
-              );
+            const auditModel = (basePrisma as unknown as DynamicPrisma)
+              .systemAuditLog;
+            if (auditModel && auditModel.create) {
+              auditModel
+                .create({
+                  data: {
+                    tenantId,
+                    userId: store?.userId || null,
+                    action: operation,
+                    model,
+                    recordId,
+                    oldData: oldData
+                      ? JSON.parse(JSON.stringify(oldData))
+                      : null,
+                    newData: newData
+                      ? JSON.parse(JSON.stringify(newData))
+                      : null,
+                  },
+                })
+                .catch((e: unknown) =>
+                  dbLogger.error("Audit log failed to write:", e),
+                );
+            }
           } catch (e) {
             dbLogger.error(`Audit log post-processing failed for ${model}`, e);
           }

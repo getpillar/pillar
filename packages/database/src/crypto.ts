@@ -57,6 +57,9 @@ export function decryptField(cipherTextWithMeta: string): string {
   }
 
   const [ivHex, authTagHex, cipherTextHex] = parts;
+  if (!ivHex || !authTagHex || !cipherTextHex) {
+    throw new Error("Invalid encrypted field format parts");
+  }
 
   const key = getEncryptionKey();
   const iv = Buffer.from(ivHex, "hex");
