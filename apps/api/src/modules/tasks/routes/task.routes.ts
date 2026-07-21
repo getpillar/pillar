@@ -65,7 +65,11 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
       // Ah! I defined bulkCreateTasks(tenantId, projectId, tasks).
       // I should update bulkCreateTasks to just take (tenantId, tasks).
       // Let's assume all tasks in the bulk import belong to the same project for now.
-      const projectId = body[0].projectId;
+      const firstTask = body[0];
+      if (!firstTask) {
+        return sendCreated(reply, { count: 0 });
+      }
+      const projectId = firstTask.projectId;
 
       const result = await TaskService.bulkCreateTasks(
         tenantId,

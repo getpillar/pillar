@@ -6,9 +6,9 @@ export function getStatusColor(status: string): string {
     blocked: "#EF4444",
     on_hold: "#F59E0B",
   };
-  if (Object.prototype.hasOwnProperty.call(colors, status)) {
-    // eslint-disable-next-line security/detect-object-injection
-    return colors[status];
+  const color = colors[status];
+  if (color) {
+    return color;
   }
   return "#6B7280";
 }

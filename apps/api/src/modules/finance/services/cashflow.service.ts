@@ -68,7 +68,7 @@ export const generateCashFlowForecast = async (
   for (let i = 0; i < 90; i++) {
     const simDate = new Date(now);
     simDate.setDate(simDate.getDate() + i);
-    const dateStr = simDate.toISOString().split("T")[0];
+    const dateStr = simDate.toISOString().split("T")[0] ?? "";
 
     let dailyInflow = 0;
     let dailyOutflow = 0;
@@ -135,12 +135,15 @@ export const generateCashFlowForecast = async (
   }
 
   if (alerts.length > 0) {
-    recommendations.push({
-      action: "Accelerate Pay App Submission",
-      impact: Math.abs(alerts[0].amount) * 1.2,
-      description:
-        "Submit the next payment application 5 days early to bridge the upcoming cash gap.",
-    });
+    const firstAlert = alerts[0];
+    if (firstAlert) {
+      recommendations.push({
+        action: "Accelerate Pay App Submission",
+        impact: Math.abs(firstAlert.amount) * 1.2,
+        description:
+          "Submit the next payment application 5 days early to bridge the upcoming cash gap.",
+      });
+    }
   }
 
   // 4. Save to Database

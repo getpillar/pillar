@@ -13,8 +13,12 @@ function parseDurationToMs(duration: string): number {
     return 7 * 24 * 60 * 60 * 1000;
   }
 
-  const value = Number(match[1]);
-  const unit = match[2].toLowerCase();
+  const valueMatch = match[1];
+  const unitMatch = match[2];
+  if (!valueMatch || !unitMatch) return 7 * 24 * 60 * 60 * 1000;
+
+  const value = Number(valueMatch);
+  const unit = unitMatch.toLowerCase();
 
   switch (unit) {
     case "s":

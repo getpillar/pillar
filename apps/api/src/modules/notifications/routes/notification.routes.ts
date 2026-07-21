@@ -114,7 +114,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       reply.raw.setHeader("Connection", "keep-alive");
       reply.raw.setHeader(
         "Access-Control-Allow-Origin",
-        serverConfig.corsOrigin[0],
+        serverConfig.corsOrigin[0] ?? "*",
       );
       reply.raw.flushHeaders();
 
