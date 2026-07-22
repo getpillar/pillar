@@ -31,6 +31,7 @@ export const tenantContext = new AsyncLocalStorage<{
   tenantId?: string;
   userId?: string;
   telemetry?: RequestTelemetry;
+  tx?: Prisma.TransactionClient;
 }>();
 
 // TYPE-CAST-REASON: globalThis typing for singleton pattern (prevents multiple Prisma instances in dev)
@@ -150,7 +151,7 @@ const myExtension = Prisma.defineExtension({
             operation === "findUnique" ? "findFirst" : "findFirstOrThrow";
         }
 
-        // Global Soft Delete Enforcement (Root Queries)
+        // Global Soft Delete Enforcement
         if (softDeletableModels.includes(model)) {
           if (operation === "delete") {
             opToRun = "update";
@@ -206,7 +207,8 @@ const myExtension = Prisma.defineExtension({
               }
               // eslint-disable-next-line security/detect-object-injection
               // TYPE-CAST-REASON: Dynamic Prisma model access (no typed API)
-              oldData = (await (basePrisma as unknown as DynamicPrisma)[
+              const currentClient = store?.tx || basePrisma;
+              oldData = (await (currentClient as unknown as DynamicPrisma)[
                 model
               ]?.findFirst({
                 where: auditWhere,
@@ -263,7 +265,8 @@ const myExtension = Prisma.defineExtension({
           // original operation type.
           // eslint-disable-next-line security/detect-object-injection
           // TYPE-CAST-REASON: Dynamic Prisma model access (no typed API)
-          result = await (basePrisma as unknown as DynamicPrisma)[model]?.[
+          const currentClient = store?.tx || basePrisma;
+          result = await (currentClient as unknown as DynamicPrisma)[model]?.[
             opToRun
           ]?.(queryArgs);
         } else {
@@ -376,3 +379,17 @@ const myExtension = Prisma.defineExtension({
 export const prisma = basePrisma.$extends(
   myExtension,
 ) as unknown as PrismaClient;
+
+export async function runInTransaction<T>(
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  options?: {
+    maxWait?: number;
+    timeout?: number;
+    isolationLevel?: Prisma.TransactionIsolationLevel;
+  },
+): Promise<T> {
+  const store = tenantContext.getStore() || {};
+  return prisma.$transaction(async (tx) => {
+    return tenantContext.run({ ...store, tx }, () => fn(tx));
+  }, options);
+}
