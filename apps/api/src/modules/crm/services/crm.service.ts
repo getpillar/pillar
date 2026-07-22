@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma } from "@pillar/database";
+import { runInTransaction, PrismaClient, Prisma } from "@pillar/database";
 import {
   CreateLeadInput,
   UpdateLeadInput,
@@ -105,7 +105,7 @@ export class CrmService {
   // BOOKINGS (Conversion)
 
   async createBooking(tenantId: string, data: CreateBookingInput) {
-    return this.prisma.$transaction(async (tx) => {
+    return runInTransaction(async (tx) => {
       // 1. Create the booking
       const booking = await tx.booking.create({
         data: {

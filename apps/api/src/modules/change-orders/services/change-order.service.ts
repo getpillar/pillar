@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
 import { calculateChangeOrderSummary } from "@/modules/change-orders/domain/change-order.rules.js";
@@ -130,7 +130,7 @@ export const createChangeOrder = async (params: {
     "CO",
   );
 
-  const changeOrder = await prisma.$transaction(async (tx) => {
+  const changeOrder = await runInTransaction(async (tx) => {
     const co = await tx.changeOrder.create({
       data: {
         tenantId,
@@ -251,7 +251,7 @@ export const approveChangeOrder = async (
     return { error: "INVALID_STATE" };
   }
 
-  await prisma.$transaction(async (tx) => {
+  await runInTransaction(async (tx) => {
     await tx.changeOrder.update({
       where: { id },
       data: {

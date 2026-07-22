@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { backgroundQueue } from "@/common/integrations/notifications.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
@@ -78,7 +78,7 @@ export const addCheckRunItem = async (
     return { error: "NOT_FOUND" };
   }
 
-  const item = await prisma.$transaction(async (tx) => {
+  const item = await runInTransaction(async (tx) => {
     const newItem = await tx.checkRunItem.create({
       data: {
         checkRunId: checkRunId,
@@ -143,7 +143,7 @@ export const processCheckRun = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await runInTransaction(async (tx) => {
     const updatedRun = await tx.checkRun.update({
       where: { id, tenantId },
       data: {
@@ -283,7 +283,7 @@ export const deleteCheckRunItem = async (
     return { error: "NOT_FOUND" };
   }
 
-  await prisma.$transaction(async (tx) => {
+  await runInTransaction(async (tx) => {
     await tx.checkRunItem.delete({ where: { id: itemId } });
 
     const items = await tx.checkRunItem.findMany({ where: { checkRunId: id } });

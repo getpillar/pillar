@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import { calculateBudgetBurndown } from "@/modules/budget/domain/burndown.rules.js";
 
 export const getBudgetAnalytics = async (
@@ -240,7 +240,7 @@ export const updateBudgetThreshold = async (
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await runInTransaction(async (tx) => {
     await tx.budgetItem.updateMany({
       where: { id, tenantId },
       data: { alertThreshold, alertSent: false },
