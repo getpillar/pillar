@@ -1,4 +1,4 @@
-import { prisma, Prisma } from "@pillar/database";
+import { runInTransaction, prisma, Prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { logger } from "@/common/logger.js";
 
@@ -79,7 +79,7 @@ export const createMeeting = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const meeting = await prisma.$transaction(async (tx) => {
+  const meeting = await runInTransaction(async (tx) => {
     const meetingNumber = await generateSequence(
       tx,
       projectId,

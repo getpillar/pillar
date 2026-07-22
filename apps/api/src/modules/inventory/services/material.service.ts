@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import crypto from "crypto";
 import { logger } from "@/common/logger.js";
 import {
@@ -179,7 +179,7 @@ export const logMaterialTransaction = async (
   body: CreateMaterialTransactionInput,
 ) => {
   try {
-    const transaction = await prisma.$transaction(async (tx) => {
+    const transaction = await runInTransaction(async (tx) => {
       const item = await tx.materialItem.findFirst({
         where: { id, tenantId },
       });

@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 
 export const getProjectRetainageRecords = async (
   projectId: string,
@@ -146,7 +146,7 @@ export const approveRetainageRelease = async (
     return { error: "BAD_REQUEST" };
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await runInTransaction(async (tx) => {
     const approvedRelease = await tx.retainageRelease.update({
       where: { id: releaseId },
       data: {

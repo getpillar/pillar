@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import { notifyUsers } from "@/common/integrations/notifications.js";
 import { notifyMentions } from "@/modules/notifications/services/mention.service.js";
 import { generateSequence } from "@/common/utils/sequence.util.js";
@@ -138,7 +138,7 @@ export const createRFI = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const rfi = await prisma.$transaction(
+  const rfi = await runInTransaction(
     async (tx) => {
       const rfiNumber = await generateRFINumber(tx, body.projectId);
 
@@ -242,7 +242,7 @@ export const updateRFI = async (
       distributionUserIds?: string[];
     };
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await runInTransaction(async (tx) => {
     if (distributionUserIds !== undefined) {
       await tx.rFIDistribution.deleteMany({ where: { rfiId: id } });
       if (distributionUserIds?.length) {

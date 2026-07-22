@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import type { CreatePurchaseOrderItemInput } from "@pillar/shared";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { backgroundQueue } from "@/common/integrations/notifications.js";
@@ -101,7 +101,7 @@ export const createPurchaseOrder = async (params: {
 
   const poNumber = await generatePONumber(tenantId, data.projectId);
 
-  const purchaseOrder = await prisma.$transaction(async (tx) => {
+  const purchaseOrder = await runInTransaction(async (tx) => {
     const po = await tx.purchaseOrder.create({
       data: {
         ...data,
@@ -213,7 +213,7 @@ export const addPurchaseOrderItem = async (
 
   const totalCost = Number(data.quantity) * Number(data.unitCost);
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await runInTransaction(async (tx) => {
     const item = await tx.purchaseOrderItem.create({
       data: {
         ...data,
@@ -269,7 +269,7 @@ export const updatePurchaseOrderItem = async (
     return { error: "ITEM_NOT_FOUND" };
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await runInTransaction(async (tx) => {
     const quantity =
       data.quantity !== undefined
         ? Number(data.quantity)
@@ -331,7 +331,7 @@ export const deletePurchaseOrderItem = async (
     return { error: "ITEM_NOT_FOUND" };
   }
 
-  await prisma.$transaction(async (tx) => {
+  await runInTransaction(async (tx) => {
     await tx.purchaseOrderItem.delete({
       where: { id: itemId },
     });
@@ -382,7 +382,7 @@ export const changePurchaseOrderStatus = async (
     updateData.orderDate = new Date();
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await runInTransaction(async (tx) => {
     const result = await tx.purchaseOrder.update({
       where: { id },
       data: updateData,
@@ -460,7 +460,7 @@ export const receivePurchaseOrderItems = async (
     return { error: "BAD_REQUEST" };
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await runInTransaction(async (tx) => {
     let allReceived = true;
     let anyReceived = false;
 

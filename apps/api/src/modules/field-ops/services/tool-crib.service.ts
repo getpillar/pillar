@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { logger } from "@/common/logger.js";
 
@@ -169,7 +169,7 @@ export const checkoutToolCribItem = async (
   },
 ) => {
   try {
-    const checkout = await prisma.$transaction(async (tx) => {
+    const checkout = await runInTransaction(async (tx) => {
       const item = await tx.toolCribItem.findFirst({
         where: { id, tenantId, isActive: true },
       });
@@ -246,7 +246,7 @@ export const returnToolCribItem = async (
   },
 ) => {
   try {
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await runInTransaction(async (tx) => {
       const checkout = await tx.toolCheckout.findFirst({
         where: {
           id: data.checkoutId,

@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 
 export const getFipChecklists = async (
@@ -124,7 +124,7 @@ export const createFipChecklist = async (params: {
     "FIP",
   );
 
-  const checklist = await prisma.$transaction(async (tx) => {
+  const checklist = await runInTransaction(async (tx) => {
     const created = await tx.fipChecklist.create({
       data: {
         tenantId,

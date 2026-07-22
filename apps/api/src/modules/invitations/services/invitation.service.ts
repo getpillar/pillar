@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import crypto from "node:crypto";
 import { serverConfig, authConfig } from "@pillar/config";
 import { hashToken, issueRefreshToken } from "@/common/utils/token.util.js";
@@ -136,7 +136,7 @@ export const acceptInvitation = async (
     passwordHash = await argon2.hash(body.password);
   }
 
-  const acceptedUser = await prisma.$transaction(async (tx) => {
+  const acceptedUser = await runInTransaction(async (tx) => {
     if (!user) {
       user = await tx.user.create({
         data: {

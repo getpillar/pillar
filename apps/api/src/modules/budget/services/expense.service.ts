@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
 
 export const getExpenses = async (
@@ -97,7 +97,7 @@ export const createExpense = async (params: {
     }
   }
 
-  const expense = await prisma.$transaction(async (tx) => {
+  const expense = await runInTransaction(async (tx) => {
     const exp = await tx.expense.create({
       data: {
         ...body,
@@ -142,7 +142,7 @@ export const updateExpense = async (
     ),
   );
 
-  const expense = await prisma.$transaction(async (tx) => {
+  const expense = await runInTransaction(async (tx) => {
     const updatedExp = await tx.expense.update({
       where: { id },
       data: updateData,
@@ -178,7 +178,7 @@ export const deleteExpense = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
-  await prisma.$transaction(async (tx) => {
+  await runInTransaction(async (tx) => {
     await tx.expense.delete({ where: { id } });
     if (existing.budgetItemId) {
       await recalculateBudgetItemActualCost(
@@ -197,7 +197,7 @@ export const approveExpense = async (
   tenantId: string,
   userId: string,
 ) => {
-  const expense = await prisma.$transaction(async (tx) => {
+  const expense = await runInTransaction(async (tx) => {
     const updated = await tx.expense.updateMany({
       where: { id, tenantId, status: "pending" },
       data: { status: "approved", approvedBy: userId, approvedAt: new Date() },
@@ -221,7 +221,7 @@ export const approveExpense = async (
 };
 
 export const rejectExpense = async (id: string, tenantId: string) => {
-  const expense = await prisma.$transaction(async (tx) => {
+  const expense = await runInTransaction(async (tx) => {
     const updated = await tx.expense.updateMany({
       where: { id, tenantId, status: "pending" },
       data: { status: "rejected" },

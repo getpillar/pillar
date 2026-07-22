@@ -8,6 +8,7 @@ import { ProtectedRoutes } from "@/routes/protected.routes";
 import { CustomerRoutes } from "@/routes/domain/customer.routes";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Toaster } from "sonner";
+import type { AuthUser } from "@pillar/shared";
 
 export function AuthBootstrap() {
   const {
@@ -33,7 +34,7 @@ export function AuthBootstrap() {
 
     authApi
       .me()
-      .then((response) => {
+      .then((response: { data: { data: AuthUser } }) => {
         if (cancelled) return;
 
         const profile = response.data.data;

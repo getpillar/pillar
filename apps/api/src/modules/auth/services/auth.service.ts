@@ -1,5 +1,5 @@
 import * as argon2 from "argon2";
-import { prisma } from "@pillar/database";
+import { runInTransaction, prisma } from "@pillar/database";
 import { logger } from "@/common/logger.js";
 import type { Prisma } from "@pillar/database";
 
@@ -39,7 +39,12 @@ export const registerUser = async ({
   password,
   name,
   tenantName,
-}: Record<string, string>) => {
+}: {
+  email: string;
+  password: string;
+  name: string;
+  tenantName: string;
+}) => {
   const existingUser = await prisma.user.findUnique({
     where: { email },
   });
@@ -55,7 +60,7 @@ export const registerUser = async ({
   // eslint-disable-next-line no-constant-condition
   while (true) {
     try {
-      const result = await prisma.$transaction(async (tx) => {
+      const result = await runInTransaction(async (tx) => {
         const user = await tx.user.create({
           data: { email, passwordHash, name },
         });
@@ -105,7 +110,10 @@ export const registerUser = async ({
 export const loginUser = async ({
   email,
   password,
-}: Record<string, string>) => {
+}: {
+  email: string;
+  password: string;
+}) => {
   const user = await prisma.user.findUnique({
     where: { email },
     include: { memberships: { include: { tenant: true } } },
