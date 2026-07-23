@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import type { CreateConnectionDTO } from "@/modules/erp/schemas/erp.schema.js";
 import { ErpSyncEngine } from "@/modules/erp/domain/sync.engine.js";
 import { logger } from "@/common/logger.js";
 
@@ -17,8 +18,7 @@ export const getConnections = async (tenantId: string) => {
 export const createConnection = async (
   tenantId: string,
   userId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: CreateConnectionDTO,
 ) => {
   const existing = await prisma.erpConnection.findFirst({
     where: { tenantId, provider: body.provider },
