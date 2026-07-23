@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import fp from "fastify-plugin";
+import { z } from "zod";
 import { tenantContext } from "@pillar/database";
 import { TTLCache } from "@/common/utils/cache.util.js";
 import {
@@ -61,6 +62,14 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
       request.userId = decoded.sub;
 
       const tenantHeader = request.headers["x-tenant-id"] as string | undefined;
+
+      if (tenantHeader && !z.string().uuid().safeParse(tenantHeader).success) {
+        return sendBadRequest(
+          reply,
+          "BAD_REQUEST",
+          "Invalid X-Tenant-ID header format",
+        );
+      }
 
       // The active tenant is either passed explicitly via header or inferred from JWT
       const activeTenantId = tenantHeader || decoded.tenantId;
