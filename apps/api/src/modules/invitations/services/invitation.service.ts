@@ -2,6 +2,10 @@ import { runInTransaction, prisma } from "@pillar/database";
 import crypto from "node:crypto";
 import { serverConfig, authConfig } from "@pillar/config";
 import { hashToken, issueRefreshToken } from "@/common/utils/token.util.js";
+import type {
+  CreateInvitationDTO,
+  AcceptInvitationDTO,
+} from "@/modules/invitations/schemas/invitation.schema.js";
 
 export const getPendingInvitations = async (tenantId: string) => {
   const invitations = await prisma.invitation.findMany({
@@ -17,8 +21,7 @@ export const getPendingInvitations = async (tenantId: string) => {
 export const createInvitation = async (
   tenantId: string,
   userId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: CreateInvitationDTO,
 ) => {
   const existingMembership = await prisma.tenantMembership.findFirst({
     where: { tenantId, user: { email: body.email } },
@@ -103,10 +106,11 @@ export const validateInvitationToken = async (token: string) => {
 
 export const acceptInvitation = async (
   token: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  jwtSign: (payload: any, options: any) => string,
+  body: AcceptInvitationDTO,
+  jwtSign: (
+    payload: { sub: string; tenantId: string },
+    options: { expiresIn: string | number },
+  ) => string,
 ) => {
   const invitation = await prisma.invitation.findFirst({
     where: {

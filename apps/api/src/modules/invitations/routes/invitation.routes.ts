@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
-import { z } from "zod";
+
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as InvitationService from "@/modules/invitations/services/invitation.service.js";
@@ -16,11 +16,10 @@ import {
   sendBadRequest,
   sendConflict,
 } from "@/common/utils/response.util.js";
-
-const createInvitationSchema = z.object({
-  email: z.string().email(),
-  role: z.enum(["admin", "manager", "member", "viewer", "client"]),
-});
+import {
+  createInvitationSchema,
+  acceptInvitationSchema,
+} from "@/modules/invitations/schemas/invitation.schema.js";
 
 export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
   const authHook = async (request: FastifyRequest, reply: FastifyReply) => {
@@ -98,10 +97,11 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post("/accept/:token", async (request, reply) => {
     const { token } = request.params as { token: string };
+    const body = acceptInvitationSchema.parse(request.body || {});
 
     const result = await InvitationService.acceptInvitation(
       token,
-      request.body || {},
+      body,
       (payload, options) => fastify.jwt.sign(payload, options),
     );
 
