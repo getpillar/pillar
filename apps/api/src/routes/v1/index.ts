@@ -39,11 +39,10 @@ import {
 import {
   checkRunRoutes,
   ledgerRoutes,
-  lienWaiverRoutes,
+  financeRoutes,
   paymentApplicationRoutes,
   perDiemRoutes,
   retainageRoutes,
-  cashFlowRoutes,
 } from "@/modules/finance/index.js";
 import { materialRoutes } from "@/modules/inventory/index.js";
 import { invitationRoutes } from "@/modules/invitations/index.js";
@@ -221,7 +220,7 @@ export async function registerV1Routes(app: FastifyInstance) {
       });
 
       // Financial Compliance & Reports
-      await instance.register(lienWaiverRoutes, { prefix: "/finance" });
+      await instance.register(financeRoutes, { prefix: "/finance" });
       await instance.register(ownerReportRoutes, { prefix: "/reports" });
 
       // ERP Integration
@@ -232,10 +231,6 @@ export async function registerV1Routes(app: FastifyInstance) {
       // Retainage Tracking
       await instance.register(retainageRoutes, {
         prefix: "/retainage",
-      });
-
-      await instance.register(cashFlowRoutes, {
-        prefix: "/finance",
       });
 
       // Utility Locates
