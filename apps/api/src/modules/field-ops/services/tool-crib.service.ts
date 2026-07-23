@@ -214,21 +214,24 @@ export const checkoutToolCribItem = async (
     });
 
     return { data: checkout };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } catch (err: any) {
-    if (err.code === "NOT_FOUND") {
+  } catch (err: unknown) {
+    const error = err as Error & { code?: string; availableQty?: number };
+    if (error.code === "NOT_FOUND") {
       logger.warn(
         { toolCribItemId: id, tenantId },
         "Tool crib item not found for checkout",
       );
       return { error: "NOT_FOUND" };
     }
-    if (err.code === "INSUFFICIENT_QUANTITY") {
+    if (error.code === "INSUFFICIENT_QUANTITY") {
       logger.warn(
         { toolCribItemId: id, tenantId, quantity: data.quantity },
         "Insufficient quantity for checkout",
       );
-      return { error: "INSUFFICIENT_QUANTITY", availableQty: err.availableQty };
+      return {
+        error: "INSUFFICIENT_QUANTITY",
+        availableQty: error.availableQty,
+      };
     }
     logger.error(err, "Error checking out tool crib item");
     throw err;
@@ -290,9 +293,9 @@ export const returnToolCribItem = async (
     });
 
     return { data: result };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } catch (err: any) {
-    if (err.code === "NOT_FOUND") {
+  } catch (err: unknown) {
+    const error = err as Error & { code?: string };
+    if (error.code === "NOT_FOUND") {
       logger.warn(
         { toolCribItemId: id, checkoutId: data.checkoutId, tenantId },
         "Checkout not found or already returned",

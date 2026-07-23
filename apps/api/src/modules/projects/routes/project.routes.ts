@@ -92,9 +92,8 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         const data = await ScopeCreepService.getScopeCreepData(id, tenantId);
         return sendSuccess(reply, data);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } catch (error: any) {
-        if (error.message === "Project not found") {
+      } catch (error: unknown) {
+        if (error instanceof Error && error.message === "Project not found") {
           return sendNotFound(reply, "Project");
         }
         throw error;

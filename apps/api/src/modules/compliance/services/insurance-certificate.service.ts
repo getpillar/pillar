@@ -1,4 +1,8 @@
 import { prisma } from "@pillar/database";
+import type {
+  CreateInsuranceCertificateInput,
+  UpdateInsuranceCertificateInput,
+} from "@pillar/shared";
 
 export function enrichCertificate(cert: Record<string, unknown>) {
   const now = new Date();
@@ -128,11 +132,12 @@ export const getExpiringInsuranceCertificates = async (tenantId: string) => {
   return { data: expiring.map(enrichCertificate) };
 };
 
-export const createInsuranceCertificate = async (params: {
-  tenantId: string;
-  userId?: string;
-  [key: string]: unknown;
-}) => {
+export const createInsuranceCertificate = async (
+  params: CreateInsuranceCertificateInput & {
+    tenantId: string;
+    userId?: string;
+  },
+) => {
   const { tenantId, userId, ...body } = params;
 
   const subcontractor = await prisma.subcontractor.findFirst({
@@ -183,8 +188,7 @@ export const createInsuranceCertificate = async (params: {
 export const updateInsuranceCertificate = async (
   id: string,
   tenantId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: UpdateInsuranceCertificateInput,
 ) => {
   const updateData: Record<string, unknown> = { ...body };
 

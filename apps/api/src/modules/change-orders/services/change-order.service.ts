@@ -1,4 +1,5 @@
 import { runInTransaction, prisma } from "@pillar/database";
+import type { CreateChangeOrderInput } from "@pillar/shared";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
 import { calculateChangeOrderSummary } from "@/modules/change-orders/domain/change-order.rules.js";
@@ -85,23 +86,12 @@ export const getChangeOrderById = async (id: string, tenantId: string) => {
   return { data: changeOrder };
 };
 
-export const createChangeOrder = async (params: {
-  tenantId: string;
-  userId: string;
-  projectId: string;
-  title: string;
-  description?: string;
-  reason?: string;
-  priority?: string;
-  estimatedCost?: number | string;
-  scheduleDays?: number | string;
-  scheduleImpact?: boolean;
-  drawingRef?: string;
-  specSection?: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  items?: any[];
-  [key: string]: unknown;
-}) => {
+export const createChangeOrder = async (
+  params: CreateChangeOrderInput & {
+    tenantId: string;
+    userId: string;
+  },
+) => {
   const { tenantId, userId, projectId, items } = params;
 
   const project = await prisma.project.findFirst({

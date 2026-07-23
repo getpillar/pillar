@@ -1,4 +1,5 @@
 // ESLint disabled for Prisma generic client parameter
+import type { Prisma } from "@pillar/database";
 
 /**
  * Generates an atomic sequential number for a given scope and entity type.
@@ -12,8 +13,7 @@
  * @returns The formatted sequence string (e.g., "RFI-001" or "001")
  */
 export async function generateSequence(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  tx: any,
+  tx: Prisma.TransactionClient,
   scopeId: string,
   entityType: string,
   prefix: string = "",

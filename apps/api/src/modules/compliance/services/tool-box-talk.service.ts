@@ -1,4 +1,9 @@
 import { prisma } from "@pillar/database";
+import type {
+  CreateToolBoxTalkInput,
+  UpdateToolBoxTalkInput,
+  AddAttendeeInput,
+} from "@pillar/shared";
 import { TOOL_BOX_TALK_TEMPLATES } from "@/modules/compliance/domain/tool-box-talk-templates.data.js";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 
@@ -62,16 +67,12 @@ export const getTalkById = async (id: string, tenantId: string) => {
   return { data: { ...talk, attendeeCount: talk.attendees.length } };
 };
 
-export const createTalk = async (params: {
-  tenantId: string;
-  userId: string;
-  projectId: string;
-  scheduledDate: string;
-  title: string;
-  topic: string;
-  content: string;
-  [key: string]: unknown;
-}) => {
+export const createTalk = async (
+  params: CreateToolBoxTalkInput & {
+    tenantId: string;
+    userId: string;
+  },
+) => {
   const { tenantId, userId, ...body } = params;
 
   const project = await prisma.project.findFirst({
@@ -154,8 +155,11 @@ export const createTalkFromTemplate = async (params: {
   return { data: talk };
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const updateTalk = async (id: string, tenantId: string, body: any) => {
+export const updateTalk = async (
+  id: string,
+  tenantId: string,
+  body: UpdateToolBoxTalkInput,
+) => {
   const updateData: Record<string, unknown> = { ...body };
   if (body.scheduledDate)
     updateData.scheduledDate = new Date(body.scheduledDate);
@@ -235,8 +239,7 @@ export const deleteTalk = async (id: string, tenantId: string) => {
 export const addAttendee = async (
   id: string,
   tenantId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: AddAttendeeInput,
 ) => {
   const talk = await prisma.toolBoxTalk.findFirst({
     where: { id, tenantId },
@@ -265,8 +268,7 @@ export const addAttendee = async (
 export const bulkAddAttendees = async (
   id: string,
   tenantId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  attendees: any[],
+  attendees: AddAttendeeInput[],
 ) => {
   const talk = await prisma.toolBoxTalk.findFirst({
     where: { id, tenantId },

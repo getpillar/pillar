@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import type { Prisma } from "@pillar/database";
 
 export const getVersions = async (documentId: string, tenantId: string) => {
   const doc = await prisma.document.findFirst({
@@ -35,8 +36,7 @@ export const createVersion = async (params: {
   mimeType?: string | null;
   sizeBytes?: number | null;
   changeNotes?: string | null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  annotations?: any[];
+  annotations?: Prisma.InputJsonValue[];
 }) => {
   const { tenantId, userId, ...body } = params;
 
@@ -250,8 +250,7 @@ export const updateApproval = async (
     return { error: "NOT_FOUND" };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const updateData: Record<string, any> = {
+  const updateData: Record<string, unknown> = {
     status: data.status,
   };
 
