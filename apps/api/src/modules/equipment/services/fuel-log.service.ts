@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import type { CreateFuelLogInput, UpdateFuelLogInput } from "@pillar/shared";
 import { EMISSION_FACTORS } from "@pillar/shared";
 
 export function computeCo2(fuelType: string, gallons: number): number {
@@ -193,24 +194,12 @@ export const getFuelLogById = async (id: string, tenantId: string) => {
   return { data: log };
 };
 
-export const createFuelLog = async (params: {
-  tenantId: string;
-  userId: string;
-  equipmentId: string;
-  fuelDate: string;
-  fuelType: string;
-  gallons: number | string;
-  fuelSource?: string;
-  projectId?: string;
-  costPerGallon?: number | string;
-  totalCost?: number | string;
-  receiptUrl?: string;
-  meterReading?: number | string;
-  meterUnit?: string;
-  vendorName?: string;
-  notes?: string;
-  [key: string]: unknown;
-}) => {
+export const createFuelLog = async (
+  params: CreateFuelLogInput & {
+    tenantId: string;
+    userId: string;
+  },
+) => {
   const { tenantId, userId } = params;
 
   const equipment = await prisma.equipment.findFirst({
@@ -249,8 +238,7 @@ export const createFuelLog = async (params: {
 export const updateFuelLog = async (
   id: string,
   tenantId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: UpdateFuelLogInput,
 ) => {
   const existing = await prisma.fuelLog.findFirst({ where: { id, tenantId } });
 

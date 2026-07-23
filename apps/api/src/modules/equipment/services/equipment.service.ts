@@ -1,5 +1,13 @@
 import { prisma } from "@pillar/database";
 import { calculateEquipmentStatus } from "@/modules/equipment/domain/equipment.rules.js";
+import type {
+  CreateEquipmentDTO,
+  UpdateEquipmentDTO,
+  CheckoutEquipmentDTO,
+  CheckinEquipmentDTO,
+  CreateMaintenanceDTO,
+  UpdateMaintenanceDTO,
+} from "@/modules/equipment/schemas/equipment.schema.js";
 
 export const getEquipmentList = async (
   tenantId: string,
@@ -80,11 +88,12 @@ export const getEquipmentById = async (id: string, tenantId: string) => {
   return { data: equipment };
 };
 
-export const createEquipment = async (params: {
-  tenantId: string;
-  userId: string;
-  [key: string]: unknown;
-}) => {
+export const createEquipment = async (
+  params: CreateEquipmentDTO & {
+    tenantId: string;
+    userId: string;
+  },
+) => {
   const { tenantId, userId, ...body } = params;
 
   const existing = await prisma.equipment.findFirst({
@@ -152,8 +161,7 @@ export const updateEquipment = async (
   id: string,
   tenantId: string,
   userId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: UpdateEquipmentDTO,
 ) => {
   const existing = await prisma.equipment.findFirst({
     where: { id, tenantId },
@@ -209,8 +217,7 @@ export const checkoutEquipment = async (
   id: string,
   tenantId: string,
   userId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: CheckoutEquipmentDTO,
 ) => {
   const equipment = await prisma.equipment.findFirst({
     where: { id, tenantId },
@@ -281,8 +288,7 @@ export const checkinEquipment = async (
   id: string,
   tenantId: string,
   userId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: CheckinEquipmentDTO,
 ) => {
   const equipment = await prisma.equipment.findFirst({
     where: { id, tenantId },
@@ -373,11 +379,12 @@ export const getEquipmentHistory = async (id: string, tenantId: string) => {
   return { data: history };
 };
 
-export const scheduleMaintenance = async (params: {
-  tenantId: string;
-  userId: string;
-  [key: string]: unknown;
-}) => {
+export const scheduleMaintenance = async (
+  params: CreateMaintenanceDTO & {
+    tenantId: string;
+    userId: string;
+  },
+) => {
   const { tenantId, userId, ...body } = params;
 
   const equipment = await prisma.equipment.findFirst({
@@ -435,8 +442,7 @@ export const updateMaintenanceRecord = async (
   id: string,
   tenantId: string,
   userId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: UpdateMaintenanceDTO,
 ) => {
   const maintenance = await prisma.equipmentMaintenance.findFirst({
     where: { id, tenantId },
@@ -525,8 +531,7 @@ export const getDueMaintenance = async (tenantId: string, days: number) => {
     take: 50,
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const enriched = dueMaintenance.map((m: any) => ({
+  const enriched = dueMaintenance.map((m) => ({
     ...m,
     isOverdue: new Date(m.scheduledDate) < now,
     daysUntilDue: Math.ceil(
@@ -603,13 +608,9 @@ export const getEquipmentAnalytics = async (
         totalCurrentValue: valueResult._sum.currentValue?.toNumber() || 0,
         assignmentsInPeriod: assignmentStats.length,
       },
-      byStatus: Object.fromEntries(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        byStatus.map((s: any) => [s.status, s._count]),
-      ),
+      byStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count])),
       byCategory: Object.fromEntries(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        byCategory.map((c: any) => [c.category, c._count]),
+        byCategory.map((c) => [c.category, c._count]),
       ),
       maintenance: {
         completedCount: maintenanceCosts._count,
