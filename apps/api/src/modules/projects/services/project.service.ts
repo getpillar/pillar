@@ -1,6 +1,7 @@
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
 import { logger } from "@/common/logger.js";
+import type { UpdateProjectDTO } from "@/modules/projects/schemas/project.schema.js";
 
 export const getProjects = async (params: {
   tenantId: string;
@@ -85,7 +86,7 @@ export const createProject = async (params: {
 export const updateProject = async (
   id: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: UpdateProjectDTO,
 ) => {
   const { startDate, estimatedEnd, ...rest } = data;
 
