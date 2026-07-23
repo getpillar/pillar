@@ -10,7 +10,7 @@ import { generateProjectForecast } from "@/modules/analytics/services/forecaster
 import { generateRiskRadar } from "@/modules/analytics/services/risk-radar.service.js";
 import { generateCashFlowForecast } from "@/modules/finance/services/cashflow.service.js";
 import { bulkCreateBudgetItems } from "@/modules/budget/services/budget.service.js";
-import { prisma } from "@pillar/database";
+import { prisma, tenantContext } from "@pillar/database";
 import { logger } from "@/common/logger.js";
 
 const connection = createRedisConnection();
@@ -22,120 +22,123 @@ const worker = new Worker(
   async (job: Job) => {
     logger.info(`[Worker] Processing job ${job.id} of type ${job.name}`);
 
-    switch (job.name) {
-      case "process-notifications":
-        logger.info(
-          `[Worker] Processing notifications for type: ${job.data.type}`,
-        );
-        await processNotificationsWork(prisma, job.data);
-        logger.info(`[Worker] Notifications dispatched!`);
-        break;
-      case "generate-pdf":
-        logger.info(
-          `[Worker] Generating PDF for document: ${job.data.documentId}`,
-        );
-        // simulate work
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-        logger.info(`[Worker] PDF generated: ${job.data.documentId}`);
-        break;
-      case "generate-lien-waiver": {
-        logger.info(
-          `[Worker] Generating Lien Waiver PDF for project: ${job.data.projectId}`,
-        );
-        const waiverUrl = await generateLienWaiverPdf({
-          tenantId: job.data.tenantId,
-          projectId: job.data.projectId,
-          waiverId: job.data.waiverId,
-          type: job.data.type,
-          amount: Number(job.data.amount),
-        });
-        await prisma.lienWaiver.update({
-          where: { id: job.data.waiverId },
-          data: { documentUrl: waiverUrl, status: "PENDING_SIGNATURE" },
-        });
-        logger.info(`[Worker] Lien Waiver generated: ${waiverUrl}`);
-        break;
-      }
-      case "generate-owner-report": {
-        logger.info(
-          `[Worker] Generating Owner Report PDF for project: ${job.data.projectId}`,
-        );
-        const reportUrl = await generateOwnerWeeklyReportPdf({
-          tenantId: job.data.tenantId,
-          projectId: job.data.projectId,
-          reportId: job.data.reportId,
-          startDate: new Date(job.data.startDate),
-          endDate: new Date(job.data.endDate),
-        });
-        await prisma.ownerWeeklyReport.update({
-          where: { id: job.data.reportId },
-          data: { documentUrl: reportUrl, status: "COMPLETED" },
-        });
-        logger.info(`[Worker] Owner Report generated: ${reportUrl}`);
-        break;
-      }
-      case "send-email":
-        logger.info(`[Worker] Sending email to: ${job.data.to}`);
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        logger.info(`[Worker] Email sent!`);
-        break;
-      case "generate-project-forecast":
-        logger.info(
-          `[Worker] Generating project forecast for project: ${job.data.projectId}`,
-        );
-        await generateProjectForecast(job.data.projectId, job.data.tenantId);
-        logger.info(
-          `[Worker] Project forecast generated for ${job.data.projectId}`,
-        );
-        break;
-      case "generate-cashflow-forecast":
-        logger.info(
-          `[Worker] Generating cash flow forecast for project: ${job.data.projectId}`,
-        );
-        await generateCashFlowForecast(job.data.projectId, job.data.tenantId);
-        logger.info(
-          `[Worker] Cash flow forecast generated for ${job.data.projectId}`,
-        );
-        break;
-      case "generate-risk-radar":
-        logger.info(
-          `[Worker] Generating risk radar for project: ${job.data.projectId}`,
-        );
-        await generateRiskRadar(job.data.projectId, job.data.tenantId);
-        logger.info(`[Worker] Risk radar generated for ${job.data.projectId}`);
-        break;
-      case "bulk-import-budget": {
-        logger.info(
-          `[Worker] Processing bulk import of ${job.data.items?.length || 0} items for project: ${job.data.projectId}`,
-        );
+    const tenantId = job.data?.tenantId;
 
-        // Simulating validation dry-run
-        await job.updateProgress(10);
-        const { redis } = await import("@/common/redis.js");
-
-        await bulkCreateBudgetItems(
-          job.data.tenantId,
-          job.data.projectId,
-          job.data.items,
-        );
-
-        await job.updateProgress(100);
-
-        // Notify frontend that bulk import is complete
-        await redis.publish(
-          `user:notifications:${job.data.tenantId}`,
-          JSON.stringify({
-            type: "BULK_IMPORT_COMPLETED",
+    await tenantContext.run({ tenantId }, async () => {
+      switch (job.name) {
+        case "process-notifications":
+          logger.info(
+            `[Worker] Processing notifications for type: ${job.data.type}`,
+          );
+          await processNotificationsWork(prisma, job.data);
+          logger.info(`[Worker] Notifications dispatched!`);
+          break;
+        case "generate-pdf":
+          logger.info(
+            `[Worker] Generating PDF for document: ${job.data.documentId}`,
+          );
+          throw new Error("Not implemented: generate-pdf");
+        case "generate-lien-waiver": {
+          logger.info(
+            `[Worker] Generating Lien Waiver PDF for project: ${job.data.projectId}`,
+          );
+          const waiverUrl = await generateLienWaiverPdf({
+            tenantId: job.data.tenantId,
             projectId: job.data.projectId,
-          }),
-        );
+            waiverId: job.data.waiverId,
+            type: job.data.type,
+            amount: Number(job.data.amount),
+          });
+          await prisma.lienWaiver.update({
+            where: { id: job.data.waiverId },
+            data: { documentUrl: waiverUrl, status: "PENDING_SIGNATURE" },
+          });
+          logger.info(`[Worker] Lien Waiver generated: ${waiverUrl}`);
+          break;
+        }
+        case "generate-owner-report": {
+          logger.info(
+            `[Worker] Generating Owner Report PDF for project: ${job.data.projectId}`,
+          );
+          const reportUrl = await generateOwnerWeeklyReportPdf({
+            tenantId: job.data.tenantId,
+            projectId: job.data.projectId,
+            reportId: job.data.reportId,
+            startDate: new Date(job.data.startDate),
+            endDate: new Date(job.data.endDate),
+          });
+          await prisma.ownerWeeklyReport.update({
+            where: { id: job.data.reportId },
+            data: { documentUrl: reportUrl, status: "COMPLETED" },
+          });
+          logger.info(`[Worker] Owner Report generated: ${reportUrl}`);
+          break;
+        }
+        case "send-email":
+          logger.info(`[Worker] Sending email to: ${job.data.to}`);
+          throw new Error("Not implemented: send-email");
+        case "generate-project-forecast":
+          logger.info(
+            `[Worker] Generating project forecast for project: ${job.data.projectId}`,
+          );
+          await generateProjectForecast(job.data.projectId, job.data.tenantId);
+          logger.info(
+            `[Worker] Project forecast generated for ${job.data.projectId}`,
+          );
+          break;
+        case "generate-cashflow-forecast":
+          logger.info(
+            `[Worker] Generating cash flow forecast for project: ${job.data.projectId}`,
+          );
+          await generateCashFlowForecast(job.data.projectId, job.data.tenantId);
+          logger.info(
+            `[Worker] Cash flow forecast generated for ${job.data.projectId}`,
+          );
+          break;
+        case "generate-risk-radar":
+          logger.info(
+            `[Worker] Generating risk radar for project: ${job.data.projectId}`,
+          );
+          await generateRiskRadar(job.data.projectId, job.data.tenantId);
+          logger.info(
+            `[Worker] Risk radar generated for ${job.data.projectId}`,
+          );
+          break;
+        case "bulk-import-budget": {
+          logger.info(
+            `[Worker] Processing bulk import of ${job.data.items?.length || 0} items for project: ${job.data.projectId}`,
+          );
 
-        logger.info(`[Worker] Bulk import completed for ${job.data.projectId}`);
-        break;
+          // Simulating validation dry-run
+          await job.updateProgress(10);
+          const { redis } = await import("@/common/redis.js");
+
+          await bulkCreateBudgetItems(
+            job.data.tenantId,
+            job.data.projectId,
+            job.data.items,
+          );
+
+          await job.updateProgress(100);
+
+          // Notify frontend that bulk import is complete
+          await redis.publish(
+            `user:notifications:${job.data.tenantId}`,
+            JSON.stringify({
+              type: "BULK_IMPORT_COMPLETED",
+              projectId: job.data.projectId,
+            }),
+          );
+
+          logger.info(
+            `[Worker] Bulk import completed for ${job.data.projectId}`,
+          );
+          break;
+        }
+        default:
+          logger.warn(`[Worker] Unknown job type: ${job.name}`);
       }
-      default:
-        logger.warn(`[Worker] Unknown job type: ${job.name}`);
-    }
+    });
     return { success: true };
   },
   { connection: connection as unknown as ConnectionOptions },
