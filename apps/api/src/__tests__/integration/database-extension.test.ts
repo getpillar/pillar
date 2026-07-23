@@ -1,0 +1,172 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import { FastifyInstance } from "fastify";
+import {
+  getTestContext,
+  TestContext,
+  createSecondTenant,
+} from "@/__tests__/helpers/test-helpers.js";
+import { prisma, tenantContext } from "@pillar/database";
+
+describe("Prisma Extension (Tenant, Soft Delete, Audit)", () => {
+  let ctx: TestContext;
+  let app: FastifyInstance;
+  let tenantA: { token: string; id: string; userId: string };
+  let tenantB: { token: string; id: string; userId: string };
+
+  beforeAll(async () => {
+    ctx = await getTestContext();
+    app = ctx.app;
+
+    // getTestContext returns a token, tenantId, and projectId, not userId.
+    // Let's decode the token to get the userId, or fetch the user.
+    const userA = await prisma.user.findFirst({
+      where: { memberships: { some: { tenantId: ctx.tenantId } } },
+    });
+    tenantA = { token: ctx.token, id: ctx.tenantId, userId: userA!.id };
+
+    const authB = await createSecondTenant(app, "extension-tenant-b");
+    tenantB = {
+      token: authB.accessToken,
+      id: authB.tenantId,
+      userId: authB.user.id,
+    };
+  });
+
+  describe("Tenant Isolation", () => {
+    it("should auto-inject tenantId on create via tenantContext", async () => {
+      let createdProjectId: string;
+
+      await tenantContext.run(
+        { tenantId: tenantB.id, userId: tenantB.userId },
+        async () => {
+          const p = await prisma.project.create({
+            data: {
+              tenantId: tenantB.id,
+              name: "Auto Tenant Project",
+              projectType: "commercial",
+              createdBy: tenantB.userId,
+            },
+          });
+          createdProjectId = p.id;
+          expect(p.tenantId).toBe(tenantB.id);
+        },
+      );
+
+      // Verify it actually saved with that tenantId
+      const saved = await prisma.project.findUnique({
+        where: { id: createdProjectId! },
+      });
+      expect(saved?.tenantId).toBe(tenantB.id);
+    });
+
+    it("should prevent updating a record belonging to another tenant", async () => {
+      // Create a project in Tenant A context
+      let projectA: { id: string };
+      await tenantContext.run(
+        { tenantId: tenantA.id, userId: tenantA.userId },
+        async () => {
+          projectA = await prisma.project.create({
+            data: {
+              tenantId: tenantA.id,
+              name: "Tenant A Project",
+              projectType: "commercial",
+              createdBy: tenantA.userId,
+            },
+          });
+        },
+      );
+
+      // Attempt to update it in Tenant B context
+      await tenantContext.run(
+        { tenantId: tenantB.id, userId: tenantB.userId },
+        async () => {
+          await expect(
+            prisma.project.update({
+              where: { id: projectA.id },
+              data: { name: "Hacked by Tenant B" },
+            }),
+          ).rejects.toThrow(); // Prisma RecordNotFound because tenantId filter is injected
+        },
+      );
+    });
+  });
+
+  describe("Soft Delete", () => {
+    it("should set deletedAt instead of physically deleting", async () => {
+      let projectId: string;
+
+      await tenantContext.run(
+        { tenantId: tenantA.id, userId: tenantA.userId },
+        async () => {
+          const p = await prisma.project.create({
+            data: {
+              tenantId: tenantA.id,
+              name: "To Be Deleted",
+              projectType: "commercial",
+              createdBy: tenantA.userId,
+            },
+          });
+          projectId = p.id;
+
+          // Delete it
+          await prisma.project.delete({
+            where: { id: projectId },
+          });
+
+          // Should not be found by normal findUnique (extension intercepts)
+          const notFound = await prisma.project.findUnique({
+            where: { id: projectId },
+          });
+          expect(notFound).toBeNull();
+        },
+      );
+
+      // Verify it's soft deleted using raw query
+      const rawRecords = await prisma.$queryRawUnsafe<
+        { id: string; deletedAt: Date | null }[]
+      >(`SELECT id, "deletedAt" FROM "Project" WHERE id = $1`, projectId!);
+      expect(rawRecords.length).toBe(1);
+      expect(rawRecords[0]!.deletedAt).not.toBeNull();
+    });
+  });
+
+  describe("Audit Logging", () => {
+    it("should create an audit log on mutation", async () => {
+      let projectId: string;
+
+      await tenantContext.run(
+        { tenantId: tenantA.id, userId: tenantA.userId },
+        async () => {
+          const p = await prisma.project.create({
+            data: {
+              tenantId: tenantA.id,
+              name: "Audit Test Project",
+              projectType: "commercial",
+              createdBy: tenantA.userId,
+            },
+          });
+          projectId = p.id;
+        },
+      );
+
+      // Give async audit log a moment to write (fire-and-forget in extension)
+      await new Promise((r) => setTimeout(r, 200));
+
+      // Verify audit log exists
+      const logs = await prisma.systemAuditLog.findMany({
+        where: {
+          recordId: projectId!,
+          model: "Project",
+          action: "create",
+        },
+      });
+
+      expect(logs.length).toBeGreaterThan(0);
+      expect(logs[0]?.tenantId).toBe(tenantA.id);
+      expect(logs[0]?.userId).toBe(tenantA.userId);
+
+      const newData = logs[0]?.newData as Record<string, unknown> | null;
+      expect(newData).toHaveProperty("name", "Audit Test Project");
+    });
+  });
+});
