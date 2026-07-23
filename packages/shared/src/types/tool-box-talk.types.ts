@@ -96,3 +96,12 @@ export interface CreateToolBoxTalkInput {
 }
 
 export type UpdateToolBoxTalkInput = Partial<CreateToolBoxTalkInput>;
+
+export interface AddAttendeeInput {
+  workerId?: string;
+  attendeeName: string;
+  company?: string;
+  trade?: string;
+  signatureData?: string;
+  acknowledged?: boolean;
+}
