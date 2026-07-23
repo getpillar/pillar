@@ -6,6 +6,7 @@ import { TTLCache } from "@/common/utils/cache.util.js";
 import {
   sendBadRequest,
   sendUnauthorized,
+  sendForbidden,
 } from "@/common/utils/response.util.js";
 
 const PUBLIC_PATHS = [
@@ -100,13 +101,11 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
       }
 
       if (!membershipData) {
-        return reply.status(403).send({
-          success: false,
-          error: {
-            code: "FORBIDDEN",
-            message: "No access to the requested tenant",
-          },
-        });
+        return sendForbidden(
+          reply,
+          "FORBIDDEN",
+          "No access to the requested tenant",
+        );
       }
 
       request.tenantId = activeTenantId;
