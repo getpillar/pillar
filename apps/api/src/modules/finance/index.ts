@@ -1,4 +1,5 @@
 export * from "@/modules/finance/routes/check-run.routes.js";
+export * from "@/modules/finance/routes/finance.routes.js";
 export * from "@/modules/finance/routes/lien-waiver.routes.js";
 export * from "@/modules/finance/routes/per-diem.routes.js";
 export * from "@/modules/finance/routes/retainage.routes.js";
