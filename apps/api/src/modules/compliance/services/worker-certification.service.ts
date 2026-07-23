@@ -1,4 +1,8 @@
 import { prisma } from "@pillar/database";
+import type {
+  CreateWorkerCertificationInput,
+  UpdateWorkerCertificationInput,
+} from "@pillar/shared";
 
 export function enrichCert(cert: Record<string, unknown>) {
   const now = new Date();
@@ -68,17 +72,12 @@ export const getExpiringCertifications = async (tenantId: string) => {
   return { data: certs.map(enrichCert) };
 };
 
-export const createCertification = async (params: {
-  tenantId: string;
-  userId?: string;
-  workerId: string;
-  certName: string;
-  category: string;
-  issuedAt: string;
-  expiresAt?: string;
-  reminderDays?: number;
-  [key: string]: unknown;
-}) => {
+export const createCertification = async (
+  params: CreateWorkerCertificationInput & {
+    tenantId: string;
+    userId?: string;
+  },
+) => {
   const { tenantId, userId, ...body } = params;
 
   const worker = await prisma.worker.findFirst({
@@ -123,8 +122,7 @@ export const createCertification = async (params: {
 export const updateCertification = async (
   id: string,
   tenantId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: UpdateWorkerCertificationInput,
 ) => {
   const updateData: Record<string, unknown> = { ...body };
   if (body.issuedAt) updateData.issuedAt = new Date(body.issuedAt);

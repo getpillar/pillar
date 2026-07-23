@@ -1,4 +1,8 @@
 import { prisma } from "@pillar/database";
+import type {
+  CreateMileageLogInput,
+  UpdateMileageLogInput,
+} from "@pillar/shared";
 
 export const getEquipmentMileageLogs = async (
   equipmentId: string,
@@ -151,23 +155,12 @@ export const getMileageLogById = async (id: string, tenantId: string) => {
   return { data: log };
 };
 
-export const createMileageLog = async (params: {
-  tenantId: string;
-  userId: string;
-  equipmentId: string;
-  tripDate: string;
-  purpose: string;
-  odometerStart: number | string;
-  odometerEnd: number | string;
-  tripType: string;
-  projectId?: string;
-  fromLocation?: string;
-  toLocation?: string;
-  isRoundTrip?: boolean;
-  irsRate?: number | string;
-  notes?: string;
-  [key: string]: unknown;
-}) => {
+export const createMileageLog = async (
+  params: CreateMileageLogInput & {
+    tenantId: string;
+    userId: string;
+  },
+) => {
   const { tenantId, userId } = params;
 
   const equipment = await prisma.equipment.findFirst({
@@ -217,8 +210,7 @@ export const createMileageLog = async (params: {
 export const updateMileageLog = async (
   id: string,
   tenantId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: UpdateMileageLogInput,
 ) => {
   const existing = await prisma.mileageLog.findFirst({
     where: { id, tenantId },

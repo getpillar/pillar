@@ -59,7 +59,7 @@ const updatePhotoSchema = z.object({
           text: z.string().optional(),
           color: z.string().optional(),
         })
-        .catchall(z.any()),
+        .catchall(z.unknown()),
     )
     .optional(),
 });

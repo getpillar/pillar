@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
+
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import * as ErpConnectionService from "@/modules/erp/services/erp-connection.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -14,17 +14,7 @@ import {
   sendCreated,
   sendNotFound,
 } from "@/common/utils/response.util.js";
-
-const createConnectionSchema = z.object({
-  provider: z.enum([
-    "quickbooks_online",
-    "sage_300",
-    "procore",
-    "xero",
-    "custom",
-  ]),
-  displayName: z.string().min(1),
-});
+import { createConnectionSchema } from "@/modules/erp/schemas/erp.schema.js";
 
 export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {

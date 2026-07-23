@@ -1,14 +1,13 @@
 import crypto from "node:crypto";
 import { securityConfig } from "@pillar/config";
+import type { FastifyBaseLogger } from "fastify";
 
 export const processWebhook = async (
   provider: string,
   signature: string | string[] | undefined,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body: any,
+  body: unknown,
   rawBody: string | Buffer | undefined,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  logger: any,
+  logger: FastifyBaseLogger,
 ) => {
   if (!signature || typeof signature !== "string") {
     logger.warn(`Webhook received from ${provider} without valid signature.`);
