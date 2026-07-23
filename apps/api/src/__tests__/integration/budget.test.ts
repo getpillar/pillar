@@ -67,4 +67,62 @@ describe("Budget API", () => {
 
     expect(response.statusCode).toBe(400);
   });
+
+  it("PATCH /budget/:id should update a budget item and recalculate", async () => {
+    // 1. Create
+    const createRes = await injectAuthenticated(app, token, {
+      method: "POST",
+      url: "/api/v1/budget",
+      payload: {
+        projectId,
+        description: "Plumbing",
+        estimatedCost: 10000.0,
+        category: "subcontractor",
+      },
+    });
+    const budgetId = createRes.json().data.id;
+
+    // 2. Update actual cost
+    const updateRes = await injectAuthenticated(app, token, {
+      method: "PATCH",
+      url: `/api/v1/budget/${budgetId}`,
+      payload: {
+        actualCost: 12000.0,
+      },
+    });
+
+    expect(updateRes.statusCode).toBe(200);
+    const { data } = updateRes.json();
+    expect(data.actualCost).toBe("12000"); // Decimal comes back as string
+
+    // Variance should be updated (10000 - 12000 = -2000)
+    expect(data.variance).toBe("-2000");
+  });
+
+  it("DELETE /budget/:id should soft-delete the budget item", async () => {
+    const createRes = await injectAuthenticated(app, token, {
+      method: "POST",
+      url: "/api/v1/budget",
+      payload: {
+        projectId,
+        description: "Temporary Fencing",
+        estimatedCost: 500.0,
+        category: "other",
+      },
+    });
+    const budgetId = createRes.json().data.id;
+
+    const deleteRes = await injectAuthenticated(app, token, {
+      method: "DELETE",
+      url: `/api/v1/budget/${budgetId}`,
+    });
+    expect(deleteRes.statusCode).toBe(204);
+
+    // Verify it cannot be found
+    const getRes = await injectAuthenticated(app, token, {
+      method: "GET",
+      url: `/api/v1/budget/${budgetId}`,
+    });
+    expect(getRes.statusCode).toBe(404);
+  });
 });

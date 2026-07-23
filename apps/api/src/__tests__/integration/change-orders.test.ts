@@ -55,4 +55,59 @@ describe("Change Orders API", () => {
     expect(response.statusCode).toBe(400);
     expect(response.json().error.code).toBe("VALIDATION_ERROR");
   });
+
+  it("POST /change-orders/:id/items should add an item and update estimated cost", async () => {
+    // 1. Create a draft CO
+    const coRes = await injectAuthenticated(app, token, {
+      method: "POST",
+      url: "/api/v1/change-orders",
+      payload: {
+        projectId,
+        title: "Test CO for Items",
+      },
+    });
+    const coId = coRes.json().data.id;
+
+    // 2. Add an item
+    const itemRes = await injectAuthenticated(app, token, {
+      method: "POST",
+      url: `/api/v1/change-orders/${coId}/items`,
+      payload: {
+        category: "materials",
+        description: "Drywall",
+        quantity: 10,
+        unitCost: 15.5,
+      },
+    });
+    expect(itemRes.statusCode).toBe(201);
+
+    // 3. Verify total estimated cost updated on CO (10 * 15.5 = 155)
+    const getRes = await injectAuthenticated(app, token, {
+      method: "GET",
+      url: `/api/v1/change-orders/${coId}`,
+    });
+    const { data } = getRes.json();
+    expect(data.estimatedCost).toBe("155");
+    expect(data.items.length).toBe(1);
+    expect(data.items[0].totalCost).toBe("155");
+  });
+
+  it("POST /change-orders/:id/submit should transition draft to submitted", async () => {
+    const coRes = await injectAuthenticated(app, token, {
+      method: "POST",
+      url: "/api/v1/change-orders",
+      payload: {
+        projectId,
+        title: "To Be Submitted",
+      },
+    });
+    const coId = coRes.json().data.id;
+
+    const submitRes = await injectAuthenticated(app, token, {
+      method: "POST",
+      url: `/api/v1/change-orders/${coId}/submit`,
+    });
+    expect(submitRes.statusCode).toBe(200);
+    expect(submitRes.json().data.status).toBe("submitted");
+  });
 });
