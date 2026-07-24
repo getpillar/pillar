@@ -315,6 +315,7 @@ model Project {
   @@index([status])
   @@index([deletedAt])
   @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
   @@map("projects")
 }
 
@@ -466,6 +467,7 @@ model BudgetItem {
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([category])
+  @@index([tenantId, deletedAt])
   @@map("budget_items")
 }
 
@@ -528,6 +530,7 @@ model Expense {
   @@index([budgetItemId])
   @@index([expenseDate])
   @@index([projectId, status])
+  @@index([tenantId, deletedAt])
   @@map("expenses")
 }
 
@@ -651,6 +654,8 @@ model Task {
   @@index([dueDate])
   @@index([projectId, status])
   @@index([tenantId, assignedTo])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
   @@map("tasks")
 }
 
@@ -706,6 +711,7 @@ model Subcontractor {
   @@index([tenantId])
   @@index([trade])
   @@index([isActive])
+  @@index([tenantId, deletedAt])
   @@map("subcontractors")
 }
 
@@ -767,6 +773,7 @@ model InsuranceCertificate {
   @@index([expirationDate])
   @@index([status])
   @@index([certificateType])
+  @@index([tenantId, deletedAt])
   @@map("insurance_certificates")
 }
 
@@ -897,6 +904,7 @@ model Document {
   @@index([projectId, tenantId])
   @@index([lockedById])
   @@index([projectId, type])
+  @@index([tenantId, deletedAt])
   @@map("documents")
 }
 
@@ -1071,6 +1079,8 @@ model RFI {
   @@index([ballInCourt])
   @@index([dateRequired])
   @@index([assignedToId])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
   @@map("rfis")
 }
 
@@ -1684,6 +1694,8 @@ model SafetyIncident {
   @@index([severity])
   @@index([incidentType])
   @@index([incidentDate])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
   @@map("safety_incidents")
 }
 
@@ -1761,6 +1773,8 @@ model ChangeOrder {
   @@index([projectId, tenantId])
   @@index([status])
   @@index([requestedBy])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
   @@map("change_orders")
 }
 
@@ -2521,6 +2535,7 @@ model PurchaseOrder {
   @@index([status])
   @@index([vendorId])
   @@index([requiredByDate])
+  @@index([tenantId, status])
   @@map("purchase_orders")
 }
 
@@ -3006,6 +3021,7 @@ model MaterialItem {
   @@index([barcode])
   @@index([category])
   @@index([status])
+  @@index([tenantId, deletedAt])
   @@map("material_items")
 }
 
