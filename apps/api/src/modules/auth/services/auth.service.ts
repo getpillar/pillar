@@ -2,6 +2,11 @@ import * as argon2 from "argon2";
 import { runInTransaction, prisma } from "@pillar/database";
 import { logger } from "@/common/logger.js";
 import type { Prisma } from "@pillar/database";
+import { authConfig } from "@pillar/config";
+import { issueRefreshToken } from "@/common/utils/token.util.js";
+import { TTLCache } from "@/common/utils/cache.util.js";
+
+const userProfileCache = new TTLCache<UserWithMemberships | null>(60 * 1000);
 
 export type UserWithMemberships = Prisma.UserGetPayload<{
   include: { memberships: { include: { tenant: true } } };
@@ -34,17 +39,23 @@ async function generateUniqueTenantSlug(
   return slug;
 }
 
-export const registerUser = async ({
-  email,
-  password,
-  name,
-  tenantName,
-}: {
-  email: string;
-  password: string;
-  name: string;
-  tenantName: string;
-}) => {
+export const registerUser = async (
+  {
+    email,
+    password,
+    name,
+    tenantName,
+  }: {
+    email: string;
+    password: string;
+    name: string;
+    tenantName: string;
+  },
+  signJwt: (
+    payload: Record<string, unknown>,
+    options?: Record<string, unknown>,
+  ) => string,
+) => {
   const existingUser = await prisma.user.findUnique({
     where: { email },
   });
@@ -82,7 +93,20 @@ export const registerUser = async ({
         { userId: result.user.id, tenantId: result.tenant.id },
         "User registered successfully",
       );
-      return { data: result };
+
+      const accessToken = signJwt(
+        { sub: result.user.id, tenantId: result.tenant.id },
+        { expiresIn: authConfig.jwtExpiresIn },
+      );
+      const refreshToken = await issueRefreshToken(prisma, result.user.id);
+
+      return {
+        data: {
+          user: result.user,
+          tenant: result.tenant,
+          tokens: { accessToken, refreshToken, expiresIn: 900 },
+        },
+      };
     } catch (error: unknown) {
       if (
         (error as { code?: string; meta?: { target?: unknown } }).code ===
@@ -107,13 +131,19 @@ export const registerUser = async ({
   }
 };
 
-export const loginUser = async ({
-  email,
-  password,
-}: {
-  email: string;
-  password: string;
-}) => {
+export const loginUser = async (
+  {
+    email,
+    password,
+  }: {
+    email: string;
+    password: string;
+  },
+  signJwt: (
+    payload: Record<string, unknown>,
+    options?: Record<string, unknown>,
+  ) => string,
+) => {
   const user = await prisma.user.findUnique({
     where: { email },
     include: { memberships: { include: { tenant: true } } },
@@ -147,8 +177,20 @@ export const loginUser = async ({
     data: { lastLoginAt: new Date() },
   });
 
+  const accessToken = signJwt(
+    { sub: user.id, tenantId: defaultMembership.tenantId },
+    { expiresIn: authConfig.jwtExpiresIn },
+  );
+  const refreshToken = await issueRefreshToken(prisma, user.id);
+
   logger.info({ userId: user.id }, "User logged in successfully");
-  return { data: { user, defaultMembership } };
+  return {
+    data: {
+      user,
+      defaultMembership,
+      tokens: { accessToken, refreshToken, expiresIn: 900 },
+    },
+  };
 };
 
 export const revokeRefreshTokenFamily = async (hashedToken: string) => {
@@ -168,7 +210,13 @@ export const revokeRefreshTokenFamily = async (hashedToken: string) => {
   return { success: true };
 };
 
-export const verifyRefreshToken = async (hashedToken: string) => {
+export const verifyRefreshToken = async (
+  hashedToken: string,
+  signJwt: (
+    payload: Record<string, unknown>,
+    options?: Record<string, unknown>,
+  ) => string,
+) => {
   const storedToken = await prisma.refreshToken.findUnique({
     where: { token: hashedToken },
   });
@@ -214,10 +262,32 @@ export const verifyRefreshToken = async (hashedToken: string) => {
     data: { revokedAt: new Date() },
   });
 
-  return { data: { user, defaultMembership, familyId: storedToken.familyId } };
+  const accessToken = signJwt(
+    { sub: user.id, tenantId: defaultMembership.tenantId },
+    { expiresIn: authConfig.jwtExpiresIn },
+  );
+  const newRefreshToken = await issueRefreshToken(
+    prisma,
+    user.id,
+    storedToken.familyId,
+  );
+
+  return {
+    data: {
+      user,
+      defaultMembership,
+      familyId: storedToken.familyId,
+      tokens: { accessToken, refreshToken: newRefreshToken, expiresIn: 900 },
+    },
+  };
 };
 
 export const getUserProfile = async (userId: string) => {
+  const cachedUser = userProfileCache.get(userId);
+  if (cachedUser) {
+    return { data: cachedUser };
+  }
+
   const user = await prisma.user.findUnique({
     where: { id: userId },
     include: { memberships: { include: { tenant: true } } },
@@ -226,6 +296,8 @@ export const getUserProfile = async (userId: string) => {
   if (!user) {
     return { error: "USER_NOT_FOUND" };
   }
+
+  userProfileCache.set(userId, user);
 
   return { data: user };
 };

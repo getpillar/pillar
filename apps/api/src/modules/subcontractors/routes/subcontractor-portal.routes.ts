@@ -36,6 +36,7 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
       body.tenantId,
       body.email,
       body.accessToken,
+      fastify.jwt.sign.bind(fastify.jwt),
     );
 
     if (result.error === "INVALID_CREDENTIALS") {
@@ -46,16 +47,7 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
       );
     }
 
-    const subcontractor = result.data!;
-
-    const token = fastify.jwt.sign(
-      {
-        subcontractorId: subcontractor.id,
-        tenantId: subcontractor.tenantId,
-        type: "subcontractor",
-      },
-      { expiresIn: "24h" },
-    );
+    const { subcontractor, token } = result.data!;
 
     return sendSuccess(reply, {
       token,
