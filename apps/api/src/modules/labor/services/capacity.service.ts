@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { calculateCapacitySummary } from "@/modules/labor/domain/capacity.rules.js";
+import { cacheService } from "@/plugins/cache.plugin.js";
 
 export const getCapacitySummary = async (
   tenantId: string,
@@ -10,6 +11,13 @@ export const getCapacitySummary = async (
     projectId?: string;
   },
 ) => {
+  const queryHash = Buffer.from(JSON.stringify(query)).toString("base64");
+  const cacheKey = `tenant:${tenantId}:labor:capacity_summary:${queryHash}`;
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return { data: cached as Record<string, unknown> };
+  }
+
   const startDate = new Date(query.startDate);
   const endDate = new Date(query.endDate);
 
@@ -64,6 +72,8 @@ export const getCapacitySummary = async (
     date: `${query.startDate} to ${query.endDate}`,
     ...result,
   };
+
+  await cacheService.set(cacheKey, summary, 60);
 
   return { data: summary };
 };

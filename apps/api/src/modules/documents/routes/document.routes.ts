@@ -47,23 +47,11 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { folderId } = request.query as Record<string, string>;
 
-      const cacheKey = fastify.cache.generateListCacheKey(
-        "documents",
-        tenantId,
-        { projectId, folderId },
-      );
-      const cached = await fastify.cache.get(cacheKey);
-      if (cached) {
-        return sendSuccess(reply, cached);
-      }
-
       const result = await DocumentService.getDocuments({
         projectId,
         tenantId,
         folderId,
       });
-
-      await fastify.cache.set(cacheKey, result.data, 60);
 
       return sendSuccess(reply, result.data);
     },
@@ -113,8 +101,6 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
-
       return sendCreated(reply, result.data);
     },
   );
@@ -133,8 +119,6 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Document");
       }
 
-      await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
-
       return sendSuccess(reply, result.data);
     },
   );
@@ -151,8 +135,6 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Document");
       }
-
-      await fastify.cache.invalidateByPattern(`documents:${tenantId}:list:*`);
 
       return reply.status(204).send();
     },

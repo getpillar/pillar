@@ -46,16 +46,6 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     const page = rawPage ? parseInt(rawPage, 10) : 1;
     const limit = rawLimit ? parseInt(rawLimit, 10) : 25;
 
-    const cacheKey = fastify.cache.generateListCacheKey(
-      "subcontractors",
-      tenantId,
-      { trade, search, active, page, limit },
-    );
-    const cached = await fastify.cache.get(cacheKey);
-    if (cached) {
-      return sendSuccess(reply, (cached as { data: unknown }).data);
-    }
-
     const result = await SubcontractorService.getSubcontractors(tenantId, {
       trade,
       search,
@@ -63,8 +53,6 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       page,
       limit,
     });
-
-    await fastify.cache.set(cacheKey, result, 60);
 
     return sendSuccess(reply, result.data);
   });
@@ -123,10 +111,6 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     });
 
-    await fastify.cache.invalidateByPattern(
-      `subcontractors:${tenantId}:list:*`,
-    );
-
     return sendCreated(reply, result.data);
   });
 
@@ -148,10 +132,6 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Subcontractor");
       }
 
-      await fastify.cache.invalidateByPattern(
-        `subcontractors:${tenantId}:list:*`,
-      );
-
       return sendSuccess(reply, result.data);
     },
   );
@@ -171,10 +151,6 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
-
-      await fastify.cache.invalidateByPattern(
-        `subcontractors:${tenantId}:list:*`,
-      );
 
       return reply.status(204).send();
     },
@@ -196,10 +172,6 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Subcontractor");
       }
 
-      await fastify.cache.invalidateByPattern(
-        `subcontractors:${tenantId}:list:*`,
-      );
-
       return sendSuccess(reply, result.data);
     },
   );
@@ -219,10 +191,6 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
-
-      await fastify.cache.invalidateByPattern(
-        `subcontractors:${tenantId}:list:*`,
-      );
 
       return sendSuccess(reply, result.data);
     },

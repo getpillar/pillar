@@ -6,6 +6,7 @@ import {
 } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as ProjectService from "@/modules/projects/services/project.service.js";
+import * as ProjectHealthService from "@/modules/projects/services/project-health.service.js";
 import * as ScopeCreepService from "@/modules/projects/services/scope-creep.service.js";
 import {
   requireTenant,
@@ -32,17 +33,6 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       request.query,
     );
 
-    const cacheKey = fastify.cache.generateListCacheKey("projects", tenantId, {
-      status,
-      search,
-      page,
-      limit,
-    });
-    const cached = await fastify.cache.get(cacheKey);
-    if (cached) {
-      return sendSuccess(reply, cached);
-    }
-
     const result = await ProjectService.getProjects({
       tenantId,
       status,
@@ -50,8 +40,6 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       page,
       limit,
     });
-
-    await fastify.cache.set(cacheKey, result, 60);
 
     return sendSuccess(reply, result);
   });
@@ -64,19 +52,12 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const cacheKey = `project:${tenantId}:${id}`;
-      const cachedProject = await fastify.cache.get(cacheKey);
-      if (cachedProject) {
-        return sendSuccess(reply, cachedProject);
-      }
-
       const project = await ProjectService.getProjectById(id, tenantId!);
 
       if (!project) {
         return sendNotFound(reply, "Project");
       }
 
-      await fastify.cache.set(cacheKey, project);
       return sendSuccess(reply, project);
     },
   );
@@ -123,7 +104,6 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      await fastify.cache.invalidateByPattern(`projects:${tenantId}:*`);
       return sendCreated(reply, { count: result.count });
     },
   );
@@ -143,8 +123,6 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
         userId,
       });
-
-      await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
 
       return sendCreated(reply, project);
     },
@@ -166,8 +144,6 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Project");
       }
 
-      await fastify.cache.del(`project:${tenantId}:${id}`);
-      await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
       return sendSuccess(reply, project);
     },
   );
@@ -186,8 +162,6 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Project");
       }
 
-      await fastify.cache.del(`project:${tenantId}:${id}`);
-      await fastify.cache.invalidateByPattern(`projects:${tenantId}:list:*`);
       return reply.status(204).send();
     },
   );
@@ -197,19 +171,11 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = requireTenantId(request);
 
-    const cacheKey = `tenant:${tenantId}:project:${id}:dashboard`;
-    const cached = await fastify.cache.get(cacheKey);
-    if (cached) {
-      return sendSuccess(reply, cached);
-    }
-
     const summary = await ProjectService.getProjectDashboard(id, tenantId);
 
     if (!summary) {
       return sendNotFound(reply, "Project");
     }
-
-    await fastify.cache.set(cacheKey, summary, 60);
 
     return sendSuccess(reply, summary);
   });
@@ -219,22 +185,14 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     const { id } = idParamSchema.parse(request.params);
     const tenantId = requireTenantId(request);
 
-    const cacheKey = `tenant:${tenantId}:project:${id}:health`;
-    const cached = await fastify.cache.get(cacheKey);
-    if (cached) {
-      return sendSuccess(reply, cached);
-    }
-
-    // Use our new health service
-    const { getProjectHealth } =
-      await import("@/modules/projects/services/project-health.service.js");
-    const healthResult = await getProjectHealth(id, tenantId);
+    const healthResult = await ProjectHealthService.getProjectHealth(
+      id,
+      tenantId,
+    );
 
     if (!healthResult) {
       return sendNotFound(reply, "Project");
     }
-
-    await fastify.cache.set(cacheKey, healthResult, 60);
 
     return sendSuccess(reply, healthResult);
   });

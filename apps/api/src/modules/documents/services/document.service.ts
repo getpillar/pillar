@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 
 export const getDocuments = async (params: {
   projectId: string;
@@ -16,6 +17,15 @@ export const getDocuments = async (params: {
     where.folderId = folderId || null;
   }
 
+  const cacheKey = cacheService.generateListCacheKey("documents", tenantId, {
+    projectId,
+    folderId: where.folderId as string,
+  });
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return { data: cached as Record<string, unknown> };
+  }
+
   const documents = await prisma.document.findMany({
     where,
     orderBy: [{ type: "asc" }, { name: "asc" }],
@@ -24,6 +34,8 @@ export const getDocuments = async (params: {
     },
     take: 50,
   });
+
+  await cacheService.set(cacheKey, documents, 60);
 
   return { data: documents };
 };
@@ -95,6 +107,8 @@ export const createDocument = async (params: {
     sizeBytes: document.sizeBytes ? Number(document.sizeBytes) : null,
   };
 
+  await cacheService.invalidateByPattern(`documents:${tenantId}:list:*`);
+
   return { data: serializedDocument };
 };
 
@@ -127,6 +141,8 @@ export const updateDocument = async (
     sizeBytes: updated?.sizeBytes ? Number(updated.sizeBytes) : null,
   };
 
+  await cacheService.invalidateByPattern(`documents:${tenantId}:list:*`);
+
   return { data: serializedDocument };
 };
 
@@ -142,6 +158,8 @@ export const deleteDocument = async (id: string, tenantId: string) => {
   await prisma.document.delete({
     where: { id },
   });
+
+  await cacheService.invalidateByPattern(`documents:${tenantId}:list:*`);
 
   return { data: true };
 };

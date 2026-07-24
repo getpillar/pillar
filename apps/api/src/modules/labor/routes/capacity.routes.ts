@@ -13,16 +13,7 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
 
       const query = capacityQuerySchema.parse(request.query);
 
-      const queryHash = Buffer.from(JSON.stringify(query)).toString("base64");
-      const cacheKey = `tenant:${tenantId}:labor:capacity_summary:${queryHash}`;
-      const cached = await fastify.cache.get(cacheKey);
-      if (cached) {
-        return sendSuccess(reply, cached, 200);
-      }
-
       const result = await CapacityService.getCapacitySummary(tenantId, query);
-
-      await fastify.cache.set(cacheKey, result.data, 60);
 
       return sendSuccess(reply, result.data);
     },
