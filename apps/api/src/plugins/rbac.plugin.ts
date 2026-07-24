@@ -1,7 +1,8 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { sendForbidden } from "@/common/utils/response.util.js";
+import type { Role, Permission } from "@pillar/shared";
 
-export const requireRoles = (allowedRoles: string[]) => {
+export const requireRoles = (allowedRoles: Role[]) => {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     if (!request.userRole || !allowedRoles.includes(request.userRole)) {
       return sendForbidden(
@@ -13,7 +14,7 @@ export const requireRoles = (allowedRoles: string[]) => {
   };
 };
 
-export const requirePermissions = (requiredPermissions: string[]) => {
+export const requirePermissions = (requiredPermissions: Permission[]) => {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     if (!request.userPermissions) {
       return sendForbidden(

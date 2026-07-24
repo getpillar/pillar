@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { Role, Permission } from "@pillar/shared";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -187,7 +188,7 @@ declare module "fastify" {
   interface FastifyRequest {
     tenantId?: string;
     userId?: string;
-    userRole?: string;
-    userPermissions?: string[];
+    userRole?: Role;
+    userPermissions?: Permission[];
   }
 }
