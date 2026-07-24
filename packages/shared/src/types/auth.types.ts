@@ -10,21 +10,46 @@ export interface User {
   updatedAt: Date;
 }
 
-export type TenantRole = "owner" | "admin" | "manager" | "member" | "viewer";
+export enum Role {
+  Owner = "owner",
+  Admin = "admin",
+  Manager = "manager",
+  Member = "member",
+  Viewer = "viewer",
+  Client = "client",
+}
 
+export enum Permission {
+  // Project Permissions
+  READ_PROJECTS = "READ_PROJECTS",
+  WRITE_PROJECTS = "WRITE_PROJECTS",
+  DELETE_PROJECTS = "DELETE_PROJECTS",
+
+  // Financial Permissions
+  MANAGE_BILLING = "MANAGE_BILLING",
+  VIEW_FINANCIALS = "VIEW_FINANCIALS",
+
+  // User/Tenant Permissions
+  MANAGE_USERS = "MANAGE_USERS",
+  MANAGE_ROLES = "MANAGE_ROLES",
+
+  // Document Permissions
+  READ_DOCUMENTS = "READ_DOCUMENTS",
+  WRITE_DOCUMENTS = "WRITE_DOCUMENTS",
+}
 export interface TenantMembership {
   id: string;
   tenantId: string;
   userId: string;
-  role: TenantRole;
-  permissions: string[];
+  role: Role;
+  permissions: Permission[];
   joinedAt: Date;
 }
 
 export interface AuthUser extends User {
   memberships: TenantMembership[];
   currentTenantId?: string;
-  currentRole?: TenantRole;
+  currentRole?: Role;
 }
 
 export interface AuthTokens {

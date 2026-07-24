@@ -8,6 +8,7 @@ import {
   sendUnauthorized,
   sendForbidden,
 } from "@/common/utils/response.util.js";
+import { Role, Permission } from "@pillar/shared";
 
 const PUBLIC_PATHS = [
   "/health",
@@ -20,8 +21,8 @@ const PUBLIC_PATHS = [
 ];
 
 interface CachedMembership {
-  role: string;
-  permissions: string[];
+  role: Role;
+  permissions: Permission[];
 }
 
 // Cache valid tenant memberships for 15 seconds to prevent DB hammering while minimizing stale access
@@ -89,12 +90,21 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
         });
 
         if (membership) {
+          const rawPermissions =
+            typeof membership.permissions === "string"
+              ? JSON.parse(membership.permissions)
+              : (membership.permissions as string[]);
+
+          const parsedPermissions = z
+            .array(z.nativeEnum(Permission))
+            .safeParse(rawPermissions);
+          const validPermissions = parsedPermissions.success
+            ? parsedPermissions.data
+            : [];
+
           membershipData = {
-            role: membership.role,
-            permissions:
-              typeof membership.permissions === "string"
-                ? JSON.parse(membership.permissions)
-                : (membership.permissions as string[]),
+            role: membership.role as Role,
+            permissions: validPermissions,
           };
           membershipCache.set(cacheKey, membershipData);
         }
