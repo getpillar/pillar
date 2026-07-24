@@ -1,7 +1,13 @@
 import { prisma } from "@pillar/database";
-import { calculateProjectHealth, ProjectHealthMetrics } from "@pillar/shared";
+import {
+  calculateProjectHealth,
+  ProjectHealthMetrics,
+  AnalyticsProjectSummary,
+  SubcontractorAnalyticsStats,
+} from "@pillar/shared";
 import { logger } from "@/common/logger.js";
 import { stringify } from "csv-stringify/sync";
+import { cacheService } from "@/plugins/cache.plugin.js";
 
 const withTimeout = <T>(
   promise: Promise<T>,
@@ -36,6 +42,12 @@ const withTimeout = <T>(
 };
 
 export const getAnalyticsSummary = async (tenantId: string) => {
+  const cacheKey = `analytics:${tenantId}:summary`;
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return { data: cached as Record<string, unknown> };
+  }
+
   const now = new Date();
 
   // 1. Critical Queries (Fail request if they timeout/error)
@@ -266,43 +278,53 @@ export const getAnalyticsSummary = async (tenantId: string) => {
 
   const portfolioHealth = calculateProjectHealth(portfolioHealthMetrics);
 
-  return {
-    data: {
-      overview: {
-        totalProjects: projects.length,
-        activeProjects: projects.filter((p) => p.status === "active").length,
-        totalBudget,
-        totalEstimated,
-        totalActual,
-        totalVariance: totalEstimated - totalActual,
-        overallUtilization:
-          totalBudget > 0 ? Math.round((totalActual / totalBudget) * 100) : 0,
-        overBudgetCount: overBudgetProjects.length,
-        atRiskCount: projectSummaries.filter((p) => p.isAtRisk).length,
-        portfolioHealth: portfolioHealth.score,
-        openRfis: openRfisCount,
-        openIncidents: openIncidentsCount,
-        overdueTasks: overdueTasksCount,
-        activeTasks: activeTasksCount,
-      },
-      projectBreakdown: projectSummaries,
-      expenseByCategory,
-      budgetByCategory,
-      budgetStatusCounts,
-      recentExpenses: recentExpenses.map((e) => ({
-        id: e.id,
-        description: e.description,
-        amount: Number(e.amount),
-        category: e.category,
-        date: e.expenseDate.toISOString().split("T")[0],
-        vendor: e.vendor,
-        projectName: e.project.name,
-      })),
+  const resultData = {
+    overview: {
+      totalProjects: projects.length,
+      activeProjects: projects.filter((p) => p.status === "active").length,
+      totalBudget,
+      totalEstimated,
+      totalActual,
+      totalVariance: totalEstimated - totalActual,
+      overallUtilization:
+        totalBudget > 0 ? Math.round((totalActual / totalBudget) * 100) : 0,
+      overBudgetCount: overBudgetProjects.length,
+      atRiskCount: projectSummaries.filter((p) => p.isAtRisk).length,
+      portfolioHealth: portfolioHealth.score,
+      openRfis: openRfisCount,
+      openIncidents: openIncidentsCount,
+      overdueTasks: overdueTasksCount,
+      activeTasks: activeTasksCount,
     },
+    projectBreakdown: projectSummaries,
+    expenseByCategory,
+    budgetByCategory,
+    budgetStatusCounts,
+    recentExpenses: recentExpenses.map((e) => ({
+      id: e.id,
+      description: e.description,
+      amount: Number(e.amount),
+      category: e.category,
+      date: e.expenseDate.toISOString().split("T")[0],
+      vendor: e.vendor,
+      projectName: e.project.name,
+    })),
+  };
+
+  await cacheService.set(cacheKey, resultData, 300);
+
+  return {
+    data: resultData,
   };
 };
 
 export const getSubcontractorPerformance = async (tenantId: string) => {
+  const cacheKey = `analytics:${tenantId}:subcontractor-performance`;
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return { data: cached as Record<string, unknown>[] };
+  }
+
   const subcontractors = await prisma.subcontractor.findMany({
     where: { tenantId, isActive: true },
     select: {
@@ -368,10 +390,18 @@ export const getSubcontractorPerformance = async (tenantId: string) => {
     return b.rating - a.rating;
   });
 
+  await cacheService.set(cacheKey, leaderboard, 300);
+
   return { data: leaderboard };
 };
 
 export const getTaskVelocity = async (projectId: string, tenantId: string) => {
+  const cacheKey = `analytics:${tenantId}:${projectId}:task-velocity`;
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return { data: cached as Record<string, unknown>[] };
+  }
+
   // Aggregate by week for the last 12 weeks
   const WEEKS = 12;
   const now = new Date();
@@ -463,6 +493,8 @@ export const getTaskVelocity = async (projectId: string, tenantId: string) => {
     };
   });
 
+  await cacheService.set(cacheKey, formattedData, 300);
+
   return {
     data: formattedData,
   };
@@ -476,17 +508,20 @@ export const exportAnalytics = async (
 
   if (type === "portfolio") {
     const summary = await getAnalyticsSummary(tenantId);
-    records = summary.data.projectBreakdown.map((p) => ({
-      ID: p.id,
-      "Project Name": p.name,
-      Status: p.status,
-      "Budget ($)": p.budget,
-      "Estimated Cost ($)": p.estimated,
-      "Actual Cost ($)": p.actual,
-      "Variance ($)": p.variance,
-      "Utilization (%)": p.utilization,
-      "Total Tasks": p.taskCount,
-    }));
+
+    records = (summary.data.projectBreakdown as AnalyticsProjectSummary[]).map(
+      (p) => ({
+        ID: p.id,
+        "Project Name": p.name,
+        Status: p.status,
+        "Budget ($)": p.budget,
+        "Estimated Cost ($)": p.estimated,
+        "Actual Cost ($)": p.actual,
+        "Variance ($)": p.variance,
+        "Utilization (%)": p.utilization,
+        "Total Tasks": p.taskCount,
+      }),
+    );
   } else if (type === "expenses") {
     // Get a reasonable number of expenses for export, e.g., the last 1000
     const expenses = await prisma.expense.findMany({
@@ -507,15 +542,16 @@ export const exportAnalytics = async (
     }));
   } else if (type === "subcontractors") {
     const subStats = await getSubcontractorPerformance(tenantId);
-    records = subStats.data.map((s) => ({
+
+    records = (subStats.data as SubcontractorAnalyticsStats[]).map((s) => ({
       ID: s.id,
       "Company Name": s.companyName,
       Trade: s.trade,
       "Rating (1-5)": s.rating,
       "Completed Jobs": s.completedJobs,
       "Total Tasks Assigned": s.totalTasksAssigned,
-      "Task Completion (%)": s.taskCompletionPercent.toFixed(2),
-      "On-Time Delivery (%)": s.onTimePercent.toFixed(2),
+      "Task Completion (%)": s.taskCompletionPercent,
+      "On-Time Delivery (%)": `${s.onTimePercent}%`,
     }));
   } else {
     throw new Error(`Unsupported export type: ${String(type)}`);

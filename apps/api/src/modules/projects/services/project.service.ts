@@ -2,6 +2,7 @@ import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
 import { logger } from "@/common/logger.js";
 import type { UpdateProjectDTO } from "@/modules/projects/schemas/project.schema.js";
+import { cacheService } from "@/plugins/cache.plugin.js";
 
 export const getProjects = async (params: {
   tenantId: string;
@@ -11,6 +12,17 @@ export const getProjects = async (params: {
   limit: number;
 }) => {
   const { tenantId, status, search, page, limit } = params;
+
+  const cacheKey = cacheService.generateListCacheKey("projects", tenantId, {
+    status,
+    search,
+    page,
+    limit,
+  });
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
 
   const where: Prisma.ProjectWhereInput = {
     tenantId,
@@ -30,7 +42,7 @@ export const getProjects = async (params: {
     prisma.project.count({ where }),
   ]);
 
-  return {
+  const result = {
     items,
     meta: {
       page,
@@ -39,10 +51,20 @@ export const getProjects = async (params: {
       totalPages: Math.ceil(total / limit),
     },
   };
+
+  await cacheService.set(cacheKey, result, 60);
+
+  return result;
 };
 
 export const getProjectById = async (id: string, tenantId: string) => {
-  return prisma.project.findFirst({
+  const cacheKey = `project:${tenantId}:${id}`;
+  const cachedProject = await cacheService.get(cacheKey);
+  if (cachedProject) {
+    return cachedProject as Record<string, unknown>;
+  }
+
+  const project = await prisma.project.findFirst({
     where: { id, tenantId },
     include: {
       tasks: {
@@ -52,6 +74,12 @@ export const getProjectById = async (id: string, tenantId: string) => {
       _count: { select: { tasks: true, documents: true, permits: true } },
     },
   });
+
+  if (project) {
+    await cacheService.set(cacheKey, project);
+  }
+
+  return project;
 };
 
 export const createProject = async (params: {
@@ -72,7 +100,7 @@ export const createProject = async (params: {
 }) => {
   const { tenantId, userId, startDate, estimatedEnd, ...rest } = params;
 
-  return prisma.project.create({
+  const project = await prisma.project.create({
     data: {
       ...rest,
       tenantId,
@@ -81,6 +109,10 @@ export const createProject = async (params: {
       estimatedEnd: estimatedEnd ? new Date(estimatedEnd) : undefined,
     },
   });
+
+  await cacheService.invalidateByPattern(`projects:${tenantId}:list:*`);
+
+  return project;
 };
 
 export const updateProject = async (
@@ -91,7 +123,7 @@ export const updateProject = async (
   const { startDate, estimatedEnd, ...rest } = data;
 
   try {
-    return await prisma.project.update({
+    const project = await prisma.project.update({
       where: { id, tenantId },
       data: {
         ...rest,
@@ -101,6 +133,11 @@ export const updateProject = async (
           : undefined,
       },
     });
+
+    await cacheService.del(`project:${tenantId}:${id}`);
+    await cacheService.invalidateByPattern(`projects:${tenantId}:list:*`);
+
+    return project;
   } catch (error) {
     logger.error(error, "Failed to update project");
     return null;
@@ -112,10 +149,22 @@ export const deleteProject = async (id: string, tenantId: string) => {
     where: { id, tenantId },
   });
 
-  return result.count > 0;
+  if (result.count > 0) {
+    await cacheService.del(`project:${tenantId}:${id}`);
+    await cacheService.invalidateByPattern(`projects:${tenantId}:list:*`);
+    return true;
+  }
+
+  return false;
 };
 
 export const getProjectDashboard = async (id: string, tenantId: string) => {
+  const cacheKey = `tenant:${tenantId}:project:${id}:dashboard`;
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return cached as Record<string, unknown>[];
+  }
+
   const [project, totalTasks, completedTasks, budgetAgg] = await Promise.all([
     prisma.project.findFirst({
       where: { id, tenantId },
@@ -139,7 +188,7 @@ export const getProjectDashboard = async (id: string, tenantId: string) => {
   const budgetSpent = Number(budgetAgg._sum.actualCost || 0);
   const budgetTotal = Number(budgetAgg._sum.estimatedCost || 0);
 
-  return {
+  const summary = {
     id: project.id,
     name: project.name,
     status: project.status,
@@ -150,6 +199,10 @@ export const getProjectDashboard = async (id: string, tenantId: string) => {
     tasksCompleted: completedTasks,
     tasksTotal: totalTasks,
   };
+
+  await cacheService.set(cacheKey, summary, 60);
+
+  return summary;
 };
 
 export const bulkCreateProjects = async (
@@ -168,8 +221,12 @@ export const bulkCreateProjects = async (
       ? new Date(p.estimatedEnd as string)
       : undefined,
   }));
-  return prisma.project.createMany({
+  const result = await prisma.project.createMany({
     data,
     skipDuplicates: true,
   });
+
+  await cacheService.invalidateByPattern(`projects:${tenantId}:*`);
+
+  return result;
 };

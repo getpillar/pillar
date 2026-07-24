@@ -1,4 +1,5 @@
 import { runInTransaction, prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 
 export const getProjectRetainageRecords = async (
   projectId: string,
@@ -20,6 +21,12 @@ export const getProjectRetainageSummary = async (
   projectId: string,
   tenantId: string,
 ) => {
+  const cacheKey = `tenant:${tenantId}:project:${projectId}:retainage_summary`;
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return { data: cached as Record<string, unknown> };
+  }
+
   const result = await prisma.retainageRecord.aggregate({
     where: { projectId, tenantId },
     _sum: {
@@ -29,13 +36,15 @@ export const getProjectRetainageSummary = async (
     },
   });
 
-  return {
-    data: {
-      totalHeld: Number(result._sum.retainedAmount || 0),
-      totalReleased: Number(result._sum.releasedAmount || 0),
-      currentBalance: Number(result._sum.balanceHeld || 0),
-    },
+  const summary = {
+    totalHeld: Number(result._sum.retainedAmount || 0),
+    totalReleased: Number(result._sum.releasedAmount || 0),
+    currentBalance: Number(result._sum.balanceHeld || 0),
   };
+
+  await cacheService.set(cacheKey, summary, 60);
+
+  return { data: summary };
 };
 
 export const getRetainageRecordById = async (id: string, tenantId: string) => {
@@ -89,6 +98,10 @@ export const createRetainageRecord = async (params: {
       notes: params.notes ? String(params.notes) : undefined,
     },
   });
+
+  await cacheService.del(
+    `tenant:${tenantId}:project:${params.projectId}:retainage_summary`,
+  );
 
   return { data: record };
 };
@@ -178,6 +191,10 @@ export const approveRetainageRelease = async (
 
     return { release: approvedRelease, record: updatedRecord };
   });
+
+  await cacheService.del(
+    `tenant:${tenantId}:project:${release.retainageRecord.projectId}:retainage_summary`,
+  );
 
   return { data: result.release };
 };

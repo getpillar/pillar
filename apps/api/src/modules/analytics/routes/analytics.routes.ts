@@ -12,15 +12,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
-      const cacheKey = `analytics:${tenantId}:summary`;
-      const cached = await fastify.cache.get(cacheKey);
-      if (cached) {
-        return sendSuccess(reply, cached);
-      }
-
       const result = await AnalyticsService.getAnalyticsSummary(tenantId);
-
-      await fastify.cache.set(cacheKey, result.data, 300); // 5 minute TTL for heavy aggregations
 
       return sendSuccess(reply, result.data);
     },
@@ -32,16 +24,8 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
-      const cacheKey = `analytics:${tenantId}:subcontractor-performance`;
-      const cached = await fastify.cache.get(cacheKey);
-      if (cached) {
-        return sendSuccess(reply, cached);
-      }
-
       const result =
         await AnalyticsService.getSubcontractorPerformance(tenantId);
-
-      await fastify.cache.set(cacheKey, result.data, 300); // 5 minute TTL
 
       return sendSuccess(reply, result.data);
     },
@@ -116,18 +100,10 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
-      const cacheKey = `analytics:${tenantId}:${projectId}:task-velocity`;
-      const cached = await fastify.cache.get(cacheKey);
-      if (cached) {
-        return sendSuccess(reply, cached);
-      }
-
       const result = await AnalyticsService.getTaskVelocity(
         projectId,
         tenantId,
       );
-
-      await fastify.cache.set(cacheKey, result.data, 300); // 5 minute TTL
 
       return sendSuccess(reply, result.data);
     },

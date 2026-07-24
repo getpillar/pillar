@@ -2,6 +2,7 @@ import { prisma } from "@pillar/database";
 import crypto from "node:crypto";
 import { serverConfig } from "@pillar/config";
 import { hashToken } from "@/common/utils/token.util.js";
+import { cacheService } from "@/plugins/cache.plugin.js";
 
 export const getSubcontractors = async (
   tenantId: string,
@@ -14,6 +15,18 @@ export const getSubcontractors = async (
   },
 ) => {
   const { trade, search, active, page, limit } = query;
+
+  const cacheKey = cacheService.generateListCacheKey(
+    "subcontractors",
+    tenantId,
+    { trade, search, active, page, limit },
+  );
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return cached as {
+      data: { items: Record<string, unknown>[]; meta: Record<string, unknown> };
+    };
+  }
 
   const where = {
     tenantId,
@@ -53,7 +66,7 @@ export const getSubcontractors = async (
     hasPortalAccess: sub.portalSecretHash !== null,
   }));
 
-  return {
+  const result = {
     data: {
       items: enriched,
       meta: {
@@ -64,6 +77,10 @@ export const getSubcontractors = async (
       },
     },
   };
+
+  await cacheService.set(cacheKey, result, 60);
+
+  return result;
 };
 
 export const getSubcontractorById = async (id: string, tenantId: string) => {
@@ -120,6 +137,8 @@ export const createSubcontractor = async (params: {
     },
   });
 
+  await cacheService.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+
   return { data: subcontractor };
 };
 
@@ -150,6 +169,9 @@ export const updateSubcontractor = async (
   const updated = await prisma.subcontractor.findFirst({
     where: { id, tenantId },
   });
+
+  await cacheService.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+
   return { data: updated };
 };
 
@@ -161,6 +183,8 @@ export const deleteSubcontractor = async (id: string, tenantId: string) => {
   if (result.count === 0) {
     return { error: "NOT_FOUND" };
   }
+
+  await cacheService.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
 
   return { data: true };
 };
@@ -243,6 +267,8 @@ export const enablePortalAccess = async (subId: string, tenantId: string) => {
 
   const portalUrl = `${serverConfig.frontendUrl}/sub-portal`;
 
+  await cacheService.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+
   return { data: { accessToken, portalUrl } };
 };
 
@@ -255,6 +281,8 @@ export const disablePortalAccess = async (subId: string, tenantId: string) => {
   if (result.count === 0) {
     return { error: "NOT_FOUND" };
   }
+
+  await cacheService.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
 
   return { data: true };
 };

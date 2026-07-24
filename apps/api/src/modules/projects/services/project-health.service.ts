@@ -1,7 +1,16 @@
 import { prisma } from "@pillar/database";
 import { calculateProjectHealth, ProjectHealthMetrics } from "@pillar/shared";
+import { cacheService } from "@/plugins/cache.plugin.js";
 
 export const getProjectHealth = async (id: string, tenantId: string) => {
+  const cacheKey = `tenant:${tenantId}:project:${id}:health`;
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return cached as ReturnType<typeof calculateProjectHealth> & {
+      metrics: ProjectHealthMetrics;
+    };
+  }
+
   const now = new Date();
 
   // 1. Task Metrics
@@ -109,8 +118,12 @@ export const getProjectHealth = async (id: string, tenantId: string) => {
 
   const healthResult = calculateProjectHealth(metrics);
 
-  return {
+  const result = {
     ...healthResult,
     metrics,
   };
+
+  await cacheService.set(cacheKey, result, 60);
+
+  return result;
 };
