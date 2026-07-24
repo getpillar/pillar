@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -18,6 +19,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 import {
   createProjectSchema,
@@ -89,7 +91,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles(["admin", "owner", "manager"]),
+        requireRoles([Role.Admin, Role.Owner, Role.Manager]),
       ],
     },
     async (request, reply) => {
@@ -151,7 +153,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Delete project
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -162,7 +164,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Project");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 

@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -17,6 +18,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 const createIncidentSchema = z.object({
@@ -118,13 +120,11 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
         request.query,
       );
       if (!queryResult.success) {
-        return reply.status(400).send({
-          success: false,
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Invalid query parameters",
-          },
-        });
+        return sendBadRequest(
+          reply,
+          "VALIDATION_ERROR",
+          "Invalid query parameters",
+        );
       }
 
       const result = await SafetyIncidentService.getSafetyIncidentsByProject(
@@ -254,7 +254,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -268,7 +268,7 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Safety incident");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 };

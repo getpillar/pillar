@@ -4,6 +4,7 @@ import {
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
 import {
+  Role,
   CreateToolCribItemSchema,
   UpdateToolCribItemSchema,
   CreateToolCheckoutSchema,
@@ -22,6 +23,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
@@ -113,7 +115,7 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -132,7 +134,7 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Tool crib item");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 

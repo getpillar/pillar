@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { createFuelLogSchema, updateFuelLogSchema } from "@pillar/shared";
+import { Role, createFuelLogSchema, updateFuelLogSchema } from "@pillar/shared";
 import { z } from "zod";
 import * as FuelLogService from "@/modules/equipment/services/fuel-log.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -13,6 +13,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 export async function fuelLogRoutes(fastify: FastifyInstance) {
@@ -191,7 +192,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
     "/:id",
     {
       schema: { params: z.object({ id: z.string().uuid() }) },
-      preHandler: [requireTenant, requireRoles(["owner", "admin"])],
+      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
@@ -203,7 +204,7 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
         return sendNotFound(reply, "Fuel log");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 }

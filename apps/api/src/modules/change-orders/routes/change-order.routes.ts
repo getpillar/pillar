@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -17,6 +18,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 const createChangeOrderSchema = z.object({
@@ -298,7 +300,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/items/:itemId",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const { itemId } = z
@@ -324,13 +326,13 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Item");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -345,7 +347,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 };

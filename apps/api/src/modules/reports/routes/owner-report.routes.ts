@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { backgroundQueue } from "@/common/integrations/notifications.js";
 import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
-import { sendSuccess } from "@/common/utils/response.util.js";
+import { sendSuccess, sendAccepted } from "@/common/utils/response.util.js";
 
 export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
   const createSchema = z.object({
@@ -37,11 +37,7 @@ export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
         endDate: data.endDate,
       });
 
-      return reply.status(202).send({
-        success: true,
-        message: "Owner Report generation started in the background",
-        data: report,
-      });
+      return sendAccepted(reply, { id: report.id, status: "DRAFT_PENDING" });
     },
   );
 

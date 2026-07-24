@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -12,6 +13,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 const certificateTypeEnum = z.enum([
@@ -192,7 +194,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -207,7 +209,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         return sendNotFound(reply, "Insurance certificate");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 

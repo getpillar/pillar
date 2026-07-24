@@ -4,6 +4,7 @@ import {
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
 import {
+  Role,
   createShiftAssignmentSchema,
   updateShiftAssignmentSchema,
   bulkCreateShiftSchema,
@@ -21,6 +22,7 @@ import {
   sendCreated,
   sendNotFound,
   sendConflict,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
@@ -113,7 +115,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -124,7 +126,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Shift");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 

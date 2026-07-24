@@ -1,5 +1,9 @@
 import type { FastifyInstance } from "fastify";
-import { createMileageLogSchema, updateMileageLogSchema } from "@pillar/shared";
+import {
+  Role,
+  createMileageLogSchema,
+  updateMileageLogSchema,
+} from "@pillar/shared";
 import { z } from "zod";
 import * as MileageLogService from "@/modules/equipment/services/mileage-log.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -14,6 +18,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 export async function mileageLogRoutes(fastify: FastifyInstance) {
@@ -193,7 +198,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
     "/:id",
     {
       schema: { params: z.object({ id: z.string().uuid() }) },
-      preHandler: [requireTenant, requireRoles(["owner", "admin"])],
+      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
@@ -205,7 +210,7 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
         return sendNotFound(reply, "Mileage log");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 }

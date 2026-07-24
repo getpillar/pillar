@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
+  Role,
   CalculatePerDiemSchema,
   CreatePerDiemRecordSchema,
 } from "@pillar/shared";
@@ -16,6 +17,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
@@ -117,7 +119,7 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -128,7 +130,7 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Per diem record");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 };

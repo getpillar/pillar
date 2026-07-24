@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { backgroundQueue } from "@/common/integrations/notifications.js"; // Using shared queue instance
 import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
-import { sendSuccess } from "@/common/utils/response.util.js";
+import { sendSuccess, sendAccepted } from "@/common/utils/response.util.js";
 
 export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
   const createSchema = z.object({
@@ -42,11 +42,7 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       // 3. Return a 202 Accepted immediately so the frontend doesn't hang
-      return reply.status(202).send({
-        success: true,
-        message: "Lien Waiver generation started in the background",
-        data: waiver,
-      });
+      return sendAccepted(reply, { id: waiver.id, status: "DRAFT_PENDING" });
     },
   );
 

@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -17,6 +18,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 const createExpenseSchema = z.object({
@@ -142,7 +144,7 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -153,7 +155,7 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Expense");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 
@@ -163,7 +165,7 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles(["owner", "admin", "manager"]),
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
     },
     async (request, reply) => {
@@ -184,7 +186,10 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/:id/reject",
     {
-      preHandler: [requireTenant, requireRoles(["owner", "admin", "manager"])],
+      preHandler: [
+        requireTenant,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 
 import { idParamSchema } from "@/common/schemas/common.schema.js";
@@ -13,6 +14,9 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendConflict,
+  sendInternalError,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 import { createConnectionSchema } from "@/modules/erp/schemas/erp.schema.js";
 
@@ -41,10 +45,11 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "ALREADY_CONNECTED") {
-        return reply.status(409).send({
-          success: false,
-          error: { message: "Provider already connected" },
-        });
+        return sendConflict(
+          reply,
+          "CONNECTION_EXISTS",
+          "A connection to this ERP system already exists",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -70,7 +75,7 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { id } = idParamSchema.parse(request.params);
@@ -81,7 +86,7 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Connection");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 
@@ -99,10 +104,11 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (result.error) {
-        return reply.status(500).send({
-          success: false,
-          error: { message: result.error },
-        });
+        return sendInternalError(
+          reply,
+          "SYNC_FAILED",
+          "Failed to trigger sync",
+        );
       }
 
       return sendSuccess(reply, { message: "Sync completed successfully" });

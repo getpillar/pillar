@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import {
+  Role,
   createWorkerSchema,
   updateWorkerSchema,
   createWorkerSkillSchema,
@@ -12,6 +13,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 export const workerRoutes: FastifyPluginAsync = async (fastify) => {
@@ -73,7 +75,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -84,7 +86,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Worker");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 
@@ -108,7 +110,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/skills/:skillId",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const { skillId } = request.params as { skillId: string };
@@ -124,7 +126,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Worker");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 };

@@ -9,20 +9,24 @@ export const sendCreated = <T>(reply: FastifyReply, data: T) =>
 export const sendAccepted = <T>(reply: FastifyReply, data: T) =>
   sendSuccess(reply, data, 202);
 
-export const sendNotFound = (reply: FastifyReply, resource: string) =>
+export const sendNotFound = (reply: FastifyReply, resource?: string) =>
   reply.status(404).send({
     success: false,
-    error: { code: "NOT_FOUND", message: `${resource} not found` },
+    error: {
+      code: "NOT_FOUND",
+      message: resource ? `${resource} not found` : "Resource not found",
+    },
   });
 
 export const sendBadRequest = (
   reply: FastifyReply,
   code: string,
   message: string,
+  details?: unknown,
 ) => {
   return reply.status(400).send({
     success: false,
-    error: { code, message },
+    error: { code, message, ...(details ? { details } : {}) },
   });
 };
 
@@ -57,4 +61,41 @@ export const sendConflict = (
     success: false,
     error: { code, message },
   });
+};
+
+export const sendTooManyRequests = (
+  reply: FastifyReply,
+  code: string,
+  message: string,
+) => {
+  return reply.status(429).send({
+    success: false,
+    error: { code, message },
+  });
+};
+
+export const sendPayloadTooLarge = (
+  reply: FastifyReply,
+  code: string,
+  message: string,
+) => {
+  return reply.status(413).send({
+    success: false,
+    error: { code, message },
+  });
+};
+
+export const sendInternalError = (
+  reply: FastifyReply,
+  code: string,
+  message: string,
+) => {
+  return reply.status(500).send({
+    success: false,
+    error: { code, message },
+  });
+};
+
+export const sendNoContent = (reply: FastifyReply) => {
+  return reply.status(204).send();
 };

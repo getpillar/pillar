@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import PdfPrinter from "pdfmake";
@@ -19,6 +20,7 @@ import {
   sendNotFound,
   sendBadRequest,
   sendConflict,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 const createReportSchema = z.object({
@@ -338,7 +340,7 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -349,7 +351,7 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Report");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 

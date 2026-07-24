@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
+  Role,
   createPurchaseOrderSchema,
   updatePurchaseOrderSchema,
   createPurchaseOrderItemSchema,
@@ -19,6 +20,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
@@ -103,7 +105,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -125,7 +127,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 
@@ -180,7 +182,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/items/:itemId",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id, itemId } = request.params as { id: string; itemId: string };
       const tenantId = requireTenantId(request);
@@ -199,7 +201,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Item");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 
@@ -236,10 +238,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Purchase Order not found" },
-        });
+        return sendNotFound(reply, "Purchase Order");
       }
 
       return sendSuccess(reply, result.data);
