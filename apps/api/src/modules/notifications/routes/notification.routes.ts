@@ -80,11 +80,8 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      const { randomBytes } = await import("node:crypto");
-      const ticket = randomBytes(32).toString("hex");
-
-      const { redis } = await import("@/common/redis.js");
-      await redis.set(`ticket:${ticket}`, authHeader, "EX", 30);
+      const { ticket } =
+        await NotificationService.generateStreamTicket(authHeader);
 
       return sendSuccess(reply, { ticket });
     },
@@ -97,11 +94,10 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       onRequest: async (request) => {
         const ticket = (request.query as { ticket?: string }).ticket;
         if (ticket && !request.headers.authorization) {
-          const { redis } = await import("@/common/redis.js");
-          const authHeader = await redis.get(`ticket:${ticket}`);
+          const authHeader =
+            await NotificationService.consumeStreamTicket(ticket);
           if (authHeader) {
             request.headers.authorization = authHeader;
-            await redis.del(`ticket:${ticket}`);
           }
         }
       },
@@ -122,8 +118,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       reply.raw.write('data: {"type":"CONNECTED"}\n\n');
 
       // Setup Redis Subscriber
-      const { createRedisConnection } = await import("@/common/redis.js");
-      const subscriber = createRedisConnection();
+      const subscriber = NotificationService.createNotificationSubscriber();
       const channel = `user:notifications:${userId}`;
 
       await subscriber.subscribe(channel);

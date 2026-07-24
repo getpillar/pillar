@@ -21,28 +21,25 @@ export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const body = CustomerLoginSchema.parse(request.body);
-    const result = await CustomerService.login(tenantId, body);
+    const result = await CustomerService.login(
+      tenantId,
+      body,
+      fastify.jwt.sign.bind(fastify.jwt),
+    );
 
     if (result.error === "UNAUTHORIZED") {
       return sendUnauthorized(reply, "UNAUTHORIZED", result.message);
     }
 
-    const token = fastify.jwt.sign(
-      {
-        sub: result.data!.id,
-        tenantId: result.data!.tenantId,
-        type: "customer",
-      },
-      { expiresIn: "7d" },
-    );
+    const { customer, token } = result.data!;
 
     return sendSuccess(reply, {
       token,
       customer: {
-        id: result.data!.id,
-        email: result.data!.email,
-        firstName: result.data!.firstName,
-        lastName: result.data!.lastName,
+        id: customer.id,
+        email: customer.email,
+        firstName: customer.firstName,
+        lastName: customer.lastName,
       },
     });
   });

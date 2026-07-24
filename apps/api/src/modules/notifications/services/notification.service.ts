@@ -1,5 +1,7 @@
 import { prisma } from "@pillar/database";
 import { ensureNotificationPreference } from "@/common/integrations/notifications.js";
+import { randomBytes } from "node:crypto";
+import { redis, createRedisConnection } from "@/common/redis.js";
 
 export const getNotifications = async (
   tenantId: string,
@@ -108,4 +110,22 @@ export const updatePreferences = async (
   });
 
   return { data: preference };
+};
+
+export const generateStreamTicket = async (authHeader: string) => {
+  const ticket = randomBytes(32).toString("hex");
+  await redis.set(`ticket:${ticket}`, authHeader, "EX", 30);
+  return { ticket };
+};
+
+export const consumeStreamTicket = async (ticket: string) => {
+  const authHeader = await redis.get(`ticket:${ticket}`);
+  if (authHeader) {
+    await redis.del(`ticket:${ticket}`);
+  }
+  return authHeader;
+};
+
+export const createNotificationSubscriber = () => {
+  return createRedisConnection();
 };

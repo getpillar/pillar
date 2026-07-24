@@ -2,7 +2,14 @@ import { prisma, type ConstructionMilestone } from "@pillar/database";
 import * as argon2 from "argon2";
 import type { CustomerLoginInput, CustomerRegisterInput } from "@pillar/shared";
 
-export const login = async (tenantId: string, input: CustomerLoginInput) => {
+export const login = async (
+  tenantId: string,
+  input: CustomerLoginInput,
+  signJwt: (
+    payload: Record<string, unknown>,
+    options?: Record<string, unknown>,
+  ) => string,
+) => {
   const customer = await prisma.customerAccount.findUnique({
     where: {
       tenantId_email: {
@@ -29,7 +36,16 @@ export const login = async (tenantId: string, input: CustomerLoginInput) => {
     data: { lastLoginAt: new Date() },
   });
 
-  return { data: customer };
+  const token = signJwt(
+    {
+      sub: customer.id,
+      tenantId: customer.tenantId,
+      type: "customer",
+    },
+    { expiresIn: "7d" },
+  );
+
+  return { data: { token, customer } };
 };
 
 export const register = async (

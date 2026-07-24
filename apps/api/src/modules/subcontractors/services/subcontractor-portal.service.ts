@@ -22,6 +22,10 @@ export const loginSubcontractor = async (
   tenantId: string,
   email: string,
   accessToken: string,
+  signJwt: (
+    payload: Record<string, unknown>,
+    options?: Record<string, unknown>,
+  ) => string,
 ) => {
   const subcontractor = await prisma.subcontractor.findFirst({
     where: { tenantId, email },
@@ -41,7 +45,16 @@ export const loginSubcontractor = async (
     return { error: "INVALID_CREDENTIALS" };
   }
 
-  return { data: subcontractor };
+  const token = signJwt(
+    {
+      subcontractorId: subcontractor.id,
+      tenantId: subcontractor.tenantId,
+      type: "subcontractor",
+    },
+    { expiresIn: "24h" },
+  );
+
+  return { data: { token, subcontractor } };
 };
 
 export const getSubcontractorProfile = async (
