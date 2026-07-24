@@ -14,6 +14,7 @@ import {
   sendNotFound,
 } from "@/common/utils/response.util.js";
 import {
+  Role,
   CreateTowerSchema,
   UpdateTowerSchema,
   CreateFloorSchema,
@@ -49,7 +50,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/projects/:projectId/towers",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { projectId } = projectIdSchema.parse(request.params);
@@ -66,7 +67,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/projects/:projectId/towers/generate",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { projectId } = projectIdSchema.parse(request.params);
@@ -93,7 +94,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch(
     "/towers/:towerId",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { towerId } = towerIdSchema.parse(request.params);
@@ -110,7 +111,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete(
     "/towers/:towerId",
     {
-      preHandler: [requireRoles(["owner", "admin"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
     },
     async (request, reply) => {
       const { towerId } = towerIdSchema.parse(request.params);
@@ -133,7 +134,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/towers/:towerId/floors",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { towerId } = towerIdSchema.parse(request.params);
@@ -150,7 +151,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/towers/:towerId/floors/bulk",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { towerId } = towerIdSchema.parse(request.params);
@@ -167,7 +168,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch(
     "/floors/:floorId",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { floorId } = floorIdSchema.parse(request.params);
@@ -184,7 +185,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete(
     "/floors/:floorId",
     {
-      preHandler: [requireRoles(["owner", "admin"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
     },
     async (request, reply) => {
       const { floorId } = floorIdSchema.parse(request.params);
@@ -229,7 +230,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/floors/:floorId/units",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { floorId } = floorIdSchema.parse(request.params);
@@ -246,7 +247,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/floors/:floorId/units/bulk",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { floorId } = floorIdSchema.parse(request.params);
@@ -263,7 +264,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch(
     "/units/:unitId",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { unitId } = unitIdSchema.parse(request.params);
@@ -280,7 +281,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete(
     "/units/:unitId",
     {
-      preHandler: [requireRoles(["owner", "admin"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
     },
     async (request, reply) => {
       const { unitId } = unitIdSchema.parse(request.params);
@@ -294,7 +295,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/units/:unitId/pricing",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { unitId } = unitIdSchema.parse(request.params);
@@ -311,7 +312,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch(
     "/units/pricing/:id",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -328,7 +329,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete(
     "/units/pricing/:id",
     {
-      preHandler: [requireRoles(["owner", "admin", "manager"])],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { createVendorSchema, updateVendorSchema } from "@pillar/shared";
+import { Role, createVendorSchema, updateVendorSchema } from "@pillar/shared";
 import * as VendorService from "@/modules/procurement/services/vendor.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
@@ -8,6 +8,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
@@ -78,7 +79,7 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -89,7 +90,7 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Vendor");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 };

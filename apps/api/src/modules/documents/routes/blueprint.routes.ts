@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
+  Role,
   createBlueprintPinSchema,
   updateBlueprintPinSchema,
 } from "@pillar/shared";
@@ -12,7 +13,11 @@ import {
   requireTenantId,
   requireUserId,
 } from "@/plugins/tenant.plugin.js";
-import { sendSuccess, sendCreated } from "@/common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNoContent,
+} from "@/common/utils/response.util.js";
 
 const projectIdParamSchema = z.object({
   projectId: z.string().uuid("Invalid project ID"),
@@ -100,14 +105,14 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/pins/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = pinIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       await BlueprintService.deleteBlueprintPin(id, tenantId);
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 };

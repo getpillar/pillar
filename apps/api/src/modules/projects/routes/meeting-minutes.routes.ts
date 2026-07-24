@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -16,6 +17,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 const attendeeSchema = z.object({
@@ -158,7 +160,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -169,7 +171,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Meeting");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 
@@ -237,7 +239,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/actions/:actionId",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id, actionId } = meetingActionIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -252,7 +254,7 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Meeting or action item");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 };

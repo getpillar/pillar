@@ -8,7 +8,11 @@ import {
   ReplyCustomerTicketSchema,
   CreateWarrantyClaimSchema,
 } from "@pillar/shared";
-import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendNotFound,
+  sendForbidden,
+} from "@/common/utils/response.util.js";
 import { requireTenantId } from "@/plugins/tenant.plugin.js";
 
 export const customerPortalRoutes: FastifyPluginAsync = async (fastify) => {
@@ -74,10 +78,7 @@ export const customerPortalRoutes: FastifyPluginAsync = async (fastify) => {
     );
     if (result.error === "NOT_FOUND") return sendNotFound(reply, "Customer");
     if (result.error === "FORBIDDEN")
-      return reply.status(403).send({
-        success: false,
-        error: { code: "FORBIDDEN", message: result.message },
-      });
+      return sendForbidden(reply, "FORBIDDEN", result.message);
     return sendSuccess(reply, result.data);
   });
 };

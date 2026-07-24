@@ -4,6 +4,7 @@ import {
   sendForbidden,
   sendUnauthorized,
   sendBadRequest,
+  sendTooManyRequests,
 } from "@/common/utils/response.util.js";
 
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
@@ -30,10 +31,7 @@ const authGuardAsync: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", async (request, reply) => {
     // Explicit DoS protection before entering the cryptographic verify block
     if (!jwtVerifyLimiter.check(request.ip)) {
-      return reply.status(429).send({
-        success: false,
-        error: { code: "RATE_LIMITED", message: "Too many requests" },
-      });
+      return sendTooManyRequests(reply, "RATE_LIMITED", "Too many requests");
     }
 
     try {

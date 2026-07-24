@@ -1,5 +1,9 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "@pillar/database";
+import {
+  sendForbidden,
+  sendUnauthorized,
+} from "@/common/utils/response.util.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -19,13 +23,11 @@ export const requireCustomer = async (
     }>();
 
     if (decoded.type !== "customer") {
-      return reply.status(403).send({
-        success: false,
-        error: {
-          code: "FORBIDDEN",
-          message: "Only customers can access this route",
-        },
-      });
+      return sendForbidden(
+        reply,
+        "FORBIDDEN",
+        "Only customers can access this route",
+      );
     }
 
     // Attach to request
@@ -38,21 +40,13 @@ export const requireCustomer = async (
     });
 
     if (!customer || !customer.isActive) {
-      return reply.status(401).send({
-        success: false,
-        error: {
-          code: "UNAUTHORIZED",
-          message: "Customer account inactive or not found",
-        },
-      });
+      return sendUnauthorized(
+        reply,
+        "UNAUTHORIZED",
+        "Customer account inactive or not found",
+      );
     }
   } catch {
-    return reply.status(401).send({
-      success: false,
-      error: {
-        code: "UNAUTHORIZED",
-        message: "Invalid or missing token",
-      },
-    });
+    return sendUnauthorized(reply, "UNAUTHORIZED", "Invalid or missing token");
   }
 };

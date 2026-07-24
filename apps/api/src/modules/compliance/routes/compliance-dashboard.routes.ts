@@ -11,6 +11,7 @@ import {
   sendSuccess,
   sendNotFound,
   sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 export const complianceDashboardRoutes: FastifyPluginAsync = async (
@@ -82,7 +83,7 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
         return sendNotFound(reply, "Alert");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 

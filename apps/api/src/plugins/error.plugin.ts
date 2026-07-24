@@ -4,6 +4,13 @@ import { ZodError } from "zod";
 import { Prisma } from "@pillar/database";
 import { serverConfig } from "@pillar/config";
 import * as Sentry from "@sentry/node";
+import {
+  sendBadRequest,
+  sendConflict,
+  sendNotFound,
+  sendUnauthorized,
+  sendPayloadTooLarge,
+} from "@/common/utils/response.util.js";
 
 const STATUS_TO_CODE: Record<number, string> = {
   400: "BAD_REQUEST",
@@ -59,59 +66,44 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
 
     // Handle Zod validation errors
     if (error instanceof ZodError) {
-      return reply.status(400).send({
-        success: false,
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Validation failed",
-          details: error.flatten().fieldErrors,
-        },
-      });
+      return sendBadRequest(
+        reply,
+        "VALIDATION_ERROR",
+        "Validation failed",
+        error.flatten().fieldErrors,
+      );
     }
 
     // Handle Prisma errors
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === "P2002") {
-        return reply.status(409).send({
-          success: false,
-          error: { code: "CONFLICT", message: "Resource already exists" },
-        });
+        return sendConflict(reply, "CONFLICT", "Resource already exists");
       }
       if (error.code === "P2025") {
-        return reply.status(404).send({
-          success: false,
-          error: { code: "NOT_FOUND", message: "Resource not found" },
-        });
+        return sendNotFound(reply, "Resource");
       }
       if (error.code === "P2003") {
-        return reply.status(409).send({
-          success: false,
-          error: { code: "CONFLICT", message: "Foreign key constraint failed" },
-        });
+        return sendConflict(reply, "CONFLICT", "Foreign key constraint failed");
       }
       if (error.code === "P2014") {
-        return reply.status(409).send({
-          success: false,
-          error: { code: "CONFLICT", message: "Relation violation" },
-        });
+        return sendConflict(reply, "CONFLICT", "Relation violation");
       }
     }
 
     if (err.code && err.code.startsWith("FST_JWT_")) {
-      return reply.status(401).send({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Invalid or expired token" },
-      });
+      return sendUnauthorized(
+        reply,
+        "UNAUTHORIZED",
+        "Invalid or expired token",
+      );
     }
 
     if (err.code === "FST_ERR_CTP_BODY_TOO_LARGE") {
-      return reply.status(413).send({
-        success: false,
-        error: {
-          code: "PAYLOAD_TOO_LARGE",
-          message: "Request body is too large",
-        },
-      });
+      return sendPayloadTooLarge(
+        reply,
+        "PAYLOAD_TOO_LARGE",
+        "Request body is too large",
+      );
     }
 
     // Handle HTTP errors from @fastify/sensible and standard error properties

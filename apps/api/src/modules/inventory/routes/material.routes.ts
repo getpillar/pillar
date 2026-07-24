@@ -1,5 +1,6 @@
 import { FastifyPluginAsync } from "fastify";
 import {
+  Role,
   createMaterialItemSchema,
   updateMaterialItemSchema,
   createMaterialTransactionSchema,
@@ -19,6 +20,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 export const materialRoutes: FastifyPluginAsync = async (fastify) => {
@@ -150,7 +152,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete<{ Params: { id: string } }>(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = request.params;
       const tenantId = requireTenantId(request);
@@ -161,7 +163,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Material");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 

@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -17,6 +18,8 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendConflict,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 const topicEnum = z.enum([
@@ -247,7 +250,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -258,7 +261,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Tool-box talk");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 
@@ -277,13 +280,11 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (result.error === "DUPLICATE") {
-        return reply.status(409).send({
-          success: false,
-          error: {
-            code: "DUPLICATE",
-            message: "Attendee already signed in",
-          },
-        });
+        return sendConflict(
+          reply,
+          "DUPLICATE",
+          "Worker is already marked as attended",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -314,7 +315,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/attendees/:attendeeId",
-    { preHandler: requireRoles(["owner", "admin"]) },
+    { preHandler: requireRoles([Role.Owner, Role.Admin]) },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const { attendeeId } = z
@@ -327,7 +328,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Attendee");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 };

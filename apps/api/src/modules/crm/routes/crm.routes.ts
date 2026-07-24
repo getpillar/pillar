@@ -5,6 +5,7 @@ import { requireRoles } from "@/plugins/rbac.plugin.js";
 import { sendSuccess, sendCreated } from "@/common/utils/response.util.js";
 import { CrmService } from "@/modules/crm/services/crm.service.js";
 import {
+  Role,
   CreateLeadSchema,
   UpdateLeadSchema,
   CreateBookingSchema,
@@ -20,7 +21,10 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
 
   // Users must be owner, admin, or sales to access CRM
   // NOTE: sales' role should be added to the auth.guard, but using 'manager' here if 'sales' doesn't exist
-  fastify.addHook("preHandler", requireRoles(["owner", "admin", "manager"]));
+  fastify.addHook(
+    "preHandler",
+    requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+  );
 
   fastify.get("/leads", async (request, reply) => {
     const user = request.user as { tenantId: string; id: string };

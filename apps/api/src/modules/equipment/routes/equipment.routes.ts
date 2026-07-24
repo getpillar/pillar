@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 
 import { idParamSchema } from "@/common/schemas/common.schema.js";
@@ -14,6 +15,8 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendConflict,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 import {
@@ -67,10 +70,11 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       if (result.error === "DUPLICATE") {
-        return reply.status(409).send({
-          success: false,
-          error: { code: "DUPLICATE", message: "Asset tag already exists" },
-        });
+        return sendConflict(
+          reply,
+          "DUPLICATE",
+          "Equipment name must be unique within tenant",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -104,7 +108,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -115,7 +119,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Equipment");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 

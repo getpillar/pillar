@@ -1,3 +1,4 @@
+import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 
 import { idParamSchema } from "@/common/schemas/common.schema.js";
@@ -15,6 +16,7 @@ import {
   sendUnauthorized,
   sendBadRequest,
   sendConflict,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 import {
   createInvitationSchema,
@@ -48,7 +50,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         authHook,
         requireTenant,
-        requireRoles(["admin", "manager", "owner"]),
+        requireRoles([Role.Admin, Role.Manager, Role.Owner]),
       ],
     },
     async (request, reply) => {
@@ -126,7 +128,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         authHook,
         requireTenant,
-        requireRoles(["admin", "manager", "owner"]),
+        requireRoles([Role.Admin, Role.Manager, Role.Owner]),
       ],
     },
     async (request, reply) => {
@@ -139,7 +141,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Invitation");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 
@@ -149,7 +151,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         authHook,
         requireTenant,
-        requireRoles(["admin", "manager", "owner"]),
+        requireRoles([Role.Admin, Role.Manager, Role.Owner]),
       ],
     },
     async (request, reply) => {

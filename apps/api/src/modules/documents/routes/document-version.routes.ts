@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import {
+  Role,
   createDocumentVersionSchema,
   createDocumentApprovalSchema,
   updateDocumentApprovalSchema,
@@ -18,6 +19,8 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendConflict,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 
 const documentIdParamSchema = z.object({
@@ -65,13 +68,11 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (result.error === "LOCKED") {
-        return reply.status(409).send({
-          success: false,
-          error: {
-            code: "LOCKED",
-            message: "Document is checked out by another user",
-          },
-        });
+        return sendConflict(
+          reply,
+          "LOCKED",
+          "Document is checked out by another user",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -97,13 +98,11 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (result.error === "LOCKED") {
-        return reply.status(409).send({
-          success: false,
-          error: {
-            code: "LOCKED",
-            message: `Document is already checked out by ${result.lockedBy}`,
-          },
-        });
+        return sendConflict(
+          reply,
+          "LOCKED",
+          `Document is already checked out by ${result.lockedBy}`,
+        );
       }
 
       return sendSuccess(reply, result.data);
@@ -129,13 +128,11 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (result.error === "LOCKED") {
-        return reply.status(409).send({
-          success: false,
-          error: {
-            code: "LOCKED",
-            message: "Document is checked out by another user",
-          },
-        });
+        return sendConflict(
+          reply,
+          "LOCKED",
+          "Document is checked out by another user",
+        );
       }
 
       return sendSuccess(reply, result.data);
@@ -144,7 +141,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/versions/:id",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -155,7 +152,7 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Version");
       }
 
-      return reply.status(204).send();
+      return sendNoContent(reply);
     },
   );
 

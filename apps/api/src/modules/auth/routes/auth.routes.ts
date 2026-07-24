@@ -13,6 +13,8 @@ import {
   sendBadRequest,
   sendUnauthorized,
   sendForbidden,
+  sendConflict,
+  sendTooManyRequests,
 } from "@/common/utils/response.util.js";
 
 const loginBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
@@ -54,10 +56,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "USER_EXISTS") {
-      return reply.status(409).send({
-        success: false,
-        error: { code: "USER_EXISTS", message: "User already exists" },
-      });
+      return sendConflict(reply, "USER_EXISTS", "User already exists");
     }
 
     if (!result.data) {
@@ -89,13 +88,11 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       if (!loginBruteForceLimiter.check(request.ip)) {
-        return reply.status(429).send({
-          success: false,
-          error: {
-            code: "RATE_LIMITED",
-            message: "Too many login attempts — please try again later",
-          },
-        });
+        return sendTooManyRequests(
+          reply,
+          "RATE_LIMITED",
+          "Too many login attempts — please try again later",
+        );
       }
 
       const body = loginSchema.parse(request.body);

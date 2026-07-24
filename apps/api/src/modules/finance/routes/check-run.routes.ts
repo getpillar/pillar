@@ -1,5 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
-import { CreateCheckRunSchema, AddCheckRunItemSchema } from "@pillar/shared";
+import {
+  Role,
+  CreateCheckRunSchema,
+  AddCheckRunItemSchema,
+} from "@pillar/shared";
 import * as CheckRunService from "@/modules/finance/services/check-run.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
@@ -119,7 +123,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/items/:itemId",
-    { preHandler: [requireTenant, requireRoles(["owner", "admin"])] },
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
       const { id, itemId } = request.params as { id: string; itemId: string };
       const tenantId = requireTenantId(request);
