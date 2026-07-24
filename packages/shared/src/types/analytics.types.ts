@@ -24,3 +24,26 @@ export interface ForecastFactor {
   impact: "low" | "medium" | "high" | "critical";
   description?: string;
 }
+
+export interface AnalyticsProjectSummary {
+  id: string;
+  name: string;
+  status: string;
+  budget: number;
+  estimated: number;
+  actual: number;
+  variance: number;
+  utilization: number;
+  taskCount: number;
+}
+
+export interface SubcontractorAnalyticsStats {
+  id: string;
+  companyName: string;
+  trade: string;
+  rating: number;
+  completedJobs: number;
+  totalTasksAssigned: number;
+  taskCompletionPercent: number;
+  onTimePercent: number;
+}
