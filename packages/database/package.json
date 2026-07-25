@@ -3,11 +3,11 @@
   "version": "0.0.1",
   "dependencies": {
     "@pillar/config": "workspace:^",
-    "@prisma/client": "^5.9.0"
+    "@prisma/client": "^5.21.0"
   },
   "devDependencies": {
     "@pillar/eslint-config": "workspace:*",
-    "prisma": "^5.9.0",
+    "prisma": "^5.21.0",
     "tsup": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:"

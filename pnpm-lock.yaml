@@ -498,15 +498,18 @@ importers:
 
   packages/database:
     dependencies:
+      '@pillar/config':
+        specifier: workspace:^
+        version: link:../config
       '@prisma/client':
-        specifier: ^5.9.0
+        specifier: ^5.21.0
         version: 5.22.0(prisma@5.22.0)
     devDependencies:
       '@pillar/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
       prisma:
-        specifier: ^5.9.0
+        specifier: ^5.21.0
         version: 5.22.0
       tsup:
         specifier: 'catalog:'
