@@ -1,0 +1,38 @@
+// BUDGET & COSTS
+
+model BudgetItem {
+  id                String    @id @default(uuid())
+  tenantId          String
+  projectId         String
+  category          String    @db.VarChar(100)
+  description       String    @db.Text
+  estimatedCost     Decimal   @db.Decimal(15, 2)
+  actualCost        Decimal   @default(0) @db.Decimal(15, 2)
+  estimatedQuantity Decimal?  @db.Decimal(15, 2)
+  unit              String?   @db.VarChar(20)
+  status            String    @default("pending") @db.VarChar(50)
+  notes             String?   @db.Text
+  dueDate           DateTime? @db.Date
+
+  // Alert thresholds
+  alertThreshold Decimal? @db.Decimal(5, 2) // Percentage (e.g., 80% = alert when 80% spent)
+  alertSent      Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project                    Project                      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  expenses                   Expense[]
+  changeOrderItems           ChangeOrderItem[]
+  purchaseOrders             PurchaseOrder[]
+  deletedAt                  DateTime?
+  PaymentApplicationLineItem PaymentApplicationLineItem[]
+  ConcretePour               ConcretePour[]
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([category])
+  @@index([tenantId, deletedAt])
+  @@map("budget_items")
+}

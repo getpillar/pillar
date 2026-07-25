@@ -1,0 +1,41 @@
+// DAILY REPORTS
+
+model DailyReport {
+  id           String   @id @default(uuid())
+  tenantId     String
+  projectId    String
+  reportDate   DateTime @db.Date
+  weather      String?  @db.VarChar(50)
+  temperature  Int?
+  humidity     Int?
+  workSummary  String?  @db.Text
+  issues       String?  @db.Text
+  safetyNotes  String?  @db.Text
+  workersCount Int?
+
+  // Equipment and materials
+  equipmentUsed String? @db.Text
+  materialsUsed String? @db.Text
+
+  // Sign-off
+  supervisorSignOff Boolean   @default(false)
+  signedOffBy       String?
+  signedOffAt       DateTime?
+
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project       Project        @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  author        User?          @relation(fields: [createdBy], references: [id])
+  photos        Photo[]
+  weatherDelays WeatherDelay[]
+  deletedAt     DateTime?
+
+  @@unique([projectId, reportDate])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([reportDate])
+  @@map("daily_reports")
+}

@@ -1,0 +1,118 @@
+// Multi-tenant Real Estate & Construction Management Platform Schema
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearch", "prismaSchemaFolder"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// AUTO-GENERATED NUMBER SEQUENCES
+
+model AutoSequence {
+  id         String    @id @default(uuid())
+  scopeId    String    @db.VarChar(100) // projectId or tenantId
+  entityType String    @db.VarChar(50) // "RFI", "PO", "CO", etc.
+  seq        Int       @default(0)
+  deletedAt  DateTime?
+
+  @@unique([scopeId, entityType])
+  @@index([scopeId])
+  @@map("auto_sequences")
+}
+
+// CHANGE ORDERS (Scope Change Tracking)
+
+model ChangeOrder {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  coNumber    String  @db.VarChar(50) // Auto-generated: CO-001
+  title       String  @db.VarChar(255)
+  description String? @db.Text
+  reason      String? @db.Text // Justification for the change
+
+  // Status Workflow: draft → submitted → under_review → approved / rejected / void
+  status   String @default("draft") @db.VarChar(50)
+  priority String @default("medium") @db.VarChar(20)
+
+  // Financial Impact
+  estimatedCost Decimal? @db.Decimal(15, 2)
+  approvedCost  Decimal? @db.Decimal(15, 2)
+
+  // Schedule Impact
+  scheduleDays   Int? // Estimated days of delay/acceleration
+  scheduleImpact Boolean @default(false)
+
+  // Key Dates
+  submittedAt DateTime?
+  reviewedAt  DateTime?
+  approvedAt  DateTime?
+  rejectedAt  DateTime?
+
+  // Approval Chain
+  requestedBy     String // User who created/requested
+  approvedById    String? // User who approved/rejected
+  rejectionReason String? @db.Text
+
+  // Reference
+  drawingRef      String? @db.VarChar(255)
+  specSection     String? @db.VarChar(100)
+  subcontractorId String?
+
+  // Metadata
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project        Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requester      User              @relation("ChangeOrderRequester", fields: [requestedBy], references: [id])
+  approvedBy     User?             @relation("ChangeOrderApprover", fields: [approvedById], references: [id])
+  items          ChangeOrderItem[]
+  purchaseOrders PurchaseOrder[]
+  subcontractor  Subcontractor?    @relation(fields: [subcontractorId], references: [id])
+  deletedAt      DateTime?
+
+  @@unique([projectId, coNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([requestedBy])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
+  @@map("change_orders")
+}
+
+model ChangeOrderItem {
+  id            String  @id @default(uuid())
+  tenantId      String
+  changeOrderId String
+  budgetItemId  String? // Optional link to existing budget item
+
+  // Line Item Details
+  category    String  @db.VarChar(100) // labor, materials, equipment, subcontractor, other
+  description String  @db.Text
+  quantity    Decimal @default(1) @db.Decimal(10, 2)
+  unitCost    Decimal @db.Decimal(15, 2)
+  totalCost   Decimal @db.Decimal(15, 2) // quantity * unitCost
+  notes       String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  changeOrder ChangeOrder @relation(fields: [changeOrderId], references: [id], onDelete: Cascade)
+  budgetItem  BudgetItem? @relation(fields: [budgetItemId], references: [id])
+  deletedAt   DateTime?
+
+  @@index([tenantId])
+  @@index([changeOrderId])
+  @@index([budgetItemId])
+  @@map("change_order_items")
+}

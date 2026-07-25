@@ -1,0 +1,154 @@
+// PHOTO DOCUMENTATION
+model Photo {
+  id           String  @id @default(uuid())
+  tenantId     String
+  projectId    String
+  reportId     String?
+  url          String  @db.VarChar(500)
+  thumbnailUrl String? @db.VarChar(500)
+  caption      String? @db.Text
+  category     String? @db.VarChar(50) // progress, issue, safety, completion, before, after
+  location     String? @db.VarChar(255) // Where in the project
+
+  // Annotations stored as JSON
+  annotations Json @default("[]")
+
+  takenAt    DateTime @default(now())
+  uploadedBy String?
+  createdAt  DateTime @default(now())
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  dailyReport DailyReport? @relation(fields: [reportId], references: [id])
+  uploader    User?        @relation(fields: [uploadedBy], references: [id])
+  deletedAt   DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([reportId])
+  @@index([category])
+  @@map("photos")
+}
+
+// ACTIVITY TIMELINE
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  tenantId   String
+  projectId  String?
+  userId     String
+  action     String   @db.VarChar(50) // created, updated, deleted, completed, approved, rejected
+  entityType String   @db.VarChar(50) // task, budget_item, expense, daily_report, permit, etc.
+  entityId   String   @db.VarChar(100)
+  entityName String?  @db.VarChar(255) // Human readable name
+  changes    Json     @default("{}") // { field: { old: value, new: value } }
+  metadata   Json     @default("{}") // Additional context
+  ipAddress  String?  @db.VarChar(45)
+  userAgent  String?  @db.VarChar(500)
+  createdAt  DateTime @default(now())
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  user      User      @relation(fields: [userId], references: [id])
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+// CALL BEFORE YOU DIG (811) LOGS
+
+model UtilityLocate {
+  id             String    @id @default(uuid())
+  tenantId       String
+  projectId      String
+  ticketNumber   String    @db.VarChar(100)
+  utilityCompany String?   @db.VarChar(255)
+  requestedAt    DateTime? @db.Date
+  expiresAt      DateTime? @db.Date
+  status         String    @default("pending") @db.VarChar(50) // pending, marked, cleared, expired
+  notes          String?   @db.Text
+
+  requestedById String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  project     Project   @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  requestedBy User?     @relation(fields: [requestedById], references: [id])
+  deletedAt   DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("utility_locates")
+}
+
+// SITE LOGISTICS PLAN
+
+model SiteLogisticsPlan {
+  id        String  @id @default(uuid())
+  tenantId  String
+  projectId String
+  name      String  @db.VarChar(255)
+  mapUrl    String? @db.Text
+  markers   Json    @default("[]") // Array of { id, type, x, y, label }
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project   Project   @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("site_logistics_plans")
+}
+
+// CONCRETE POUR TICKETING
+model ConcretePour {
+  id           String  @id @default(uuid())
+  tenantId     String
+  projectId    String
+  budgetItemId String?
+
+  ticketNumber String  @db.VarChar(100)
+  supplier     String  @db.VarChar(255)
+  mixDesign    String  @db.VarChar(255) // E.g. "4000 PSI", "Self-Consolidating"
+  volume       Decimal @db.Decimal(10, 2)
+  unit         String  @default("CY") @db.VarChar(20) // Cubic Yards / Cubic Meters
+
+  // Timestamps
+  dispatchTime  DateTime?
+  arrivalTime   DateTime?
+  pourStartTime DateTime?
+  finishTime    DateTime?
+
+  // Quality Control Testing
+  slump       Decimal? @db.Decimal(5, 2)
+  airContent  Decimal? @db.Decimal(5, 2)
+  temperature Decimal? @db.Decimal(5, 2)
+
+  location String? @db.VarChar(255) // Where it was poured
+  notes    String? @db.Text
+
+  createdBy String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  budgetItem BudgetItem? @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([ticketNumber])
+  @@map("concrete_pours")
+}

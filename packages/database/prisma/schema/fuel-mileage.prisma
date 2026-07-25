@@ -1,0 +1,91 @@
+// FUEL & MILEAGE LOGGING
+
+model FuelLog {
+  id          String  @id @default(uuid())
+  tenantId    String
+  equipmentId String
+  projectId   String?
+
+  // Fuel Details
+  fuelDate DateTime @db.Date
+  fuelType String   @db.VarChar(50) // diesel, gasoline, propane, electric
+  gallons  Decimal  @db.Decimal(8, 2)
+
+  // Cost
+  costPerGallon Decimal? @db.Decimal(6, 3)
+  totalCost     Decimal? @db.Decimal(10, 2)
+  receiptUrl    String?  @db.VarChar(500)
+
+  // Meter Reading
+  meterReading Decimal? @db.Decimal(12, 2) // Hours or miles at time of fill
+  meterUnit    String?  @db.VarChar(20) // hours, miles
+
+  // Source
+  fuelSource String  @default("on_site") @db.VarChar(50)
+  // on_site, gas_station, mobile_fueling, bulk_delivery
+  vendorName String? @db.VarChar(255)
+
+  // Emissions (auto-computed on create)
+  co2Pounds Decimal? @db.Decimal(10, 2) // Estimated CO₂ lbs
+
+  notes     String?  @db.Text
+  loggedBy  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id])
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([equipmentId])
+  @@index([projectId])
+  @@index([fuelDate])
+  @@index([fuelType])
+  @@map("fuel_logs")
+}
+
+model MileageLog {
+  id          String  @id @default(uuid())
+  tenantId    String
+  equipmentId String
+  projectId   String?
+
+  // Trip Details
+  tripDate DateTime @db.Date
+  purpose  String   @db.VarChar(500) // "Site visit to Project Alpha"
+
+  // Odometer
+  odometerStart Decimal @db.Decimal(10, 1) // Starting miles
+  odometerEnd   Decimal @db.Decimal(10, 1) // Ending miles
+  totalMiles    Decimal @db.Decimal(8, 1) // Computed: end - start
+
+  // Route
+  fromLocation String? @db.VarChar(255)
+  toLocation   String? @db.VarChar(255)
+  isRoundTrip  Boolean @default(false)
+
+  // IRS Deduction
+  irsRate         Decimal  @db.Decimal(5, 3) // e.g., 0.670 per mile
+  deductionAmount Decimal? @db.Decimal(10, 2) // totalMiles * irsRate
+
+  // Classification
+  tripType String @default("business") @db.VarChar(50)
+  // business, commute, personal
+
+  notes     String?  @db.Text
+  loggedBy  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id])
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([equipmentId])
+  @@index([projectId])
+  @@index([tripDate])
+  @@index([tripType])
+  @@map("mileage_logs")
+}

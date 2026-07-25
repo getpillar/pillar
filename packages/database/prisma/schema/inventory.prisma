@@ -1,0 +1,151 @@
+// WASTE MANAGEMENT & DUMPSTER TRACKING
+
+model DumpsterSwap {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Swap Identification
+  swapNumber    String   @db.VarChar(50) // Auto-generated: WM-001
+  swapDate      DateTime @db.Date
+  haulerCompany String?  @db.VarChar(255) // e.g., "Waste Management", "Republic"
+
+  // Dumpster Info
+  dumpsterSize   String @db.VarChar(20) // 10yd, 20yd, 30yd, 40yd
+  wasteType      String @db.VarChar(50) // construction, demolition, concrete, wood, metal, etc.
+  disposalMethod String @db.VarChar(50) // landfill, recycling, donation, hazardous_facility
+
+  // Weight & Cost
+  estimatedTons Decimal? @db.Decimal(8, 2)
+  actualTons    Decimal? @db.Decimal(8, 2)
+  cost          Decimal? @db.Decimal(10, 2)
+  ticketNumber  String?  @db.VarChar(100) // Hauler's manifest/ticket number
+
+  // Location
+  location String? @db.VarChar(255) // Where on site the dumpster sat
+
+  notes String? @db.Text
+
+  // Metadata
+  loggedBy  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  logger    User      @relation("DumpsterSwapLogger", fields: [loggedBy], references: [id])
+  deletedAt DateTime?
+
+  @@unique([projectId, swapNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([swapDate])
+  @@index([wasteType])
+  @@index([disposalMethod])
+  @@map("dumpster_swaps")
+}
+
+// INVENTORY & MATERIAL TRACKING
+
+model MaterialItem {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  sku         String  @db.VarChar(100) // Internal SKU or material code
+  name        String  @db.VarChar(255)
+  description String? @db.Text
+  category    String  @db.VarChar(100) // lumber, concrete, steel, pipe, fixture, fastener, etc.
+
+  // QR/Barcode
+  qrCode  String? @db.VarChar(500) // QR code data (auto-generated UUID-based)
+  barcode String? @db.VarChar(255) // Manufacturer barcode (EAN/UPC)
+
+  // Inventory Levels
+  unitOfMeasure    String   @db.VarChar(50) // ea, lf, sf, cy, ton, bag, box, pallet, etc.
+  quantityOnHand   Decimal  @default(0) @db.Decimal(12, 2) // Current stock
+  quantityReserved Decimal  @default(0) @db.Decimal(12, 2) // Allocated but not used
+  minimumStock     Decimal? @db.Decimal(12, 2) // Reorder threshold
+
+  // Cost
+  unitCost   Decimal? @db.Decimal(15, 2)
+  totalValue Decimal? @db.Decimal(15, 2) // quantityOnHand * unitCost
+
+  // Location
+  storageLocation String? @db.VarChar(255) // "Laydown Area B", "Tool Trailer 3"
+
+  // Supplier reference (links to Vendor from Phase 6.1)
+  vendorId        String?
+  purchaseOrderId String?
+
+  // Status
+  status String @default("in_stock") @db.VarChar(50)
+  // in_stock, low_stock, out_of_stock, on_order, discontinued
+
+  notes    String? @db.Text
+  isActive Boolean @default(true)
+
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project      Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  transactions MaterialTransaction[]
+  deletedAt    DateTime?
+
+  @@unique([projectId, sku])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([qrCode])
+  @@index([barcode])
+  @@index([category])
+  @@index([status])
+  @@index([tenantId, deletedAt])
+  @@map("material_items")
+}
+
+model MaterialTransaction {
+  id             String @id @default(uuid())
+  tenantId       String
+  materialItemId String
+
+  // Transaction Type
+  transactionType String @db.VarChar(50)
+  // delivery, usage, return, waste, adjustment, transfer
+
+  // Quantity (positive for inbound, negative for outbound)
+  quantity    Decimal @db.Decimal(12, 2)
+  previousQty Decimal @db.Decimal(12, 2) // Stock before transaction
+  newQty      Decimal @db.Decimal(12, 2) // Stock after transaction
+
+  // Context
+  referenceNumber String? @db.VarChar(100) // PO number, delivery ticket, etc.
+  location        String? @db.VarChar(255) // Where used or stored
+  taskDescription String? @db.Text // What was it used for
+
+  // For transfers
+  fromProjectId String?
+  toProjectId   String?
+
+  // Documentation
+  photoUrl String? @db.VarChar(500) // Photo of delivery ticket / waste
+
+  notes       String?  @db.Text
+  performedBy String // userId
+  performedAt DateTime @default(now())
+
+  createdAt DateTime @default(now())
+
+  materialItem MaterialItem @relation(fields: [materialItemId], references: [id], onDelete: Cascade)
+  deletedAt    DateTime?
+
+  @@index([tenantId])
+  @@index([materialItemId])
+  @@index([transactionType])
+  @@index([performedAt])
+  @@map("material_transactions")
+}

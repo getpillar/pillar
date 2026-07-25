@@ -1,0 +1,20 @@
+// TEAM INVITATIONS
+
+model Invitation {
+  id         String    @id @default(uuid())
+  tenantId   String
+  email      String    @db.VarChar(255)
+  role       String    @db.VarChar(50)
+  token      String    @unique @db.VarChar(100)
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  invitedBy  String
+  createdAt  DateTime  @default(now())
+
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  inviter User   @relation(fields: [invitedBy], references: [id])
+
+  @@index([tenantId])
+  @@index([token])
+  @@map("invitations")
+}

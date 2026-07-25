@@ -1,0 +1,235 @@
+// RESOURCE BOOKINGS
+model ResourceBooking {
+  id           String   @id @default(uuid())
+  tenantId     String
+  projectId    String
+  resourceType String   @db.VarChar(50) // 'crane', 'loading_dock', 'hoist', 'other'
+  title        String   @db.VarChar(255)
+  description  String?  @db.Text
+  startTime    DateTime
+  endTime      DateTime
+  status       String   @default("pending") @db.VarChar(50) // 'pending', 'approved', 'rejected'
+
+  requestedById   String
+  subcontractorId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project       Project        @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  requestedBy   User           @relation(fields: [requestedById], references: [id])
+  subcontractor Subcontractor? @relation(fields: [subcontractorId, tenantId], references: [id, tenantId])
+  deletedAt     DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([resourceType])
+  @@index([startTime, endTime])
+  @@map("resource_bookings")
+}
+
+// TOOL CRIB & KEY MANAGEMENT (Checkout System)
+
+model ToolCribItem {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  itemNumber   String  @db.VarChar(50) // Auto-generated: TC-001
+  name         String  @db.VarChar(255)
+  category     String  @db.VarChar(50) // tool, key, generator, radio, ppe, other
+  description  String? @db.Text
+  serialNumber String? @db.VarChar(255)
+
+  // Inventory
+  quantity     Int @default(1) // Total inventory count
+  availableQty Int @default(1) // Currently available for checkout
+
+  // Status & Location
+  condition       String  @default("good") @db.VarChar(50)
+  // Values: excellent, good, fair, poor
+  storageLocation String? @db.VarChar(255) // e.g. "Tool trailer #2"
+
+  // Metadata
+  notes    String? @db.Text
+  isActive Boolean @default(true)
+
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator   User           @relation("ToolCribItemCreator", fields: [createdBy], references: [id])
+  checkouts ToolCheckout[]
+  deletedAt DateTime?
+
+  @@unique([projectId, itemNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([category])
+  @@index([isActive])
+  @@map("tool_crib_items")
+}
+
+model ToolCheckout {
+  id             String @id @default(uuid())
+  tenantId       String
+  toolCribItemId String
+
+  // Checkout Details
+  quantity         Int       @default(1) // Number of units checked out
+  checkedOutById   String // User who took it
+  checkedOutAt     DateTime  @default(now())
+  expectedReturnAt DateTime? // Due date
+
+  // Return Details
+  returnedAt   DateTime? // Null = still checked out
+  returnedById String? // User who processed the return
+
+  // Condition Assessment
+  conditionOut String  @db.VarChar(50) // Condition at checkout
+  conditionIn  String? @db.VarChar(50) // Condition at return
+  notesOut     String? @db.Text // Checkout remarks
+  notesIn      String? @db.Text // Return remarks
+
+  createdAt DateTime @default(now())
+
+  // Relations
+  toolCribItem ToolCribItem @relation(fields: [toolCribItemId], references: [id], onDelete: Cascade)
+  checkedOutBy User         @relation("ToolCheckoutUser", fields: [checkedOutById], references: [id])
+  returnedBy   User?        @relation("ToolReturnUser", fields: [returnedById], references: [id])
+  deletedAt    DateTime?
+
+  @@index([tenantId])
+  @@index([toolCribItemId])
+  @@index([checkedOutById])
+  @@index([returnedAt])
+  @@index([expectedReturnAt])
+  @@map("tool_checkouts")
+}
+
+// GEOFENCED TIMECARDS
+
+model Timecard {
+  id        String @id @default(uuid())
+  tenantId  String
+  workerId  String
+  projectId String
+
+  // Time period
+  cardDate DateTime @db.Date
+
+  // Status
+  status String @default("open") @db.VarChar(50)
+  // open, submitted, approved, rejected
+
+  // Totals (computed from entries)
+  totalRegularHours  Decimal @default(0) @db.Decimal(5, 2)
+  totalOvertimeHours Decimal @default(0) @db.Decimal(5, 2)
+  totalHours         Decimal @default(0) @db.Decimal(5, 2)
+
+  // Approval
+  approvedById    String?
+  approvedAt      DateTime?
+  rejectionReason String?   @db.Text
+
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  worker    Worker          @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  entries   TimecardEntry[]
+  deletedAt DateTime?
+
+  @@unique([workerId, projectId, cardDate])
+  @@index([tenantId])
+  @@index([workerId])
+  @@index([projectId])
+  @@index([cardDate])
+  @@index([status])
+  @@map("timecards")
+}
+
+model SubcontractorGenome {
+  id              String @id @default(uuid())
+  tenantId        String
+  subcontractorId String @unique
+
+  overallScore    Decimal @db.Decimal(5, 2)
+  onTimeScore     Decimal @db.Decimal(5, 2)
+  qualityScore    Decimal @db.Decimal(5, 2)
+  safetyScore     Decimal @db.Decimal(5, 2)
+  complianceScore Decimal @db.Decimal(5, 2)
+  financialScore  Decimal @db.Decimal(5, 2)
+
+  totalProjects Int @default(0)
+  totalTasks    Int @default(0)
+
+  lastCalculatedAt DateTime @default(now())
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subcontractor Subcontractor @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([overallScore])
+  @@map("subcontractor_genomes")
+}
+
+model TimecardEntry {
+  id         String @id @default(uuid())
+  tenantId   String
+  timecardId String
+
+  // Clock events
+  clockInAt  DateTime
+  clockOutAt DateTime?
+
+  // GPS verification
+  clockInLat         Float
+  clockInLng         Float
+  clockInAccuracy    Float? // meters
+  clockInWithinFence Boolean @default(false)
+
+  clockOutLat         Float?
+  clockOutLng         Float?
+  clockOutAccuracy    Float?
+  clockOutWithinFence Boolean?
+
+  // Duration (computed)
+  hoursWorked Decimal? @db.Decimal(5, 2)
+  entryType   String   @default("regular") @db.VarChar(50)
+  // regular, overtime, break, travel
+
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+
+  timecard  Timecard  @relation(fields: [timecardId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([timecardId])
+  @@index([entryType])
+  @@index([clockInAt])
+  @@map("timecard_entries")
+}
+
+model PurchaseOrderStatusHistory {
+  id              String   @id @default(uuid())
+  purchaseOrderId String
+  fromStatus      String   @db.VarChar(50)
+  toStatus        String   @db.VarChar(50)
+  changedBy       String
+  notes           String?  @db.Text
+  createdAt       DateTime @default(now())
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  deletedAt     DateTime?
+
+  @@index([purchaseOrderId])
+  @@index([createdAt])
+  @@map("purchase_order_status_history")
+}

@@ -1,0 +1,457 @@
+// INSURANCE CERTIFICATE (COI) TRACKING
+
+model InsuranceCertificate {
+  id              String  @id @default(uuid())
+  tenantId        String
+  subcontractorId String
+  projectId       String? // Optional project scope
+
+  // Certificate Details
+  certificateType String  @db.VarChar(100)
+  // Values: general_liability, workers_comp, auto_liability, umbrella, professional_liability, builders_risk, pollution, other
+  policyNumber    String  @db.VarChar(100)
+  insurer         String  @db.VarChar(255) // Insurance company name
+  agentName       String? @db.VarChar(255)
+  agentPhone      String? @db.VarChar(50)
+  agentEmail      String? @db.VarChar(255)
+
+  // Coverage
+  coverageAmount Decimal? @db.Decimal(15, 2) // Per-occurrence limit
+  aggregateLimit Decimal? @db.Decimal(15, 2)
+  deductible     Decimal? @db.Decimal(10, 2)
+
+  // Validity
+  effectiveDate  DateTime @db.Date
+  expirationDate DateTime @db.Date
+  status         String   @default("active") @db.VarChar(50)
+  // Values: active, expiring_soon, expired, renewed, cancelled
+
+  // Certificate Holder
+  holderName        String? @db.VarChar(255) // Should match the GC/tenant name
+  additionalInsured Boolean @default(false) // Is the GC listed as additional insured?
+
+  // Document
+  certificateUrl String? @db.VarChar(500) // URL to uploaded COI PDF
+  fileName       String? @db.VarChar(255)
+
+  // Alerts
+  reminderDays       Int       @default(30)
+  alertSentAt        DateTime?
+  renewalRequestedAt DateTime?
+
+  notes String? @db.Text
+
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  subcontractor Subcontractor @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
+  project       Project?      @relation(fields: [projectId], references: [id])
+  deletedAt     DateTime?
+
+  @@index([tenantId])
+  @@index([subcontractorId])
+  @@index([projectId])
+  @@index([expirationDate])
+  @@index([status])
+  @@index([certificateType])
+  @@index([tenantId, deletedAt])
+  @@map("insurance_certificates")
+}
+
+// INSPECTIONS
+
+model Inspection {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  inspectionNumber String  @db.VarChar(50) // Auto-generated: PROJ-INS-001
+  inspectionType   String  @db.VarChar(100) // structural, electrical, plumbing, fire_safety, hvac, roofing, foundation, final, other
+  title            String  @db.VarChar(255)
+  description      String? @db.Text
+
+  // Status & Result
+  status String  @default("scheduled") @db.VarChar(50)
+  // Values: scheduled, in_progress, passed, failed, needs_reinspection, cancelled
+  result String? @db.VarChar(50) // pass, fail, conditional_pass
+
+  // Assignment
+  inspectorId      String? // Internal inspector user
+  inspectorName    String? @db.VarChar(255) // External inspector name
+  inspectorCompany String? @db.VarChar(255) // External inspector company
+  subcontractorId  String?
+
+  // Scheduling
+  scheduledDate DateTime  @db.Date
+  scheduledTime String?   @db.VarChar(20) // e.g., "09:00 AM"
+  completedDate DateTime?
+
+  // Location & Reference
+  location    String? @db.VarChar(255)
+  drawingRef  String? @db.VarChar(255)
+  specSection String? @db.VarChar(100)
+
+  // Findings
+  findings          String? @db.Text
+  deficiencies      String? @db.Text
+  correctiveActions String? @db.Text
+
+  // Cost & Schedule Impact
+  costImpact     Boolean  @default(false)
+  scheduleImpact Boolean  @default(false)
+  estimatedCost  Decimal? @db.Decimal(15, 2)
+  delayDays      Int?
+
+  // Documents
+  reportUrl String?  @db.VarChar(500)
+  photoUrls String[] @default([])
+
+  // Metadata
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  inspector     User?          @relation("InspectionInspector", fields: [inspectorId], references: [id])
+  creator       User           @relation("InspectionCreator", fields: [createdBy], references: [id])
+  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id])
+  deletedAt     DateTime?
+
+  @@unique([projectId, inspectionNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([scheduledDate])
+  @@index([inspectionType])
+  @@map("inspections")
+}
+
+// FIRST-IN-PLACE (FIP) CHECKLISTS
+
+model FipChecklist {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  checklistNumber String @db.VarChar(50) // Auto-generated: FIP-001
+  title           String @db.VarChar(255) // "First-In-Place: Framing Room 101"
+  trade           String @db.VarChar(50) // framing, electrical, plumbing, etc.
+
+  // Location & Context
+  location    String? @db.VarChar(255) // "Building A, Unit 101"
+  drawingRef  String? @db.VarChar(255) // Reference to drawing/spec
+  specSection String? @db.VarChar(100) // Spec section reference
+
+  // Status & Result
+  status      String    @default("draft") @db.VarChar(50)
+  // Values: draft, in_progress, passed, failed, needs_correction
+  inspectedAt DateTime?
+  notes       String?   @db.Text
+
+  // Metadata
+  createdBy   String
+  inspectedBy String? // User who performed the inspection
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  project   Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator   User               @relation("FipChecklistCreator", fields: [createdBy], references: [id])
+  inspector User?              @relation("FipChecklistInspector", fields: [inspectedBy], references: [id])
+  items     FipChecklistItem[]
+  deletedAt DateTime?
+
+  @@unique([projectId, checklistNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([trade])
+  @@map("fip_checklists")
+}
+
+model FipChecklistItem {
+  id          String @id @default(uuid())
+  checklistId String
+
+  // Item Details
+  sortOrder   Int     @default(0)
+  title       String  @db.VarChar(500) // "Stud spacing 16\" OC"
+  description String? @db.Text // Detailed acceptance criteria
+
+  // Inspection Result
+  result String  @default("pending") @db.VarChar(20)
+  // Values: pending, pass, fail, na
+  notes  String? @db.Text // Inspector notes for this item
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  checklist FipChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@index([checklistId])
+  @@index([result])
+  @@map("fip_checklist_items")
+}
+
+// SUBMITTALS - Enterprise Asset & Document Management
+
+model Submittal {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  submittalNumber String  @db.VarChar(50) // e.g. PROJ-SUB-001
+  title           String  @db.VarChar(255)
+  description     String? @db.Text
+  type            String  @db.VarChar(50) // product_data, shop_drawing, sample, mockup, other
+  specSection     String? @db.VarChar(100)
+
+  // Workflow
+  status   String @default("draft") @db.VarChar(50)
+  // draft, open, under_review, approved, approved_as_noted, revise_and_resubmit, rejected, closed
+  priority String @default("normal") @db.VarChar(20)
+  // low, normal, high, urgent
+
+  // Assignment
+  assignedToId String?
+  ballInCourt  String  @default("contractor") @db.VarChar(50)
+  // contractor, architect, engineer, owner, consultant
+
+  // Dates
+  dueDate       DateTime  @db.Date
+  dateSubmitted DateTime?
+  dateReviewed  DateTime?
+  dateClosed    DateTime?
+
+  // Official Response
+  officialResponse String? @db.Text
+  reviewedById     String?
+
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project     Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedTo  User?                 @relation("SubmittalAssignee", fields: [assignedToId], references: [id])
+  reviewedBy  User?                 @relation("SubmittalReviewedBy", fields: [reviewedById], references: [id])
+  creator     User                  @relation("SubmittalCreator", fields: [createdBy], references: [id])
+  attachments SubmittalAttachment[]
+  deletedAt   DateTime?
+
+  @@unique([projectId, submittalNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([ballInCourt])
+  @@index([dueDate])
+  @@index([assignedToId])
+  @@map("submittals")
+}
+
+model SubmittalAttachment {
+  id          String   @id @default(uuid())
+  submittalId String
+  fileName    String   @db.VarChar(255)
+  fileUrl     String   @db.VarChar(500)
+  fileType    String   @db.VarChar(100) // MIME type
+  fileSize    Int // Size in bytes
+  description String?  @db.VarChar(500)
+  uploadedBy  String
+  createdAt   DateTime @default(now())
+
+  submittal Submittal @relation(fields: [submittalId], references: [id], onDelete: Cascade)
+  uploader  User      @relation(fields: [uploadedBy], references: [id])
+  deletedAt DateTime?
+
+  @@index([submittalId])
+  @@map("submittal_attachments")
+}
+
+// BLUEPRINT PINS (Offline Viewer Annotations)
+
+model BlueprintPin {
+  id                String  @id @default(uuid())
+  tenantId          String
+  documentVersionId String
+  pageNumber        Int // 1-indexed PDF page
+  xPercent          Float // 0–100 horizontal position
+  yPercent          Float // 0–100 vertical position
+  label             String  @db.VarChar(500)
+  color             String? @db.VarChar(7) // Hex color
+
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  documentVersion DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+  creator         User            @relation("BlueprintPinCreator", fields: [createdBy], references: [id])
+  deletedAt       DateTime?
+
+  @@index([tenantId])
+  @@index([documentVersionId])
+  @@map("blueprint_pins")
+}
+
+// VENDORS (Material Suppliers)
+
+model Vendor {
+  id               String   @id @default(uuid())
+  tenantId         String
+  companyName      String   @db.VarChar(255)
+  contactName      String?  @db.VarChar(255)
+  email            String?  @db.VarChar(255)
+  phone            String?  @db.VarChar(50)
+  address          String?  @db.Text
+  category         String?  @db.VarChar(100) // lumber, concrete, steel, electrical, plumbing, etc.
+  taxId            String?  @db.VarChar(50) // W-9 / EIN
+  paymentTerms     String   @default("net_30") @db.VarChar(50) // net_15, net_30, net_45, net_60, cod
+  reliabilityScore Decimal? @db.Decimal(3, 2) // 0.00 - 5.00
+  notes            String?  @db.Text
+  isActive         Boolean  @default(true)
+
+  // Risk Scoring (denormalized for fast reads)
+  riskCategory  String?   @default("low") @db.VarChar(20) // low, medium, high, critical
+  overallScore  Decimal?  @db.Decimal(5, 2) // 0.00 – 100.00
+  deliveryScore Decimal?  @db.Decimal(5, 2)
+  qualityScore  Decimal?  @db.Decimal(5, 2)
+  priceScore    Decimal?  @db.Decimal(5, 2)
+  lastScoredAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchaseOrders  PurchaseOrder[]
+  performanceLogs VendorPerformanceLog[]
+  deletedAt       DateTime?
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@index([category])
+  @@index([isActive])
+  @@map("vendors")
+}
+
+// FINANCIAL COMPLIANCE
+
+model LienWaiver {
+  id          String    @id @default(uuid())
+  tenantId    String
+  projectId   String
+  vendorId    String?
+  type        String    @db.VarChar(50) // CONDITIONAL, UNCONDITIONAL
+  status      String    @db.VarChar(50) // DRAFT, PENDING_SIGNATURE, SIGNED
+  amount      Decimal   @db.Decimal(15, 2)
+  documentUrl String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([status])
+  @@map("lien_waivers")
+}
+
+model PaymentApplication {
+  id                String   @id @default(uuid())
+  tenantId          String
+  projectId         String
+  subcontractorId   String? // If generated by/for a subcontractor
+  applicationNumber Int // E.g., App #1, App #2
+  periodStart       DateTime
+  periodEnd         DateTime
+  dateOfApplication DateTime
+
+  // G702 Summary Fields
+  originalContractSum      Decimal @db.Decimal(15, 2)
+  netChangeByChangeOrders  Decimal @default(0) @db.Decimal(15, 2)
+  contractSumToDate        Decimal @db.Decimal(15, 2)
+  totalCompletedAndStored  Decimal @default(0) @db.Decimal(15, 2)
+  retainagePercentage      Decimal @default(0) @db.Decimal(5, 2)
+  totalRetainage           Decimal @default(0) @db.Decimal(15, 2)
+  totalEarnedLessRetainage Decimal @default(0) @db.Decimal(15, 2)
+  lessPreviousCertificates Decimal @default(0) @db.Decimal(15, 2)
+  currentPaymentDue        Decimal @default(0) @db.Decimal(15, 2)
+  balanceToFinish          Decimal @default(0) @db.Decimal(15, 2)
+
+  status         String  @default("draft") @db.VarChar(50) // draft, submitted, approved, paid
+  pdfDocumentUrl String? @db.VarChar(500)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Relations
+  tenant        Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project       Project                      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  subcontractor Subcontractor?               @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
+  lineItems     PaymentApplicationLineItem[]
+
+  @@unique([projectId, subcontractorId, applicationNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([status])
+  @@map("payment_applications")
+}
+
+model PaymentApplicationLineItem {
+  id                   String  @id @default(uuid())
+  tenantId             String
+  paymentApplicationId String
+  budgetItemId         String? // Link to Schedule of Values / Budget
+
+  description               String  @db.VarChar(255)
+  scheduledValue            Decimal @db.Decimal(15, 2)
+  workCompletedFromPrevious Decimal @default(0) @db.Decimal(15, 2)
+  workCompletedThisPeriod   Decimal @default(0) @db.Decimal(15, 2)
+  materialsPresentlyStored  Decimal @default(0) @db.Decimal(15, 2)
+  totalCompletedAndStored   Decimal @default(0) @db.Decimal(15, 2)
+  percentageComplete        Decimal @default(0) @db.Decimal(5, 2)
+  balanceToFinish           Decimal @default(0) @db.Decimal(15, 2)
+  retainage                 Decimal @default(0) @db.Decimal(15, 2)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  paymentApplication PaymentApplication @relation(fields: [paymentApplicationId], references: [id], onDelete: Cascade)
+  budgetItem         BudgetItem?        @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([paymentApplicationId])
+  @@map("payment_application_line_items")
+}
+
+model OwnerWeeklyReport {
+  id          String    @id @default(uuid())
+  tenantId    String
+  projectId   String
+  status      String    @db.VarChar(50) // GENERATING, COMPLETED, FAILED
+  documentUrl String?
+  startDate   DateTime
+  endDate     DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("owner_weekly_reports")
+}

@@ -1,0 +1,341 @@
+// SYSTEM AUDIT LOGS
+
+model SystemAuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String? // The user who performed the action
+  action    String   @db.VarChar(50) // create, update, delete
+  model     String   @db.VarChar(100) // Project, Expense, etc.
+  recordId  String   @db.VarChar(100) // The ID of the modified record
+  oldData   Json? // State before mutation
+  newData   Json? // State after mutation
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([tenantId, model])
+  @@index([tenantId, model, recordId])
+  @@index([createdAt])
+  @@map("system_audit_logs")
+}
+
+// ANALYTICS & FORECASTING
+
+model ProjectForecast {
+  id           String   @id @default(uuid())
+  tenantId     String
+  projectId    String
+  snapshotDate DateTime @default(now())
+
+  predictedEndDate DateTime @db.Date
+  p50Date          DateTime @db.Date
+  p80Date          DateTime @db.Date
+  p95Date          DateTime @db.Date
+
+  predictedCostAtCompletion Decimal @db.Decimal(15, 2)
+  scheduleRiskScore         Decimal @db.Decimal(5, 2)
+
+  topFactors     Json   @default("[]")
+  trendDirection String @db.VarChar(50) // improving, stable, deteriorating
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([snapshotDate])
+  @@map("project_forecasts")
+}
+
+model CashFlowForecast {
+  id           String   @id @default(uuid())
+  tenantId     String
+  projectId    String
+  forecastDate DateTime @default(now())
+
+  dailyProjections Json @default("[]") // { date, projectedCashPosition, inflows, outflows }
+  cashGapAlerts    Json @default("[]") // { date, amount, description }
+  recommendations  Json @default("[]") // { action, impact, description }
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([forecastDate])
+  @@map("cash_flow_forecasts")
+}
+
+// ==========================================
+// FEATURE 3: COMPOUND RISK RADAR
+// ==========================================
+
+model ProjectRiskScore {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  snapshotDate DateTime @db.Date
+
+  overallScore   Decimal @db.Decimal(5, 2)
+  trendDirection String  @default("stable") @db.VarChar(20)
+
+  // Sub-scores
+  scheduleRiskScore   Decimal @default(0) @db.Decimal(5, 2)
+  financialRiskScore  Decimal @default(0) @db.Decimal(5, 2)
+  safetyRiskScore     Decimal @default(0) @db.Decimal(5, 2)
+  qualityRiskScore    Decimal @default(0) @db.Decimal(5, 2)
+  complianceRiskScore Decimal @default(0) @db.Decimal(5, 2)
+
+  // JSON Arrays
+  activeRisks     Json @default("[]") // [{ category, description, severity, impactScore }]
+  recommendations Json @default("[]") // [{ action, rationale }]
+
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, snapshotDate])
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("project_risk_scores")
+}
+
+// ==========================================
+// MODULE 2: PROPERTY SALES CRM
+// ==========================================
+
+model Lead {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  projectId          String?
+  name               String    @db.VarChar(255)
+  email              String?   @db.VarChar(255)
+  phone              String?   @db.VarChar(50)
+  source             String    @default("walk_in") @db.VarChar(50)
+  status             String    @default("new") @db.VarChar(50)
+  interestedUnitType String?   @db.VarChar(50)
+  budget             Decimal?  @db.Decimal(15, 2)
+  assignedToId       String?
+  score              Int       @default(0)
+  lastContactedAt    DateTime?
+  nextFollowUpAt     DateTime?
+  notes              String?   @db.Text
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project    Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  assignedTo User?          @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  activities LeadActivity[]
+  siteVisits SiteVisit[]
+  bookings   Booking[]
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([assignedToId])
+  @@map("leads")
+}
+
+model LeadActivity {
+  id          String @id @default(uuid())
+  tenantId    String
+  leadId      String
+  type        String @db.VarChar(50)
+  summary     String @db.Text
+  createdById String
+  metadata    Json   @default("{}")
+
+  createdAt DateTime @default(now())
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead      Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdBy User   @relation("LeadActivityCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@map("lead_activities")
+}
+
+model SiteVisit {
+  id           String    @id @default(uuid())
+  tenantId     String
+  leadId       String
+  scheduledAt  DateTime
+  completedAt  DateTime?
+  status       String    @default("scheduled") @db.VarChar(50)
+  feedback     String?   @db.Text
+  assignedToId String
+  unitIds      Json      @default("[]") // Units shown during visit
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead       Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedTo User   @relation("SiteVisitAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@map("site_visits")
+}
+
+model Booking {
+  id                 String   @id @default(uuid())
+  tenantId           String
+  leadId             String
+  unitId             String
+  bookingDate        DateTime @default(now())
+  agreementValue     Decimal  @db.Decimal(15, 2)
+  bookingAmount      Decimal  @db.Decimal(15, 2)
+  paymentPlan        Json     @default("[]")
+  status             String   @default("booked") @db.VarChar(50)
+  cancellationReason String?  @db.Text
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead            Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  unit            Unit             @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  customerBooking CustomerBooking?
+
+  @@index([tenantId])
+  @@index([leadId])
+  @@index([unitId])
+  @@map("bookings")
+}
+
+// ==========================================
+// MODULE 3: CUSTOMER PORTAL
+// ==========================================
+
+model CustomerAccount {
+  id             String    @id @default(uuid())
+  tenantId       String
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email          String
+  passwordHash   String
+  firstName      String
+  lastName       String
+  phone          String?
+  profilePicture String?
+  isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  customerBookings CustomerBooking[]
+  tickets          CustomerTicket[]
+  warrantyClaims   WarrantyClaim[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@map("customer_accounts")
+}
+
+model CustomerBooking {
+  id                String          @id @default(uuid())
+  customerAccountId String
+  customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Cascade)
+  bookingId         String          @unique
+  booking           Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([customerAccountId])
+  @@map("customer_bookings")
+}
+
+model CustomerTicket {
+  id                String          @id @default(uuid())
+  tenantId          String
+  tenant            Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerAccountId String
+  customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Cascade)
+  subject           String          @db.VarChar(255)
+  status            String          @default("open") @db.VarChar(50)
+  priority          String          @default("medium") @db.VarChar(50)
+  category          String          @default("general") @db.VarChar(50)
+  assignedToId      String?
+  assignedTo        User?           @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  resolvedAt        DateTime?
+
+  messages CustomerTicketMessage[]
+
+  @@index([tenantId])
+  @@index([customerAccountId])
+  @@index([assignedToId])
+  @@map("customer_tickets")
+}
+
+model CustomerTicketMessage {
+  id          String         @id @default(uuid())
+  ticketId    String
+  ticket      CustomerTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderType  String         @db.VarChar(50) // "customer" or "staff"
+  senderId    String         @db.VarChar(255)
+  content     String         @db.Text
+  attachments Json           @default("[]")
+  createdAt   DateTime       @default(now())
+
+  @@index([ticketId])
+  @@map("customer_ticket_messages")
+}
+
+model ConstructionMilestone {
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String    @db.VarChar(255)
+  description String?   @db.Text
+  status      String    @default("pending") @db.VarChar(50) // pending, in_progress, completed
+  imageUrl    String?   @db.VarChar(255)
+  targetDate  DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("construction_milestones")
+}
+
+model WarrantyClaim {
+  id                String          @id @default(uuid())
+  tenantId          String
+  tenant            Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerAccountId String
+  customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Cascade)
+  unitId            String
+  unit              Unit            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  title             String          @db.VarChar(255)
+  description       String          @db.Text
+  status            String          @default("submitted") @db.VarChar(50) // submitted, reviewing, approved, rejected, resolved
+  attachments       Json            @default("[]")
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([tenantId])
+  @@index([customerAccountId])
+  @@index([unitId])
+  @@map("warranty_claims")
+}

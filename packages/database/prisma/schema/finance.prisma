@@ -1,0 +1,629 @@
+// FINANCIAL LEDGER
+model FinancialLedgerRecord {
+  id             String   @id @default(uuid())
+  tenantId       String
+  projectId      String
+  amount         Decimal  @db.Decimal(15, 2)
+  currency       String   @default("USD") @db.VarChar(3)
+  entryType      String   @db.VarChar(50) // "CREDIT", "DEBIT"
+  sourceCategory String   @db.VarChar(100) // "EXPENSE", "PAYMENT_APPLICATION", "PURCHASE_ORDER", "CHECK_RUN"
+  sourceId       String   @db.VarChar(100) // ID of the related entity
+  description    String   @db.Text
+  metadata       Json? // Optional metadata like vendor, previous state, etc.
+  recordedAt     DateTime @default(now())
+  recordedBy     String?  @db.VarChar(100) // UserId of the actor
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, projectId])
+  @@index([sourceId])
+  @@index([recordedAt])
+  @@map("financial_ledgers")
+}
+
+// EXPENSE TRACKING
+
+model Expense {
+  id           String   @id @default(uuid())
+  tenantId     String
+  projectId    String
+  budgetItemId String?
+  amount       Decimal  @db.Decimal(15, 2)
+  currency     String   @default("USD") @db.VarChar(3)
+  vendor       String?  @db.VarChar(255)
+  description  String   @db.Text
+  category     String   @db.VarChar(50)
+  receiptUrl   String?  @db.VarChar(500)
+  expenseDate  DateTime @db.Date
+
+  // Approval workflow
+  status     String    @default("pending") @db.VarChar(50) // pending, approved, rejected
+  approvedBy String?
+  approvedAt DateTime?
+
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  budgetItem BudgetItem? @relation(fields: [budgetItemId], references: [id])
+  creator    User?       @relation(fields: [createdBy], references: [id])
+  deletedAt  DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([budgetItemId])
+  @@index([expenseDate])
+  @@index([projectId, status])
+  @@index([tenantId, deletedAt])
+  @@map("expenses")
+}
+
+// DOCUMENT VERSION CONTROL & APPROVAL WORKFLOWS
+model DocumentVersion {
+  id            String  @id @default(uuid())
+  tenantId      String
+  documentId    String
+  versionNumber Int // 1, 2, 3…
+  fileName      String  @db.VarChar(255)
+  storagePath   String? @db.VarChar(500)
+  mimeType      String? @db.VarChar(100)
+  sizeBytes     BigInt?
+  changeNotes   String? @db.Text
+  // Redline annotations stored as JSON array
+  // [{ id, type, x, y, width, height, text, color, createdBy }]
+  annotations   Json    @default("[]")
+
+  uploadedBy String
+  createdAt  DateTime @default(now())
+
+  document      Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploader      User           @relation("DocumentVersionUploader", fields: [uploadedBy], references: [id])
+  blueprintPins BlueprintPin[]
+  deletedAt     DateTime?
+
+  @@unique([documentId, versionNumber])
+  @@index([tenantId])
+  @@index([documentId])
+  @@map("document_versions")
+}
+
+model DocumentApproval {
+  id            String    @id @default(uuid())
+  tenantId      String
+  documentId    String
+  versionNumber Int // Which version is being approved
+  // Workflow status: pending → approved / rejected / revise
+  status        String    @default("pending") @db.VarChar(50)
+  reviewerRole  String?   @db.VarChar(100) // architect, engineer, owner, pm
+  reviewerId    String? // Assigned reviewer (User)
+  reviewedAt    DateTime?
+  comments      String?   @db.Text
+  stampLabel    String?   @db.VarChar(100) // "Approved for Construction", "Revise & Resubmit"
+
+  requestedBy String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  document  Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  reviewer  User?     @relation("DocumentApprovalReviewer", fields: [reviewerId], references: [id])
+  requester User      @relation("DocumentApprovalRequester", fields: [requestedBy], references: [id])
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([documentId])
+  @@index([status])
+  @@index([reviewerId])
+  @@map("document_approvals")
+}
+
+// LABOR & RESOURCE CAPACITY PLANNER
+
+model Worker {
+  id       String @id @default(uuid())
+  tenantId String
+
+  // Identity
+  name       String  @db.VarChar(255)
+  employeeId String? @db.VarChar(100) // Internal badge/ID number
+  email      String? @db.VarChar(255)
+  phone      String? @db.VarChar(50)
+  userId     String? // Optional link to platform User
+
+  // Classification
+  role           String  @db.VarChar(100) // laborer, foreman, operator, electrician, etc.
+  classification String  @default("journeyman") @db.VarChar(50)
+  // apprentice, journeyman, foreman, superintendent
+  trade          String? @db.VarChar(100) // electrical, plumbing, carpentry, ironwork, etc.
+  unionLocal     String? @db.VarChar(100) // Union affiliation
+
+  // Certifications (stored as JSON for flexibility)
+  // [{ name, number, issuedAt, expiresAt }]
+  certifications Json @default("[]")
+
+  // Availability
+  status          String  @default("active") @db.VarChar(50)
+  // active, on_leave, injured, terminated
+  maxHoursPerWeek Int     @default(40)
+  overtimeAllowed Boolean @default(true)
+
+  // Home base
+  homeProjectId String? // Primary assigned project
+
+  notes    String? @db.Text
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  skills               WorkerSkill[]
+  shifts               ShiftAssignment[]
+  timecards            Timecard[]
+  workerCertifications WorkerCertification[]
+  tenant               Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deletedAt            DateTime?
+
+  @@unique([tenantId, employeeId])
+  @@index([tenantId])
+  @@index([role])
+  @@index([trade])
+  @@index([status])
+  @@index([isActive])
+  @@map("workers")
+}
+
+// WORKER CERTIFICATIONS (Structured from JSON)
+
+model WorkerCertification {
+  id       String @id @default(uuid())
+  tenantId String
+  workerId String
+
+  // Certificate Details
+  certName    String  @db.VarChar(255) // "OSHA 30", "Crane Operator", "CDL Class A"
+  certNumber  String? @db.VarChar(100)
+  issuingBody String? @db.VarChar(255) // "OSHA", "NCCCO", "State of TX"
+  category    String  @db.VarChar(50)
+  // Values: osha, crane, welding, electrical, plumbing, cdl, first_aid, forklift, rigging, scaffold, confined_space, hazmat, other
+
+  // Validity
+  issuedAt  DateTime  @db.Date
+  expiresAt DateTime? @db.Date
+  status    String    @default("valid") @db.VarChar(50)
+  // Values: valid, expiring_soon, expired, revoked, pending_renewal
+
+  // Document
+  documentUrl String? @db.VarChar(500)
+  fileName    String? @db.VarChar(255)
+
+  // Alert Config
+  reminderDays Int       @default(30)
+  alertSentAt  DateTime?
+
+  notes      String?   @db.Text
+  verifiedBy String? // userId who verified the cert
+  verifiedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  worker    Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@unique([workerId, certName, certNumber])
+  @@index([tenantId])
+  @@index([workerId])
+  @@index([expiresAt])
+  @@index([status])
+  @@index([category])
+  @@map("worker_certifications")
+}
+
+// COMPLIANCE ALERTS (Unified Expiry Tracking)
+
+model ComplianceAlert {
+  id       String @id @default(uuid())
+  tenantId String
+
+  // Source Entity
+  entityType String @db.VarChar(50)
+  // Values: worker_certification, insurance_certificate, permit, equipment_document, subcontractor_license
+  entityId   String // UUID of the source record
+  entityName String @db.VarChar(255) // Human-readable label
+
+  // Context
+  projectId   String? // Project scope (if applicable)
+  relatedName String? @db.VarChar(255) // Worker name, Sub name, etc.
+
+  // Expiry Info
+  expirationDate  DateTime @db.Date
+  daysUntilExpiry Int // Computed at generation time
+  severity        String   @default("warning") @db.VarChar(20)
+  // Values: info, warning, critical, expired
+
+  // Alert Status
+  status         String    @default("active") @db.VarChar(50)
+  // Values: active, acknowledged, resolved, dismissed
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  resolvedAt     DateTime?
+
+  // Notification
+  notificationSent   Boolean   @default(false)
+  notificationSentAt DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([entityType, entityId]) // One alert per entity
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([entityType])
+  @@index([severity])
+  @@index([status])
+  @@index([expirationDate])
+  @@map("compliance_alerts")
+}
+
+model WorkerSkill {
+  id           String    @id @default(uuid())
+  workerId     String
+  skillName    String    @db.VarChar(100) // welding, concrete_finishing, crane_operation, etc.
+  proficiency  String    @default("intermediate") @db.VarChar(50)
+  // beginner, intermediate, advanced, expert
+  certRequired Boolean   @default(false) // Does this skill need a valid cert?
+  verifiedAt   DateTime?
+
+  createdAt DateTime @default(now())
+
+  worker    Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@unique([workerId, skillName])
+  @@index([workerId])
+  @@index([skillName])
+  @@map("worker_skills")
+}
+
+// SAFETY RISK SNAPSHOTS (Computed Analytics Cache)
+
+model SafetyRiskSnapshot {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Snapshot period
+  snapshotDate DateTime @db.Date
+  periodStart  DateTime @db.Date
+  periodEnd    DateTime @db.Date
+
+  // Aggregate Metrics
+  totalIncidents      Int @default(0)
+  nearMissCount       Int @default(0)
+  firstAidCount       Int @default(0)
+  recordableCount     Int @default(0)
+  lostTimeCount       Int @default(0)
+  totalDaysLost       Int @default(0)
+  totalRestrictedDays Int @default(0)
+
+  // Rates (per 200,000 work hours — OSHA standard)
+  totalRecordableRate Decimal? @db.Decimal(6, 2) // TRIR
+  dartRate            Decimal? @db.Decimal(6, 2) // DART (Days Away, Restricted, Transfer)
+  severityRate        Decimal? @db.Decimal(6, 2)
+
+  // Risk Score (0–100)
+  overallRiskScore Decimal @db.Decimal(5, 2)
+  trendDirection   String  @default("stable") @db.VarChar(20)
+  // Values: improving, stable, deteriorating
+
+  // Top Risk Factors (JSON)
+  riskFactors Json @default("[]")
+  // [{ factor, score, description }]
+
+  // Recommendations (JSON)
+  recommendations Json @default("[]")
+  // [{ priority, action, reason }]
+
+  // Sub-scores by category
+  subcontractorRisks Json @default("[]")
+  // [{ subcontractorId, name, incidentCount, riskScore }]
+
+  weatherCorrelation Json @default("{}")
+  // { highRiskWeather: [], incidentsByWeather: {} }
+
+  createdAt DateTime @default(now())
+
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@unique([projectId, snapshotDate])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([snapshotDate])
+  @@index([overallRiskScore])
+  @@map("safety_risk_snapshots")
+}
+
+model ShiftAssignment {
+  id        String @id @default(uuid())
+  tenantId  String
+  workerId  String
+  projectId String
+
+  // Shift timing
+  shiftDate      DateTime @db.Date
+  startTime      String   @db.VarChar(10) // "07:00"
+  endTime        String   @db.VarChar(10) // "15:30"
+  hoursScheduled Decimal  @db.Decimal(4, 1) // 8.0, 10.5, etc.
+
+  // Classification
+  shiftType       String  @default("regular") @db.VarChar(50)
+  // regular, overtime, double_time, on_call
+  taskDescription String? @db.Text
+
+  // Status
+  status String @default("scheduled") @db.VarChar(50)
+  // scheduled, confirmed, in_progress, completed, cancelled, no_show
+
+  // Actual hours (filled post-shift)
+  hoursActual Decimal? @db.Decimal(4, 1)
+
+  notes     String?  @db.Text
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  worker    Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([workerId])
+  @@index([projectId])
+  @@index([shiftDate])
+  @@index([workerId, shiftDate])
+  @@index([projectId, shiftDate])
+  @@map("shift_assignments")
+}
+
+// RETAINAGE TRACKING
+
+model RetainageRecord {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Source
+  subcontractorId      String?
+  vendorId             String?
+  paymentApplicationId String? // Which pay app this retainage came from
+
+  // Retainage Details
+  retainagePercent Decimal @db.Decimal(5, 2) // e.g., 10.00
+  grossAmount      Decimal @db.Decimal(15, 2) // Amount before retainage
+  retainedAmount   Decimal @db.Decimal(15, 2) // Held back amount
+  releasedAmount   Decimal @default(0) @db.Decimal(15, 2) // Amount released so far
+  balanceHeld      Decimal @db.Decimal(15, 2) // retained - released
+
+  // Period
+  periodFrom DateTime @db.Date
+  periodTo   DateTime @db.Date
+
+  // Status
+  status String @default("held") @db.VarChar(50)
+  // Values: held, partially_released, released, forfeited
+
+  notes     String?  @db.Text
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project   Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  releases  RetainageRelease[]
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([subcontractorId])
+  @@index([vendorId])
+  @@index([status])
+  @@map("retainage_records")
+}
+
+model RetainageRelease {
+  id                String @id @default(uuid())
+  tenantId          String
+  retainageRecordId String
+
+  // Release Details
+  releaseAmount Decimal  @db.Decimal(15, 2)
+  releaseDate   DateTime @db.Date
+  releaseReason String   @db.VarChar(50)
+  // Values: substantial_completion, final_completion, partial_release, contract_closeout
+
+  // Approval
+  status      String    @default("pending") @db.VarChar(50)
+  // Values: pending, approved, rejected, paid
+  requestedBy String
+  requestedAt DateTime  @default(now())
+  approvedBy  String?
+  approvedAt  DateTime?
+  paidAt      DateTime?
+  checkNumber String?   @db.VarChar(100)
+
+  // Conditions (lien waivers received, punch list complete, etc.)
+  conditions Json @default("[]")
+  // [{ condition: string, met: boolean, metAt?: Date }]
+
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  retainageRecord RetainageRecord @relation(fields: [retainageRecordId], references: [id], onDelete: Cascade)
+  deletedAt       DateTime?
+
+  @@index([tenantId])
+  @@index([retainageRecordId])
+  @@index([status])
+  @@map("retainage_releases")
+}
+
+// BATCH CHECK RUNS (Accounts Payable)
+
+model CheckRun {
+  id       String @id @default(uuid())
+  tenantId String
+
+  // Identification
+  runNumber String   @db.VarChar(50) // Auto-generated: CR-2026-001
+  title     String   @db.VarChar(255) // "Weekly AP Run - June 5, 2026"
+  runDate   DateTime @db.Date
+
+  // Payment Method
+  paymentMethod String  @default("check") @db.VarChar(50)
+  // Values: check, ach, wire_transfer
+  bankAccount   String? @db.VarChar(255) // Bank account identifier
+
+  // Totals
+  totalItems  Int     @default(0)
+  totalAmount Decimal @default(0) @db.Decimal(15, 2)
+
+  // Status: draft → review → approved → processing → completed → void
+  status String @default("draft") @db.VarChar(50)
+
+  // Approval
+  createdBy   String
+  approvedBy  String?
+  approvedAt  DateTime?
+  processedAt DateTime?
+  completedAt DateTime?
+
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items     CheckRunItem[]
+  deletedAt DateTime?
+
+  @@unique([tenantId, runNumber])
+  @@index([tenantId])
+  @@index([status])
+  @@index([runDate])
+  @@map("check_runs")
+}
+
+model CheckRunItem {
+  id         String @id @default(uuid())
+  tenantId   String
+  checkRunId String
+
+  // Payee
+  payeeType String @db.VarChar(50)
+  // Values: vendor, subcontractor, worker
+  payeeId   String // ID of the vendor, subcontractor, or worker
+  payeeName String @db.VarChar(255) // Denormalized
+
+  // Payment Details
+  amount      Decimal @db.Decimal(15, 2)
+  description String  @db.Text
+  checkNumber String? @db.VarChar(100)
+  memo        String? @db.VarChar(500)
+
+  // Source references (what invoices/expenses are being paid)
+  sourceType String? @db.VarChar(50)
+  // Values: expense, purchase_order, payment_application, retainage_release, per_diem
+  sourceId   String?
+
+  // Status
+  status     String    @default("pending") @db.VarChar(50)
+  // Values: pending, printed, mailed, cleared, void, returned
+  clearedAt  DateTime?
+  voidedAt   DateTime?
+  voidReason String?   @db.Text
+
+  // Remittance info
+  invoiceNumbers String? @db.Text // Comma-separated list of invoice numbers
+
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  checkRun  CheckRun  @relation(fields: [checkRunId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([checkRunId])
+  @@index([payeeType, payeeId])
+  @@index([status])
+  @@map("check_run_items")
+}
+
+// PER DIEM CALCULATOR
+
+model PerDiemRecord {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+  workerId  String
+
+  // Travel Period
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  totalDays Int
+
+  // Location
+  jobSiteZip String  @db.VarChar(10)
+  homeZip    String? @db.VarChar(10)
+  city       String? @db.VarChar(100)
+  state      String? @db.VarChar(50)
+  county     String? @db.VarChar(100)
+
+  // GSA Rates (captured at time of calculation)
+  lodgingRate    Decimal @db.Decimal(10, 2) // Per night
+  mealsRate      Decimal @db.Decimal(10, 2) // Per day (M&IE)
+  incidentalRate Decimal @default(0) @db.Decimal(10, 2)
+  totalDailyRate Decimal @db.Decimal(10, 2) // lodging + meals + incidental
+  fiscalYear     Int // GSA fiscal year used
+
+  // First/Last Day Proration
+  firstLastDayRate Decimal? @db.Decimal(10, 2) // 75% of meals rate
+
+  // Totals
+  totalLodging     Decimal @db.Decimal(10, 2)
+  totalMeals       Decimal @db.Decimal(10, 2)
+  totalIncidentals Decimal @default(0) @db.Decimal(10, 2)
+  totalAmount      Decimal @db.Decimal(10, 2) // Grand total
+
+  // Status
+  status String @default("calculated") @db.VarChar(50)
+  // Values: calculated, submitted, approved, paid, void
+
+  // Approval
+  submittedAt DateTime?
+  approvedBy  String?
+  approvedAt  DateTime?
+  paidAt      DateTime?
+
+  // Payment reference
+  checkRunItemId String? // Link to batch payment
+
+  notes     String?  @db.Text
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([workerId])
+  @@index([startDate, endDate])
+  @@index([status])
+  @@map("per_diem_records")
+}
