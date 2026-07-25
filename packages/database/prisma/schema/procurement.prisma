@@ -1,0 +1,235 @@
+// BIDDING & PROCUREMENT
+
+model BidPackage {
+  id          String    @id @default(uuid())
+  tenantId    String
+  projectId   String
+  title       String    @db.VarChar(255)
+  scopeOfWork String?   @db.Text
+  dueDate     DateTime?
+  status      String    @default("DRAFT") @db.VarChar(50) // DRAFT, OPEN, CLOSED, AWARDED
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  items   BidPackageItem[]
+  bids    Bid[]
+
+  @@index([tenantId, projectId])
+  @@index([status])
+  @@map("bid_packages")
+}
+
+model BidPackageItem {
+  id                String   @id @default(uuid())
+  bidPackageId      String
+  description       String   @db.VarChar(500)
+  estimatedQuantity Decimal? @db.Decimal(15, 2)
+  unit              String?  @db.VarChar(50)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  bidPackage             BidPackage              @relation(fields: [bidPackageId], references: [id], onDelete: Cascade)
+  bidItems               BidItem[]
+  bidLevelingAdjustments BidLevelingAdjustment[]
+
+  @@index([bidPackageId])
+  @@map("bid_package_items")
+}
+
+model Bid {
+  id              String   @id @default(uuid())
+  bidPackageId    String
+  subcontractorId String
+  status          String   @default("SUBMITTED") @db.VarChar(50) // SUBMITTED, UNDER_REVIEW, REJECTED, AWARDED
+  totalAmount     Decimal  @default(0) @db.Decimal(15, 2)
+  submittedAt     DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  bidPackage    BidPackage              @relation(fields: [bidPackageId], references: [id], onDelete: Cascade)
+  subcontractor Subcontractor           @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
+  items         BidItem[]
+  adjustments   BidLevelingAdjustment[]
+
+  @@unique([bidPackageId, subcontractorId])
+  @@index([bidPackageId])
+  @@index([subcontractorId])
+  @@map("bids")
+}
+
+model BidItem {
+  id               String   @id @default(uuid())
+  bidId            String
+  bidPackageItemId String
+  amount           Decimal  @default(0) @db.Decimal(15, 2)
+  isIncluded       Boolean  @default(true) // Whether the sub included this scope
+  notes            String?  @db.Text
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  bid            Bid            @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  bidPackageItem BidPackageItem @relation(fields: [bidPackageItemId], references: [id], onDelete: Cascade)
+
+  @@unique([bidId, bidPackageItemId])
+  @@index([bidId])
+  @@index([bidPackageItemId])
+  @@map("bid_items")
+}
+
+model BidLevelingAdjustment {
+  id               String   @id @default(uuid())
+  bidId            String
+  bidPackageItemId String? // Optional, if it applies to a specific line item, else generic plug
+  amount           Decimal  @db.Decimal(15, 2) // Can be positive (plug for missing scope) or negative (discount)
+  reason           String   @db.VarChar(500)
+  createdBy        String   @db.VarChar(100) // UserId of the GC adding the plug
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  bid            Bid             @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  bidPackageItem BidPackageItem? @relation(fields: [bidPackageItemId], references: [id], onDelete: Cascade)
+
+  @@index([bidId])
+  @@index([bidPackageItemId])
+  @@map("bid_leveling_adjustments")
+}
+
+// PURCHASE ORDERS
+
+model PurchaseOrder {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  poNumber    String  @db.VarChar(50) // Auto-generated: PO-001
+  title       String  @db.VarChar(255)
+  description String? @db.Text
+
+  // Workflow: draft → submitted → approved → sent → partially_received → received → closed → void
+  status String @default("draft") @db.VarChar(50)
+
+  // Vendor
+  vendorId   String?
+  vendorName String? @db.VarChar(255) // Denormalized for display
+
+  // Financials
+  subtotal     Decimal @default(0) @db.Decimal(15, 2)
+  taxRate      Decimal @default(0) @db.Decimal(5, 4) // e.g. 0.0825 = 8.25%
+  taxAmount    Decimal @default(0) @db.Decimal(15, 2)
+  shippingCost Decimal @default(0) @db.Decimal(10, 2)
+  totalAmount  Decimal @default(0) @db.Decimal(15, 2)
+  currency     String  @default("USD") @db.VarChar(3)
+
+  // Dates & SLA
+  orderDate        DateTime? @db.Date
+  requiredByDate   DateTime? @db.Date // When materials are needed on site
+  expectedDelivery DateTime? @db.Date // Vendor's promised delivery
+  actualDelivery   DateTime? // When received
+
+  // Shipping
+  shipToAddress  String? @db.Text // Defaults to project address
+  shippingMethod String? @db.VarChar(100)
+  trackingNumber String? @db.VarChar(255)
+
+  // Approval
+  requestedBy  String
+  approvedById String?
+  approvedAt   DateTime?
+
+  // Source reference (optional link to Budget Item or Change Order)
+  budgetItemId  String?
+  changeOrderId String?
+
+  notes String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project       Project                      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  vendor        Vendor?                      @relation(fields: [vendorId], references: [id])
+  requester     User                         @relation("PORequester", fields: [requestedBy], references: [id])
+  approvedBy    User?                        @relation("POApprover", fields: [approvedById], references: [id])
+  budgetItem    BudgetItem?                  @relation(fields: [budgetItemId], references: [id])
+  changeOrder   ChangeOrder?                 @relation(fields: [changeOrderId], references: [id])
+  items         PurchaseOrderItem[]
+  statusHistory PurchaseOrderStatusHistory[]
+  deletedAt     DateTime?
+
+  @@unique([projectId, poNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([vendorId])
+  @@index([requiredByDate])
+  @@index([tenantId, status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id              String @id @default(uuid())
+  tenantId        String
+  purchaseOrderId String
+
+  // Line Item
+  description String  @db.Text
+  category    String  @db.VarChar(100) // materials, equipment, supplies, other
+  quantity    Decimal @db.Decimal(10, 2)
+  unit        String  @db.VarChar(50) // ea, lf, sf, cy, ton, bag, etc.
+  unitCost    Decimal @db.Decimal(15, 2)
+  totalCost   Decimal @db.Decimal(15, 2) // quantity * unitCost
+
+  // Receiving
+  quantityReceived Decimal?  @db.Decimal(10, 2)
+  receivedAt       DateTime?
+
+  notes     String? @db.Text
+  sortOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  deletedAt     DateTime?
+
+  @@index([tenantId])
+  @@index([purchaseOrderId])
+  @@map("purchase_order_items")
+}
+
+// VENDOR PERFORMANCE TRACKING
+
+model VendorPerformanceLog {
+  id              String  @id @default(uuid())
+  tenantId        String
+  vendorId        String
+  purchaseOrderId String? // Link to the PO that triggered this log
+
+  // Category: delivery_on_time, delivery_late, quality_pass, quality_fail, price_competitive, etc.
+  category String @db.VarChar(50)
+
+  // Scoring (0–100 scale per event)
+  score  Int
+  weight Decimal @default(1) @db.Decimal(3, 1)
+
+  // Context
+  notes          String?  @db.Text
+  daysVariance   Int? // For delivery: +N late, -N early
+  amountVariance Decimal? @db.Decimal(15, 2) // For pricing: +/- from estimate
+
+  // Metadata
+  loggedBy String
+  loggedAt DateTime @default(now())
+
+  vendor    Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([vendorId])
+  @@index([category])
+  @@index([loggedAt])
+  @@map("vendor_performance_logs")
+}

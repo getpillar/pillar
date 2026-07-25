@@ -1,0 +1,167 @@
+// TOOL-BOX TALKS LIBRARY
+
+model ToolBoxTalk {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  talkNumber String @db.VarChar(50) // Auto-generated: TBT-001
+  title      String @db.VarChar(255)
+  topic      String @db.VarChar(100)
+  // Values: fall_protection, scaffolding, trenching, electrical_safety, ppe,
+  //         heat_illness, cold_stress, crane_safety, confined_space, fire_prevention,
+  //         housekeeping, ladder_safety, hand_tool_safety, power_tool_safety,
+  //         hazard_communication, lockout_tagout, silica_exposure, noise_exposure,
+  //         back_injury_prevention, struck_by_hazards, caught_in_between, custom
+
+  // Content
+  content      String  @db.Text // The talk content / script (Markdown)
+  durationMins Int     @default(5) // Expected duration in minutes
+  isTemplate   Boolean @default(false) // System-provided template
+
+  // Scheduling
+  scheduledDate DateTime  @db.Date
+  scheduledTime String?   @db.VarChar(20) // "07:00 AM"
+  conductedAt   DateTime?
+  location      String?   @db.VarChar(255)
+
+  // Status
+  status String @default("scheduled") @db.VarChar(50)
+  // Values: scheduled, in_progress, completed, cancelled
+
+  // Conductor
+  conductedBy   String? // userId of the superintendent/foreman
+  conductorName String? @db.VarChar(255)
+
+  // Notes
+  notes    String? @db.Text
+  photoUrl String? @db.VarChar(500)
+
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project   Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  attendees ToolBoxTalkAttendee[]
+  deletedAt DateTime?
+
+  @@unique([projectId, talkNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([topic])
+  @@index([status])
+  @@index([scheduledDate])
+  @@map("tool_box_talks")
+}
+
+model ToolBoxTalkAttendee {
+  id            String @id @default(uuid())
+  toolBoxTalkId String
+
+  // Attendee Info
+  workerId     String? // Optional link to Worker model
+  attendeeName String  @db.VarChar(255)
+  company      String? @db.VarChar(255)
+  trade        String? @db.VarChar(100)
+
+  // Sign-in
+  signedInAt    DateTime @default(now())
+  signatureData String?  @db.Text // Base64 canvas signature (optional)
+
+  // Acknowledgment
+  acknowledged Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  // Relations
+  toolBoxTalk ToolBoxTalk @relation(fields: [toolBoxTalkId], references: [id], onDelete: Cascade)
+  deletedAt   DateTime?
+
+  @@unique([toolBoxTalkId, attendeeName])
+  @@index([toolBoxTalkId])
+  @@index([workerId])
+  @@map("tool_box_talk_attendees")
+}
+
+// SAFETY INCIDENTS
+
+model SafetyIncident {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  incidentNumber String @db.VarChar(50) // Auto-generated: PROJ-SI-001
+  title          String @db.VarChar(255)
+  description    String @db.Text
+
+  // Classification
+  incidentType String @db.VarChar(50)
+  // Values: near_miss, first_aid, recordable, lost_time, property_damage, environmental
+  severity     String @default("low") @db.VarChar(20)
+  // Values: low, medium, high, critical
+  status       String @default("reported") @db.VarChar(50)
+  // Values: reported, investigating, resolved, closed
+
+  // Incident Details
+  incidentDate DateTime @db.Date
+  incidentTime String?  @db.VarChar(20)
+  location     String?  @db.VarChar(255)
+  weather      String?  @db.VarChar(50)
+
+  // People Involved
+  injuredParty    String? @db.VarChar(255)
+  witnesses       String? @db.Text
+  workersOnSite   Int?
+  subcontractorId String?
+
+  // Root Cause & Corrective Actions
+  rootCause        String? @db.Text
+  immediateAction  String? @db.Text
+  correctiveAction String? @db.Text
+  preventiveAction String? @db.Text
+
+  // Investigation
+  investigatedAt     DateTime?
+  investigationNotes String?   @db.Text
+
+  // Resolution
+  resolvedAt   DateTime?
+  closedAt     DateTime?
+  closureNotes String?   @db.Text
+
+  // OSHA Recordable
+  oshaRecordable Boolean @default(false)
+  daysLost       Int     @default(0)
+  restrictedDays Int     @default(0)
+
+  // Documentation
+  photoUrls String[] @default([])
+  reportUrl String?  @db.VarChar(500)
+
+  // Metadata
+  reportedBy String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reporter      User           @relation("IncidentReporter", fields: [reportedBy], references: [id])
+  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id])
+  deletedAt     DateTime?
+
+  @@unique([projectId, incidentNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([severity])
+  @@index([incidentType])
+  @@index([incidentDate])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
+  @@map("safety_incidents")
+}

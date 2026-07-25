@@ -1,0 +1,115 @@
+// TASKS
+
+model Task {
+  id              String    @id @default(uuid())
+  tenantId        String
+  projectId       String
+  parentId        String?
+  title           String    @db.VarChar(255)
+  description     String?   @db.Text
+  status          String    @default("pending") @db.VarChar(50)
+  priority        String    @default("medium") @db.VarChar(20)
+  startDate       DateTime? @db.Date
+  dueDate         DateTime? @db.Date
+  completedAt     DateTime?
+  estimatedHours  Float?
+  actualHours     Float?
+  assignedTo      String?
+  subcontractorId String?
+  sortOrder       Int       @default(0)
+
+  // Dependencies for Gantt (Feature 10)
+  dependsOn String[] @default([]) // Array of task IDs this task depends on
+
+  // Progress tracking
+  progressPercent Int @default(0) // 0-100
+
+  // Color coding for timeline
+  color String? @db.VarChar(7) // Hex color
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent        Task?          @relation("TaskHierarchy", fields: [parentId], references: [id])
+  subtasks      Task[]         @relation("TaskHierarchy")
+  assignee      User?          @relation("TaskAssignee", fields: [assignedTo], references: [id])
+  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id])
+  deletedAt     DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([dueDate])
+  @@index([projectId, status])
+  @@index([tenantId, assignedTo])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
+  @@map("tasks")
+}
+
+// PUNCH LIST (SNAG LIST)
+
+model PunchListItem {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Identification
+  itemNumber  String  @db.VarChar(50) // Auto-generated: PROJ-PL-001
+  title       String  @db.VarChar(255)
+  description String? @db.Text
+
+  // Classification
+  category String @default("general") @db.VarChar(50)
+  // Values: general, electrical, plumbing, hvac, structural, finish, landscape, other
+  priority String @default("medium") @db.VarChar(20)
+  // Values: low, medium, high, critical
+  status   String @default("open") @db.VarChar(50)
+  // Values: open, in_progress, resolved, verified, wont_fix
+
+  // Location & Reference
+  location   String? @db.VarChar(255)
+  floor      String? @db.VarChar(50)
+  room       String? @db.VarChar(100)
+  drawingRef String? @db.VarChar(255)
+
+  // Assignment
+  assignedToId    String? // Responsible user
+  dueDate         DateTime? @db.Date
+  subcontractorId String?
+
+  // Resolution
+  resolution   String?   @db.Text
+  resolvedAt   DateTime?
+  verifiedById String? // Different user who verified the fix
+  verifiedAt   DateTime?
+
+  // Documentation
+  photoUrls String[] @default([])
+  notes     String?  @db.Text
+
+  // Metadata
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedTo    User?          @relation("PunchItemAssignee", fields: [assignedToId], references: [id])
+  verifiedBy    User?          @relation("PunchItemVerifier", fields: [verifiedById], references: [id])
+  creator       User           @relation("PunchItemCreator", fields: [createdBy], references: [id])
+  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id])
+  deletedAt     DateTime?
+
+  @@unique([projectId, itemNumber])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([priority])
+  @@index([assignedToId])
+  @@index([dueDate])
+  @@map("punch_list_items")
+}

@@ -1,0 +1,67 @@
+// MEETING MINUTES
+model MeetingMinutes {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  meetingNumber String @db.VarChar(50)
+  title         String @db.VarChar(255)
+  meetingType   String @db.VarChar(50) // oac, progress, safety, etc.
+
+  date      DateTime @db.Date
+  startTime String?  @db.VarChar(20)
+  endTime   String?  @db.VarChar(20)
+  location  String?  @db.VarChar(255)
+
+  attendees Json? // [{ name, company, role, email, isPresent }]
+  agenda    String? @db.Text
+  notes     String? @db.Text
+
+  status String @default("draft") @db.VarChar(50) // draft, published
+
+  createdBy String // userId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator     User                @relation("MeetingCreator", fields: [createdBy], references: [id])
+  actionItems MeetingActionItem[]
+  deletedAt   DateTime?
+
+  @@unique([projectId, meetingNumber])
+  @@index([tenantId])
+  @@index([projectId, tenantId])
+  @@index([date])
+  @@index([status])
+  @@map("meeting_minutes")
+}
+
+model MeetingActionItem {
+  id        String @id @default(uuid())
+  meetingId String
+
+  description String @db.Text
+
+  // Assignment (either a user ID or just a text name for external subs)
+  assignedTo   String? // userId
+  assigneeName String? @db.VarChar(255) // Fallback for external
+
+  dueDate  DateTime? @db.Date
+  status   String    @default("open") @db.VarChar(50) // open, in_progress, completed, cancelled
+  priority String    @default("medium") @db.VarChar(50) // low, medium, high
+
+  completedAt DateTime?
+  notes       String?   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  meeting   MeetingMinutes @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  assignee  User?          @relation("ActionItemAssignee", fields: [assignedTo], references: [id])
+  deletedAt DateTime?
+
+  @@index([meetingId])
+  @@index([assignedTo])
+  @@index([status])
+  @@map("meeting_action_items")
+}

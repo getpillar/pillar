@@ -1,0 +1,42 @@
+// DOCUMENTS
+
+model Document {
+  id          String   @id @default(uuid())
+  tenantId    String
+  projectId   String?
+  folderId    String?
+  name        String   @db.VarChar(255)
+  type        String   @db.VarChar(50)
+  mimeType    String?  @db.VarChar(100)
+  sizeBytes   BigInt?
+  storagePath String?  @db.VarChar(500)
+  version     Int      @default(1)
+  tags        String[] @default([])
+
+  // Version Control: Check-out lock
+  lockedById String?
+  lockedAt   DateTime?
+
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project  Project?   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent   Document?  @relation("DocumentHierarchy", fields: [folderId], references: [id], onDelete: Cascade)
+  children Document[] @relation("DocumentHierarchy")
+  uploader User?      @relation(fields: [createdBy], references: [id])
+  lockedBy User?      @relation("DocumentLockedBy", fields: [lockedById], references: [id])
+
+  // Version history & approval workflow
+  versions  DocumentVersion[]
+  approvals DocumentApproval[]
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([lockedById])
+  @@index([projectId, type])
+  @@index([tenantId, deletedAt])
+  @@map("documents")
+}

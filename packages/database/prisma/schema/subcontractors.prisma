@@ -1,0 +1,55 @@
+// SUBCONTRACTORS
+
+model Subcontractor {
+  id              String    @id @default(uuid())
+  tenantId        String
+  companyName     String    @db.VarChar(255)
+  contactName     String?   @db.VarChar(255)
+  email           String?   @db.VarChar(255)
+  phone           String?   @db.VarChar(50)
+  address         String?   @db.Text
+  trade           String?   @db.VarChar(100)
+  licenseNumber   String?   @db.VarChar(100)
+  licenseExpiry   DateTime? @db.Date
+  insuranceNumber String?   @db.VarChar(100)
+  insuranceExpiry DateTime? @db.Date
+
+  // Performance tracking
+  rating        Decimal? @db.Decimal(3, 2) // 0.00 - 5.00
+  completedJobs Int      @default(0)
+  onTimePercent Decimal? @db.Decimal(5, 2)
+
+  // Portal access
+  portalSecretHash String? @db.VarChar(255) // Argon2 hash of the portal access secret
+
+  // Documents
+  w9Url            String? @db.VarChar(500)
+  insuranceCertUrl String? @db.VarChar(500)
+
+  notes    String? @db.Text
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant                Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tasks                 Task[]
+  resourceBookings      ResourceBooking[]
+  insuranceCertificates InsuranceCertificate[]
+  deletedAt             DateTime?
+  PaymentApplication    PaymentApplication[]
+  Bid                   Bid[]
+  genome                SubcontractorGenome?
+  inspections           Inspection[]
+  punchListItems        PunchListItem[]
+  safetyIncidents       SafetyIncident[]
+  changeOrders          ChangeOrder[]
+
+  @@unique([tenantId, email])
+  @@unique([id, tenantId])
+  @@index([tenantId])
+  @@index([trade])
+  @@index([isActive])
+  @@index([tenantId, deletedAt])
+  @@map("subcontractors")
+}

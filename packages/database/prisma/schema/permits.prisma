@@ -1,0 +1,41 @@
+// PERMITS
+
+model Permit {
+  id            String  @id @default(uuid())
+  tenantId      String
+  projectId     String
+  permitType    String  @db.VarChar(100)
+  permitNumber  String? @db.VarChar(100)
+  issuingAgency String? @db.VarChar(255)
+  status        String  @default("pending") @db.VarChar(50)
+
+  // Timeline
+  submittedAt   DateTime? @db.Date
+  reviewStarted DateTime?
+  approvedAt    DateTime? @db.Date
+  expiresAt     DateTime? @db.Date
+
+  fees  Decimal? @db.Decimal(10, 2)
+  notes String?  @db.Text
+
+  // Document references
+  applicationUrl String? @db.VarChar(500)
+  approvalUrl    String? @db.VarChar(500)
+
+  // Reminders
+  reminderDays Int     @default(30) // Days before expiry to remind
+  reminderSent Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("permits")
+}

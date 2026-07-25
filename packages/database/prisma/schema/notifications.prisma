@@ -1,0 +1,60 @@
+// NOTIFICATIONS
+
+model Notification {
+  id       String  @id @default(uuid())
+  tenantId String
+  userId   String
+  type     String  @db.VarChar(50)
+  title    String  @db.VarChar(255)
+  message  String  @db.Text
+  link     String? @db.VarChar(500)
+
+  // Priority for filtering
+  priority String @default("normal") @db.VarChar(20) // low, normal, high, urgent
+
+  isRead Boolean   @default(false)
+  readAt DateTime?
+
+  // Email delivery tracking
+  emailSent   Boolean   @default(false)
+  emailSentAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id       String @id @default(uuid())
+  tenantId String
+  userId   String
+
+  inAppEnabled    Boolean @default(true)
+  emailEnabled    Boolean @default(false)
+  digestFrequency String  @default("immediate") @db.VarChar(20) // immediate, daily, weekly, none
+
+  notifyTaskAssigned   Boolean @default(true)
+  notifyRfiAssigned    Boolean @default(true)
+  notifyRfiResponse    Boolean @default(true)
+  notifyProjectUpdates Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("notification_preferences")
+}

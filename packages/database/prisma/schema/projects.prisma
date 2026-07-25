@@ -1,0 +1,200 @@
+// PROJECTS
+
+model Project {
+  id          String  @id @default(uuid())
+  tenantId    String
+  name        String  @db.VarChar(255)
+  description String? @db.Text
+  projectType String? @db.VarChar(50)
+  status      String  @default("planning") @db.VarChar(50)
+
+  address    String? @db.Text
+  city       String? @db.VarChar(100)
+  state      String? @db.VarChar(100)
+  postalCode String? @db.VarChar(20)
+  country    String? @db.VarChar(100)
+  latitude   Float?
+  longitude  Float?
+
+  startDate    DateTime? @db.Date
+  estimatedEnd DateTime? @db.Date
+  actualEnd    DateTime? @db.Date
+
+  budget   Decimal? @db.Decimal(15, 2)
+  currency String   @default("USD") @db.VarChar(3)
+
+  // Client portal settings
+  clientAccessEnabled Boolean @default(false)
+  clientAccessToken   String? @unique @db.VarChar(100)
+
+  coverImage String?   @db.VarChar(500)
+  createdBy  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creator                 User?                    @relation("ProjectCreator", fields: [createdBy], references: [id])
+  budgetItems             BudgetItem[]
+  dailyReports            DailyReport[]
+  tasks                   Task[]
+  documents               Document[]
+  permits                 Permit[]
+  photos                  Photo[]
+  expenses                Expense[]
+  activityLogs            ActivityLog[]
+  rfis                    RFI[]
+  currentEquipment        Equipment[]              @relation("CurrentEquipment")
+  equipmentAssignments    EquipmentAssignment[]
+  updates                 ProjectUpdate[]
+  inspections             Inspection[]
+  punchListItems          PunchListItem[]
+  safetyIncidents         SafetyIncident[]
+  changeOrders            ChangeOrder[]
+  contacts                ProjectContact[]
+  weatherDelays           WeatherDelay[]
+  meetings                MeetingMinutes[]
+  fipChecklists           FipChecklist[]
+  utilityLocates          UtilityLocate[]
+  siteLogisticsPlans      SiteLogisticsPlan[]
+  resourceBookings        ResourceBooking[]
+  toolCribItems           ToolCribItem[]
+  dumpsterSwaps           DumpsterSwap[]
+  submittals              Submittal[]
+  purchaseOrders          PurchaseOrder[]
+  shiftAssignments        ShiftAssignment[]
+  timecards               Timecard[]
+  specSectionRoutingRules SpecSectionRoutingRule[]
+
+  // Geofenced Timecards
+  geofenceRadius Int            @default(150) // meters - radius for timecard GPS validation
+  MaterialItem   MaterialItem[]
+  fuelLogs       FuelLog[]
+  mileageLogs    MileageLog[]
+
+  // BIM
+  bimModels BimModel[]
+
+  // Compliance, Safety & Financial Integrity
+  insuranceCertificates  InsuranceCertificate[]
+  toolBoxTalks           ToolBoxTalk[]
+  safetyRiskSnapshots    SafetyRiskSnapshot[]
+  retainageRecords       RetainageRecord[]
+  perDiemRecords         PerDiemRecord[]
+  lienWaivers            LienWaiver[]
+  ownerWeeklyReports     OwnerWeeklyReport[]
+  PaymentApplication     PaymentApplication[]
+  FinancialLedgerRecord  FinancialLedgerRecord[]
+  BidPackage             BidPackage[]
+  ConcretePour           ConcretePour[]
+  forecasts              ProjectForecast[]
+  cashFlowForecasts      CashFlowForecast[]
+  projectRiskScores      ProjectRiskScore[]
+  towers                 Tower[]
+  leads                  Lead[]
+  constructionMilestones ConstructionMilestone[]
+
+  @@unique([id, tenantId])
+  @@index([tenantId])
+  @@index([status])
+  @@index([deletedAt])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
+  @@map("projects")
+}
+
+// PROJECT UPDATES (Communication)
+
+model ProjectUpdate {
+  id        String   @id @default(uuid())
+  tenantId  String
+  projectId String
+  title     String   @db.VarChar(255)
+  body      String   @db.Text
+  audience  String   @default("internal") @db.VarChar(20) // internal, client
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project   Project   @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  author    User      @relation(fields: [createdBy], references: [id])
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([audience])
+  @@map("project_updates")
+}
+
+// PROJECT DIRECTORY
+
+model ProjectContact {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  name      String  @db.VarChar(255)
+  company   String? @db.VarChar(255)
+  role      String  @db.VarChar(100) // Architect, Engineer, Owner, etc.
+  email     String? @db.VarChar(255)
+  phone     String? @db.VarChar(50)
+  address   String? @db.Text
+  notes     String? @db.Text
+  isPrimary Boolean @default(false)
+
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator   User?     @relation(fields: [createdBy], references: [id])
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@map("project_contacts")
+}
+
+// WEATHER DELAY LOG (Schedule Extension Justification)
+
+model WeatherDelay {
+  id        String @id @default(uuid())
+  tenantId  String
+  projectId String
+
+  // Delay Details
+  delayDate   DateTime @db.Date
+  weatherType String   @db.VarChar(50)
+  // Values: rain, snow, ice, extreme_heat, extreme_cold, wind, flooding, lightning, hurricane, other
+  hoursLost   Decimal  @db.Decimal(4, 1) // 0.5 – 24.0
+  fullDayLost Boolean  @default(false)
+  description String?  @db.Text
+
+  // Impact
+  impactedTrades  String? @db.Text // Which trades were affected
+  reportedToOwner Boolean @default(false)
+
+  // Optional link to DailyReport for the same date
+  dailyReportId String?
+
+  // Metadata
+  documentedBy String // userId who logged the delay
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  dailyReport DailyReport? @relation(fields: [dailyReportId], references: [id])
+  documenter  User         @relation("WeatherDelayDocumentedBy", fields: [documentedBy], references: [id])
+  deletedAt   DateTime?
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([projectId, tenantId])
+  @@index([delayDate])
+  @@index([weatherType])
+  @@map("weather_delays")
+}

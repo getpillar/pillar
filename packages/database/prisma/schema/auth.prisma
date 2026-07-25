@@ -1,0 +1,201 @@
+// TENANTS & USERS
+
+model Tenant {
+  id        String   @id @default(uuid())
+  name      String   @db.VarChar(255)
+  slug      String   @unique @db.VarChar(100)
+  plan      String   @default("free") @db.VarChar(50)
+  settings  Json     @default("{}")
+  logoUrl   String?  @db.VarChar(500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships             TenantMembership[]
+  projects                Project[]
+  subcontractors          Subcontractor[]
+  invitations             Invitation[]
+  activityLogs            ActivityLog[]
+  equipment               Equipment[]
+  notificationPreferences NotificationPreference[]
+  notifications           Notification[]
+  projectContacts         ProjectContact[]
+  vendors                 Vendor[]
+  workers                 Worker[]
+  systemAuditLogs         SystemAuditLog[]
+  lienWaivers             LienWaiver[]
+  ownerWeeklyReports      OwnerWeeklyReport[]
+  PaymentApplication      PaymentApplication[]
+  FinancialLedgerRecord   FinancialLedgerRecord[]
+  BidPackage              BidPackage[]
+  ConcretePour            ConcretePour[]
+  SpecSectionRoutingRule  SpecSectionRoutingRule[]
+  projectForecasts        ProjectForecast[]
+  cashFlowForecasts       CashFlowForecast[]
+  subcontractorGenomes    SubcontractorGenome[]
+
+  leads          Lead[]
+  leadActivities LeadActivity[]
+  siteVisits     SiteVisit[]
+  bookings       Booking[]
+
+  customerAccounts       CustomerAccount[]
+  customerTickets        CustomerTicket[]
+  warrantyClaims         WarrantyClaim[]
+  constructionMilestones ConstructionMilestone[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique @db.VarChar(255)
+  passwordHash String?   @db.VarChar(255)
+  name         String    @db.VarChar(255)
+  avatarUrl    String?   @db.VarChar(500)
+  phone        String?   @db.VarChar(50)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  refreshTokens    RefreshToken[]
+  memberships      TenantMembership[]
+  createdProjects  Project[]          @relation("ProjectCreator")
+  assignedTasks    Task[]             @relation("TaskAssignee")
+  dailyReports     DailyReport[]
+  documents        Document[]
+  notifications    Notification[]
+  uploadedPhotos   Photo[]
+  createdExpenses  Expense[]
+  activityLogs     ActivityLog[]
+  systemAuditLogs  SystemAuditLog[]
+  sentInvitations  Invitation[]
+  resourceBookings ResourceBooking[]
+
+  // RFI Relations
+  assignedRFIs     RFI[]             @relation("RFIAssignee")
+  answeredRFIs     RFI[]             @relation("RFIAnsweredBy")
+  createdRFIs      RFI[]             @relation("RFICreator")
+  rfiResponses     RFIResponse[]
+  rfiAttachments   RFIAttachment[]
+  rfiDistributions RFIDistribution[]
+
+  // Equipment Relations
+  equipmentAssignedTo  EquipmentAssignment[]  @relation("EquipmentAssignedTo")
+  equipmentAssignedBy  EquipmentAssignment[]  @relation("EquipmentAssignedBy")
+  equipmentCheckedInBy EquipmentAssignment[]  @relation("EquipmentCheckedInBy")
+  equipmentMaintenance EquipmentMaintenance[]
+  equipmentDocuments   EquipmentDocument[]
+
+  // Project Updates & Notification Preferences
+  projectUpdates          ProjectUpdate[]
+  notificationPreferences NotificationPreference[]
+
+  // Inspection Relations
+  inspectionsAsInspector Inspection[] @relation("InspectionInspector")
+  createdInspections     Inspection[] @relation("InspectionCreator")
+
+  // Punch List Relations
+  assignedPunchItems PunchListItem[] @relation("PunchItemAssignee")
+  verifiedPunchItems PunchListItem[] @relation("PunchItemVerifier")
+  createdPunchItems  PunchListItem[] @relation("PunchItemCreator")
+
+  // Safety Incident Relations
+  reportedIncidents SafetyIncident[] @relation("IncidentReporter")
+
+  // Change Order Relations
+  requestedChangeOrders ChangeOrder[] @relation("ChangeOrderRequester")
+  approvedChangeOrders  ChangeOrder[] @relation("ChangeOrderApprover")
+
+  createdContacts ProjectContact[]
+
+  // Weather Delay Relations
+  documentedWeatherDelays WeatherDelay[] @relation("WeatherDelayDocumentedBy")
+
+  // Meeting Relations
+  createdMeetings     MeetingMinutes[]    @relation("MeetingCreator")
+  assignedActionItems MeetingActionItem[] @relation("ActionItemAssignee")
+
+  // FIP Checklist Relations
+  fipChecklistsCreated   FipChecklist[] @relation("FipChecklistCreator")
+  fipChecklistsInspected FipChecklist[] @relation("FipChecklistInspector")
+
+  // Utility Locate Relations
+  requestedUtilityLocates UtilityLocate[]
+
+  // Tool Crib Relations
+  createdToolCribItems ToolCribItem[] @relation("ToolCribItemCreator")
+  toolCheckouts        ToolCheckout[] @relation("ToolCheckoutUser")
+  toolReturns          ToolCheckout[] @relation("ToolReturnUser")
+
+  // Waste Management Relations
+  loggedDumpsterSwaps DumpsterSwap[] @relation("DumpsterSwapLogger")
+
+  // Submittal Relations
+  assignedSubmittals           Submittal[]           @relation("SubmittalAssignee")
+  reviewedSubmittals           Submittal[]           @relation("SubmittalReviewedBy")
+  createdSubmittals            Submittal[]           @relation("SubmittalCreator")
+  uploadedSubmittalAttachments SubmittalAttachment[]
+
+  // Blueprints
+  blueprintPins BlueprintPin[] @relation("BlueprintPinCreator")
+
+  // Document Version Control Relations
+  documentVersionsUploaded   DocumentVersion[]  @relation("DocumentVersionUploader")
+  documentApprovalsReviewed  DocumentApproval[] @relation("DocumentApprovalReviewer")
+  documentApprovalsRequested DocumentApproval[] @relation("DocumentApprovalRequester")
+  lockedDocuments            Document[]         @relation("DocumentLockedBy")
+
+  requestedPOs PurchaseOrder[] @relation("PORequester")
+  approvedPOs  PurchaseOrder[] @relation("POApprover")
+
+  // BIM Relations
+  uploadedBimModels  BimModel[] @relation("BimUploader")
+  reportedBimClashes BimClash[] @relation("ClashReporter")
+
+  specSectionRoutingRules SpecSectionRoutingRule[]
+
+  assignedLeads         Lead[]         @relation("LeadAssignee")
+  createdLeadActivities LeadActivity[] @relation("LeadActivityCreator")
+  assignedSiteVisits    SiteVisit[]    @relation("SiteVisitAssignee")
+
+  assignedCustomerTickets CustomerTicket[]
+
+  @@map("users")
+}
+
+model TenantMembership {
+  id          String   @id @default(uuid())
+  tenantId    String
+  userId      String
+  role        String   @db.VarChar(50) // owner, admin, manager, member, viewer, client
+  permissions Json     @default("[]")
+  joinedAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("tenant_memberships")
+}
+
+// AUTH
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String    @unique @db.VarChar(500)
+  familyId  String    @db.VarChar(255)
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+  deletedAt DateTime?
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
