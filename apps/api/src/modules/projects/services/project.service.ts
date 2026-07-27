@@ -110,7 +110,10 @@ export const createProject = async (params: {
     },
   });
 
-  await cacheService.invalidateByPattern(`projects:${tenantId}:list:*`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `projects:${tenantId}:list:*`,
+  );
 
   return project;
 };
@@ -135,7 +138,10 @@ export const updateProject = async (
     });
 
     await cacheService.del(`project:${tenantId}:${id}`);
-    await cacheService.invalidateByPattern(`projects:${tenantId}:list:*`);
+    await cacheService.invalidateByTenantAndPattern(
+      tenantId,
+      `projects:${tenantId}:list:*`,
+    );
 
     return project;
   } catch (error) {
@@ -151,7 +157,10 @@ export const deleteProject = async (id: string, tenantId: string) => {
 
   if (result.count > 0) {
     await cacheService.del(`project:${tenantId}:${id}`);
-    await cacheService.invalidateByPattern(`projects:${tenantId}:list:*`);
+    await cacheService.invalidateByTenantAndPattern(
+      tenantId,
+      `projects:${tenantId}:list:*`,
+    );
     return true;
   }
 
@@ -226,7 +235,10 @@ export const bulkCreateProjects = async (
     skipDuplicates: true,
   });
 
-  await cacheService.invalidateByPattern(`projects:${tenantId}:*`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `projects:${tenantId}:*`,
+  );
 
   return result;
 };
