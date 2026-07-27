@@ -1,6 +1,6 @@
 import { runInTransaction, prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
-import { backgroundQueue } from "@/common/integrations/notifications.js";
+import { reportsQueue } from "@/common/queues.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 
 export const getCheckRuns = async (tenantId: string) => {
@@ -218,7 +218,7 @@ export const processCheckRun = async (id: string, tenantId: string) => {
             },
           });
 
-          await backgroundQueue.add("generate-lien-waiver", {
+          await reportsQueue.add("generate-lien-waiver", {
             tenantId,
             projectId,
             waiverId: waiver.id,

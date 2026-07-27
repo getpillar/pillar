@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { backgroundQueue } from "@/common/integrations/notifications.js"; // Using shared queue instance
+import { reportsQueue } from "@/common/queues.js";
 import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendAccepted } from "@/common/utils/response.util.js";
 
@@ -33,7 +33,7 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       // 2. Offload the heavy PDF generation to BullMQ background worker
-      await backgroundQueue.add("generate-lien-waiver", {
+      await reportsQueue.add("generate-lien-waiver", {
         tenantId,
         projectId,
         waiverId: waiver.id,

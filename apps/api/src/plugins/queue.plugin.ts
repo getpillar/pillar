@@ -1,24 +1,41 @@
 import fp from "fastify-plugin";
 import { Queue } from "bullmq";
-import { backgroundQueue } from "@/common/integrations/notifications.js";
+import {
+  notificationsQueue,
+  reportsQueue,
+  bulkImportsQueue,
+  analyticsQueue,
+  systemQueue,
+} from "@/common/queues.js";
 
 export const queuePlugin = fp(async (fastify) => {
-  // Use the queue exported from notifications
-  // Expose the queue on the fastify instance
   fastify.decorate("queues", {
-    background: backgroundQueue,
+    notifications: notificationsQueue,
+    reports: reportsQueue,
+    bulkImports: bulkImportsQueue,
+    analytics: analyticsQueue,
+    system: systemQueue,
   });
 
-  // Graceful shutdown
   fastify.addHook("onClose", async () => {
-    await backgroundQueue.close();
+    await Promise.all([
+      notificationsQueue.close(),
+      reportsQueue.close(),
+      bulkImportsQueue.close(),
+      analyticsQueue.close(),
+      systemQueue.close(),
+    ]);
   });
 });
 
 declare module "fastify" {
   interface FastifyInstance {
     queues: {
-      background: Queue;
+      notifications: Queue;
+      reports: Queue;
+      bulkImports: Queue;
+      analytics: Queue;
+      system: Queue;
     };
   }
 }

@@ -15,7 +15,7 @@ import {
   sendAccepted,
   sendNoContent,
 } from "@/common/utils/response.util.js";
-import { backgroundQueue } from "@/common/integrations/notifications.js";
+import { bulkImportsQueue } from "@/common/queues.js";
 
 const createBudgetItemSchema = z.object({
   projectId: z.string().uuid(),
@@ -119,7 +119,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       const projectId = firstItem.projectId;
 
       // Dispatch to background queue for asynchronous processing
-      const job = await backgroundQueue.add(
+      const job = await bulkImportsQueue.add(
         "bulk-import-budget",
         {
           tenantId,

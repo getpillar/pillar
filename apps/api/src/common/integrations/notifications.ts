@@ -1,13 +1,5 @@
 import type { PrismaClient, Prisma } from "@pillar/database";
-import { Queue } from "bullmq";
-import type { ConnectionOptions } from "bullmq";
-import { createRedisConnection } from "@/common/redis.js";
-
-const connection = createRedisConnection();
-// TYPE-CAST-REASON: BullMQ ConnectionOptions type mismatch with ioredis
-export const backgroundQueue = new Queue("background-jobs", {
-  connection: connection as unknown as ConnectionOptions,
-});
+import { notificationsQueue } from "@/common/queues.js";
 
 interface NotificationPreferenceFlags {
   inAppEnabled: boolean;
@@ -54,7 +46,7 @@ export async function notifyUsers(
   _prisma: PrismaClient | Prisma.TransactionClient,
   input: NotifyInput,
 ) {
-  await backgroundQueue.add("process-notifications", input, {
+  await notificationsQueue.add("process-notifications", input, {
     removeOnComplete: true,
     attempts: 3,
     backoff: { type: "exponential", delay: 1000 },

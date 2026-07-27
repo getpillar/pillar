@@ -1,7 +1,7 @@
 import { runInTransaction, prisma } from "@pillar/database";
 import type { CreatePurchaseOrderItemInput } from "@pillar/shared";
 import { generateSequence } from "@/common/utils/sequence.util.js";
-import { backgroundQueue } from "@/common/integrations/notifications.js";
+import { reportsQueue } from "@/common/queues.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 
 const generatePONumber = async (_tenantId: string, projectId: string) => {
@@ -429,7 +429,7 @@ export const changePurchaseOrderStatus = async (
       },
     });
 
-    await backgroundQueue.add("generate-lien-waiver", {
+    await reportsQueue.add("generate-lien-waiver", {
       tenantId,
       projectId: po.projectId,
       waiverId: waiver.id,

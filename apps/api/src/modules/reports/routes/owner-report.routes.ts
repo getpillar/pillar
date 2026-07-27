@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { backgroundQueue } from "@/common/integrations/notifications.js";
+import { reportsQueue } from "@/common/queues.js";
 import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendAccepted } from "@/common/utils/response.util.js";
 
@@ -29,7 +29,7 @@ export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
         },
       });
 
-      await backgroundQueue.add("generate-owner-report", {
+      await reportsQueue.add("generate-owner-report", {
         tenantId,
         projectId,
         reportId: report.id,
