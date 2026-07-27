@@ -23,11 +23,7 @@ describe("authStore", () => {
 
     useAuthStore
       .getState()
-      .setAuth(
-        mockUser,
-        { accessToken: "access-token-123", refreshToken: "refresh-token" },
-        "tenant-1",
-      );
+      .setAuth(mockUser, { accessToken: "access-token-123" }, "tenant-1");
 
     const state = useAuthStore.getState();
     expect(state.user).toEqual(mockUser);
@@ -40,11 +36,7 @@ describe("authStore", () => {
     const mockUser = { id: "1", email: "test@example.com", name: "Test User" };
     useAuthStore
       .getState()
-      .setAuth(
-        mockUser,
-        { accessToken: "access-token-123", refreshToken: "refresh-token" },
-        "tenant-1",
-      );
+      .setAuth(mockUser, { accessToken: "access-token-123" }, "tenant-1");
 
     useAuthStore.getState().logout();
 

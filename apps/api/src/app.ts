@@ -7,6 +7,7 @@ import jwt from "@fastify/jwt";
 import sensible from "@fastify/sensible";
 import rateLimit from "@fastify/rate-limit";
 import etag from "@fastify/etag";
+import fastifyCookie from "@fastify/cookie";
 import fastifyRawBody from "fastify-raw-body";
 
 import { prisma, tenantContext, dbEventEmitter } from "@pillar/database";
@@ -112,6 +113,9 @@ export async function buildApp() {
     secret: authConfig.jwtSecret,
     sign: { algorithm: "HS256" },
     verify: { algorithms: ["HS256"] },
+  });
+  await app.register(fastifyCookie, {
+    secret: authConfig.jwtSecret,
   });
 
   await app.register(fastifyRawBody, {

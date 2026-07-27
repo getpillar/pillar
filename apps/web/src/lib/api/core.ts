@@ -5,6 +5,7 @@ import { enqueueSyncOperation } from "@/lib/offline/sync-queue";
 export const api = axios.create({
   baseURL: "/api/v1",
   headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
 
 api.interceptors.request.use((config) => {
@@ -63,16 +64,17 @@ api.interceptors.response.use(
     }
 
     if (error.response?.status === 401) {
-      const { refreshToken, updateTokens, logout } = useAuthStore.getState();
-      if (refreshToken && !error.config._retry) {
+      const { updateTokens, logout } = useAuthStore.getState();
+      if (!error.config._retry) {
         error.config._retry = true;
         try {
-          const { data } = await axios.post("/api/v1/auth/refresh", {
-            refreshToken,
-          });
+          const { data } = await axios.post(
+            "/api/v1/auth/refresh",
+            {},
+            { withCredentials: true },
+          );
           updateTokens({
             accessToken: data.data.accessToken,
-            refreshToken: data.data.refreshToken,
           });
           error.config.headers.Authorization = `Bearer ${data.data.accessToken}`;
           return api(error.config);
