@@ -107,7 +107,10 @@ export const createDocument = async (params: {
     sizeBytes: document.sizeBytes ? Number(document.sizeBytes) : null,
   };
 
-  await cacheService.invalidateByPattern(`documents:${tenantId}:list:*`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `documents:${tenantId}:list:*`,
+  );
 
   return { data: serializedDocument };
 };
@@ -141,7 +144,10 @@ export const updateDocument = async (
     sizeBytes: updated?.sizeBytes ? Number(updated.sizeBytes) : null,
   };
 
-  await cacheService.invalidateByPattern(`documents:${tenantId}:list:*`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `documents:${tenantId}:list:*`,
+  );
 
   return { data: serializedDocument };
 };
@@ -159,7 +165,10 @@ export const deleteDocument = async (id: string, tenantId: string) => {
     where: { id },
   });
 
-  await cacheService.invalidateByPattern(`documents:${tenantId}:list:*`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `documents:${tenantId}:list:*`,
+  );
 
   return { data: true };
 };

@@ -137,7 +137,10 @@ export const createSubcontractor = async (params: {
     },
   });
 
-  await cacheService.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `subcontractors:${tenantId}:list:*`,
+  );
 
   return { data: subcontractor };
 };
@@ -170,7 +173,10 @@ export const updateSubcontractor = async (
     where: { id, tenantId },
   });
 
-  await cacheService.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `subcontractors:${tenantId}:list:*`,
+  );
 
   return { data: updated };
 };
@@ -184,7 +190,10 @@ export const deleteSubcontractor = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
-  await cacheService.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `subcontractors:${tenantId}:list:*`,
+  );
 
   return { data: true };
 };
@@ -267,7 +276,10 @@ export const enablePortalAccess = async (subId: string, tenantId: string) => {
 
   const portalUrl = `${serverConfig.frontendUrl}/sub-portal`;
 
-  await cacheService.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `subcontractors:${tenantId}:list:*`,
+  );
 
   return { data: { accessToken, portalUrl } };
 };
@@ -282,7 +294,10 @@ export const disablePortalAccess = async (subId: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
-  await cacheService.invalidateByPattern(`subcontractors:${tenantId}:list:*`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `subcontractors:${tenantId}:list:*`,
+  );
 
   return { data: true };
 };
