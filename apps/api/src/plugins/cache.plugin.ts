@@ -28,7 +28,21 @@ export const cacheService = {
     try {
       const stringValue =
         typeof value === "string" ? value : JSON.stringify(value);
-      await redis.set(key, stringValue, "EX", ttlSeconds);
+
+      const pipeline = redis.pipeline();
+      pipeline.set(key, stringValue, "EX", ttlSeconds);
+
+      // Extract tenantId from the key (assuming prefix:tenantId:...)
+      const parts = key.split(":");
+      if (parts.length >= 2) {
+        const tenantId = parts[1];
+        const setKey = `cache-keys:${tenantId}`;
+        pipeline.sadd(setKey, key);
+        // Expire the set itself after 24h to prevent indefinite growth if keys are not invalidated
+        pipeline.expire(setKey, 86400);
+      }
+
+      await pipeline.exec();
     } catch (error) {
       console.warn(`Redis SET error for key ${key}: ${error}`);
     }
@@ -40,21 +54,30 @@ export const cacheService = {
       console.warn(`Redis DEL error for key ${key}: ${error}`);
     }
   },
-  invalidateByPattern: async (pattern: string) => {
+  invalidateByTenantAndPattern: async (tenantId: string, pattern: string) => {
     try {
-      const stream = redis.scanStream({ match: pattern, count: 100 });
-      const pipeline = redis.pipeline();
-      let count = 0;
-      for await (const keys of stream) {
-        for (const key of keys as string[]) {
-          pipeline.unlink(key);
-          count++;
-        }
+      const setKey = `cache-keys:${tenantId}`;
+      const keys = await redis.smembers(setKey);
+
+      if (keys.length === 0) return;
+
+      // Convert redis wildcard pattern to regex
+      // e.g. *project*:tenant:list:* -> ^.*project.*:tenant:list:.*$
+      const regexStr = pattern.replace(/\*/g, ".*");
+      // eslint-disable-next-line security/detect-non-literal-regexp
+      const regex = new RegExp(`^${regexStr}$`);
+
+      const keysToDelete = keys.filter((k) => regex.test(k));
+
+      if (keysToDelete.length > 0) {
+        const pipeline = redis.pipeline();
+        pipeline.del(...keysToDelete);
+        pipeline.srem(setKey, ...keysToDelete);
+        await pipeline.exec();
       }
-      if (count > 0) await pipeline.exec();
     } catch (error) {
       console.warn(
-        `Redis invalidateByPattern error for pattern ${pattern}: ${error}`,
+        `Redis invalidateByTenantAndPattern error for tenant ${tenantId} and pattern ${pattern}: ${error}`,
       );
     }
   },
@@ -98,7 +121,10 @@ declare module "fastify" {
         ttlSeconds?: number,
       ) => Promise<void>;
       del: (key: string) => Promise<void>;
-      invalidateByPattern: (pattern: string) => Promise<void>;
+      invalidateByTenantAndPattern: (
+        tenantId: string,
+        pattern: string,
+      ) => Promise<void>;
       generateListCacheKey: (
         prefix: string,
         tenantId: string,
