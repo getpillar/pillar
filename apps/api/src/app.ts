@@ -11,6 +11,7 @@ import fastifyRawBody from "fastify-raw-body";
 
 import { prisma, tenantContext, dbEventEmitter } from "@pillar/database";
 import { redis } from "@/common/redis.js";
+import { backgroundQueue } from "@/common/integrations/notifications.js";
 import { serverConfig, authConfig } from "@pillar/config";
 
 import { registerV1Routes } from "@/routes/v1/index.js";
@@ -163,6 +164,19 @@ export async function buildApp() {
     app.cache.invalidateByPattern(`*analytics*:${tenantId}:*`).catch((e) => {
       app.log.warn(`[Cache] Error invalidating analytics cache: ${e}`);
     });
+  });
+
+  // Bridge audit logs to BullMQ for asynchronous, resilient persistence
+  dbEventEmitter.on("audit:log", (payload) => {
+    backgroundQueue
+      .add("write-audit-log", payload, {
+        attempts: 3,
+        backoff: { type: "exponential", delay: 1000 },
+        removeOnComplete: true,
+      })
+      .catch((e) => {
+        app.log.error(`[Audit] Failed to queue audit log: ${e}`);
+      });
   });
 
   // Health check

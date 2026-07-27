@@ -61,25 +61,15 @@ export const auditMiddleware: PrismaMiddleware = async (params, next) => {
           (oldData?.id as string) || (where?.id as string) || "unknown";
       }
 
-      const auditModel = (basePrisma as unknown as DynamicPrisma)
-        .systemAuditLog;
-      if (auditModel && auditModel.create) {
-        auditModel
-          .create({
-            data: {
-              tenantId,
-              userId: userId || null,
-              action: operation,
-              model,
-              recordId,
-              oldData: oldData ? JSON.parse(JSON.stringify(oldData)) : null,
-              newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
-            },
-          })
-          .catch((e: unknown) =>
-            dbLogger.error("Audit log failed to write:", e),
-          );
-      }
+      context.dbEventEmitter.emit("audit:log", {
+        tenantId,
+        userId: userId || null,
+        action: operation,
+        model,
+        recordId,
+        oldData: oldData ? JSON.parse(JSON.stringify(oldData)) : null,
+        newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
+      });
     } catch (e) {
       dbLogger.error(`Audit log post-processing failed for ${model}`, e);
     }
