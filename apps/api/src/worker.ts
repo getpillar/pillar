@@ -135,6 +135,23 @@ const worker = new Worker(
           );
           break;
         }
+        case "write-audit-log": {
+          logger.info(
+            `[Worker] Writing audit log for model: ${job.data.model}`,
+          );
+          await prisma.systemAuditLog.create({
+            data: {
+              tenantId: job.data.tenantId,
+              userId: job.data.userId,
+              action: job.data.action,
+              model: job.data.model,
+              recordId: job.data.recordId,
+              oldData: job.data.oldData,
+              newData: job.data.newData,
+            },
+          });
+          break;
+        }
         default:
           logger.warn(`[Worker] Unknown job type: ${job.name}`);
       }
