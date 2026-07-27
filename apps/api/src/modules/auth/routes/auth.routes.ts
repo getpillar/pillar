@@ -17,6 +17,13 @@ import {
   sendTooManyRequests,
 } from "@/common/utils/response.util.js";
 
+const cookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict" as const,
+  path: "/api/v1/auth",
+};
+
 const loginBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
 
 const registerSchema = z.object({
@@ -65,6 +72,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     const { user, tenant, tokens } = result.data;
 
+    reply.setCookie("refreshToken", tokens.refreshToken, cookieOptions);
+
     return sendCreated(reply, {
       user: {
         id: user.id,
@@ -72,7 +81,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         name: user.name,
       },
       tenantId: tenant.id,
-      tokens,
+      tokens: {
+        accessToken: tokens.accessToken,
+        expiresIn: tokens.expiresIn,
+      },
     });
   });
 
@@ -122,6 +134,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       loginBruteForceLimiter.reset(request.ip);
 
+      reply.setCookie("refreshToken", tokens.refreshToken, cookieOptions);
+
       return sendSuccess(reply, {
         user: {
           id: user.id,
@@ -133,7 +147,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
             role: m.role,
           })),
         },
-        tokens,
+        tokens: {
+          accessToken: tokens.accessToken,
+          expiresIn: tokens.expiresIn,
+        },
       });
     },
   );
@@ -149,7 +166,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const { refreshToken } = request.body as { refreshToken?: string };
+      const refreshToken = request.cookies.refreshToken;
       if (!refreshToken) {
         return sendBadRequest(reply, "MISSING_TOKEN", "Refresh token required");
       }
@@ -182,18 +199,25 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const { tokens } = result.data;
 
-      return sendSuccess(reply, tokens);
+      reply.setCookie("refreshToken", tokens.refreshToken, cookieOptions);
+
+      return sendSuccess(reply, {
+        accessToken: tokens.accessToken,
+        expiresIn: tokens.expiresIn,
+      });
     },
   );
 
   fastify.post("/logout", async (request, reply) => {
-    const { refreshToken } = request.body as { refreshToken?: string };
+    const refreshToken = request.cookies.refreshToken;
     if (!refreshToken) {
       return sendBadRequest(reply, "MISSING_TOKEN", "Refresh token required");
     }
 
     const hashedToken = hashToken(refreshToken);
     await AuthService.revokeRefreshTokenFamily(hashedToken);
+
+    reply.clearCookie("refreshToken", cookieOptions);
 
     return sendSuccess(reply, undefined);
   });

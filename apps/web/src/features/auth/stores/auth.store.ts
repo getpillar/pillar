@@ -12,20 +12,16 @@ interface User {
 interface AuthState {
   user: User | null;
   accessToken: string | null;
-  refreshToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   currentTenantId: string | null;
   setAuth: (
     user: User,
-    tokens: { accessToken: string; refreshToken: string },
+    tokens: { accessToken: string },
     tenantId?: string,
   ) => void;
   restoreAuth: (user: User, tenantId?: string | null) => void;
-  updateTokens: (tokens: {
-    accessToken: string;
-    refreshToken?: string | null;
-  }) => void;
+  updateTokens: (tokens: { accessToken: string }) => void;
   setLoading: (loading: boolean) => void;
   logout: () => void;
 }
@@ -45,7 +41,6 @@ export const useAuthStore = create<AuthState>()(
     (set) => ({
       user: null,
       accessToken: null,
-      refreshToken: null,
       isAuthenticated: false,
       isLoading: false,
       currentTenantId: null,
@@ -59,7 +54,6 @@ export const useAuthStore = create<AuthState>()(
         set({
           user,
           accessToken: tokens.accessToken,
-          refreshToken: tokens.refreshToken,
           isAuthenticated: true,
           isLoading: false,
           currentTenantId: tenantId || null,
@@ -86,14 +80,10 @@ export const useAuthStore = create<AuthState>()(
         });
       },
       updateTokens: (tokens) =>
-        set((state) => ({
+        set({
           accessToken: tokens.accessToken,
-          refreshToken:
-            tokens.refreshToken === undefined
-              ? state.refreshToken
-              : tokens.refreshToken,
           isAuthenticated: true,
-        })),
+        }),
       setLoading: (isLoading) => set({ isLoading }),
       logout: () => {
         Sentry.setUser(null);
@@ -101,7 +91,6 @@ export const useAuthStore = create<AuthState>()(
         set({
           user: null,
           accessToken: null,
-          refreshToken: null,
           isAuthenticated: false,
           isLoading: false,
           currentTenantId: null,
@@ -113,8 +102,7 @@ export const useAuthStore = create<AuthState>()(
       storage: createJSONStorage(() => sessionStorage),
       // accessToken (short-lived JWT) and currentTenantId are persisted to
       // sessionStorage so sessions survive reloads in the active tab without
-      // leaving tokens behind across browser restarts. refreshToken and user
-      // PII are NOT persisted.
+      // leaving tokens behind across browser restarts. User PII is NOT persisted.
       partialize: (state) => ({
         accessToken: state.accessToken,
         currentTenantId: state.currentTenantId,
