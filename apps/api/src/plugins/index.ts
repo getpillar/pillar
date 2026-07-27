@@ -6,3 +6,4 @@ export * from "@/plugins/queue.plugin.js";
 export * from "@/plugins/rbac.plugin.js";
 export * from "@/plugins/tenant.plugin.js";
 export * from "@/plugins/xss.plugin.js";
+export * from "@/plugins/swagger.plugin.js";

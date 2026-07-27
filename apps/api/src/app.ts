@@ -22,6 +22,7 @@ import {
   queuePlugin,
   xssSanitizerPlugin,
   idempotencyPlugin,
+  swaggerPlugin,
 } from "@/plugins/index.js";
 import {
   serializerCompiler,
@@ -143,6 +144,7 @@ export async function buildApp() {
   await app.register(queuePlugin);
   await app.register(xssSanitizerPlugin);
   await app.register(idempotencyPlugin);
+  await app.register(swaggerPlugin);
 
   // Decorate with prisma
   app.decorate("prisma", prisma);
