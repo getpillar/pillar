@@ -74,10 +74,15 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
       }
 
       // The active tenant is either passed explicitly via header or inferred from JWT
+      const isCrossTenant = Boolean(
+        tenantHeader && tenantHeader !== decoded.tenantId,
+      );
       const activeTenantId = tenantHeader || decoded.tenantId;
 
       const cacheKey = `${decoded.sub}:${activeTenantId}`;
-      let membershipData = membershipCache.get(cacheKey);
+      let membershipData = isCrossTenant
+        ? undefined
+        : membershipCache.get(cacheKey);
 
       if (!membershipData) {
         const membership = await fastify.prisma.tenantMembership.findUnique({
@@ -106,7 +111,12 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
             role: membership.role as Role,
             permissions: validPermissions,
           };
-          membershipCache.set(cacheKey, membershipData);
+
+          // Only cache if it's the primary tenant to prevent cache poisoning/staleness
+          // across cross-tenant boundary switches.
+          if (!isCrossTenant) {
+            membershipCache.set(cacheKey, membershipData);
+          }
         }
       }
 
