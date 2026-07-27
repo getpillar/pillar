@@ -155,15 +155,20 @@ export async function buildApp() {
 
     // Invalidate lists associated with this model
     app.cache
-      .invalidateByPattern(`*${model.toLowerCase()}*:${tenantId}:list:*`)
+      .invalidateByTenantAndPattern(
+        tenantId,
+        `*${model.toLowerCase()}*:${tenantId}:list:*`,
+      )
       .catch((e) => {
         app.log.warn(`[Cache] Error invalidating model cache: ${e}`);
       });
 
     // Always invalidate analytics/summary caches as they aggregate across many models
-    app.cache.invalidateByPattern(`*analytics*:${tenantId}:*`).catch((e) => {
-      app.log.warn(`[Cache] Error invalidating analytics cache: ${e}`);
-    });
+    app.cache
+      .invalidateByTenantAndPattern(tenantId, `*analytics*:${tenantId}:*`)
+      .catch((e) => {
+        app.log.warn(`[Cache] Error invalidating analytics cache: ${e}`);
+      });
   });
 
   // Bridge audit logs to BullMQ for asynchronous, resilient persistence
