@@ -24,6 +24,8 @@ export const softDeleteMiddleware: PrismaMiddleware = async (params, next) => {
         "findFirstOrThrow",
         "findUnique",
         "findUniqueOrThrow",
+        "update",
+        "updateMany",
       ].includes(operation)
     ) {
       const where = (args.where as Record<string, unknown>) || {};
