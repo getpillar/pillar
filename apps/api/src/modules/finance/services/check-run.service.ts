@@ -128,7 +128,7 @@ export const approveCheckRun = async (
       return { error: "NOT_FOUND" };
     }
 
-    if (run.status !== "draft") {
+    if (run.status !== "draft" && run.status !== "review") {
       return { error: "INVALID_STATE" };
     }
 
