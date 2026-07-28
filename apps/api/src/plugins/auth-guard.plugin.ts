@@ -30,7 +30,7 @@ const authGuardAsync: FastifyPluginAsync = async (fastify) => {
   // ── JWT + tenant verification ──
   fastify.addHook("preHandler", async (request, reply) => {
     // Explicit DoS protection before entering the cryptographic verify block
-    if (!jwtVerifyLimiter.check(request.ip)) {
+    if (!(await jwtVerifyLimiter.check(request.ip))) {
       return sendTooManyRequests(reply, "RATE_LIMITED", "Too many requests");
     }
 

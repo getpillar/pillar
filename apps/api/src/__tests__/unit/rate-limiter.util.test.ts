@@ -10,72 +10,72 @@ describe("RateLimiter", () => {
     vi.restoreAllMocks();
   });
 
-  it("should allow requests under the limit", () => {
+  it("should allow requests under the limit", async () => {
     const limiter = new RateLimiter(5, 10000);
     const key = "test-key";
 
-    expect(limiter.check(key)).toBe(true); // 1
-    expect(limiter.check(key)).toBe(true); // 2
-    expect(limiter.check(key)).toBe(true); // 3
-    expect(limiter.check(key)).toBe(true); // 4
-    expect(limiter.check(key)).toBe(true); // 5
+    expect(await limiter.check(key)).toBe(true); // 1
+    expect(await limiter.check(key)).toBe(true); // 2
+    expect(await limiter.check(key)).toBe(true); // 3
+    expect(await limiter.check(key)).toBe(true); // 4
+    expect(await limiter.check(key)).toBe(true); // 5
   });
 
-  it("should block requests at the limit", () => {
+  it("should block requests at the limit", async () => {
     const limiter = new RateLimiter(3, 10000);
     const key = "test-limit";
 
-    limiter.check(key);
-    limiter.check(key);
-    limiter.check(key);
+    await limiter.check(key);
+    await limiter.check(key);
+    await limiter.check(key);
 
     // 4th attempt should be blocked
-    expect(limiter.check(key)).toBe(false);
+    expect(await limiter.check(key)).toBe(false);
   });
 
-  it("should reset the limit after the window expires", () => {
+  it("should reset the limit after the window expires", async () => {
     const limiter = new RateLimiter(1, 5000);
     const key = "test-expiry";
 
-    expect(limiter.check(key)).toBe(true);
-    expect(limiter.check(key)).toBe(false); // blocked
+    expect(await limiter.check(key)).toBe(true);
+    expect(await limiter.check(key)).toBe(false); // blocked
 
     // Advance time past the window
     vi.advanceTimersByTime(5001);
 
-    expect(limiter.check(key)).toBe(true); // allowed again
+    expect(await limiter.check(key)).toBe(true); // allowed again
   });
 
-  it("should explicitly reset a key", () => {
+  it("should explicitly reset a key", async () => {
     const limiter = new RateLimiter(1, 5000);
     const key = "test-reset";
 
-    expect(limiter.check(key)).toBe(true);
-    expect(limiter.check(key)).toBe(false);
+    expect(await limiter.check(key)).toBe(true);
+    expect(await limiter.check(key)).toBe(false);
 
-    limiter.reset(key);
+    await limiter.reset(key);
 
-    expect(limiter.check(key)).toBe(true);
+    expect(await limiter.check(key)).toBe(true);
   });
 
-  it("should isolate limits per key", () => {
+  it("should isolate limits per key", async () => {
     const limiter = new RateLimiter(1, 5000);
 
-    expect(limiter.check("user-1")).toBe(true);
-    expect(limiter.check("user-1")).toBe(false);
+    expect(await limiter.check("user-1")).toBe(true);
+    expect(await limiter.check("user-1")).toBe(false);
 
-    expect(limiter.check("user-2")).toBe(true); // Different key is unaffected
+    expect(await limiter.check("user-2")).toBe(true); // Different key is unaffected
   });
 
-  it("should prune expired entries during cleanup interval", () => {
+  it("should prune expired entries during cleanup interval", async () => {
     const limiter = new RateLimiter(1, 5000);
-    limiter.check("expiring-key");
+    await limiter.check("expiring-key");
 
     // The setInterval in the constructor runs every 60000ms
     vi.advanceTimersByTime(60001);
 
     // We can't directly check private state, but we can verify it doesn't crash
-    // and behaves correctly. (In a real scenario, we might use prototype inspection or any casting if needed, but black-box is better)
-    expect(limiter.check("expiring-key")).toBe(true);
+    // and behaves correctly.
+    expect(await limiter.check("expiring-key")).toBe(true);
   });
 });
