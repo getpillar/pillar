@@ -15,6 +15,38 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+const sanitizeHeaders = (headers: unknown): Record<string, string> => {
+  if (!headers || typeof headers !== "object") return {};
+
+  const sanitized: Record<string, string> = {};
+  const keysToRemove = [
+    "authorization",
+    "x-tenant-id",
+    "content-type",
+    "content-length",
+    "accept",
+  ];
+
+  // Convert AxiosHeaders or similar to a plain object
+  const headersRecord = headers as Record<string, unknown>;
+  const headersObj =
+    typeof headersRecord.toJSON === "function"
+      ? headersRecord.toJSON()
+      : headersRecord;
+
+  for (const [key, value] of Object.entries(headersObj)) {
+    if (
+      !keysToRemove.includes(key.toLowerCase()) &&
+      value !== undefined &&
+      value !== null
+    ) {
+      sanitized[key] = String(value);
+    }
+  }
+
+  return sanitized;
+};
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -51,7 +83,7 @@ api.interceptors.response.use(
         await enqueueSyncOperation({
           url: config.url || "",
           method: method as "POST" | "PUT" | "PATCH" | "DELETE",
-          headers: config.headers as Record<string, string>,
+          headers: sanitizeHeaders(config.headers),
           data: config.data instanceof FormData ? undefined : config.data,
           fileData,
         });
