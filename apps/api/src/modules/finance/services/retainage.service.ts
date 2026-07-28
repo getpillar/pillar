@@ -112,33 +112,55 @@ export const requestRetainageRelease = async (
   userId: string,
   data: Record<string, unknown>,
 ) => {
-  const record = await prisma.retainageRecord.findUnique({
-    where: { id, tenantId },
+  return await runInTransaction(async (tx) => {
+    const lock = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "RetainageRecord" 
+      WHERE id = ${id} AND "tenantId" = ${tenantId} 
+      FOR UPDATE
+    `;
+
+    if (!lock || lock.length === 0) {
+      return { error: "NOT_FOUND" };
+    }
+
+    const record = await tx.retainageRecord.findUnique({
+      where: { id, tenantId },
+    });
+
+    if (!record) {
+      return { error: "NOT_FOUND" };
+    }
+
+    const pendingReleases = await tx.retainageRelease.aggregate({
+      where: { retainageRecordId: id, status: "pending", deletedAt: null },
+      _sum: { releaseAmount: true },
+    });
+
+    const totalPending = Number(pendingReleases._sum.releaseAmount || 0);
+
+    if (
+      Number(data.releaseAmount) + totalPending >
+      Number(record.balanceHeld)
+    ) {
+      return { error: "BAD_REQUEST" };
+    }
+
+    const release = await tx.retainageRelease.create({
+      data: {
+        tenantId,
+        retainageRecordId: id,
+        releaseAmount: Number(data.releaseAmount),
+        releaseDate: new Date(data.releaseDate as string),
+        releaseReason: String(data.releaseReason),
+        status: "pending",
+        requestedBy: userId,
+        notes: data.notes ? String(data.notes) : undefined,
+        conditions: data.conditions ? (data.conditions as string[]) : [],
+      },
+    });
+
+    return { data: release };
   });
-
-  if (!record) {
-    return { error: "NOT_FOUND" };
-  }
-
-  if (Number(data.releaseAmount) > Number(record.balanceHeld)) {
-    return { error: "BAD_REQUEST" };
-  }
-
-  const release = await prisma.retainageRelease.create({
-    data: {
-      tenantId,
-      retainageRecordId: id,
-      releaseAmount: Number(data.releaseAmount),
-      releaseDate: new Date(data.releaseDate as string),
-      releaseReason: String(data.releaseReason),
-      status: "pending",
-      requestedBy: userId,
-      notes: data.notes ? String(data.notes) : undefined,
-      conditions: data.conditions ? (data.conditions as string[]) : [],
-    },
-  });
-
-  return { data: release };
 };
 
 export const approveRetainageRelease = async (
