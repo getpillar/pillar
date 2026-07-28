@@ -6,7 +6,7 @@ import { authConfig } from "@pillar/config";
 import { issueRefreshToken } from "@/common/utils/token.util.js";
 import { TTLCache } from "@/common/utils/cache.util.js";
 
-const userProfileCache = new TTLCache<UserWithMemberships | null>(60 * 1000);
+const userProfileCache = new TTLCache<UserWithMemberships>(60 * 1000);
 
 export type UserWithMemberships = Prisma.UserGetPayload<{
   include: { memberships: { include: { tenant: true } } };
@@ -284,7 +284,7 @@ export const verifyRefreshToken = async (
 
 export const getUserProfile = async (userId: string) => {
   const cachedUser = userProfileCache.get(userId);
-  if (cachedUser) {
+  if (cachedUser !== undefined) {
     return { data: cachedUser };
   }
 
