@@ -4,6 +4,8 @@ import { z } from "zod";
 import rateLimit from "@fastify/rate-limit";
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 import { hashToken } from "@/common/utils/token.util.js";
+import { redis } from "@/common/redis.js";
+import { serverConfig } from "@pillar/config";
 import * as AuthService from "@/modules/auth/services/auth.service.js";
 import type { UserWithMemberships } from "@/modules/auth/services/auth.service.js";
 import {
@@ -49,6 +51,7 @@ const loginSchema = z.object({
 
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(rateLimit, {
+    ...(!serverConfig.isTest ? { redis } : {}),
     max: 100,
     timeWindow: "15 minutes",
     keyGenerator: (request) => request.ip || "",
@@ -99,7 +102,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      if (!loginBruteForceLimiter.check(request.ip)) {
+      if (!(await loginBruteForceLimiter.check(request.ip))) {
         return sendTooManyRequests(
           reply,
           "RATE_LIMITED",
@@ -132,7 +135,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const { user, tokens } = result.data;
 
-      loginBruteForceLimiter.reset(request.ip);
+      await loginBruteForceLimiter.reset(request.ip);
 
       reply.setCookie("refreshToken", tokens.refreshToken, cookieOptions);
 
