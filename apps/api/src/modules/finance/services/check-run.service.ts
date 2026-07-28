@@ -41,26 +41,28 @@ export const createCheckRun = async (params: {
 }) => {
   const { tenantId, userId } = params;
 
-  const year = new Date().getFullYear();
-  const runNumber = await generateSequence(
-    prisma,
-    tenantId,
-    `CHECK_RUN_${year}`,
-    `CR-${year}`,
-    3,
-  );
-
-  const run = await prisma.checkRun.create({
-    data: {
+  const run = await runInTransaction(async (tx) => {
+    const year = new Date().getFullYear();
+    const runNumber = await generateSequence(
+      tx,
       tenantId,
-      runNumber,
-      title: params.title,
-      runDate: new Date(params.runDate),
-      paymentMethod: params.paymentMethod,
-      bankAccount: params.bankAccount,
-      notes: params.notes,
-      createdBy: userId,
-    },
+      `CHECK_RUN_${year}`,
+      `CR-${year}`,
+      3,
+    );
+
+    return tx.checkRun.create({
+      data: {
+        tenantId,
+        runNumber,
+        title: params.title,
+        runDate: new Date(params.runDate),
+        paymentMethod: params.paymentMethod,
+        bankAccount: params.bankAccount,
+        notes: params.notes,
+        createdBy: userId,
+      },
+    });
   });
 
   return { data: run };
@@ -120,32 +122,44 @@ export const approveCheckRun = async (
   tenantId: string,
   userId: string,
 ) => {
-  const run = await prisma.checkRun.findUnique({ where: { id, tenantId } });
-  if (!run) {
-    return { error: "NOT_FOUND" };
-  }
+  const result = await runInTransaction(async (tx) => {
+    const run = await tx.checkRun.findFirst({ where: { id, tenantId } });
+    if (!run) {
+      return { error: "NOT_FOUND" };
+    }
 
-  const updatedRun = await prisma.checkRun.update({
-    where: { id, tenantId },
-    data: {
-      status: "approved",
-      approvedBy: userId,
-      approvedAt: new Date(),
-    },
+    if (run.status !== "draft") {
+      return { error: "INVALID_STATE" };
+    }
+
+    const updatedRun = await tx.checkRun.update({
+      where: { id },
+      data: {
+        status: "approved",
+        approvedBy: userId,
+        approvedAt: new Date(),
+      },
+    });
+
+    return { data: updatedRun };
   });
 
-  return { data: updatedRun };
+  return result;
 };
 
 export const processCheckRun = async (id: string, tenantId: string) => {
-  const run = await prisma.checkRun.findUnique({ where: { id, tenantId } });
-  if (!run) {
-    return { error: "NOT_FOUND" };
-  }
-
   const result = await runInTransaction(async (tx) => {
+    const run = await tx.checkRun.findFirst({ where: { id, tenantId } });
+    if (!run) {
+      return { error: "NOT_FOUND" };
+    }
+
+    if (run.status !== "approved") {
+      return { error: "INVALID_STATE" };
+    }
+
     const updatedRun = await tx.checkRun.update({
-      where: { id, tenantId },
+      where: { id },
       data: {
         status: "processing",
         processedAt: new Date(),
@@ -260,10 +274,10 @@ export const processCheckRun = async (id: string, tenantId: string) => {
       }
     }
 
-    return updatedRun;
+    return { data: updatedRun };
   });
 
-  return { data: result };
+  return result;
 };
 
 export const deleteCheckRunItem = async (
