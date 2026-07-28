@@ -51,7 +51,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
-      await fastify.queues.background.add("generate-project-forecast", {
+      await fastify.queues.analytics.add("generate-project-forecast", {
         projectId,
         tenantId,
       });
@@ -82,7 +82,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
-      await fastify.queues.background.add("generate-risk-radar", {
+      await fastify.queues.analytics.add("generate-risk-radar", {
         projectId,
         tenantId,
       });

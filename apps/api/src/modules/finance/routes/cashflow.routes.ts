@@ -24,7 +24,7 @@ export const cashFlowRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
 
-      await fastify.queues.background.add("generate-cashflow-forecast", {
+      await fastify.queues.analytics.add("generate-cashflow-forecast", {
         projectId,
         tenantId,
       });

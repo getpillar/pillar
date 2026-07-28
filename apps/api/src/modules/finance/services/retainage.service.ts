@@ -70,27 +70,28 @@ export const createRetainageRecord = async (params: {
   userId: string;
   projectId: string;
   subcontractorId?: string;
+  vendorId?: string;
+  paymentApplicationId?: string;
   retainagePercent: number | string;
   grossAmount: number | string;
   retainedAmount: number | string;
   periodFrom: string;
   periodTo: string;
-  [key: string]: unknown;
+  notes?: string;
 }) => {
-  const { tenantId, userId, ...body } = params;
-
   const balanceHeld = Number(params.retainedAmount);
 
   const record = await prisma.retainageRecord.create({
     data: {
-      ...body,
-      tenantId,
+      tenantId: params.tenantId,
       projectId: params.projectId,
       subcontractorId: params.subcontractorId,
+      vendorId: params.vendorId,
+      paymentApplicationId: params.paymentApplicationId,
       retainagePercent: Number(params.retainagePercent),
       grossAmount: Number(params.grossAmount),
       retainedAmount: Number(params.retainedAmount),
-      createdBy: userId,
+      createdBy: params.userId,
       balanceHeld,
       periodFrom: new Date(params.periodFrom),
       periodTo: new Date(params.periodTo),
@@ -100,7 +101,7 @@ export const createRetainageRecord = async (params: {
   });
 
   await cacheService.del(
-    `tenant:${tenantId}:project:${params.projectId}:retainage_summary`,
+    `tenant:${params.tenantId}:project:${params.projectId}:retainage_summary`,
   );
 
   return { data: record };
