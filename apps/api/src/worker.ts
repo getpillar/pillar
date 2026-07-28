@@ -23,8 +23,9 @@ const jobProcessor = async (job: Job) => {
   );
 
   const tenantId = job.data?.tenantId;
+  const userId = job.data?.userId;
 
-  await tenantContext.run({ tenantId }, async () => {
+  await tenantContext.run({ tenantId, userId }, async () => {
     switch (job.name) {
       case "process-notifications":
         logger.info(
