@@ -1,5 +1,5 @@
 import { FastifyInstance } from "fastify";
-import { analyticsRoutes } from "@/modules/analytics/index.js";
+import { analyticsRoutes, evmRoutes } from "@/modules/analytics/index.js";
 import { authRoutes } from "@/modules/auth/index.js";
 import { bimRoutes } from "@/modules/bim/index.js";
 import {
@@ -169,8 +169,9 @@ export async function registerV1Routes(app: FastifyInstance) {
       });
       await instance.register(projectUpdateRoutes);
 
-      // Analytics
+      // Analytics & EVM Engine
       await instance.register(analyticsRoutes, { prefix: "/analytics" });
+      await instance.register(evmRoutes, { prefix: "/analytics" });
 
       // Global Search
       await instance.register(searchRoutes, { prefix: "/search" });
