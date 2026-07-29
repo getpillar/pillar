@@ -10,6 +10,7 @@ import { generateProjectForecast } from "@/modules/analytics/services/forecaster
 import { generateRiskRadar } from "@/modules/analytics/services/risk-radar.service.js";
 import { generateCashFlowForecast } from "@/modules/finance/services/cashflow.service.js";
 import { bulkCreateBudgetItems } from "@/modules/budget/services/budget.service.js";
+import { runComplianceScan } from "@/modules/compliance/domain/compliance-scanner.rules.js";
 import { prisma, tenantContext } from "@pillar/database";
 import { logger } from "@/common/logger.js";
 
@@ -130,6 +131,28 @@ const jobProcessor = async (job: Job) => {
         );
 
         logger.info(`[Worker] Bulk import completed for ${job.data.projectId}`);
+        break;
+      }
+      case "run-compliance-scan": {
+        logger.info(
+          `[Worker] Running compliance scan for tenant: ${tenantId || "all"}`,
+        );
+        if (tenantId) {
+          const stats = await runComplianceScan(prisma, tenantId);
+          logger.info(
+            `[Worker] Compliance scan completed for ${tenantId}: created ${stats.alertsCreated}, updated ${stats.alertsUpdated}`,
+          );
+        } else {
+          const tenants = await prisma.tenant.findMany({
+            select: { id: true },
+          });
+          for (const tenant of tenants) {
+            await runComplianceScan(prisma, tenant.id);
+          }
+          logger.info(
+            `[Worker] Global compliance scan completed across ${tenants.length} tenants`,
+          );
+        }
         break;
       }
       case "write-audit-log": {

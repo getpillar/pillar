@@ -1,10 +1,18 @@
 import { PrismaClient } from "@pillar/database";
+import { notifyUsers } from "@/common/integrations/notifications.js";
 
 function determineSeverity(daysUntilExpiry: number): string {
   if (daysUntilExpiry <= 0) return "expired";
   if (daysUntilExpiry <= 14) return "critical";
   if (daysUntilExpiry <= 30) return "warning";
   return "info";
+}
+
+export interface ComplianceScanResult {
+  alertsCreated: number;
+  alertsUpdated: number;
+  totalScanned: number;
+  highSeverityCount: number;
 }
 
 /**
@@ -14,12 +22,14 @@ function determineSeverity(daysUntilExpiry: number): string {
 export async function runComplianceScan(
   prisma: PrismaClient,
   tenantId: string,
-) {
+): Promise<ComplianceScanResult> {
   const now = new Date();
   const cutoff90Days = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
 
   let alertsCreated = 0;
   let alertsUpdated = 0;
+  let totalScanned = 0;
+  let highSeverityCount = 0;
 
   const processAlert = async (
     entityType: string,
@@ -29,10 +39,14 @@ export async function runComplianceScan(
     projectId: string | null = null,
     relatedName: string | null = null,
   ) => {
+    totalScanned++;
     const daysUntilExpiry = Math.ceil(
       (expirationDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
     );
     const severity = determineSeverity(daysUntilExpiry);
+    if (severity === "critical" || severity === "expired") {
+      highSeverityCount++;
+    }
 
     const existingAlert = await prisma.complianceAlert.findUnique({
       where: {
@@ -43,12 +57,14 @@ export async function runComplianceScan(
       },
     });
 
+    let alertToNotify = false;
+
     if (existingAlert) {
-      // Update if severity changed or date changed
+      // Update if severity changed, date changed, or if it was previously resolved
       if (
         existingAlert.severity !== severity ||
         existingAlert.daysUntilExpiry !== daysUntilExpiry ||
-        existingAlert.status === "resolved" // Re-open if it was resolved but is still an issue
+        existingAlert.status === "resolved"
       ) {
         await prisma.complianceAlert.update({
           where: { id: existingAlert.id },
@@ -60,6 +76,13 @@ export async function runComplianceScan(
           },
         });
         alertsUpdated++;
+
+        if (
+          (severity === "critical" || severity === "expired") &&
+          existingAlert.severity !== severity
+        ) {
+          alertToNotify = true;
+        }
       }
     } else {
       // Create new alert
@@ -78,13 +101,47 @@ export async function runComplianceScan(
         },
       });
       alertsCreated++;
+
+      if (severity === "critical" || severity === "expired") {
+        alertToNotify = true;
+      }
+    }
+
+    if (alertToNotify) {
+      try {
+        const admins = await prisma.tenantMembership.findMany({
+          where: { tenantId, role: { in: ["owner", "admin", "manager"] } },
+          select: { userId: true },
+          take: 10,
+        });
+        const userIds: string[] = Array.from(
+          new Set(admins.map((m: { userId: string }) => m.userId)),
+        ).filter((id): id is string => Boolean(id));
+
+        if (userIds.length > 0) {
+          await notifyUsers(prisma, {
+            tenantId,
+            userIds,
+            type: "compliance_alert",
+            title: `Compliance Alert: ${entityName}`,
+            message: `Item "${entityName}" (${relatedName || "General"}) is ${severity} (${daysUntilExpiry} days remaining).`,
+            link: projectId
+              ? `/projects/${projectId}/compliance`
+              : "/compliance",
+            priority: severity === "expired" ? "urgent" : "high",
+          });
+        }
+      } catch {
+        // Soft fail notification dispatch to keep scanner resilient
+      }
     }
   };
 
-  // 1. Scan Worker Certifications (30 days default threshold, scanning 90 days out to be safe)
+  // 1. Scan Worker Certifications (filter active/valid certs)
   const workerCerts = await prisma.workerCertification.findMany({
     where: {
       tenantId,
+      deletedAt: null,
       expiresAt: { not: null, lte: cutoff90Days },
       status: { notIn: ["revoked"] },
     },
@@ -94,19 +151,18 @@ export async function runComplianceScan(
   for (const cert of workerCerts) {
     if (!cert.expiresAt) continue;
 
-    // Only alert if within the reminder days
     const daysLeft = Math.ceil(
       (cert.expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
     );
-    if (daysLeft > cert.reminderDays) continue;
+    if (daysLeft > (cert.reminderDays || 30)) continue;
 
     await processAlert(
       "worker_certification",
       cert.id,
       `${cert.certName} (${cert.category})`,
       cert.expiresAt,
-      null, // Worker certs don't have project scope directly
-      `${cert.worker.name}`,
+      null,
+      cert.worker?.name || null,
     );
   }
 
@@ -114,6 +170,7 @@ export async function runComplianceScan(
   const insuranceCerts = await prisma.insuranceCertificate.findMany({
     where: {
       tenantId,
+      deletedAt: null,
       expirationDate: { lte: cutoff90Days },
     },
     include: {
@@ -125,7 +182,7 @@ export async function runComplianceScan(
     const daysLeft = Math.ceil(
       (cert.expirationDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
     );
-    if (daysLeft > cert.reminderDays) continue;
+    if (daysLeft > (cert.reminderDays || 30)) continue;
 
     await processAlert(
       "insurance_certificate",
@@ -133,7 +190,7 @@ export async function runComplianceScan(
       `${cert.certificateType.replace(/_/g, " ").toUpperCase()} COI`,
       cert.expirationDate,
       cert.projectId,
-      cert.subcontractor.companyName,
+      cert.subcontractor?.companyName || null,
     );
   }
 
@@ -141,6 +198,7 @@ export async function runComplianceScan(
   const permits = await prisma.permit.findMany({
     where: {
       tenantId,
+      deletedAt: null,
       expiresAt: { not: null, lte: cutoff90Days },
     },
     include: {
@@ -150,7 +208,6 @@ export async function runComplianceScan(
 
   for (const permit of permits) {
     if (!permit.expiresAt) continue;
-    // Default 30 days for permits
     const daysLeft = Math.ceil(
       (permit.expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
     );
@@ -162,11 +219,39 @@ export async function runComplianceScan(
       `Permit: ${permit.permitNumber || permit.permitType}`,
       permit.expiresAt,
       permit.projectId,
-      permit.project?.name,
+      permit.project?.name || null,
     );
   }
 
-  // Future scopes: Equipment certifications, Subcontractor licenses can be added here
+  // 4. Scan Equipment Documents
+  const equipmentDocs = await prisma.equipmentDocument.findMany({
+    where: {
+      expiresAt: { not: null, lte: cutoff90Days },
+      deletedAt: null,
+      equipment: { tenantId, deletedAt: null },
+    },
+    include: {
+      equipment: { select: { name: true, projectId: true } },
+    },
+  });
 
-  return { alertsCreated, alertsUpdated };
+  for (const doc of equipmentDocs) {
+    if (!doc.expiresAt) continue;
+    const daysLeft = Math.ceil(
+      (doc.expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+    );
+    const reminderDays = doc.reminderDays || 30;
+    if (daysLeft > reminderDays) continue;
+
+    await processAlert(
+      "equipment_document",
+      doc.id,
+      `Equipment Doc: ${doc.name} (${doc.type})`,
+      doc.expiresAt,
+      doc.equipment?.projectId || null,
+      doc.equipment?.name || null,
+    );
+  }
+
+  return { alertsCreated, alertsUpdated, totalScanned, highSeverityCount };
 }
