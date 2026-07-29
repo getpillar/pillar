@@ -44,10 +44,23 @@ vi.mock("../../modules/finance/services/cashflow.service.js", () => ({
   generateCashFlowForecast: vi.fn().mockResolvedValue(true),
 }));
 
+vi.mock("../../modules/compliance/domain/compliance-scanner.rules.js", () => ({
+  runComplianceScan: vi.fn().mockResolvedValue({
+    alertsCreated: 2,
+    alertsUpdated: 1,
+    totalScanned: 5,
+    highSeverityCount: 2,
+  }),
+}));
+
 vi.mock("@pillar/database", () => ({
   prisma: {
     lienWaiver: { update: vi.fn() },
     ownerWeeklyReport: { update: vi.fn() },
+    tenant: { findMany: vi.fn().mockResolvedValue([{ id: "t1" }]) },
+  },
+  tenantContext: {
+    run: vi.fn((_ctx, fn) => fn()),
   },
 }));
 
@@ -114,6 +127,22 @@ describe("Background Job Processors (worker.ts)", () => {
       },
     });
 
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should process run-compliance-scan job successfully", async () => {
+    const { runComplianceScan } =
+      await import("../../modules/compliance/domain/compliance-scanner.rules.js");
+
+    const job = {
+      id: "job-compliance-1",
+      name: "run-compliance-scan",
+      data: { tenantId: "t1" },
+    } as Job;
+
+    const result = await processor(job);
+
+    expect(runComplianceScan).toHaveBeenCalledWith(expect.anything(), "t1");
     expect(result).toEqual({ success: true });
   });
 
