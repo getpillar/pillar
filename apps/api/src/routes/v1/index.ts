@@ -21,6 +21,7 @@ import {
   documentVersionRoutes,
   photoRoutes,
   revisionOverlayRoutes,
+  documentApprovalBottleneckRoutes,
 } from "@/modules/documents/index.js";
 import {
   equipmentRoutes,
@@ -176,6 +177,9 @@ export async function registerV1Routes(app: FastifyInstance) {
 
       // Documents & Submittals
       await instance.register(documentRoutes, { prefix: "/documents" });
+      await instance.register(documentApprovalBottleneckRoutes, {
+        prefix: "/documents",
+      });
       await instance.register(documentVersionRoutes, {
         prefix: "/document-versions",
       });
