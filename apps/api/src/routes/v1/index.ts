@@ -2,7 +2,11 @@ import { FastifyInstance } from "fastify";
 import { analyticsRoutes } from "@/modules/analytics/index.js";
 import { authRoutes } from "@/modules/auth/index.js";
 import { bimRoutes } from "@/modules/bim/index.js";
-import { budgetRoutes, expenseRoutes } from "@/modules/budget/index.js";
+import {
+  budgetRoutes,
+  expenseRoutes,
+  budgetAnomalyRoutes,
+} from "@/modules/budget/index.js";
 import { changeOrderRoutes } from "@/modules/change-orders/index.js";
 import {
   complianceDashboardRoutes,
@@ -122,6 +126,7 @@ export async function registerV1Routes(app: FastifyInstance) {
 
       // Budget & Expenses
       await instance.register(budgetRoutes, { prefix: "/budget" });
+      await instance.register(budgetAnomalyRoutes, { prefix: "/budget" });
       await instance.register(expenseRoutes, { prefix: "/expenses" });
 
       // Daily Reports

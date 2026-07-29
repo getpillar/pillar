@@ -36,3 +36,44 @@ export interface CreateBudgetItemInput {
 }
 
 export type UpdateBudgetItemInput = Partial<CreateBudgetItemInput>;
+
+export type AnomalyType =
+  | "CRITICAL_OVERRUN"
+  | "HIGH_BURN_PACE"
+  | "THRESHOLD_BREACH"
+  | "ON_TRACK";
+
+export type AnomalySeverity = "critical" | "warning" | "info" | "normal";
+
+export interface BudgetItemAnomaly {
+  budgetItemId: string;
+  category: BudgetCategory;
+  description: string;
+  estimatedCost: number;
+  actualCost: number;
+  burnRatePercentage: number;
+  projectProgressPercentage: number;
+  variancePercentage: number;
+  projectedOverrun: number;
+  anomalyType: AnomalyType;
+  severity: AnomalySeverity;
+  recommendation: string;
+}
+
+export interface BudgetBurnRateSummary {
+  totalEstimatedCost: number;
+  totalActualCost: number;
+  overallBurnRatePercentage: number;
+  projectProgressPercentage: number;
+  variancePercentage: number;
+  projectedProjectOverrun: number;
+  totalAnomaliesCount: number;
+  criticalOverrunCount: number;
+  highBurnPaceCount: number;
+  budgetHealthScore: number;
+}
+
+export interface BudgetAnomalyResponse {
+  summary: BudgetBurnRateSummary;
+  anomalies: BudgetItemAnomaly[];
+}
