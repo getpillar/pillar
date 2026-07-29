@@ -40,3 +40,32 @@ export interface CreateDocumentInput {
 }
 
 export type UpdateDocumentInput = Partial<CreateDocumentInput>;
+
+export interface DocumentApprovalAgingDistribution {
+  bucket0To3: number;
+  bucket4To7: number;
+  bucket8To14: number;
+  bucket15Plus: number;
+}
+
+export interface ReviewerBottleneckItem {
+  reviewerId?: string | null;
+  reviewerName?: string | null;
+  reviewerRole?: string | null;
+  totalPending: number;
+  delayedCount: number;
+  avgDaysPending: number;
+}
+
+export interface DocumentApprovalBottleneckSummary {
+  totalPendingCount: number;
+  totalResolvedCount: number;
+  avgTurnaroundDays: number;
+  targetTurnaroundDays: number;
+  agingDistribution: DocumentApprovalAgingDistribution;
+  reviewerBottlenecks: ReviewerBottleneckItem[];
+}
+
+export interface DocumentApprovalBottleneckResponse {
+  summary: DocumentApprovalBottleneckSummary;
+}
