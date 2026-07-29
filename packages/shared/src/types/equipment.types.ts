@@ -105,3 +105,43 @@ export type EquipmentCheckinInput = {
   checkedInById?: string;
   notes?: string;
 };
+
+export interface EquipmentIdleCostItem {
+  equipmentId: string;
+  assetTag: string;
+  name: string;
+  category: EquipmentCategory;
+  status: EquipmentStatus;
+  currentProjectId?: string | null;
+  projectName?: string | null;
+  assignedDays: number;
+  idleDays: number;
+  totalDays: number;
+  utilizationRate: number;
+  estimatedDailyRate: number;
+  totalIdleCost: number;
+  isUnderutilized: boolean;
+  recommendation: string;
+}
+
+export interface EquipmentCategoryCostSummary {
+  category: EquipmentCategory;
+  totalCount: number;
+  idleCount: number;
+  totalIdleCost: number;
+  avgUtilizationRate: number;
+}
+
+export interface EquipmentUtilizationSummary {
+  lookbackDays: number;
+  totalEquipmentCount: number;
+  totalIdleCost: number;
+  overallUtilizationRate: number;
+  underutilizedCount: number;
+  categoryBreakdown: EquipmentCategoryCostSummary[];
+}
+
+export interface EquipmentUtilizationSummaryResponse {
+  summary: EquipmentUtilizationSummary;
+  items: EquipmentIdleCostItem[];
+}

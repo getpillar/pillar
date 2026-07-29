@@ -26,6 +26,7 @@ import {
   equipmentRoutes,
   fuelLogRoutes,
   mileageLogRoutes,
+  equipmentUtilizationRoutes,
 } from "@/modules/equipment/index.js";
 import { erpConnectionRoutes, erpWebhookRoutes } from "@/modules/erp/index.js";
 import {
@@ -155,8 +156,11 @@ export async function registerV1Routes(app: FastifyInstance) {
       await instance.register(rfiRoutes, { prefix: "/rfis" });
       await instance.register(rfiCycleTimeRoutes, { prefix: "/rfis" });
 
-      // Equipment/Asset Tracking
+      // Equipment/Asset Tracking & Utilization
       await instance.register(equipmentRoutes, { prefix: "/equipment" });
+      await instance.register(equipmentUtilizationRoutes, {
+        prefix: "/equipment",
+      });
 
       // Notifications & Communication
       await instance.register(notificationRoutes, {
