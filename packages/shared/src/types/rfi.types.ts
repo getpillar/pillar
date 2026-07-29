@@ -51,3 +51,32 @@ export interface RFI {
   daysUntilDue?: number;
   isOverdue?: boolean;
 }
+
+export interface AgingDistribution {
+  bucket0To7: number;
+  bucket8To14: number;
+  bucket15To30: number;
+  bucket30Plus: number;
+}
+
+export interface BallInCourtSummary {
+  party: BallInCourt;
+  totalCount: number;
+  overdueCount: number;
+  avgDaysOpen: number;
+}
+
+export interface CycleTimeMetrics {
+  avgResponseDays: number;
+  targetResponseDays: number;
+  totalOpenCount: number;
+  totalOverdueCount: number;
+  agingDistribution: AgingDistribution;
+  ballInCourtBreakdown: BallInCourtSummary[];
+}
+
+export interface CycleTimeIntelligenceResponse {
+  rfis: CycleTimeMetrics;
+  submittals: CycleTimeMetrics;
+  overallHealthScore: number;
+}

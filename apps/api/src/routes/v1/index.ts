@@ -81,7 +81,7 @@ import {
   progressReportRoutes,
   weatherDelayRoutes,
 } from "@/modules/reports/index.js";
-import { rfiRoutes } from "@/modules/rfis/index.js";
+import { rfiRoutes, rfiCycleTimeRoutes } from "@/modules/rfis/index.js";
 import { searchRoutes } from "@/modules/search/index.js";
 import {
   subcontractorPortalRoutes,
@@ -146,8 +146,9 @@ export async function registerV1Routes(app: FastifyInstance) {
       // Project Timeline/Gantt
       await instance.register(timelineRoutes, { prefix: "/timeline" });
 
-      // RFI (Request for Information)
+      // RFI (Request for Information) & Cycle Time Intelligence
       await instance.register(rfiRoutes, { prefix: "/rfis" });
+      await instance.register(rfiCycleTimeRoutes, { prefix: "/rfis" });
 
       // Equipment/Asset Tracking
       await instance.register(equipmentRoutes, { prefix: "/equipment" });
