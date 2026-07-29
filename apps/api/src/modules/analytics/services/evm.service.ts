@@ -1,0 +1,274 @@
+import { prisma } from "@pillar/database";
+import type {
+  ProjectEVMResponse,
+  PortfolioEVMResponse,
+  ProjectEVMMetrics,
+  PortfolioEVMSummary,
+  EVMHealthStatus,
+} from "@pillar/shared";
+
+export const calculateProjectEVMMetrics = (
+  projectId: string,
+  projectName: string,
+  budgetItems: Array<{ estimatedCost: unknown; actualCost: unknown }>,
+  tasks: Array<{ progressPercent: number | null }>,
+  startDate?: Date | null,
+  endDate?: Date | null,
+  fallbackBudget?: number | null,
+): ProjectEVMMetrics => {
+  const now = new Date();
+
+  // Calculate BAC & AC from budget items
+  let totalEstimated = 0;
+  let totalActual = 0;
+
+  for (const item of budgetItems) {
+    totalEstimated += Number(item.estimatedCost) || 0;
+    totalActual += Number(item.actualCost) || 0;
+  }
+
+  const budgetAtCompletion =
+    totalEstimated > 0
+      ? totalEstimated
+      : fallbackBudget && fallbackBudget > 0
+        ? fallbackBudget
+        : 0;
+  const actualCost = Math.round(totalActual * 100) / 100;
+
+  // Calculate actual progress percentage from tasks
+  let actualProgressPercentage = 0;
+  if (tasks.length > 0) {
+    const totalTaskProgress = tasks.reduce(
+      (sum, t) => sum + (t.progressPercent || 0),
+      0,
+    );
+    actualProgressPercentage = Math.round(totalTaskProgress / tasks.length);
+  }
+
+  // Calculate planned progress percentage from dates
+  let plannedProgressPercentage = actualProgressPercentage;
+  if (startDate && endDate) {
+    const startMs = startDate.getTime();
+    const endMs = endDate.getTime();
+    const nowMs = now.getTime();
+
+    if (endMs > startMs) {
+      if (nowMs >= endMs) {
+        plannedProgressPercentage = 100;
+      } else if (nowMs <= startMs) {
+        plannedProgressPercentage = 0;
+      } else {
+        plannedProgressPercentage = Math.round(
+          ((nowMs - startMs) / (endMs - startMs)) * 100,
+        );
+      }
+    }
+  }
+
+  const plannedValue =
+    Math.round(budgetAtCompletion * (plannedProgressPercentage / 100) * 100) /
+    100;
+  const earnedValue =
+    Math.round(budgetAtCompletion * (actualProgressPercentage / 100) * 100) /
+    100;
+
+  const costVariance = Math.round((earnedValue - actualCost) * 100) / 100;
+  const scheduleVariance = Math.round((earnedValue - plannedValue) * 100) / 100;
+
+  const costPerformanceIndex =
+    actualCost > 0
+      ? Math.round((earnedValue / actualCost) * 100) / 100
+      : earnedValue > 0
+        ? 1.0
+        : 1.0;
+
+  const schedulePerformanceIndex =
+    plannedValue > 0
+      ? Math.round((earnedValue / plannedValue) * 100) / 100
+      : earnedValue > 0
+        ? 1.0
+        : 1.0;
+
+  const estimateAtCompletion =
+    costPerformanceIndex > 0
+      ? Math.round((budgetAtCompletion / costPerformanceIndex) * 100) / 100
+      : budgetAtCompletion;
+
+  const varianceAtCompletion =
+    Math.round((budgetAtCompletion - estimateAtCompletion) * 100) / 100;
+
+  const remainingBudget = budgetAtCompletion - actualCost;
+  const remainingWork = budgetAtCompletion - earnedValue;
+  const toCompletePerformanceIndex =
+    remainingBudget > 0
+      ? Math.round((remainingWork / remainingBudget) * 100) / 100
+      : 1.0;
+
+  let healthStatus: EVMHealthStatus = "HEALTHY";
+  if (costPerformanceIndex < 0.95 && schedulePerformanceIndex < 0.95) {
+    healthStatus = "CRITICAL";
+  } else if (costPerformanceIndex < 0.95) {
+    healthStatus = "COST_OVERRUN";
+  } else if (schedulePerformanceIndex < 0.95) {
+    healthStatus = "SCHEDULE_DELAY";
+  }
+
+  return {
+    projectId,
+    projectName,
+    plannedProgressPercentage,
+    actualProgressPercentage,
+    budgetAtCompletion,
+    plannedValue,
+    earnedValue,
+    actualCost,
+    costVariance,
+    scheduleVariance,
+    costPerformanceIndex,
+    schedulePerformanceIndex,
+    estimateAtCompletion,
+    varianceAtCompletion,
+    toCompletePerformanceIndex,
+    healthStatus,
+  };
+};
+
+export const getProjectEVMMetrics = async (
+  tenantId: string,
+  projectId: string,
+): Promise<{ data: ProjectEVMResponse }> => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: {
+      id: true,
+      name: true,
+      startDate: true,
+      endDate: true,
+      budget: true,
+    },
+  });
+
+  if (!project) {
+    throw new Error("Project not found");
+  }
+
+  const [budgetItems, tasks] = await Promise.all([
+    prisma.budgetItem.findMany({
+      where: { projectId, tenantId, deletedAt: null },
+      select: { estimatedCost: true, actualCost: true },
+    }),
+    prisma.task.findMany({
+      where: { projectId, tenantId, deletedAt: null },
+      select: { progressPercent: true },
+    }),
+  ]);
+
+  const metrics = calculateProjectEVMMetrics(
+    project.id,
+    project.name,
+    budgetItems,
+    tasks,
+    project.startDate,
+    project.endDate,
+    project.budget ? Number(project.budget) : null,
+  );
+
+  return { data: { metrics } };
+};
+
+export const getPortfolioEVMMetrics = async (
+  tenantId: string,
+): Promise<{ data: PortfolioEVMResponse }> => {
+  const projects = await prisma.project.findMany({
+    where: { tenantId, deletedAt: null },
+    select: {
+      id: true,
+      name: true,
+      startDate: true,
+      endDate: true,
+      budget: true,
+    },
+    orderBy: { name: "asc" },
+  });
+
+  const projectMetricsList: ProjectEVMMetrics[] = [];
+  const healthCounts = {
+    healthy: 0,
+    costOverrun: 0,
+    scheduleDelay: 0,
+    critical: 0,
+  };
+
+  let totalBAC = 0;
+  let totalPV = 0;
+  let totalEV = 0;
+  let totalAC = 0;
+
+  for (const project of projects) {
+    const [budgetItems, tasks] = await Promise.all([
+      prisma.budgetItem.findMany({
+        where: { projectId: project.id, tenantId, deletedAt: null },
+        select: { estimatedCost: true, actualCost: true },
+      }),
+      prisma.task.findMany({
+        where: { projectId: project.id, tenantId, deletedAt: null },
+        select: { progressPercent: true },
+      }),
+    ]);
+
+    const metrics = calculateProjectEVMMetrics(
+      project.id,
+      project.name,
+      budgetItems,
+      tasks,
+      project.startDate,
+      project.endDate,
+      project.budget ? Number(project.budget) : null,
+    );
+
+    projectMetricsList.push(metrics);
+
+    totalBAC += metrics.budgetAtCompletion;
+    totalPV += metrics.plannedValue;
+    totalEV += metrics.earnedValue;
+    totalAC += metrics.actualCost;
+
+    if (metrics.healthStatus === "HEALTHY") healthCounts.healthy++;
+    else if (metrics.healthStatus === "COST_OVERRUN")
+      healthCounts.costOverrun++;
+    else if (metrics.healthStatus === "SCHEDULE_DELAY")
+      healthCounts.scheduleDelay++;
+    else if (metrics.healthStatus === "CRITICAL") healthCounts.critical++;
+  }
+
+  const overallCostVariance = Math.round((totalEV - totalAC) * 100) / 100;
+  const overallScheduleVariance = Math.round((totalEV - totalPV) * 100) / 100;
+  const overallCPI =
+    totalAC > 0
+      ? Math.round((totalEV / totalAC) * 100) / 100
+      : totalEV > 0
+        ? 1.0
+        : 1.0;
+  const overallSPI =
+    totalPV > 0
+      ? Math.round((totalEV / totalPV) * 100) / 100
+      : totalEV > 0
+        ? 1.0
+        : 1.0;
+
+  const summary: PortfolioEVMSummary = {
+    totalProjectsCount: projects.length,
+    totalBudgetAtCompletion: Math.round(totalBAC * 100) / 100,
+    totalPlannedValue: Math.round(totalPV * 100) / 100,
+    totalEarnedValue: Math.round(totalEV * 100) / 100,
+    totalActualCost: Math.round(totalAC * 100) / 100,
+    overallCostVariance,
+    overallScheduleVariance,
+    overallCPI,
+    overallSPI,
+    healthCounts,
+    projects: projectMetricsList,
+  };
+
+  return { data: { summary } };
+};

@@ -47,3 +47,55 @@ export interface SubcontractorAnalyticsStats {
   taskCompletionPercent: number;
   onTimePercent: number;
 }
+
+export type EVMHealthStatus =
+  | "HEALTHY"
+  | "COST_OVERRUN"
+  | "SCHEDULE_DELAY"
+  | "CRITICAL";
+
+export interface ProjectEVMMetrics {
+  projectId: string;
+  projectName: string;
+  plannedProgressPercentage: number;
+  actualProgressPercentage: number;
+  budgetAtCompletion: number;
+  plannedValue: number;
+  earnedValue: number;
+  actualCost: number;
+  costVariance: number;
+  scheduleVariance: number;
+  costPerformanceIndex: number;
+  schedulePerformanceIndex: number;
+  estimateAtCompletion: number;
+  varianceAtCompletion: number;
+  toCompletePerformanceIndex: number;
+  healthStatus: EVMHealthStatus;
+}
+
+export interface PortfolioEVMSummary {
+  totalProjectsCount: number;
+  totalBudgetAtCompletion: number;
+  totalPlannedValue: number;
+  totalEarnedValue: number;
+  totalActualCost: number;
+  overallCostVariance: number;
+  overallScheduleVariance: number;
+  overallCPI: number;
+  overallSPI: number;
+  healthCounts: {
+    healthy: number;
+    costOverrun: number;
+    scheduleDelay: number;
+    critical: number;
+  };
+  projects: ProjectEVMMetrics[];
+}
+
+export interface ProjectEVMResponse {
+  metrics: ProjectEVMMetrics;
+}
+
+export interface PortfolioEVMResponse {
+  summary: PortfolioEVMSummary;
+}
