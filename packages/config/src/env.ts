@@ -35,6 +35,19 @@ const envSchema = z.object({
   SENTRY_DSN: z.string().optional(),
   ENCRYPTION_KEY: z.string().optional(),
   ERP_WEBHOOK_SECRET: z.string().optional(),
+
+  // PillarAI Configuration
+  PILLAR_AI_ENABLED: z.coerce.boolean().default(false),
+  PILLAR_AI_LLM_PROVIDER: z
+    .enum(["google", "openai", "anthropic"])
+    .default("google"),
+  PILLAR_AI_API_KEY: z.string().optional(),
+  PILLAR_AI_MODEL: z.string().default("gemini-2.5-flash"),
+  PILLAR_AI_MAX_TOKENS: z.coerce.number().default(4096),
+  PILLAR_AI_TEMPERATURE: z.coerce.number().default(0.1),
+  PILLAR_AI_WORKER_CONCURRENCY: z.coerce.number().default(3),
+  PILLAR_AI_PORT: z.coerce.number().default(4100),
+  PILLAR_AI_MAX_CONCURRENT_PER_TENANT: z.coerce.number().default(5),
 });
 
 // Parse & Validate
@@ -89,6 +102,19 @@ export const monitoringConfig = Object.freeze({
 export const securityConfig = Object.freeze({
   encryptionKey: parsed.ENCRYPTION_KEY,
   erpWebhookSecret: parsed.ERP_WEBHOOK_SECRET,
+});
+
+/** PillarAI Configuration */
+export const pillarAIConfig = Object.freeze({
+  enabled: parsed.PILLAR_AI_ENABLED,
+  llmProvider: parsed.PILLAR_AI_LLM_PROVIDER,
+  apiKey: parsed.PILLAR_AI_API_KEY,
+  model: parsed.PILLAR_AI_MODEL,
+  maxTokens: parsed.PILLAR_AI_MAX_TOKENS,
+  temperature: parsed.PILLAR_AI_TEMPERATURE,
+  workerConcurrency: parsed.PILLAR_AI_WORKER_CONCURRENCY,
+  port: parsed.PILLAR_AI_PORT,
+  maxConcurrentPerTenant: parsed.PILLAR_AI_MAX_CONCURRENT_PER_TENANT,
 });
 
 //  Backwards-Compatible Export
