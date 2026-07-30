@@ -1,0 +1,129 @@
+// PillarAI Shared Domain Events & M2M Interface Types
+
+export type DomainEventType =
+  | "TASK_DELAYED"
+  | "PO_STATUS_CHANGED"
+  | "BUDGET_OVERRUN"
+  | "RFI_OVERDUE"
+  | "SAFETY_INCIDENT_REPORTED"
+  | "CHANGE_ORDER_APPROVED"
+  | "INSPECTION_FAILED"
+  | "PERMIT_EXPIRING";
+
+export interface DomainEventActor {
+  userId: string;
+  role: string;
+}
+
+export interface DomainEvent<T = Record<string, unknown>> {
+  eventId: string;
+  eventType: DomainEventType;
+  tenantId: string;
+  projectId?: string | null;
+  timestamp: string;
+  version: string;
+  actor?: DomainEventActor | null;
+  data: T;
+}
+
+export type IntelligenceCardSeverity =
+  | "critical"
+  | "high"
+  | "medium"
+  | "low"
+  | "info";
+
+export type IntelligenceCardStatus =
+  | "pending_review"
+  | "approved"
+  | "rejected"
+  | "expired"
+  | "auto_resolved";
+
+export type RecommendedActionType =
+  | "EXPEDITE_PO"
+  | "RESEQUENCE_SCHEDULE"
+  | "REALLOCATE_BUDGET"
+  | "REQUEST_RFI_ESCALATION"
+  | "SCHEDULE_SAFETY_INSPECTION";
+
+export interface RecommendedAction {
+  actionId: string;
+  label: string;
+  type: RecommendedActionType;
+  estimatedCost: number;
+  estimatedScheduleImpactDays: number;
+  riskLevel: IntelligenceCardSeverity;
+  payload: Record<string, unknown>;
+}
+
+export interface IntelligenceCardAnalysis {
+  scheduleImpactDays?: number;
+  financialImpactAmount?: number;
+  ldExposureAmount?: number;
+  affectedMilestones?: string[];
+  riskCategory?: string;
+  causalChain?: string[];
+}
+
+export interface IntelligenceCard {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  cardType: string;
+  title: string;
+  severity: IntelligenceCardSeverity;
+  summary: string;
+  analysis: IntelligenceCardAnalysis;
+  recommendedActions: RecommendedAction[];
+  sourceEventId?: string | null;
+  status: IntelligenceCardStatus;
+  reviewedById?: string | null;
+  reviewedAt?: Date | string | null;
+  expiresAt?: Date | string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+export interface CreateIntelligenceCardInput {
+  tenantId: string;
+  projectId: string;
+  cardType: string;
+  title: string;
+  severity: IntelligenceCardSeverity;
+  summary: string;
+  analysis: IntelligenceCardAnalysis;
+  recommendedActions: RecommendedAction[];
+  sourceEventId?: string;
+  expiresAt?: string;
+}
+
+export interface PillarAIJobPayload {
+  eventId: string;
+  tenantId: string;
+  projectId?: string;
+  eventType: DomainEventType;
+}
+
+export type PillarAIRunLogStatus =
+  | "success"
+  | "skipped"
+  | "failed"
+  | "guardrail_rejected";
+
+export interface PillarAIRunLog {
+  id: string;
+  tenantId: string;
+  projectId?: string | null;
+  triggerEventId?: string | null;
+  status: PillarAIRunLogStatus;
+  durationMs: number;
+  modelUsed: string;
+  promptHash?: string | null;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  estimatedCostUsd?: number | null;
+  resultCardId?: string | null;
+  error?: string | null;
+  createdAt: Date | string;
+}
