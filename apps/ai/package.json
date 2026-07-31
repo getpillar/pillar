@@ -1,0 +1,41 @@
+{
+  "name": "@pillar/ai",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fastify/cors": "^10.0.0",
+    "@fastify/helmet": "^12.0.0",
+    "@fastify/sensible": "^6.0.0",
+    "@mastra/core": "^1.0.0",
+    "@mastra/fastify": "^1.0.0",
+    "@pillar/config": "workspace:*",
+    "@pillar/database": "workspace:*",
+    "@pillar/shared": "workspace:*",
+    "bullmq": "^5.79.0",
+    "fastify": "^5.8.5",
+    "ioredis": "^5.11.1",
+    "pino": "^10.3.1",
+    "pino-pretty": "^10.3.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@pillar/eslint-config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsup": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "scripts": {
+    "build": "tsup src/server.ts src/worker.ts --format esm --clean",
+    "clean": "rm -rf dist .turbo node_modules",
+    "dev": "node --env-file=../../.env --import=tsx src/server.ts",
+    "dev:worker": "node --env-file=../../.env --import=tsx src/worker.ts",
+    "lint": "oxlint",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/server.js",
+    "start:worker": "node dist/worker.js",
+    "test": "node --env-file=../../.env --import=tsx node_modules/vitest/vitest.mjs run"
+  }
+}

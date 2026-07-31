@@ -1,0 +1,96 @@
+import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
+import { prisma, Prisma } from "@pillar/database";
+import { redis } from "@/common/redis.js";
+
+const RecommendedActionSchema = z.object({
+  actionId: z.string(),
+  label: z.string(),
+  type: z.enum([
+    "EXPEDITE_PO",
+    "RESEQUENCE_SCHEDULE",
+    "REALLOCATE_BUDGET",
+    "REQUEST_RFI_ESCALATION",
+    "SCHEDULE_SAFETY_INSPECTION",
+  ]),
+  estimatedCost: z.number().default(0),
+  estimatedScheduleImpactDays: z.number().default(0),
+  riskLevel: z
+    .enum(["critical", "high", "medium", "low", "info"])
+    .default("medium"),
+  payload: z.record(z.unknown()).default({}),
+});
+
+export const createIntelligenceCardTool = createTool({
+  id: "create-intelligence-card",
+  description:
+    "Persist generated Intelligence Card in database and dispatch real-time Redis notification",
+  inputSchema: z.object({
+    tenantId: z.string().uuid(),
+    projectId: z.string().uuid(),
+    cardType: z.string(),
+    title: z.string(),
+    severity: z.enum(["critical", "high", "medium", "low", "info"]),
+    summary: z.string(),
+    analysis: z.record(z.unknown()),
+    recommendedActions: z.array(RecommendedActionSchema),
+    sourceEventId: z.string().optional(),
+  }),
+  outputSchema: z.object({
+    cardId: z.string(),
+    status: z.string(),
+    createdAt: z.string(),
+  }),
+  execute: async ({
+    tenantId,
+    projectId,
+    cardType,
+    title,
+    severity,
+    summary,
+    analysis,
+    recommendedActions,
+    sourceEventId,
+  }) => {
+    const card = await prisma.intelligenceCard.create({
+      data: {
+        tenantId,
+        projectId,
+        cardType,
+        title,
+        severity,
+        summary,
+        // TYPE-CAST-REASON: Prisma Json field cast
+        analysis: analysis as unknown as Prisma.InputJsonValue,
+        // TYPE-CAST-REASON: Prisma Json field cast
+        recommendedActions:
+          recommendedActions as unknown as Prisma.InputJsonValue,
+        sourceEventId: sourceEventId || null,
+        status: "pending_review",
+      },
+    });
+
+    // Real-time Redis pub/sub dispatch to notification stream
+    try {
+      await redis.publish(
+        `pillar-ai:cards:${tenantId}`,
+        JSON.stringify({
+          type: "NEW_INTELLIGENCE_CARD",
+          cardId: card.id,
+          tenantId,
+          projectId,
+          severity,
+          title,
+        }),
+      );
+    } catch {
+      // Soft fail Redis publish to keep tool execution resilient
+    }
+
+    return {
+      cardId: card.id,
+      status: card.status,
+      createdAt: card.createdAt.toISOString(),
+    };
+  },
+});
