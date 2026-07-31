@@ -38,8 +38,6 @@ export async function buildApp() {
       status: "ok",
       service: "pillar-ai",
       enabled: pillarAIConfig.enabled,
-      llmProvider: pillarAIConfig.llmProvider,
-      model: pillarAIConfig.model,
       database: dbStatus,
       timestamp: new Date().toISOString(),
     };
@@ -75,7 +73,7 @@ async function start() {
 
   try {
     await app.listen({ port: PORT, host: HOST });
-    app.log.info(`🚀 PillarAI Service running at http://${HOST}:${PORT}`);
+    app.log.info(`PillarAI Service running at http://${HOST}:${PORT}`);
   } catch (err) {
     app.log.error(err);
     process.exit(1);
