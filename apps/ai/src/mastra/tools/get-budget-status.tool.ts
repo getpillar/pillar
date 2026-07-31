@@ -37,6 +37,7 @@ export const getBudgetStatusTool = createTool({
         actualCost: true,
         status: true,
       },
+      take: 200,
     });
 
     let totalBudget = 0;

@@ -24,26 +24,31 @@ export const getActiveRfisTool = createTool({
     ),
   }),
   execute: async ({ tenantId, projectId }) => {
-    const rfis = await prisma.rFI.findMany({
-      where: {
-        projectId,
-        tenantId,
-        deletedAt: null,
-        status: { notIn: ["closed", "void", "answered"] },
-      },
-      select: {
-        id: true,
-        rfiNumber: true,
-        subject: true,
-        status: true,
-        priority: true,
-        dateRequired: true,
-      },
-      take: 10,
-    });
+    const where = {
+      projectId,
+      tenantId,
+      deletedAt: null,
+      status: { notIn: ["closed", "void", "answered"] },
+    };
+
+    const [totalActiveRfis, rfis] = await Promise.all([
+      prisma.rFI.count({ where }),
+      prisma.rFI.findMany({
+        where,
+        select: {
+          id: true,
+          rfiNumber: true,
+          subject: true,
+          status: true,
+          priority: true,
+          dateRequired: true,
+        },
+        take: 10,
+      }),
+    ]);
 
     return {
-      totalActiveRfis: rfis.length,
+      totalActiveRfis,
       rfis: rfis.map((r) => ({
         id: r.id,
         rfiNumber: r.rfiNumber,
