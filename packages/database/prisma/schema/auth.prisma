@@ -71,6 +71,7 @@ model User {
   systemAuditLogs  SystemAuditLog[]
   sentInvitations  Invitation[]
   resourceBookings ResourceBooking[]
+  reviewedIntelligenceCards IntelligenceCard[] @relation("IntelligenceCardReviewer")
 
   // RFI Relations
   assignedRFIs     RFI[]             @relation("RFIAssignee")
