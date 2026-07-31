@@ -13,7 +13,8 @@ import fastifyRawBody from "fastify-raw-body";
 import { prisma, tenantContext, dbEventEmitter } from "@pillar/database";
 import { redis } from "@/common/redis.js";
 import { systemQueue } from "@/common/queues.js";
-import { serverConfig, authConfig } from "@pillar/config";
+import { serverConfig, authConfig, pillarAIConfig } from "@pillar/config";
+import { pillarAIPublisher } from "@/modules/pillar-ai/index.js";
 
 import { registerV1Routes } from "@/routes/v1/index.js";
 import {
@@ -153,29 +154,46 @@ export async function buildApp() {
   // Decorate with prisma
   app.decorate("prisma", prisma);
 
-  // Listen for database mutations to automatically invalidate caches
-  dbEventEmitter.on("mutation", ({ model, operation, tenantId }) => {
-    app.log.debug(
-      `[Cache] Event-driven invalidation for ${model} (${operation}) in tenant ${tenantId}`,
-    );
+  // Listen for database mutations to automatically invalidate caches & trigger PillarAI domain events
+  dbEventEmitter.on(
+    "mutation",
+    ({ model, operation, tenantId, userId, newData }) => {
+      app.log.debug(
+        `[Cache] Event-driven invalidation for ${model} (${operation}) in tenant ${tenantId}`,
+      );
 
-    // Invalidate lists associated with this model
-    app.cache
-      .invalidateByTenantAndPattern(
-        tenantId,
-        `*${model.toLowerCase()}*:${tenantId}:list:*`,
-      )
-      .catch((e) => {
-        app.log.warn(`[Cache] Error invalidating model cache: ${e}`);
-      });
+      if (pillarAIConfig.enabled) {
+        pillarAIPublisher
+          .classifyAndPublish(
+            model,
+            operation,
+            (newData as Record<string, unknown>) || null,
+            tenantId,
+            userId,
+          )
+          .catch((e) =>
+            app.log.warn(`[PillarAI] Error publishing domain event: ${e}`),
+          );
+      }
 
-    // Always invalidate analytics/summary caches as they aggregate across many models
-    app.cache
-      .invalidateByTenantAndPattern(tenantId, `*analytics*:${tenantId}:*`)
-      .catch((e) => {
-        app.log.warn(`[Cache] Error invalidating analytics cache: ${e}`);
-      });
-  });
+      // Invalidate lists associated with this model
+      app.cache
+        .invalidateByTenantAndPattern(
+          tenantId,
+          `*${model.toLowerCase()}*:${tenantId}:list:*`,
+        )
+        .catch((e) => {
+          app.log.warn(`[Cache] Error invalidating model cache: ${e}`);
+        });
+
+      // Always invalidate analytics/summary caches as they aggregate across many models
+      app.cache
+        .invalidateByTenantAndPattern(tenantId, `*analytics*:${tenantId}:*`)
+        .catch((e) => {
+          app.log.warn(`[Cache] Error invalidating analytics cache: ${e}`);
+        });
+    },
+  );
 
   // Bridge audit logs to BullMQ for asynchronous, resilient persistence
   dbEventEmitter.on("audit:log", (payload) => {

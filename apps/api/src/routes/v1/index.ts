@@ -1,4 +1,5 @@
 import { FastifyInstance } from "fastify";
+import { intelligenceCardRoutes } from "@/modules/pillar-ai/index.js";
 import { analyticsRoutes, evmRoutes } from "@/modules/analytics/index.js";
 import { authRoutes } from "@/modules/auth/index.js";
 import { bimRoutes } from "@/modules/bim/index.js";
@@ -261,6 +262,11 @@ export async function registerV1Routes(app: FastifyInstance) {
       // Resource Bookings
       await instance.register(resourceBookingRoutes, {
         prefix: "/resource-bookings",
+      });
+
+      // PillarAI Intelligence Cards
+      await instance.register(intelligenceCardRoutes, {
+        prefix: "/pillar-ai",
       });
 
       // Tool Crib & Key Management
