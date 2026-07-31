@@ -9,6 +9,9 @@ import { logger } from "@/common/logger.js";
 
 setDbLogger(logger);
 
+let cachedDbStatus: { status: string; expiresAt: number } | null = null;
+const HEALTH_CACHE_TTL_MS = 5_000; // 5s DB check cache for liveness probes
+
 export async function buildApp() {
   const app = Fastify({
     loggerInstance: logger,
@@ -27,11 +30,21 @@ export async function buildApp() {
   // Health check endpoint
   app.get("/health", async () => {
     let dbStatus = "unknown";
-    try {
-      await prisma.$queryRaw`SELECT 1`;
-      dbStatus = "healthy";
-    } catch {
-      dbStatus = "unhealthy";
+    const now = Date.now();
+
+    if (cachedDbStatus && cachedDbStatus.expiresAt > now) {
+      dbStatus = cachedDbStatus.status;
+    } else {
+      try {
+        await prisma.$queryRaw`SELECT 1`;
+        dbStatus = "healthy";
+      } catch {
+        dbStatus = "unhealthy";
+      }
+      cachedDbStatus = {
+        status: dbStatus,
+        expiresAt: now + HEALTH_CACHE_TTL_MS,
+      };
     }
 
     return {

@@ -27,47 +27,47 @@ export const getBudgetStatusTool = createTool({
     contingencyRemaining: z.number(),
   }),
   execute: async ({ tenantId, projectId }) => {
-    const budgetItems = await prisma.budgetItem.findMany({
-      where: { projectId, tenantId, deletedAt: null },
-      select: {
-        id: true,
-        category: true,
-        description: true,
-        estimatedCost: true,
-        actualCost: true,
-        status: true,
-      },
-      take: 200,
-    });
+    const where = { projectId, tenantId, deletedAt: null };
 
-    let totalBudget = 0;
-    let totalActualCost = 0;
-    const overBudgetItems: Array<{
-      id: string;
-      category: string;
-      description: string;
-      estimatedCost: number;
-      actualCost: number;
-      variance: number;
-    }> = [];
+    const [aggregates, overBudgetItemsRaw] = await Promise.all([
+      prisma.budgetItem.aggregate({
+        where,
+        _sum: {
+          estimatedCost: true,
+          actualCost: true,
+        },
+      }),
+      prisma.budgetItem.findMany({
+        where: {
+          ...where,
+          status: "over_budget",
+        },
+        select: {
+          id: true,
+          category: true,
+          description: true,
+          estimatedCost: true,
+          actualCost: true,
+        },
+        take: 20,
+      }),
+    ]);
 
-    for (const item of budgetItems) {
+    const totalBudget = Number(aggregates._sum.estimatedCost || 0);
+    const totalActualCost = Number(aggregates._sum.actualCost || 0);
+
+    const overBudgetItems = overBudgetItemsRaw.map((item) => {
       const est = Number(item.estimatedCost || 0);
       const act = Number(item.actualCost || 0);
-      totalBudget += est;
-      totalActualCost += act;
-
-      if (act > est || item.status === "over_budget") {
-        overBudgetItems.push({
-          id: item.id,
-          category: item.category || "general",
-          description: item.description || "Budget item",
-          estimatedCost: est,
-          actualCost: act,
-          variance: act - est,
-        });
-      }
-    }
+      return {
+        id: item.id,
+        category: item.category || "general",
+        description: item.description || "Budget item",
+        estimatedCost: est,
+        actualCost: act,
+        variance: act - est,
+      };
+    });
 
     const contingencyRemaining = Math.max(
       totalBudget * 0.1 - (totalActualCost - totalBudget),
