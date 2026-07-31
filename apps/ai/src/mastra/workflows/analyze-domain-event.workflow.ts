@@ -113,12 +113,20 @@ export const stepInvokeAgent = createStep({
   }),
   execute: async ({ inputData }) => {
     const startTime = Date.now();
-    const { shouldAnalyze, eventId, tenantId, projectId, eventType, payload } =
-      inputData;
+    const {
+      shouldAnalyze,
+      severity,
+      eventId,
+      tenantId,
+      projectId,
+      eventType,
+      payload,
+    } = inputData;
 
     if (!shouldAnalyze) {
       logger.info(
-        `[Workflow] Skipping LLM reasoning for low severity event ${eventId}`,
+        { eventId, tenantId, severity },
+        "[Workflow] Skipping LLM reasoning for low severity event",
       );
       return {
         status: "skipped",
@@ -129,26 +137,72 @@ export const stepInvokeAgent = createStep({
       };
     }
 
-    const prompt = buildAnalysisPrompt(eventType, eventId, payload);
+    const prompt = buildAnalysisPrompt(
+      eventType,
+      eventId,
+      payload,
+      tenantId,
+      projectId,
+    );
     let status = "success";
     let errorMsg: string | undefined;
+    let inputTokens: number | null = null;
+    let outputTokens: number | null = null;
+    let estimatedCostUsd: number | null = null;
 
     try {
       logger.info(
-        `[Workflow] Invoking constructionPMAgent for event ${eventId}...`,
+        { eventId, tenantId, projectId },
+        "[Workflow] Invoking constructionPMAgent for event...",
       );
-      await constructionPMAgent.generate(prompt);
+
+      // Create a 60s timeout controller for LLM execution safety
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 60_000);
+
+      try {
+        const response = await constructionPMAgent.generate(prompt, {
+          abortSignal: controller.signal,
+        });
+
+        if (response && response.usage) {
+          inputTokens =
+            (response.usage as { promptTokens?: number; inputTokens?: number })
+              .promptTokens ??
+            (response.usage as { inputTokens?: number }).inputTokens ??
+            null;
+          outputTokens =
+            (
+              response.usage as {
+                completionTokens?: number;
+                outputTokens?: number;
+              }
+            ).completionTokens ??
+            (response.usage as { outputTokens?: number }).outputTokens ??
+            null;
+
+          if (inputTokens !== null && outputTokens !== null) {
+            // Estimated cost: ~$0.15 per 1M input, ~$0.60 per 1M output (standard Flash tier estimate)
+            estimatedCostUsd = Number(
+              (inputTokens * 0.00000015 + outputTokens * 0.0000006).toFixed(6),
+            );
+          }
+        }
+      } finally {
+        clearTimeout(timeoutId);
+      }
     } catch (e: unknown) {
       status = "failed";
       errorMsg = (e as Error).message || String(e);
       logger.error(
-        `[Workflow] Agent reasoning failed for event ${eventId}: ${errorMsg}`,
+        { eventId, tenantId, errorMsg, err: e },
+        "[Workflow] Agent reasoning failed for event",
       );
     }
 
     const durationMs = Date.now() - startTime;
 
-    // Audit Log
+    // Audit Log with Token & Cost Observability
     await prisma.pillarAIRunLog.create({
       data: {
         tenantId,
@@ -158,6 +212,9 @@ export const stepInvokeAgent = createStep({
         durationMs,
         modelUsed:
           (constructionPMAgent.model as string) || "google/gemini-2.5-flash",
+        inputTokens,
+        outputTokens,
+        estimatedCostUsd,
         error: errorMsg || null,
       },
     });
