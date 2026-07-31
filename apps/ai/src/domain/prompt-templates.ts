@@ -25,17 +25,21 @@ export function buildAnalysisPrompt(
   eventType: string,
   eventId: string,
   eventPayload: Record<string, unknown>,
+  tenantId?: string,
+  projectId?: string,
 ): string {
   return `
 Analyze the following domain event and evaluate its cross-domain impact on the project:
 
 Event Type: ${eventType}
 Event ID: ${eventId}
+${tenantId ? `Tenant ID: ${tenantId}` : ""}
+${projectId ? `Project ID: ${projectId}` : ""}
 Event Payload:
 ${JSON.stringify(eventPayload, null, 2)}
 
 Instructions:
-1. First, call \`getProjectContext\` to retrieve full project metadata and status.
+1. First, call \`getProjectContext\` to retrieve full project metadata and status using the provided tenantId and projectId.
 2. Call \`getScheduleImpact\` or \`getBudgetStatus\` or \`getActiveRfis\` as necessary to evaluate causal impact.
 3. Once analysis is complete, call \`createIntelligenceCard\` to persist the card and notify the team.
 `;
