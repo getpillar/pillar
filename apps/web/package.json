@@ -72,7 +72,7 @@
     "autoprefixer": "^10.4.17",
     "jsdom": "^29.1.1",
     "oxlint": "catalog:",
-    "postcss": "^8.4.33",
+    "postcss": "^8.5.18",
     "tailwindcss": "^3.4.1",
     "typescript": "catalog:",
     "vite": "catalog:",
