@@ -23,3 +23,6 @@ export const analyticsQueue = new Queue("analytics", queueOptions);
 
 // System: Audit logs and core infrastructure events (Resilient persistence)
 export const systemQueue = new Queue("system", queueOptions);
+
+// PillarAI: Domain event processing for AI reasoning (consumed by apps/ai)
+export const pillarAIQueue = new Queue("pillar-ai", queueOptions);
