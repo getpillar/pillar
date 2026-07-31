@@ -132,6 +132,36 @@ services:
     networks:
       - pillar-network
 
+  ai:
+    build:
+      context: .
+      dockerfile: apps/ai/Dockerfile
+      target: builder
+    container_name: pillar-ai
+    restart: unless-stopped
+    command: pnpm --filter @pillar/ai dev
+    environment:
+      NODE_ENV: development
+      PORT: 4100
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-pillar}?schema=public
+      REDIS_URL: redis://redis:6379
+      PILLAR_AI_ENABLED: "true"
+      PILLAR_AI_API_KEY: ${PILLAR_AI_API_KEY:-}
+      GOOGLE_API_KEY: ${PILLAR_AI_API_KEY:-}
+    ports:
+      - "4100:4100"
+    volumes:
+      - ./apps/ai/src:/app/apps/ai/src:ro
+      - ./packages:/app/packages:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - pillar-network
+
 volumes:
   postgres_data:
     name: pillar-postgres-data
