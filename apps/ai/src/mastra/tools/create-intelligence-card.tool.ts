@@ -2,6 +2,8 @@ import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { prisma, Prisma } from "@pillar/database";
 import { redis } from "@/common/redis.js";
+import { enforceActionPolicy } from "../../domain/guardrails.js";
+import { logger } from "@/common/logger.js";
 
 const RecommendedActionSchema = z.object({
   actionId: z.string(),
@@ -52,6 +54,15 @@ export const createIntelligenceCardTool = createTool({
     recommendedActions,
     sourceEventId,
   }) => {
+    // Guardrail Enforcement: Verify action types comply with security policy
+    for (const action of recommendedActions) {
+      if (!enforceActionPolicy(action.type)) {
+        throw new Error(
+          `Guardrail Error: Disallowed action type '${action.type}' in recommended actions`,
+        );
+      }
+    }
+
     const card = await prisma.intelligenceCard.create({
       data: {
         tenantId,
@@ -83,8 +94,11 @@ export const createIntelligenceCardTool = createTool({
           title,
         }),
       );
-    } catch {
-      // Soft fail Redis publish to keep tool execution resilient
+    } catch (err) {
+      logger.warn(
+        { err, tenantId, cardId: card.id },
+        "[PillarAI] Redis publish failed for intelligence card notification",
+      );
     }
 
     return {
