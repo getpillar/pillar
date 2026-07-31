@@ -2,6 +2,25 @@ import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { prisma } from "@pillar/database";
 
+interface ProjectContextCacheEntry {
+  data: {
+    name: string;
+    status: string;
+    startDate: string | null;
+    estimatedEnd: string | null;
+    totalBudget: number;
+    currency: string;
+    activeTasksCount: number;
+    delayedTasksCount: number;
+    openRfisCount: number;
+    pendingPOsCount: number;
+  };
+  expiresAt: number;
+}
+
+const contextCache = new Map<string, ProjectContextCacheEntry>();
+const CACHE_TTL_MS = 30_000; // 30s TTL cache for project context queries
+
 export const getProjectContextTool = createTool({
   id: "get-project-context",
   description:
@@ -23,6 +42,12 @@ export const getProjectContextTool = createTool({
     pendingPOsCount: z.number(),
   }),
   execute: async ({ tenantId, projectId }) => {
+    const cacheKey = `${tenantId}:${projectId}`;
+    const cached = contextCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+
     const project = await prisma.project.findFirstOrThrow({
       where: { id: projectId, tenantId },
       select: {
@@ -75,7 +100,7 @@ export const getProjectContextTool = createTool({
       }),
     ]);
 
-    return {
+    const result = {
       name: project.name,
       status: project.status,
       startDate: project.startDate ? project.startDate.toISOString() : null,
@@ -89,5 +114,12 @@ export const getProjectContextTool = createTool({
       openRfisCount,
       pendingPOsCount,
     };
+
+    contextCache.set(cacheKey, {
+      data: result,
+      expiresAt: Date.now() + CACHE_TTL_MS,
+    });
+
+    return result;
   },
 });
