@@ -70,6 +70,16 @@ export const auditMiddleware: PrismaMiddleware = async (params, next) => {
         oldData: oldData ? JSON.parse(JSON.stringify(oldData)) : null,
         newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
       });
+
+      context.dbEventEmitter.emit("mutation", {
+        model,
+        operation,
+        tenantId,
+        userId: userId || null,
+        recordId,
+        oldData: oldData ? JSON.parse(JSON.stringify(oldData)) : null,
+        newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
+      });
     } catch (e) {
       dbLogger.error(`Audit log post-processing failed for ${model}`, e);
     }

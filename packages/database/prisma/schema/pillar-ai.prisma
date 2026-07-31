@@ -1,0 +1,70 @@
+// TRANSACTIONAL DOMAIN EVENT OUTBOX & PILLARAI INTELLIGENCE MODELS
+
+model DomainEventOutbox {
+  id          String    @id @default(uuid())
+  eventId     String    @unique @db.VarChar(100)
+  eventType   String    @db.VarChar(100)
+  tenantId    String
+  projectId   String?
+  payload     Json
+  status      String    @default("pending") @db.VarChar(50) // pending | processing | delivered | failed
+  retryCount  Int       @default(0)
+  error       String?   @db.Text
+  createdAt   DateTime  @default(now())
+  processedAt DateTime?
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([tenantId, status])
+  @@map("domain_event_outbox")
+}
+
+model IntelligenceCard {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  projectId          String
+  cardType           String    @db.VarChar(100)
+  title              String    @db.VarChar(255)
+  severity           String    @db.VarChar(20) // critical | high | medium | low | info
+  summary            String    @db.Text
+  analysis           Json      // scheduleImpactDays, financialImpactAmount, ldExposureAmount, etc.
+  recommendedActions Json      // RecommendedAction[] array
+  sourceEventId      String?   @db.VarChar(100)
+  status             String    @default("pending_review") @db.VarChar(50) // pending_review | approved | rejected | expired | auto_resolved
+  reviewedById       String?
+  reviewedAt         DateTime?
+  expiresAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  project            Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reviewedBy         User?     @relation("IntelligenceCardReviewer", fields: [reviewedById], references: [id])
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([tenantId, status])
+  @@index([projectId, status])
+  @@map("intelligence_cards")
+}
+
+model PillarAIRunLog {
+  id               String   @id @default(uuid())
+  tenantId         String
+  projectId        String?
+  triggerEventId   String?  @db.VarChar(100)
+  status           String   @db.VarChar(50) // success | skipped | failed | guardrail_rejected
+  durationMs       Int
+  modelUsed        String   @db.VarChar(100)
+  promptHash       String?  @db.VarChar(64)
+  inputTokens      Int?
+  outputTokens     Int?
+  estimatedCostUsd Decimal? @db.Decimal(10, 6)
+  resultCardId     String?
+  error            String?  @db.Text
+  createdAt        DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([status])
+  @@map("pillar_ai_run_logs")
+}
