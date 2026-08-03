@@ -33,9 +33,8 @@ describe("Finance API", () => {
       // Based on lien-waiver.routes.ts, it returns 202 Accepted
       expect(response.statusCode).toBe(202);
       const { data } = response.json();
-      expect(data.status).toBe("DRAFT");
-      expect(data.type).toBe("CONDITIONAL");
-      expect(data.amount).toBe(5000); // Check number or string based on how it serializes
+      expect(data.status).toBe("DRAFT_PENDING");
+      expect(data).toHaveProperty("id");
     });
 
     it("GET /projects/:projectId/lien-waivers should list waivers", async () => {

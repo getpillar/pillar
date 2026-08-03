@@ -108,11 +108,15 @@ export function LoginPage() {
 
             {/* Email Field */}
             <div className="group">
-              <label className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-4">
+              <label
+                htmlFor="email"
+                className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-4"
+              >
                 Email Address
               </label>
               <div className="relative">
                 <input
+                  id="email"
                   type="email"
                   {...register("email", { required: "Email is required" })}
                   className="w-full bg-transparent border-0 border-b border-[#3A3A3A] text-white text-lg py-3 px-0 placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors duration-500"
@@ -129,11 +133,15 @@ export function LoginPage() {
 
             {/* Password Field */}
             <div className="group">
-              <label className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-4">
+              <label
+                htmlFor="password"
+                className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-4"
+              >
                 Passphrase
               </label>
               <div className="relative">
                 <input
+                  id="password"
                   type="password"
                   {...register("password", {
                     required: "Password is required",

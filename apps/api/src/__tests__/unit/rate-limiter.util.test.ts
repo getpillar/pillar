@@ -3,7 +3,15 @@ import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
 describe("RateLimiter", () => {
   beforeEach(() => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "Date",
+      ],
+    });
   });
 
   afterEach(() => {

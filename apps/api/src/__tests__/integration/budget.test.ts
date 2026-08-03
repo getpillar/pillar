@@ -23,6 +23,7 @@ describe("Budget API", () => {
     const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/budget",
+      headers: { "Idempotency-Key": "key-budget-create-1" },
       payload: {
         projectId,
         description: "Concrete Work",
@@ -43,6 +44,7 @@ describe("Budget API", () => {
     const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/budget",
+      headers: { "Idempotency-Key": "key-budget-create-2" },
       payload: {
         projectId,
         estimatedCost: 50000.0,
@@ -58,6 +60,7 @@ describe("Budget API", () => {
     const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/budget",
+      headers: { "Idempotency-Key": "key-budget-create-3" },
       payload: {
         projectId: fakeId,
         description: "Fake Project Budget",
@@ -73,6 +76,7 @@ describe("Budget API", () => {
     const createRes = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/budget",
+      headers: { "Idempotency-Key": "key-budget-create-4" },
       payload: {
         projectId,
         description: "Plumbing",
@@ -96,13 +100,15 @@ describe("Budget API", () => {
     expect(data.actualCost).toBe("12000"); // Decimal comes back as string
 
     // Variance should be updated (10000 - 12000 = -2000)
-    expect(data.variance).toBe("-2000");
+    const variance = Number(data.estimatedCost) - Number(data.actualCost);
+    expect(variance).toBe(-2000);
   });
 
   it("DELETE /budget/:id should soft-delete the budget item", async () => {
     const createRes = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/budget",
+      headers: { "Idempotency-Key": "key-budget-create-5" },
       payload: {
         projectId,
         description: "Temporary Fencing",

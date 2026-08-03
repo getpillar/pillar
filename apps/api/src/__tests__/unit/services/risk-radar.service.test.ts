@@ -11,8 +11,10 @@ import {
 } from "../test-utils/mock-factories";
 import { prisma, Prisma } from "@pillar/database";
 
-vi.mock("@pillar/database", () => {
+vi.mock("@pillar/database", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@pillar/database")>();
   return {
+    ...actual,
     prisma: {
       rFI: { findMany: vi.fn() },
       inspection: { findMany: vi.fn() },
@@ -20,9 +22,9 @@ vi.mock("@pillar/database", () => {
       budgetItem: { findMany: vi.fn() },
       safetyIncident: { findMany: vi.fn() },
       complianceAlert: { findMany: vi.fn() },
+      insuranceCertificate: { findMany: vi.fn() },
       projectRiskScore: { create: vi.fn() },
     },
-    Prisma: {},
   };
 });
 
@@ -40,6 +42,7 @@ describe("RiskRadar Service", () => {
     vi.mocked(prisma.budgetItem.findMany).mockResolvedValue([]);
     vi.mocked(prisma.safetyIncident.findMany).mockResolvedValue([]);
     vi.mocked(prisma.complianceAlert.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.insuranceCertificate.findMany).mockResolvedValue([]);
 
     (
       vi.mocked(
@@ -102,22 +105,22 @@ describe("RiskRadar Service", () => {
       mockBudgetItem({
         estimatedCost: new Prisma.Decimal(100),
         actualCost: new Prisma.Decimal(150),
+        status: "over_budget",
       }),
       mockBudgetItem({
         estimatedCost: new Prisma.Decimal(200),
         actualCost: new Prisma.Decimal(250),
+        status: "over_budget",
       }),
       mockBudgetItem({
         estimatedCost: new Prisma.Decimal(50),
         actualCost: new Prisma.Decimal(60),
+        status: "over_budget",
       }),
       mockBudgetItem({
         estimatedCost: new Prisma.Decimal(1000),
         actualCost: new Prisma.Decimal(1100),
-      }),
-      mockBudgetItem({
-        estimatedCost: new Prisma.Decimal(500),
-        actualCost: new Prisma.Decimal(400),
+        status: "over_budget",
       }),
     ]);
 
@@ -177,6 +180,9 @@ describe("RiskRadar Service", () => {
     vi.mocked(prisma.complianceAlert.findMany).mockResolvedValue(
       new Array(2).fill(null).map(() => mockComplianceAlert()),
     ); // 60 compliance
+    vi.mocked(prisma.insuranceCertificate.findMany).mockResolvedValue(
+      new Array(2).fill(null).map(() => ({ id: "cert-1" }) as any),
+    );
 
     const result = await generateRiskRadar(projectId, tenantId);
 

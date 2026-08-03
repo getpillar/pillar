@@ -54,6 +54,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     ...(!serverConfig.isTest ? { redis } : {}),
     max: 100,
     timeWindow: "15 minutes",
+    allowList: serverConfig.isTest ? () => true : undefined,
     keyGenerator: (request) => request.ip || "",
   });
 
@@ -105,7 +106,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       if (!(await loginBruteForceLimiter.check(request.ip))) {
         return sendTooManyRequests(
           reply,
-          "RATE_LIMITED",
+          "TOO_MANY_REQUESTS",
           "Too many login attempts — please try again later",
         );
       }

@@ -1,5 +1,4 @@
-import { vi, afterAll } from "vitest";
-import { prisma } from "@pillar/database";
+import { vi } from "vitest";
 
 // Populate required environment variables for CI pipelines where .env is missing
 process.env.NODE_ENV = "test";
@@ -11,7 +10,7 @@ process.env.ENCRYPTION_KEY =
 
 if (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes("test")) {
   console.warn(
-    "⚠️  Tests are running against a non-test database. Set DATABASE_URL to a test database.",
+    "Tests are running against a non-test database. Set DATABASE_URL to a test database.",
   );
 }
 
@@ -22,9 +21,36 @@ vi.mock("ioredis", () => {
     status = "ready";
     connect = vi.fn().mockResolvedValue(undefined);
     disconnect = vi.fn();
-    get = vi.fn();
-    set = vi.fn();
-    del = vi.fn();
+    get = vi.fn().mockResolvedValue(null);
+    set = vi.fn().mockResolvedValue("OK");
+    del = vi.fn().mockImplementation(async (key: string) => {
+      // @ts-expect-error Mock store
+      if (this._store) this._store.delete(key);
+      return 1;
+    });
+    incr = vi.fn().mockImplementation(async (key: string) => {
+      // @ts-expect-error Mock store
+      this._store = this._store || new Map<string, number>();
+      // @ts-expect-error Mock store
+      const current = (this._store.get(key) || 0) + 1;
+      // @ts-expect-error Mock store
+      this._store.set(key, current);
+      return current;
+    });
+    pexpire = vi.fn().mockResolvedValue(1);
+    expire = vi.fn().mockResolvedValue(1);
+    smembers = vi.fn().mockResolvedValue([]);
+    sadd = vi.fn().mockResolvedValue(1);
+    srem = vi.fn().mockResolvedValue(1);
+    pipeline = vi.fn().mockImplementation(() => ({
+      set: vi.fn().mockReturnThis(),
+      del: vi.fn().mockReturnThis(),
+      sadd: vi.fn().mockReturnThis(),
+      srem: vi.fn().mockReturnThis(),
+      expire: vi.fn().mockReturnThis(),
+      pexpire: vi.fn().mockReturnThis(),
+      exec: vi.fn().mockResolvedValue([]),
+    }));
     quit = vi.fn();
     defineCommand = vi.fn().mockImplementation((name) => {
       // @ts-expect-error Mocking dynamic method assignment
@@ -52,8 +78,4 @@ vi.mock("bullmq", () => {
   }
 
   return { Queue: QueueMock, Worker: WorkerMock };
-});
-
-afterAll(async () => {
-  await prisma.$disconnect();
 });

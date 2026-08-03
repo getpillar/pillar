@@ -133,6 +133,7 @@ export async function buildApp() {
     ...(!serverConfig.isTest ? { redis } : {}),
     hook: "preHandler",
     global: true,
+    allowList: serverConfig.isTest ? () => true : undefined,
     timeWindow: "1 minute",
     keyGenerator: (request) => {
       return request.tenantId

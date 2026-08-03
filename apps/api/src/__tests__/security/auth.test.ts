@@ -39,7 +39,8 @@ describe("Authentication & Security", () => {
       expect(data).toHaveProperty("tenantId");
       expect(data).toHaveProperty("tokens");
       expect(data.tokens).toHaveProperty("accessToken");
-      expect(data.tokens).toHaveProperty("refreshToken");
+      const cookie = response.cookies.find((c) => c.name === "refreshToken");
+      expect(cookie).toBeDefined();
     });
 
     it("should reject duplicate email", async () => {
@@ -149,7 +150,9 @@ describe("Authentication & Security", () => {
       expect(data).toHaveProperty("user");
       expect(data).toHaveProperty("tokens");
       expect(data.tokens).toHaveProperty("accessToken");
-      expect(data.tokens).toHaveProperty("refreshToken");
+      expect(response.cookies.some((c) => c.name === "refreshToken")).toBe(
+        true,
+      );
     });
 
     it("should reject invalid email", async () => {
@@ -223,17 +226,16 @@ describe("Authentication & Security", () => {
       const response = await app.inject({
         method: "POST",
         url: "/api/v1/auth/refresh",
-        payload: {
-          refreshToken: validRefreshToken,
-        },
+        cookies: { refreshToken: validRefreshToken },
       });
 
       expect(response.statusCode).toBe(200);
       const { data } = response.json();
       expect(data).toHaveProperty("accessToken");
-      expect(data).toHaveProperty("refreshToken");
+      const cookie = response.cookies.find((c) => c.name === "refreshToken");
+      expect(cookie).toBeDefined();
       // Update for the next test
-      validRefreshToken = data.refreshToken;
+      validRefreshToken = cookie!.value;
     });
 
     it("should reject previously used (revoked) refresh token and revoke family", async () => {
@@ -244,16 +246,17 @@ describe("Authentication & Security", () => {
       const response1 = await app.inject({
         method: "POST",
         url: "/api/v1/auth/refresh",
-        payload: { refreshToken: validRefreshToken },
+        cookies: { refreshToken: validRefreshToken },
       });
 
-      const newFamilyToken = response1.json().data.refreshToken;
+      const cookie1 = response1.cookies.find((c) => c.name === "refreshToken");
+      const newFamilyToken = cookie1!.value;
 
       // Now attempt to reuse the old token (simulating theft)
       const response2 = await app.inject({
         method: "POST",
         url: "/api/v1/auth/refresh",
-        payload: { refreshToken: oldToken },
+        cookies: { refreshToken: oldToken },
       });
 
       expect(response2.statusCode).toBe(401);
@@ -262,7 +265,7 @@ describe("Authentication & Security", () => {
       const response3 = await app.inject({
         method: "POST",
         url: "/api/v1/auth/refresh",
-        payload: { refreshToken: newFamilyToken },
+        cookies: { refreshToken: newFamilyToken },
       });
 
       expect(response3.statusCode).toBe(401);
@@ -272,7 +275,6 @@ describe("Authentication & Security", () => {
       const response = await app.inject({
         method: "POST",
         url: "/api/v1/auth/refresh",
-        payload: {},
       });
 
       expect(response.statusCode).toBe(400);
@@ -294,9 +296,7 @@ describe("Authentication & Security", () => {
       const response = await app.inject({
         method: "POST",
         url: "/api/v1/auth/logout",
-        payload: {
-          refreshToken: validRefreshToken,
-        },
+        cookies: { refreshToken: validRefreshToken },
       });
 
       expect(response.statusCode).toBe(200);
@@ -305,9 +305,7 @@ describe("Authentication & Security", () => {
       const refreshResponse = await app.inject({
         method: "POST",
         url: "/api/v1/auth/refresh",
-        payload: {
-          refreshToken: validRefreshToken,
-        },
+        cookies: { refreshToken: validRefreshToken },
       });
 
       expect(refreshResponse.statusCode).toBe(401);

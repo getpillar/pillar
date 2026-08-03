@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { prisma, Prisma } from "@pillar/database";
 import { pillarAIQueue } from "@/common/queues.js";
 import { logger } from "@/common/logger.js";
 import { pillarAIConfig } from "@pillar/config";
@@ -22,13 +22,15 @@ export async function classifyAndPublish(
 
   try {
     // 1. Transactional Outbox Record (Synchronous write to DB)
+    // Optimized: Use structuredClone to avoid expensive JSON.parse(JSON.stringify()) double-serialization
     await prisma.domainEventOutbox.create({
       data: {
         eventId,
         eventType,
         tenantId,
         projectId,
-        payload: JSON.parse(JSON.stringify(data)),
+        // TYPE-CAST-REASON: Prisma Json field accept InputJsonValue
+        payload: structuredClone(data) as unknown as Prisma.InputJsonValue,
         status: "pending",
       },
     });
