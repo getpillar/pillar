@@ -510,6 +510,9 @@ importers:
       '@types/leaflet':
         specifier: ^1.9.21
         version: 1.9.21
+      '@types/node':
+        specifier: ^20.11.0
+        version: 20.19.42
       '@types/papaparse':
         specifier: ^5.5.2
         version: 5.5.2
