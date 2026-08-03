@@ -36,6 +36,6 @@
     "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
     "start:worker": "node dist/worker.js",
-    "test": "node --env-file=../../.env --import=tsx node_modules/vitest/vitest.mjs run"
+    "test": "node --env-file=../../.env --import=tsx node_modules/vitest/vitest.mjs run --passWithNoTests"
   }
 }
