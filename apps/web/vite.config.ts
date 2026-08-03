@@ -70,6 +70,7 @@ export default defineConfig({
     }),
   ],
   build: {
+    target: "esnext",
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -95,6 +96,9 @@ export default defineConfig({
         },
       },
     },
+  },
+  esbuild: {
+    target: "esnext",
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
