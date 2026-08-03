@@ -70,7 +70,7 @@ export default defineConfig({
     }),
   ],
   build: {
-    target: "esnext",
+    target: "es2022",
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -98,7 +98,12 @@ export default defineConfig({
     },
   },
   esbuild: {
-    target: "esnext",
+    target: "es2022",
+  },
+  optimizeDeps: {
+    esbuildOptions: {
+      target: "es2022",
+    },
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

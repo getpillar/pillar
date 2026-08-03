@@ -26,13 +26,33 @@ export const test = base.extend<{
       `Registration failed: ${await response.text()}`,
     ).toBeTruthy();
 
-    // 2. Login via UI
-    await page.goto("/login");
-    await page.fill('input[type="email"]', email);
-    await page.fill('input[type="password"]', password);
-    await page.click('button[type="submit"]');
+    const resData = await response.json();
+    const { user, tokens, tenantId } = resData.data;
 
-    // 3. Wait for dashboard to load
+    // 2. Seed session storage auth state for fast, reliable E2E test setup
+    await page.goto("/login");
+    await page.evaluate(
+      ({ user, tokens, tenantId }) => {
+        sessionStorage.setItem(
+          "pillar-auth",
+          JSON.stringify({
+            state: {
+              user,
+              accessToken: tokens.accessToken,
+              refreshToken: tokens.refreshToken,
+              currentTenantId: tenantId,
+              isAuthenticated: true,
+              isLoading: false,
+            },
+            version: 0,
+          }),
+        );
+      },
+      { user, tokens, tenantId },
+    );
+
+    // 3. Navigate directly to dashboard
+    await page.goto("/dashboard");
     await expect(page).toHaveURL("/dashboard", { timeout: 15000 });
 
     // 4. Yield the authenticated page
