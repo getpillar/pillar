@@ -25,6 +25,7 @@ let isInitializing = false;
 
 export async function getTestContext(): Promise<TestContext> {
   if (sharedContext) {
+    await prisma.$connect();
     return sharedContext;
   }
 
@@ -80,11 +81,15 @@ export async function createAuthenticatedUser(
   }
 
   const data = response.json();
+  const refreshTokenCookie = response.cookies.find(
+    (c) => c.name === "refreshToken",
+  );
+
   return {
     user: data.data.user,
     tenantId: data.data.tenantId,
     accessToken: data.data.tokens.accessToken,
-    refreshToken: data.data.tokens.refreshToken,
+    refreshToken: refreshTokenCookie?.value || "",
   };
 }
 

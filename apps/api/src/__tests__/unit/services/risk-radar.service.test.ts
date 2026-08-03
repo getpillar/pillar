@@ -105,23 +105,22 @@ describe("RiskRadar Service", () => {
       mockBudgetItem({
         estimatedCost: new Prisma.Decimal(100),
         actualCost: new Prisma.Decimal(150),
+        status: "over_budget",
       }),
       mockBudgetItem({
         estimatedCost: new Prisma.Decimal(200),
         actualCost: new Prisma.Decimal(250),
+        status: "over_budget",
       }),
       mockBudgetItem({
         estimatedCost: new Prisma.Decimal(50),
         actualCost: new Prisma.Decimal(60),
+        status: "over_budget",
       }),
       mockBudgetItem({
         estimatedCost: new Prisma.Decimal(1000),
         actualCost: new Prisma.Decimal(1100),
-      }),
-      mockBudgetItem({
-        estimatedCost: new Prisma.Decimal(500),
-        actualCost: new Prisma.Decimal(400),
-        status: "on_track",
+        status: "over_budget",
       }),
     ]);
 

@@ -49,7 +49,6 @@ describe("RateLimiter", () => {
     expect(await limiter.check(key)).toBe(false); // blocked
 
     // Advance time past the window
-    vi.setSystemTime(Date.now() + 5001);
     vi.advanceTimersByTime(5001);
 
     expect(await limiter.check(key)).toBe(true); // allowed again
@@ -81,7 +80,6 @@ describe("RateLimiter", () => {
     await limiter.check("expiring-key");
 
     // The setInterval in the constructor runs every 60000ms
-    vi.setSystemTime(Date.now() + 60001);
     vi.advanceTimersByTime(60001);
 
     // We can't directly check private state, but we can verify it doesn't crash

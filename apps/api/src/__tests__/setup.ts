@@ -1,5 +1,4 @@
-import { vi, afterAll } from "vitest";
-import { prisma } from "@pillar/database";
+import { vi } from "vitest";
 
 // Populate required environment variables for CI pipelines where .env is missing
 process.env.NODE_ENV = "test";
@@ -40,6 +39,18 @@ vi.mock("ioredis", () => {
     });
     pexpire = vi.fn().mockResolvedValue(1);
     expire = vi.fn().mockResolvedValue(1);
+    smembers = vi.fn().mockResolvedValue([]);
+    sadd = vi.fn().mockResolvedValue(1);
+    srem = vi.fn().mockResolvedValue(1);
+    pipeline = vi.fn().mockImplementation(() => ({
+      set: vi.fn().mockReturnThis(),
+      del: vi.fn().mockReturnThis(),
+      sadd: vi.fn().mockReturnThis(),
+      srem: vi.fn().mockReturnThis(),
+      expire: vi.fn().mockReturnThis(),
+      pexpire: vi.fn().mockReturnThis(),
+      exec: vi.fn().mockResolvedValue([]),
+    }));
     quit = vi.fn();
     defineCommand = vi.fn().mockImplementation((name) => {
       // @ts-expect-error Mocking dynamic method assignment
@@ -67,8 +78,4 @@ vi.mock("bullmq", () => {
   }
 
   return { Queue: QueueMock, Worker: WorkerMock };
-});
-
-afterAll(async () => {
-  await prisma.$disconnect();
 });
