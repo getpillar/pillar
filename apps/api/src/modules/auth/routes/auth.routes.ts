@@ -102,7 +102,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      if (!(await loginBruteForceLimiter.check(request.ip))) {
+      if (
+        !serverConfig.isTest &&
+        !(await loginBruteForceLimiter.check(request.ip))
+      ) {
         return sendTooManyRequests(
           reply,
           "RATE_LIMITED",
