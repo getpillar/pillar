@@ -5,6 +5,20 @@ import { pillarAIConfig } from "@pillar/config";
 import { randomUUID } from "node:crypto";
 import { classifyMutation } from "@pillar/shared";
 
+// In-memory sliding window cache to deduplicate event bursts on the same entity
+const recentEvents = new Map<string, number>();
+const DEDUP_WINDOW_MS = 5_000; // 5-second deduplication window
+
+function cleanupExpiredDedupKeys(now: number) {
+  if (recentEvents.size > 500) {
+    for (const [key, timestamp] of recentEvents.entries()) {
+      if (now - timestamp > DEDUP_WINDOW_MS) {
+        recentEvents.delete(key);
+      }
+    }
+  }
+}
+
 export async function classifyAndPublish(
   model: string,
   operation: string,
@@ -17,8 +31,29 @@ export async function classifyAndPublish(
   const eventType = classifyMutation(model, operation, null, data);
   if (!eventType) return;
 
-  const eventId = `evt_${randomUUID()}`;
   const projectId = (data.projectId as string) || undefined;
+  const entityId =
+    (data.id as string) ||
+    (data.taskId as string) ||
+    (data.poId as string) ||
+    "generic";
+  const dedupKey = `${tenantId}:${projectId || "none"}:${eventType}:${entityId}`;
+  const now = Date.now();
+
+  cleanupExpiredDedupKeys(now);
+
+  const lastSeen = recentEvents.get(dedupKey);
+  if (lastSeen && now - lastSeen < DEDUP_WINDOW_MS) {
+    logger.debug(
+      { dedupKey, eventType, tenantId },
+      "[PillarAI Publisher] Skipping duplicate domain event burst within deduplication window",
+    );
+    return;
+  }
+
+  recentEvents.set(dedupKey, now);
+
+  const eventId = `evt_${randomUUID()}`;
 
   try {
     // 1. Transactional Outbox Record (Synchronous write to DB)
