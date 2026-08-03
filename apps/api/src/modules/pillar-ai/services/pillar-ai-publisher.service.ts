@@ -21,7 +21,7 @@ export async function classifyAndPublish(
   const projectId = (data.projectId as string) || undefined;
 
   try {
-    // 1. Transactional Outbox Record
+    // 1. Transactional Outbox Record (Synchronous write to DB)
     await prisma.domainEventOutbox.create({
       data: {
         eventId,
@@ -33,29 +33,39 @@ export async function classifyAndPublish(
       },
     });
 
-    // 2. Enqueue BullMQ job for apps/ai worker
-    await pillarAIQueue.add(
-      "run-ai-analysis",
-      {
-        eventId,
-        tenantId,
-        projectId,
-        eventType,
-        userId: userId || null,
-      },
-      {
-        attempts: 3,
-        backoff: { type: "exponential", delay: 2000 },
-        removeOnComplete: true,
-      },
-    );
-
-    logger.info(
-      `[PillarAI Publisher] Published event ${eventId} (${eventType}) for tenant ${tenantId}`,
-    );
+    // 2. Non-blocking async queue dispatch (Fire-and-forget BullMQ enqueue to unblock API caller)
+    pillarAIQueue
+      .add(
+        "run-ai-analysis",
+        {
+          eventId,
+          tenantId,
+          projectId,
+          eventType,
+          userId: userId || null,
+        },
+        {
+          attempts: 3,
+          backoff: { type: "exponential", delay: 2000 },
+          removeOnComplete: true,
+        },
+      )
+      .then(() => {
+        logger.info(
+          { eventId, eventType, tenantId },
+          "[PillarAI Publisher] Published event to background queue",
+        );
+      })
+      .catch((err) => {
+        logger.error(
+          { err, eventId, eventType, tenantId },
+          "[PillarAI Publisher] Failed non-blocking BullMQ enqueue for domain event",
+        );
+      });
   } catch (e) {
     logger.error(
-      `[PillarAI Publisher] Failed to publish event for ${model}: ${e}`,
+      { err: e, model, tenantId },
+      "[PillarAI Publisher] Failed to record domain event in outbox",
     );
   }
 }
