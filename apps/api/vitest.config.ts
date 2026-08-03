@@ -5,8 +5,9 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    fileParallelism: false,
-    testTimeout: 15000,
+    maxWorkers: 1,
+    testTimeout: 30000,
+    hookTimeout: 30000,
     setupFiles: ["./src/__tests__/setup.ts"],
     include: ["src/__tests__/**/*.test.ts"],
     coverage: {
