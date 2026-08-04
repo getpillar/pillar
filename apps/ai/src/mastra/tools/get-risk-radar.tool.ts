@@ -22,6 +22,15 @@ export const getRiskRadarTool = createTool({
   execute: async ({ tenantId, projectId }) => {
     const riskScore = await prisma.projectRiskScore.findFirst({
       where: { projectId, tenantId },
+      select: {
+        overallScore: true,
+        trendDirection: true,
+        scheduleRiskScore: true,
+        financialRiskScore: true,
+        safetyRiskScore: true,
+        complianceRiskScore: true,
+        snapshotDate: true,
+      },
       orderBy: { snapshotDate: "desc" },
     });
 
