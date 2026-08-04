@@ -20,6 +20,25 @@ interface ProjectContextCacheEntry {
 
 const contextCache = new Map<string, ProjectContextCacheEntry>();
 const CACHE_TTL_MS = 30_000; // 30s TTL cache for project context queries
+const MAX_CACHE_ENTRIES = 500; // Maximum cache size to prevent memory leaks
+
+function cleanupContextCache(now: number) {
+  // Evict expired entries if cache is growing
+  if (contextCache.size > MAX_CACHE_ENTRIES / 2) {
+    for (const [key, entry] of contextCache.entries()) {
+      if (entry.expiresAt <= now) {
+        contextCache.delete(key);
+      }
+    }
+  }
+  // Hard capacity limit: evict oldest entry if still at max capacity
+  if (contextCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = contextCache.keys().next().value;
+    if (oldestKey) {
+      contextCache.delete(oldestKey);
+    }
+  }
+}
 
 export const getProjectContextTool = createTool({
   id: "get-project-context",
@@ -43,8 +62,10 @@ export const getProjectContextTool = createTool({
   }),
   execute: async ({ tenantId, projectId }) => {
     const cacheKey = `${tenantId}:${projectId}`;
+    const now = Date.now();
     const cached = contextCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
+
+    if (cached && cached.expiresAt > now) {
       return cached.data;
     }
 
@@ -115,9 +136,11 @@ export const getProjectContextTool = createTool({
       pendingPOsCount,
     };
 
+    cleanupContextCache(now);
+
     contextCache.set(cacheKey, {
       data: result,
-      expiresAt: Date.now() + CACHE_TTL_MS,
+      expiresAt: now + CACHE_TTL_MS,
     });
 
     return result;
