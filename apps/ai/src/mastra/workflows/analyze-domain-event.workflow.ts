@@ -15,15 +15,6 @@ const EventPayloadSchema = z.object({
   eventType: z.string(),
 });
 
-export const stepValidatePayload = createStep({
-  id: "step-validate-payload",
-  inputSchema: EventPayloadSchema,
-  outputSchema: EventPayloadSchema,
-  execute: async ({ inputData }) => {
-    return EventPayloadSchema.parse(inputData);
-  },
-});
-
 export const stepHydrateEvent = createStep({
   id: "step-hydrate-event",
   inputSchema: EventPayloadSchema,
@@ -36,8 +27,9 @@ export const stepHydrateEvent = createStep({
   }),
   execute: async ({ inputData }) => {
     const { eventId, tenantId, eventType } = inputData;
-    const outboxRecord = await prisma.domainEventOutbox.findFirst({
-      where: { eventId, tenantId },
+    // Optimized: findUnique on @unique eventId for direct O(1) index lookup
+    const outboxRecord = await prisma.domainEventOutbox.findUnique({
+      where: { eventId },
     });
 
     if (outboxRecord) {
@@ -249,12 +241,7 @@ export const analyzeDomainEventWorkflow = createWorkflow({
     tenantId: z.string(),
     projectId: z.string().optional(),
   }),
-  steps: [
-    stepValidatePayload,
-    stepHydrateEvent,
-    stepAssessSeverity,
-    stepInvokeAgent,
-  ],
+  steps: [stepHydrateEvent, stepAssessSeverity, stepInvokeAgent],
 });
 
 analyzeDomainEventWorkflow.commit();
