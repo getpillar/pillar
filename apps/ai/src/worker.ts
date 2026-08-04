@@ -2,13 +2,49 @@ import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { createRedisConnection } from "@/common/redis.js";
 import { logger } from "@/common/logger.js";
-import { tenantContext } from "@pillar/database";
+import { prisma, tenantContext } from "@pillar/database";
 
 import { analyzeDomainEventWorkflow } from "@/mastra/workflows/analyze-domain-event.workflow.js";
 
 const connection = createRedisConnection();
 
-logger.info("[PillarAI Worker] Starting BullMQ Background Worker...");
+const OUTBOX_RETENTION_DAYS = 7;
+const OUTBOX_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6-hour interval
+
+async function purgeExpiredOutboxRecords() {
+  try {
+    const cutoffDate = new Date(
+      Date.now() - OUTBOX_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+    );
+    const result = await prisma.domainEventOutbox.deleteMany({
+      where: {
+        status: { in: ["delivered", "failed"] },
+        createdAt: { lt: cutoffDate },
+      },
+    });
+    if (result.count > 0) {
+      logger.info(
+        { deletedCount: result.count, cutoffDate: cutoffDate.toISOString() },
+        "[PillarAI Worker] Purged expired domain event outbox records",
+      );
+    }
+  } catch (err) {
+    logger.error(
+      { err },
+      "[PillarAI Worker] Failed to purge expired domain event outbox records",
+    );
+  }
+}
+
+logger.info("[PillarAI Worker] Starting BullMQ Background Worker");
+
+// Trigger initial cleanup on worker startup and schedule periodic sweep
+purgeExpiredOutboxRecords().catch(() => {});
+const cleanupInterval = setInterval(
+  purgeExpiredOutboxRecords,
+  OUTBOX_CLEANUP_INTERVAL_MS,
+);
+cleanupInterval.unref();
 
 const jobProcessor = async (job: Job) => {
   const tenantId = job.data?.tenantId;
@@ -62,6 +98,7 @@ const shutdown = async (signal: string) => {
     { signal },
     "[PillarAI Worker] Shutdown signal received, closing worker gracefully",
   );
+  clearInterval(cleanupInterval);
   await pillarAIWorker.close();
   connection.disconnect();
   process.exit(0);

@@ -63,11 +63,13 @@ export function classifyMutation(
     }
     case "RFI": {
       const status = (data.status as string) || "";
-      const dueDate = data.dueDate ? new Date(data.dueDate as string) : null;
+      const dateRequired = data.dateRequired
+        ? new Date(data.dateRequired as string)
+        : null;
       const now = new Date();
       if (
-        dueDate &&
-        dueDate < now &&
+        dateRequired &&
+        dateRequired < now &&
         !["closed", "void", "answered"].includes(status)
       ) {
         return "RFI_OVERDUE";
