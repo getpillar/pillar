@@ -8,26 +8,31 @@ import { analyzeDomainEventWorkflow } from "@/mastra/workflows/analyze-domain-ev
 
 const connection = createRedisConnection();
 
-logger.info("Starting PillarAI BullMQ Background Worker...");
+logger.info("[PillarAI Worker] Starting BullMQ Background Worker...");
 
 const jobProcessor = async (job: Job) => {
-  logger.info(
-    `[PillarAI Worker] Processing job ${job.id} of type ${job.name} on queue ${job.queueName}`,
-  );
-
   const tenantId = job.data?.tenantId;
   const userId = job.data?.userId;
+
+  logger.info(
+    { jobId: job.id, jobName: job.name, queue: job.queueName, tenantId },
+    "[PillarAI Worker] Processing job",
+  );
 
   await tenantContext.run({ tenantId, userId }, async () => {
     switch (job.name) {
       case "run-ai-analysis":
         logger.info(
-          `[PillarAI Worker] Running AI reasoning for event: ${job.data.eventId}`,
+          { eventId: job.data.eventId, tenantId, userId },
+          "[PillarAI Worker] Running AI reasoning for domain event",
         );
         await analyzeDomainEventWorkflow.execute(job.data);
         break;
       default:
-        logger.warn(`[PillarAI Worker] Unknown job type: ${job.name}`);
+        logger.warn(
+          { jobName: job.name, jobId: job.id },
+          "[PillarAI Worker] Unknown job type received",
+        );
     }
   });
 
@@ -39,18 +44,23 @@ export const pillarAIWorker = new Worker("pillar-ai", jobProcessor, {
 });
 
 pillarAIWorker.on("completed", (job) => {
-  logger.info(`[PillarAI Worker] Job ${job.id} completed!`);
+  logger.info(
+    { jobId: job.id },
+    "[PillarAI Worker] Job completed successfully",
+  );
 });
 
 pillarAIWorker.on("failed", (job, err) => {
   logger.error(
-    `[PillarAI Worker] Job ${job?.id} failed with error: ${err.message}`,
+    { jobId: job?.id, err, errorMsg: err.message },
+    "[PillarAI Worker] Job failed with error",
   );
 });
 
 const shutdown = async (signal: string) => {
   logger.info(
-    `${signal} received, shutting down PillarAI worker gracefully...`,
+    { signal },
+    "[PillarAI Worker] Shutdown signal received, closing worker gracefully",
   );
   await pillarAIWorker.close();
   connection.disconnect();
