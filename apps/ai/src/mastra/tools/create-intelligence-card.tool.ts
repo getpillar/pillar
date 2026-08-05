@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma, Prisma } from "@pillar/database";
 import { redis } from "@/common/redis.js";
 import { enforceActionPolicy } from "../../domain/guardrails.js";
+import { calculateCardExpiration } from "../../domain/card-expiration.service.js";
 import { logger } from "@/common/logger.js";
 
 const RecommendedActionSchema = z.object({
@@ -37,11 +38,13 @@ export const createIntelligenceCardTool = createTool({
     analysis: z.record(z.unknown()),
     recommendedActions: z.array(RecommendedActionSchema),
     sourceEventId: z.string().optional(),
+    expiresInDays: z.number().optional(),
   }),
   outputSchema: z.object({
     cardId: z.string(),
     status: z.string(),
     createdAt: z.string(),
+    expiresAt: z.string().optional(),
   }),
   execute: async ({
     tenantId,
@@ -53,6 +56,7 @@ export const createIntelligenceCardTool = createTool({
     analysis,
     recommendedActions,
     sourceEventId,
+    expiresInDays,
   }) => {
     // Guardrail Enforcement: Verify action types comply with security policy
     for (const action of recommendedActions) {
@@ -62,6 +66,8 @@ export const createIntelligenceCardTool = createTool({
         );
       }
     }
+
+    const expiresAt = calculateCardExpiration(severity, expiresInDays);
 
     const card = await prisma.intelligenceCard.create({
       data: {
@@ -78,6 +84,7 @@ export const createIntelligenceCardTool = createTool({
           recommendedActions as unknown as Prisma.InputJsonValue,
         sourceEventId: sourceEventId || null,
         status: "pending_review",
+        expiresAt,
       },
     });
 
@@ -92,6 +99,7 @@ export const createIntelligenceCardTool = createTool({
           projectId,
           severity,
           title,
+          expiresAt: card.expiresAt ? card.expiresAt.toISOString() : null,
         }),
       );
     } catch (err) {
@@ -105,6 +113,7 @@ export const createIntelligenceCardTool = createTool({
       cardId: card.id,
       status: card.status,
       createdAt: card.createdAt.toISOString(),
+      expiresAt: card.expiresAt ? card.expiresAt.toISOString() : undefined,
     };
   },
 });
