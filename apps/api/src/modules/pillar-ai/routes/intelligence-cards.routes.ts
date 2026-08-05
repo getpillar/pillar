@@ -3,7 +3,8 @@ import { prisma, Prisma } from "@pillar/database";
 import { pillarAIQueue } from "@/common/queues.js";
 import { randomUUID, randomBytes } from "node:crypto";
 import { redis, createRedisConnection } from "@/common/redis.js";
-import { serverConfig } from "@pillar/config";
+import { pillarAIConfig, serverConfig } from "@pillar/config";
+import type { ChatMessage, AIChatResponse } from "@pillar/shared";
 
 function getUserId(requestUser: unknown): string | undefined {
   if (
@@ -20,6 +21,72 @@ function getUserId(requestUser: unknown): string | undefined {
 }
 
 export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
+  // POST /pillar-ai/chat — Conversational AI with project-scoped context
+  fastify.post<{
+    Body: {
+      projectId: string;
+      message: string;
+      history?: ChatMessage[];
+    };
+  }>("/chat", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const userId = getUserId(request.user);
+    const { projectId, message, history } = request.body || {};
+
+    if (!projectId || !message) {
+      return reply.badRequest("projectId and message are required");
+    }
+
+    if (!tenantId) {
+      return reply.badRequest("tenantId context is required");
+    }
+
+    // Verify project exists and belongs to this tenant
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, tenantId },
+    });
+
+    if (!project) {
+      return reply.notFound("Project not found or access denied");
+    }
+
+    const aiPort = pillarAIConfig.port || 4100;
+    const aiUrl = `http://127.0.0.1:${aiPort}/chat`;
+
+    try {
+      const response = await fetch(aiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tenantId,
+          userId,
+          projectId,
+          message,
+          history,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        return reply.status(response.status).send({
+          error: "PillarAI microservice returned an error",
+          details: errorText,
+        });
+      }
+
+      const data = (await response.json()) as AIChatResponse;
+      return data;
+    } catch (err: unknown) {
+      request.log.error(
+        { err, projectId, tenantId },
+        "Failed to reach PillarAI microservice for chat",
+      );
+      return reply.internalServerError(
+        "Failed to communicate with PillarAI engine",
+      );
+    }
+  });
+
   // GET /pillar-ai/cards — List intelligence cards
   fastify.get<{
     Querystring: {

@@ -1,5 +1,10 @@
 import { api } from "@/lib/api/core";
-import type { IntelligenceCard, PillarAIRunLog } from "@pillar/shared";
+import type {
+  AIChatInput,
+  AIChatResponse,
+  IntelligenceCard,
+  PillarAIRunLog,
+} from "@pillar/shared";
 
 export interface GetCardsParams {
   projectId?: string;
@@ -82,6 +87,11 @@ export const pillarAIApi = {
       projectId,
       eventType,
     });
+    return res.data;
+  },
+
+  chat: async (data: AIChatInput): Promise<AIChatResponse> => {
+    const res = await api.post<AIChatResponse>("/pillar-ai/chat", data);
     return res.data;
   },
 
