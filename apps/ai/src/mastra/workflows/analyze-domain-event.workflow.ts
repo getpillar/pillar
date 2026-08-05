@@ -2,7 +2,7 @@ import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
 import { prisma } from "@pillar/database";
 import { assessEventSeverity } from "../../domain/event-classifier.rules.js";
-import { sanitizePayload } from "../../domain/guardrails.js";
+import { sanitizePayload, validateOutput } from "../../domain/guardrails.js";
 import { buildAnalysisPrompt } from "../../domain/prompt-templates.js";
 import { constructionPMAgent } from "../agents/construction-pm.agent.js";
 import { logger } from "@/common/logger.js";
@@ -157,6 +157,12 @@ export const stepInvokeAgent = createStep({
           abortSignal: controller.signal,
         });
 
+        // Enforce Zod output guardrail validation on LLM response
+        validateOutput(
+          response?.text || "",
+          z.string().min(1, "LLM agent output text cannot be empty"),
+        );
+
         if (response && response.usage) {
           inputTokens =
             (response.usage as { promptTokens?: number; inputTokens?: number })
@@ -184,11 +190,11 @@ export const stepInvokeAgent = createStep({
         clearTimeout(timeoutId);
       }
     } catch (e: unknown) {
-      status = "failed";
       errorMsg = (e as Error).message || String(e);
+      status = errorMsg.includes("Guardrail") ? "guardrail_rejected" : "failed";
       logger.error(
-        { eventId, tenantId, errorMsg, err: e },
-        "[Workflow] Agent reasoning failed for event",
+        { eventId, tenantId, errorMsg, status, err: e },
+        "[Workflow] Agent reasoning or guardrail validation failed for event",
       );
     }
 
