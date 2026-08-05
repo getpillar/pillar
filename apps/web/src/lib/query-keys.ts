@@ -336,3 +336,13 @@ export const concreteKeys = {
   mixDesigns: (projectId: string) =>
     [...concreteKeys.all, "mix-designs", projectId] as const,
 };
+
+export const pillarAIKeys = {
+  all: ["pillar-ai"] as const,
+  cards: () => [...pillarAIKeys.all, "cards"] as const,
+  cardsList: (filters?: Record<string, unknown>) =>
+    [...pillarAIKeys.cards(), filters ?? {}] as const,
+  card: (id: string) => [...pillarAIKeys.all, "card", id] as const,
+  runs: (filters?: Record<string, unknown>) =>
+    [...pillarAIKeys.all, "runs", filters ?? {}] as const,
+};

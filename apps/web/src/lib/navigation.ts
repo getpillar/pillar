@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   CalendarClock,
   Trophy,
+  Sparkles,
+  Activity,
 } from "lucide-react";
 
 export const navGroups = [
@@ -25,6 +27,7 @@ export const navGroups = [
     items: [
       { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
       { to: "/projects", icon: FolderKanban, label: "Projects" },
+      { to: "/pillar-ai/cards", icon: Sparkles, label: "PillarAI Feed" },
       { to: "/daily-reports", icon: FileText, label: "Daily Reports" },
       { to: "/safety-incidents", icon: ShieldAlert, label: "Safety Alerts" },
       { to: "/activity", icon: Clock, label: "Activity Logs" },
@@ -66,6 +69,7 @@ export const navGroups = [
     label: "System",
     id: "system",
     items: [
+      { to: "/pillar-ai/runs", icon: Activity, label: "AI Run Logs" },
       { to: "/settings/team", icon: Users, label: "Team Settings" },
       { to: "/settings", icon: Settings, label: "General Settings" },
     ],

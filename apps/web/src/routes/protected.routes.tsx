@@ -15,6 +15,7 @@ import { LaborRoutes } from "@/routes/domain/labor.routes";
 import { ComplianceRoutes } from "@/routes/domain/compliance.routes";
 import { ProcurementRoutes } from "@/routes/domain/procurement.routes";
 import { CrmRoutes } from "@/routes/domain/crm.routes";
+import { PillarAIRoutes } from "@/routes/domain/pillar-ai.routes";
 
 export function ProtectedRouteWrapper({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
@@ -43,5 +44,6 @@ export const ProtectedRoutes = (
     {ComplianceRoutes}
     {ProcurementRoutes}
     {CrmRoutes}
+    {PillarAIRoutes}
   </Route>
 );
