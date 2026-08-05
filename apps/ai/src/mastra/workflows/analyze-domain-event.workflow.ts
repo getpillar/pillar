@@ -4,6 +4,7 @@ import { prisma } from "@pillar/database";
 import { assessEventSeverity } from "../../domain/event-classifier.rules.js";
 import { sanitizePayload, validateOutput } from "../../domain/guardrails.js";
 import { buildAnalysisPrompt } from "../../domain/prompt-templates.js";
+import { computePromptHash } from "../../domain/prompt-hash.js";
 import { constructionPMAgent } from "../agents/construction-pm.agent.js";
 import { logger } from "@/common/logger.js";
 import type { DomainEventType } from "@pillar/shared";
@@ -136,6 +137,7 @@ export const stepInvokeAgent = createStep({
       tenantId,
       projectId,
     );
+    const promptHash = computePromptHash(prompt);
     let status = "success";
     let errorMsg: string | undefined;
     let inputTokens: number | null = null;
@@ -200,7 +202,14 @@ export const stepInvokeAgent = createStep({
 
     const durationMs = Date.now() - startTime;
 
-    // Audit Log with Token & Cost Observability
+    // Link Intelligence Card produced by tool execution during agent reasoning
+    const producedCard = await prisma.intelligenceCard.findFirst({
+      where: { sourceEventId: eventId, tenantId },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    });
+
+    // Audit Log with Token & Cost Observability, Prompt Hash & Linked Card
     await prisma.pillarAIRunLog.create({
       data: {
         tenantId,
@@ -210,9 +219,11 @@ export const stepInvokeAgent = createStep({
         durationMs,
         modelUsed:
           (constructionPMAgent.model as string) || "google/gemini-2.5-flash",
+        promptHash,
         inputTokens,
         outputTokens,
         estimatedCostUsd,
+        resultCardId: producedCard?.id || null,
         error: errorMsg || null,
       },
     });
