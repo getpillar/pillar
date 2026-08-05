@@ -2,7 +2,12 @@ import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { createRedisConnection } from "@/common/redis.js";
 import { logger } from "@/common/logger.js";
+import { pillarAIConfig } from "@pillar/config";
 import { prisma, tenantContext } from "@pillar/database";
+import {
+  acquireTenantConcurrency,
+  releaseTenantConcurrency,
+} from "@/common/tenant-concurrency.js";
 
 import { analyzeDomainEventWorkflow } from "@/mastra/workflows/analyze-domain-event.workflow.js";
 
@@ -36,7 +41,13 @@ async function purgeExpiredOutboxRecords() {
   }
 }
 
-logger.info("[PillarAI Worker] Starting BullMQ Background Worker");
+logger.info(
+  {
+    workerConcurrency: pillarAIConfig.workerConcurrency,
+    maxConcurrentPerTenant: pillarAIConfig.maxConcurrentPerTenant,
+  },
+  "[PillarAI Worker] Starting BullMQ Background Worker with concurrency control",
+);
 
 // Trigger initial cleanup on worker startup and schedule periodic sweep
 purgeExpiredOutboxRecords().catch(() => {});
@@ -55,28 +66,40 @@ const jobProcessor = async (job: Job) => {
     "[PillarAI Worker] Processing job",
   );
 
-  await tenantContext.run({ tenantId, userId }, async () => {
-    switch (job.name) {
-      case "run-ai-analysis":
-        logger.info(
-          { eventId: job.data.eventId, tenantId, userId },
-          "[PillarAI Worker] Running AI reasoning for domain event",
-        );
-        await analyzeDomainEventWorkflow.execute(job.data);
-        break;
-      default:
-        logger.warn(
-          { jobName: job.name, jobId: job.id },
-          "[PillarAI Worker] Unknown job type received",
-        );
-    }
-  });
+  const acquired = await acquireTenantConcurrency(tenantId);
+  if (!acquired) {
+    throw new Error(
+      `RateLimit: Tenant ${tenantId} reached max concurrent AI jobs (${pillarAIConfig.maxConcurrentPerTenant})`,
+    );
+  }
+
+  try {
+    await tenantContext.run({ tenantId, userId }, async () => {
+      switch (job.name) {
+        case "run-ai-analysis":
+          logger.info(
+            { eventId: job.data.eventId, tenantId, userId },
+            "[PillarAI Worker] Running AI reasoning for domain event",
+          );
+          await analyzeDomainEventWorkflow.execute(job.data);
+          break;
+        default:
+          logger.warn(
+            { jobName: job.name, jobId: job.id },
+            "[PillarAI Worker] Unknown job type received",
+          );
+      }
+    });
+  } finally {
+    await releaseTenantConcurrency(tenantId);
+  }
 
   return { success: true };
 };
 
 export const pillarAIWorker = new Worker("pillar-ai", jobProcessor, {
   connection: connection as unknown as ConnectionOptions,
+  concurrency: pillarAIConfig.workerConcurrency,
 });
 
 pillarAIWorker.on("completed", (job) => {
