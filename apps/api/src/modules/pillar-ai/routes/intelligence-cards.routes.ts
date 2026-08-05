@@ -1,7 +1,9 @@
 import { FastifyPluginAsync } from "fastify";
 import { prisma, Prisma } from "@pillar/database";
 import { pillarAIQueue } from "@/common/queues.js";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes } from "node:crypto";
+import { redis, createRedisConnection } from "@/common/redis.js";
+import { serverConfig } from "@pillar/config";
 
 function getUserId(requestUser: unknown): string | undefined {
   if (
@@ -289,4 +291,77 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
 
     return { runs };
   });
+
+  // POST /pillar-ai/stream/ticket — Generate short-lived SSE stream ticket
+  fastify.post("/stream/ticket", async (request, reply) => {
+    const authHeader = request.headers.authorization;
+    if (!authHeader) {
+      return reply.unauthorized("Missing authorization header");
+    }
+
+    const ticket = randomBytes(32).toString("hex");
+    await redis.set(`ticket:pillar-ai:${ticket}`, authHeader, "EX", 30);
+    return { ticket };
+  });
+
+  // GET /pillar-ai/stream — Real-time Server-Sent Events stream for Intelligence Cards
+  fastify.get<{
+    Querystring: { ticket?: string };
+  }>(
+    "/stream",
+    {
+      onRequest: async (request) => {
+        const ticket = request.query.ticket;
+        if (ticket && !request.headers.authorization) {
+          const authHeader = await redis.get(`ticket:pillar-ai:${ticket}`);
+          if (authHeader) {
+            request.headers.authorization = authHeader;
+            await redis.del(`ticket:pillar-ai:${ticket}`);
+          }
+        }
+      },
+    },
+    async (request, reply) => {
+      const tenantId = request.tenantId;
+
+      if (!tenantId) {
+        return reply.badRequest("Tenant context is required for SSE stream");
+      }
+
+      reply.raw.setHeader("Content-Type", "text/event-stream");
+      reply.raw.setHeader("Cache-Control", "no-cache");
+      reply.raw.setHeader("Connection", "keep-alive");
+      reply.raw.setHeader(
+        "Access-Control-Allow-Origin",
+        serverConfig.corsOrigin[0] ?? "*",
+      );
+      reply.raw.flushHeaders();
+
+      // Send initial connection successful message
+      reply.raw.write('data: {"type":"CONNECTED"}\n\n');
+
+      // Subscribe to Redis channel for this tenant
+      const subscriber = createRedisConnection();
+      const channel = `pillar-ai:cards:${tenantId}`;
+
+      await subscriber.subscribe(channel);
+
+      subscriber.on("message", (ch, message) => {
+        if (ch === channel) {
+          reply.raw.write(`data: ${message}\n\n`);
+        }
+      });
+
+      // Keep connection alive with comment pings every 30 seconds
+      const keepAlive = setInterval(() => {
+        reply.raw.write(":\n\n");
+      }, 30000);
+
+      request.raw.on("close", () => {
+        clearInterval(keepAlive);
+        subscriber.unsubscribe(channel).catch(() => {});
+        subscriber.quit().catch(() => {});
+      });
+    },
+  );
 };

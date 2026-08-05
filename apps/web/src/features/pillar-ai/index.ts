@@ -6,3 +6,5 @@ export * from "./components/AIInsightsFeed";
 
 export * from "./pages/IntelligenceCardsPage";
 export * from "./pages/AIRunsPage";
+
+export * from "./hooks/usePillarAISSE";

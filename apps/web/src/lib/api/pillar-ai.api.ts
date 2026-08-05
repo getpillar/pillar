@@ -93,4 +93,9 @@ export const pillarAIApi = {
     });
     return res.data;
   },
+
+  getStreamTicket: async (): Promise<{ ticket: string }> => {
+    const res = await api.post<{ ticket: string }>("/pillar-ai/stream/ticket");
+    return res.data;
+  },
 };

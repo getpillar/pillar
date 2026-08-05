@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { IntelligenceCardList } from "../components/IntelligenceCardList";
+import { usePillarAISSE } from "../hooks/usePillarAISSE";
 import { pillarAIApi } from "@/lib/api/pillar-ai.api";
-import { Sparkles, Play, Loader2 } from "lucide-react";
+import { Sparkles, Play, Loader2, Radio } from "lucide-react";
 
 export function IntelligenceCardsPage() {
   const { projectId } = useParams<{ projectId?: string }>();
   const [isTriggering, setIsTriggering] = useState(false);
   const [triggerMessage, setTriggerMessage] = useState<string | null>(null);
+  const { isConnected } = usePillarAISSE();
 
   const handleManualTrigger = async () => {
     if (!projectId || isTriggering) return;
@@ -29,11 +31,25 @@ export function IntelligenceCardsPage() {
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-gradient-to-r from-[#14120E] via-[#0D0D0D] to-[#0A0A0A] border border-[#262016]">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <Sparkles className="h-5 w-5 text-[#A68B5B]" />
             <h1 className="text-2xl font-bold text-white tracking-tight">
               PillarAI Intelligence Feed
             </h1>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono border ${
+                isConnected
+                  ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                  : "bg-zinc-800 text-zinc-500 border-zinc-700"
+              }`}
+            >
+              <Radio
+                className={`h-3 w-3 ${isConnected ? "animate-pulse" : ""}`}
+              />
+              <span>
+                {isConnected ? "Live SSE Connected" : "Connecting..."}
+              </span>
+            </span>
           </div>
           <p className="text-xs text-zinc-400 max-w-2xl leading-relaxed">
             Autonomous background AI engine evaluating cross-domain project
