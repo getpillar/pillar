@@ -79,6 +79,7 @@ export async function buildApp() {
     const { sanitizeInputText, validateOutput } =
       await import("./domain/guardrails.js");
     const { buildChatPrompt } = await import("./domain/prompt-templates.js");
+    const { computePromptHash } = await import("./domain/prompt-hash.js");
     const { constructionPMAgent } =
       await import("./mastra/agents/construction-pm.agent.js");
     const { tenantContext } = await import("@pillar/database");
@@ -98,6 +99,7 @@ export async function buildApp() {
       tenantId,
       sanitizedHistory,
     );
+    const promptHash = computePromptHash(prompt);
 
     const startTime = Date.now();
     let status = "success";
@@ -158,6 +160,7 @@ export async function buildApp() {
         durationMs,
         modelUsed:
           (constructionPMAgent.model as string) || "google/gemini-2.5-flash",
+        promptHash,
         inputTokens: inputTokens ?? null,
         outputTokens: outputTokens ?? null,
         estimatedCostUsd: estimatedCostUsd ?? null,
