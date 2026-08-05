@@ -1,3 +1,5 @@
+import type { ChatMessage } from "@pillar/shared";
+
 export const CONSTRUCTION_PM_INSTRUCTIONS = `
 You are PillarAI, an expert Construction Project Manager with 20+ years of experience in commercial construction, cost engineering, schedule management, and risk mitigation.
 
@@ -70,5 +72,37 @@ Instructions:
 1. Call \`getProjectContext\` with tenantId and projectId.
 2. Call \`getScheduleImpact\`, \`getBudgetStatus\`, or \`getActiveRfis\` as needed to assess causal chain.
 3. Call \`createIntelligenceCard\` with final analysis and recommendations.
+`;
+}
+
+export function buildChatPrompt(
+  message: string,
+  projectId: string,
+  tenantId: string,
+  history?: ChatMessage[],
+): string {
+  const formattedHistory =
+    history && history.length > 0
+      ? history
+          .map((msg) => `${msg.role.toUpperCase()}: ${msg.content}`)
+          .join("\n")
+      : "No previous history.";
+
+  return `
+Project Scoped Interactive Assistant Mode:
+
+Project ID: ${projectId}
+Tenant ID: ${tenantId}
+
+Previous Conversation History:
+${formattedHistory}
+
+Current User Query:
+${message}
+
+Instructions:
+1. Always call \`getProjectContext\` with tenantId: "${tenantId}" and projectId: "${projectId}" to load real-time project state.
+2. Call \`getScheduleImpact\`, \`getBudgetStatus\`, \`getRiskRadar\`, or \`getActiveRfis\` as needed to answer specific aspects of the user prompt.
+3. Provide a clear, professional, and actionable response directly answering the user query grounded in the retrieved tool data.
 `;
 }

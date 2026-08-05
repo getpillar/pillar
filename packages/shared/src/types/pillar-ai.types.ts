@@ -127,3 +127,25 @@ export interface PillarAIRunLog {
   error?: string | null;
   createdAt: Date | string;
 }
+
+export interface ChatMessage {
+  role: "user" | "assistant" | "system";
+  content: string;
+}
+
+export interface AIChatInput {
+  projectId: string;
+  message: string;
+  history?: ChatMessage[];
+}
+
+export interface AIChatResponse {
+  response: string;
+  usage?: {
+    inputTokens?: number;
+    outputTokens?: number;
+    estimatedCostUsd?: number;
+  };
+  runId?: string;
+  timestamp: string;
+}

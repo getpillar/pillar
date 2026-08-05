@@ -56,6 +56,127 @@ export async function buildApp() {
     };
   });
 
+  // Conversational AI Endpoint (POST /chat)
+  app.post<{
+    Body: {
+      tenantId: string;
+      userId?: string;
+      projectId: string;
+      message: string;
+      history?: Array<{
+        role: "user" | "assistant" | "system";
+        content: string;
+      }>;
+    };
+  }>("/chat", async (request, reply) => {
+    const { tenantId, userId, projectId, message, history } =
+      request.body || {};
+
+    if (!tenantId || !projectId || !message) {
+      return reply.badRequest("tenantId, projectId, and message are required");
+    }
+
+    const { sanitizeInputText, validateOutput } =
+      await import("./domain/guardrails.js");
+    const { buildChatPrompt } = await import("./domain/prompt-templates.js");
+    const { constructionPMAgent } =
+      await import("./mastra/agents/construction-pm.agent.js");
+    const { tenantContext } = await import("@pillar/database");
+    const { z } = await import("zod");
+
+    const sanitizedMessage = sanitizeInputText(message);
+    const sanitizedHistory = history
+      ? history.map((msg) => ({
+          role: msg.role,
+          content: sanitizeInputText(msg.content),
+        }))
+      : undefined;
+
+    const prompt = buildChatPrompt(
+      sanitizedMessage,
+      projectId,
+      tenantId,
+      sanitizedHistory,
+    );
+
+    const startTime = Date.now();
+    let status = "success";
+    let errorMsg: string | undefined;
+    let responseText = "";
+    let inputTokens: number | undefined;
+    let outputTokens: number | undefined;
+    let estimatedCostUsd: number | undefined;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30_000);
+
+    try {
+      await tenantContext.run({ tenantId, userId }, async () => {
+        const response = await constructionPMAgent.generate(prompt, {
+          abortSignal: controller.signal,
+        });
+
+        responseText = response?.text || "";
+
+        validateOutput(
+          responseText,
+          z.string().min(1, "LLM agent output text cannot be empty"),
+        );
+
+        if (response && response.usage) {
+          const usageObj = response.usage as Record<string, number | undefined>;
+          inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
+          outputTokens = usageObj.completionTokens ?? usageObj.outputTokens;
+
+          if (inputTokens !== undefined && outputTokens !== undefined) {
+            estimatedCostUsd = Number(
+              (inputTokens * 0.00000015 + outputTokens * 0.0000006).toFixed(6),
+            );
+          }
+        }
+      });
+    } catch (err: unknown) {
+      errorMsg = (err as Error).message || String(err);
+      status = errorMsg.includes("Guardrail") ? "guardrail_rejected" : "failed";
+      app.log.error(
+        { err, tenantId, projectId },
+        "Error during conversational AI chat reasoning",
+      );
+      return reply.internalServerError(errorMsg);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    const durationMs = Date.now() - startTime;
+
+    const runLog = await prisma.pillarAIRunLog.create({
+      data: {
+        tenantId,
+        projectId,
+        triggerEventId: null,
+        status,
+        durationMs,
+        modelUsed:
+          (constructionPMAgent.model as string) || "google/gemini-2.5-flash",
+        inputTokens: inputTokens ?? null,
+        outputTokens: outputTokens ?? null,
+        estimatedCostUsd: estimatedCostUsd ?? null,
+        error: errorMsg || null,
+      },
+    });
+
+    return {
+      response: responseText,
+      usage: {
+        inputTokens,
+        outputTokens,
+        estimatedCostUsd,
+      },
+      runId: runLog.id,
+      timestamp: new Date().toISOString(),
+    };
+  });
+
   app.addHook("onClose", async () => {
     await prisma.$disconnect();
   });
