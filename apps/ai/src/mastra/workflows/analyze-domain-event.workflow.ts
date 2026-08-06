@@ -7,6 +7,7 @@ import { buildAnalysisPrompt } from "../../domain/prompt-templates.js";
 import { computePromptHash } from "../../domain/prompt-hash.js";
 import { constructionPMAgent } from "../agents/construction-pm.agent.js";
 import { logger } from "@/common/logger.js";
+import { traceAsync } from "@/common/tracer.js";
 import type { DomainEventType } from "@pillar/shared";
 
 const EventPayloadSchema = z.object({
@@ -27,30 +28,42 @@ export const stepHydrateEvent = createStep({
     payload: z.record(z.unknown()),
   }),
   execute: async ({ inputData }) => {
-    const { eventId, tenantId, eventType } = inputData;
-    // Optimized: findUnique on @unique eventId for direct O(1) index lookup
-    const outboxRecord = await prisma.domainEventOutbox.findUnique({
-      where: { eventId },
-    });
+    return traceAsync(
+      {
+        name: "step-hydrate-event",
+        attributes: {
+          eventId: inputData.eventId,
+          tenantId: inputData.tenantId,
+          eventType: inputData.eventType,
+        },
+      },
+      async () => {
+        const { eventId, tenantId, eventType } = inputData;
+        const outboxRecord = await prisma.domainEventOutbox.findUnique({
+          where: { eventId },
+        });
 
-    if (outboxRecord) {
-      await prisma.domainEventOutbox.update({
-        where: { id: outboxRecord.id },
-        data: { status: "processing" },
-      });
-    }
+        if (outboxRecord) {
+          await prisma.domainEventOutbox.update({
+            where: { id: outboxRecord.id },
+            data: { status: "processing" },
+          });
+        }
 
-    const rawPayload = (outboxRecord?.payload as Record<string, unknown>) || {};
-    const sanitized = sanitizePayload(rawPayload);
+        const rawPayload =
+          (outboxRecord?.payload as Record<string, unknown>) || {};
+        const sanitized = sanitizePayload(rawPayload);
 
-    return {
-      eventId,
-      tenantId,
-      projectId:
-        inputData.projectId || (sanitized.projectId as string) || undefined,
-      eventType,
-      payload: sanitized,
-    };
+        return {
+          eventId,
+          tenantId,
+          projectId:
+            inputData.projectId || (sanitized.projectId as string) || undefined,
+          eventType,
+          payload: sanitized,
+        };
+      },
+    );
   },
 });
 
@@ -73,16 +86,33 @@ export const stepAssessSeverity = createStep({
     payload: z.record(z.unknown()),
   }),
   execute: async ({ inputData }) => {
-    const { eventType, payload } = inputData;
-    const severity = assessEventSeverity(eventType as DomainEventType, payload);
-    const shouldAnalyze =
-      severity === "critical" || severity === "high" || severity === "medium";
+    return traceAsync(
+      {
+        name: "step-assess-severity",
+        attributes: {
+          eventId: inputData.eventId,
+          tenantId: inputData.tenantId,
+          eventType: inputData.eventType,
+        },
+      },
+      async () => {
+        const { eventType, payload } = inputData;
+        const severity = assessEventSeverity(
+          eventType as DomainEventType,
+          payload,
+        );
+        const shouldAnalyze =
+          severity === "critical" ||
+          severity === "high" ||
+          severity === "medium";
 
-    return {
-      shouldAnalyze,
-      severity,
-      ...inputData,
-    };
+        return {
+          shouldAnalyze,
+          severity,
+          ...inputData,
+        };
+      },
+    );
   },
 });
 
@@ -105,146 +135,166 @@ export const stepInvokeAgent = createStep({
     projectId: z.string().optional(),
   }),
   execute: async ({ inputData }) => {
-    const startTime = Date.now();
-    const {
-      shouldAnalyze,
-      severity,
-      eventId,
-      tenantId,
-      projectId,
-      eventType,
-      payload,
-    } = inputData;
+    return traceAsync(
+      {
+        name: "step-invoke-agent",
+        attributes: {
+          eventId: inputData.eventId,
+          tenantId: inputData.tenantId,
+          projectId: inputData.projectId || "none",
+          eventType: inputData.eventType,
+          severity: inputData.severity,
+          shouldAnalyze: inputData.shouldAnalyze,
+        },
+      },
+      async (span) => {
+        const startTime = Date.now();
+        const {
+          shouldAnalyze,
+          severity,
+          eventId,
+          tenantId,
+          projectId,
+          eventType,
+          payload,
+        } = inputData;
 
-    if (!shouldAnalyze) {
-      logger.info(
-        { eventId, tenantId, severity },
-        "[Workflow] Skipping LLM reasoning for low severity event",
-      );
-      return {
-        status: "skipped",
-        durationMs: Date.now() - startTime,
-        eventId,
-        tenantId,
-        projectId,
-      };
-    }
+        if (!shouldAnalyze) {
+          logger.info(
+            { eventId, tenantId, severity },
+            "[Workflow] Skipping LLM reasoning for low severity event",
+          );
+          return {
+            status: "skipped",
+            durationMs: Date.now() - startTime,
+            eventId,
+            tenantId,
+            projectId,
+          };
+        }
 
-    const prompt = buildAnalysisPrompt(
-      eventType,
-      eventId,
-      payload,
-      tenantId,
-      projectId,
-    );
-    const promptHash = computePromptHash(prompt);
-    let status = "success";
-    let errorMsg: string | undefined;
-    let inputTokens: number | null = null;
-    let outputTokens: number | null = null;
-    let estimatedCostUsd: number | null = null;
+        const prompt = buildAnalysisPrompt(
+          eventType,
+          eventId,
+          payload,
+          tenantId,
+          projectId,
+        );
+        const promptHash = computePromptHash(prompt);
+        span.attributes.promptHash = promptHash;
 
-    try {
-      logger.info(
-        { eventId, tenantId, projectId },
-        "[Workflow] Invoking constructionPMAgent for event...",
-      );
+        let status = "success";
+        let errorMsg: string | undefined;
+        let inputTokens: number | null = null;
+        let outputTokens: number | null = null;
+        let estimatedCostUsd: number | null = null;
 
-      // Create a 60s timeout controller for LLM execution safety
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 60_000);
+        try {
+          logger.info(
+            { eventId, tenantId, projectId },
+            "[Workflow] Invoking constructionPMAgent for event...",
+          );
 
-      try {
-        const response = await constructionPMAgent.generate(prompt, {
-          abortSignal: controller.signal,
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 60_000);
+
+          try {
+            const response = await constructionPMAgent.generate(prompt, {
+              abortSignal: controller.signal,
+            });
+
+            validateOutput(
+              response?.text || "",
+              z.string().min(1, "LLM agent output text cannot be empty"),
+            );
+
+            if (response && response.usage) {
+              inputTokens =
+                (
+                  response.usage as {
+                    promptTokens?: number;
+                    inputTokens?: number;
+                  }
+                ).promptTokens ??
+                (response.usage as { inputTokens?: number }).inputTokens ??
+                null;
+              outputTokens =
+                (
+                  response.usage as {
+                    completionTokens?: number;
+                    outputTokens?: number;
+                  }
+                ).completionTokens ??
+                (response.usage as { outputTokens?: number }).outputTokens ??
+                null;
+
+              if (inputTokens !== null && outputTokens !== null) {
+                estimatedCostUsd = Number(
+                  (inputTokens * 0.00000015 + outputTokens * 0.0000006).toFixed(
+                    6,
+                  ),
+                );
+              }
+            }
+          } finally {
+            clearTimeout(timeoutId);
+          }
+        } catch (e: unknown) {
+          errorMsg = (e as Error).message || String(e);
+          status = errorMsg.includes("Guardrail")
+            ? "guardrail_rejected"
+            : "failed";
+          logger.error(
+            { eventId, tenantId, errorMsg, status, err: e },
+            "[Workflow] Agent reasoning or guardrail validation failed for event",
+          );
+        }
+
+        const durationMs = Date.now() - startTime;
+
+        const producedCard = await prisma.intelligenceCard.findFirst({
+          where: { sourceEventId: eventId, tenantId },
+          orderBy: { createdAt: "desc" },
+          select: { id: true },
         });
 
-        // Enforce Zod output guardrail validation on LLM response
-        validateOutput(
-          response?.text || "",
-          z.string().min(1, "LLM agent output text cannot be empty"),
-        );
+        await prisma.pillarAIRunLog.create({
+          data: {
+            tenantId,
+            projectId: projectId || null,
+            triggerEventId: eventId,
+            status,
+            durationMs,
+            modelUsed:
+              (constructionPMAgent.model as string) ||
+              "google/gemini-2.5-flash",
+            promptHash,
+            inputTokens,
+            outputTokens,
+            estimatedCostUsd,
+            resultCardId: producedCard?.id || null,
+            error: errorMsg || null,
+          },
+        });
 
-        if (response && response.usage) {
-          inputTokens =
-            (response.usage as { promptTokens?: number; inputTokens?: number })
-              .promptTokens ??
-            (response.usage as { inputTokens?: number }).inputTokens ??
-            null;
-          outputTokens =
-            (
-              response.usage as {
-                completionTokens?: number;
-                outputTokens?: number;
-              }
-            ).completionTokens ??
-            (response.usage as { outputTokens?: number }).outputTokens ??
-            null;
+        await prisma.domainEventOutbox.updateMany({
+          where: { eventId, tenantId },
+          data: {
+            status: status === "success" ? "delivered" : "failed",
+            processedAt: new Date(),
+            error: errorMsg || null,
+          },
+        });
 
-          if (inputTokens !== null && outputTokens !== null) {
-            // Estimated cost: ~$0.15 per 1M input, ~$0.60 per 1M output (standard Flash tier estimate)
-            estimatedCostUsd = Number(
-              (inputTokens * 0.00000015 + outputTokens * 0.0000006).toFixed(6),
-            );
-          }
-        }
-      } finally {
-        clearTimeout(timeoutId);
-      }
-    } catch (e: unknown) {
-      errorMsg = (e as Error).message || String(e);
-      status = errorMsg.includes("Guardrail") ? "guardrail_rejected" : "failed";
-      logger.error(
-        { eventId, tenantId, errorMsg, status, err: e },
-        "[Workflow] Agent reasoning or guardrail validation failed for event",
-      );
-    }
-
-    const durationMs = Date.now() - startTime;
-
-    // Link Intelligence Card produced by tool execution during agent reasoning
-    const producedCard = await prisma.intelligenceCard.findFirst({
-      where: { sourceEventId: eventId, tenantId },
-      orderBy: { createdAt: "desc" },
-      select: { id: true },
-    });
-
-    // Audit Log with Token & Cost Observability, Prompt Hash & Linked Card
-    await prisma.pillarAIRunLog.create({
-      data: {
-        tenantId,
-        projectId: projectId || null,
-        triggerEventId: eventId,
-        status,
-        durationMs,
-        modelUsed:
-          (constructionPMAgent.model as string) || "google/gemini-2.5-flash",
-        promptHash,
-        inputTokens,
-        outputTokens,
-        estimatedCostUsd,
-        resultCardId: producedCard?.id || null,
-        error: errorMsg || null,
+        return {
+          status,
+          durationMs,
+          eventId,
+          tenantId,
+          projectId,
+        };
       },
-    });
-
-    // Complete Outbox Record
-    await prisma.domainEventOutbox.updateMany({
-      where: { eventId, tenantId },
-      data: {
-        status: status === "success" ? "delivered" : "failed",
-        processedAt: new Date(),
-        error: errorMsg || null,
-      },
-    });
-
-    return {
-      status,
-      durationMs,
-      eventId,
-      tenantId,
-      projectId,
-    };
+    );
   },
 });
 

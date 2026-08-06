@@ -76,108 +76,140 @@ export async function buildApp() {
       return reply.badRequest("tenantId, projectId, and message are required");
     }
 
-    const { sanitizeInputText, validateOutput } =
-      await import("./domain/guardrails.js");
-    const { buildChatPrompt } = await import("./domain/prompt-templates.js");
-    const { computePromptHash } = await import("./domain/prompt-hash.js");
-    const { constructionPMAgent } =
-      await import("./mastra/agents/construction-pm.agent.js");
-    const { tenantContext } = await import("@pillar/database");
-    const { z } = await import("zod");
+    const { traceAsync, formatTraceparent } =
+      await import("./common/tracer.js");
+    const traceparentHeader = request.headers.traceparent as string | undefined;
 
-    const sanitizedMessage = sanitizeInputText(message);
-    const sanitizedHistory = history
-      ? history.map((msg) => ({
-          role: msg.role,
-          content: sanitizeInputText(msg.content),
-        }))
-      : undefined;
-
-    const prompt = buildChatPrompt(
-      sanitizedMessage,
-      projectId,
-      tenantId,
-      sanitizedHistory,
-    );
-    const promptHash = computePromptHash(prompt);
-
-    const startTime = Date.now();
-    let status = "success";
-    let errorMsg: string | undefined;
-    let responseText = "";
-    let inputTokens: number | undefined;
-    let outputTokens: number | undefined;
-    let estimatedCostUsd: number | undefined;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30_000);
-
-    try {
-      await tenantContext.run({ tenantId, userId }, async () => {
-        const response = await constructionPMAgent.generate(prompt, {
-          abortSignal: controller.signal,
-        });
-
-        responseText = response?.text || "";
-
-        validateOutput(
-          responseText,
-          z.string().min(1, "LLM agent output text cannot be empty"),
+    return traceAsync(
+      {
+        name: "http-post-chat",
+        traceparent: traceparentHeader,
+        attributes: {
+          tenantId,
+          projectId,
+          userId: userId || "anonymous",
+        },
+      },
+      async (span) => {
+        reply.header(
+          "traceparent",
+          formatTraceparent(span.traceId, span.spanId),
         );
 
-        if (response && response.usage) {
-          const usageObj = response.usage as Record<string, number | undefined>;
-          inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
-          outputTokens = usageObj.completionTokens ?? usageObj.outputTokens;
+        const { sanitizeInputText, validateOutput } =
+          await import("./domain/guardrails.js");
+        const { buildChatPrompt } =
+          await import("./domain/prompt-templates.js");
+        const { computePromptHash } = await import("./domain/prompt-hash.js");
+        const { constructionPMAgent } =
+          await import("./mastra/agents/construction-pm.agent.js");
+        const { tenantContext } = await import("@pillar/database");
+        const { z } = await import("zod");
 
-          if (inputTokens !== undefined && outputTokens !== undefined) {
-            estimatedCostUsd = Number(
-              (inputTokens * 0.00000015 + outputTokens * 0.0000006).toFixed(6),
+        const sanitizedMessage = sanitizeInputText(message);
+        const sanitizedHistory = history
+          ? history.map((msg) => ({
+              role: msg.role,
+              content: sanitizeInputText(msg.content),
+            }))
+          : undefined;
+
+        const prompt = buildChatPrompt(
+          sanitizedMessage,
+          projectId,
+          tenantId,
+          sanitizedHistory,
+        );
+        const promptHash = computePromptHash(prompt);
+        span.attributes.promptHash = promptHash;
+
+        const startTime = Date.now();
+        let status = "success";
+        let errorMsg: string | undefined;
+        let responseText = "";
+        let inputTokens: number | undefined;
+        let outputTokens: number | undefined;
+        let estimatedCostUsd: number | undefined;
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 30_000);
+
+        try {
+          await tenantContext.run({ tenantId, userId }, async () => {
+            const response = await constructionPMAgent.generate(prompt, {
+              abortSignal: controller.signal,
+            });
+
+            responseText = response?.text || "";
+
+            validateOutput(
+              responseText,
+              z.string().min(1, "LLM agent output text cannot be empty"),
             );
-          }
+
+            if (response && response.usage) {
+              const usageObj = response.usage as Record<
+                string,
+                number | undefined
+              >;
+              inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
+              outputTokens = usageObj.completionTokens ?? usageObj.outputTokens;
+
+              if (inputTokens !== undefined && outputTokens !== undefined) {
+                estimatedCostUsd = Number(
+                  (inputTokens * 0.00000015 + outputTokens * 0.0000006).toFixed(
+                    6,
+                  ),
+                );
+              }
+            }
+          });
+        } catch (err: unknown) {
+          errorMsg = (err as Error).message || String(err);
+          status = errorMsg.includes("Guardrail")
+            ? "guardrail_rejected"
+            : "failed";
+          app.log.error(
+            { err, tenantId, projectId },
+            "Error during conversational AI chat reasoning",
+          );
+          return reply.internalServerError(errorMsg);
+        } finally {
+          clearTimeout(timeoutId);
         }
-      });
-    } catch (err: unknown) {
-      errorMsg = (err as Error).message || String(err);
-      status = errorMsg.includes("Guardrail") ? "guardrail_rejected" : "failed";
-      app.log.error(
-        { err, tenantId, projectId },
-        "Error during conversational AI chat reasoning",
-      );
-      return reply.internalServerError(errorMsg);
-    } finally {
-      clearTimeout(timeoutId);
-    }
 
-    const durationMs = Date.now() - startTime;
+        const durationMs = Date.now() - startTime;
 
-    const runLog = await prisma.pillarAIRunLog.create({
-      data: {
-        tenantId,
-        projectId,
-        triggerEventId: null,
-        status,
-        durationMs,
-        modelUsed:
-          (constructionPMAgent.model as string) || "google/gemini-2.5-flash",
-        promptHash,
-        inputTokens: inputTokens ?? null,
-        outputTokens: outputTokens ?? null,
-        estimatedCostUsd: estimatedCostUsd ?? null,
-        error: errorMsg || null,
+        const runLog = await prisma.pillarAIRunLog.create({
+          data: {
+            tenantId,
+            projectId,
+            triggerEventId: null,
+            status,
+            durationMs,
+            modelUsed:
+              (constructionPMAgent.model as string) ||
+              "google/gemini-2.5-flash",
+            promptHash,
+            inputTokens: inputTokens ?? null,
+            outputTokens: outputTokens ?? null,
+            estimatedCostUsd: estimatedCostUsd ?? null,
+            error: errorMsg || null,
+          },
+        });
+
+        return {
+          response: responseText,
+          usage: {
+            inputTokens,
+            outputTokens,
+            estimatedCostUsd,
+          },
+          runId: runLog.id,
+          timestamp: new Date().toISOString(),
+        };
       },
-    });
-
-    return {
-      response: responseText,
-      usage: {
-        inputTokens,
-        outputTokens,
-        estimatedCostUsd,
-      },
-      runId: runLog.id,
-      timestamp: new Date().toISOString(),
-    };
+    );
   });
 
   // RAG Document Embedding Ingestion Endpoint (POST /documents/embed)
@@ -206,32 +238,59 @@ export async function buildApp() {
       );
     }
 
-    const { ingestDocumentChunks } =
-      await import("./domain/embedding.service.js");
+    const { traceAsync, formatTraceparent } =
+      await import("./common/tracer.js");
+    const traceparentHeader = request.headers.traceparent as string | undefined;
 
-    try {
-      const { chunksIngested } = await ingestDocumentChunks({
-        tenantId,
-        projectId,
-        documentId,
-        documentName,
-        documentType,
-        content,
-      });
+    return traceAsync(
+      {
+        name: "http-post-documents-embed",
+        traceparent: traceparentHeader,
+        attributes: {
+          tenantId,
+          projectId: projectId || "none",
+          documentId,
+          documentName,
+        },
+      },
+      async (span) => {
+        reply.header(
+          "traceparent",
+          formatTraceparent(span.traceId, span.spanId),
+        );
 
-      return {
-        success: true,
-        documentId,
-        chunksIngested,
-        message: `Successfully ingested ${chunksIngested} document vector chunks for RAG retrieval`,
-      };
-    } catch (err: unknown) {
-      app.log.error(
-        { err, tenantId, documentId },
-        "Failed to ingest document chunks for vector search",
-      );
-      return reply.internalServerError("Failed to ingest document embeddings");
-    }
+        const { ingestDocumentChunks } =
+          await import("./domain/embedding.service.js");
+
+        try {
+          const { chunksIngested } = await ingestDocumentChunks({
+            tenantId,
+            projectId,
+            documentId,
+            documentName,
+            documentType,
+            content,
+          });
+
+          span.attributes.chunksIngested = chunksIngested;
+
+          return {
+            success: true,
+            documentId,
+            chunksIngested,
+            message: `Successfully ingested ${chunksIngested} document vector chunks for RAG retrieval`,
+          };
+        } catch (err: unknown) {
+          app.log.error(
+            { err, tenantId, documentId },
+            "Failed to ingest document chunks for vector search",
+          );
+          return reply.internalServerError(
+            "Failed to ingest document embeddings",
+          );
+        }
+      },
+    );
   });
 
   app.addHook("onClose", async () => {
