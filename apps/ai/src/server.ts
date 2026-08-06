@@ -304,6 +304,88 @@ export async function buildApp() {
     );
   });
 
+  // Human-in-the-Loop Intelligence Card Approval Endpoint (POST /cards/approve)
+  app.post<{
+    Body: {
+      tenantId: string;
+      userId: string;
+      cardId: string;
+      decision: "approve" | "reject";
+      notes?: string;
+    };
+  }>("/cards/approve", async (request, reply) => {
+    const { tenantId, userId, cardId, decision, notes } = request.body || {};
+
+    if (!tenantId || !userId || !cardId || !decision) {
+      return reply.badRequest(
+        "tenantId, userId, cardId, and decision ('approve' | 'reject') are required",
+      );
+    }
+
+    const { traceAsync, formatTraceparent } =
+      await import("./common/tracer.js");
+    const traceparentHeader = request.headers.traceparent as string | undefined;
+
+    return traceAsync(
+      {
+        name: "http-post-cards-approve",
+        traceparent: traceparentHeader,
+        attributes: {
+          tenantId,
+          userId,
+          cardId,
+          decision,
+        },
+      },
+      async (span) => {
+        reply.header(
+          "traceparent",
+          formatTraceparent(span.traceId, span.spanId),
+        );
+
+        const { processHumanApproval } =
+          await import("./domain/autonomous-approval.service.js");
+
+        try {
+          const result = await processHumanApproval({
+            tenantId,
+            userId,
+            cardId,
+            decision,
+            notes,
+          });
+
+          span.attributes.status = result.status;
+
+          return {
+            success: true,
+            cardId: result.cardId,
+            status: result.status,
+            reviewedById: result.reviewedById,
+            reviewedAt: result.reviewedAt,
+            summary: result.summary,
+          };
+        } catch (err: unknown) {
+          const errorMsg = (err as Error).message || String(err);
+          app.log.error(
+            { err, tenantId, cardId },
+            "Failed to process human PM intelligence card approval decision",
+          );
+
+          if (errorMsg.includes("not found")) {
+            return reply.notFound(errorMsg);
+          }
+          if (errorMsg.includes("cannot be updated")) {
+            return reply.badRequest(errorMsg);
+          }
+          return reply.internalServerError(
+            "Failed to process card approval decision",
+          );
+        }
+      },
+    );
+  });
+
   app.addHook("onClose", async () => {
     await prisma.$disconnect();
   });
