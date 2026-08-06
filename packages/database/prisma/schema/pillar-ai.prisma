@@ -68,3 +68,24 @@ model PillarAIRunLog {
   @@index([status])
   @@map("pillar_ai_run_logs")
 }
+
+model DocumentEmbedding {
+  id           String   @id @default(uuid())
+  tenantId     String
+  projectId    String?
+  documentId   String
+  documentName String   @db.VarChar(255)
+  documentType String   @db.VarChar(50) // contract | spec | submittal | blueprint | general
+  chunkIndex   Int
+  content      String   @db.Text
+  vector       Float[]
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([documentId])
+  @@index([tenantId, documentType])
+  @@map("document_embeddings")
+}
+

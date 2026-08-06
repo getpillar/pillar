@@ -4,7 +4,12 @@ import { pillarAIQueue } from "@/common/queues.js";
 import { randomUUID, randomBytes } from "node:crypto";
 import { redis, createRedisConnection } from "@/common/redis.js";
 import { pillarAIConfig, serverConfig } from "@pillar/config";
-import type { ChatMessage, AIChatResponse } from "@pillar/shared";
+import type {
+  ChatMessage,
+  AIChatResponse,
+  EmbedDocumentInput,
+  EmbedDocumentResponse,
+} from "@pillar/shared";
 
 function getUserId(requestUser: unknown): string | undefined {
   if (
@@ -21,6 +26,71 @@ function getUserId(requestUser: unknown): string | undefined {
 }
 
 export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
+  // POST /pillar-ai/documents/embed — Ingest document content for RAG vector retrieval
+  fastify.post<{
+    Body: EmbedDocumentInput;
+  }>("/documents/embed", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const { projectId, documentId, documentName, documentType, content } =
+      request.body || {};
+
+    if (!documentId || !documentName || !content) {
+      return reply.badRequest(
+        "documentId, documentName, and content are required",
+      );
+    }
+
+    if (!tenantId) {
+      return reply.badRequest("tenantId context is required");
+    }
+
+    if (projectId) {
+      const project = await prisma.project.findFirst({
+        where: { id: projectId, tenantId },
+      });
+      if (!project) {
+        return reply.notFound("Project not found or access denied");
+      }
+    }
+
+    const aiPort = pillarAIConfig.port || 4100;
+    const aiUrl = `http://127.0.0.1:${aiPort}/documents/embed`;
+
+    try {
+      const response = await fetch(aiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tenantId,
+          projectId,
+          documentId,
+          documentName,
+          documentType,
+          content,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        return reply.status(response.status).send({
+          error: "PillarAI microservice returned an error",
+          details: errorText,
+        });
+      }
+
+      const data = (await response.json()) as EmbedDocumentResponse;
+      return data;
+    } catch (err: unknown) {
+      request.log.error(
+        { err, documentId, tenantId },
+        "Failed to reach PillarAI microservice for document embedding",
+      );
+      return reply.internalServerError(
+        "Failed to communicate with PillarAI engine",
+      );
+    }
+  });
+
   // POST /pillar-ai/chat — Conversational AI with project-scoped context
   fastify.post<{
     Body: {

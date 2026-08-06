@@ -2,6 +2,8 @@ import { api } from "@/lib/api/core";
 import type {
   AIChatInput,
   AIChatResponse,
+  EmbedDocumentInput,
+  EmbedDocumentResponse,
   IntelligenceCard,
   PillarAIRunLog,
 } from "@pillar/shared";
@@ -92,6 +94,16 @@ export const pillarAIApi = {
 
   chat: async (data: AIChatInput): Promise<AIChatResponse> => {
     const res = await api.post<AIChatResponse>("/pillar-ai/chat", data);
+    return res.data;
+  },
+
+  embedDocument: async (
+    data: EmbedDocumentInput,
+  ): Promise<EmbedDocumentResponse> => {
+    const res = await api.post<EmbedDocumentResponse>(
+      "/pillar-ai/documents/embed",
+      data,
+    );
     return res.data;
   },
 
