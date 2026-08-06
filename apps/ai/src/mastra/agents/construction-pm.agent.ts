@@ -8,6 +8,7 @@ import { createIntelligenceCardTool } from "../tools/create-intelligence-card.to
 import { searchDocumentsTool } from "../tools/search-documents.tool.js";
 import { analyzeChangeOrderImpactTool } from "../tools/analyze-change-order-impact.tool.js";
 import { analyzeWeatherScheduleImpactTool } from "../tools/analyze-weather-schedule-impact.tool.js";
+import { predictEvmTool } from "../tools/predict-evm.tool.js";
 import { CONSTRUCTION_PM_INSTRUCTIONS } from "../../domain/prompt-templates.js";
 import { pillarAIConfig } from "@pillar/config";
 
@@ -26,5 +27,6 @@ export const constructionPMAgent = new Agent({
     searchDocuments: searchDocumentsTool,
     analyzeChangeOrderImpact: analyzeChangeOrderImpactTool,
     analyzeWeatherScheduleImpact: analyzeWeatherScheduleImpactTool,
+    predictEvm: predictEvmTool,
   },
 });
