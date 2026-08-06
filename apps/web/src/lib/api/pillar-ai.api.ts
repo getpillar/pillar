@@ -4,6 +4,8 @@ import type {
   AIChatResponse,
   EmbedDocumentInput,
   EmbedDocumentResponse,
+  AICostAggregationParams,
+  AICostAggregationResponse,
   IntelligenceCard,
   PillarAIRunLog,
 } from "@pillar/shared";
@@ -111,6 +113,15 @@ export const pillarAIApi = {
     params?: GetRunLogsParams,
   ): Promise<{ runs: PillarAIRunLog[] }> => {
     const res = await api.get<{ runs: PillarAIRunLog[] }>("/pillar-ai/runs", {
+      params,
+    });
+    return res.data;
+  },
+
+  getCostAggregation: async (
+    params?: AICostAggregationParams,
+  ): Promise<AICostAggregationResponse> => {
+    const res = await api.get<AICostAggregationResponse>("/pillar-ai/costs", {
       params,
     });
     return res.data;

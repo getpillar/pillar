@@ -10,7 +10,9 @@ import {
   XCircle,
   Loader2,
   RefreshCw,
+  DollarSign,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export function AIRunsPage() {
   const { data, isLoading, isError, refetch } = useQuery({
@@ -47,12 +49,22 @@ export function AIRunsPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => refetch()}
-          className="p-2.5 rounded-xl bg-[#121212] border border-[#1E1E1E] text-zinc-400 hover:text-white transition-colors self-start sm:self-auto"
-        >
-          <RefreshCw className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-3">
+          <Link
+            to="/pillar-ai/costs"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#121212] border border-[#1E1E1E] text-xs font-medium text-zinc-300 hover:text-white hover:border-[#2A2A2A] transition-colors"
+          >
+            <DollarSign className="h-4 w-4 text-emerald-400" />
+            <span>Cost Dashboard</span>
+          </Link>
+
+          <button
+            onClick={() => refetch()}
+            className="p-2.5 rounded-xl bg-[#121212] border border-[#1E1E1E] text-zinc-400 hover:text-white transition-colors"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* Aggregate Metric Cards */}

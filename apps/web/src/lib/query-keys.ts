@@ -345,4 +345,6 @@ export const pillarAIKeys = {
   card: (id: string) => [...pillarAIKeys.all, "card", id] as const,
   runs: (filters?: Record<string, unknown>) =>
     [...pillarAIKeys.all, "runs", filters ?? {}] as const,
+  costs: (filters?: Record<string, unknown>) =>
+    [...pillarAIKeys.all, "costs", filters ?? {}] as const,
 };
