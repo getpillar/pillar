@@ -149,3 +149,34 @@ export interface AIChatResponse {
   runId?: string;
   timestamp: string;
 }
+
+export type DocumentCategoryType =
+  | "contract"
+  | "spec"
+  | "submittal"
+  | "blueprint"
+  | "general";
+
+export interface EmbedDocumentInput {
+  projectId?: string;
+  documentId: string;
+  documentName: string;
+  documentType?: DocumentCategoryType;
+  content: string;
+}
+
+export interface EmbedDocumentResponse {
+  success: boolean;
+  documentId: string;
+  chunksIngested: number;
+  message: string;
+}
+
+export interface DocumentSearchResult {
+  documentId: string;
+  documentName: string;
+  documentType: string;
+  chunkIndex: number;
+  content: string;
+  score: number;
+}

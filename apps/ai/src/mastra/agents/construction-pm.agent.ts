@@ -5,6 +5,7 @@ import { getBudgetStatusTool } from "../tools/get-budget-status.tool.js";
 import { getRiskRadarTool } from "../tools/get-risk-radar.tool.js";
 import { getActiveRfisTool } from "../tools/get-active-rfis.tool.js";
 import { createIntelligenceCardTool } from "../tools/create-intelligence-card.tool.js";
+import { searchDocumentsTool } from "../tools/search-documents.tool.js";
 import { CONSTRUCTION_PM_INSTRUCTIONS } from "../../domain/prompt-templates.js";
 import { pillarAIConfig } from "@pillar/config";
 
@@ -20,5 +21,6 @@ export const constructionPMAgent = new Agent({
     getRiskRadar: getRiskRadarTool,
     getActiveRfis: getActiveRfisTool,
     createIntelligenceCard: createIntelligenceCardTool,
+    searchDocuments: searchDocumentsTool,
   },
 });

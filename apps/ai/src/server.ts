@@ -180,6 +180,60 @@ export async function buildApp() {
     };
   });
 
+  // RAG Document Embedding Ingestion Endpoint (POST /documents/embed)
+  app.post<{
+    Body: {
+      tenantId: string;
+      projectId?: string;
+      documentId: string;
+      documentName: string;
+      documentType?: string;
+      content: string;
+    };
+  }>("/documents/embed", async (request, reply) => {
+    const {
+      tenantId,
+      projectId,
+      documentId,
+      documentName,
+      documentType,
+      content,
+    } = request.body || {};
+
+    if (!tenantId || !documentId || !documentName || !content) {
+      return reply.badRequest(
+        "tenantId, documentId, documentName, and content are required",
+      );
+    }
+
+    const { ingestDocumentChunks } =
+      await import("./domain/embedding.service.js");
+
+    try {
+      const { chunksIngested } = await ingestDocumentChunks({
+        tenantId,
+        projectId,
+        documentId,
+        documentName,
+        documentType,
+        content,
+      });
+
+      return {
+        success: true,
+        documentId,
+        chunksIngested,
+        message: `Successfully ingested ${chunksIngested} document vector chunks for RAG retrieval`,
+      };
+    } catch (err: unknown) {
+      app.log.error(
+        { err, tenantId, documentId },
+        "Failed to ingest document chunks for vector search",
+      );
+      return reply.internalServerError("Failed to ingest document embeddings");
+    }
+  });
+
   app.addHook("onClose", async () => {
     await prisma.$disconnect();
   });
