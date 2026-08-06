@@ -7,6 +7,7 @@ import { getActiveRfisTool } from "../tools/get-active-rfis.tool.js";
 import { createIntelligenceCardTool } from "../tools/create-intelligence-card.tool.js";
 import { searchDocumentsTool } from "../tools/search-documents.tool.js";
 import { analyzeChangeOrderImpactTool } from "../tools/analyze-change-order-impact.tool.js";
+import { analyzeWeatherScheduleImpactTool } from "../tools/analyze-weather-schedule-impact.tool.js";
 import { CONSTRUCTION_PM_INSTRUCTIONS } from "../../domain/prompt-templates.js";
 import { pillarAIConfig } from "@pillar/config";
 
@@ -24,5 +25,6 @@ export const constructionPMAgent = new Agent({
     createIntelligenceCard: createIntelligenceCardTool,
     searchDocuments: searchDocumentsTool,
     analyzeChangeOrderImpact: analyzeChangeOrderImpactTool,
+    analyzeWeatherScheduleImpact: analyzeWeatherScheduleImpactTool,
   },
 });
