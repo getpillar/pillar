@@ -1,6 +1,7 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { searchDocumentVectors } from "../../domain/embedding.service.js";
+import { traceAsync } from "@/common/tracer.js";
 
 const DocumentSearchResultSchema = z.object({
   documentId: z.string(),
@@ -36,18 +37,33 @@ export const searchDocumentsTool = createTool({
     results: z.array(DocumentSearchResultSchema),
   }),
   execute: async ({ tenantId, projectId, query, documentType, limit }) => {
-    const results = await searchDocumentVectors({
-      tenantId,
-      projectId,
-      query,
-      documentType,
-      limit: limit || 5,
-    });
+    return traceAsync(
+      {
+        name: "tool-search-documents",
+        attributes: {
+          tenantId,
+          projectId: projectId || "none",
+          query,
+          documentType: documentType || "all",
+        },
+      },
+      async (span) => {
+        const results = await searchDocumentVectors({
+          tenantId,
+          projectId,
+          query,
+          documentType,
+          limit: limit || 5,
+        });
 
-    return {
-      query,
-      totalResults: results.length,
-      results,
-    };
+        span.attributes.totalResults = results.length;
+
+        return {
+          query,
+          totalResults: results.length,
+          results,
+        };
+      },
+    );
   },
 });
