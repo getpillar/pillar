@@ -100,6 +100,8 @@ export async function buildApp() {
           await import("./domain/guardrails.js");
         const { buildChatPrompt } =
           await import("./domain/prompt-templates.js");
+        const { formatProjectMemoryContext } =
+          await import("./domain/project-memory.service.js");
         const { computePromptHash } = await import("./domain/prompt-hash.js");
         const { constructionPMAgent } =
           await import("./mastra/agents/construction-pm.agent.js");
@@ -114,11 +116,17 @@ export async function buildApp() {
             }))
           : undefined;
 
+        const memoryContext = await formatProjectMemoryContext(
+          tenantId,
+          projectId,
+        );
+
         const prompt = buildChatPrompt(
           sanitizedMessage,
           projectId,
           tenantId,
           sanitizedHistory,
+          memoryContext,
         );
         const promptHash = computePromptHash(prompt);
         span.attributes.promptHash = promptHash;
