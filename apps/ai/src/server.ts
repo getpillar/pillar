@@ -102,6 +102,8 @@ export async function buildApp() {
           await import("./domain/prompt-templates.js");
         const { formatProjectMemoryContext } =
           await import("./domain/project-memory.service.js");
+        const { formatOrgLearningContext } =
+          await import("./domain/org-learning.service.js");
         const { computePromptHash } = await import("./domain/prompt-hash.js");
         const { constructionPMAgent } =
           await import("./mastra/agents/construction-pm.agent.js");
@@ -116,10 +118,10 @@ export async function buildApp() {
             }))
           : undefined;
 
-        const memoryContext = await formatProjectMemoryContext(
-          tenantId,
-          projectId,
-        );
+        const [memoryContext, orgLearningContext] = await Promise.all([
+          formatProjectMemoryContext(tenantId, projectId),
+          formatOrgLearningContext(tenantId),
+        ]);
 
         const prompt = buildChatPrompt(
           sanitizedMessage,
@@ -127,6 +129,7 @@ export async function buildApp() {
           tenantId,
           sanitizedHistory,
           memoryContext,
+          orgLearningContext,
         );
         const promptHash = computePromptHash(prompt);
         span.attributes.promptHash = promptHash;
