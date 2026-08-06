@@ -10,6 +10,7 @@ import { analyzeChangeOrderImpactTool } from "../tools/analyze-change-order-impa
 import { analyzeWeatherScheduleImpactTool } from "../tools/analyze-weather-schedule-impact.tool.js";
 import { predictEvmTool } from "../tools/predict-evm.tool.js";
 import { manageProjectMemoryTool } from "../tools/manage-project-memory.tool.js";
+import { analyzeOrgPatternsTool } from "../tools/analyze-org-patterns.tool.js";
 import { CONSTRUCTION_PM_INSTRUCTIONS } from "../../domain/prompt-templates.js";
 import { pillarAIConfig } from "@pillar/config";
 
@@ -30,5 +31,6 @@ export const constructionPMAgent = new Agent({
     analyzeWeatherScheduleImpact: analyzeWeatherScheduleImpactTool,
     predictEvm: predictEvmTool,
     manageProjectMemory: manageProjectMemoryTool,
+    analyzeOrgPatterns: analyzeOrgPatternsTool,
   },
 });

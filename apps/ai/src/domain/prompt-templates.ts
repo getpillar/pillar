@@ -82,6 +82,7 @@ export function buildChatPrompt(
   tenantId: string,
   history?: ChatMessage[],
   memoryContext?: string,
+  orgLearningContext?: string,
 ): string {
   const formattedHistory =
     history && history.length > 0
@@ -91,13 +92,14 @@ export function buildChatPrompt(
       : "No previous history.";
 
   const memoryBlock = memoryContext ? `\n${memoryContext}\n` : "";
+  const orgBlock = orgLearningContext ? `\n${orgLearningContext}\n` : "";
 
   return `
 Project Scoped Interactive Assistant Mode:
 
 Project ID: ${projectId}
 Tenant ID: ${tenantId}
-${memoryBlock}
+${memoryBlock}${orgBlock}
 Previous Conversation History:
 ${formattedHistory}
 
@@ -106,7 +108,7 @@ ${message}
 
 Instructions:
 1. Always call \`getProjectContext\` with tenantId: "${tenantId}" and projectId: "${projectId}" to load real-time project state.
-2. Call \`getScheduleImpact\`, \`getBudgetStatus\`, \`getRiskRadar\`, \`getActiveRfis\`, \`searchDocuments\`, or \`manageProjectMemory\` as needed to answer specific aspects of the user prompt.
+2. Call \`getScheduleImpact\`, \`getBudgetStatus\`, \`getRiskRadar\`, \`getActiveRfis\`, \`searchDocuments\`, \`manageProjectMemory\`, or \`analyzeOrgPatterns\` as needed to answer specific aspects of the user prompt.
 3. Provide a clear, professional, and actionable response directly answering the user query grounded in the retrieved tool data.
 `;
 }
