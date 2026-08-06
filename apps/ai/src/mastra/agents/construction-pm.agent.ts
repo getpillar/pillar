@@ -12,6 +12,7 @@ import { predictEvmTool } from "../tools/predict-evm.tool.js";
 import { manageProjectMemoryTool } from "../tools/manage-project-memory.tool.js";
 import { analyzeOrgPatternsTool } from "../tools/analyze-org-patterns.tool.js";
 import { detectPredictiveBottlenecksTool } from "../tools/detect-predictive-bottlenecks.tool.js";
+import { extractSubmittalLogTasksTool } from "../tools/extract-submittal-log-tasks.tool.js";
 import { CONSTRUCTION_PM_INSTRUCTIONS } from "../../domain/prompt-templates.js";
 import { pillarAIConfig } from "@pillar/config";
 
@@ -34,5 +35,6 @@ export const constructionPMAgent = new Agent({
     manageProjectMemory: manageProjectMemoryTool,
     analyzeOrgPatterns: analyzeOrgPatternsTool,
     detectPredictiveBottlenecks: detectPredictiveBottlenecksTool,
+    extractSubmittalLogTasks: extractSubmittalLogTasksTool,
   },
 });
