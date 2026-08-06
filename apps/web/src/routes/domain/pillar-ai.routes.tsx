@@ -13,6 +13,12 @@ const AIRunsPage = lazy(() =>
   })),
 );
 
+const AICostDashboardPage = lazy(() =>
+  import("@/features/pillar-ai/pages/AICostDashboardPage").then((m) => ({
+    default: m.AICostDashboardPage,
+  })),
+);
+
 export const PillarAIRoutes = (
   <>
     <Route path="/pillar-ai/cards" element={<IntelligenceCardsPage />} />
@@ -21,5 +27,6 @@ export const PillarAIRoutes = (
       element={<IntelligenceCardsPage />}
     />
     <Route path="/pillar-ai/runs" element={<AIRunsPage />} />
+    <Route path="/pillar-ai/costs" element={<AICostDashboardPage />} />
   </>
 );

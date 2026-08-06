@@ -180,3 +180,36 @@ export interface DocumentSearchResult {
   content: string;
   score: number;
 }
+
+export interface AICostAggregationParams {
+  projectId?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface ModelCostBreakdown {
+  model: string;
+  costUsd: number;
+  runs: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface DailyCostBreakdown {
+  date: string;
+  costUsd: number;
+  runs: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface AICostAggregationResponse {
+  totalCostUsd: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalRuns: number;
+  successRate: number;
+  avgDurationMs: number;
+  breakdownByModel: ModelCostBreakdown[];
+  dailyCosts: DailyCostBreakdown[];
+}

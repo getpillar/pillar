@@ -9,6 +9,9 @@ import type {
   AIChatResponse,
   EmbedDocumentInput,
   EmbedDocumentResponse,
+  AICostAggregationResponse,
+  ModelCostBreakdown,
+  DailyCostBreakdown,
 } from "@pillar/shared";
 
 function getUserId(requestUser: unknown): string | undefined {
@@ -26,6 +29,119 @@ function getUserId(requestUser: unknown): string | undefined {
 }
 
 export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
+  // GET /pillar-ai/costs — AI cost, token usage, and model performance aggregation
+  fastify.get<{
+    Querystring: { projectId?: string; startDate?: string; endDate?: string };
+  }>("/costs", async (request) => {
+    const tenantId = request.tenantId;
+    const { projectId, startDate, endDate } = request.query;
+
+    const where: Record<string, unknown> = {};
+    if (tenantId) where.tenantId = tenantId;
+    if (projectId) where.projectId = projectId;
+
+    if (startDate || endDate) {
+      const createdAtFilter: Record<string, Date> = {};
+      if (startDate) createdAtFilter.gte = new Date(startDate);
+      if (endDate) createdAtFilter.lte = new Date(endDate);
+      where.createdAt = createdAtFilter;
+    }
+
+    const runs = await prisma.pillarAIRunLog.findMany({
+      where,
+      select: {
+        id: true,
+        status: true,
+        durationMs: true,
+        modelUsed: true,
+        inputTokens: true,
+        outputTokens: true,
+        estimatedCostUsd: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    let totalCostUsd = 0;
+    let totalInputTokens = 0;
+    let totalOutputTokens = 0;
+    let totalDurationMs = 0;
+    let successfulRuns = 0;
+
+    const modelMap = new Map<string, ModelCostBreakdown>();
+    const dailyMap = new Map<string, DailyCostBreakdown>();
+
+    for (const run of runs) {
+      const cost = Number(run.estimatedCostUsd || 0);
+      const inputT = run.inputTokens || 0;
+      const outputT = run.outputTokens || 0;
+      const duration = run.durationMs || 0;
+      const model = run.modelUsed || "unknown";
+      const dateStr = run.createdAt.toISOString().split("T")[0] || "unknown";
+
+      totalCostUsd += cost;
+      totalInputTokens += inputT;
+      totalOutputTokens += outputT;
+      totalDurationMs += duration;
+      if (run.status === "success") {
+        successfulRuns += 1;
+      }
+
+      // Model breakdown accumulation
+      const existingModel = modelMap.get(model) || {
+        model,
+        costUsd: 0,
+        runs: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+      };
+      existingModel.costUsd = Number((existingModel.costUsd + cost).toFixed(6));
+      existingModel.runs += 1;
+      existingModel.inputTokens += inputT;
+      existingModel.outputTokens += outputT;
+      modelMap.set(model, existingModel);
+
+      // Daily cost accumulation
+      const existingDaily = dailyMap.get(dateStr) || {
+        date: dateStr,
+        costUsd: 0,
+        runs: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+      };
+      existingDaily.costUsd = Number((existingDaily.costUsd + cost).toFixed(6));
+      existingDaily.runs += 1;
+      existingDaily.inputTokens += inputT;
+      existingDaily.outputTokens += outputT;
+      dailyMap.set(dateStr, existingDaily);
+    }
+
+    const totalRuns = runs.length;
+    const successRate =
+      totalRuns > 0
+        ? Number(((successfulRuns / totalRuns) * 100).toFixed(1))
+        : 100;
+    const avgDurationMs =
+      totalRuns > 0 ? Math.round(totalDurationMs / totalRuns) : 0;
+
+    const response: AICostAggregationResponse = {
+      totalCostUsd: Number(totalCostUsd.toFixed(6)),
+      totalInputTokens,
+      totalOutputTokens,
+      totalRuns,
+      successRate,
+      avgDurationMs,
+      breakdownByModel: Array.from(modelMap.values()).sort(
+        (a, b) => b.costUsd - a.costUsd,
+      ),
+      dailyCosts: Array.from(dailyMap.values()).sort((a, b) =>
+        a.date.localeCompare(b.date),
+      ),
+    };
+
+    return response;
+  });
+
   // POST /pillar-ai/documents/embed — Ingest document content for RAG vector retrieval
   fastify.post<{
     Body: EmbedDocumentInput;
