@@ -6,6 +6,10 @@ module.exports = {
     "plugin:@typescript-eslint/recommended",
     "plugin:security/recommended-legacy",
   ],
+  env: {
+    node: true,
+    es2022: true,
+  },
   rules: {
     "@typescript-eslint/no-explicit-any": "error",
     "@typescript-eslint/no-unused-vars": [
