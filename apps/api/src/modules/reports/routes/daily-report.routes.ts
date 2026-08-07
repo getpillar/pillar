@@ -376,4 +376,52 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
       return sendSuccess(reply, result.data);
     },
   );
+
+  fastify.get(
+    "/projects/:projectId/field-intelligence",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const { startDate, endDate } = request.query as {
+        startDate?: string;
+        endDate?: string;
+      };
+
+      const result = await DailyReportService.getProjectFieldIntelligenceRollup(
+        projectId,
+        tenantId,
+        startDate,
+        endDate,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/projects/:projectId/executive-summary",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const { startDate, endDate } = (request.body || {}) as {
+        startDate?: string;
+        endDate?: string;
+      };
+
+      const result = await DailyReportService.generateExecutiveSummary(
+        projectId,
+        tenantId,
+        startDate,
+        endDate,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

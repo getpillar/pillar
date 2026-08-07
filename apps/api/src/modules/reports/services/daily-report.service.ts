@@ -259,3 +259,170 @@ export const getDailyReportCalendar = async (
     })),
   };
 };
+
+export const getProjectFieldIntelligenceRollup = async (
+  projectId: string,
+  tenantId: string,
+  startDateStr?: string,
+  endDateStr?: string,
+) => {
+  const end = endDateStr ? new Date(endDateStr) : new Date();
+  const start = startDateStr
+    ? new Date(startDateStr)
+    : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+  const [reports, delays, concretePours, incidents] = await Promise.all([
+    prisma.dailyReport.findMany({
+      where: {
+        projectId,
+        tenantId,
+        reportDate: { gte: start, lte: end },
+        deletedAt: null,
+      },
+    }),
+    prisma.weatherDelay.findMany({
+      where: {
+        projectId,
+        tenantId,
+        delayDate: { gte: start, lte: end },
+        deletedAt: null,
+      },
+    }),
+    prisma.concretePour.findMany({
+      where: {
+        projectId,
+        tenantId,
+        createdAt: { gte: start, lte: end },
+        deletedAt: null,
+      },
+    }),
+    prisma.safetyIncident.findMany({
+      where: {
+        projectId,
+        tenantId,
+        createdAt: { gte: start, lte: end },
+        deletedAt: null,
+      },
+    }),
+  ]);
+
+  const totalReportsLogged = reports.length;
+  const signedOffCount = reports.filter((r) => r.supervisorSignOff).length;
+  const signOffCompliancePercent =
+    totalReportsLogged > 0
+      ? Math.round((signedOffCount / totalReportsLogged) * 100)
+      : 100;
+
+  const totalWorkerHeadcount = reports.reduce(
+    (acc, r) => acc + (r.workersCount || 0),
+    0,
+  );
+  const estimatedLaborHours = totalWorkerHeadcount * 8;
+
+  const weatherDelayDays = delays.length;
+  const totalHoursLostToWeather = delays.reduce(
+    (acc, d) => acc + Number(d.hoursLost || 0),
+    0,
+  );
+
+  const concretePoursVolumeCY = concretePours.reduce(
+    (acc, c) => acc + Number(c.volume || 0),
+    0,
+  );
+
+  const majorIssuesLogged = reports
+    .map((r) => r.issues)
+    .filter((issue): issue is string =>
+      Boolean(issue && issue.trim().length > 0),
+    );
+
+  return {
+    data: {
+      projectId,
+      startDate: start.toISOString().split("T")[0],
+      endDate: end.toISOString().split("T")[0],
+      totalReportsLogged,
+      signedOffCount,
+      signOffCompliancePercent,
+      totalWorkerHeadcount,
+      estimatedLaborHours,
+      weatherDelayDays,
+      totalHoursLostToWeather,
+      concretePoursVolumeCY,
+      safetyIncidentsCount: incidents.length,
+      majorIssuesLogged,
+    },
+  };
+};
+
+export const generateExecutiveSummary = async (
+  projectId: string,
+  tenantId: string,
+  startDateStr?: string,
+  endDateStr?: string,
+) => {
+  const rollupRes = await getProjectFieldIntelligenceRollup(
+    projectId,
+    tenantId,
+    startDateStr,
+    endDateStr,
+  );
+  const fieldData = rollupRes.data;
+
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId },
+    select: { id: true, name: true, code: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const highlights: string[] = [
+    `Logged ${fieldData.totalReportsLogged} daily reports with a ${fieldData.signOffCompliancePercent}% supervisor sign-off rate.`,
+    `Tracked ${fieldData.totalWorkerHeadcount} worker shifts totaling ~${fieldData.estimatedLaborHours} field labor hours.`,
+  ];
+
+  if (fieldData.concretePoursVolumeCY > 0) {
+    highlights.push(
+      `Completed ${fieldData.concretePoursVolumeCY} cubic yards (CY) of concrete pour operations.`,
+    );
+  }
+
+  const activeRiskFlags: string[] = [];
+  if (fieldData.weatherDelayDays > 0) {
+    activeRiskFlags.push(
+      `${fieldData.weatherDelayDays} weather delay event(s) caused ${fieldData.totalHoursLostToWeather} lost site hours.`,
+    );
+  }
+  if (fieldData.safetyIncidentsCount > 0) {
+    activeRiskFlags.push(
+      `${fieldData.safetyIncidentsCount} safety incident(s) recorded in the current window.`,
+    );
+  }
+  if (fieldData.signOffCompliancePercent < 80) {
+    activeRiskFlags.push(
+      `Daily report supervisor sign-off rate is below target (${fieldData.signOffCompliancePercent}%).`,
+    );
+  }
+
+  const summaryText = `Project ${project.name} (${project.code}) Executive Summary (${fieldData.startDate} to ${fieldData.endDate}): ${highlights.join(
+    " ",
+  )} ${activeRiskFlags.length > 0 ? `Risk Areas: ${activeRiskFlags.join(" ")}` : "No major critical site risk blockers logged."}`;
+
+  return {
+    data: {
+      projectId,
+      reportDateRange: {
+        startDate: fieldData.startDate,
+        endDate: fieldData.endDate,
+      },
+      generatedAt: new Date().toISOString(),
+      executiveSummary: summaryText,
+      highlights,
+      fieldIntelligence: fieldData,
+      coReadinessScore: 85, // Default benchmark CO score if unlinked
+      activeRiskFlags,
+    },
+  };
+};

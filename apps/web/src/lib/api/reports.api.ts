@@ -24,3 +24,18 @@ export const weatherDelayApi = {
     api.patch(`/weather-delays/${id}`, data),
   delete: (id: string) => api.delete(`/weather-delays/${id}`),
 };
+
+// Daily Report API
+export const dailyReportApi = {
+  getFieldIntelligence: (
+    projectId: string,
+    params?: { startDate?: string; endDate?: string },
+  ) =>
+    api.get(`/daily-reports/projects/${projectId}/field-intelligence`, {
+      params,
+    }),
+  generateExecutiveSummary: (
+    projectId: string,
+    data?: { startDate?: string; endDate?: string },
+  ) => api.post(`/daily-reports/projects/${projectId}/executive-summary`, data),
+};

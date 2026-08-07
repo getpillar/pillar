@@ -60,3 +60,30 @@ export interface CreateWeatherDelayInput {
 }
 
 export type UpdateWeatherDelayInput = Partial<CreateWeatherDelayInput>;
+
+export interface FieldIntelligenceRollup {
+  projectId: string;
+  startDate: string;
+  endDate: string;
+  totalReportsLogged: number;
+  signedOffCount: number;
+  signOffCompliancePercent: number;
+  totalWorkerHeadcount: number;
+  estimatedLaborHours: number;
+  weatherDelayDays: number;
+  totalHoursLostToWeather: number;
+  concretePoursVolumeCY: number;
+  safetyIncidentsCount: number;
+  majorIssuesLogged: string[];
+}
+
+export interface ExecutiveSummaryReport {
+  projectId: string;
+  reportDateRange: { startDate: string; endDate: string };
+  generatedAt: string;
+  executiveSummary: string;
+  highlights: string[];
+  fieldIntelligence: FieldIntelligenceRollup;
+  coReadinessScore: number;
+  activeRiskFlags: string[];
+}
