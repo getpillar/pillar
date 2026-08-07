@@ -38,8 +38,9 @@ model ChangeOrder {
   reason      String? @db.Text // Justification for the change
 
   // Status Workflow: draft → submitted → under_review → approved / rejected / void
-  status   String @default("draft") @db.VarChar(50)
-  priority String @default("medium") @db.VarChar(20)
+  status          String @default("draft") @db.VarChar(50)
+  changeOrderType String @default("pco") @db.VarChar(20) // pco, cor, oco, cco
+  priority        String @default("medium") @db.VarChar(20)
 
   // Financial Impact
   estimatedCost Decimal? @db.Decimal(15, 2)

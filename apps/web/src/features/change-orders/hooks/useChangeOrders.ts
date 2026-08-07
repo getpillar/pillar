@@ -13,6 +13,7 @@ export interface CreateForm {
   title: string;
   description: string;
   reason: string;
+  changeOrderType: string;
   priority: string;
   drawingRef: string;
   specSection: string;
@@ -30,6 +31,7 @@ export const defaultForm: CreateForm = {
   title: "",
   description: "",
   reason: "",
+  changeOrderType: "pco",
   priority: "medium",
   drawingRef: "",
   specSection: "",
@@ -47,6 +49,7 @@ export function useChangeOrders() {
   const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [showAddItem, setShowAddItem] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
@@ -59,7 +62,14 @@ export function useChangeOrders() {
     queryFn: () =>
       changeOrderApi.listByProject(projectId!, {
         ...(statusFilter && { status: statusFilter }),
+        ...(typeFilter && { changeOrderType: typeFilter }),
       }),
+    enabled: !!projectId,
+  });
+
+  const { data: budgetVarianceData } = useQuery({
+    queryKey: ["change-orders", "budget-variance", projectId],
+    queryFn: () => changeOrderApi.getBudgetVariance(projectId!),
     enabled: !!projectId,
   });
 
@@ -68,6 +78,9 @@ export function useChangeOrders() {
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: changeOrderKeys.project(projectId!),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["change-orders", "budget-variance", projectId],
       });
       setShowCreate(false);
       setForm(defaultForm);
@@ -88,6 +101,9 @@ export function useChangeOrders() {
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: changeOrderKeys.project(projectId!),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["change-orders", "budget-variance", projectId],
       });
     },
   });
@@ -126,8 +142,7 @@ export function useChangeOrders() {
     },
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const changeOrders = (data?.data?.data as any[]) ?? [];
+  const changeOrders = (data?.data?.items as any[]) ?? [];
 
   const deleteMutation = useMutation({
     mutationFn: changeOrderApi.delete,
@@ -143,6 +158,15 @@ export function useChangeOrders() {
     pendingCount: 0,
     approvedCount: 0,
     rejectedCount: 0,
+  };
+
+  const budgetVariance = budgetVarianceData?.data || {
+    originalBudget: 0,
+    netApprovedCOs: 0,
+    pendingCOsAmount: 0,
+    revisedBudget: 0,
+    actualCost: 0,
+    projectedVariance: 0,
   };
 
   const handleCreate = () => {
@@ -168,10 +192,13 @@ export function useChangeOrders() {
 
   return {
     summary,
+    budgetVariance,
     deleteMutation,
     projectId,
     statusFilter,
     setStatusFilter,
+    typeFilter,
+    setTypeFilter,
     showCreate,
     setShowCreate,
     showAddItem,

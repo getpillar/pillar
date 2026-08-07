@@ -9,6 +9,8 @@ import type {
 export const changeOrderApi = {
   listByProject: (projectId: string, params?: Record<string, string>) =>
     api.get(`/change-orders/projects/${projectId}`, { params }),
+  getBudgetVariance: (projectId: string) =>
+    api.get(`/change-orders/projects/${projectId}/budget-variance`),
   get: (id: string) => api.get(`/change-orders/${id}`),
   create: (data: CreateChangeOrderInput) => api.post("/change-orders", data),
   update: (id: string, data: UpdateChangeOrderInput) =>
