@@ -26,6 +26,7 @@ const createChangeOrderSchema = z.object({
   title: z.string().min(1).max(255),
   description: z.string().optional(),
   reason: z.string().optional(),
+  changeOrderType: z.enum(["pco", "cor", "oco", "cco"]).optional(),
   priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
   estimatedCost: z.number().optional(),
   scheduleDays: z.number().int().optional(),
@@ -56,6 +57,7 @@ const updateChangeOrderSchema = z.object({
   title: z.string().min(1).max(255).optional(),
   description: z.string().optional(),
   reason: z.string().optional(),
+  changeOrderType: z.enum(["pco", "cor", "oco", "cco"]).optional(),
   priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
   estimatedCost: z.number().optional(),
   scheduleDays: z.number().int().optional(),
@@ -94,12 +96,31 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const { status } = request.query as Record<string, string>;
+      const { status, changeOrderType } = request.query as Record<
+        string,
+        string
+      >;
 
       const result = await ChangeOrderService.getProjectChangeOrders(
         projectId,
         tenantId,
-        { status },
+        { status, changeOrderType },
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/projects/:projectId/budget-variance",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await ChangeOrderService.getProjectBudgetVariance(
+        projectId,
+        tenantId,
       );
 
       return sendSuccess(reply, result.data);

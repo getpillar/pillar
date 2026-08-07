@@ -29,15 +29,16 @@ export const validateBudgetItemIds = async (
 export const getProjectChangeOrders = async (
   projectId: string,
   tenantId: string,
-  query: { status?: string },
+  query: { status?: string; changeOrderType?: string },
 ) => {
-  const { status } = query;
+  const { status, changeOrderType } = query;
 
   const changeOrders = await prisma.changeOrder.findMany({
     where: {
       projectId,
       tenantId,
       ...(status && { status }),
+      ...(changeOrderType && { changeOrderType }),
     },
     include: {
       requester: { select: { id: true, name: true } },
@@ -58,6 +59,55 @@ export const getProjectChangeOrders = async (
   const summary = calculateChangeOrderSummary(changeOrders);
 
   return { data: { items: changeOrders, summary } };
+};
+
+export const getProjectBudgetVariance = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  const [budgetItems, approvedCOs, pendingCOs] = await Promise.all([
+    prisma.budgetItem.findMany({
+      where: { projectId, tenantId, deletedAt: null },
+    }),
+    prisma.changeOrder.aggregate({
+      where: { projectId, tenantId, status: "approved", deletedAt: null },
+      _sum: { approvedCost: true },
+    }),
+    prisma.changeOrder.aggregate({
+      where: {
+        projectId,
+        tenantId,
+        status: { in: ["submitted", "under_review"] },
+        deletedAt: null,
+      },
+      _sum: { estimatedCost: true },
+    }),
+  ]);
+
+  const originalBudget = budgetItems.reduce(
+    (acc, item) => acc + Number(item.estimatedCost),
+    0,
+  );
+  const actualCost = budgetItems.reduce(
+    (acc, item) => acc + Number(item.actualCost),
+    0,
+  );
+
+  const netApprovedCOs = Number(approvedCOs._sum.approvedCost || 0);
+  const pendingCOsAmount = Number(pendingCOs._sum.estimatedCost || 0);
+  const revisedBudget = originalBudget + netApprovedCOs;
+  const projectedVariance = revisedBudget - actualCost;
+
+  return {
+    data: {
+      originalBudget,
+      netApprovedCOs,
+      pendingCOsAmount,
+      revisedBudget,
+      actualCost,
+      projectedVariance,
+    },
+  };
 };
 
 export const getChangeOrderById = async (id: string, tenantId: string) => {
@@ -131,6 +181,9 @@ export const createChangeOrder = async (
           ? String(params.description)
           : undefined,
         reason: params.reason ? String(params.reason) : undefined,
+        changeOrderType: params.changeOrderType
+          ? String(params.changeOrderType)
+          : "pco",
         priority: params.priority ? String(params.priority) : "medium",
         estimatedCost: params.estimatedCost
           ? Number(params.estimatedCost)
@@ -257,6 +310,44 @@ export const approveChangeOrder = async (
       if (item.budgetItemId) {
         await recalculateBudgetItemActualCost(tx, item.budgetItemId, tenantId);
       }
+    }
+
+    // Sync total approved change orders into draft/submitted PaymentApplications
+    const approvedCOs = await tx.changeOrder.aggregate({
+      where: {
+        projectId: existing.projectId,
+        tenantId,
+        status: "approved",
+        deletedAt: null,
+      },
+      _sum: { approvedCost: true },
+    });
+
+    const netChange = Number(approvedCOs._sum.approvedCost || 0);
+
+    const openApps = await tx.paymentApplication.findMany({
+      where: {
+        projectId: existing.projectId,
+        tenantId,
+        status: { in: ["draft", "submitted"] },
+        deletedAt: null,
+      },
+    });
+
+    for (const app of openApps) {
+      const originalContractSum = Number(app.originalContractSum);
+      const contractSumToDate = originalContractSum + netChange;
+      const totalEarnedLessRetainage = Number(app.totalEarnedLessRetainage);
+      const balanceToFinish = contractSumToDate - totalEarnedLessRetainage;
+
+      await tx.paymentApplication.update({
+        where: { id: app.id },
+        data: {
+          netChangeByChangeOrders: netChange,
+          contractSumToDate,
+          balanceToFinish,
+        },
+      });
     }
   });
 
