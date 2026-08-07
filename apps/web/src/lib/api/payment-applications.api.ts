@@ -13,6 +13,13 @@ export const PaymentApplicationAPI = {
     );
   },
 
+  seedNext: async (projectId: string, subcontractorId?: string) => {
+    const params = subcontractorId ? `?subcontractorId=${subcontractorId}` : "";
+    return api.get<CreatePaymentApplication>(
+      `/finance/payment-applications/projects/${projectId}/next${params}`,
+    );
+  },
+
   getById: async (id: string) => {
     return api.get<PaymentApplication>(`/finance/payment-applications/${id}`);
   },

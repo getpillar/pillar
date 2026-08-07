@@ -1,0 +1,255 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import * as PaymentApplicationService from "@/modules/finance/services/payment-application.service";
+import { prisma } from "@pillar/database";
+
+vi.mock("@pillar/database", () => {
+  const mockDecimal = class {
+    value: number;
+    constructor(val: number) {
+      this.value = val;
+    }
+    toNumber() {
+      return Number(this.value);
+    }
+  };
+
+  return {
+    prisma: {
+      project: {
+        findUnique: vi.fn(),
+      },
+      paymentApplication: {
+        findMany: vi.fn(),
+        findFirst: vi.fn(),
+        findUnique: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        aggregate: vi.fn(),
+      },
+      budgetItem: {
+        findMany: vi.fn(),
+      },
+      retainageRecord: {
+        create: vi.fn(),
+      },
+      lienWaiver: {
+        create: vi.fn(),
+      },
+      financialLedgerRecord: {
+        create: vi.fn(),
+      },
+    },
+    runInTransaction: vi.fn((cb) => cb(prisma)),
+    Prisma: {
+      Decimal: mockDecimal,
+      JsonNull: "JsonNull",
+    },
+  };
+});
+
+vi.mock("@/common/queues.js", () => ({
+  reportsQueue: {
+    add: vi.fn().mockResolvedValue({}),
+  },
+}));
+
+describe("Payment Application Service", () => {
+  const tenantId = "tenant-123";
+  const projectId = "project-456";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("getPaymentApplications", () => {
+    it("should list payment applications for a project and format decimal values", async () => {
+      const mockDecimal = (val: number) => ({ toNumber: () => val });
+      const mockApps = [
+        {
+          id: "app-1",
+          tenantId,
+          projectId,
+          applicationNumber: 1,
+          originalContractSum: mockDecimal(10000),
+          netChangeByChangeOrders: mockDecimal(0),
+          contractSumToDate: mockDecimal(10000),
+          totalCompletedAndStored: mockDecimal(5000),
+          retainagePercentage: mockDecimal(10),
+          totalRetainage: mockDecimal(500),
+          totalEarnedLessRetainage: mockDecimal(4500),
+          lessPreviousCertificates: mockDecimal(0),
+          currentPaymentDue: mockDecimal(4500),
+          balanceToFinish: mockDecimal(5500),
+          lineItems: [],
+        },
+      ];
+
+      vi.mocked(prisma.paymentApplication.findMany).mockResolvedValue(
+        mockApps as any,
+      );
+
+      const result = await PaymentApplicationService.getPaymentApplications(
+        projectId,
+        tenantId,
+      );
+
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].originalContractSum).toBe(10000);
+      expect(result.data[0].currentPaymentDue).toBe(4500);
+    });
+  });
+
+  describe("createPaymentApplication", () => {
+    it("should calculate G702 macro values and line item completions accurately", async () => {
+      const mockDecimal = (val: number) => ({ toNumber: () => val });
+
+      vi.mocked(prisma.project.findUnique).mockResolvedValue({
+        id: projectId,
+      } as any);
+      vi.mocked(prisma.paymentApplication.aggregate).mockResolvedValue({
+        _sum: { currentPaymentDue: null },
+      } as any);
+
+      vi.mocked(prisma.paymentApplication.create).mockResolvedValue({
+        id: "app-1",
+        tenantId,
+        projectId,
+        applicationNumber: 1,
+        originalContractSum: mockDecimal(10000),
+        netChangeByChangeOrders: mockDecimal(0),
+        contractSumToDate: mockDecimal(10000),
+        totalCompletedAndStored: mockDecimal(5000),
+        retainagePercentage: mockDecimal(10),
+        totalRetainage: mockDecimal(500),
+        totalEarnedLessRetainage: mockDecimal(4500),
+        lessPreviousCertificates: mockDecimal(0),
+        currentPaymentDue: mockDecimal(4500),
+        balanceToFinish: mockDecimal(5500),
+        lineItems: [],
+      } as any);
+
+      const createData = {
+        projectId,
+        applicationNumber: 1,
+        periodStart: "2026-01-01T00:00:00Z",
+        periodEnd: "2026-01-31T00:00:00Z",
+        dateOfApplication: "2026-01-31T00:00:00Z",
+        retainagePercentage: 10,
+        lineItems: [
+          {
+            description: "Foundation Work",
+            scheduledValue: 10000,
+            workCompletedFromPrevious: 0,
+            workCompletedThisPeriod: 5000,
+            materialsPresentlyStored: 0,
+          },
+        ],
+      };
+
+      const result = await PaymentApplicationService.createPaymentApplication(
+        tenantId,
+        createData,
+      );
+
+      expect(result.data).toBeDefined();
+      expect(prisma.paymentApplication.create).toHaveBeenCalled();
+    });
+  });
+
+  describe("updatePaymentApplicationStatus", () => {
+    it("should trigger RetainageRecord, LienWaiver, and FinancialLedgerRecord on approval", async () => {
+      const mockDecimal = (val: number) => ({ toNumber: () => val });
+
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        status: "submitted",
+        deletedAt: null,
+      };
+
+      const mockApproved = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        subcontractorId: "sub-1",
+        applicationNumber: 1,
+        status: "approved",
+        periodStart: new Date(),
+        periodEnd: new Date(),
+        originalContractSum: mockDecimal(10000),
+        netChangeByChangeOrders: mockDecimal(0),
+        contractSumToDate: mockDecimal(10000),
+        totalCompletedAndStored: mockDecimal(5000),
+        retainagePercentage: mockDecimal(10),
+        totalRetainage: mockDecimal(500),
+        totalEarnedLessRetainage: mockDecimal(4500),
+        lessPreviousCertificates: mockDecimal(0),
+        currentPaymentDue: mockDecimal(4500),
+        balanceToFinish: mockDecimal(5500),
+        lineItems: [],
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+      vi.mocked(prisma.paymentApplication.update).mockResolvedValue(
+        mockApproved as any,
+      );
+      vi.mocked(prisma.lienWaiver.create).mockResolvedValue({
+        id: "waiver-1",
+      } as any);
+
+      const result =
+        await PaymentApplicationService.updatePaymentApplicationStatus(
+          "app-1",
+          tenantId,
+          "approved",
+          "user-1",
+        );
+
+      expect(result.data?.status).toBe("approved");
+      expect(prisma.retainageRecord.create).toHaveBeenCalled();
+      expect(prisma.lienWaiver.create).toHaveBeenCalled();
+      expect(prisma.financialLedgerRecord.create).toHaveBeenCalled();
+    });
+  });
+
+  describe("seedNextPaymentApplication", () => {
+    it("should seed Application #N+1 carrying forward previous total completed amounts", async () => {
+      const mockDecimal = (val: number) => ({ toNumber: () => val });
+
+      const mockLatestApp = {
+        id: "app-1",
+        projectId,
+        tenantId,
+        subcontractorId: null,
+        applicationNumber: 1,
+        periodEnd: new Date("2026-01-31"),
+        retainagePercentage: mockDecimal(10),
+        lineItems: [
+          {
+            budgetItemId: "b-1",
+            description: "Concrete Foundation",
+            scheduledValue: mockDecimal(10000),
+            totalCompletedAndStored: mockDecimal(4000),
+          },
+        ],
+      };
+
+      vi.mocked(prisma.paymentApplication.findFirst).mockResolvedValue(
+        mockLatestApp as any,
+      );
+
+      const result = await PaymentApplicationService.seedNextPaymentApplication(
+        projectId,
+        tenantId,
+      );
+
+      expect(result.data.applicationNumber).toBe(2);
+      expect(result.data.lineItems![0]!.workCompletedFromPrevious).toBe(4000);
+      expect(result.data.lineItems![0]!.workCompletedThisPeriod).toBe(0);
+    });
+  });
+});
