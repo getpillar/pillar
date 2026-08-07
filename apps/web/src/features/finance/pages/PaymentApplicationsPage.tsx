@@ -1,20 +1,88 @@
+import { useState, useEffect } from "react";
+import { format } from "date-fns";
+import {
+  FileText,
+  Download,
+  CheckCircle,
+  RefreshCcw,
+  Eye,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import type { PaymentApplication } from "@pillar/shared";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
-import { FileText, Download, CheckCircle, RefreshCcw } from "lucide-react";
-import { format } from "date-fns";
 import { PaymentApplicationAPI } from "@/lib/api";
-
-// Removed invalid any
 import { usePaymentApplications } from "@/features/finance/hooks/usePaymentApplications";
+
+interface DraftLineItem {
+  budgetItemId?: string;
+  description: string;
+  scheduledValue: number;
+  workCompletedFromPrevious: number;
+  workCompletedThisPeriod: number;
+  materialsPresentlyStored: number;
+}
 
 export function PaymentApplicationsPage() {
   const {
+    projectId,
     isCreating,
     setIsCreating,
     isLoading,
     applications,
+    createMutation,
     updateStatusMutation,
   } = usePaymentApplications();
+
+  const [selectedApp, setSelectedApp] = useState<PaymentApplication | null>(
+    null,
+  );
+
+  // Form State for Application Creation
+  const [appNumber, setAppNumber] = useState(1);
+  const [periodStart, setPeriodStart] = useState("");
+  const [periodEnd, setPeriodEnd] = useState("");
+  const [dateOfApp, setDateOfApp] = useState(
+    new Date().toISOString().split("T")[0],
+  );
+  const [retainagePct, setRetainagePct] = useState(10);
+  const [lineItems, setLineItems] = useState<DraftLineItem[]>([]);
+
+  useEffect(() => {
+    if (isCreating && projectId) {
+      PaymentApplicationAPI.seedNext(projectId)
+        .then((res) => {
+          const data = res.data;
+          setAppNumber(data.applicationNumber);
+          setPeriodStart(
+            data.periodStart ? data.periodStart.split("T")[0] : "",
+          );
+          setPeriodEnd(data.periodEnd ? data.periodEnd.split("T")[0] : "");
+          setDateOfApp(
+            data.dateOfApplication
+              ? data.dateOfApplication.split("T")[0]
+              : new Date().toISOString().split("T")[0],
+          );
+          setRetainagePct(data.retainagePercentage || 10);
+          setLineItems(
+            data.lineItems?.map((li) => ({
+              budgetItemId: li.budgetItemId || undefined,
+              description: li.description || "",
+              scheduledValue: Number(li.scheduledValue || 0),
+              workCompletedFromPrevious: Number(
+                li.workCompletedFromPrevious || 0,
+              ),
+              workCompletedThisPeriod: Number(li.workCompletedThisPeriod || 0),
+              materialsPresentlyStored: Number(
+                li.materialsPresentlyStored || 0,
+              ),
+            })) || [],
+          );
+        })
+        .catch((err) => console.error("Error seeding next application", err));
+    }
+  }, [isCreating, projectId]);
 
   if (isLoading) {
     return (
@@ -31,6 +99,74 @@ export function PaymentApplicationsPage() {
     }).format(amount);
   };
 
+  // Calculations for live preview
+  const totalCompleted = lineItems.reduce(
+    (acc, li) =>
+      acc +
+      li.workCompletedFromPrevious +
+      li.workCompletedThisPeriod +
+      li.materialsPresentlyStored,
+    0,
+  );
+  const totalRetainage = totalCompleted * (retainagePct / 100);
+  const totalEarnedLessRetainage = totalCompleted - totalRetainage;
+
+  const handleUpdateLineItem = (
+    index: number,
+    field: keyof DraftLineItem,
+    val: string | number,
+  ) => {
+    setLineItems((prev) => {
+      const copy = [...prev];
+      const target = { ...copy[index] };
+      if (field === "description") {
+        target.description = String(val);
+      } else {
+        const numVal = typeof val === "string" ? parseFloat(val) || 0 : val;
+        if (field === "scheduledValue") target.scheduledValue = numVal;
+        else if (field === "workCompletedFromPrevious")
+          target.workCompletedFromPrevious = numVal;
+        else if (field === "workCompletedThisPeriod")
+          target.workCompletedThisPeriod = numVal;
+        else if (field === "materialsPresentlyStored")
+          target.materialsPresentlyStored = numVal;
+        else if (field === "budgetItemId") target.budgetItemId = String(val);
+      }
+      copy[index] = target;
+      return copy;
+    });
+  };
+
+  const handleAddLineItem = () => {
+    setLineItems((prev) => [
+      ...prev,
+      {
+        description: "New Work Scope",
+        scheduledValue: 0,
+        workCompletedFromPrevious: 0,
+        workCompletedThisPeriod: 0,
+        materialsPresentlyStored: 0,
+      },
+    ]);
+  };
+
+  const handleRemoveLineItem = (index: number) => {
+    setLineItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSubmitCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    createMutation.mutate({
+      projectId: projectId!,
+      applicationNumber: appNumber,
+      periodStart: new Date(periodStart).toISOString(),
+      periodEnd: new Date(periodEnd).toISOString(),
+      dateOfApplication: new Date(dateOfApp).toISOString(),
+      retainagePercentage: retainagePct,
+      lineItems,
+    });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -39,9 +175,9 @@ export function PaymentApplicationsPage() {
         actions={
           <button
             onClick={() => setIsCreating(true)}
-            className="inline-flex items-center rounded-md bg-[#A68B5B] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-950/400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            className="inline-flex items-center rounded-md bg-[#A68B5B] px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#8E7548] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
-            Create Application
+            <Plus className="h-4 w-4 mr-1.5" /> Create Application
           </button>
         }
       />
@@ -52,7 +188,7 @@ export function PaymentApplicationsPage() {
             No payment applications found for this project.
           </div>
         ) : (
-          <table className="min-w-full divide-y divide-gray-300">
+          <table className="min-w-full divide-y divide-gray-800">
             <thead className="bg-[#0A0A0A]">
               <tr>
                 <th
@@ -124,12 +260,12 @@ export function PaymentApplicationsPage() {
                     <span
                       className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
                         app.status === "approved"
-                          ? "bg-green-50 text-green-400 ring-green-600/20"
+                          ? "bg-green-950/40 text-green-400 ring-green-600/20"
                           : app.status === "submitted"
-                            ? "bg-blue-950/40 text-[#8E7548] ring-blue-600/20"
+                            ? "bg-blue-950/40 text-blue-400 ring-blue-600/20"
                             : app.status === "paid"
                               ? "bg-[#0A0A0A] text-[#E1E1E1] ring-gray-600/20"
-                              : "bg-yellow-50 text-yellow-800 ring-yellow-600/20"
+                              : "bg-yellow-950/40 text-yellow-400 ring-yellow-600/20"
                       }`}
                     >
                       {app.status.charAt(0).toUpperCase() + app.status.slice(1)}
@@ -137,6 +273,13 @@ export function PaymentApplicationsPage() {
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
                     <div className="flex items-center justify-end space-x-3">
+                      <button
+                        onClick={() => setSelectedApp(app)}
+                        className="text-[#718096] hover:text-white flex items-center"
+                        title="View Details"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
                       {app.status === "draft" && (
                         <button
                           onClick={() =>
@@ -145,7 +288,7 @@ export function PaymentApplicationsPage() {
                               status: "submitted",
                             })
                           }
-                          className="text-[#A68B5B] hover:text-blue-900 flex items-center"
+                          className="text-[#A68B5B] hover:text-[#8E7548] flex items-center"
                           title="Submit"
                         >
                           <RefreshCcw className="h-4 w-4" />
@@ -159,7 +302,7 @@ export function PaymentApplicationsPage() {
                               status: "approved",
                             })
                           }
-                          className="text-green-400 hover:text-green-900 flex items-center"
+                          className="text-green-400 hover:text-green-300 flex items-center"
                           title="Approve"
                         >
                           <CheckCircle className="h-4 w-4" />
@@ -183,23 +326,343 @@ export function PaymentApplicationsPage() {
         )}
       </div>
 
+      {/* Create Application Modal */}
       {isCreating && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overflow-x-hidden bg-gray-900/50 p-4">
-          <div className="relative w-full max-w-2xl rounded-lg bg-[#111111] p-6 shadow-xl">
-            <h3 className="mb-4 text-lg font-semibold text-white">
-              Create Payment Application
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overflow-x-hidden bg-black/70 p-4">
+          <div className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-lg bg-[#111111] p-6 shadow-xl border border-gray-800 text-white">
+            <h3 className="mb-4 text-xl font-bold text-white">
+              Create Payment Application #{appNumber} (G702/G703)
             </h3>
-            <div className="mb-4 text-sm text-[#718096]">
-              [Form functionality to be implemented. Please use the API directly
-              for testing line item aggregation.]
-            </div>
-            <div className="flex justify-end gap-3">
+
+            <form onSubmit={handleSubmitCreate} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#718096]">
+                    Application #
+                  </label>
+                  <input
+                    type="number"
+                    value={appNumber}
+                    onChange={(e) =>
+                      setAppNumber(parseInt(e.target.value) || 1)
+                    }
+                    className="mt-1 w-full rounded border border-gray-700 bg-[#0A0A0A] px-3 py-2 text-sm text-white"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#718096]">
+                    Period Start
+                  </label>
+                  <input
+                    type="date"
+                    value={periodStart}
+                    onChange={(e) => setPeriodStart(e.target.value)}
+                    className="mt-1 w-full rounded border border-gray-700 bg-[#0A0A0A] px-3 py-2 text-sm text-white"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#718096]">
+                    Period End
+                  </label>
+                  <input
+                    type="date"
+                    value={periodEnd}
+                    onChange={(e) => setPeriodEnd(e.target.value)}
+                    className="mt-1 w-full rounded border border-gray-700 bg-[#0A0A0A] px-3 py-2 text-sm text-white"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#718096]">
+                    Retainage %
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={retainagePct}
+                    onChange={(e) =>
+                      setRetainagePct(parseFloat(e.target.value) || 0)
+                    }
+                    className="mt-1 w-full rounded border border-gray-700 bg-[#0A0A0A] px-3 py-2 text-sm text-white"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Live G702 Macro Summary Card */}
+              <div className="rounded border border-gray-800 bg-[#0A0A0A] p-4 text-xs space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-[#718096]">
+                    Total Completed & Stored To Date:
+                  </span>
+                  <span className="font-semibold text-white">
+                    {formatCurrency(totalCompleted)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#718096]">
+                    Retainage ({retainagePct}%):
+                  </span>
+                  <span className="font-semibold text-red-400">
+                    -{formatCurrency(totalRetainage)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-gray-800 pt-2 font-bold text-sm">
+                  <span>Total Earned Less Retainage:</span>
+                  <span className="text-green-400">
+                    {formatCurrency(totalEarnedLessRetainage)}
+                  </span>
+                </div>
+              </div>
+
+              {/* G703 Line Item Continuation Sheet */}
+              <div>
+                <div className="flex justify-between items-center mb-2">
+                  <h4 className="text-sm font-semibold text-white">
+                    G703 Schedule of Values & Progress
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={handleAddLineItem}
+                    className="inline-flex items-center rounded bg-gray-800 px-2 py-1 text-xs text-white hover:bg-gray-700"
+                  >
+                    <Plus className="h-3 w-3 mr-1" /> Add Line
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto rounded border border-gray-800">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#0A0A0A] text-[#718096]">
+                      <tr>
+                        <th className="p-2">Description</th>
+                        <th className="p-2 w-28 text-right">Scheduled Val</th>
+                        <th className="p-2 w-28 text-right">Prev Completed</th>
+                        <th className="p-2 w-28 text-right">This Period</th>
+                        <th className="p-2 w-28 text-right">Stored Mat</th>
+                        <th className="p-2 w-8"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800 bg-[#111111]">
+                      {lineItems.map((li, idx) => (
+                        <tr key={idx}>
+                          <td className="p-2">
+                            <input
+                              type="text"
+                              value={li.description}
+                              onChange={(e) =>
+                                handleUpdateLineItem(
+                                  idx,
+                                  "description",
+                                  e.target.value,
+                                )
+                              }
+                              className="w-full rounded border border-gray-800 bg-[#0A0A0A] px-2 py-1 text-xs text-white"
+                            />
+                          </td>
+                          <td className="p-2">
+                            <input
+                              type="number"
+                              value={li.scheduledValue}
+                              onChange={(e) =>
+                                handleUpdateLineItem(
+                                  idx,
+                                  "scheduledValue",
+                                  e.target.value,
+                                )
+                              }
+                              className="w-full text-right rounded border border-gray-800 bg-[#0A0A0A] px-2 py-1 text-xs text-white"
+                            />
+                          </td>
+                          <td className="p-2">
+                            <input
+                              type="number"
+                              value={li.workCompletedFromPrevious}
+                              onChange={(e) =>
+                                handleUpdateLineItem(
+                                  idx,
+                                  "workCompletedFromPrevious",
+                                  e.target.value,
+                                )
+                              }
+                              className="w-full text-right rounded border border-gray-800 bg-[#0A0A0A] px-2 py-1 text-xs text-white"
+                            />
+                          </td>
+                          <td className="p-2">
+                            <input
+                              type="number"
+                              value={li.workCompletedThisPeriod}
+                              onChange={(e) =>
+                                handleUpdateLineItem(
+                                  idx,
+                                  "workCompletedThisPeriod",
+                                  e.target.value,
+                                )
+                              }
+                              className="w-full text-right rounded border border-gray-800 bg-[#0A0A0A] px-2 py-1 text-xs text-green-400"
+                            />
+                          </td>
+                          <td className="p-2">
+                            <input
+                              type="number"
+                              value={li.materialsPresentlyStored}
+                              onChange={(e) =>
+                                handleUpdateLineItem(
+                                  idx,
+                                  "materialsPresentlyStored",
+                                  e.target.value,
+                                )
+                              }
+                              className="w-full text-right rounded border border-gray-800 bg-[#0A0A0A] px-2 py-1 text-xs text-white"
+                            />
+                          </td>
+                          <td className="p-2 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLineItem(idx)}
+                              className="text-red-400 hover:text-red-300"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-gray-800">
+                <button
+                  type="button"
+                  onClick={() => setIsCreating(false)}
+                  className="rounded px-4 py-2 text-xs font-medium text-white hover:bg-gray-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  className="rounded bg-[#A68B5B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#8E7548] disabled:opacity-50"
+                >
+                  {createMutation.isPending
+                    ? "Creating..."
+                    : "Save Application"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Detail View Modal */}
+      {selectedApp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overflow-x-hidden bg-black/70 p-4">
+          <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-lg bg-[#111111] p-6 shadow-xl border border-gray-800 text-white space-y-4">
+            <div className="flex justify-between items-center border-b border-gray-800 pb-3">
+              <h3 className="text-lg font-bold">
+                Application #{selectedApp.applicationNumber} Summary
+              </h3>
               <button
-                type="button"
-                onClick={() => setIsCreating(false)}
-                className="rounded-md px-3 py-2 text-sm font-semibold text-white hover:bg-[#0A0A0A]"
+                onClick={() => setSelectedApp(null)}
+                className="text-[#718096] hover:text-white"
               >
-                Cancel
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-xs">
+              <div>
+                <span className="text-[#718096]">Original Contract Sum:</span>
+                <p className="font-semibold">
+                  {formatCurrency(selectedApp.originalContractSum)}
+                </p>
+              </div>
+              <div>
+                <span className="text-[#718096]">Contract Sum To Date:</span>
+                <p className="font-semibold">
+                  {formatCurrency(selectedApp.contractSumToDate)}
+                </p>
+              </div>
+              <div>
+                <span className="text-[#718096]">
+                  Total Completed & Stored:
+                </span>
+                <p className="font-semibold">
+                  {formatCurrency(selectedApp.totalCompletedAndStored)}
+                </p>
+              </div>
+              <div>
+                <span className="text-[#718096]">
+                  Total Retainage ({selectedApp.retainagePercentage}%):
+                </span>
+                <p className="font-semibold text-red-400">
+                  -{formatCurrency(selectedApp.totalRetainage)}
+                </p>
+              </div>
+              <div>
+                <span className="text-[#718096]">
+                  Less Previous Certificates:
+                </span>
+                <p className="font-semibold">
+                  {formatCurrency(selectedApp.lessPreviousCertificates)}
+                </p>
+              </div>
+              <div>
+                <span className="text-[#718096]">Current Payment Due:</span>
+                <p className="font-semibold text-green-400">
+                  {formatCurrency(selectedApp.currentPaymentDue)}
+                </p>
+              </div>
+            </div>
+
+            {selectedApp.lineItems && selectedApp.lineItems.length > 0 && (
+              <div className="pt-2">
+                <h4 className="text-xs font-semibold mb-2">
+                  Line Item Breakdown ({selectedApp.lineItems.length})
+                </h4>
+                <div className="overflow-x-auto rounded border border-gray-800 max-h-48 overflow-y-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#0A0A0A] text-[#718096]">
+                      <tr>
+                        <th className="p-2">Description</th>
+                        <th className="p-2 text-right">Scheduled</th>
+                        <th className="p-2 text-right">Total Completed</th>
+                        <th className="p-2 text-right">% Comp</th>
+                        <th className="p-2 text-right">Retainage</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800">
+                      {selectedApp.lineItems.map((li) => (
+                        <tr key={li.id}>
+                          <td className="p-2 text-white">{li.description}</td>
+                          <td className="p-2 text-right text-white">
+                            {formatCurrency(li.scheduledValue)}
+                          </td>
+                          <td className="p-2 text-right text-white">
+                            {formatCurrency(li.totalCompletedAndStored)}
+                          </td>
+                          <td className="p-2 text-right text-blue-400">
+                            {li.percentageComplete?.toFixed(1)}%
+                          </td>
+                          <td className="p-2 text-right text-red-400">
+                            {formatCurrency(li.retainage)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end pt-4 border-t border-gray-800">
+              <button
+                onClick={() => setSelectedApp(null)}
+                className="rounded bg-gray-800 px-4 py-2 text-xs text-white hover:bg-gray-700"
+              >
+                Close
               </button>
             </div>
           </div>
