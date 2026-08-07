@@ -11,7 +11,12 @@ import {
   XCircle,
   Clock,
 } from "lucide-react";
-import { purchaseOrderApi } from "@/lib/api/procurement.api";
+import { purchaseOrderApi, threeWayMatchApi } from "@/lib/api/procurement.api";
+import type {
+  VendorInvoice,
+  ReceivingDiscrepancy,
+  PurchaseOrderItem,
+} from "@pillar/shared";
 import { procurementKeys } from "@/lib/query-keys";
 import { StatusBadge, LoadingSpinner } from "@/components/ui";
 import { format } from "date-fns";
@@ -91,11 +96,55 @@ export function PurchaseOrderDetailPage() {
   const queryClient = useQueryClient();
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
   const [isReceiveModalOpen, setIsReceiveModalOpen] = useState(false);
+  const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
 
   const { data: po, isLoading } = useQuery({
     queryKey: procurementKeys.purchaseOrderDetail(poId!),
     queryFn: () => purchaseOrderApi.getPurchaseOrder(poId!),
     enabled: !!poId,
+  });
+
+  const { data: invoices = [] } = useQuery({
+    queryKey: ["vendor-invoices", projectId, poId],
+    queryFn: () => threeWayMatchApi.getInvoices(projectId!),
+    enabled: !!projectId,
+  });
+
+  const createInvoiceMutation = useMutation({
+    mutationFn: threeWayMatchApi.createInvoice,
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["vendor-invoices", projectId, poId],
+      });
+      setIsInvoiceModalOpen(false);
+      alert("Vendor invoice submitted successfully");
+    },
+  });
+
+  const performMatchMutation = useMutation({
+    mutationFn: threeWayMatchApi.performMatch,
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["vendor-invoices", projectId, poId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["receiving-discrepancies", projectId, poId],
+      });
+      alert("3-Way Match Audit completed");
+    },
+  });
+
+  const resolveDiscrepancyMutation = useMutation({
+    mutationFn: threeWayMatchApi.resolveDiscrepancy,
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["receiving-discrepancies", projectId, poId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["vendor-invoices", projectId, poId],
+      });
+      alert("Discrepancy status updated");
+    },
   });
 
   const addItemMutation = useMutation({
@@ -254,12 +303,20 @@ export function PurchaseOrderDetailPage() {
             </Button>
           )}
           {canReceive && (
-            <Button
-              onClick={() => setIsReceiveModalOpen(true)}
-              className="bg-amber-600 hover:bg-amber-700"
-            >
-              <Box className="mr-2 h-4 w-4" /> Receive Items
-            </Button>
+            <>
+              <Button
+                onClick={() => setIsReceiveModalOpen(true)}
+                className="bg-amber-600 hover:bg-amber-700"
+              >
+                <Box className="mr-2 h-4 w-4" /> Receive Items
+              </Button>
+              <Button
+                onClick={() => setIsInvoiceModalOpen(true)}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                <Clock className="mr-2 h-4 w-4" /> Log Vendor Invoice
+              </Button>
+            </>
           )}
           <Button variant="outline" onClick={() => window.print()}>
             <Printer className="mr-2 h-4 w-4" /> Print
@@ -683,6 +740,222 @@ export function PurchaseOrderDetailPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Log Vendor Invoice Modal */}
+      <Modal
+        isOpen={isInvoiceModalOpen}
+        onClose={() => setIsInvoiceModalOpen(false)}
+        title="Log Vendor Invoice & Run 3-Way Match"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const formData = new FormData(e.currentTarget);
+            const invoiceNumber = formData.get("invoiceNumber") as string;
+            const invoiceDate = formData.get("invoiceDate") as string;
+            const taxAmount = Number(formData.get("taxAmount") || 0);
+
+            const lineItems = (po.items || []).map(
+              (item: PurchaseOrderItem) => ({
+                poItemId: item.id,
+                description: item.description,
+                quantityInvoiced: Number(
+                  formData.get(`inv_qty_${item.id}`) || item.quantity,
+                ),
+                unitCostInvoiced: Number(
+                  formData.get(`inv_cost_${item.id}`) || item.unitCost,
+                ),
+              }),
+            );
+
+            createInvoiceMutation.mutate({
+              projectId: projectId!,
+              purchaseOrderId: poId!,
+              vendorId: po.vendorId || undefined,
+              invoiceNumber,
+              invoiceDate,
+              taxAmount,
+              lineItems,
+            });
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs text-[#718096] mb-1">
+                Invoice Number *
+              </label>
+              <Input name="invoiceNumber" placeholder="INV-9901" required />
+            </div>
+            <div>
+              <label className="block text-xs text-[#718096] mb-1">
+                Invoice Date *
+              </label>
+              <Input
+                type="date"
+                name="invoiceDate"
+                defaultValue={new Date().toISOString().split("T")[0]}
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs text-[#718096] mb-1">
+              Tax Amount ($)
+            </label>
+            <Input
+              type="number"
+              step="0.01"
+              name="taxAmount"
+              defaultValue="0"
+            />
+          </div>
+
+          <div className="border-t pt-3">
+            <p className="text-xs font-semibold text-white mb-2">
+              Invoiced Line Items
+            </p>
+            <div className="space-y-3 max-h-[40vh] overflow-y-auto">
+              {po.items?.map((item: PurchaseOrderItem) => (
+                <div
+                  key={item.id}
+                  className="p-3 border rounded bg-[#0A0A0A] space-y-2"
+                >
+                  <p className="text-xs font-medium text-white">
+                    {item.description}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] text-[#718096]">
+                        Qty Invoiced
+                      </label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        name={`inv_qty_${item.id}`}
+                        defaultValue={item.quantity}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-[#718096]">
+                        Unit Price ($)
+                      </label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        name={`inv_cost_${item.id}`}
+                        defaultValue={item.unitCost}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-4 flex justify-end gap-3 border-t">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsInvoiceModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={createInvoiceMutation.isPending}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              {createInvoiceMutation.isPending
+                ? "Submitting..."
+                : "Submit Invoice"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* 3-Way Match & Vendor Invoices Section */}
+      {invoices.length > 0 && (
+        <Card className="p-6 space-y-4">
+          <h2 className="text-lg font-semibold text-white">
+            3-Way Match Invoices & Discrepancies
+          </h2>
+          <div className="space-y-4">
+            {invoices.map((inv: VendorInvoice) => (
+              <div
+                key={inv.id}
+                className="p-4 border rounded-lg bg-[#111111] space-y-3"
+              >
+                <div className="flex justify-between items-center">
+                  <div>
+                    <span className="font-semibold text-white">
+                      Invoice #{inv.invoiceNumber}
+                    </span>
+                    <span className="ml-3 text-xs text-[#718096]">
+                      Total: ${inv.totalAmount}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StatusBadge
+                      label={inv.matchStatus}
+                      variant={
+                        inv.matchStatus === "MATCHED"
+                          ? "success"
+                          : inv.matchStatus === "DISCREPANCY_FLAGGED"
+                            ? "danger"
+                            : "warning"
+                      }
+                    />
+                    <Button
+                      size="sm"
+                      onClick={() => performMatchMutation.mutate(inv.id)}
+                      disabled={performMatchMutation.isPending}
+                      className="text-xs bg-[#A68B5B] hover:bg-[#8A7048]"
+                    >
+                      Run 3-Way Match
+                    </Button>
+                  </div>
+                </div>
+
+                {inv.discrepancies && inv.discrepancies.length > 0 && (
+                  <div className="p-3 bg-red-950/30 border border-red-800/40 rounded space-y-2">
+                    <p className="text-xs font-semibold text-red-400">
+                      Flagged Discrepancies:
+                    </p>
+                    {inv.discrepancies.map((d: ReceivingDiscrepancy) => (
+                      <div
+                        key={d.id}
+                        className="flex justify-between items-center text-xs text-red-200"
+                      >
+                        <span>
+                          [{d.discrepancyType}] Expected: {d.expectedValue},
+                          Actual: {d.actualValue} (Variance: ${d.varianceAmount}
+                          ) - Status: {d.status}
+                        </span>
+                        {d.status === "OPEN" && (
+                          <Button
+                            size="sm"
+                            onClick={() =>
+                              resolveDiscrepancyMutation.mutate({
+                                id: d.id,
+                                status: "RESOLVED",
+                                notes: "Resolved by PM",
+                              })
+                            }
+                            className="bg-green-700 text-[10px] py-1 px-2"
+                          >
+                            Resolve
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

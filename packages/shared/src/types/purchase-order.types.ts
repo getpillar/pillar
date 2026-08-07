@@ -165,3 +165,67 @@ export type UpdatePurchaseOrderInput = z.infer<
 export type ReceivePurchaseOrderItemInput = z.infer<
   typeof receivePurchaseOrderItemSchema
 >;
+
+// 3-Way Match & Vendor Invoicing Types
+export interface VendorInvoiceLineItem {
+  id: string;
+  tenantId: string;
+  vendorInvoiceId: string;
+  poItemId?: string | null;
+  description: string;
+  quantityInvoiced: number;
+  unitCostInvoiced: number;
+  totalInvoiced: number;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+export interface ReceivingDiscrepancy {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  purchaseOrderId: string;
+  vendorInvoiceId?: string | null;
+  discrepancyType:
+    | "QUANTITY_MISMATCH"
+    | "PRICE_VARIANCE"
+    | "UNAPPROVED_ITEM"
+    | "DELIVERY_DELAY";
+  severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  status: "OPEN" | "UNDER_REVIEW" | "RESOLVED" | "WAIVED";
+  expectedValue: number;
+  actualValue: number;
+  varianceAmount: number;
+  resolutionNotes?: string | null;
+  resolvedBy?: string | null;
+  resolvedAt?: Date | string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+export interface VendorInvoice {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  vendorId?: string | null;
+  purchaseOrderId: string;
+  invoiceNumber: string;
+  invoiceDate: Date | string;
+  dueDate?: Date | string | null;
+  subtotal: number;
+  taxAmount: number;
+  totalAmount: number;
+  matchStatus:
+    | "PENDING"
+    | "MATCHED"
+    | "DISCREPANCY_FLAGGED"
+    | "APPROVED_WITH_VARIANCE"
+    | "REJECTED";
+  discrepancyReason?: string | null;
+  lineItems?: VendorInvoiceLineItem[];
+  discrepancies?: ReceivingDiscrepancy[];
+  purchaseOrder?: { id: string; poNumber: string; title: string };
+  vendor?: { id: string; companyName: string };
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}

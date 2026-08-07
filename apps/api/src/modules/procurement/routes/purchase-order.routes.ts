@@ -8,6 +8,7 @@ import {
   updatePurchaseOrderItemSchema,
 } from "@pillar/shared";
 import * as PurchaseOrderService from "@/modules/procurement/services/purchase-order.service.js";
+import * as ThreeWayMatchService from "@/modules/procurement/services/three-way-match.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
@@ -282,6 +283,147 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
           "BAD_REQUEST",
           "PO must be sent before items can be received",
         );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // 3-Way Match & Invoicing Routes
+  fastify.post(
+    "/invoices",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+
+      const createInvoiceSchema = z.object({
+        projectId: z.string().uuid(),
+        purchaseOrderId: z.string().uuid(),
+        vendorId: z.string().uuid().optional(),
+        invoiceNumber: z.string().min(1),
+        invoiceDate: z.string(),
+        dueDate: z.string().optional(),
+        taxAmount: z.number().optional(),
+        lineItems: z.array(
+          z.object({
+            poItemId: z.string().uuid().optional(),
+            description: z.string().min(1),
+            quantityInvoiced: z.number().positive(),
+            unitCostInvoiced: z.number().min(0),
+          }),
+        ),
+      });
+
+      const data = createInvoiceSchema.parse(request.body);
+      const result = await ThreeWayMatchService.createVendorInvoice(
+        tenantId,
+        data,
+      );
+
+      if (result.error === "PO_NOT_FOUND") {
+        return sendNotFound(reply, "Purchase Order");
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/invoices/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await ThreeWayMatchService.getVendorInvoices(
+        projectId,
+        tenantId,
+      );
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/invoices/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await ThreeWayMatchService.getVendorInvoiceById(
+        id,
+        tenantId,
+      );
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Vendor Invoice");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/invoices/:id/match",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const result = await ThreeWayMatchService.performThreeWayMatch(
+        id,
+        tenantId,
+        userId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Vendor Invoice");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/discrepancies/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const { status } = request.query as { status?: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await ThreeWayMatchService.getDiscrepancies(
+        projectId,
+        tenantId,
+        { status },
+      );
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/discrepancies/:id/resolve",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const schema = z.object({
+        status: z.enum(["RESOLVED", "WAIVED"]),
+        notes: z.string().optional(),
+      });
+
+      const body = schema.parse(request.body);
+      const result = await ThreeWayMatchService.resolveDiscrepancy(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Discrepancy");
       }
 
       return sendSuccess(reply, result.data);

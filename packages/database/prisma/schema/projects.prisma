@@ -69,9 +69,11 @@ model Project {
 
   // Geofenced Timecards
   geofenceRadius Int            @default(150) // meters - radius for timecard GPS validation
-  MaterialItem   MaterialItem[]
-  fuelLogs       FuelLog[]
-  mileageLogs    MileageLog[]
+  MaterialItem           MaterialItem[]
+  fuelLogs               FuelLog[]
+  mileageLogs            MileageLog[]
+  vendorInvoices         VendorInvoice[]
+  receivingDiscrepancies ReceivingDiscrepancy[]
 
   // BIM
   bimModels BimModel[]

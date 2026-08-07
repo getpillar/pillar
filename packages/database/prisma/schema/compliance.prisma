@@ -333,6 +333,7 @@ model Vendor {
   tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   purchaseOrders  PurchaseOrder[]
   performanceLogs VendorPerformanceLog[]
+  vendorInvoices  VendorInvoice[]
   deletedAt       DateTime?
 
   @@unique([tenantId, email])
