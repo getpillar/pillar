@@ -226,6 +226,60 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  fastify.get(
+    "/projects/:projectId/co-readiness",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await InspectionService.getProjectCOReadiness(
+        projectId,
+        tenantId,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/:id/reinspection",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const reinspectionSchema = z.object({
+        scheduledDate: z.string(),
+        notes: z.string().optional(),
+      });
+
+      const body = reinspectionSchema.parse(request.body);
+
+      const result = await InspectionService.requestReinspection(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Inspection");
+      }
+
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Inspection is not in a failed or reinspection state",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },

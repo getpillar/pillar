@@ -16,6 +16,7 @@ import {
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import { INSPECTION_STATUS_VARIANT } from "@/lib/constants";
 import { useInspections } from "@/features/field-ops/hooks/useInspections";
+import type { Inspection } from "@pillar/shared";
 
 const INSPECTION_TYPES = [
   { value: "structural", label: "Structural" },
@@ -50,12 +51,14 @@ export function InspectionsPage() {
     setForm,
     isLoading,
     inspections,
+    coReadiness,
     createMutation,
     completeMutation,
+    reinspectionMutation,
     handleCreate,
   } = useInspections();
 
-  const getResultIcon = (status: string, result?: string) => {
+  const getResultIcon = (status: string, result?: string | null) => {
     if (status === "passed" || result === "pass")
       return <CheckCircle className="h-4 w-4 text-[#4A9079]" />;
     if (status === "failed" || result === "fail")
@@ -87,8 +90,8 @@ export function InspectionsPage() {
 
       <PageHeader
         label="Quality Assurance"
-        title="Inspections"
-        description="Schedule and track construction inspections, record pass/fail results, and manage deficiencies."
+        title="Inspections & Certificate of Occupancy Readiness"
+        description="Schedule construction inspections, auto-generate deficiency punch list tasks on failure, and track Certificate of Occupancy closeout readiness."
         actions={
           <button
             onClick={() => setShowCreate(true)}
@@ -99,6 +102,86 @@ export function InspectionsPage() {
           </button>
         }
       />
+
+      {/* CO Readiness Banner Card */}
+      <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-5 mb-6">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 border-b border-[#1A1A1A] pb-4 mb-4">
+          <div>
+            <h3 className="text-sm font-semibold text-white uppercase tracking-wider">
+              Certificate of Occupancy (CO) Readiness Score
+            </h3>
+            <p className="text-xs text-[#718096]">
+              Real-time progress across permits, passed inspections, and
+              resolved deficiency tasks.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-3xl font-bold text-[#A68B5B]">
+              {coReadiness.score}%
+            </span>
+            <div className="w-32 bg-[#1A1A1A] h-3 rounded-full overflow-hidden">
+              <div
+                className="bg-[#A68B5B] h-full transition-all duration-500"
+                style={{ width: `${coReadiness.score}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+          <div>
+            <span className="text-[#718096] block">Permit Clearance</span>
+            <span className="text-white font-medium">
+              {coReadiness.breakdown.permits.approved} /{" "}
+              {coReadiness.breakdown.permits.total} Approved (
+              {coReadiness.breakdown.permits.score}%)
+            </span>
+          </div>
+          <div>
+            <span className="text-[#718096] block">Inspections Passed</span>
+            <span className="text-white font-medium">
+              {coReadiness.breakdown.inspections.passed} /{" "}
+              {coReadiness.breakdown.inspections.total} Passed (
+              {coReadiness.breakdown.inspections.score}%)
+            </span>
+          </div>
+          <div>
+            <span className="text-[#718096] block">Deficiencies Closed</span>
+            <span className="text-white font-medium">
+              {coReadiness.breakdown.punchList.closed} /{" "}
+              {coReadiness.breakdown.punchList.total} Closed (
+              {coReadiness.breakdown.punchList.score}%)
+            </span>
+          </div>
+          <div>
+            <span className="text-[#718096] block">Final Inspection</span>
+            <span
+              className={
+                coReadiness.breakdown.finalInspectionPassed
+                  ? "text-[#4A9079] font-medium"
+                  : "text-[#9E534F] font-medium"
+              }
+            >
+              {coReadiness.breakdown.finalInspectionPassed
+                ? "Passed ✓"
+                : "Pending ✖"}
+            </span>
+          </div>
+        </div>
+
+        {coReadiness.blockers.length > 0 && (
+          <div className="mt-4 pt-3 border-t border-[#1A1A1A]">
+            <p className="text-[11px] text-[#9E534F] font-medium mb-1">
+              CO Closeout Blockers:
+            </p>
+            <ul className="list-disc list-inside text-xs text-[#718096] space-y-0.5">
+              {coReadiness.blockers.map((b: string, i: number) => (
+                <li key={i}>{b}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
 
       {/* Status Filter Tabs */}
       <div className="flex gap-1 mb-6 border-b border-[#1A1A1A]">
@@ -139,117 +222,122 @@ export function InspectionsPage() {
         />
       ) : (
         <div className="space-y-3">
-          {inspections.map(
-            (inspection: {
-              id: string;
-              inspectionNumber: string;
-              title: string;
-              inspectionType: string;
-              status: string;
-              result?: string;
-              scheduledDate: string;
-              scheduledTime?: string;
-              completedDate?: string;
-              inspectorName?: string;
-              location?: string;
-              findings?: string;
-              deficiencies?: string;
-              creator?: { name: string };
-            }) => (
-              <div
-                key={inspection.id}
-                className="bg-[#0A0A0A] border border-[#1A1A1A] p-5 hover:border-[#2A2A2A] transition-colors"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-4 flex-1">
-                    <div className="mt-0.5">
-                      {getResultIcon(inspection.status, inspection.result)}
+          {inspections.map((inspection: Inspection) => (
+            <div
+              key={inspection.id}
+              className="bg-[#0A0A0A] border border-[#1A1A1A] p-5 hover:border-[#2A2A2A] transition-colors"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-4 flex-1">
+                  <div className="mt-0.5">
+                    {getResultIcon(inspection.status, inspection.result)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-3 mb-1">
+                      <span className="text-[10px] text-[#4A5568] font-mono">
+                        {inspection.inspectionNumber}
+                      </span>
+                      <StatusBadge
+                        variant={
+                          INSPECTION_STATUS_VARIANT[inspection.status] ??
+                          "neutral"
+                        }
+                        label={inspection.status.replace(/_/g, " ")}
+                      />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-3 mb-1">
-                        <span className="text-[10px] text-[#4A5568] font-mono">
-                          {inspection.inspectionNumber}
-                        </span>
-                        <StatusBadge
-                          variant={
-                            INSPECTION_STATUS_VARIANT[inspection.status] ??
-                            "neutral"
-                          }
-                          label={inspection.status.replace(/_/g, " ")}
-                        />
-                      </div>
-                      <h3 className="text-white font-medium mb-1">
-                        {inspection.title}
-                      </h3>
-                      <div className="flex flex-wrap gap-4 text-xs text-[#718096]">
+                    <h3 className="text-white font-medium mb-1">
+                      {inspection.title}
+                    </h3>
+                    <div className="flex flex-wrap gap-4 text-xs text-[#718096]">
+                      <span className="flex items-center gap-1.5">
+                        <ClipboardCheck className="h-3 w-3" />
+                        {INSPECTION_TYPES.find(
+                          (t) => t.value === inspection.inspectionType,
+                        )?.label ?? inspection.inspectionType}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Calendar className="h-3 w-3" />
+                        {new Date(
+                          inspection.scheduledDate,
+                        ).toLocaleDateString()}
+                        {inspection.scheduledTime &&
+                          ` at ${inspection.scheduledTime}`}
+                      </span>
+                      {inspection.inspectorName && (
                         <span className="flex items-center gap-1.5">
-                          <ClipboardCheck className="h-3 w-3" />
-                          {INSPECTION_TYPES.find(
-                            (t) => t.value === inspection.inspectionType,
-                          )?.label ?? inspection.inspectionType}
+                          <User className="h-3 w-3" />
+                          {inspection.inspectorName}
                         </span>
+                      )}
+                      {inspection.location && (
                         <span className="flex items-center gap-1.5">
-                          <Calendar className="h-3 w-3" />
-                          {new Date(
-                            inspection.scheduledDate,
-                          ).toLocaleDateString()}
-                          {inspection.scheduledTime &&
-                            ` at ${inspection.scheduledTime}`}
+                          <MapPin className="h-3 w-3" />
+                          {inspection.location}
                         </span>
-                        {inspection.inspectorName && (
-                          <span className="flex items-center gap-1.5">
-                            <User className="h-3 w-3" />
-                            {inspection.inspectorName}
-                          </span>
-                        )}
-                        {inspection.location && (
-                          <span className="flex items-center gap-1.5">
-                            <MapPin className="h-3 w-3" />
-                            {inspection.location}
-                          </span>
-                        )}
-                      </div>
-                      {inspection.deficiencies && (
-                        <p className="text-xs text-[#9E534F] mt-2 line-clamp-2">
-                          Deficiencies: {inspection.deficiencies}
-                        </p>
                       )}
                     </div>
+                    {inspection.deficiencies && (
+                      <p className="text-xs text-[#9E534F] mt-2 line-clamp-2">
+                        Deficiencies: {inspection.deficiencies}
+                      </p>
+                    )}
                   </div>
-
-                  {/* Quick actions */}
-                  {["scheduled", "in_progress"].includes(inspection.status) && (
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() =>
-                          completeMutation.mutate({
-                            id: inspection.id,
-                            data: { result: "pass" },
-                          })
-                        }
-                        className="p-2 text-[#4A9079] hover:bg-[#4A9079]/10 transition-colors"
-                        title="Mark as Passed"
-                      >
-                        <CheckCircle className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() =>
-                          completeMutation.mutate({
-                            id: inspection.id,
-                            data: { result: "fail" },
-                          })
-                        }
-                        className="p-2 text-[#9E534F] hover:bg-[#9E534F]/10 transition-colors"
-                        title="Mark as Failed"
-                      >
-                        <XCircle className="h-4 w-4" />
-                      </button>
-                    </div>
-                  )}
                 </div>
+
+                {/* Quick actions */}
+                {["scheduled", "in_progress"].includes(inspection.status) && (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() =>
+                        completeMutation.mutate({
+                          id: inspection.id,
+                          data: { result: "pass" },
+                        })
+                      }
+                      className="p-2 text-[#4A9079] hover:bg-[#4A9079]/10 transition-colors"
+                      title="Mark as Passed"
+                    >
+                      <CheckCircle className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() =>
+                        completeMutation.mutate({
+                          id: inspection.id,
+                          data: { result: "fail" },
+                        })
+                      }
+                      className="p-2 text-[#9E534F] hover:bg-[#9E534F]/10 transition-colors"
+                      title="Mark as Failed"
+                    >
+                      <XCircle className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+
+                {["failed", "needs_reinspection"].includes(
+                  inspection.status,
+                ) && (
+                  <button
+                    onClick={() => {
+                      const dateStr = prompt(
+                        "Enter re-inspection date (YYYY-MM-DD):",
+                        new Date().toISOString().split("T")[0],
+                      );
+                      if (dateStr) {
+                        reinspectionMutation.mutate({
+                          id: inspection.id,
+                          data: { scheduledDate: dateStr },
+                        });
+                      }
+                    }}
+                    className="px-3 py-1.5 border border-[#A68B5B] text-[#A68B5B] hover:bg-[#A68B5B] hover:text-[#0A0A0A] text-xs transition-colors rounded"
+                  >
+                    Request Re-inspection
+                  </button>
+                )}
               </div>
-            ),
-          )}
+            </div>
+          ))}
         </div>
       )}
 

@@ -7,6 +7,7 @@ import type {
   CreateInspectionInput,
   InspectionType,
   CompleteInspectionInput,
+  Inspection,
 } from "@pillar/shared";
 
 export interface CreateForm {
@@ -68,8 +69,42 @@ export function useInspections() {
     },
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const inspections = (data?.data?.data as any[]) ?? [];
+  const { data: coReadinessData } = useQuery({
+    queryKey: ["co-readiness", projectId],
+    queryFn: () => inspectionApi.getCOReadiness(projectId!),
+    enabled: !!projectId,
+  });
+
+  const reinspectionMutation = useMutation({
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: { scheduledDate: string; notes?: string };
+    }) => inspectionApi.requestReinspection(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: fieldOpsKeys.inspections(projectId!),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["co-readiness", projectId],
+      });
+    },
+  });
+
+  const inspections = (data?.data as Inspection[]) ?? [];
+
+  const coReadiness = coReadinessData?.data || {
+    score: 0,
+    breakdown: {
+      permits: { total: 0, approved: 0, score: 0 },
+      inspections: { total: 0, passed: 0, score: 0 },
+      punchList: { total: 0, closed: 0, score: 0 },
+      finalInspectionPassed: false,
+    },
+    blockers: [],
+  };
 
   const handleCreate = () => {
     // Combine date and time
@@ -100,8 +135,10 @@ export function useInspections() {
     setForm,
     isLoading,
     inspections,
+    coReadiness,
     createMutation,
     completeMutation,
+    reinspectionMutation,
     handleCreate,
   };
 }

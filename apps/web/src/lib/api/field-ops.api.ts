@@ -15,12 +15,18 @@ import type {
 export const inspectionApi = {
   listByProject: (projectId: string, params?: Record<string, string>) =>
     api.get(`/inspections/projects/${projectId}`, { params }),
+  getCOReadiness: (projectId: string) =>
+    api.get(`/inspections/projects/${projectId}/co-readiness`),
   get: (id: string) => api.get(`/inspections/${id}`),
   create: (data: CreateInspectionInput) => api.post("/inspections", data),
   update: (id: string, data: UpdateInspectionInput) =>
     api.patch(`/inspections/${id}`, data),
   complete: (id: string, data: CompleteInspectionInput) =>
     api.post(`/inspections/${id}/complete`, data),
+  requestReinspection: (
+    id: string,
+    data: { scheduledDate: string; notes?: string },
+  ) => api.post(`/inspections/${id}/reinspection`, data),
   delete: (id: string) => api.delete(`/inspections/${id}`),
 };
 
