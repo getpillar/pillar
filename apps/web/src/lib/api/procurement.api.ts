@@ -8,6 +8,8 @@ import type {
   Vendor,
   CreateVendorInput,
   UpdateVendorInput,
+  VendorInvoice,
+  ReceivingDiscrepancy,
 } from "@pillar/shared";
 
 // ============================================================================
@@ -156,6 +158,77 @@ export const purchaseOrderApi = {
     const res = await api.post<{ data: PurchaseOrder }>(
       `/purchase-orders/${id}/receive`,
       { items },
+    );
+    return res.data.data;
+  },
+};
+
+// THREE-WAY MATCHING & INVOICING
+
+export const threeWayMatchApi = {
+  createInvoice: async (data: {
+    projectId: string;
+    purchaseOrderId: string;
+    vendorId?: string;
+    invoiceNumber: string;
+    invoiceDate: string;
+    dueDate?: string;
+    taxAmount?: number;
+    lineItems: {
+      poItemId?: string;
+      description: string;
+      quantityInvoiced: number;
+      unitCostInvoiced: number;
+    }[];
+  }) => {
+    const res = await api.post<{ data: VendorInvoice }>(
+      "/purchase-orders/invoices",
+      data,
+    );
+    return res.data.data;
+  },
+
+  getInvoices: async (projectId: string) => {
+    const res = await api.get<{ data: VendorInvoice[] }>(
+      `/purchase-orders/invoices/projects/${projectId}`,
+    );
+    return res.data.data;
+  },
+
+  getInvoice: async (id: string) => {
+    const res = await api.get<{ data: VendorInvoice }>(
+      `/purchase-orders/invoices/${id}`,
+    );
+    return res.data.data;
+  },
+
+  performMatch: async (id: string) => {
+    const res = await api.post<{ data: VendorInvoice }>(
+      `/purchase-orders/invoices/${id}/match`,
+    );
+    return res.data.data;
+  },
+
+  getDiscrepancies: async (projectId: string, status?: string) => {
+    const res = await api.get<{ data: ReceivingDiscrepancy[] }>(
+      `/purchase-orders/discrepancies/projects/${projectId}`,
+      { params: { status } },
+    );
+    return res.data.data;
+  },
+
+  resolveDiscrepancy: async ({
+    id,
+    status,
+    notes,
+  }: {
+    id: string;
+    status: "RESOLVED" | "WAIVED";
+    notes?: string;
+  }) => {
+    const res = await api.post<{ data: ReceivingDiscrepancy }>(
+      `/purchase-orders/discrepancies/${id}/resolve`,
+      { status, notes },
     );
     return res.data.data;
   },
