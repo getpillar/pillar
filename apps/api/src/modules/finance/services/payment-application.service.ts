@@ -1,0 +1,347 @@
+import { prisma, runInTransaction } from "@pillar/database";
+import type { CreatePaymentApplication } from "@pillar/shared";
+import { ledgerService } from "@/modules/finance/services/ledger.service.js";
+import { reportsQueue } from "@/common/queues.js";
+
+function toNum(val: any): number {
+  if (val === null || val === undefined) return 0;
+  if (typeof val === "number") return val;
+  if (typeof val === "object" && typeof val.toNumber === "function") {
+    return val.toNumber();
+  }
+  return Number(val) || 0;
+}
+
+function formatPayAppResponse(app: any) {
+  return {
+    ...app,
+    originalContractSum: toNum(app.originalContractSum),
+    netChangeByChangeOrders: toNum(app.netChangeByChangeOrders),
+    contractSumToDate: toNum(app.contractSumToDate),
+    totalCompletedAndStored: toNum(app.totalCompletedAndStored),
+    retainagePercentage: toNum(app.retainagePercentage),
+    totalRetainage: toNum(app.totalRetainage),
+    totalEarnedLessRetainage: toNum(app.totalEarnedLessRetainage),
+    lessPreviousCertificates: toNum(app.lessPreviousCertificates),
+    currentPaymentDue: toNum(app.currentPaymentDue),
+    balanceToFinish: toNum(app.balanceToFinish),
+    lineItems: app.lineItems
+      ? app.lineItems.map((li: any) => ({
+          ...li,
+          scheduledValue: toNum(li.scheduledValue),
+          workCompletedFromPrevious: toNum(li.workCompletedFromPrevious),
+          workCompletedThisPeriod: toNum(li.workCompletedThisPeriod),
+          materialsPresentlyStored: toNum(li.materialsPresentlyStored),
+          totalCompletedAndStored: toNum(li.totalCompletedAndStored),
+          percentageComplete: toNum(li.percentageComplete),
+          balanceToFinish: toNum(li.balanceToFinish),
+          retainage: toNum(li.retainage),
+        }))
+      : undefined,
+  };
+}
+
+export const getPaymentApplications = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  const apps = await prisma.paymentApplication.findMany({
+    where: { tenantId, projectId, deletedAt: null },
+    orderBy: { applicationNumber: "desc" },
+    include: { lineItems: true, subcontractor: true },
+  });
+
+  return { data: apps.map(formatPayAppResponse) };
+};
+
+export const getPaymentApplicationById = async (
+  id: string,
+  tenantId: string,
+) => {
+  const payApp = await prisma.paymentApplication.findUnique({
+    where: { id, tenantId },
+    include: { lineItems: true, project: true, subcontractor: true },
+  });
+
+  if (!payApp || payApp.deletedAt) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: formatPayAppResponse(payApp) };
+};
+
+export const createPaymentApplication = async (
+  tenantId: string,
+  data: CreatePaymentApplication,
+) => {
+  const project = await prisma.project.findUnique({
+    where: { id: data.projectId, tenantId },
+  });
+  if (!project) {
+    return { error: "NOT_FOUND" };
+  }
+
+  // Calculate G702 / G703 macro values
+  const originalContractSum = data.lineItems.reduce(
+    (acc, curr) => acc + curr.scheduledValue,
+    0,
+  );
+  const netChangeByChangeOrders = 0;
+  const contractSumToDate = originalContractSum + netChangeByChangeOrders;
+
+  const totalCompletedAndStored = data.lineItems.reduce(
+    (acc, curr) =>
+      acc +
+      curr.workCompletedFromPrevious +
+      curr.workCompletedThisPeriod +
+      curr.materialsPresentlyStored,
+    0,
+  );
+
+  const retainagePercentage = data.retainagePercentage;
+  const totalRetainage = totalCompletedAndStored * (retainagePercentage / 100);
+  const totalEarnedLessRetainage = totalCompletedAndStored - totalRetainage;
+
+  // Previous certificate amounts
+  const previousApps = await prisma.paymentApplication.aggregate({
+    where: {
+      tenantId,
+      projectId: data.projectId,
+      subcontractorId: data.subcontractorId || null,
+      applicationNumber: { lt: data.applicationNumber },
+      deletedAt: null,
+    },
+    _sum: {
+      currentPaymentDue: true,
+    },
+  });
+  const lessPreviousCertificates = Number(
+    previousApps._sum.currentPaymentDue || 0,
+  );
+
+  const currentPaymentDue = totalEarnedLessRetainage - lessPreviousCertificates;
+  const balanceToFinish = contractSumToDate - totalEarnedLessRetainage;
+
+  const payApp = await prisma.paymentApplication.create({
+    data: {
+      tenantId,
+      projectId: data.projectId,
+      subcontractorId: data.subcontractorId || null,
+      applicationNumber: data.applicationNumber,
+      periodStart: new Date(data.periodStart),
+      periodEnd: new Date(data.periodEnd),
+      dateOfApplication: new Date(data.dateOfApplication),
+
+      originalContractSum,
+      netChangeByChangeOrders,
+      contractSumToDate,
+      totalCompletedAndStored,
+      retainagePercentage,
+      totalRetainage,
+      totalEarnedLessRetainage,
+      lessPreviousCertificates,
+      currentPaymentDue,
+      balanceToFinish,
+
+      lineItems: {
+        create: data.lineItems.map((item) => {
+          const itemTotalCompleted =
+            item.workCompletedFromPrevious +
+            item.workCompletedThisPeriod +
+            item.materialsPresentlyStored;
+          const itemPercentageComplete =
+            item.scheduledValue > 0
+              ? (itemTotalCompleted / item.scheduledValue) * 100
+              : 0;
+          const itemBalanceToFinish = item.scheduledValue - itemTotalCompleted;
+          const itemRetainage =
+            itemTotalCompleted * (retainagePercentage / 100);
+
+          return {
+            tenantId,
+            budgetItemId: item.budgetItemId || null,
+            description: item.description,
+            scheduledValue: item.scheduledValue,
+            workCompletedFromPrevious: item.workCompletedFromPrevious,
+            workCompletedThisPeriod: item.workCompletedThisPeriod,
+            materialsPresentlyStored: item.materialsPresentlyStored,
+            totalCompletedAndStored: itemTotalCompleted,
+            percentageComplete: itemPercentageComplete,
+            balanceToFinish: itemBalanceToFinish,
+            retainage: itemRetainage,
+          };
+        }),
+      },
+    },
+    include: { lineItems: true, subcontractor: true },
+  });
+
+  return { data: formatPayAppResponse(payApp) };
+};
+
+export const updatePaymentApplicationStatus = async (
+  id: string,
+  tenantId: string,
+  status: "draft" | "submitted" | "approved" | "paid",
+  userId?: string,
+) => {
+  const existing = await prisma.paymentApplication.findUnique({
+    where: { id, tenantId },
+    include: { lineItems: true },
+  });
+
+  if (!existing || existing.deletedAt) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const result = await runInTransaction(async (tx) => {
+    const updated = await tx.paymentApplication.update({
+      where: { id },
+      data: { status },
+      include: { lineItems: true, subcontractor: true },
+    });
+
+    if (status === "approved" && existing.status !== "approved") {
+      // 1. Auto-create RetainageRecord if retainage amount > 0
+      if (toNum(updated.totalRetainage) > 0) {
+        await tx.retainageRecord.create({
+          data: {
+            tenantId,
+            projectId: updated.projectId,
+            subcontractorId: updated.subcontractorId,
+            paymentApplicationId: updated.id,
+            retainagePercent: updated.retainagePercentage,
+            grossAmount: updated.totalCompletedAndStored,
+            retainedAmount: updated.totalRetainage,
+            balanceHeld: updated.totalRetainage,
+            releasedAmount: 0,
+            periodFrom: updated.periodStart,
+            periodTo: updated.periodEnd,
+            status: "held",
+            createdBy: userId,
+          },
+        });
+      }
+
+      // 2. Auto-create LienWaiver (CONDITIONAL) for payment amount
+      if (toNum(updated.currentPaymentDue) > 0) {
+        const waiver = await tx.lienWaiver.create({
+          data: {
+            tenantId,
+            projectId: updated.projectId,
+            type: "CONDITIONAL",
+            status: "PENDING_SIGNATURE",
+            amount: updated.currentPaymentDue,
+          },
+        });
+
+        await reportsQueue.add("generate-lien-waiver", {
+          tenantId,
+          projectId: updated.projectId,
+          waiverId: waiver.id,
+          type: "CONDITIONAL",
+          amount: toNum(updated.currentPaymentDue),
+        });
+      }
+
+      // 3. Record Financial Ledger DEBIT
+      await ledgerService.recordEntry(
+        {
+          tenantId,
+          projectId: updated.projectId,
+          amount: updated.currentPaymentDue,
+          entryType: "DEBIT",
+          sourceCategory: "PAYMENT_APPLICATION",
+          sourceId: updated.id,
+          description: `Payment Application #${updated.applicationNumber} approved`,
+          recordedBy: userId,
+        },
+        tx,
+      );
+    }
+
+    return updated;
+  });
+
+  return { data: formatPayAppResponse(result) };
+};
+
+export const seedNextPaymentApplication = async (
+  projectId: string,
+  tenantId: string,
+  subcontractorId?: string,
+) => {
+  const latestApp = await prisma.paymentApplication.findFirst({
+    where: {
+      projectId,
+      tenantId,
+      subcontractorId: subcontractorId || null,
+      deletedAt: null,
+    },
+    orderBy: { applicationNumber: "desc" },
+    include: { lineItems: true },
+  });
+
+  if (!latestApp) {
+    // If no existing app, seed line items from project budget items (Schedule of Values)
+    const budgetItems = await prisma.budgetItem.findMany({
+      where: { projectId, tenantId, deletedAt: null },
+      orderBy: { createdAt: "asc" },
+    });
+
+    const now = new Date();
+    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+    return {
+      data: {
+        projectId,
+        subcontractorId,
+        applicationNumber: 1,
+        periodStart: firstDay.toISOString(),
+        periodEnd: lastDay.toISOString(),
+        dateOfApplication: now.toISOString(),
+        retainagePercentage: 10,
+        lineItems: budgetItems.map((item) => ({
+          budgetItemId: item.id,
+          description: item.description,
+          scheduledValue: toNum(item.estimatedCost),
+          workCompletedFromPrevious: 0,
+          workCompletedThisPeriod: 0,
+          materialsPresentlyStored: 0,
+        })),
+      },
+    };
+  }
+
+  // Seed Application #N+1 from Application #N
+  const now = new Date();
+  const nextAppNum = latestApp.applicationNumber + 1;
+  const nextPeriodStart = new Date(latestApp.periodEnd);
+  nextPeriodStart.setDate(nextPeriodStart.getDate() + 1);
+  const nextPeriodEnd = new Date(
+    nextPeriodStart.getFullYear(),
+    nextPeriodStart.getMonth() + 1,
+    0,
+  );
+
+  return {
+    data: {
+      projectId,
+      subcontractorId: latestApp.subcontractorId,
+      applicationNumber: nextAppNum,
+      periodStart: nextPeriodStart.toISOString(),
+      periodEnd: nextPeriodEnd.toISOString(),
+      dateOfApplication: now.toISOString(),
+      retainagePercentage: toNum(latestApp.retainagePercentage),
+      lineItems: latestApp.lineItems.map((li) => ({
+        budgetItemId: li.budgetItemId,
+        description: li.description,
+        scheduledValue: toNum(li.scheduledValue),
+        workCompletedFromPrevious: toNum(li.totalCompletedAndStored),
+        workCompletedThisPeriod: 0,
+        materialsPresentlyStored: 0,
+      })),
+    },
+  };
+};
