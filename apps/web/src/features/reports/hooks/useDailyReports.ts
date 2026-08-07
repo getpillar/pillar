@@ -1,8 +1,13 @@
 import { useState } from "react";
-import type { CreateDailyReportInput } from "@pillar/shared";
+import type {
+  CreateDailyReportInput,
+  FieldIntelligenceRollup,
+  ExecutiveSummaryReport,
+} from "@pillar/shared";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, projectsApi } from "@/lib/api";
+import { dailyReportApi } from "@/lib/api/reports.api";
 import { reportKeys, projectKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/features/auth";
 
@@ -40,6 +45,9 @@ export function useDailyReports() {
   const { projectId: routeProjectId } = useParams<{ projectId: string }>();
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [showCreate, setShowCreate] = useState(false);
+  const [execSummary, setExecSummary] = useState<ExecutiveSummaryReport | null>(
+    null,
+  );
   const queryClient = useQueryClient();
 
   // Resolve which projectId to use — route param takes priority
@@ -59,16 +67,34 @@ export function useDailyReports() {
     enabled: !!projectId,
   });
 
+  const { data: fieldIntelData } = useQuery({
+    queryKey: ["field-intelligence", projectId],
+    queryFn: () => dailyReportApi.getFieldIntelligence(projectId!),
+    enabled: !!projectId,
+  });
+
+  const execSummaryMutation = useMutation({
+    mutationFn: () => dailyReportApi.generateExecutiveSummary(projectId!),
+    onSuccess: (res) => {
+      setExecSummary(res.data.data);
+    },
+  });
+
   const createMutation = useMutation({
     mutationFn: (data: CreateDailyReportInput) =>
       api.post("/daily-reports", { ...data, projectId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: reportKeys.all });
+      queryClient.invalidateQueries({
+        queryKey: ["field-intelligence", projectId],
+      });
       setShowCreate(false);
     },
   });
 
-  const reports = data?.data?.data?.items || [];
+  const reports: DailyReportItem[] = data?.data?.data?.items || [];
+  const fieldIntelligence: FieldIntelligenceRollup | null =
+    fieldIntelData?.data?.data || null;
 
   const handleDownloadPdf = async (id: string) => {
     try {
@@ -108,6 +134,10 @@ export function useDailyReports() {
     projects,
     isLoading,
     reports,
+    fieldIntelligence,
+    execSummary,
+    setExecSummary,
+    execSummaryMutation,
     createMutation,
     handleDownloadPdf,
   };

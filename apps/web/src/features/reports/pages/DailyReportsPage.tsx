@@ -32,6 +32,10 @@ export function DailyReportsPage() {
     projects,
     isLoading,
     reports,
+    fieldIntelligence,
+    execSummary,
+    setExecSummary,
+    execSummaryMutation,
     createMutation,
     handleDownloadPdf,
   } = useDailyReports();
@@ -42,21 +46,164 @@ export function DailyReportsPage() {
       <div className="flex items-center justify-between mb-10">
         <div>
           <p className="text-xs tracking-[0.2em] text-[#A68B5B] uppercase mb-3">
-            Field Reports
+            Field Reports & Intelligence
           </p>
           <h1 className="text-3xl font-medium text-white tracking-tight">
-            Daily Reports
+            Daily Reports & Owner Intelligence
           </h1>
         </div>
-        <button
-          onClick={() => setShowCreate(true)}
-          disabled={!projectId}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#8A7048] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-300"
-        >
-          <Plus className="h-4 w-4" strokeWidth={1.5} />
-          New Report
-        </button>
+        <div className="flex items-center gap-3">
+          {projectId && (
+            <button
+              onClick={() => execSummaryMutation.mutate()}
+              disabled={execSummaryMutation.isPending}
+              className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#A68B5B] text-[#A68B5B] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#A68B5B] hover:text-[#0A0A0A] transition-all duration-300"
+            >
+              {execSummaryMutation.isPending
+                ? "Generating..."
+                : "Generate Owner Weekly Summary"}
+            </button>
+          )}
+          <button
+            onClick={() => setShowCreate(true)}
+            disabled={!projectId}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#8A7048] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-300"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            New Report
+          </button>
+        </div>
       </div>
+
+      {/* Field Intelligence Rollup Metrics Banner */}
+      {projectId && fieldIntelligence && (
+        <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-5 mb-8">
+          <div className="flex justify-between items-center border-b border-[#1A1A1A] pb-3 mb-4">
+            <div>
+              <h3 className="text-xs font-semibold text-white uppercase tracking-wider">
+                Field Intelligence Rollup (30-Day Window)
+              </h3>
+              <p className="text-[11px] text-[#718096]">
+                Site labor, supervisor sign-offs, weather delays, and concrete
+                pours.
+              </p>
+            </div>
+            <span className="text-xs text-[#A68B5B] font-mono">
+              Sign-Off Rate: {fieldIntelligence.signOffCompliancePercent}%
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-xs">
+            <div>
+              <span className="text-[#718096] block">Reports Logged</span>
+              <span className="text-white font-medium text-sm">
+                {fieldIntelligence.totalReportsLogged} (
+                {fieldIntelligence.signedOffCount} Signed)
+              </span>
+            </div>
+            <div>
+              <span className="text-[#718096] block">Est. Labor Hours</span>
+              <span className="text-white font-medium text-sm">
+                {fieldIntelligence.estimatedLaborHours} hrs (
+                {fieldIntelligence.totalWorkerHeadcount} workers)
+              </span>
+            </div>
+            <div>
+              <span className="text-[#718096] block">Weather Delay</span>
+              <span
+                className={
+                  fieldIntelligence.weatherDelayDays > 0
+                    ? "text-[#9E534F] font-medium text-sm"
+                    : "text-white font-medium text-sm"
+                }
+              >
+                {fieldIntelligence.weatherDelayDays} days (
+                {fieldIntelligence.totalHoursLostToWeather} hrs lost)
+              </span>
+            </div>
+            <div>
+              <span className="text-[#718096] block">Concrete Pours</span>
+              <span className="text-white font-medium text-sm">
+                {fieldIntelligence.concretePoursVolumeCY} CY
+              </span>
+            </div>
+            <div>
+              <span className="text-[#718096] block">Safety Incidents</span>
+              <span
+                className={
+                  fieldIntelligence.safetyIncidentsCount > 0
+                    ? "text-[#9E534F] font-medium text-sm"
+                    : "text-[#4A9079] font-medium text-sm"
+                }
+              >
+                {fieldIntelligence.safetyIncidentsCount} logged
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Executive Summary Modal */}
+      {execSummary && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="bg-[#0A0A0A] border border-[#1A1A1A] w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6 space-y-4">
+            <div className="flex justify-between items-center border-b border-[#1A1A1A] pb-3">
+              <h2 className="text-lg font-semibold text-white">
+                Owner / Executive Weekly Report
+              </h2>
+              <button
+                onClick={() => setExecSummary(null)}
+                className="text-[#718096] hover:text-white text-sm"
+              >
+                Close ✕
+              </button>
+            </div>
+
+            <div className="p-4 bg-[#111111] border border-[#222222] rounded space-y-2">
+              <p className="text-xs text-[#A68B5B] font-mono">
+                Window: {execSummary.reportDateRange.startDate} to{" "}
+                {execSummary.reportDateRange.endDate}
+              </p>
+              <p className="text-xs text-white leading-relaxed">
+                {execSummary.executiveSummary}
+              </p>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold text-white uppercase tracking-wider mb-2">
+                Key Progress Highlights
+              </h4>
+              <ul className="list-disc list-inside text-xs text-[#E1E1E1] space-y-1">
+                {execSummary.highlights.map((h, i) => (
+                  <li key={i}>{h}</li>
+                ))}
+              </ul>
+            </div>
+
+            {execSummary.activeRiskFlags.length > 0 && (
+              <div className="p-3 bg-red-950/20 border border-red-900/40 rounded space-y-1">
+                <h4 className="text-xs font-semibold text-red-400">
+                  Critical Risk Area Flags:
+                </h4>
+                <ul className="list-disc list-inside text-xs text-red-200 space-y-0.5">
+                  {execSummary.activeRiskFlags.map((r, i) => (
+                    <li key={i}>{r}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-[#1A1A1A] flex justify-end">
+              <button
+                onClick={() => setExecSummary(null)}
+                className="px-4 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium uppercase tracking-wider"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Project Selector (only on top-level /daily-reports route) */}
       {!routeProjectId && (
