@@ -20,12 +20,20 @@ import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import { CHANGE_ORDER_STATUS_VARIANT } from "@/lib/constants";
 
 const STATUS_TABS = [
-  { value: "", label: "All" },
+  { value: "", label: "All Statuses" },
   { value: "draft", label: "Draft" },
   { value: "submitted", label: "Submitted" },
   { value: "under_review", label: "Under Review" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
+];
+
+const TYPE_TABS = [
+  { value: "", label: "All Stages" },
+  { value: "pco", label: "PCO (Potential)" },
+  { value: "cor", label: "COR (Request)" },
+  { value: "oco", label: "OCO (Owner)" },
+  { value: "cco", label: "CCO (Commitment)" },
 ];
 
 const ITEM_CATEGORIES = [
@@ -40,11 +48,13 @@ import { useChangeOrders } from "@/features/change-orders/hooks/useChangeOrders"
 
 export function ChangeOrdersPage() {
   const {
-    summary,
+    budgetVariance,
     deleteMutation,
     projectId,
     statusFilter,
     setStatusFilter,
+    typeFilter,
+    setTypeFilter,
     showCreate,
     setShowCreate,
     showAddItem,
@@ -98,8 +108,8 @@ export function ChangeOrdersPage() {
 
       <PageHeader
         label="Financial Management"
-        title="Change Orders"
-        description="Track scope changes, manage budget impact, and streamline the approval workflow for project modifications."
+        title="Change Orders & Budget Reconciliation"
+        description="Track scope changes (PCO/COR/OCO), reconcile live budget variances, and automatically update pay applications."
         actions={
           <button
             onClick={() => setShowCreate(true)}
@@ -115,55 +125,77 @@ export function ChangeOrdersPage() {
       <div className="grid grid-cols-4 gap-4 mb-6">
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-4">
           <p className="text-[10px] text-[#4A5568] uppercase tracking-wider mb-1">
-            Total Estimated
+            Original Budget
           </p>
           <p className="text-xl text-white font-medium">
-            {formatCurrency(summary.totalEstimated)}
+            {formatCurrency(budgetVariance.originalBudget)}
           </p>
         </div>
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-4">
           <p className="text-[10px] text-[#4A5568] uppercase tracking-wider mb-1">
-            Approved Cost
+            Net Approved COs
           </p>
           <p className="text-xl text-[#4A9079] font-medium">
-            {formatCurrency(summary.totalApproved)}
+            +{formatCurrency(budgetVariance.netApprovedCOs)}
           </p>
         </div>
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-4">
           <p className="text-[10px] text-[#4A5568] uppercase tracking-wider mb-1">
-            Pending
+            Revised Budget
           </p>
           <p className="text-xl text-[#A68B5B] font-medium">
-            {summary.pendingCount}
+            {formatCurrency(budgetVariance.revisedBudget)}
           </p>
         </div>
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-4">
           <p className="text-[10px] text-[#4A5568] uppercase tracking-wider mb-1">
-            Approved / Rejected
+            Pending CO Exposure
           </p>
-          <p className="text-xl text-white font-medium">
-            <span className="text-[#4A9079]">{summary.approvedCount}</span>
-            {" / "}
-            <span className="text-[#9E534F]">{summary.rejectedCount}</span>
+          <p className="text-xl text-[#9E534F] font-medium">
+            {formatCurrency(budgetVariance.pendingCOsAmount)}
           </p>
         </div>
       </div>
 
-      {/* Status Filter Tabs */}
-      <div className="flex gap-1 mb-6 border-b border-[#1A1A1A]">
-        {STATUS_TABS.map((tab) => (
-          <button
-            key={tab.value}
-            onClick={() => setStatusFilter(tab.value)}
-            className={`px-4 py-2.5 text-xs font-medium tracking-wide transition-all duration-300 border-b-2 ${
-              statusFilter === tab.value
-                ? "text-[#A68B5B] border-[#A68B5B]"
-                : "text-[#718096] border-transparent hover:text-white"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Filter Tabs Row */}
+      <div className="flex flex-col sm:flex-row justify-between gap-4 mb-6 border-b border-[#1A1A1A] pb-2">
+        <div className="flex gap-1 overflow-x-auto">
+          <span className="self-center text-xs text-[#718096] mr-2 font-medium">
+            Status:
+          </span>
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              onClick={() => setStatusFilter(tab.value)}
+              className={`px-3 py-1.5 text-xs font-medium tracking-wide transition-all duration-300 rounded ${
+                statusFilter === tab.value
+                  ? "bg-[#A68B5B] text-[#0A0A0A]"
+                  : "text-[#718096] hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-1 overflow-x-auto">
+          <span className="self-center text-xs text-[#718096] mr-2 font-medium">
+            Stage:
+          </span>
+          {TYPE_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              onClick={() => setTypeFilter(tab.value)}
+              className={`px-3 py-1.5 text-xs font-medium tracking-wide transition-all duration-300 rounded ${
+                typeFilter === tab.value
+                  ? "bg-blue-950/40 text-blue-400 border border-blue-500/30"
+                  : "text-[#718096] hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Change Orders List */}
@@ -424,6 +456,23 @@ export function ChangeOrdersPage() {
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">
+                    Stage
+                  </label>
+                  <select
+                    value={form.changeOrderType}
+                    onChange={(e) =>
+                      setForm({ ...form, changeOrderType: e.target.value })
+                    }
+                    className="w-full px-4 py-2.5 bg-[#111111] border border-[#1A1A1A] text-white text-sm focus:outline-none focus:border-[#A68B5B] transition-colors"
+                  >
+                    <option value="pco">PCO (Potential Change Order)</option>
+                    <option value="cor">COR (Change Order Request)</option>
+                    <option value="oco">OCO (Owner Change Order)</option>
+                    <option value="cco">CCO (Commitment Change Order)</option>
+                  </select>
+                </div>
                 <div>
                   <label className="block text-xs text-[#718096] uppercase tracking-wider mb-2">
                     Priority
