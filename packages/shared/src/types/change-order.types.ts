@@ -11,6 +11,8 @@ export type ChangeOrderItemCategory =
   | "subcontractor"
   | "other";
 
+export type ChangeOrderType = "pco" | "cor" | "oco" | "cco";
+
 export interface ChangeOrder {
   id: string;
   tenantId: string;
@@ -20,6 +22,7 @@ export interface ChangeOrder {
   description?: string | null;
   reason?: string | null;
   status: ChangeOrderStatus;
+  changeOrderType?: ChangeOrderType;
   priority: ChangeOrderPriority;
   estimatedCost?: number | null;
   approvedCost?: number | null;
@@ -63,6 +66,7 @@ export interface CreateChangeOrderInput {
   description?: string;
   reason?: string;
   priority?: string;
+  changeOrderType?: string;
   estimatedCost?: number;
   scheduleDays?: number;
   scheduleImpact?: boolean;
