@@ -232,6 +232,14 @@ model Submittal {
   dateReviewed  DateTime?
   dateClosed    DateTime?
 
+  // Lead Time & Schedule
+  leadTimeDays        Int?
+  requiredOnSiteDate  DateTime? @db.Date
+
+  // Revisions
+  revisionNumber      Int       @default(1)
+  previousSubmittalId String?
+
   // Official Response
   officialResponse String? @db.Text
   reviewedById     String?
@@ -240,12 +248,16 @@ model Submittal {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project     Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  assignedTo  User?                 @relation("SubmittalAssignee", fields: [assignedToId], references: [id])
-  reviewedBy  User?                 @relation("SubmittalReviewedBy", fields: [reviewedById], references: [id])
-  creator     User                  @relation("SubmittalCreator", fields: [createdBy], references: [id])
-  attachments SubmittalAttachment[]
-  deletedAt   DateTime?
+  project           Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedTo        User?                   @relation("SubmittalAssignee", fields: [assignedToId], references: [id])
+  reviewedBy        User?                   @relation("SubmittalReviewedBy", fields: [reviewedById], references: [id])
+  creator           User                    @relation("SubmittalCreator", fields: [createdBy], references: [id])
+  previousSubmittal Submittal?              @relation("SubmittalRevisions", fields: [previousSubmittalId], references: [id], onDelete: SetNull)
+  revisions         Submittal[]             @relation("SubmittalRevisions")
+  attachments       SubmittalAttachment[]
+  approvalSteps     SubmittalApprovalStep[]
+  distributions     SubmittalDistribution[]
+  deletedAt         DateTime?
 
   @@unique([projectId, submittalNumber])
   @@index([tenantId])
@@ -255,6 +267,7 @@ model Submittal {
   @@index([ballInCourt])
   @@index([dueDate])
   @@index([assignedToId])
+  @@index([previousSubmittalId])
   @@map("submittals")
 }
 
@@ -275,6 +288,50 @@ model SubmittalAttachment {
 
   @@index([submittalId])
   @@map("submittal_attachments")
+}
+
+model SubmittalApprovalStep {
+  id          String    @id @default(uuid())
+  tenantId    String
+  submittalId String
+  stepNumber  Int
+  role        String    @db.VarChar(50) // contractor, architect, engineer, owner, consultant
+  assigneeId  String? // User ID assigned to review this step
+  status      String    @default("pending") @db.VarChar(50) // pending, under_review, approved, approved_as_noted, rejected, skipped
+  comments    String?   @db.Text
+  actionDate  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  submittal Submittal @relation(fields: [submittalId], references: [id], onDelete: Cascade)
+  assignee  User?     @relation("SubmittalStepAssignee", fields: [assigneeId], references: [id])
+  deletedAt DateTime?
+
+  @@unique([submittalId, stepNumber])
+  @@index([tenantId])
+  @@index([submittalId])
+  @@index([assigneeId])
+  @@index([status])
+  @@map("submittal_approval_steps")
+}
+
+model SubmittalDistribution {
+  id          String   @id @default(uuid())
+  tenantId    String
+  submittalId String
+  userId      String?
+  email       String?  @db.VarChar(255)
+  role        String?  @db.VarChar(100)
+  createdAt   DateTime @default(now())
+
+  submittal Submittal @relation(fields: [submittalId], references: [id], onDelete: Cascade)
+  user      User?     @relation("SubmittalDistributionUser", fields: [userId], references: [id])
+
+  @@index([tenantId])
+  @@index([submittalId])
+  @@index([userId])
+  @@map("submittal_distributions")
 }
 
 // BLUEPRINT PINS (Offline Viewer Annotations)

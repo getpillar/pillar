@@ -12,6 +12,15 @@ export const getSubmittals = async (projectId: string, tenantId: string) => {
       creator: { select: { id: true, name: true, avatarUrl: true } },
       reviewedBy: { select: { id: true, name: true, avatarUrl: true } },
       attachments: { where: { deletedAt: null } },
+      approvalSteps: {
+        orderBy: { stepNumber: "asc" },
+        include: {
+          assignee: { select: { id: true, name: true, avatarUrl: true } },
+        },
+      },
+      distributions: {
+        include: { user: { select: { id: true, name: true, email: true } } },
+      },
     },
     orderBy: { createdAt: "desc" },
     take: 50,
@@ -34,6 +43,33 @@ export const getSubmittalById = async (id: string, tenantId: string) => {
         },
         where: { deletedAt: null },
       },
+      approvalSteps: {
+        orderBy: { stepNumber: "asc" },
+        include: {
+          assignee: { select: { id: true, name: true, avatarUrl: true } },
+        },
+      },
+      distributions: {
+        include: { user: { select: { id: true, name: true, email: true } } },
+      },
+      previousSubmittal: {
+        select: {
+          id: true,
+          submittalNumber: true,
+          revisionNumber: true,
+          status: true,
+        },
+      },
+      revisions: {
+        select: {
+          id: true,
+          submittalNumber: true,
+          revisionNumber: true,
+          status: true,
+          createdAt: true,
+        },
+        orderBy: { revisionNumber: "asc" },
+      },
     },
   });
 
@@ -55,6 +91,8 @@ export const createSubmittal = async (params: {
   priority?: string | null;
   assignedToId?: string | null;
   dueDate: string | Date;
+  leadTimeDays?: number | null;
+  requiredOnSiteDate?: string | Date | null;
 }) => {
   const { tenantId, userId, ...body } = params;
 
@@ -85,7 +123,10 @@ export const createSubmittal = async (params: {
       priority: body.priority === null ? undefined : body.priority,
       assignedToId: body.assignedToId === null ? undefined : body.assignedToId,
       dueDate: new Date(body.dueDate as string | number | Date),
-      dateSubmitted: new Date(),
+      leadTimeDays: body.leadTimeDays === null ? undefined : body.leadTimeDays,
+      requiredOnSiteDate: body.requiredOnSiteDate
+        ? new Date(body.requiredOnSiteDate as string | number | Date)
+        : undefined,
       createdBy: userId,
     },
     include: {
@@ -93,6 +134,8 @@ export const createSubmittal = async (params: {
       creator: { select: { id: true, name: true, avatarUrl: true } },
       reviewedBy: { select: { id: true, name: true, avatarUrl: true } },
       attachments: { where: { deletedAt: null } },
+      approvalSteps: true,
+      distributions: true,
     },
   });
 
@@ -127,6 +170,12 @@ export const updateSubmittal = async (
     updateData.dueDate = data.dueDate
       ? new Date(data.dueDate as string | number | Date)
       : null;
+  if (data.leadTimeDays !== undefined)
+    updateData.leadTimeDays = data.leadTimeDays;
+  if (data.requiredOnSiteDate !== undefined)
+    updateData.requiredOnSiteDate = data.requiredOnSiteDate
+      ? new Date(data.requiredOnSiteDate as string | number | Date)
+      : null;
   if (data.officialResponse !== undefined)
     updateData.officialResponse = data.officialResponse;
 
@@ -155,6 +204,15 @@ export const updateSubmittal = async (
       creator: { select: { id: true, name: true, avatarUrl: true } },
       reviewedBy: { select: { id: true, name: true, avatarUrl: true } },
       attachments: { where: { deletedAt: null } },
+      approvalSteps: {
+        orderBy: { stepNumber: "asc" },
+        include: {
+          assignee: { select: { id: true, name: true, avatarUrl: true } },
+        },
+      },
+      distributions: {
+        include: { user: { select: { id: true, name: true, email: true } } },
+      },
     },
   });
 

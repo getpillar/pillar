@@ -133,10 +133,12 @@ model User {
   loggedDumpsterSwaps DumpsterSwap[] @relation("DumpsterSwapLogger")
 
   // Submittal Relations
-  assignedSubmittals           Submittal[]           @relation("SubmittalAssignee")
-  reviewedSubmittals           Submittal[]           @relation("SubmittalReviewedBy")
-  createdSubmittals            Submittal[]           @relation("SubmittalCreator")
+  assignedSubmittals           Submittal[]             @relation("SubmittalAssignee")
+  reviewedSubmittals           Submittal[]             @relation("SubmittalReviewedBy")
+  createdSubmittals            Submittal[]             @relation("SubmittalCreator")
   uploadedSubmittalAttachments SubmittalAttachment[]
+  submittalApprovalSteps       SubmittalApprovalStep[] @relation("SubmittalStepAssignee")
+  submittalDistributions       SubmittalDistribution[] @relation("SubmittalDistributionUser")
 
   // Blueprints
   blueprintPins BlueprintPin[] @relation("BlueprintPinCreator")

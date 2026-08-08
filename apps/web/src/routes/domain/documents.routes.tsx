@@ -27,6 +27,11 @@ const SubmittalsPage = lazy(() =>
     default: m.SubmittalsPage,
   })),
 );
+const SubmittalDetailPage = lazy(() =>
+  import("@/features/submittals/pages/SubmittalDetailPage").then((m) => ({
+    default: m.SubmittalDetailPage,
+  })),
+);
 
 export const DocumentRoutes = (
   <>
@@ -47,6 +52,10 @@ export const DocumentRoutes = (
     <Route
       path="/projects/:projectId/submittals"
       element={<SubmittalsPage />}
+    />
+    <Route
+      path="/projects/:projectId/submittals/:submittalId"
+      element={<SubmittalDetailPage />}
     />
   </>
 );
