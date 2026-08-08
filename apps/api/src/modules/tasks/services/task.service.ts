@@ -1,6 +1,23 @@
 import { prisma } from "@pillar/database";
 import { notifyUsers } from "@/common/integrations/notifications.js";
 
+export const getProjectTasks = async (projectId: string, tenantId: string) => {
+  const tasks = await prisma.task.findMany({
+    where: { projectId, tenantId, deletedAt: null },
+    include: {
+      assignee: { select: { id: true, name: true, avatarUrl: true } },
+      subcontractor: { select: { id: true, companyName: true, trade: true } },
+      subtasks: {
+        select: { id: true, title: true, status: true, progressPercent: true },
+        where: { deletedAt: null },
+      },
+    },
+    orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }],
+  });
+
+  return { data: tasks };
+};
+
 export const createTask = async (params: {
   tenantId: string;
   userId: string;
@@ -13,6 +30,11 @@ export const createTask = async (params: {
   dueDate?: string;
   assignedTo?: string;
   subcontractorId?: string;
+  dependsOn?: string[];
+  progressPercent?: number;
+  color?: string;
+  estimatedHours?: number;
+  actualHours?: number;
 }) => {
   const { tenantId, userId, ...body } = params;
 
@@ -57,12 +79,30 @@ export const createTask = async (params: {
     }
   }
 
+  const initialProgress = body.progressPercent ?? 0;
+  let initialStatus = "pending";
+  let completedAt: Date | undefined;
+
+  if (initialProgress === 100) {
+    initialStatus = "completed";
+    completedAt = new Date();
+  } else if (initialProgress > 0) {
+    initialStatus = "in_progress";
+  }
+
   const task = await prisma.task.create({
     data: {
       ...body,
       tenantId,
+      status: initialStatus,
+      progressPercent: initialProgress,
+      completedAt,
       startDate: body.startDate ? new Date(body.startDate) : undefined,
       dueDate: body.dueDate ? new Date(body.dueDate) : undefined,
+    },
+    include: {
+      assignee: { select: { id: true, name: true, avatarUrl: true } },
+      subcontractor: { select: { id: true, companyName: true } },
     },
   });
 
@@ -101,11 +141,34 @@ export const updateTask = async (
     updateData.startDate = new Date(data.startDate);
   if (typeof data.dueDate === "string")
     updateData.dueDate = new Date(data.dueDate);
-  if (data.status === "completed") updateData.completedAt = new Date();
+
+  if (typeof data.progressPercent === "number") {
+    const p = Math.max(0, Math.min(100, data.progressPercent));
+    updateData.progressPercent = p;
+
+    if (p === 100) {
+      updateData.status = "completed";
+      updateData.completedAt = new Date();
+    } else if (
+      p > 0 &&
+      (existing.status === "pending" || data.status === "pending")
+    ) {
+      updateData.status = "in_progress";
+    }
+  }
+
+  if (data.status === "completed") {
+    updateData.progressPercent = 100;
+    updateData.completedAt = new Date();
+  }
 
   const task = await prisma.task.update({
     where: { id },
     data: updateData,
+    include: {
+      assignee: { select: { id: true, name: true, avatarUrl: true } },
+      subcontractor: { select: { id: true, companyName: true } },
+    },
   });
 
   if (data.assignedTo && data.assignedTo !== existing.assignedTo) {
@@ -139,7 +202,11 @@ export const deleteTask = async (id: string, tenantId: string) => {
 export const completeTask = async (id: string, tenantId: string) => {
   const result = await prisma.task.updateMany({
     where: { id, tenantId },
-    data: { status: "completed", completedAt: new Date() },
+    data: {
+      status: "completed",
+      progressPercent: 100,
+      completedAt: new Date(),
+    },
   });
 
   if (result.count === 0) {
@@ -164,7 +231,9 @@ export const bulkCreateTasks = async (
     title: String(t.title || ""),
     description: t.description ? String(t.description) : null,
     priority: t.priority ? String(t.priority) : "medium",
-    status: t.status ? String(t.status) : "todo",
+    status: t.status ? String(t.status) : "pending",
+    progressPercent:
+      typeof t.progressPercent === "number" ? t.progressPercent : 0,
     startDate: t.startDate ? new Date(t.startDate as string) : undefined,
     dueDate: t.dueDate ? new Date(t.dueDate as string) : undefined,
   }));

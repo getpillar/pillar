@@ -1,7 +1,10 @@
 import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { idParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  idParamSchema,
+  projectIdParamSchema,
+} from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
@@ -42,6 +45,19 @@ const updateTaskSchema = z.object({
 });
 
 export const taskRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await TaskService.getProjectTasks(projectId, tenantId);
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
   fastify.post(
     "/bulk-import",
     {
@@ -60,13 +76,6 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         return sendCreated(reply, { count: 0 });
       }
 
-      // Group by projectId if needed, or assume all have a valid projectId.
-      // We will just pass them to bulkCreateTasks and let it use the projectId from the first item,
-      // or modify bulkCreateTasks to take the array directly without a single projectId parameter.
-      // Wait, let's just let the service handle it by passing the tasks array.
-      // Ah! I defined bulkCreateTasks(tenantId, projectId, tasks).
-      // I should update bulkCreateTasks to just take (tenantId, tasks).
-      // Let's assume all tasks in the bulk import belong to the same project for now.
       const firstTask = body[0];
       if (!firstTask) {
         return sendCreated(reply, { count: 0 });
@@ -122,6 +131,30 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
       const body = updateTaskSchema.parse(request.body);
 
       const result = await TaskService.updateTask(id, tenantId, userId, body);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Task");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.patch(
+    "/:id/progress",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const { progressPercent } = z
+        .object({ progressPercent: z.number().int().min(0).max(100) })
+        .parse(request.body);
+
+      const result = await TaskService.updateTask(id, tenantId, userId, {
+        progressPercent,
+      });
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Task");
