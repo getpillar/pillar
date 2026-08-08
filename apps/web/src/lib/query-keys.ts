@@ -303,6 +303,7 @@ export const submittalKeys = {
   list: (projectId: string) =>
     [...submittalKeys.all, "list", projectId] as const,
   detail: (id: string) => [...submittalKeys.all, "detail", id] as const,
+  history: (id: string) => [...submittalKeys.all, "history", id] as const,
 };
 
 export const biddingKeys = {

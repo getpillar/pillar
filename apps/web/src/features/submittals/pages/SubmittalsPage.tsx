@@ -147,24 +147,24 @@ export function SubmittalsPage() {
       ) : (
         <div className="space-y-3">
           {submittals.map((sub) => (
-            <button
+            <Link
               key={sub.id}
-              onClick={() => setSelectedId(sub.id)}
-              className="w-full text-left bg-[#0A0A0A] border border-[#1A1A1A] p-5 hover:border-[#2A2A2A] transition-colors"
+              to={`/projects/${projectId}/submittals/${sub.id}`}
+              className="block w-full text-left bg-[#0A0A0A] border border-[#1A1A1A] p-5 hover:border-[#A68B5B]/50 transition-colors rounded-lg"
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-4 flex-1 min-w-0">
                   <div className="mt-0.5">{getStatusIcon(sub.status)}</div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3 mb-1 flex-wrap">
-                      <span className="text-[10px] text-[#4A5568] font-mono">
+                      <span className="text-[10px] text-[#A68B5B] font-mono font-bold">
                         {sub.submittalNumber}
                       </span>
                       <StatusBadge
                         variant={STATUS_VARIANT[sub.status] ?? "neutral"}
                         label={formatLabel(sub.status)}
                       />
-                      <span className="text-[10px] text-[#6B8EC4] px-2 py-0.5 border border-[#6B8EC4]/20 bg-[#6B8EC4]/10 uppercase tracking-widest">
+                      <span className="text-[10px] text-[#6B8EC4] px-2 py-0.5 border border-[#6B8EC4]/20 bg-[#6B8EC4]/10 uppercase tracking-widest rounded">
                         {formatLabel(sub.type)}
                       </span>
                       {sub.priority !== "normal" && (
@@ -180,7 +180,7 @@ export function SubmittalsPage() {
                         />
                       )}
                     </div>
-                    <p className="text-sm text-white mt-1 truncate">
+                    <p className="text-sm font-semibold text-white mt-1 truncate">
                       {sub.title}
                     </p>
                     <div className="flex flex-wrap gap-4 text-xs text-[#718096] mt-3">
@@ -190,18 +190,21 @@ export function SubmittalsPage() {
                       </span>
                       <span className="flex items-center gap-1.5 capitalize">
                         <User className="h-3 w-3" />
-                        {sub.ballInCourt}
+                        Ball in Court:{" "}
+                        <span className="text-gray-200 font-medium">
+                          {sub.ballInCourt}
+                        </span>
                       </span>
                       {sub.assignedTo && (
-                        <span className="text-white">
-                          {sub.assignedTo.name}
+                        <span className="text-white font-medium">
+                          Assigned: {sub.assignedTo.name}
                         </span>
                       )}
                     </div>
                   </div>
                 </div>
               </div>
-            </button>
+            </Link>
           ))}
         </div>
       )}

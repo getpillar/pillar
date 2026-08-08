@@ -12,4 +12,21 @@ export const submittalsApi = {
   update: (id: string, data: UpdateSubmittalInput) =>
     api.patch(`/submittals/${id}`, data),
   delete: (id: string) => api.delete(`/submittals/${id}`),
+
+  // Workflow API
+  submit: (id: string) => api.post(`/submittals/${id}/submit`),
+  takeApprovalAction: (
+    id: string,
+    stepId: string,
+    data: { action: string; comments?: string; officialResponse?: string },
+  ) => api.post(`/submittals/${id}/approval-steps/${stepId}/action`, data),
+  createRevision: (id: string, data?: { notes?: string }) =>
+    api.post(`/submittals/${id}/revisions`, data),
+  getHistory: (id: string) => api.get(`/submittals/${id}/history`),
+  addDistribution: (
+    id: string,
+    data: { userId?: string; email?: string; role?: string },
+  ) => api.post(`/submittals/${id}/distribution`, data),
+  removeDistribution: (distId: string) =>
+    api.delete(`/submittals/distribution/${distId}`),
 };
