@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // Document Types
 export type DocumentFolderType =
   | "folder"
@@ -6,6 +8,38 @@ export type DocumentFolderType =
   | "contract"
   | "invoice"
   | "other";
+
+export const documentFolderTypeSchema = z.enum([
+  "folder",
+  "file",
+  "blueprint",
+  "contract",
+  "invoice",
+  "other",
+]);
+
+export const createDocumentSchema = z.object({
+  projectId: z.string().uuid(),
+  folderId: z.string().uuid().optional().nullable(),
+  name: z.string().min(1),
+  type: documentFolderTypeSchema,
+  mimeType: z.string().optional().nullable(),
+  sizeBytes: z.number().int().optional().nullable(),
+  storagePath: z.string().optional().nullable(),
+  version: z.number().int().optional().default(1),
+  tags: z.array(z.string()).optional().default([]),
+});
+
+export type CreateDocumentInput = z.input<typeof createDocumentSchema>;
+
+export const updateDocumentSchema = z.object({
+  name: z.string().min(1).optional(),
+  folderId: z.string().uuid().optional().nullable(),
+  tags: z.array(z.string()).optional(),
+  version: z.number().int().optional(),
+});
+
+export type UpdateDocumentInput = z.infer<typeof updateDocumentSchema>;
 
 export interface ProjectDocument {
   id: string;
@@ -26,20 +60,6 @@ export interface ProjectDocument {
   uploader?: { id: string; name: string } | null;
   project?: { id: string; name: string } | null;
 }
-
-export interface CreateDocumentInput {
-  projectId: string;
-  folderId?: string | null;
-  name: string;
-  type: DocumentFolderType;
-  mimeType?: string | null;
-  sizeBytes?: number | null;
-  storagePath?: string | null;
-  version?: number;
-  tags?: string[];
-}
-
-export type UpdateDocumentInput = Partial<CreateDocumentInput>;
 
 export interface DocumentApprovalAgingDistribution {
   bucket0To3: number;

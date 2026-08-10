@@ -9,6 +9,7 @@ import rateLimit from "@fastify/rate-limit";
 import etag from "@fastify/etag";
 import fastifyCookie from "@fastify/cookie";
 import fastifyRawBody from "fastify-raw-body";
+import fastifyMultipart from "@fastify/multipart";
 
 import { prisma, tenantContext, dbEventEmitter } from "@pillar/database";
 import { redis } from "@/common/redis.js";
@@ -124,6 +125,12 @@ export async function buildApp() {
     global: false, // Must opt-in per route via config: { rawBody: true }
     encoding: "utf8",
     runFirst: true,
+  });
+
+  await app.register(fastifyMultipart, {
+    limits: {
+      fileSize: 50 * 1024 * 1024, // 50 MB max file upload size
+    },
   });
 
   // Custom plugins

@@ -125,6 +125,206 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  fastify.post(
+    "/upload",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const fileData = await request.file();
+      if (!fileData) {
+        return sendBadRequest(
+          reply,
+          "MISSING_FILE",
+          "File is required for upload",
+        );
+      }
+
+      const fields: Record<string, string> = {};
+      for (const [key, field] of Object.entries(fileData.fields)) {
+        if (field && typeof field === "object" && "value" in field) {
+          fields[key] = String(field.value);
+        }
+      }
+
+      const projectId = fields.projectId;
+      if (!projectId) {
+        return sendBadRequest(
+          reply,
+          "MISSING_PROJECT_ID",
+          "projectId field is required",
+        );
+      }
+
+      const name = fields.name || fileData.filename;
+      const type = fields.type || "file";
+      const folderId = fields.folderId || null;
+      const tags = fields.tags
+        ? fields.tags.split(",").map((t) => t.trim())
+        : [];
+
+      const result = await DocumentService.uploadDocumentFile({
+        tenantId,
+        userId,
+        projectId,
+        folderId,
+        name,
+        type,
+        tags,
+        filename: fileData.filename,
+        mimetype: fileData.mimetype,
+        stream: fileData.file,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+      if (result.error === "INVALID_FOLDER") {
+        return sendBadRequest(
+          reply,
+          "INVALID_FOLDER",
+          "Parent folder is invalid",
+        );
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/:id/versions",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const fileData = await request.file();
+      if (!fileData) {
+        return sendBadRequest(
+          reply,
+          "MISSING_FILE",
+          "New file version is required",
+        );
+      }
+
+      const fields: Record<string, string> = {};
+      for (const [key, field] of Object.entries(fileData.fields)) {
+        if (field && typeof field === "object" && "value" in field) {
+          fields[key] = String(field.value);
+        }
+      }
+
+      const changeNotes = fields.changeNotes;
+
+      const result = await DocumentService.uploadDocumentVersion({
+        documentId: id,
+        tenantId,
+        userId,
+        changeNotes,
+        filename: fileData.filename,
+        mimetype: fileData.mimetype,
+        stream: fileData.file,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/:id/download",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await DocumentService.getDocumentFileStream({
+        id,
+        tenantId,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Document");
+      }
+      if (
+        result.error === "PHYSICAL_FILE_MISSING" ||
+        result.error === "FILE_NO_STORAGE_PATH"
+      ) {
+        return sendNotFound(reply, "Physical File");
+      }
+
+      if (!result.data) {
+        return sendNotFound(reply, "Document");
+      }
+
+      const { stream, filename, mimeType, sizeBytes } = result.data;
+
+      reply.header("Content-Type", mimeType);
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="${encodeURIComponent(filename)}"`,
+      );
+      if (sizeBytes > 0) {
+        reply.header("Content-Length", sizeBytes);
+      }
+
+      return reply.send(stream);
+    },
+  );
+
+  fastify.get(
+    "/:id/versions/:versionNumber/download",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const { versionNumber } = z
+        .object({ versionNumber: z.coerce.number().int() })
+        .parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await DocumentService.getDocumentFileStream({
+        id,
+        tenantId,
+        versionNumber,
+      });
+
+      if (
+        result.error === "NOT_FOUND" ||
+        result.error === "VERSION_NOT_FOUND"
+      ) {
+        return sendNotFound(reply, "Document Version");
+      }
+      if (
+        result.error === "PHYSICAL_FILE_MISSING" ||
+        result.error === "FILE_NO_STORAGE_PATH"
+      ) {
+        return sendNotFound(reply, "Physical File");
+      }
+
+      if (!result.data) {
+        return sendNotFound(reply, "Document Version");
+      }
+
+      const { stream, filename, mimeType, sizeBytes } = result.data;
+
+      reply.header("Content-Type", mimeType);
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="${encodeURIComponent(filename)}"`,
+      );
+      if (sizeBytes > 0) {
+        reply.header("Content-Length", sizeBytes);
+      }
+
+      return reply.send(stream);
+    },
+  );
+
   fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
