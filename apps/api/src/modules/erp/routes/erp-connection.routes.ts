@@ -114,4 +114,58 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
       return sendSuccess(reply, { message: "Sync completed successfully" });
     },
   );
+
+  fastify.get(
+    "/:id/logs",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { id } = idParamSchema.parse(request.params);
+
+      const query = request.query as {
+        status?: string;
+        page?: string;
+        limit?: string;
+      };
+      const page = query.page ? parseInt(query.page, 10) : 1;
+      const limit = query.limit ? parseInt(query.limit, 10) : 25;
+
+      const result = await ErpConnectionService.getSyncLogs(id, tenantId, {
+        status: query.status,
+        page,
+        limit,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Connection");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/sync-logs/:logId/retry",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { logId } = request.params as { logId: string };
+
+      const result = await ErpConnectionService.retrySyncLog(logId, tenantId);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Sync Log");
+      }
+
+      if (result.error) {
+        return sendInternalError(
+          reply,
+          "RETRY_FAILED",
+          result.error || "Failed to retry sync log",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

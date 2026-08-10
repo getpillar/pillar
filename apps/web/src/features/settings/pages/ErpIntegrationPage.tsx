@@ -10,8 +10,10 @@ import {
   XCircle,
   Link as LinkIcon,
   Unlink,
+  History,
 } from "lucide-react";
 import type { ErpProvider } from "@pillar/shared";
+import { ErpSyncLogModal } from "@/features/settings/components/ErpSyncLogModal";
 
 const PROVIDERS: { id: ErpProvider; name: string; logo: string }[] = [
   {
@@ -26,6 +28,10 @@ const PROVIDERS: { id: ErpProvider; name: string; logo: string }[] = [
 export function ErpIntegrationPage() {
   const queryClient = useQueryClient();
   const [connecting, setConnecting] = useState<ErpProvider | null>(null);
+  const [selectedConnection, setSelectedConnection] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
 
   const { data: connections, isLoading } = useQuery({
     queryKey: settingKeys.erpConnections(),
@@ -145,26 +151,41 @@ export function ErpIntegrationPage() {
                     </div>
                   </div>
 
-                  <div className="flex gap-2 pt-2 border-t border-[#1A1A1A]">
-                    <button
-                      onClick={() => syncMutation.mutate(activeConnection.id)}
-                      disabled={syncMutation.isPending}
-                      className="flex-1 bg-[#A68B5B] hover:bg-[#A68B5B]/90 text-[#0A0A0A] text-sm font-semibold py-2 rounded flex items-center justify-center gap-2 disabled:opacity-50 transition-all"
-                    >
-                      <RefreshCw
-                        className={`w-4 h-4 ${syncMutation.isPending ? "animate-spin" : ""}`}
-                      />
-                      Sync Now
-                    </button>
+                  <div className="flex flex-col gap-2 pt-2 border-t border-[#1A1A1A]">
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => syncMutation.mutate(activeConnection.id)}
+                        disabled={syncMutation.isPending}
+                        className="flex-1 bg-[#A68B5B] hover:bg-[#A68B5B]/90 text-[#0A0A0A] text-sm font-semibold py-2 rounded flex items-center justify-center gap-2 disabled:opacity-50 transition-all"
+                      >
+                        <RefreshCw
+                          className={`w-4 h-4 ${syncMutation.isPending ? "animate-spin" : ""}`}
+                        />
+                        Sync Now
+                      </button>
+                      <button
+                        onClick={() =>
+                          disconnectMutation.mutate(activeConnection.id)
+                        }
+                        disabled={disconnectMutation.isPending}
+                        className="px-3 bg-red-950/20 text-red-400 border border-red-900/30 rounded hover:bg-red-900/30 flex items-center justify-center transition-all"
+                        title="Disconnect"
+                      >
+                        <Unlink className="w-4 h-4" />
+                      </button>
+                    </div>
+
                     <button
                       onClick={() =>
-                        disconnectMutation.mutate(activeConnection.id)
+                        setSelectedConnection({
+                          id: activeConnection.id,
+                          name: provider.name,
+                        })
                       }
-                      disabled={disconnectMutation.isPending}
-                      className="px-3 bg-red-950/20 text-red-400 border border-red-900/30 rounded hover:bg-red-900/30 flex items-center justify-center transition-all"
-                      title="Disconnect"
+                      className="w-full py-1.5 bg-[#1A1A1A] hover:bg-[#2A2A2A] text-xs font-medium text-[#E1E1E1] hover:text-white rounded border border-[#2A2A2A] flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Unlink className="w-4 h-4" />
+                      <History className="w-3.5 h-3.5 text-[#A68B5B]" />
+                      View Sync Logs & Retry Errors
                     </button>
                   </div>
                 </div>
@@ -200,12 +221,20 @@ export function ErpIntegrationPage() {
               <p className="text-sm text-[#E1E1E1] mt-1">
                 Data flows between Pillar and your ERP. In case of conflicts,
                 the most recently updated record will take precedence. You can
-                review synchronization logs in the advanced settings.
+                review synchronization logs and retry failed items using the
+                Sync History drawer.
               </p>
             </div>
           </div>
         </div>
       )}
+
+      <ErpSyncLogModal
+        isOpen={!!selectedConnection}
+        onClose={() => setSelectedConnection(null)}
+        connectionId={selectedConnection?.id ?? null}
+        providerName={selectedConnection?.name ?? ""}
+      />
     </div>
   );
 }
