@@ -11,8 +11,11 @@ export const notificationsApi = {
   preferences: () => api.get("/notifications/preferences"),
   updatePreferences: (data: UpdateNotificationPreferenceInput) =>
     api.put("/notifications/preferences", data),
-  getStreamUrl: async () => {
+  getStreamUrl: async (lastEventId?: string) => {
     const res = await api.post("/notifications/stream/ticket");
-    return `/api/v1/notifications/stream?ticket=${res.data.data.ticket}`;
+    const ticket = res.data.data.ticket;
+    return lastEventId
+      ? `/api/v1/notifications/stream?ticket=${ticket}&lastEventId=${encodeURIComponent(lastEventId)}`
+      : `/api/v1/notifications/stream?ticket=${ticket}`;
   },
 };

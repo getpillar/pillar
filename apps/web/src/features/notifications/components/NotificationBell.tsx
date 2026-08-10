@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -6,7 +6,7 @@ import { Bell, CheckCheck } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { notificationsApi } from "@/lib/api/notifications.api";
 import { notificationKeys } from "@/lib/query-keys";
-import { useAuthStore } from "@/features/auth";
+import { useNotificationStream } from "@/features/notifications/hooks/useNotificationStream";
 
 type NotificationItem = {
   id: string;
@@ -21,8 +21,10 @@ type NotificationItem = {
 export function NotificationBell() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { accessToken } = useAuthStore();
   const [isOpen, setIsOpen] = useState(false);
+
+  // Resilient Real-time SSE Stream
+  useNotificationStream();
 
   // Queries
   const { data: unreadData } = useQuery({
@@ -54,45 +56,6 @@ export function NotificationBell() {
       queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
     },
   });
-
-  // SSE Stream
-  useEffect(() => {
-    if (!accessToken) return;
-
-    let eventSource: EventSource | null = null;
-    let isMounted = true;
-
-    notificationsApi
-      .getStreamUrl()
-      .then((streamUrl) => {
-        if (!isMounted) return;
-        eventSource = new EventSource(streamUrl);
-
-        eventSource.onmessage = (event) => {
-          try {
-            const data = JSON.parse(event.data);
-            if (data.type === "NEW_NOTIFICATION" || data.type === "CONNECTED") {
-              queryClient.invalidateQueries({
-                queryKey: notificationKeys.count(),
-              });
-              queryClient.invalidateQueries({
-                queryKey: notificationKeys.list(),
-              });
-            }
-          } catch {
-            // Ignore parse errors
-          }
-        };
-      })
-      .catch(console.error);
-
-    return () => {
-      isMounted = false;
-      if (eventSource) {
-        eventSource.close();
-      }
-    };
-  }, [accessToken, queryClient]);
 
   const handleNotificationClick = (item: NotificationItem) => {
     if (!item.isRead) {
