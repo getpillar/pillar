@@ -13,6 +13,18 @@ export const documentApi = {
     api.get(`/documents/projects/${projectId}`, { params: { folderId } }),
   get: (id: string) => api.get(`/documents/${id}`),
   create: (data: CreateDocumentInput) => api.post("/documents", data),
+  uploadFile: (formData: FormData) =>
+    api.post("/documents/upload", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
+  uploadVersion: (documentId: string, formData: FormData) =>
+    api.post(`/documents/${documentId}/versions`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
+  getDownloadUrl: (id: string, versionNumber?: number) =>
+    versionNumber
+      ? `/api/v1/documents/${id}/versions/${versionNumber}/download`
+      : `/api/v1/documents/${id}/download`,
   update: (id: string, data: UpdateDocumentInput) =>
     api.patch(`/documents/${id}`, data),
   delete: (id: string) => api.delete(`/documents/${id}`),

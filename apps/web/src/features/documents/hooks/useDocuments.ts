@@ -23,6 +23,7 @@ export function useDocuments() {
     { id: string; name: string }[]
   >([]);
   const [search, setSearch] = useState("");
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
   const queryClient = useQueryClient();
 
@@ -60,9 +61,25 @@ export function useDocuments() {
     }
   };
 
-  // Dummy funcs for demo UI
-  const handleUpload = () => {
-    alert("File upload modal would open here");
+  const handleOpenUploadModal = () => {
+    setIsUploadModalOpen(true);
+  };
+
+  const handleUploadFileSubmit = async (formData: FormData) => {
+    await documentApi.uploadFile(formData);
+    await queryClient.invalidateQueries({
+      queryKey: documentKeys.list(selectedProjectId!, currentFolder?.id),
+    });
+  };
+
+  const handleDownloadFile = (doc: ProjectDocument) => {
+    const downloadUrl = documentApi.getDownloadUrl(doc.id, doc.version);
+    const a = window.document.createElement("a");
+    a.href = downloadUrl;
+    a.download = doc.name;
+    window.document.body.appendChild(a);
+    a.click();
+    window.document.body.removeChild(a);
   };
 
   const handleNewFolder = () => {
@@ -100,9 +117,13 @@ export function useDocuments() {
     documents,
     isLoading,
     filteredDocs,
+    isUploadModalOpen,
+    setIsUploadModalOpen,
     handleNavigateToFolder,
     handleNavigateToBreadcrumb,
-    handleUpload,
+    handleOpenUploadModal,
+    handleUploadFileSubmit,
+    handleDownloadFile,
     handleNewFolder,
   };
 }

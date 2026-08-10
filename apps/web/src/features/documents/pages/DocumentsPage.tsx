@@ -9,12 +9,14 @@ import {
   ChevronRight,
   Search,
   Building2,
+  Download,
 } from "lucide-react";
 
 import {
   useDocuments,
   formatFileSize,
 } from "@/features/documents/hooks/useDocuments";
+import { UploadDocumentModal } from "@/features/documents/components/UploadDocumentModal";
 
 const getFileIcon = (type: string) => {
   switch (type) {
@@ -32,19 +34,22 @@ export function DocumentsPage() {
   const {
     selectedProjectId,
     setSelectedProjectId,
-
+    currentFolder,
     setCurrentFolder,
     breadcrumbs,
     setBreadcrumbs,
     search,
     setSearch,
     projects,
-
     isLoading,
     filteredDocs,
+    isUploadModalOpen,
+    setIsUploadModalOpen,
     handleNavigateToFolder,
     handleNavigateToBreadcrumb,
-    handleUpload,
+    handleOpenUploadModal,
+    handleUploadFileSubmit,
+    handleDownloadFile,
     handleNewFolder,
   } = useDocuments();
 
@@ -92,7 +97,7 @@ export function DocumentsPage() {
           </button>
           <button
             disabled={!selectedProjectId}
-            onClick={handleUpload}
+            onClick={handleOpenUploadModal}
             className="flex items-center gap-2 px-5 py-2.5 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-colors shadow-lg shadow-[#A68B5B]/20 disabled:opacity-50"
           >
             <Upload className="h-4 w-4" strokeWidth={2} />
@@ -100,6 +105,14 @@ export function DocumentsPage() {
           </button>
         </div>
       </div>
+
+      <UploadDocumentModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        projectId={selectedProjectId}
+        folderId={currentFolder?.id}
+        onUpload={handleUploadFileSubmit}
+      />
 
       {!selectedProjectId ? (
         <div className="flex-1 bg-[#0A0A0A] border border-[#1A1A1A] flex flex-col items-center justify-center p-12 text-center mt-4">
@@ -203,9 +216,18 @@ export function DocumentsPage() {
                         <div className="p-2 bg-[#1A1A1A] rounded shrink-0">
                           {getFileIcon(file.type)}
                         </div>
-                        <button className="p-1 text-[#4A5568] hover:text-white transition-colors">
-                          <MoreVertical className="h-4 w-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => handleDownloadFile(file)}
+                            title="Download Physical File"
+                            className="p-1 text-[#4A5568] hover:text-[#A68B5B] transition-colors"
+                          >
+                            <Download className="h-4 w-4" />
+                          </button>
+                          <button className="p-1 text-[#4A5568] hover:text-white transition-colors">
+                            <MoreVertical className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
                       <div>
                         <h4
@@ -216,7 +238,7 @@ export function DocumentsPage() {
                         </h4>
                         <div className="flex items-center justify-between text-xs text-[#4A5568]">
                           <span className="uppercase tracking-wide">
-                            {file.type}
+                            {file.type} (v{file.version})
                           </span>
                           <span>{formatFileSize(file.sizeBytes)}</span>
                         </div>
