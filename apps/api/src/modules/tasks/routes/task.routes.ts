@@ -1,4 +1,4 @@
-import { Role } from "@pillar/shared";
+import { Role, createScheduleBaselineSchema } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -13,6 +13,7 @@ import {
   requireUserId,
 } from "@/plugins/tenant.plugin.js";
 import * as TaskService from "@/modules/tasks/services/task.service.js";
+import * as CpmService from "@/modules/tasks/services/cpm.service.js";
 import {
   sendSuccess,
   sendCreated,
@@ -45,6 +46,76 @@ const updateTaskSchema = z.object({
 });
 
 export const taskRoutes: FastifyPluginAsync = async (fastify) => {
+  // --- CPM & SCHEDULE BASELINES ---
+  fastify.get(
+    "/projects/:projectId/cpm",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await CpmService.getProjectCPM(projectId, tenantId);
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/projects/:projectId/baselines",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await CpmService.getScheduleBaselines(projectId, tenantId);
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/projects/:projectId/baselines",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+      const body = createScheduleBaselineSchema.parse(request.body);
+
+      const result = await CpmService.captureScheduleBaseline(
+        projectId,
+        tenantId,
+        userId,
+        body,
+      );
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/projects/:projectId/baselines/:baselineId/compare",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const { baselineId } = request.params as { baselineId: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await CpmService.compareScheduleBaseline(
+        projectId,
+        tenantId,
+        baselineId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Schedule baseline");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // --- TASK MANAGEMENT ---
   fastify.get(
     "/projects/:projectId",
     { preHandler: [requireTenant] },
