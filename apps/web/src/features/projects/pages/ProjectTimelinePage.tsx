@@ -10,10 +10,12 @@ import {
   Edit2,
   X,
   Save,
+  GitCompare,
 } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { useState } from "react";
 import { CsvImportModal } from "@/components/ui/CsvImportModal";
+import { ScheduleBaselineModal } from "@/features/tasks/components/ScheduleBaselineModal";
 import { tasksApi } from "@/lib/api/tasks.api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useProjectTimeline } from "@/features/projects/hooks/useProjectTimeline";
@@ -50,6 +52,7 @@ export function ProjectTimelinePage() {
   } = useProjectTimeline();
 
   const [showImport, setShowImport] = useState(false);
+  const [showBaselineModal, setShowBaselineModal] = useState(false);
   const [expandedParents, setExpandedParents] = useState<
     Record<string, boolean>
   >({});
@@ -179,6 +182,14 @@ export function ProjectTimelinePage() {
 
         <div className="flex items-center gap-3 flex-wrap">
           <button
+            onClick={() => setShowBaselineModal(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#1E2638] border border-[#2D3748] text-gray-300 hover:border-[#A68B5B] text-xs font-bold rounded-lg transition-all"
+          >
+            <GitCompare className="h-3.5 w-3.5 text-[#A68B5B]" />
+            Baselines & Diff
+          </button>
+
+          <button
             onClick={() => setShowCriticalPath(!showCriticalPath)}
             className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg border transition-all ${
               showCriticalPath
@@ -201,6 +212,12 @@ export function ProjectTimelinePage() {
           </button>
         </div>
       </div>
+
+      <ScheduleBaselineModal
+        isOpen={showBaselineModal}
+        onClose={() => setShowBaselineModal(false)}
+        projectId={projectId || ""}
+      />
 
       {/* Summary KPI Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
