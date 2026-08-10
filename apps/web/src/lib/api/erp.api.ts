@@ -35,4 +35,14 @@ export const erpApi = {
     );
     return res.data;
   },
+
+  getSyncLogs: async (id: string, params?: Record<string, string>) => {
+    const res = await api.get(`/erp/connections/${id}/logs`, { params });
+    return res.data.data;
+  },
+
+  retrySyncLog: async (logId: string) => {
+    const res = await api.post(`/erp/connections/sync-logs/${logId}/retry`);
+    return res.data.data;
+  },
 };
