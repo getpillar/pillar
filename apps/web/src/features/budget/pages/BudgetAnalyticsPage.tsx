@@ -6,13 +6,17 @@ import {
   TrendingDown,
   AlertTriangle,
   Upload,
+  ArrowRightLeft,
+  History,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CreateBudgetItemInput } from "@pillar/shared";
 import { BudgetBurndownChart } from "@/features/budget/components/BudgetBurndownChart";
 import { CsvImportModal } from "@/components/ui/CsvImportModal";
+import { BudgetTransferModal } from "@/features/budget/components/BudgetTransferModal";
+import { BudgetTransferListModal } from "@/features/budget/components/BudgetTransferListModal";
 import { budgetApi } from "@/lib/api/budget.api";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   useBudgetAnalytics,
@@ -73,12 +77,35 @@ type TrendDatum = {
 export function BudgetAnalyticsPage() {
   const { projectId, analytics, isLoading } = useBudgetAnalytics();
   const [showImport, setShowImport] = useState(false);
+  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [showTransferList, setShowTransferList] = useState(false);
   const queryClient = useQueryClient();
+
+  const { data: budgetItemsData } = useQuery({
+    queryKey: ["budget-items", projectId],
+    queryFn: () =>
+      projectId
+        ? fetch(`/api/v1/budget/projects/${projectId}`).then((r) => r.json())
+        : Promise.resolve({ data: [] }),
+    enabled: !!projectId,
+  });
+
+  const rawBudgetItems =
+    (
+      budgetItemsData as {
+        data?: Array<{
+          id: string;
+          description: string;
+          category: string;
+          estimatedCost: number;
+        }>;
+      }
+    )?.data ?? [];
 
   const handleImport = async (data: Partial<CreateBudgetItemInput>[]) => {
     const itemsWithProject = data.map((t) => ({
       ...t,
-      projectId,
+      projectId: projectId || "",
     })) as CreateBudgetItemInput[];
     await budgetApi.bulkCreate(itemsWithProject);
     await queryClient.invalidateQueries({ queryKey: ["budget", projectId] });
@@ -129,7 +156,7 @@ export function BudgetAnalyticsPage() {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="mb-4 flex items-end justify-between">
+      <div className="mb-4 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <p className="text-xs tracking-[0.2em] text-[#A68B5B] uppercase mb-3">
             Financial Intelligence
@@ -138,7 +165,21 @@ export function BudgetAnalyticsPage() {
             Budget Analytics
           </h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <button
+            onClick={() => setShowTransferList(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-[#111] border border-[#1A1A1A] text-[#E1E1E1] hover:text-white text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#1A1A1A] transition-colors rounded"
+          >
+            <History className="h-4 w-4 text-[#A68B5B]" />
+            Transfer Trails
+          </button>
+          <button
+            onClick={() => setShowTransferModal(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-semibold tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-colors rounded"
+          >
+            <ArrowRightLeft className="h-4 w-4" />
+            New Transfer
+          </button>
           <button
             onClick={() => setShowImport(true)}
             className="flex items-center gap-2 px-4 py-2 bg-[#111] border border-[#1A1A1A] text-white text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#1A1A1A] transition-colors rounded"
@@ -173,6 +214,19 @@ export function BudgetAnalyticsPage() {
           { key: "dueDate", label: "Due Date (YYYY-MM-DD)" },
         ]}
         onImport={handleImport}
+      />
+
+      <BudgetTransferModal
+        isOpen={showTransferModal}
+        onClose={() => setShowTransferModal(false)}
+        projectId={projectId || ""}
+        budgetItems={rawBudgetItems}
+      />
+
+      <BudgetTransferListModal
+        isOpen={showTransferList}
+        onClose={() => setShowTransferList(false)}
+        projectId={projectId || ""}
       />
 
       {/* Summary Cards */}

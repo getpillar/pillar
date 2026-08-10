@@ -1,4 +1,9 @@
-import { Role } from "@pillar/shared";
+import {
+  Role,
+  createCostCodeSchema,
+  createBudgetTransferSchema,
+  rejectBudgetTransferSchema,
+} from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -6,19 +11,28 @@ import {
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import * as BudgetService from "@/modules/budget/services/budget.service.js";
+import * as CostCodeService from "@/modules/budget/services/cost-code.service.js";
+import * as BudgetTransferService from "@/modules/budget/services/budget-transfer.service.js";
 import {
   sendSuccess,
   sendCreated,
   sendNotFound,
   sendAccepted,
   sendNoContent,
+  sendBadRequest,
 } from "@/common/utils/response.util.js";
 import { bulkImportsQueue } from "@/common/queues.js";
 
 const createBudgetItemSchema = z.object({
   projectId: z.string().uuid(),
+  costCodeId: z.string().uuid().optional().nullable(),
   category: z.enum([
     "labor",
     "materials",
@@ -37,6 +51,7 @@ const createBudgetItemSchema = z.object({
 });
 
 const updateBudgetItemSchema = z.object({
+  costCodeId: z.string().uuid().optional().nullable(),
   description: z.string().optional(),
   estimatedCost: z.number().positive().optional(),
   actualCost: z.number().min(0).optional(),
@@ -50,6 +65,165 @@ const updateThresholdSchema = z.object({
 });
 
 export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
+  // --- COST CODES ---
+  fastify.get(
+    "/cost-codes",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const result = await CostCodeService.getCostCodes(tenantId);
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/cost-codes",
+    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const body = createCostCodeSchema.parse(request.body);
+
+      const result = await CostCodeService.createCostCode({
+        ...body,
+        tenantId,
+      });
+
+      if (result.error === "CODE_EXISTS") {
+        return sendBadRequest(
+          reply,
+          "CODE_EXISTS",
+          "A cost code with this code already exists.",
+        );
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  // --- BUDGET TRANSFERS ---
+  fastify.get(
+    "/projects/:projectId/transfers",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const query = request.query as { status?: string };
+
+      const result = await BudgetTransferService.getProjectBudgetTransfers(
+        projectId,
+        tenantId,
+        query,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/transfers",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+      const body = createBudgetTransferSchema.parse(request.body);
+
+      const result = await BudgetTransferService.createBudgetTransfer({
+        ...body,
+        tenantId,
+        userId,
+      });
+
+      if (result.error === "SAME_LINE_ITEM") {
+        return sendBadRequest(
+          reply,
+          "SAME_LINE_ITEM",
+          "Source and destination line items must be different.",
+        );
+      }
+
+      if (result.error === "BUDGET_ITEM_NOT_FOUND") {
+        return sendNotFound(reply, "Budget item");
+      }
+
+      if (result.error === "INSUFFICIENT_FUNDS") {
+        return sendBadRequest(
+          reply,
+          "INSUFFICIENT_FUNDS",
+          "Insufficient funds in source budget line item.",
+        );
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/transfers/:id/approve",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const result = await BudgetTransferService.approveBudgetTransfer(
+        id,
+        tenantId,
+        userId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Budget transfer");
+      }
+
+      if (result.error === "INSUFFICIENT_FUNDS") {
+        return sendBadRequest(
+          reply,
+          "INSUFFICIENT_FUNDS",
+          "Insufficient funds in source budget line item.",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/transfers/:id/reject",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+      const body = rejectBudgetTransferSchema.parse(request.body);
+
+      const result = await BudgetTransferService.rejectBudgetTransfer(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Budget transfer");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // --- BUDGET ITEMS & ANALYTICS ---
   fastify.get(
     "/projects/:projectId/analytics",
     { preHandler: [requireTenant] },

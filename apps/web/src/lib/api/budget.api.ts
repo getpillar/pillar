@@ -27,3 +27,19 @@ export const budgetApi = {
   bulkCreate: (data: CreateBudgetItemInput[]) =>
     api.post("/budget/bulk-import", data),
 };
+
+export const costCodeApi = {
+  list: () => api.get("/budget/cost-codes"),
+  create: (data: Record<string, unknown>) =>
+    api.post("/budget/cost-codes", data),
+};
+
+export const budgetTransferApi = {
+  list: (projectId: string, params?: Record<string, string>) =>
+    api.get(`/budget/projects/${projectId}/transfers`, { params }),
+  create: (data: Record<string, unknown>) =>
+    api.post("/budget/transfers", data),
+  approve: (id: string) => api.post(`/budget/transfers/${id}/approve`),
+  reject: (id: string, reason: string) =>
+    api.post(`/budget/transfers/${id}/reject`, { reason }),
+};
