@@ -90,3 +90,73 @@ export const syncConnection = async (id: string, tenantId: string) => {
     return { error: msg };
   }
 };
+
+export const getSyncLogs = async (
+  connectionId: string,
+  tenantId: string,
+  query: { status?: string; page: number; limit: number },
+) => {
+  const { status, page, limit } = query;
+
+  const connection = await prisma.erpConnection.findFirst({
+    where: { id: connectionId, tenantId },
+  });
+
+  if (!connection) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const where: Record<string, unknown> = {
+    erpConnectionId: connectionId,
+    tenantId,
+    deletedAt: null,
+  };
+  if (status && status !== "all") {
+    where.status = status;
+  }
+
+  const [items, total] = await Promise.all([
+    prisma.erpSyncLog.findMany({
+      where,
+      orderBy: { startedAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.erpSyncLog.count({ where }),
+  ]);
+
+  return {
+    data: {
+      items,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    },
+  };
+};
+
+export const retrySyncLog = async (logId: string, tenantId: string) => {
+  const syncLog = await prisma.erpSyncLog.findFirst({
+    where: { id: logId, tenantId },
+    include: { erpConnection: true },
+  });
+
+  if (!syncLog) {
+    return { error: "NOT_FOUND" };
+  }
+
+  try {
+    await engine.syncConnection(syncLog.erpConnectionId);
+    const updated = await prisma.erpSyncLog.findFirst({
+      where: { id: logId, tenantId },
+    });
+    return { data: updated || syncLog };
+  } catch (err: unknown) {
+    logger.error(err, "ERP sync log retry failed");
+    const errorMessage = err instanceof Error ? err.message : "Retry failed";
+    return { error: errorMessage };
+  }
+};
