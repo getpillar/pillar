@@ -16,6 +16,15 @@ export const tasksApi = {
     api.patch(`/timeline/tasks/${id}/dependencies`, { dependsOn }),
   getCriticalPath: (projectId: string) =>
     api.get(`/timeline/projects/${projectId}/critical-path`),
+  getCpm: (projectId: string) => api.get(`/tasks/projects/${projectId}/cpm`),
+  getBaselines: (projectId: string) =>
+    api.get(`/tasks/projects/${projectId}/baselines`),
+  captureBaseline: (
+    projectId: string,
+    data: { name: string; description?: string },
+  ) => api.post(`/tasks/projects/${projectId}/baselines`, data),
+  compareBaseline: (projectId: string, baselineId: string) =>
+    api.get(`/tasks/projects/${projectId}/baselines/${baselineId}/compare`),
   delete: (id: string) => api.delete(`/tasks/${id}`),
   complete: (id: string) => api.post(`/tasks/${id}/complete`),
 };
