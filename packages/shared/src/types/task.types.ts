@@ -74,3 +74,63 @@ export const updateTaskDependenciesSchema = z.object({
 export type UpdateTaskDependenciesInput = z.infer<
   typeof updateTaskDependenciesSchema
 >;
+
+export const createScheduleBaselineSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+});
+
+export type CreateScheduleBaselineInput = z.infer<
+  typeof createScheduleBaselineSchema
+>;
+
+export interface CpmTaskMetrics {
+  taskId: string;
+  title: string;
+  durationDays: number;
+  earlyStartDays: number;
+  earlyFinishDays: number;
+  lateStartDays: number;
+  lateFinishDays: number;
+  totalFloatDays: number;
+  freeFloatDays: number;
+  isCritical: boolean;
+}
+
+export interface CpmAnalysisResult {
+  totalDurationDays: number;
+  projectStartDate?: string | null;
+  projectFinishDate?: string | null;
+  criticalPathTaskIds: string[];
+  tasks: CpmTaskMetrics[];
+}
+
+export interface ScheduleBaselineTaskSnapshot {
+  taskId: string;
+  title: string;
+  startDate?: string | null;
+  dueDate?: string | null;
+  estimatedHours?: number | null;
+  progressPercent: number;
+}
+
+export interface ScheduleBaselineDiff {
+  baselineId: string;
+  baselineName: string;
+  capturedAt: string;
+  totalTasks: number;
+  delayedTasksCount: number;
+  acceleratedTasksCount: number;
+  unchangedTasksCount: number;
+  taskVariances: Array<{
+    taskId: string;
+    title: string;
+    baselineStartDate?: string | null;
+    currentStartDate?: string | null;
+    startVarianceDays: number;
+    baselineDueDate?: string | null;
+    currentDueDate?: string | null;
+    finishVarianceDays: number;
+    status: "delayed" | "accelerated" | "on_schedule";
+  }>;
+}

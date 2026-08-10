@@ -59,6 +59,7 @@ model Project {
   siteLogisticsPlans      SiteLogisticsPlan[]
   resourceBookings        ResourceBooking[]
   budgetTransfers         BudgetTransfer[]
+  scheduleBaselines       ScheduleBaseline[]
   toolCribItems           ToolCribItem[]
   dumpsterSwaps           DumpsterSwap[]
   submittals              Submittal[]

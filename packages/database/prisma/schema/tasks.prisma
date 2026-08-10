@@ -113,3 +113,22 @@ model PunchListItem {
   @@index([dueDate])
   @@map("punch_list_items")
 }
+
+model ScheduleBaseline {
+  id            String    @id @default(uuid())
+  tenantId      String
+  projectId     String
+  name          String    @db.VarChar(255)
+  description   String?   @db.Text
+  capturedBy    String?
+  snapshotData  Json      // JSON array of task schedule snapshots
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@map("schedule_baselines")
+}
