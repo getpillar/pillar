@@ -112,6 +112,37 @@ export const updatePreferences = async (
   return { data: preference };
 };
 
+export const getMissedNotifications = async (
+  tenantId: string,
+  userId: string,
+  lastEventId?: string,
+) => {
+  if (!lastEventId) {
+    return [];
+  }
+
+  const lastNotification = await prisma.notification.findFirst({
+    where: { id: lastEventId, tenantId, userId },
+    select: { createdAt: true },
+  });
+
+  if (!lastNotification) {
+    return [];
+  }
+
+  const missed = await prisma.notification.findMany({
+    where: {
+      tenantId,
+      userId,
+      createdAt: { gt: lastNotification.createdAt },
+    },
+    orderBy: { createdAt: "asc" },
+    take: 50,
+  });
+
+  return missed;
+};
+
 export const generateStreamTicket = async (authHeader: string) => {
   const ticket = randomBytes(32).toString("hex");
   await redis.set(`ticket:${ticket}`, authHeader, "EX", 30);

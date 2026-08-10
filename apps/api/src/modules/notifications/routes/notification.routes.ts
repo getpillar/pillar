@@ -103,11 +103,20 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
+      const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
+      const headerLastEventId = request.headers["last-event-id"] as
+        | string
+        | undefined;
+      const queryLastEventId = (request.query as { lastEventId?: string })
+        .lastEventId;
+      const lastEventId = headerLastEventId || queryLastEventId;
+
       reply.raw.setHeader("Content-Type", "text/event-stream");
-      reply.raw.setHeader("Cache-Control", "no-cache");
+      reply.raw.setHeader("Cache-Control", "no-cache, no-transform");
       reply.raw.setHeader("Connection", "keep-alive");
+      reply.raw.setHeader("X-Accel-Buffering", "no");
       reply.raw.setHeader(
         "Access-Control-Allow-Origin",
         serverConfig.corsOrigin[0] ?? "*",
@@ -115,7 +124,27 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       reply.raw.flushHeaders();
 
       // Send initial connection successful message
-      reply.raw.write('data: {"type":"CONNECTED"}\n\n');
+      reply.raw.write('event: connected\ndata: {"type":"CONNECTED"}\n\n');
+
+      // Check and stream missed notifications if client reconnected with lastEventId
+      if (lastEventId) {
+        const missedNotifications =
+          await NotificationService.getMissedNotifications(
+            tenantId,
+            userId,
+            lastEventId,
+          );
+
+        for (const item of missedNotifications) {
+          const payload = JSON.stringify({
+            type: "NEW_NOTIFICATION",
+            notification: item,
+          });
+          reply.raw.write(
+            `id: ${item.id}\nevent: notification\ndata: ${payload}\n\n`,
+          );
+        }
+      }
 
       // Setup Redis Subscriber
       const subscriber = NotificationService.createNotificationSubscriber();
@@ -125,14 +154,25 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
       subscriber.on("message", (ch, message) => {
         if (ch === channel) {
-          reply.raw.write(`data: ${message}\n\n`);
+          try {
+            const parsed = JSON.parse(message);
+            const eventId =
+              parsed.id || parsed.notificationId || `evt-${Date.now()}`;
+            reply.raw.write(
+              `id: ${eventId}\nevent: notification\ndata: ${message}\n\n`,
+            );
+          } catch {
+            reply.raw.write(`event: notification\ndata: ${message}\n\n`);
+          }
         }
       });
 
-      // Keep connection alive
+      // Keep connection alive with 15-second structured PING frames
       const keepAlive = setInterval(() => {
-        reply.raw.write(":\n\n"); // SSE comment to keep connection open
-      }, 30000);
+        reply.raw.write(
+          `event: ping\ndata: ${JSON.stringify({ type: "PING", timestamp: new Date().toISOString() })}\n\n`,
+        );
+      }, 15000);
 
       request.raw.on("close", () => {
         clearInterval(keepAlive);
