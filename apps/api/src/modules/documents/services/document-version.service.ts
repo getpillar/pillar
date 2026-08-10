@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
+import { notifyUsers } from "@/common/integrations/notifications.js";
 
 export const getVersions = async (documentId: string, tenantId: string) => {
   const doc = await prisma.document.findFirst({
@@ -233,6 +234,21 @@ export const requestApproval = async (params: {
     },
   });
 
+  if (body.reviewerId) {
+    await notifyUsers(prisma, {
+      tenantId,
+      actorId: userId,
+      userIds: [body.reviewerId],
+      type: "document_approval_requested",
+      title: `Document Approval Requested: ${doc.name}`,
+      message: `You were requested to review version ${body.versionNumber} of document "${doc.name}".`,
+      link: doc.projectId
+        ? `/projects/${doc.projectId}/documents`
+        : "/documents",
+      preferenceKey: "notifyDocumentApproval",
+    });
+  }
+
   return { data: approval };
 };
 
@@ -244,6 +260,7 @@ export const updateApproval = async (
 ) => {
   const existing = await prisma.documentApproval.findFirst({
     where: { id, tenantId },
+    include: { document: true },
   });
 
   if (!existing) {
@@ -270,6 +287,21 @@ export const updateApproval = async (
       requester: { select: { id: true, name: true, avatarUrl: true } },
     },
   });
+
+  if (existing.requestedBy) {
+    await notifyUsers(prisma, {
+      tenantId,
+      actorId: userId,
+      userIds: [existing.requestedBy],
+      type: "document_approval_updated",
+      title: `Document Approval Updated: ${existing.document?.name || "Document"}`,
+      message: `Your approval request for version ${existing.versionNumber} was updated to "${data.status}".`,
+      link: existing.document?.projectId
+        ? `/projects/${existing.document.projectId}/documents`
+        : "/documents",
+      preferenceKey: "notifyDocumentApproval",
+    });
+  }
 
   return { data: updated };
 };

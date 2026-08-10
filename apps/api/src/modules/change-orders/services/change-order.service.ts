@@ -3,6 +3,7 @@ import type { CreateChangeOrderInput } from "@pillar/shared";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
 import { calculateChangeOrderSummary } from "@/modules/change-orders/domain/change-order.rules.js";
+import { notifyUsers } from "@/common/integrations/notifications.js";
 
 export const validateBudgetItemIds = async (
   tenantId: string,
@@ -276,6 +277,27 @@ export const submitChangeOrder = async (id: string, tenantId: string) => {
     },
   });
 
+  if (updated) {
+    const tenantMemberships = await prisma.tenantMembership.findMany({
+      where: { tenantId, role: { in: ["owner", "admin"] } },
+      select: { userId: true },
+    });
+    const adminUserIds = tenantMemberships.map((m) => m.userId);
+
+    if (adminUserIds.length > 0) {
+      await notifyUsers(prisma, {
+        tenantId,
+        actorId: updated.requestedBy || undefined,
+        userIds: adminUserIds,
+        type: "change_order_submitted",
+        title: `Change Order Submitted: ${updated.coNumber}`,
+        message: `Change Order #${updated.coNumber} ("${updated.title}") was submitted for review.`,
+        link: `/projects/${updated.projectId}/change-orders`,
+        preferenceKey: "notifyChangeOrder",
+      });
+    }
+  }
+
   return { data: updated };
 };
 
@@ -360,6 +382,19 @@ export const approveChangeOrder = async (
     },
   });
 
+  if (updated && updated.requestedBy) {
+    await notifyUsers(prisma, {
+      tenantId,
+      actorId: userId,
+      userIds: [updated.requestedBy],
+      type: "change_order_approved",
+      title: `Change Order Approved: ${updated.coNumber}`,
+      message: `Change Order #${updated.coNumber} ("${updated.title}") was approved.`,
+      link: `/projects/${updated.projectId}/change-orders`,
+      preferenceKey: "notifyChangeOrder",
+    });
+  }
+
   return { data: updated };
 };
 
@@ -392,6 +427,19 @@ export const rejectChangeOrder = async (
       items: { where: { deletedAt: null } },
     },
   });
+
+  if (updated && updated.requestedBy) {
+    await notifyUsers(prisma, {
+      tenantId,
+      actorId: userId,
+      userIds: [updated.requestedBy],
+      type: "change_order_rejected",
+      title: `Change Order Rejected: ${updated.coNumber}`,
+      message: `Change Order #${updated.coNumber} ("${updated.title}") was rejected: ${data.reason}`,
+      link: `/projects/${updated.projectId}/change-orders`,
+      preferenceKey: "notifyChangeOrder",
+    });
+  }
 
   return { data: updated };
 };
