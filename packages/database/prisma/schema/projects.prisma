@@ -58,6 +58,7 @@ model Project {
   utilityLocates          UtilityLocate[]
   siteLogisticsPlans      SiteLogisticsPlan[]
   resourceBookings        ResourceBooking[]
+  budgetTransfers         BudgetTransfer[]
   toolCribItems           ToolCribItem[]
   dumpsterSwaps           DumpsterSwap[]
   submittals              Submittal[]

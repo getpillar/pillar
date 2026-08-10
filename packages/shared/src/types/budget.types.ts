@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // Budget Types
 export type BudgetCategory =
   | "labor"
@@ -14,6 +16,7 @@ export interface BudgetItem {
   id: string;
   tenantId: string;
   projectId: string;
+  costCodeId?: string | null;
   category: BudgetCategory;
   description: string;
   estimatedCost: number;
@@ -27,6 +30,7 @@ export interface BudgetItem {
 
 export interface CreateBudgetItemInput {
   projectId: string;
+  costCodeId?: string | null;
   category: BudgetCategory;
   description: string;
   estimatedCost: number;
@@ -36,6 +40,37 @@ export interface CreateBudgetItemInput {
 }
 
 export type UpdateBudgetItemInput = Partial<CreateBudgetItemInput>;
+
+export const createCostCodeSchema = z.object({
+  code: z.string().min(1),
+  division: z.string().min(1),
+  description: z.string().min(1),
+  parentCostCodeId: z.string().uuid().optional().nullable(),
+});
+
+export type CreateCostCodeInput = z.infer<typeof createCostCodeSchema>;
+
+export const createBudgetTransferSchema = z.object({
+  projectId: z.string().uuid(),
+  fromBudgetItemId: z.string().uuid(),
+  toBudgetItemId: z.string().uuid(),
+  amount: z.number().positive(),
+  reason: z.string().min(1),
+});
+
+export type CreateBudgetTransferInput = z.infer<
+  typeof createBudgetTransferSchema
+>;
+
+export const approveBudgetTransferSchema = z.object({});
+
+export const rejectBudgetTransferSchema = z.object({
+  reason: z.string().min(1),
+});
+
+export type RejectBudgetTransferInput = z.infer<
+  typeof rejectBudgetTransferSchema
+>;
 
 export type AnomalyType =
   | "CRITICAL_OVERRUN"

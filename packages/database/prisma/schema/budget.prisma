@@ -4,6 +4,7 @@ model BudgetItem {
   id                String    @id @default(uuid())
   tenantId          String
   projectId         String
+  costCodeId        String?
   category          String    @db.VarChar(100)
   description       String    @db.Text
   estimatedCost     Decimal   @db.Decimal(15, 2)
@@ -22,17 +23,74 @@ model BudgetItem {
   updatedAt DateTime @updatedAt
 
   project                    Project                      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  costCode                   CostCode?                    @relation(fields: [costCodeId], references: [id])
   expenses                   Expense[]
   changeOrderItems           ChangeOrderItem[]
   purchaseOrders             PurchaseOrder[]
   deletedAt                  DateTime?
   PaymentApplicationLineItem PaymentApplicationLineItem[]
   ConcretePour               ConcretePour[]
+  transfersFrom              BudgetTransfer[]             @relation("TransferFrom")
+  transfersTo                BudgetTransfer[]             @relation("TransferTo")
 
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([category])
+  @@index([costCodeId])
   @@index([tenantId, deletedAt])
   @@map("budget_items")
+}
+
+model CostCode {
+  id               String    @id @default(uuid())
+  tenantId         String
+  code             String    @db.VarChar(50)
+  division         String    @db.VarChar(100)
+  description      String    @db.Text
+  parentCostCodeId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  parentCostCode   CostCode?    @relation("CostCodeHierarchy", fields: [parentCostCodeId], references: [id])
+  childCostCodes   CostCode[]   @relation("CostCodeHierarchy")
+  budgetItems      BudgetItem[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([division])
+  @@map("cost_codes")
+}
+
+model BudgetTransfer {
+  id               String    @id @default(uuid())
+  tenantId         String
+  projectId        String
+  transferNumber   String    @db.VarChar(50)
+  fromBudgetItemId String
+  toBudgetItemId   String
+  amount           Decimal   @db.Decimal(15, 2)
+  reason           String    @db.Text
+  status           String    @default("pending") @db.VarChar(50) // pending, approved, rejected
+  requestedById    String
+  approvedById     String?
+  rejectedById     String?
+  rejectionReason  String?   @db.Text
+  approvedAt       DateTime?
+  rejectedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  project        Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fromBudgetItem BudgetItem @relation("TransferFrom", fields: [fromBudgetItemId], references: [id])
+  toBudgetItem   BudgetItem @relation("TransferTo", fields: [toBudgetItemId], references: [id])
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([fromBudgetItemId])
+  @@index([toBudgetItemId])
+  @@index([status])
+  @@map("budget_transfers")
 }
