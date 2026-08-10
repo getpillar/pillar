@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
+import { notifyUsers } from "@/common/integrations/notifications.js";
 
 export const getSafetyIncidents = async (
   tenantId: string,
@@ -72,6 +73,7 @@ export const createSafetyIncident = async (params: {
   incidentDate: string;
   title: string;
   incidentType: string;
+  severity?: string;
   [key: string]: unknown;
 }) => {
   const { tenantId, userId, incidentDate: incidentDateStr, ...body } = params;
@@ -106,6 +108,32 @@ export const createSafetyIncident = async (params: {
       reporter: { select: { id: true, name: true } },
     },
   });
+
+  // Notify tenant admins/owners if severity is high/critical
+  const isHighSeverity = ["high", "critical"].includes(
+    String(incident.severity).toLowerCase(),
+  );
+  if (isHighSeverity) {
+    const tenantMemberships = await prisma.tenantMembership.findMany({
+      where: { tenantId, role: { in: ["owner", "admin"] } },
+      select: { userId: true },
+    });
+    const adminUserIds = tenantMemberships.map((m) => m.userId);
+
+    if (adminUserIds.length > 0) {
+      await notifyUsers(prisma, {
+        tenantId,
+        actorId: userId,
+        userIds: adminUserIds,
+        type: "safety_incident_high_severity",
+        title: `CRITICAL Safety Incident Reported: ${incident.title}`,
+        message: `A ${String(incident.severity).toUpperCase()} safety incident ("${incident.title}") was logged on project "${project.name}".`,
+        link: `/projects/${incident.projectId}/safety`,
+        priority: "urgent",
+        preferenceKey: "notifySafetyIncident",
+      });
+    }
+  }
 
   return { data: incident };
 };
@@ -206,6 +234,18 @@ export const resolveSafetyIncident = async (
       reporter: { select: { id: true, name: true } },
     },
   });
+
+  if (updated && updated.reportedBy) {
+    await notifyUsers(prisma, {
+      tenantId,
+      userIds: [updated.reportedBy],
+      type: "safety_incident_resolved",
+      title: `Safety Incident Resolved: ${updated.title}`,
+      message: `Safety Incident #${updated.incidentNumber} ("${updated.title}") has been marked as resolved.`,
+      link: `/projects/${updated.projectId}/safety`,
+      preferenceKey: "notifySafetyIncident",
+    });
+  }
 
   return { data: updated };
 };

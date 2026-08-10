@@ -10,6 +10,11 @@ interface NotificationPreferenceFlags {
   notifyRfiResponse: boolean;
   notifyProjectUpdates: boolean;
   notifyBudgetAlerts: boolean;
+  notifyDocumentApproval: boolean;
+  notifyChangeOrder: boolean;
+  notifySafetyIncident: boolean;
+  notifyEquipmentStatus: boolean;
+  notifySubmittalWorkflow: boolean;
 }
 
 const defaultPreference: NotificationPreferenceFlags = {
@@ -21,6 +26,11 @@ const defaultPreference: NotificationPreferenceFlags = {
   notifyRfiResponse: true,
   notifyProjectUpdates: true,
   notifyBudgetAlerts: true,
+  notifyDocumentApproval: true,
+  notifyChangeOrder: true,
+  notifySafetyIncident: true,
+  notifyEquipmentStatus: true,
+  notifySubmittalWorkflow: true,
 };
 
 export type NotificationPreferenceKey =
@@ -28,7 +38,12 @@ export type NotificationPreferenceKey =
   | "notifyRfiAssigned"
   | "notifyRfiResponse"
   | "notifyProjectUpdates"
-  | "notifyBudgetAlerts";
+  | "notifyBudgetAlerts"
+  | "notifyDocumentApproval"
+  | "notifyChangeOrder"
+  | "notifySafetyIncident"
+  | "notifyEquipmentStatus"
+  | "notifySubmittalWorkflow";
 
 type NotifyInput = {
   tenantId: string;

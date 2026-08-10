@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { calculateEquipmentStatus } from "@/modules/equipment/domain/equipment.rules.js";
+import { notifyUsers } from "@/common/integrations/notifications.js";
 import type {
   CreateEquipmentDTO,
   UpdateEquipmentDTO,
@@ -192,6 +193,31 @@ export const updateEquipment = async (
       changes: JSON.parse(JSON.stringify(body)),
     },
   });
+
+  if (
+    body.status &&
+    body.status !== existing.status &&
+    ["maintenance", "retired", "out_of_service"].includes(String(body.status))
+  ) {
+    const tenantMemberships = await prisma.tenantMembership.findMany({
+      where: { tenantId, role: { in: ["owner", "admin"] } },
+      select: { userId: true },
+    });
+    const targetUserIds = tenantMemberships.map((m) => m.userId);
+
+    if (targetUserIds.length > 0) {
+      await notifyUsers(prisma, {
+        tenantId,
+        actorId: userId,
+        userIds: targetUserIds,
+        type: "equipment_status_alert",
+        title: `Equipment Status Alert: ${updated.name}`,
+        message: `Equipment ${updated.assetTag} ("${updated.name}") status was changed to ${updated.status}.`,
+        link: "/equipment",
+        preferenceKey: "notifyEquipmentStatus",
+      });
+    }
+  }
 
   return { data: updated };
 };
