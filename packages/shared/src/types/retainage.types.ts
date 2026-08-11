@@ -124,3 +124,24 @@ export const UpdateRetainageReleaseSchema = z.object({
 export type UpdateRetainageReleasePayload = z.infer<
   typeof UpdateRetainageReleaseSchema
 >;
+
+export interface RetainageAgingBucket {
+  under30Days: number;
+  days30To60: number;
+  days61To90: number;
+  over90Days: number;
+  totalHeld: number;
+}
+
+export interface RetainageAgingGroup {
+  entityId: string;
+  entityName: string;
+  type: "subcontractor" | "vendor" | "general";
+  buckets: RetainageAgingBucket;
+  recordCount: number;
+}
+
+export interface RetainageAgingReport {
+  overallBuckets: RetainageAgingBucket;
+  groups: RetainageAgingGroup[];
+}

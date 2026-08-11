@@ -168,6 +168,7 @@ export const approveRetainageRelease = async (
   releaseId: string,
   tenantId: string,
   userId: string,
+  bypassConditions?: boolean,
 ) => {
   const release = await prisma.retainageRelease.findUnique({
     where: { id: releaseId, tenantId },
@@ -180,6 +181,18 @@ export const approveRetainageRelease = async (
 
   if (release.status !== "pending") {
     return { error: "BAD_REQUEST" };
+  }
+
+  // Enforce Release Condition Validation (e.g. Lien waivers, final inspections, punch list)
+  const conditions =
+    (release.conditions as Array<{ condition: string; met: boolean }>) || [];
+  const unmet = conditions.filter((c) => !c.met).map((c) => c.condition);
+
+  if (unmet.length > 0 && !bypassConditions) {
+    return {
+      error: "UNMET_CONDITIONS",
+      unmetConditions: unmet,
+    };
   }
 
   const result = await runInTransaction(async (tx) => {
@@ -249,4 +262,101 @@ export const markRetainageReleasePaid = async (
   });
 
   return { data: updatedRelease };
+};
+
+export const getRetainageAgingReport = async (
+  tenantId: string,
+  projectId?: string,
+) => {
+  const where: Record<string, unknown> = {
+    tenantId,
+    status: { in: ["held", "partially_released"] },
+  };
+
+  if (projectId) {
+    where.projectId = projectId;
+  }
+
+  const records = await prisma.retainageRecord.findMany({
+    where,
+    orderBy: { createdAt: "asc" },
+  });
+
+  const now = Date.now();
+  const overallBuckets = {
+    under30Days: 0,
+    days30To60: 0,
+    days61To90: 0,
+    over90Days: 0,
+    totalHeld: 0,
+  };
+
+  const groupMap = new Map<
+    string,
+    {
+      entityId: string;
+      entityName: string;
+      type: "subcontractor" | "vendor" | "general";
+      buckets: typeof overallBuckets;
+      recordCount: number;
+    }
+  >();
+
+  for (const rec of records) {
+    const balance = Number(rec.balanceHeld || 0);
+    if (balance <= 0) continue;
+
+    const ageDays = Math.floor(
+      (now - new Date(rec.createdAt).getTime()) / (1000 * 60 * 60 * 24),
+    );
+
+    let bucketKey: keyof typeof overallBuckets = "under30Days";
+    if (ageDays > 90) bucketKey = "over90Days";
+    else if (ageDays > 60) bucketKey = "days61To90";
+    else if (ageDays > 30) bucketKey = "days30To60";
+
+    overallBuckets[bucketKey] += balance;
+    overallBuckets.totalHeld += balance;
+
+    const entityId = rec.subcontractorId || rec.vendorId || "general_retainage";
+    const entityType = rec.subcontractorId
+      ? "subcontractor"
+      : rec.vendorId
+        ? "vendor"
+        : "general";
+    const entityName = rec.subcontractorId
+      ? `Subcontractor ${rec.subcontractorId.slice(0, 8)}`
+      : rec.vendorId
+        ? `Vendor ${rec.vendorId.slice(0, 8)}`
+        : "General Project Retainage";
+
+    let group = groupMap.get(entityId);
+    if (!group) {
+      group = {
+        entityId,
+        entityName,
+        type: entityType,
+        buckets: {
+          under30Days: 0,
+          days30To60: 0,
+          days61To90: 0,
+          over90Days: 0,
+          totalHeld: 0,
+        },
+        recordCount: 0,
+      };
+      groupMap.set(entityId, group);
+    }
+
+    group.buckets[bucketKey] += balance;
+    group.buckets.totalHeld += balance;
+    group.recordCount += 1;
+  }
+
+  return {
+    data: {
+      overallBuckets,
+      groups: Array.from(groupMap.values()),
+    },
+  };
 };

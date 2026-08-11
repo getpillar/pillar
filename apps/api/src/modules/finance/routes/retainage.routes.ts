@@ -20,6 +20,22 @@ import {
 
 export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
+    "/aging",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { projectId } = request.query as { projectId?: string };
+
+      const result = await RetainageService.getRetainageAgingReport(
+        tenantId,
+        projectId,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
     "/project/:projectId",
     { preHandler: [requireTenant] },
     async (request, reply) => {
@@ -131,10 +147,14 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
+      const bodySchema = z.object({ bypassConditions: z.boolean().optional() });
+      const body = bodySchema.safeParse(request.body).data || {};
+
       const result = await RetainageService.approveRetainageRelease(
         releaseId,
         tenantId,
         userId,
+        body.bypassConditions,
       );
 
       if (result.error === "NOT_FOUND") {
@@ -143,6 +163,14 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "BAD_REQUEST") {
         return sendBadRequest(reply, "BAD_REQUEST", "Release is not pending");
+      }
+
+      if (result.error === "UNMET_CONDITIONS") {
+        return sendBadRequest(
+          reply,
+          "UNMET_CONDITIONS",
+          `Release has unmet mandatory conditions: ${result.unmetConditions?.join(", ")}`,
+        );
       }
 
       return sendSuccess(reply, result.data);

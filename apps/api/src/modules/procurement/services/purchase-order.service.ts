@@ -412,6 +412,30 @@ export const changePurchaseOrderStatus = async (
         },
         tx,
       );
+
+      const retainageRate = Number((po as any).retainagePercent || 10);
+      const gross = Number(updateData.totalAmount || po.totalAmount);
+      const retained = Number((gross * (retainageRate / 100)).toFixed(2));
+
+      if (retained > 0) {
+        await tx.retainageRecord.create({
+          data: {
+            tenantId,
+            projectId: po.projectId,
+            vendorId: po.vendorId || undefined,
+            retainagePercent: retainageRate,
+            grossAmount: gross,
+            retainedAmount: retained,
+            balanceHeld: retained,
+            releasedAmount: 0,
+            periodFrom: po.orderDate || new Date(),
+            periodTo: po.expectedDelivery || new Date(),
+            status: "held",
+            createdBy: userId,
+            notes: `Auto-created from PO ${po.poNumber} approval`,
+          },
+        });
+      }
     }
 
     return result;

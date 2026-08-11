@@ -19,6 +19,7 @@ export function RetainagePage() {
     loadingSummary,
     records,
     loadingRecords,
+    agingReport,
     approveReleaseMutation,
   } = useRetainage();
 
@@ -92,6 +93,49 @@ export function RetainagePage() {
           </div>
         </div>
       </div>
+
+      {/* Retainage Aging Schedule Breakdown */}
+      {agingReport?.data?.overallBuckets && (
+        <div className="rounded-lg border border-[#1A1A1A] bg-[#111111] p-6 space-y-4">
+          <h3 className="text-sm font-bold text-[#A68B5B] uppercase tracking-wider">
+            Retainage Aging Schedule (Duration Held)
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="p-4 bg-[#0A0A0A] border border-[#1A1A1A] rounded">
+              <p className="text-xs text-[#718096] uppercase font-semibold">
+                Under 30 Days
+              </p>
+              <p className="text-lg font-bold text-white mt-1">
+                {formatCurrency(agingReport.data.overallBuckets.under30Days)}
+              </p>
+            </div>
+            <div className="p-4 bg-[#0A0A0A] border border-[#1A1A1A] rounded">
+              <p className="text-xs text-[#718096] uppercase font-semibold">
+                30 – 60 Days
+              </p>
+              <p className="text-lg font-bold text-yellow-400 mt-1">
+                {formatCurrency(agingReport.data.overallBuckets.days30To60)}
+              </p>
+            </div>
+            <div className="p-4 bg-[#0A0A0A] border border-[#1A1A1A] rounded">
+              <p className="text-xs text-[#718096] uppercase font-semibold">
+                61 – 90 Days
+              </p>
+              <p className="text-lg font-bold text-orange-400 mt-1">
+                {formatCurrency(agingReport.data.overallBuckets.days61To90)}
+              </p>
+            </div>
+            <div className="p-4 bg-[#0A0A0A] border border-[#1A1A1A] rounded">
+              <p className="text-xs text-[#718096] uppercase font-semibold">
+                Over 90 Days
+              </p>
+              <p className="text-lg font-bold text-red-400 mt-1">
+                {formatCurrency(agingReport.data.overallBuckets.over90Days)}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Ledger Table */}
       <div className="rounded-lg border bg-[#111111] shadow-sm">
@@ -248,7 +292,9 @@ export function RetainagePage() {
                         <button
                           className="inline-flex items-center justify-center rounded-md border border-transparent bg-[#A68B5B] px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-[#A68B5B]/90 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
                           onClick={() =>
-                            approveReleaseMutation.mutate(release.id)
+                            approveReleaseMutation.mutate({
+                              releaseId: release.id,
+                            })
                           }
                           disabled={approveReleaseMutation.isPending}
                         >
