@@ -14,4 +14,8 @@ export const subcontractorApi = {
   delete: (id: string) => api.delete(`/subcontractors/${id}`),
   getTrades: () => api.get("/subcontractors/trades/list"),
   getExpiringCompliance: () => api.get("/subcontractors/compliance/expiring"),
+  prequalify: (id: string, data: Record<string, unknown>) =>
+    api.post(`/subcontractors/${id}/prequalify`, data),
+  getPrequalStatus: (id: string) => api.get(`/subcontractors/${id}/prequalify`),
+  getScorecard: (id: string) => api.get(`/subcontractors/${id}/scorecard`),
 };

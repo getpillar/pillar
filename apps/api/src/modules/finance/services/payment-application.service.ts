@@ -194,6 +194,20 @@ export const updatePaymentApplicationStatus = async (
     return { error: "NOT_FOUND" };
   }
 
+  if (status === "approved" && existing.subcontractorId) {
+    const sub = await prisma.subcontractor.findFirst({
+      where: { id: existing.subcontractorId, tenantId },
+    });
+
+    if (sub && sub.insuranceExpiry && sub.insuranceExpiry < new Date()) {
+      return {
+        error: "INSURANCE_EXPIRED",
+        message:
+          "Cannot approve payment application: Subcontractor insurance certificate has expired.",
+      };
+    }
+  }
+
   const result = await runInTransaction(async (tx) => {
     const updated = await tx.paymentApplication.update({
       where: { id },
