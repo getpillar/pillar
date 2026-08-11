@@ -129,6 +129,8 @@ export const completeInspection = async (
     scheduleImpact?: boolean;
     estimatedCost?: number;
     delayDays?: number;
+    photoUrls?: string[];
+    requirePhotoEvidence?: boolean;
   },
 ) => {
   const existing = await prisma.inspection.findFirst({
@@ -137,6 +139,19 @@ export const completeInspection = async (
 
   if (!existing) {
     return { error: "NOT_FOUND" };
+  }
+
+  // Enforce Photo Evidence Requirement if specified
+  const effectivePhotoUrls = data.photoUrls || existing.photoUrls || [];
+  if (
+    data.requirePhotoEvidence &&
+    ["pass", "conditional_pass"].includes(data.result) &&
+    effectivePhotoUrls.length === 0
+  ) {
+    return {
+      error: "PHOTOS_REQUIRED",
+      message: "At least one photo evidence is required for passing inspection",
+    };
   }
 
   const status =
@@ -163,6 +178,7 @@ export const completeInspection = async (
       scheduleImpact: data.scheduleImpact ?? false,
       estimatedCost: data.estimatedCost,
       delayDays: data.delayDays,
+      photoUrls: effectivePhotoUrls,
     },
   });
 
@@ -365,4 +381,190 @@ export const deleteInspection = async (id: string, tenantId: string) => {
   }
 
   return { data: true };
+};
+
+export const STANDARD_INSPECTION_TEMPLATES = [
+  {
+    id: "tpl-foundation-rebar",
+    inspectionType: "foundation",
+    title: "Foundation & Rebar Pre-Pour Inspection",
+    description:
+      "Verify grade, formwork integrity, rebar clearance, anchor bolts, and moisture barrier.",
+    specSection: "03 30 00 - Cast-in-Place Concrete",
+    items: [
+      "Subgrade compaction and vapor barrier placement",
+      "Formwork dimensioning and tie placement",
+      "Rebar size, spacing, lap splices, and clearance chairs",
+      "Anchor bolt layout and embedment depth",
+    ],
+  },
+  {
+    id: "tpl-electrical-rough",
+    inspectionType: "electrical",
+    title: "Electrical Rough-In Inspection",
+    description:
+      "Inspect conduit runs, junction box depth, grounding electrode system, and wire gauges.",
+    specSection: "26 05 00 - Common Work Results for Electrical",
+    items: [
+      "Conduit support spacing and box secures",
+      "Conductor gauge sizing per breaker rating",
+      "Grounding electrode conductor connection",
+      "Panelboard clearance requirements",
+    ],
+  },
+  {
+    id: "tpl-plumbing-pressure",
+    inspectionType: "plumbing",
+    title: "Plumbing Hydrostatic Pressure Test",
+    description:
+      "Verify DWV stack pressure test and domestic water supply pressure holding for 4 hours.",
+    specSection: "22 10 00 - Plumbing Piping",
+    items: [
+      "Water supply piping pressurized to 100 PSI for 4 hours",
+      "DWV stack filled with 10ft head water column",
+      "No visible leaks at fitting joints",
+      "Backflow preventer installation and certification",
+    ],
+  },
+  {
+    id: "tpl-fire-alarm",
+    inspectionType: "fire_safety",
+    title: "Fire Safety & Alarm System Walkthrough",
+    description:
+      "Test smoke detectors, pull stations, sprinkler head clearances, and annunciator panel.",
+    specSection: "28 31 00 - Fire Detection and Alarm",
+    items: [
+      "Smoke and heat detector spacing compliance",
+      "Sprinkler head minimum 18-inch clearance",
+      "Emergency exit light battery backup functionality",
+      "Annunciator panel zone signal transmission test",
+    ],
+  },
+  {
+    id: "tpl-hvac-duct",
+    inspectionType: "hvac",
+    title: "HVAC Duct Sealing & Air Balance Inspection",
+    description:
+      "Check duct sealing, damper operation, condensate line slope, and filter rack access.",
+    specSection: "23 00 00 - Heating, Ventilating, and Air Conditioning",
+    items: [
+      "Ductwork joints sealed with mastic or UL 181 tape",
+      "Fire/smoke damper access door clearance",
+      "Condensate drain line trap and minimum 1/8 in/ft slope",
+      "Fresh air intake hood screening",
+    ],
+  },
+  {
+    id: "tpl-final-co-walkthrough",
+    inspectionType: "final",
+    title: "Final Certificate of Occupancy Walkthrough",
+    description:
+      "Comprehensive multi-discipline inspection prior to municipal CO sign-off.",
+    specSection: "01 77 00 - Closeout Procedures",
+    items: [
+      "Means of egress unobstructed and illuminated",
+      "ADA accessibility compliance for entrances and restrooms",
+      "All life safety systems active and certified",
+      "Post-construction site clean and hazard removal",
+    ],
+  },
+];
+
+export const getInspectionTemplates = async () => {
+  return { data: STANDARD_INSPECTION_TEMPLATES };
+};
+
+export const createInspectionFromTemplate = async (params: {
+  tenantId: string;
+  userId: string;
+  projectId: string;
+  templateId: string;
+  scheduledDate: string;
+  location?: string;
+  inspectorName?: string;
+  inspectorCompany?: string;
+}) => {
+  const tpl = STANDARD_INSPECTION_TEMPLATES.find(
+    (t) => t.id === params.templateId,
+  );
+  if (!tpl) {
+    return { error: "TEMPLATE_NOT_FOUND" };
+  }
+
+  return createInspection({
+    tenantId: params.tenantId,
+    userId: params.userId,
+    projectId: params.projectId,
+    title: tpl.title,
+    inspectionType: tpl.inspectionType,
+    description:
+      `${tpl.description}\n\nChecklist Items:\n` +
+      tpl.items.map((i) => `- [ ] ${i}`).join("\n"),
+    specSection: tpl.specSection,
+    scheduledDate: params.scheduledDate,
+    location: params.location,
+    inspectorName: params.inspectorName,
+    inspectorCompany: params.inspectorCompany,
+  });
+};
+
+export const getThirdPartyInspectorSummary = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  const externalInspections = await prisma.inspection.findMany({
+    where: {
+      projectId,
+      tenantId,
+      inspectorName: { not: null },
+      deletedAt: null,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const inspectorMap = new Map<
+    string,
+    {
+      inspectorName: string;
+      inspectorCompany: string;
+      totalInspections: number;
+      passCount: number;
+      failCount: number;
+      passRate: number;
+      openDeficiencies: number;
+    }
+  >();
+
+  for (const ins of externalInspections) {
+    const key = `${ins.inspectorName}_${ins.inspectorCompany || "Independent"}`;
+    let item = inspectorMap.get(key);
+    if (!item) {
+      item = {
+        inspectorName: ins.inspectorName || "External Inspector",
+        inspectorCompany: ins.inspectorCompany || "Independent / Municipal",
+        totalInspections: 0,
+        passCount: 0,
+        failCount: 0,
+        passRate: 0,
+        openDeficiencies: 0,
+      };
+      inspectorMap.set(key, item);
+    }
+
+    item.totalInspections += 1;
+    if (ins.status === "passed") item.passCount += 1;
+    if (["failed", "needs_reinspection"].includes(ins.status)) {
+      item.failCount += 1;
+      item.openDeficiencies += 1;
+    }
+  }
+
+  for (const item of inspectorMap.values()) {
+    item.passRate =
+      item.totalInspections > 0
+        ? Math.round((item.passCount / item.totalInspections) * 100)
+        : 100;
+  }
+
+  return { data: Array.from(inspectorMap.values()) };
 };
