@@ -26,10 +26,16 @@ const ToolBoxTalksPage = lazy(() =>
     default: m.ToolBoxTalksPage,
   })),
 );
+const AuditLogsPage = lazy(() =>
+  import("@/features/compliance/pages/AuditLogsPage").then((m) => ({
+    default: m.AuditLogsPage,
+  })),
+);
 
 export const ComplianceRoutes = (
   <>
     <Route path="/compliance" element={<ComplianceDashboardPage />} />
+    <Route path="/audit-logs" element={<AuditLogsPage />} />
     <Route path="/safety-intelligence" element={<SafetyIntelligencePage />} />
     <Route
       path="/projects/:projectId/safety-intelligence"

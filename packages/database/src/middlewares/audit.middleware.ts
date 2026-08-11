@@ -13,11 +13,25 @@ export const auditMiddleware: PrismaMiddleware = async (params, next) => {
   } = context;
 
   let oldData: Record<string, unknown> | null = null;
-  const isMutation = ["create", "update", "delete"].includes(operation);
+  const isMutation = [
+    "create",
+    "update",
+    "delete",
+    "upsert",
+    "createMany",
+    "updateMany",
+    "deleteMany",
+  ].includes(operation);
   const isAuditable =
     tenantId && model !== "SystemAuditLog" && model !== "ActivityLog";
 
-  if (isAuditable && isMutation && ["update", "delete"].includes(operation)) {
+  if (
+    isAuditable &&
+    isMutation &&
+    ["update", "delete", "upsert", "updateMany", "deleteMany"].includes(
+      operation,
+    )
+  ) {
     const whereArgs = args.where as Record<string, unknown>;
     if (whereArgs?.id) {
       try {
