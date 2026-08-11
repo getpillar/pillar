@@ -1,4 +1,5 @@
 import { FastifyInstance } from "fastify";
+import { auditRoutes } from "@/modules/audit/index.js";
 import { intelligenceCardRoutes } from "@/modules/pillar-ai/index.js";
 import { analyticsRoutes, evmRoutes } from "@/modules/analytics/index.js";
 import { authRoutes } from "@/modules/auth/index.js";
@@ -328,6 +329,11 @@ export async function registerV1Routes(app: FastifyInstance) {
       // Payment Applications
       await instance.register(paymentApplicationRoutes, {
         prefix: "/finance/payment-applications",
+      });
+
+      // System Audit Logs
+      await instance.register(auditRoutes, {
+        prefix: "/audit-logs",
       });
     },
     { prefix: "/" }, // This prefix will be relative to wherever registerV1Routes is mounted
