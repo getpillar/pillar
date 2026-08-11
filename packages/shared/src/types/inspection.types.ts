@@ -130,3 +130,33 @@ export interface CreatePunchListItemInput {
 }
 
 export type UpdatePunchListItemInput = Partial<CreatePunchListItemInput>;
+
+export interface InspectionTemplateDTO {
+  id: string;
+  inspectionType: InspectionType;
+  title: string;
+  description: string;
+  specSection: string;
+  items: string[];
+}
+
+export interface COReadinessReportDTO {
+  score: number;
+  breakdown: {
+    permits: { total: number; approved: number; score: number };
+    inspections: { total: number; passed: number; score: number };
+    punchList: { total: number; closed: number; score: number };
+    finalInspectionPassed: boolean;
+  };
+  blockers: string[];
+}
+
+export interface ThirdPartyInspectorSummaryDTO {
+  inspectorName: string;
+  inspectorCompany: string;
+  totalInspections: number;
+  passCount: number;
+  failCount: number;
+  passRate: number;
+  openDeficiencies: number;
+}
