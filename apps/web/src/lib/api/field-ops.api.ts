@@ -17,12 +17,28 @@ export const inspectionApi = {
     api.get(`/inspections/projects/${projectId}`, { params }),
   getCOReadiness: (projectId: string) =>
     api.get(`/inspections/projects/${projectId}/co-readiness`),
+  getExternalInspectors: (projectId: string) =>
+    api.get(`/inspections/projects/${projectId}/external-inspectors`),
+  getTemplates: () => api.get("/inspections/templates"),
+  createFromTemplate: (data: {
+    projectId: string;
+    templateId: string;
+    scheduledDate: string;
+    location?: string;
+    inspectorName?: string;
+    inspectorCompany?: string;
+  }) => api.post("/inspections/from-template", data),
   get: (id: string) => api.get(`/inspections/${id}`),
   create: (data: CreateInspectionInput) => api.post("/inspections", data),
   update: (id: string, data: UpdateInspectionInput) =>
     api.patch(`/inspections/${id}`, data),
-  complete: (id: string, data: CompleteInspectionInput) =>
-    api.post(`/inspections/${id}/complete`, data),
+  complete: (
+    id: string,
+    data: CompleteInspectionInput & {
+      requirePhotoEvidence?: boolean;
+      photoUrls?: string[];
+    },
+  ) => api.post(`/inspections/${id}/complete`, data),
   requestReinspection: (
     id: string,
     data: { scheduledDate: string; notes?: string },
