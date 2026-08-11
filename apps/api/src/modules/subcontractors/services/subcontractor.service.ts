@@ -301,3 +301,186 @@ export const disablePortalAccess = async (subId: string, tenantId: string) => {
 
   return { data: true };
 };
+
+export const calculateSubcontractorPrequalScore = (params: {
+  emrRating: number;
+  safetyIncidentsCount: number;
+  workingCapital: number;
+  singleProjectBondingLimit: number;
+  aggregateBondingLimit?: number;
+  yearsInBusiness?: number;
+}) => {
+  const {
+    emrRating,
+    safetyIncidentsCount,
+    workingCapital,
+    singleProjectBondingLimit,
+  } = params;
+
+  // 1. EMR Rating Score (30 pts max)
+  let emrScore = 0;
+  if (emrRating <= 0.8) emrScore = 30;
+  else if (emrRating <= 1.0) emrScore = 25;
+  else if (emrRating <= 1.2) emrScore = 15;
+  else emrScore = 0;
+
+  // 2. Safety History Score (25 pts max)
+  let safetyScore = 0;
+  if (safetyIncidentsCount === 0) safetyScore = 25;
+  else if (safetyIncidentsCount === 1) safetyScore = 15;
+  else if (safetyIncidentsCount === 2) safetyScore = 5;
+  else safetyScore = 0;
+
+  // 3. Financial Capacity Score (25 pts max)
+  let financialScore = 0;
+  if (workingCapital >= 500000) financialScore = 25;
+  else if (workingCapital >= 250000) financialScore = 20;
+  else if (workingCapital >= 100000) financialScore = 15;
+  else financialScore = 5;
+
+  // 4. Bonding Limit Score (20 pts max)
+  let bondingScore = 0;
+  if (singleProjectBondingLimit >= 1000000) bondingScore = 20;
+  else if (singleProjectBondingLimit >= 500000) bondingScore = 15;
+  else if (singleProjectBondingLimit >= 100000) bondingScore = 10;
+  else bondingScore = 5;
+
+  const totalScore = emrScore + safetyScore + financialScore + bondingScore;
+  let status: "APPROVED" | "CONDITIONAL" | "REJECTED" = "REJECTED";
+  if (totalScore >= 70) status = "APPROVED";
+  else if (totalScore >= 50) status = "CONDITIONAL";
+
+  return {
+    score: totalScore,
+    status,
+    breakdown: {
+      emrScore,
+      safetyScore,
+      financialScore,
+      bondingScore,
+    },
+  };
+};
+
+export const savePrequalificationData = async (
+  subId: string,
+  tenantId: string,
+  payload: {
+    emrRating: number;
+    safetyIncidentsCount: number;
+    workingCapital: number;
+    singleProjectBondingLimit: number;
+    aggregateBondingLimit?: number;
+    yearsInBusiness?: number;
+  },
+) => {
+  const sub = await prisma.subcontractor.findFirst({
+    where: { id: subId, tenantId },
+  });
+
+  if (!sub) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const result = calculateSubcontractorPrequalScore(payload);
+  const ratingOutOfFive = Number((result.score / 20).toFixed(2));
+
+  await prisma.subcontractor.update({
+    where: { id: subId },
+    data: {
+      rating: ratingOutOfFive,
+      notes:
+        `[Prequalification Score: ${result.score}/100 - Status: ${result.status}]\n` +
+        `EMR: ${payload.emrRating}, Safety Incidents: ${payload.safetyIncidentsCount}, Working Cap: $${payload.workingCapital}, Single Bonding Limit: $${payload.singleProjectBondingLimit}\n` +
+        (sub.notes || ""),
+    },
+  });
+
+  return { data: { ...result, ratingOutOfFive } };
+};
+
+export const getPrequalificationStatus = async (
+  subId: string,
+  tenantId: string,
+) => {
+  const sub = await prisma.subcontractor.findFirst({
+    where: { id: subId, tenantId },
+  });
+
+  if (!sub) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const score = sub.rating ? Math.round(Number(sub.rating) * 20) : 0;
+  let status: "APPROVED" | "CONDITIONAL" | "REJECTED" = "REJECTED";
+  if (score >= 70) status = "APPROVED";
+  else if (score >= 50) status = "CONDITIONAL";
+
+  return {
+    data: {
+      subcontractorId: subId,
+      companyName: sub.companyName,
+      score,
+      status,
+      rating: Number(sub.rating || 0),
+    },
+  };
+};
+
+export const getVendorScorecard = async (subId: string, tenantId: string) => {
+  const sub = await prisma.subcontractor.findFirst({
+    where: { id: subId, tenantId },
+    include: {
+      tasks: { select: { status: true } },
+      inspections: { select: { status: true } },
+      safetyIncidents: { select: { status: true } },
+    },
+  });
+
+  if (!sub) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const totalInspections = sub.inspections.length;
+  const passedInspections = sub.inspections.filter(
+    (i) => i.status === "passed",
+  ).length;
+  const inspectionPassRate =
+    totalInspections > 0
+      ? Math.round((passedInspections / totalInspections) * 100)
+      : 100;
+
+  const openSafetyIncidents = sub.safetyIncidents.filter(
+    (s) => s.status !== "resolved",
+  ).length;
+
+  const now = new Date();
+  const insuranceValid = Boolean(
+    sub.insuranceExpiry && sub.insuranceExpiry >= now,
+  );
+  const licenseValid = Boolean(sub.licenseExpiry && sub.licenseExpiry >= now);
+
+  const prequalScore = sub.rating ? Math.round(Number(sub.rating) * 20) : 0;
+  let prequalificationStatus: "APPROVED" | "CONDITIONAL" | "REJECTED" =
+    "REJECTED";
+  if (prequalScore >= 70) prequalificationStatus = "APPROVED";
+  else if (prequalScore >= 50) prequalificationStatus = "CONDITIONAL";
+
+  return {
+    data: {
+      subcontractorId: subId,
+      companyName: sub.companyName,
+      trade: sub.trade,
+      overallRating: Number(sub.rating || 0),
+      completedJobsCount: sub.completedJobs,
+      onTimePercent: Number(sub.onTimePercent || 100),
+      inspectionPassRate,
+      openSafetyIncidents,
+      complianceStatus: {
+        insuranceValid,
+        licenseValid,
+        prequalificationStatus,
+      },
+    },
+  };
+};

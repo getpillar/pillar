@@ -241,4 +241,76 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       return sendSuccess(reply, result);
     },
   );
+
+  fastify.post(
+    "/:id/prequalify",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const schema = z.object({
+        emrRating: z.number().min(0),
+        safetyIncidentsCount: z.number().min(0),
+        workingCapital: z.number().min(0),
+        singleProjectBondingLimit: z.number().min(0),
+        aggregateBondingLimit: z.number().min(0).optional(),
+        yearsInBusiness: z.number().min(0).optional(),
+      });
+
+      const body = schema.parse(request.body);
+
+      const result = await SubcontractorService.savePrequalificationData(
+        id,
+        tenantId,
+        body,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/:id/prequalify",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await SubcontractorService.getPrequalificationStatus(
+        id,
+        tenantId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/:id/scorecard",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await SubcontractorService.getVendorScorecard(
+        id,
+        tenantId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
 };
