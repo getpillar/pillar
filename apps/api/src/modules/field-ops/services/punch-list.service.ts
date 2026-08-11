@@ -155,6 +155,38 @@ export const resolvePunchListItem = async (
     },
   });
 
+  // Auto-schedule re-inspection if this punch list item was auto-created from a failed inspection
+  if (updated && updated.title.startsWith("Deficiency from")) {
+    const match = updated.title.match(/\((INS-[^)]+)\)/);
+    const insNum = match ? match[1] : null;
+
+    if (insNum) {
+      const linkedInspection = await prisma.inspection.findFirst({
+        where: {
+          tenantId,
+          projectId: updated.projectId,
+          inspectionNumber: insNum,
+          status: { in: ["failed", "needs_reinspection"] },
+        },
+      });
+
+      if (linkedInspection) {
+        const reInspectionDate = new Date();
+        reInspectionDate.setDate(reInspectionDate.getDate() + 3);
+
+        await prisma.inspection.update({
+          where: { id: linkedInspection.id },
+          data: {
+            status: "scheduled",
+            scheduledDate: reInspectionDate,
+            result: null,
+            findings: `[Auto Re-Inspection]: Triggered by resolution of Punch List #${updated.itemNumber}`,
+          },
+        });
+      }
+    }
+  }
+
   return { data: updated };
 };
 

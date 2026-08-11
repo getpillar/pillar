@@ -83,6 +83,8 @@ const completeInspectionSchema = z.object({
   scheduleImpact: z.boolean().optional(),
   estimatedCost: z.number().optional(),
   delayDays: z.number().int().optional(),
+  photoUrls: z.array(z.string().url()).optional(),
+  requirePhotoEvidence: z.boolean().optional(),
 });
 
 const getInspectionsQuerySchema = z.object({
@@ -200,6 +202,47 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  fastify.get(
+    "/templates",
+    { preHandler: [requireTenant] },
+    async (_request, reply) => {
+      const result = await InspectionService.getInspectionTemplates();
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/from-template",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const schema = z.object({
+        projectId: z.string().uuid(),
+        templateId: z.string(),
+        scheduledDate: z.string(),
+        location: z.string().optional(),
+        inspectorName: z.string().optional(),
+        inspectorCompany: z.string().optional(),
+      });
+
+      const body = schema.parse(request.body);
+
+      const result = await InspectionService.createInspectionFromTemplate({
+        ...body,
+        tenantId,
+        userId,
+      });
+
+      if (result.error === "TEMPLATE_NOT_FOUND") {
+        return sendNotFound(reply, "Inspection template");
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
   fastify.post(
     "/:id/complete",
     { preHandler: [requireTenant] },
@@ -213,6 +256,14 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
         body,
       );
+
+      if (result.error === "PHOTOS_REQUIRED") {
+        return sendBadRequest(
+          reply,
+          "PHOTOS_REQUIRED",
+          result.message || "Photo evidence is required for passing inspection",
+        );
+      }
 
       if (result.error === "INVALID_STATE") {
         return sendBadRequest(
@@ -234,6 +285,22 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
 
       const result = await InspectionService.getProjectCOReadiness(
+        projectId,
+        tenantId,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/projects/:projectId/external-inspectors",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await InspectionService.getThirdPartyInspectorSummary(
         projectId,
         tenantId,
       );
