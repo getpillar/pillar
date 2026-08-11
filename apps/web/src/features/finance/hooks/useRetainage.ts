@@ -22,14 +22,28 @@ export function useRetainage() {
     enabled: !!projectId,
   });
 
+  const { data: agingReport, isLoading: loadingAging } = useQuery({
+    queryKey: ["retainage-aging", projectId],
+    queryFn: () => retainageApi.getAgingReport(projectId),
+  });
+
   const approveReleaseMutation = useMutation({
-    mutationFn: (releaseId: string) => retainageApi.approveRelease(releaseId),
+    mutationFn: ({
+      releaseId,
+      bypassConditions,
+    }: {
+      releaseId: string;
+      bypassConditions?: boolean;
+    }) => retainageApi.approveRelease(releaseId, bypassConditions),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: financeKeys.retainageRecords(projectId!),
       });
       queryClient.invalidateQueries({
         queryKey: financeKeys.retainageSummary(projectId!),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["retainage-aging", projectId],
       });
     },
   });
@@ -42,6 +56,8 @@ export function useRetainage() {
     loadingSummary,
     records,
     loadingRecords,
+    agingReport,
+    loadingAging,
     approveReleaseMutation,
   };
 }

@@ -3,6 +3,7 @@ import type {
   RetainageRecordDTO,
   RetainageSummary,
   RetainageReleaseDTO,
+  RetainageAgingReport,
   CreateRetainageRecordPayload,
   RequestRetainageReleasePayload,
 } from "@pillar/shared";
@@ -22,8 +23,15 @@ export const retainageApi = {
   requestRelease: (id: string, data: RequestRetainageReleasePayload) =>
     api.post<RetainageReleaseDTO>(`/retainage/${id}/releases`, data),
 
-  approveRelease: (releaseId: string) =>
-    api.post<RetainageReleaseDTO>(`/retainage/releases/${releaseId}/approve`),
+  getAgingReport: (projectId?: string) =>
+    api.get<RetainageAgingReport>("/retainage/aging", {
+      params: { projectId },
+    }),
+
+  approveRelease: (releaseId: string, bypassConditions?: boolean) =>
+    api.post<RetainageReleaseDTO>(`/retainage/releases/${releaseId}/approve`, {
+      bypassConditions,
+    }),
 
   markReleasePaid: (releaseId: string, data: { checkNumber?: string }) =>
     api.post<RetainageReleaseDTO>(
