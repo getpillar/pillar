@@ -1,5 +1,14 @@
-import { lazy } from "react";
+import { lazy, useEffect } from "react";
 import { Route } from "react-router-dom";
+
+function DocsBypass() {
+  useEffect(() => {
+    // Perform full native browser navigation so Vite dev proxy handles /docs
+    window.location.replace(window.location.pathname);
+  }, []);
+
+  return null;
+}
 
 const LandingPage = lazy(() =>
   import("@/features/landing/pages/LandingPage").then((m) => ({
@@ -40,5 +49,6 @@ export const PublicRoutes = (
     <Route path="/invite/:token" element={<InvitationAcceptPage />} />
     <Route path="/client/:token" element={<ClientPortalPage />} />
     <Route path="/sub-portal" element={<SubcontractorPortalPage />} />
+    <Route path="/docs/*" element={<DocsBypass />} />
   </>
 );
