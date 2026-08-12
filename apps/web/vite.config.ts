@@ -111,7 +111,19 @@ export default defineConfig({
   server: {
     port: 3000,
     host: "127.0.0.1",
-    proxy: { "/api": { target: "http://127.0.0.1:4000", changeOrigin: true } },
+    proxy: {
+      "/api": { target: "http://127.0.0.1:4000", changeOrigin: true },
+      "/docs": {
+        target: "http://127.0.0.1:3005",
+        changeOrigin: true,
+        ws: true,
+      },
+      "/_next": {
+        target: "http://127.0.0.1:3005",
+        changeOrigin: true,
+        ws: true,
+      },
+    },
   },
   test: {
     globals: true,
