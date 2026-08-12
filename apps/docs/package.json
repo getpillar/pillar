@@ -1,31 +1,32 @@
 {
   "name": "docs",
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3005",
+    "build": "fumadocs-mdx && next build",
+    "start": "next start --port 3001",
+    "lint": "oxlint",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
-    "lucide-react": "catalog:",
-    "react": "catalog:",
-    "react-dom": "catalog:",
-    "react-markdown": "catalog:",
-    "react-router-dom": "catalog:",
-    "remark-gfm": "catalog:"
+    "fumadocs-core": "^15.0.40",
+    "fumadocs-mdx": "^11.6.4",
+    "fumadocs-ui": "^15.0.40",
+    "lucide-react": "^1.16.0",
+    "next": "^15.5.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@types/node": "catalog:",
-    "@types/react": "catalog:",
-    "@types/react-dom": "catalog:",
-    "@vitejs/plugin-react-swc": "catalog:",
-    "oxlint": "^1.69.0",
-    "typescript": "catalog:",
-    "vite": "catalog:",
-    "@pillar/eslint-config": "workspace:*"
-  },
-  "private": true,
-  "scripts": {
-    "build": "tsc -b && vite build",
-    "dev": "vite",
-    "lint": "oxlint && eslint src/ --ext .ts,.tsx",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "preview": "vite preview"
-  },
-  "type": "module"
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^20.19.42",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "postcss": "^8.5.25",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~6.0.3"
+  }
 }

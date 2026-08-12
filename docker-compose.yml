@@ -59,10 +59,9 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-      target: builder
+      target: runner
     container_name: pillar-api
     restart: unless-stopped
-    command: pnpm --filter @pillar/api dev
     environment:
       NODE_ENV: development
       PORT: 4000
@@ -77,9 +76,6 @@ services:
       CORS_ORIGIN: http://localhost:3000
     ports:
       - "4000:4000"
-    volumes:
-      - ./apps/api/src:/app/apps/api/src:ro
-      - ./packages:/app/packages:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,18 +88,14 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-      target: builder
+      target: runner
     container_name: pillar-worker
     restart: unless-stopped
-    command: pnpm --filter @pillar/api dev:worker
     environment:
       NODE_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-pillar}?schema=public
       REDIS_URL: redis://redis:6379
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
-    volumes:
-      - ./apps/api/src:/app/apps/api/src:ro
-      - ./packages:/app/packages:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -116,17 +108,11 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-      target: builder
+      target: runner
     container_name: pillar-web
     restart: unless-stopped
-    command: pnpm --filter @pillar/web dev --host
-    environment:
-      VITE_API_URL: http://localhost:4000
     ports:
-      - "3000:5173"
-    volumes:
-      - ./apps/web/src:/app/apps/web/src:ro
-      - ./packages:/app/packages:ro
+      - "3000:80"
     depends_on:
       - api
     networks:
@@ -136,10 +122,9 @@ services:
     build:
       context: .
       dockerfile: apps/ai/Dockerfile
-      target: builder
+      target: runner
     container_name: pillar-ai
     restart: unless-stopped
-    command: pnpm --filter @pillar/ai dev
     environment:
       NODE_ENV: development
       PORT: 4100
@@ -151,9 +136,6 @@ services:
       GOOGLE_API_KEY: ${PILLAR_AI_API_KEY:-}
     ports:
       - "4100:4100"
-    volumes:
-      - ./apps/ai/src:/app/apps/ai/src:ro
-      - ./packages:/app/packages:ro
     depends_on:
       postgres:
         condition: service_healthy
