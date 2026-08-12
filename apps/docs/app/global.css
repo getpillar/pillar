@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+@source '../../node_modules/fumadocs-ui/dist/**/*.js';
+
+:root {
+  --fd-color-primary: #d97706;
+  --fd-color-primary-foreground: #ffffff;
+  --fd-tocnav-height: 0px;
+}
+
+.dark {
+  --fd-color-primary: #f59e0b;
+  --fd-color-primary-foreground: #000000;
+}
+
+/* Enhanced "On this page" Table of Contents (TOC) Styling */
+#nd-toc {
+  font-family: inherit;
+}
+
+/* Header badge for "On this page" */
+#nd-toc h3 {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.725rem;
+  color: var(--fd-color-primary);
+  opacity: 0.95;
+  margin-bottom: 0.75rem;
+}
+
+/* Active TOC item glowing indicator */
+#nd-toc [data-active='true'] {
+  color: var(--fd-color-primary) !important;
+  font-weight: 600;
+  transition: color 0.15s ease-in-out;
+}
+
+/* Smooth hover styling for TOC links */
+#nd-toc a {
+  transition: color 0.15s ease-in-out, transform 0.15s ease-in-out;
+}
+
+#nd-toc a:hover {
+  transform: translateX(2px);
+}
