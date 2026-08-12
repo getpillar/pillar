@@ -7,10 +7,16 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & Build Outputs
 node_modules
 dist
 dist-ssr
 *.local
+
+# Next.js & Fumadocs generated files
+.next
+.source
+next-env.d.ts
 
 # Editor directories and files
 .vscode/*
