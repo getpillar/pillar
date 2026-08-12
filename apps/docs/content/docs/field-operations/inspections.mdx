@@ -1,0 +1,24 @@
+---
+title: Site Inspections & FIP Checklists
+description: Quality assurance inspections, pass/fail results, and First-in-Place quality verification.
+---
+
+
+Pillar enforces rigorous quality control via **Site Inspections** and **First-In-Place (FIP) Checklists**.
+
+---
+
+## Site Inspections (`Inspection`)
+
+- **Inspection Types**: `structural`, `electrical`, `plumbing`, `fire_safety`, `hvac`, `roofing`, `foundation`, `final`, `other`.
+- **Status Options**: `scheduled`, `in_progress`, `passed`, `failed`, `needs_reinspection`, `cancelled`.
+- **Inspection Results**: `pass`, `fail`, `conditional_pass`.
+- **Impact Tracking**: Identifies if inspection failures cause cost impact (`costImpact`) or schedule delays (`scheduleImpact`).
+
+---
+
+## First-In-Place (FIP) Checklists (`FipChecklist`)
+
+FIP checklists verify that the initial mock-up or first room installation of a trade meets architect specifications before mass production begins.
+- **Checklist Items (`FipChecklistItem`)**: Each item records an explicit result: `pending`, `pass`, `fail`, `na`.
+- **Sign-off**: Requires inspector sign-off (`inspectedBy`) to transition checklist status from `in_progress` to `passed`.

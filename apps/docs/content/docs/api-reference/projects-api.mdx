@@ -1,0 +1,46 @@
+---
+title: Projects API Reference
+description: API routes for listing, creating, updating, and deleting construction projects.
+---
+
+
+Base Route: `/api/docs/projects`
+
+---
+
+## 1. List Projects
+`GET /api/docs/projects`
+
+Returns paginated list of projects scoped to the active `X-Tenant-ID`.
+
+### Query Parameters
+- `page` (optional): Page number (default: `1`).
+- `limit` (optional): Items per page (default: `20`).
+- `status` (optional): Filter by project status (`planning`, `active`, `on_hold`, `completed`, `archived`).
+
+---
+
+## 2. Create Project
+`POST /api/docs/projects`
+
+### Request Body
+```json
+{
+  "name": "Oakwood Commercial Center",
+  "description": "12-story commercial tower development",
+  "projectType": "commercial",
+  "status": "planning",
+  "address": "100 Main Street",
+  "city": "Austin",
+  "state": "TX",
+  "postalCode": "78701",
+  "country": "USA",
+  "latitude": 30.2672,
+  "longitude": -97.7431,
+  "startDate": "2026-09-01",
+  "estimatedEnd": "2028-03-31",
+  "budget": 15000000.00,
+  "currency": "USD",
+  "geofenceRadius": 150
+}
+```

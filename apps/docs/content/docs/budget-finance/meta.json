@@ -1,0 +1,16 @@
+{
+  "title": "Budget & Finance",
+  "pages": [
+    "index",
+    "budget-items",
+    "cost-codes",
+    "budget-transfers",
+    "expenses",
+    "retainage",
+    "payment-applications",
+    "check-runs",
+    "per-diem",
+    "cash-flow",
+    "financial-ledger"
+  ]
+}

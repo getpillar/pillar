@@ -1,0 +1,21 @@
+---
+title: Analytics, Risk Radar & Forecasting
+description: Predictive schedule forecasts, compound Risk Radar scores, cash flow projections, and automated reports.
+---
+
+
+Pillar analytics combines historical project data with real-time domain events to deliver predictive risk insights.
+
+---
+
+## Analytics Sub-Systems
+
+1. **Project Forecasts (`ProjectForecast`)**: Calculates completion date confidence intervals ($P_{50}, P_{80}, P_{95}$) and predicted cost at completion using Monte Carlo simulation parameters.
+2. **Compound Risk Radar (`ProjectRiskScore`)**: Generates an overall 0–100 risk score based on five weighted dimensions:
+   - Schedule Risk Score
+   - Financial Risk Score
+   - Safety Risk Score
+   - Quality Risk Score
+   - Compliance Risk Score
+3. **Cash Flow Forecasts (`CashFlowForecast`)**: Generates daily projection curves (`dailyProjections`) and flags anticipated cash gap alerts (`cashGapAlerts`).
+4. **Owner Weekly Reports (`OwnerWeeklyReport`)**: Background generation of executive progress PDFs summarizing milestone achievements, budget status, and risk radar scorecards.

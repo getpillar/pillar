@@ -1,0 +1,24 @@
+---
+title: Punch Lists (Snag Lists)
+description: Defect tracking, room-by-room inspection walkthroughs, photo evidence, and verification sign-offs.
+---
+
+
+Punch list items (`PunchListItem`) document deficiencies, incomplete work, or quality issues identified during project walkthroughs prior to final handover.
+
+---
+
+## Punch Item Lifecycle
+
+```
+open ──> in_progress ──> resolved ──> verified (or wont_fix)
+```
+
+| Field | Description |
+|---|---|
+| `itemNumber` | Unique auto-generated identifier (e.g., `PROJ-PL-001`). |
+| `category` | `general`, `electrical`, `plumbing`, `hvac`, `structural`, `finish`, `landscape`, `other`. |
+| `location` | Specific job site location (Floor, Room Number, Drawing Ref). |
+| `assignedToId` | Responsible user or subcontractor assigned to fix the snag. |
+| `photoUrls` | Photo attachments demonstrating the defect before and after resolution. |
+| `verifiedById` | User (e.g., Superintendent or Architect) who verified the completed correction. |

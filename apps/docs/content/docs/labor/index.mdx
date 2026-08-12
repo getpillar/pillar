@@ -1,0 +1,18 @@
+---
+title: Labor & Workforce Management
+description: Workforce rosters, certification tracking, geofenced timecards, tool crib checkout, and resource bookings.
+---
+
+
+The **Labor** module coordinates field workers, tradesmen, union locals, certifications, timecards, and shared job site equipment.
+
+---
+
+## Sub-Modules & Data Entities
+
+1. **Worker Roster (`Worker`)**: Master registry of site personnel with trade classifications (`journeyman`, `apprentice`, `foreman`, `superintendent`), union affiliations, and maximum weekly hours.
+2. **Worker Certifications (`WorkerCertification`)**: Structured tracking of OSHA 30, Crane Operator, CDL, First Aid, and Scaffolding licenses with automated expiration reminder days.
+3. **Shift Assignments (`ShiftAssignment`)**: Daily or weekly shift schedules detailing task descriptions, scheduled hours, and status (`scheduled`, `confirmed`, `completed`, `no_show`).
+4. **Geofenced Timecards (`Timecard`, `TimecardEntry`)**: Digital clock-in/out records with GPS latitude/longitude verification against the project's geofence radius.
+5. **Tool Crib Checkout (`ToolCribItem`, `ToolCheckout`)**: Job site tool trailer inventory checkout system tracking tool counts, condition out/in, and return due dates.
+6. **Resource Bookings (`ResourceBooking`)**: Shared equipment calendar for booking heavy cranes, loading docks, or material hoists between subcontractors.

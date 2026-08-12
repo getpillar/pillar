@@ -1,0 +1,43 @@
+---
+title: Welcome to Pillar Documentation
+description: Authoritative source of truth for the Pillar Real Estate & Construction Management Platform.
+---
+
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Callout } from 'fumadocs-ui/components/callout';
+
+
+Welcome to the official documentation for **Pillar**, an enterprise-grade Real Estate & Construction Management Platform designed for general contractors, real estate developers, construction managers, and field personnel.
+
+Pillar unifies project management, budget control, field operations, workforce planning, procurement, safety compliance, real estate CRM, and autonomous AI-driven analytics into a single multi-tenant platform.
+
+---
+
+## Explore Platform Modules
+
+<Cards>
+  <Card title="Getting Started" href="/docs/getting-started" description="Platform mental model, key concepts, multi-tenant workspace hierarchy, and quick setup." />
+  <Card title="Projects & Tasks" href="/docs/projects" description="Project creation, directory, updates, task scheduling, baselines, and punch lists." />
+  <Card title="Budget & Finance" href="/docs/budget-finance" description="Budget line items, cost codes, budget transfers, pay applications (AIA G702/G703), and retainage." />
+  <Card title="Procurement & Bidding" href="/docs/procurement" description="Purchase orders, vendor scoring, 3-way invoice matching, bid leveling, and lien waivers." />
+  <Card title="Field Operations" href="/docs/field-operations" description="Daily field logs, site inspections, FIP quality checklists, concrete pour ticketing, and utility locates." />
+  <Card title="RFIs & Submittals" href="/docs/rfis" description="RFI ball-in-court lifecycle, spec routing rules, submittal review chains, and lead time tracking." />
+  <Card title="Equipment & Assets" href="/docs/equipment" description="Asset registry, check-in/out tracking, maintenance scheduling, and fuel/mileage logs." />
+  <Card title="Labor & Workforce" href="/docs/labor" description="Worker skills, OSHA cert tracking, shift scheduling, geofenced timecards, and tool crib checkout." />
+  <Card title="Compliance & Safety" href="/docs/compliance-safety" description="COI insurance tracking, unified compliance alerts, safety incident reports, and OSHA risk rates." />
+  <Card title="Analytics & Forecasting" href="/docs/analytics" description="Monte Carlo schedule forecasts, compound Risk Radar, safety risk snapshots, and cash flow." />
+  <Card title="PillarAI System" href="/docs/pillar-ai" description="Autonomous Mastra agents, natural language reasoning, intelligence cards, and vector RAG." />
+  <Card title="API Reference" href="/docs/api-reference" description="REST API endpoint specifications, authentication schemas, and request/response models." />
+</Cards>
+
+---
+
+## Core Architecture Principles
+
+<Callout type="info">
+  **Logical Multi-Tenancy**: All Pillar data is scoped to an organization (`tenantId`). Data isolation is enforced at four distinct architectural layers: JWT token verification, Fastify request plugin, Prisma AsyncLocalStorage (`tenantContext`), and database query clauses.
+</Callout>
+
+1. **Single Source of Truth**: Eliminates fragmented spreadsheets and legacy single-purpose point solutions by consolidating field, financial, and administrative operations into PostgreSQL.
+2. **AI-Augmented Operations**: PillarAI constantly evaluates domain events in real time to calculate risk scores, detect schedule bottlenecks, and generate actionable Intelligence Cards.
+3. **Auditability & Compliance**: Every entity modification creates structured activity logs and financial ledger records for total transparency.

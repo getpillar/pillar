@@ -1,0 +1,26 @@
+---
+title: Budget & Financial Management
+description: Comprehensive overview of financial accounting, cost control, pay applications, and ledger records in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+
+Pillar provides a strict double-entry style financial framework designed specifically for multi-phase real estate development and trade subcontracts.
+
+---
+
+## Core Financial Modules Overview
+
+1. **Budget Line Items (`BudgetItem`)**: Detailed breakdown of project cost allocations linked to CSI cost codes.
+2. **Budget Transfers (`BudgetTransfer`)**: Governed workflow for shifting budget allocations between line items with approval trails.
+3. **Expenses (`Expense`)**: Operational outlays logged against budget items with receipt uploads and approval states.
+4. **Retainage Tracking (`RetainageRecord`)**: Dedicated holding ledger for withheld project funds and release conditions.
+5. **Payment Applications (`PaymentApplication`)**: Industry-standard AIA G702/G703 progress billings with Schedule of Values (SOV) tracking.
+6. **Batch Check Runs (`CheckRun`)**: Accounts payable batch processing for vendors, sub-trade payees, and workers.
+7. **Per Diem Calculator (`PerDiemRecord`)**: GSA rate-based worker travel and lodging reimbursement calculations.
+8. **Financial Ledger (`FinancialLedgerRecord`)**: Immutable audit log capturing every credit/debit transaction across the system.
+
+<Callout type="info">
+  **Alert Thresholds**: Every budget line item supports an `alertThreshold` percentage (e.g., `80%`). When total actual costs exceed this threshold, Pillar automatically dispatches notification alerts and triggers PillarAI risk evaluation.
+</Callout>

@@ -1,0 +1,45 @@
+---
+title: Financial & Payment API Reference
+description: API routes for payment applications, retainage releases, expenses, and check runs.
+---
+
+
+Base Route: `/api/docs/finance`
+
+---
+
+## 1. Create Payment Application
+`POST /api/docs/finance/payment-applications`
+
+Creates a new AIA G702/G703 payment application.
+
+### Request Body
+```json
+{
+  "projectId": "proj-uuid",
+  "subcontractorId": "sub-uuid",
+  "applicationNumber": 1,
+  "periodStart": "2026-05-01",
+  "periodEnd": "2026-05-31",
+  "dateOfApplication": "2026-06-01",
+  "originalContractSum": 500000.00,
+  "netChangeByChangeOrders": 25000.00,
+  "contractSumToDate": 525000.00,
+  "retainagePercentage": 10.00,
+  "lineItems": [
+    {
+      "description": "Concrete Footings Pour",
+      "scheduledValue": 100000.00,
+      "workCompletedThisPeriod": 80000.00,
+      "materialsPresentlyStored": 10000.00
+    }
+  ]
+}
+```
+
+---
+
+## 2. Release Retainage
+`POST /api/docs/finance/retainage/release`
+
+Submits a retainage release request for approval.

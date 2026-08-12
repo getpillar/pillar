@@ -1,0 +1,39 @@
+---
+title: Project Settings & Directory
+description: Configuring project contacts, updates communication, and weather delay logging.
+---
+
+
+Each project maintains an isolated directory of stakeholders, client update channels, and schedule delay documentation.
+
+---
+
+## Project Directory (`ProjectContact`)
+
+The project directory tracks key project personnel across companies and roles:
+- **Roles**: Architect, Structural Engineer, MEP Consultant, Owner Representative, General Contractor PM, Superintendent.
+- **Fields**: Name, Company, Email, Phone, Primary Contact Indicator (`isPrimary`).
+- **Permissions**: Admins and Managers can add contacts; all project members can view directory entries.
+
+---
+
+## Project Updates (`ProjectUpdate`)
+
+Project updates allow teams to publish operational announcements to specific audiences:
+- **Internal**: Visible only to internal organization members.
+- **Client**: Visible to external clients with active client portal tokens.
+
+---
+
+## Weather Delay Log (`WeatherDelay`)
+
+Construction contracts allow schedule extensions for severe weather days. Weather delays document lost productivity:
+
+### Supported Weather Types
+- `rain`, `snow`, `ice`, `extreme_heat`, `extreme_cold`, `wind`, `flooding`, `lightning`, `hurricane`, `other`.
+
+### Data Fields
+- **Hours Lost**: Fractional hours (0.5 to 24.0).
+- **Full Day Lost**: Boolean flag indicating total job site shutdown.
+- **Impacted Trades**: Comma-separated list of affected sub-trades.
+- **Reported to Owner**: Tracks whether formal notice was submitted to the owner for contract time extension.

@@ -1,0 +1,40 @@
+---
+title: Retainage Tracking & Releases
+description: Retainage ledger management, partial releases, substantial completion conditions, and release workflows.
+---
+
+
+Retainage records (`RetainageRecord`) track funds withheld from progress payments to ensure satisfactory contract completion.
+
+---
+
+## Retainage Ledger Fields
+
+- **`grossAmount`**: Amount before retainage withholding.
+- **`retainagePercent`**: Percentage withheld (e.g., `10.00%`).
+- **`retainedAmount`**: Total held back amount.
+- **`releasedAmount`**: Cumulative amount released via retainage releases.
+- **`balanceHeld`**: Remaining held retainage (`retainedAmount - releasedAmount`).
+
+---
+
+## Retainage Release Workflow (`RetainageRelease`)
+
+```
+pending ──> approved ──> paid (or rejected)
+```
+
+### Release Reasons
+- `substantial_completion`: Major construction finished; partial retainage released.
+- `final_completion`: All punch list items verified closed; 100% balance released.
+- `partial_release`: Agreed interim release.
+- `contract_closeout`: Closeout documentation submitted.
+
+### Release Conditions Verification
+Retainage releases support structured JSON pre-conditions (`conditions` array):
+```json
+[
+  { "condition": "All Lien Waivers Signed", "met": true, "metAt": "2026-06-15T10:00:00Z" },
+  { "condition": "Punch List Verified Closed", "met": true, "metAt": "2026-06-16T14:30:00Z" }
+]
+```

@@ -1,0 +1,18 @@
+---
+title: Schedule Baselines
+description: Capturing baseline schedule snapshots for delay variance analysis.
+---
+
+
+A **Schedule Baseline** (`ScheduleBaseline`) captures an immutable JSON snapshot of all active project task start dates, end dates, and progress at a specific moment in time (e.g., *Contract Execution Baseline*, *Re-baseline Month 6*).
+
+---
+
+## Baseline Variance Calculations
+
+Pillar compares current task start/end dates against the baseline snapshot data to compute schedule drift:
+
+`Schedule Drift (Days) = Current Estimated End Date - Baseline End Date`
+
+- **Positive Drift**: Schedule slippage / delay.
+- **Negative Drift**: Ahead of schedule.

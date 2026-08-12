@@ -1,0 +1,18 @@
+---
+title: Task & Gantt Management
+description: Managing project tasks, dependencies, percent complete, and timeline visualizers.
+---
+
+
+Tasks in Pillar represent discrete construction activities (e.g., `Excavation`, `Formwork Pouring`, `Rough Electrical Inspection`).
+
+---
+
+## Task Model Data Fields
+
+- **Task Hierarchy**: Tasks support child subtasks (`parentId`).
+- **Dependencies**: Array of prerequisite task IDs (`dependsOn`). Used by Gantt visualizers to calculate critical path delays.
+- **Progress Tracking**: `progressPercent` (0 to 100).
+- **Assignments**: Assignable to platform Users (`assignedTo`) or Subcontractor companies (`subcontractorId`).
+- **Hours Tracking**: `estimatedHours` vs. `actualHours`.
+- **Status Lifecycle**: `pending` → `in_progress` → `completed` (or `cancelled`).

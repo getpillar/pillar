@@ -1,0 +1,32 @@
+---
+title: Three-Way Matching & Invoicing
+description: Automated purchase order, material delivery receipt, and vendor invoice reconciliation.
+---
+
+
+Pillar prevents overbilling and unapproved supplier charges through automated **Three-Way Matching**.
+
+---
+
+## The Three Match Artifacts
+
+```
+Purchase Order (PO) ───[Quantities & Agreed Rates]───┐
+                                                       ├─> Match Evaluator ──> Match Status
+Delivery Receipt    ───[Quantities Received on Site]──┤
+                                                       │
+Vendor Invoice      ───[Invoiced Quantities & Rates]──┘
+```
+
+1. **Purchase Order (`PurchaseOrder`)**: Agrees upon unit prices, descriptions, and expected quantities with the supplier.
+2. **Delivery Receipt (`PurchaseOrderItem.quantityReceived`)**: Confirms physical count of materials received on site by field crews.
+3. **Vendor Invoice (`VendorInvoice`)**: Bill submitted by vendor for payment.
+
+---
+
+## Match Status Lifecycle
+
+- **`MATCHED`**: Invoice totals and quantities match PO and receiving records within configured tolerance.
+- **`DISCREPANCY_FLAGGED`**: Quantity or price variance detected. Creates a `ReceivingDiscrepancy` record.
+- **`APPROVED_WITH_VARIANCE`**: Project Manager manually approves invoice after reviewing variance justification.
+- **`REJECTED`**: Invoice rejected back to vendor.

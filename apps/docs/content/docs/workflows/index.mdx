@@ -1,0 +1,38 @@
+---
+title: End-to-End Business Workflows
+description: Comprehensive operational flows spanning multiple Pillar modules.
+---
+
+
+Rather than isolating features, Pillar connects business activities into continuous cross-functional workflows.
+
+---
+
+## 1. Procurement-to-Payment Workflow
+
+```
+Create Purchase Order ──> Vendor Delivery ──> Log Receiving Quantities ──> Vendor Invoice
+                                                                              │
+  Batch Check Run Disbursement <── Certified AIA Pay App / 3-Way Match <──────┘
+```
+
+1. **Procurement**: General Contractor creates and approves a PO linked to a CSI budget item.
+2. **Field Operations**: Materials arrive on site. Superintendent enters received quantities in the field log.
+3. **Invoicing**: Vendor submits invoice. Pillar runs 3-way matching.
+4. **Disbursement**: Finance team approves batch Check Run or certifies Subcontractor Payment Application.
+
+---
+
+## 2. RFI-to-Change Order Resolution Workflow
+
+```
+Field Question Identified ──> Submit RFI ──> Design Review (Ball-in-Court) ──> Official Answer
+                                                                                      │
+  Budget Adjustment <── Change Order Approval <── Cost/Schedule Impact Assessment <───┘
+```
+
+1. **RFI Creation**: Contractor submits RFI with drawing references and proposed solution.
+2. **Review Routing**: Ball-in-court automatically routes to Architect/Engineer based on spec section routing rules.
+3. **Impact Assessment**: Engineer confirms proposed structural change adds `$45,000` cost and `5 days` delay.
+4. **Change Order Creation**: Contractor converts RFI official answer into a formal Change Order proposal.
+5. **Contract Adjustment**: Owner approves Change Order, updating contract budget and baseline completion date.

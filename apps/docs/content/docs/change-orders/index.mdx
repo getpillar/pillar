@@ -1,0 +1,21 @@
+---
+title: Change Orders Overview
+description: Scope modifications, cost impact evaluation, contract schedule extensions, and approval flows.
+---
+
+
+A **Change Order** (`ChangeOrder`) is a formal modification to a project's scope, contract budget, or agreed completion date.
+
+---
+
+## Data Structure & Line Items
+
+Each change order consists of line items (`ChangeOrderItem`) specifying:
+- **Cost Code**: Target CSI division affected.
+- **Cost Impact**: Addition or reduction to contract budget.
+- **Schedule Impact**: Number of contract calendar days added to project completion date.
+- **Status Lifecycle**: `draft` → `submitted` → `approved` (or `rejected`).
+
+<Callout type="info">
+  **Downstream Effects**: Approving a change order automatically updates the project's contract budget (`Project.budget`), adjusts net change figures on Payment Applications (`netChangeByChangeOrders`), and posts credit/debit records to the Financial Ledger.
+</Callout>
