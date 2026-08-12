@@ -1,0 +1,24 @@
+---
+title: Submittals & Approvals
+description: Managing shop drawings, product samples, material data sheets, and multi-step approval chains.
+---
+
+
+A **Submittal** (`Submittal`) represents shop drawings, material samples, product cut sheets, or mockups submitted for design team approval prior to material fabrication or installation.
+
+---
+
+## Submittal Types & Workflow
+
+- **Types**: `product_data`, `shop_drawing`, `sample`, `mockup`, `other`.
+- **Status Lifecycle**: `draft` → `open` → `under_review` → `approved` | `approved_as_noted` | `revise_and_resubmit` | `rejected` → `closed`.
+
+---
+
+## Multi-Step Approval Chains (`SubmittalApprovalStep`)
+
+Pillar supports sequential approval steps:
+- **Step 1**: Contractor Internal PM Review.
+- **Step 2**: Architect Review.
+- **Step 3**: Structural / MEP Engineer Stamp.
+- **Step 4**: Owner Approval (if required).

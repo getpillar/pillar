@@ -1,0 +1,48 @@
+---
+title: Getting Started with Pillar
+description: Introduction to the Pillar platform, user personas, workspace architecture, and key capabilities.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+
+Pillar is an enterprise real-estate and construction management platform built to centralize complex construction workflows, field operations, financial ledgers, and workforce management into a single source of truth.
+
+---
+
+## Who Uses Pillar?
+
+| Persona | Key Responsibilities in Pillar | Primary Modules Used |
+|---|---|---|
+| **General Contractors (GCs)** | Overall project delivery, field management, subcontractor coordination, schedule tracking | Projects, Field Ops, Labor, RFIs, Procurement |
+| **Real Estate Developers** | Financial management, portfolio monitoring, budget forecasting, owner weekly reports | Budget & Finance, Analytics, CRM, Properties |
+| **Construction Managers** | Quality assurance, safety compliance, inspection management, change order processing | Field Ops, Inspections, Safety, Change Orders |
+| **Subcontractors** | Submitting pay applications, responding to punch list items, logging daily timecards via portal | Subcontractor Portal, Timecards, RFIs |
+| **Property Buyers / Clients** | Monitoring construction progress, tracking support tickets, submitting warranty claims | Customer Portal, CRM, Properties |
+
+---
+
+## Pillar Mental Model
+
+Pillar operates on a hierarchical entity structure anchored by **Logical Multi-Tenancy**:
+
+```
+Tenant (Organization)
+ ├── Users & Tenant Memberships (Owner, Admin, Manager, Member, Viewer, Client)
+ ├── Projects
+ │    ├── Tasks & Schedule Baselines
+ │    ├── Budget Items & Cost Codes (CSI Divisions)
+ │    ├── Purchase Orders, Bids & Lien Waivers
+ │    ├── Daily Reports, Inspections & FIP Checklists
+ │    ├── RFIs, Submittals & Change Orders
+ │    ├── Equipment Assignments & Maintenance
+ │    ├── Geofenced Timecards & Shift Assignments
+ │    └── Documents, Blueprint Pins & Version Approvals
+ ├── Subcontractors & Subcontractor Genome
+ ├── Real Estate Hierarchy (Towers → Floors → Units)
+ └── PillarAI Intelligence Service
+```
+
+<Callout type="warn">
+  **Security Rule**: Every query, transaction, and background job in Pillar strictly enforces `tenantId` boundaries derived from the verified JWT context. Cross-tenant data leakage is prevented at both DB and API layers.
+</Callout>

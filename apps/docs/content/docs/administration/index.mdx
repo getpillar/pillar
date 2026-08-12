@@ -1,0 +1,30 @@
+---
+title: Platform Administration
+description: Organization settings, multi-tenant RBAC permissions, member onboarding, and ERP integrations.
+---
+
+
+Workspace administrators configure tenant settings, control access control permissions, and manage external webhook integrations.
+
+---
+
+## Role-Based Access Control (RBAC) Matrix
+
+| Permission Key | `owner` | `admin` | `manager` | `member` | `viewer` | `client` |
+|---|---|---|---|---|---|---|
+| `manage_organization` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `manage_users` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `create_project` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `edit_budget` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `approve_change_orders` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `submit_rfi` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `create_daily_report` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `view_project` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (Portal) |
+
+---
+
+## ERP Integrations (`ErpIntegration`)
+
+Pillar supports webhook integrations with enterprise accounting software:
+- **Events**: `PO_APPROVED`, `PAY_APP_CERTIFIED`, `CHECK_RUN_PROCESSED`.
+- **Security**: Webhook signature verification via `ERP_WEBHOOK_SECRET`.

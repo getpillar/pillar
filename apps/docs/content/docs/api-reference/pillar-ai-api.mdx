@@ -1,0 +1,56 @@
+---
+title: PillarAI Service API Reference
+description: API endpoints for AI conversational chat, vector RAG embeddings, and Intelligence Card approvals.
+---
+
+
+PillarAI Service Endpoint: `http://localhost:4100`
+
+---
+
+## 1. Conversational Chat Reasoning
+`POST /chat`
+
+Submits a prompt to the Mastra `constructionPMAgent` with project memory and organizational learning context.
+
+### Request Body
+```json
+{
+  "tenantId": "tenant-uuid",
+  "userId": "user-uuid",
+  "projectId": "proj-uuid",
+  "message": "What is the earned value CPI and SPI for concrete trade right now?",
+  "history": [
+    { "role": "user", "content": "Hello" },
+    { "role": "assistant", "content": "How can I assist with your construction project today?" }
+  ]
+}
+```
+
+### Response `200 OK`
+```json
+{
+  "response": "Based on current budget items and progress reports for Concrete Pour, the Cost Performance Index (CPI) is 0.94 and Schedule Performance Index (SPI) is 1.02...",
+  "usage": {
+    "inputTokens": 1420,
+    "outputTokens": 280,
+    "estimatedCostUsd": 0.000381
+  },
+  "runId": "run-uuid-1234",
+  "timestamp": "2026-08-11T12:00:00.000Z"
+}
+```
+
+---
+
+## 2. Ingest Document Embeddings (RAG)
+`POST /documents/embed`
+
+Splits document text into vector chunks for similarity search.
+
+---
+
+## 3. Human Approval Decision (Intelligence Cards)
+`POST /cards/approve`
+
+Processes a PM approval or rejection decision on an AI Intelligence Card.

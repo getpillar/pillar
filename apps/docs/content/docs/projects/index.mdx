@@ -1,0 +1,32 @@
+---
+title: Projects Overview
+description: Managing construction projects, statuses, metrics, and multi-site portfolios in Pillar.
+---
+
+
+In Pillar, a **Project** represents an active or planned real estate development or construction job site. It serves as the primary organizational boundary linking all field, financial, equipment, document, and workforce operations.
+
+---
+
+## Project Status Lifecycle
+
+Projects move through six defined operational statuses:
+
+```
+planning ──> active ──> on_hold ──> completed ──> archived (or cancelled)
+```
+
+| Status | Description | Permitted Actions |
+|---|---|---|
+| `planning` | Initial scope definition, budget estimation, and design phase. | Full editing, budget setup, task planning. |
+| `active` | Active construction on site. Field reporting and time tracking enabled. | Daily reports, timecards, pay apps, RFIs, PO issuance. |
+| `on_hold` | Construction temporarily paused due to weather, funding, or permits. | View-only for field ops; admin edits allowed. |
+| `completed` | Construction finished, punch list items closed, retainage released. | Retainage release, final pay app processing, archiving. |
+| `archived` | Project finalized and preserved for historical compliance. | Read-only access across all modules. |
+| `cancelled` | Project abandoned prior to completion. | Read-only record keeping. |
+
+---
+
+## Geofenced Timecards Configuration
+
+Every project contains a `geofenceRadius` setting (default: 150 meters). When field workers submit timecard clock-in entries via mobile devices, Pillar calculates the Haversine distance between the worker's GPS coordinate and the project's `latitude`/`longitude`. Clock-in events outside the geofence radius are flagged as `clockInWithinFence = false` for superintendent review.

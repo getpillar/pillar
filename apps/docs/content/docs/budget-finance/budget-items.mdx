@@ -1,0 +1,33 @@
+---
+title: Budget Line Items & Cost Codes
+description: Creating budget items, associating CSI divisions, and tracking estimated vs actual costs.
+---
+
+
+Budget items (`BudgetItem`) represent individual financial commitments within a project budget.
+
+---
+
+## Cost Code Hierarchy (`CostCode`)
+
+Cost codes organize budget items into standard CSI MasterFormat divisions:
+
+```
+Division (e.g. 03 - Concrete)
+ └── Sub-Division (e.g. 03-3000 Cast-in-Place Concrete)
+      └── Cost Code Code (e.g. 03-3100 Structural Concrete)
+```
+
+Each cost code record contains:
+- `code`: Unique code per tenant (e.g., `03-3100`).
+- `division`: Division category string.
+- `parentCostCodeId`: Self-referential link establishing hierarchical trees.
+
+---
+
+## Budget Item Calculations
+
+- **Variance**: `Variance = Estimated Cost - Actual Cost`
+- **Estimated Cost**: Original budgeted amount.
+- **Actual Cost**: Sum of approved expenses, purchase order commitments, and payment application line items linked to this budget item.
+- **Alert Threshold**: Percentage (e.g., `85.00`). When `(Actual Cost / Estimated Cost) * 100 >= Alert Threshold`, an alert is dispatched.

@@ -1,0 +1,34 @@
+---
+title: PillarAI System Architecture
+description: Autonomous Mastra agent framework, domain event outbox processing, vector RAG embeddings, and Intelligence Cards.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+
+**PillarAI** is the autonomous AI intelligence layer operating as a microservice (`apps/ai`, port 4100) powered by the Mastra agent framework.
+
+---
+
+## Architectural Flow
+
+```
+Main API Server (apps/api)
+  └─ Database Mutation Event (e.g. Project.update, Expense.create)
+       └─ dbEventEmitter("mutation")
+            └─ pillarAIPublisher.classifyAndPublish()
+                 └─ Redis Pub/Sub Outbox
+                      └─ PillarAI Service (apps/ai:4100)
+                           └─ Mastra Construction PM Agent
+                                ├─ Tools (EVM, Weather, Bottlenecks, Change Order Impact)
+                                └─ Generate Intelligence Card / RAG Response
+```
+
+---
+
+## PillarAI Database Models
+
+- **`DomainEventOutbox`**: Outbox table recording database mutation events for Redis distribution.
+- **`IntelligenceCard`**: Human-in-the-loop AI recommendation cards requiring PM review (`pending_review`, `approved`, `rejected`).
+- **`PillarAIRunLog`**: Telemetry log tracking model used, prompt hashes, token usage, and execution costs in USD.
+- **`DocumentEmbedding`**: Vector chunk embeddings storing contract, blueprint, and specification text for RAG retrieval.

@@ -1,0 +1,39 @@
+---
+title: Pillar REST API Overview (v1)
+description: Complete REST API documentation for Fastify server endpoints, headers, error responses, and authentication.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+
+The Pillar REST API runs on Fastify (`apps/api`, port 4000) under the `/api/v1` base route prefix.
+
+---
+
+## Required Request Headers
+
+| Header Name | Value / Type | Description |
+|---|---|---|
+| `Authorization` | `Bearer <JWT_TOKEN>` | Bearer access token issued upon login. |
+| `X-Tenant-ID` | `UUID` string | Active tenant context UUID. Validated against user memberships. |
+| `Content-Type` | `application/json` | JSON request payload body. |
+
+---
+
+## Standard Error Response Format
+
+All API errors return Zod-validated structured JSON error payloads:
+
+```json
+{
+  "statusCode": 400,
+  "error": "Bad Request",
+  "message": "Validation failed",
+  "issues": [
+    {
+      "path": ["budget"],
+      "message": "Expected number, received string"
+    }
+  ]
+}
+```

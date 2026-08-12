@@ -1,0 +1,10 @@
+{
+  "title": "PillarAI System",
+  "pages": [
+    "index",
+    "chat-interface",
+    "intelligence-cards",
+    "capabilities-tools",
+    "safety-guardrails"
+  ]
+}

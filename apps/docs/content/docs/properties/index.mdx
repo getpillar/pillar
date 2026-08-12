@@ -1,0 +1,23 @@
+---
+title: Property Portfolio Management
+description: Managing real estate developments, towers, floor plans, unit inventory, and itemized pricing breakdowns.
+---
+
+
+For real estate developers, Pillar models multi-story residential and commercial property structures.
+
+---
+
+## Real Estate Hierarchy
+
+```
+Tower (e.g. Skyline Tower A)
+ └── Floor (e.g. Floor 12 - Typical)
+      └── Unit (e.g. Unit 1204 - 2BHK)
+           ├── Unit Pricing (Base, Floor-Rise, View Premium, Stamp Duty, GST)
+           ├── Booking (Linked to Sales CRM Lead)
+           └── Warranty Claims (Linked to Customer Portal)
+```
+
+- **Unit Status**: `available`, `booked`, `sold`, `blocked`.
+- **Unit Pricing Component**: Itemized price breakdown allowing dynamic calculation of total agreement values.

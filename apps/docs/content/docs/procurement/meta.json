@@ -1,0 +1,12 @@
+{
+  "title": "Procurement & Bidding",
+  "pages": [
+    "index",
+    "purchase-orders",
+    "vendors",
+    "bidding-leveling",
+    "three-way-matching",
+    "lien-waivers",
+    "material-tracking"
+  ]
+}

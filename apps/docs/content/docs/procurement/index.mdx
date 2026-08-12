@@ -1,0 +1,26 @@
+---
+title: Procurement & Bidding Overview
+description: Purchase order lifecycles, vendor scoring, bid packages, 3-way invoice matching, and lien waivers.
+---
+
+
+Pillar's procurement suite manages material supply chains, trade bidding, purchase order approvals, and accounts payable verification.
+
+---
+
+## Purchase Order Status Lifecycle
+
+```
+draft ──> submitted ──> approved ──> sent ──> partially_received ──> received ──> closed (or void)
+```
+
+| Status | Operational Meaning |
+|---|---|
+| `draft` | PO created by field engineer or purchasing agent. Items editable. |
+| `submitted` | Pending approval by project manager or executive. |
+| `approved` | Authorized by PM. Commits funds against budget item. |
+| `sent` | Dispatched to vendor. |
+| `partially_received` | Delivery receipt recorded; remaining balance open. |
+| `received` | All line items delivered and verified on site. |
+| `closed` | Invoiced and paid in full. |
+| `void` | Cancelled order. |

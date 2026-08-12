@@ -1,0 +1,20 @@
+---
+title: Compliance & Safety Management
+description: Certificate of Insurance (COI) tracking, unified compliance alerts, safety incident reports, and OSHA risk snapshots.
+---
+
+
+Pillar protects project financial integrity and site safety by monitoring trade insurance coverage, worker certifications, safety incidents, and OSHA compliance rates.
+
+---
+
+## Key Compliance Systems
+
+1. **Insurance Certificates / COIs (`InsuranceCertificate`)**: Manages General Liability, Workers' Comp, Auto Liability, and Umbrella policies submitted by subcontractors. Checks per-occurrence limits, aggregate limits, and policy expiration dates.
+2. **Unified Compliance Alerts (`ComplianceAlert`)**: Background engine that aggregates expiration warnings across COIs, worker certifications, permits, and equipment documents into a single alert dashboard with severity levels (`info`, `warning`, `critical`, `expired`).
+3. **Safety Incidents (`SafetyIncident`)**: Detailed site incident reporting capturing severity, injured personnel, OSHA recordability, lost work days, root cause analysis, and corrective action items.
+4. **Safety Risk Snapshots (`SafetyRiskSnapshot`)**: Computes standardized OSHA safety metrics per 200,000 work hours:
+   - **TRIR (Total Recordable Incident Rate)**: Total recordable injuries per 200k hours.
+   - **DART Rate**: Days Away, Restricted, or Transfer rate.
+   - **Overall Risk Score**: 0 to 100 overall project safety risk rating.
+5. **Tool Box Talks (`ToolBoxTalk`)**: Documents mandatory safety briefing topics, attendance rosters, and supervisor signatures.

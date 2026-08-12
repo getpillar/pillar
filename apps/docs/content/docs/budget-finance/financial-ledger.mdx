@@ -1,0 +1,27 @@
+---
+title: Financial Ledger & Audit Log
+description: Double-entry system transaction logs, source category tracking, and financial audit trails.
+---
+
+
+The **Financial Ledger** (`FinancialLedgerRecord`) is Pillar's immutable audit log for all financial events occurring within a project.
+
+---
+
+## Ledger Entry Structure
+
+Every financial operation (approved expense, pay app certification, check run disbursement) writes a record containing:
+- `entryType`: `CREDIT` or `DEBIT`.
+- `amount`: Decimal transaction magnitude.
+- `sourceCategory`: `EXPENSE`, `PAYMENT_APPLICATION`, `PURCHASE_ORDER`, `CHECK_RUN`.
+- `sourceId`: UUID of the originating transactional entity.
+- `recordedAt`: Timestamp of financial recording.
+- `recordedBy`: User ID of the actor executing the action.
+
+---
+
+## Accounting Integrity Guarantees
+
+1. **Immutability**: Ledger records cannot be updated or deleted via standard user operations.
+2. **Tenant Scoping**: Queries enforce `tenantId` and `projectId` indexing.
+3. **PillarAI Monitoring**: Outbox events emit on ledger creation to update project risk scores and cash flow projections.

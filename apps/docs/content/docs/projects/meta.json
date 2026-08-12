@@ -1,0 +1,11 @@
+{
+  "title": "Projects",
+  "pages": [
+    "index",
+    "create-project",
+    "project-settings",
+    "project-directory",
+    "project-updates",
+    "weather-delays"
+  ]
+}

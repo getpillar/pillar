@@ -1,0 +1,44 @@
+---
+title: Core Concepts
+description: Essential domain concepts, terminology, and data models in Pillar.
+---
+
+
+Understanding Pillar's core domain model ensures smooth navigation and effective use of the platform.
+
+---
+
+## Key Terminology
+
+### Tenant
+The top-level organization unit. All projects, budgets, users, subcontractors, and settings are isolated within a tenant. Multi-tenancy is logical—all data shares a database, isolated by `tenantId` columns.
+
+### Project
+A construction project serving as the central hub connecting tasks, budgets, field ops, equipment, team members, and compliance records.
+
+### Cost Code (CSI Division)
+A standard classification code (MasterFormat) used to categorize budget items, expenses, and purchase orders (e.g., `03-3000 Cast-in-Place Concrete`).
+
+### RFI (Request for Information)
+A formal document created by contractors to clarify drawings, specifications, or field conditions with architects and engineers. RFIs feature a strict **Ball-in-Court** tracking state.
+
+### Submittal
+A document or physical sample (shop drawings, product data, material samples) submitted to architects/engineers for approval before installation.
+
+### Change Order (CO)
+A formal amendment modifying a project's original scope, contract value, or completion date.
+
+### Daily Report / Daily Log
+A daily field log capturing weather conditions, labor headcounts, equipment usage, site notes, and progress photos.
+
+### Geofenced Timecard
+A worker time tracking record that captures GPS coordinates upon clock-in and clock-out to verify the worker is within the project's configured radius (default 150m).
+
+### Payment Application (AIA G702 / G703)
+A standardized application for payment submitted by contractors or subcontractors detailing work completed, materials stored, retainage held, and net payment requested.
+
+### Retainage
+A percentage (typically 5%–10%) withheld from progress payments until substantial or final completion of contract scope.
+
+### Intelligence Card
+An AI-generated alert created by PillarAI when domain events trigger risk threshold detections (e.g., schedule delay, cost overrun risk, safety hazard).

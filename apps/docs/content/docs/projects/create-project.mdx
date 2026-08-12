@@ -1,0 +1,45 @@
+---
+title: Creating & Managing Projects
+description: Step-by-step documentation for creating projects, setting parameters, and managing status transitions.
+---
+
+import { Steps } from 'fumadocs-ui/components/steps';
+
+
+This guide covers creating a new construction project, configuring location parameters, setting client portal access, and updating project lifecycles.
+
+---
+
+## Required Permissions
+
+To create or edit projects, your user account must have one of the following tenant roles:
+- `owner`
+- `admin`
+- `manager`
+
+---
+
+## Step-by-Step Instructions
+
+<Steps>
+  ### Open Project Creation Modal
+  Navigate to **Projects** in the main sidebar and click **+ New Project** in the upper right header.
+
+  ### Complete Basic Info
+  - **Project Name**: Unique title (e.g., `Oakwood Commercial Tower Phase II`).
+  - **Project Type**: Select from `commercial`, `residential`, `industrial`, `infrastructure`, `mixed_use`.
+  - **Description**: Detailed summary of contract scope.
+
+  ### Configure Address & Coordinates
+  - Enter physical street address, city, state, postal code, and country.
+  - Set exact **Latitude** and **Longitude** (required for geofenced timecard validation).
+  - Define **Geofence Radius** in meters (default: `150`).
+
+  ### Define Schedule & Financial Baselines
+  - **Start Date** and **Estimated Completion Date**.
+  - **Contract Budget** (e.g., `$12,500,000.00`) and **Currency** (`USD`, `EUR`, `CAD`, `GBP`).
+
+  ### Enable Client Portal Access (Optional)
+  - Toggle **Client Access Enabled** to allow external project owners or clients to log in via a dedicated tokenized portal.
+  - Generates a unique `clientAccessToken` for client portal authentication.
+</Steps>

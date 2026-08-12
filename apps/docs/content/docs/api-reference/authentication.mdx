@@ -1,0 +1,40 @@
+---
+title: Auth & Session API Reference
+description: API endpoints for user login, registration, token refresh, and tenant membership validation.
+---
+
+
+---
+
+## 1. User Login
+`POST /api/docs/auth/login`
+
+Validates user credentials (Argon2 hash check) and returns access token.
+
+### Request Body
+```json
+{
+  "email": "pm@acme-construction.com",
+  "password": "SecurePassword123!"
+}
+```
+
+### Response `200 OK`
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6...",
+  "tenantId": "c9b2e8d1-1234-4567-89ab-cdef01234567",
+  "user": {
+    "id": "u123",
+    "email": "pm@acme-construction.com",
+    "name": "Jane Doe"
+  }
+}
+```
+
+---
+
+## 2. Refresh Access Token
+`POST /api/docs/auth/refresh`
+
+Reads HTTP-only refresh token cookie and issues a fresh JWT access token.

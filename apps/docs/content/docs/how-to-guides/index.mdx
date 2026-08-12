@@ -1,0 +1,43 @@
+---
+title: Task-Oriented How-To Guides
+description: Practical step-by-step instructions for executing specific operations in Pillar.
+---
+
+import { Steps } from 'fumadocs-ui/components/steps';
+
+
+This section provides actionable step-by-step instructions for completing key operations.
+
+---
+
+## How to Create and Approve a Purchase Order
+
+<Steps>
+  ### Create PO Draft
+  Navigate to **Procurement** → **Purchase Orders** → **+ New Purchase Order**.
+  Select target **Project**, choose a **Vendor**, and enter required-by date.
+
+  ### Add Line Items
+  Click **Add Line Item**. Enter description, category (`materials`, `equipment`), quantity, unit, and unit cost. Select the target **Budget Item** to commit costs against.
+
+  ### Submit for Approval
+  Click **Submit PO**. Status updates from `draft` to `submitted`. An email alert is dispatched to project managers with `approve_purchase_orders` permission.
+
+  ### PM Approval & Dispatch
+  The Project Manager reviews the line items against remaining budget item balances. Upon clicking **Approve**, the PO status transitions to `approved` and Pillar logs a credit entry to the financial outbox.
+</Steps>
+
+---
+
+## How to Set Up Geofenced Timecards for Field Crews
+
+<Steps>
+  ### Configure Project GPS Coordinates
+  In **Projects** → **Settings**, enter the exact latitude, longitude, and geofence radius (e.g., `150` meters) for the job site.
+
+  ### Create Worker Roster
+  In **Labor** → **Workers**, add workers with trade roles, employee IDs, and max hours per week.
+
+  ### Field Clock-in Verification
+  Workers tap **Clock In** on mobile browsers or app. Pillar captures the device's location. If the worker is within 150m of site center, `clockInWithinFence` is recorded as `true`.
+</Steps>

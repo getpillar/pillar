@@ -1,0 +1,36 @@
+---
+title: Payment Applications (AIA G702 / G703)
+description: Progress billing, Schedule of Values (SOV) line items, retainage calculation, and payment approval workflows.
+---
+
+
+Pillar supports contractor and subcontractor progress billings modeled directly on the standard **AIA G702 Application and Certificate for Payment** and **G703 Continuation Sheet**.
+
+---
+
+## G702 Summary Calculations
+
+| Line Item | Description | Calculation Formula |
+|---|---|---|
+| **1. Original Contract Sum** | Base contract value | `originalContractSum` |
+| **2. Net Change by Change Orders** | Approved scope adjustments | `netChangeByChangeOrders` |
+| **3. Contract Sum to Date** | Revised total contract | `Line 1 + Line 2` |
+| **4. Total Completed & Stored** | Total work completed + materials stored | Sum of G703 SOV line items |
+| **5. Retainage** | Total retainage held to date | `Total Completed * Retainage %` |
+| **6. Total Earned Less Retainage** | Net amount earned to date | `Line 4 - Line 5` |
+| **7. Less Previous Certificates** | Sum of prior approved payment apps | `lessPreviousCertificates` |
+| **8. Current Payment Due** | Amount payable for this period | `Line 6 - Line 7` |
+| **9. Balance to Finish** | Remaining unbilled contract value | `Line 3 - Line 6` |
+
+---
+
+## Payment Application Workflow
+
+```
+draft ──> submitted ──> approved ──> paid
+```
+
+1. **Draft**: Created by general contractor or submitted by subcontractor via portal. SOV line items (`PaymentApplicationLineItem`) record work completed this period and stored materials.
+2. **Submitted**: Locked for reviewer inspection (Architect / Project Manager).
+3. **Approved**: Formally certified. Financial ledger debit entries are recorded against project accounts.
+4. **Paid**: Disbursement recorded via Check Run or direct ACH entry.
