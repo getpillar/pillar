@@ -1,0 +1,56 @@
+---
+title: Procurement-to-Payment Workflow
+description: End-to-end operational lifecycle connecting bid packages, trade subcontracts, PO commitments, receiving receipts, AIA G702/G703 progress billings, three-way matching, and batch AP check runs.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+The **Procurement-to-Payment** workflow governs how financial commitments originate, receive field verification, and undergo accounts payable disbursement.
+
+---
+
+## Operational Process Flow
+
+```
+Bid Leveling & Award ──→ Purchase Order / Subcontract (Commitment Created)
+                                   │
+Payment Disbursement ◄── 3-Way Reconciliation ◄── Payment App / Invoice Submission
+```
+
+<Steps>
+  ### Subcontract Award & Commitment Recording
+  1. Estimators create bid package proposals and run side-by-side **Bid Leveling**.
+  2. Upon awarding the contract, Pillar creates a **Purchase Order** or **Subcontract Agreement** (`PurchaseOrder`).
+  3. Committed cost updates the target CSI budget line item (`BudgetItem.committedCost`).
+
+  ### Field Goods Receiving & Material Tracking
+  1. Vendor delivers materials or subcontractor executes site scope.
+  2. Superintendent creates a **Receiving Receipt** (`MaterialLog`) with physical delivery tickets and photos.
+
+  ### Progress Application Submission (AIA G702 / G703)
+  1. Subcontractor submits monthly payment application via **Subcontractor Portal**.
+  2. System calculates work completed, stored materials, retainage withheld (`10.00%`), and net amount due.
+
+  ### Three-Way Matching & Compliance Verification
+  Accounts Payable verifies 3-way match before approval:
+  - **PO Commitment**: Matches unit rates and contracted scope.
+  - **Receiving Receipt**: Confirms physical material placement.
+  - **Vendor Invoice**: Validates line-item charges.
+  - **COI Check**: System checks active subcontractor insurance policy status.
+
+  ### Batch Disbursement & Ledger Posting
+  1. AP creates a **Check Run** (`CheckRun`) for approved pay applications.
+  2. Executing the check run dispatches ACH/check payments, releases lien waivers, and posts immutable credit/debit records to the **Financial Ledger** (`LedgerEntry`).
+</Steps>
+
+---
+
+## Related Features
+
+- [Procurement Overview](/docs/procurement) — supply chain module
+- [Three-Way Matching](/docs/procurement/three-way-matching) — matching rules
+- [Financial Ledger](/docs/budget-finance/financial-ledger) — double-entry accounting

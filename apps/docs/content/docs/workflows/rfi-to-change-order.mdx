@@ -1,0 +1,53 @@
+---
+title: RFI-to-Change-Order Workflow
+description: Operational lifecycle converting design clarifications into formal Proposed Change Orders (PCO), Owner Change Orders (OCO), and downstream contract budget adjustments.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+When field design inquiries reveal scope modifications or structural conflicts, the inquiry follows the **RFI-to-Change-Order** workflow to adjust contract budgets and schedule completion baselines legally.
+
+---
+
+## Operational Process Flow
+
+```
+Field Inquiry ──→ RFI Submission ──→ Architect Response (Cost/Schedule Impact = True)
+                                                         │
+Budget Line Update ◄── Change Order Approval ◄── Proposed Change Order (PCO) ──┘
+```
+
+<Steps>
+  ### Field RFI Creation
+  Superintendent or subcontractor logs an **RFI** (`RFI`) requesting technical clarification on structural drawings or mechanical specs.
+
+  ### Spec Routing & Architect Response
+  1. System applies `SpecSectionRoutingRule` to assign the RFI to the structural engineer or architect (**Ball-in-Court**).
+  2. Architect submits official response. If scope modification is required, marks `hasCostImpact = true` or `hasScheduleImpact = true`.
+
+  ### Proposed Change Order (PCO) Generation
+  1. Estimator clicks **Generate PCO** directly from the answered RFI.
+  2. Quantifies labor costs, material outlays, subcontractor markups, and schedule extension calendar days.
+
+  ### Change Order Review & Approval
+  1. PCO advances through review stages: `PCO` → `COR` → `OCO` (Owner Change Order).
+  2. Upon final executive and owner digital approval, status becomes `approved`.
+
+  ### Downstream Contract & Budget Adjustments
+  Approving a Change Order automatically triggers 4 core system updates:
+  - **Contract Sum**: Updates total revised project contract budget (`Project.budget`).
+  - **Budget Items**: Adjusts specific CSI budget line item estimated costs (`BudgetItem.estimatedCost`).
+  - **Schedule Baseline**: Advances project completion date and baseline task due dates.
+  - **Audit Outbox Event**: Emits `change_order.approved` domain event to ERP systems.
+</Steps>
+
+---
+
+## Related Features
+
+- [RFIs Overview](/docs/rfis) — design inquiry management
+- [Change Orders](/docs/change-orders) — cost and schedule impact tracking

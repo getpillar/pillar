@@ -1,0 +1,72 @@
+---
+title: Common Technical Issues & Resolutions
+description: Diagnostic matrix and step-by-step resolution guides for mobile GPS timecard errors, permission access blocks, and AIA G702 calculation mismatches.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## 1. Mobile Timecard Out-of-Fence Rejection
+
+### Symptom
+A worker attempts to clock in on the Pillar Mobile Web App but receives an error: `Clock-in rejected: Location is 240 meters outside project geofence boundary (Radius: 150m)`.
+
+### Root Causes
+- Mobile device location services are set to "Low Accuracy" or "Battery Saver" mode.
+- Project latitude/longitude center point or geofence radius (`geofenceRadius`) is configured incorrectly in Project Settings.
+
+### Resolution Steps
+<Steps>
+  ### Verify Mobile Device GPS Settings
+  On iOS/Android, open **Settings** → **Privacy & Security** → **Location Services** → **Pillar App** and ensure **Precise Location** is turned **ON**.
+
+  ### Adjust Project Geofence Radius
+  1. Open project settings as a Project Manager or Admin (`/projects/:id/settings`).
+  2. Increase the site geofence radius from `150m` to `250m` to accommodate site laydown areas or deep excavation zones.
+  3. Click **Save Settings**.
+</Steps>
+
+---
+
+## 2. Permission Denied / 403 Forbidden Errors
+
+### Symptom
+A Field Engineer tries to create a new Purchase Order or approve a daily report and receives a `403 Forbidden` error response.
+
+### Root Cause
+The user's assigned role in `TenantMembership` (`member` or `viewer`) lacks the required permission scope (`issue_purchase_orders` or `approve_daily_reports`).
+
+### Resolution Steps
+<Steps>
+  ### Check Assigned User Role
+  System Administrator opens **System Admin** → **Roles & Permissions** (`/administration/roles-permissions`).
+
+  ### Elevate User Membership Role
+  1. Locate the target user profile.
+  2. Change their role assignment from `member` to `manager` (or assign custom permissions if enabled).
+  3. User logs out and logs back in to update their JWT bearer token claims.
+</Steps>
+
+---
+
+## 3. Retainage Balance Verification Failure
+
+### Symptom
+Subcontractor submits a Retainage Release Request, but the API returns `400 Bad Request: Retainage release blocked due to unverified pre-conditions`.
+
+### Root Cause
+Pillar enforces automated JSON pre-conditions before retainage funds can be released:
+- Unsigned or missing unconditional lien waivers for previous progress draws.
+- Expired Subcontractor Certificate of Insurance (COI).
+- Unresolved open punch list items assigned to the subcontractor.
+
+### Resolution Steps
+<Steps>
+  ### Check Compliance & Submittals
+  1. Inspect **Compliance** → **Insurance Certificates** to verify active COI policy dates.
+  2. Verify all prior payment applications have uploaded, signed **Unconditional Lien Waivers**.
+
+  ### Clear Punch List Blockers
+  Ensure all trade defect items assigned to the subcontractor marked as `in_review` receive final superintendent sign-off (`verified`).
+</Steps>
