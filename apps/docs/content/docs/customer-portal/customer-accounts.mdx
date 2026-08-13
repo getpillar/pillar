@@ -1,0 +1,27 @@
+---
+title: Customer Accounts & Milestone Tracking
+description: Buyer portal account provisioning, client access tokens, milestone schedules, and progress photos in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+When a buyer books a property unit (`Unit.status = booked`), Pillar provisions a **Customer Account** with role `client`.
+
+Buyers access the portal to view client-scoped project updates, construction milestone progress bars (*Excavation, Framing, Roofing, Finishes*), and photo galleries showing their unit's construction status.
+
+---
+
+## Client Access Controls
+
+- **Access Token**: Projects generate a unique `clientAccessToken` when `clientAccessEnabled = true`.
+- **Client Project Updates**: Buyers see only updates created with `audience = "client"`. Internal superintendent notes and contractor financial details are strictly hidden.
+
+---
+
+## Related Features
+
+- [Customer Portal Overview](/docs/customer-portal) — main portal suite
+- [Sales & CRM](/docs/sales-crm) — unit booking and buyer onboarding

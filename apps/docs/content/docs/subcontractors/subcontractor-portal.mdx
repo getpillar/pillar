@@ -1,0 +1,40 @@
+---
+title: Subcontractor Portal
+description: External secure portal access for trade contractors to submit payment apps, view drawings, and respond to punch lists.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Subcontractor Portal** (`/portal`) provides trade contractors with secure, tokenized external web access without requiring full organizational platform user seats.
+
+Subcontractors log in using Argon2 hashed access secrets (`portalSecretHash`) to manage their assigned scopes across projects.
+
+---
+
+## Subcontractor Portal Capabilities
+
+Via the portal, trade partners can:
+
+- **Submit Payment Applications**: Input work completed and stored materials for monthly AIA G702/G703 progress billings.
+- **Upload Lien Waivers**: Submit signed conditional and unconditional lien waivers.
+- **View Drawings & Specs**: Access the latest approved-for-construction document revisions.
+- **Respond to Punch Lists**: View assigned defect items, upload repair photos, and submit resolution notices.
+- **Submit Trade Bids**: Download bid packages and submit competitive proposals during bidding.
+
+---
+
+## Security & Scoping
+
+Subcontractor portal sessions are strictly scoped:
+- A subcontractor sees **only** the projects, tasks, drawings, and payment apps explicitly assigned to their organization.
+- Cross-subcontractor data isolation is enforced at the database query layer.
+
+---
+
+## Related Features
+
+- [Subcontractors Overview](/docs/subcontractors) — trade directory
+- [Payment Applications](/docs/budget-finance/payment-applications) — AIA G702/G703 billings

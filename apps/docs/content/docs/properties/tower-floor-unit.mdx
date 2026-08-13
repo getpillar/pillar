@@ -1,0 +1,63 @@
+---
+title: Tower, Floor & Unit Hierarchy
+description: Structure building towers, floor classifications, unit types, areas, facing directions, and inventory booking statuses.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Tower, Floor & Unit** structure organizes multi-unit real estate developments into queryable inventory records.
+
+---
+
+## 1. Tower Model (`Tower`)
+Represents a physical building structure within a project site.
+- `name`: Building title (e.g., *Tower A - North Wing*).
+- `totalFloors`: Total floor count (default `1`).
+- `type`: `residential`, `commercial`, `mixed`.
+- `status`: `planning`, `under_construction`, `completed`.
+
+---
+
+## 2. Floor Model (`Floor`)
+Represents a specific level within a tower.
+- `floorNumber`: Integer floor level (e.g., `1`, `2`, `14`).
+- `type`: `podium`, `typical`, `penthouse`, `basement`.
+- `status`: `planning`, `under_construction`, `completed`.
+
+---
+
+## 3. Unit Model (`Unit`)
+Represents an individual sellable or leasable unit space.
+- `unitNumber`: Identifier (e.g., `1402`).
+- `unitType`: `1BHK`, `2BHK`, `3BHK`, `shop`, `office`.
+- `carpetArea`: Net usable floor area in sq ft / sq m.
+- `builtUpArea`: Gross built-up area.
+- `superBuiltUpArea`: Carpet area plus common area share.
+- `facingDirection`: `north`, `east`, `south`, `west`, `north_east`, etc.
+- `status`: `available`, `booked`, `sold`, `blocked`.
+
+---
+
+## Unit Inventory Lifecycle
+
+```
+available ──→ booked ──→ sold (or blocked)
+```
+
+| Status | Meaning |
+|---|---|
+| `available` | Unit open for customer booking and sales inquiry. |
+| `booked` | Buyer token deposit received. Sales agreement generated. |
+| `sold` | Final payment completed. Property ownership conveyed. |
+| `blocked` | Unit reserved for investor or developer holding. |
+
+---
+
+## Related Features
+
+- [Properties Overview](/docs/properties) — main real estate overview
+- [Unit Pricing](/docs/properties/unit-pricing) — pricing breakdown
+- [CRM Pipeline](/docs/sales-crm) — lead booking workflow

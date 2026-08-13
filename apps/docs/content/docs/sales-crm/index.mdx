@@ -1,16 +1,30 @@
 ---
-title: Property Sales CRM
-description: Lead management, site visit scheduling, unit bookings, and buyer payment plans.
+title: Sales & CRM Pipeline Overview
+description: Real estate lead management, pipeline stages, site visit scheduling, unit reservations, and customer bookings in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-The **Sales CRM** manages prospective property buyers from initial inquiry to signed purchase agreement.
+## Overview
+
+Pillar's **Sales & CRM** module manages buyer lead pipelines for real estate developers and sales agencies.
+
+From lead capture and qualification stages to site visit walkthroughs, token deposits, unit reservations, and contract bookings, the CRM connects sales operations directly to property inventory statuses.
 
 ---
 
-## Sales Pipeline Workflow
+## Sales Pipeline Stages
 
-1. **Lead Creation (`Lead`)**: Captures prospective buyer contact details, budget range, preferred unit type (`1BHK`, `2BHK`, `3BHK`, `penthouse`), and lead score (0–100).
-2. **Lead Activities (`LeadActivity`)**: Logs phone calls, emails, walkthrough feedback, and follow-up notes.
-3. **Site Visits (`SiteVisit`)**: Schedules physical or virtual site tours, linking shown units (`unitIds`).
-4. **Bookings (`Booking`)**: Converts qualified leads into active unit reservations with agreement values, booking amounts, and structured payment schedules (`paymentPlan`).
+```
+lead_captured ──→ qualified ──→ site_visit_scheduled ──→ proposal_sent ──→ booked (or lost)
+```
+
+---
+
+## Sub-Modules in Sales & CRM
+
+<Cards>
+  <Card title="Leads & Sales Pipeline" href="/docs/sales-crm/leads-pipeline" description="Lead scoring, pipeline stage tracking, source attribution, and communication histories." />
+  <Card title="Site Visits & Bookings" href="/docs/sales-crm/site-visits-bookings" description="Scheduling site walkthroughs, unit token reservations, booking contracts, and customer onboarding." />
+</Cards>

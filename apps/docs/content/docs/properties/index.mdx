@@ -1,23 +1,34 @@
 ---
-title: Property Portfolio Management
-description: Managing real estate developments, towers, floor plans, unit inventory, and itemized pricing breakdowns.
+title: Real Estate Properties Overview
+description: Multi-tenant property hierarchy (Towers, Floors, Units) and financial pricing components in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-For real estate developers, Pillar models multi-story residential and commercial property structures.
+## Overview
+
+Pillar's **Properties** module (`Tower`, `Floor`, `Unit`) structures real estate development projects into a 3-tier physical hierarchy: **Towers → Floors → Units**.
+
+Designed for residential tower developments, commercial office parks, and mixed-use complexes, the module manages unit inventory statuses, carpet area specifications, pricing components, and buyer bookings.
 
 ---
 
-## Real Estate Hierarchy
+## 3-Tier Physical Hierarchy
 
 ```
-Tower (e.g. Skyline Tower A)
- └── Floor (e.g. Floor 12 - Typical)
-      └── Unit (e.g. Unit 1204 - 2BHK)
-           ├── Unit Pricing (Base, Floor-Rise, View Premium, Stamp Duty, GST)
-           ├── Booking (Linked to Sales CRM Lead)
-           └── Warranty Claims (Linked to Customer Portal)
+Project (Development Site)
+  └── Tower (Building / Structure)
+       └── Floor (Podium, Typical, Penthouse, Basement)
+            └── Unit (1BHK, 2BHK, 3BHK, Shop, Office)
+                 └── Unit Pricing (Base, Floor Rise, Parking, Premium)
 ```
 
-- **Unit Status**: `available`, `booked`, `sold`, `blocked`.
-- **Unit Pricing Component**: Itemized price breakdown allowing dynamic calculation of total agreement values.
+---
+
+## Sub-Modules in Properties
+
+<Cards>
+  <Card title="Tower / Floor / Unit Hierarchy" href="/docs/properties/tower-floor-unit" description="Building configuration, floor classifications, unit types, and inventory statuses." />
+  <Card title="Unit Pricing & Premiums" href="/docs/properties/unit-pricing" description="Base pricing, floor-rise premiums, view adjustments, parking fees, and GST tax components." />
+</Cards>

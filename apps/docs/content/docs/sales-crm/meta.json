@@ -1,4 +1,4 @@
 {
-  "title": "Sales CRM",
-  "pages": ["index"]
+  "title": "Sales & CRM",
+  "pages": ["index", "leads-pipeline", "site-visits-bookings"]
 }

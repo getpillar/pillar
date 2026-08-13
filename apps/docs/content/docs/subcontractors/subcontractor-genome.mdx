@@ -1,0 +1,37 @@
+---
+title: Subcontractor Genome Scorecard
+description: Quantitative 6-dimension performance analytics grading trade contractors across projects in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Subcontractor Genome** (`SubcontractorGenome`) automatically calculates a 0.00 to 100.00 composite performance scorecard for every trade contractor across their project history.
+
+During pre-construction bid leveling, estimators consult the Subcontractor Genome leaderboard to select trade partners with verified track records of quality and on-time delivery.
+
+---
+
+## 6 Scorecard Dimensions
+
+```
+Overall Score = (w1 * OnTime) + (w2 * Quality) + (w3 * Safety) + (w4 * Compliance) + (w5 * Financial)
+```
+
+| Dimension | Description / Input Signals Evaluated | Scale |
+|---|---|---|
+| **On-Time Score** | Schedule milestone and task completion punctuality. | 0.00 – 100.00 |
+| **Quality Score** | Ratio of passed FIP checklists and site inspections vs failed items. | 0.00 – 100.00 |
+| **Safety Score** | Job site safety incident record and OSHA compliance on active sites. | 0.00 – 100.00 |
+| **Compliance Score** | Timeliness of submitting valid W-9s, COIs, and licenses prior to expiration. | 0.00 – 100.00 |
+| **Financial Score** | Accuracy of G702/G703 payment applications and lien waiver submission speed. | 0.00 – 100.00 |
+| **Overall Score** | Weighted composite score across all past completed projects. | 0.00 – 100.00 |
+
+---
+
+## Related Features
+
+- [Subcontractors Overview](/docs/subcontractors) — trade directory
+- [Bid Leveling](/docs/procurement/bidding-leveling) — trade proposal selection
