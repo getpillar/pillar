@@ -1,0 +1,44 @@
+---
+title: Compliance Alerts
+description: Unified expiration tracking and notification dispatching across worker certs, COIs, permits, and equipment documents.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Compliance Alert** system (`ComplianceAlert`) provides a single unified engine for tracking expirations across all compliance-monitored entities in Pillar.
+
+Instead of checking separate calendars for worker licenses, subcontractor insurance, excavation permits, and crane inspection documents, Pillar evaluates all records daily, creating actionable alerts prioritized by severity.
+
+---
+
+## Monitored Entity Types (`entityType`)
+
+- `worker_certification`: OSHA 30, crane operator, CDL, welding licenses.
+- `insurance_certificate`: Subcontractor CGL, Workers' Comp, Auto liability COIs.
+- `permit`: Building, excavation, utility, environmental permits.
+- `equipment_document`: Annual crane inspections, boom lift warranties, licenses.
+- `subcontractor_license`: State contractor trade licenses.
+
+---
+
+## Alert Severities & Statuses
+
+### Severity Levels
+- `info`: Expiration > 60 days out.
+- `warning`: Expiration within 30–60 days.
+- `critical`: Expiration within 1–29 days.
+- `expired`: Document has passed expiration date.
+
+### Alert Status Workflow
+`active` ──→ `acknowledged` ──→ `resolved` (or `dismissed`)
+
+---
+
+## Related Features
+
+- [Insurance Certificates](/docs/compliance-safety/insurance-certificates) — COI monitoring
+- [Worker Certifications](/docs/labor/certifications) — safety licenses
+- [Permits](/docs/permits) — permit tracking

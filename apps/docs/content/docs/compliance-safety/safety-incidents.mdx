@@ -1,0 +1,67 @@
+---
+title: Safety Incident Reports
+description: Log near misses, first aid cases, OSHA recordables, lost-time injuries, and corrective action plans in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+The **Safety Incidents** module (`SafetyIncident`) records workplace injuries, property damage events, environmental spills, and near-miss hazards.
+
+Logging safety incidents allows safety managers to investigate root causes, implement corrective action plans, and track OSHA 300 log recordable cases across all active job sites.
+
+---
+
+## Incident Severity Classifications
+
+Pillar categorizes incidents according to OSHA reporting standards:
+
+| Classification | Description | OSHA Recordable? |
+|---|---|---|
+| `near_miss` | Unplanned event that did not result in injury or damage but had potential. | ❌ No |
+| `first_aid` | Minor injury requiring basic first aid treatment on site. | ❌ No |
+| `recordable` | Occupational injury/illness requiring medical treatment beyond first aid. | ✅ **Yes (OSHA 300 Log)** |
+| `lost_time` | Recordable injury resulting in days away from work or job restriction (DART). | ✅ **Yes (OSHA 300 Log + DART)** |
+| `property_damage` | Equipment or structural damage without bodily injury. | ❌ No |
+| `environmental` | Chemical or fuel spill requiring environmental containment. | Subject to EPA / local reporting |
+
+---
+
+## Incident Investigation & Root Cause Analysis
+
+Each incident log captures comprehensive investigation fields:
+
+- **Root Causes**: Unsafe conditions, lack of PPE, procedure violation, equipment failure, inadequate training.
+- **Lost Days**: `daysLost` (calendar days away from work).
+- **Restricted Days**: `daysRestricted` (days assigned to light duty).
+- **Corrective Actions**: Text plan describing mandatory safety measures taken to prevent recurrence.
+- **Photos & Documentation**: Attachments showing site conditions and equipment involved.
+
+---
+
+## Workflow: Logging a Safety Incident
+
+<Steps>
+  ### Immediate Field Report
+  1. Open mobile app → **Safety** → **+ Report Incident**.
+  2. Select Incident Date/Time, Location, and Classification (`near_miss`, `recordable`, etc.).
+  3. Enter narrative description and snap photo evidence.
+
+  ### Safety Manager Investigation
+  1. Safety Manager conducts root cause investigation with site superintendent.
+  2. Logs witness statements, PPE status, and sets `daysLost` / `daysRestricted`.
+  3. Formulates mandatory **Corrective Action Plan**.
+
+  ### OSHA Log Generation
+  Recordable incidents automatically feed into annual OSHA 300/300A summary logs and update the project's Safety Risk Snapshot.
+</Steps>
+
+---
+
+## Related Features
+
+- [Safety Risk Snapshots](/docs/compliance-safety/safety-risk-snapshots) — OSHA TRIR and DART rates
+- [Toolbox Talks](/docs/compliance-safety/toolbox-talks) — pre-shift safety briefings

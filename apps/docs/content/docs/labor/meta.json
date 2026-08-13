@@ -1,4 +1,10 @@
 {
-  "title": "Labor & Workforce",
-  "pages": ["index"]
+  "title": "Labor & Workforce Management",
+  "pages": [
+    "index",
+    "workers-skills",
+    "shift-scheduling",
+    "geofenced-timecards",
+    "certifications"
+  ]
 }

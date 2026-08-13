@@ -1,0 +1,45 @@
+---
+title: Fuel & Mileage Logs
+description: Track equipment fuel consumption, gallons filled, MPG/GPH efficiency, and odometer logs in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Fuel & Mileage Logs** module (`FuelLog`, `MileageLog`) tracks fuel purchases, site tank fill-ups, and odometer/hour meter progression for fleet vehicles and heavy equipment.
+
+Monitoring average consumption rates allows project teams to spot engine inefficiencies, fuel theft, or impending mechanical failures.
+
+---
+
+## Fuel & Mileage Metrics
+
+```
+Gallons Per Hour (GPH) = Total Fuel Gallons Filled / Operating Hours Run
+Miles Per Gallon (MPG) = Distance Driven (Miles) / Fuel Gallons Filled
+```
+
+- **`fuelType`**: `diesel`, `gasoline`, `propane`, `electric`, `hybrid`.
+- **`tankCapacity`**: Tank size in gallons.
+- **`avgConsumption`**: Baseline GPH or MPG.
+
+---
+
+## Logging Fuel Fill-Ups
+
+When fueling equipment on site:
+1. Select asset tag barcode.
+2. Enter current meter reading (hours or odometer miles).
+3. Enter gallons pumped and total fuel cost.
+4. Attach fuel receipt photo.
+
+Pillar automatically compares actual GPH/MPG against manufacturer baseline standards (`avgConsumption`).
+
+---
+
+## Related Features
+
+- [Equipment Overview](/docs/equipment) — main asset management
+- [Expenses](/docs/budget-finance/expenses) — logging fuel expense receipts

@@ -1,0 +1,45 @@
+---
+title: Workers & Trade Skills
+description: Manage worker profiles, trade specialties, union local affiliations, and skill proficiency ratings in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Worker Directory** (`Worker`) maintains organization-wide profiles for trade personnel — foremen, journeymen, apprentices, operators, superintendents, and specialty technicians.
+
+Each worker profile tracks trade specialties (*electrical, plumbing, carpentry, ironwork, concrete*), union affiliations, skill proficiency levels (`WorkerSkill`), and maximum weekly working hours.
+
+---
+
+## Worker Classification & Fields
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | String | Full legal worker name. |
+| `employeeId` | String | Unique internal badge or employee ID. |
+| `role` | String | Job title (`laborer`, `foreman`, `operator`, `electrician`, `superintendent`). |
+| `classification` | Enum | Skill rank (`apprentice`, `journeyman`, `foreman`, `superintendent`). |
+| `trade` | String | Trade specialty (`electrical`, `plumbing`, `carpentry`, `ironwork`, `masonry`). |
+| `unionLocal` | String | Union local affiliation (e.g., *IBEW Local 103*, *Carpenters Local 22*). |
+| `maxHoursPerWeek` | Int | Standard weekly hour limit (default `40`). |
+| `overtimeAllowed` | Boolean | Flag authorizing overtime shift scheduling. |
+| `status` | Enum | Availability state (`active`, `on_leave`, `injured`, `terminated`). |
+
+---
+
+## Worker Skills Matrix (`WorkerSkill`)
+
+Workers can hold multiple skill ratings:
+
+- **Proficiency Levels**: `beginner`, `intermediate`, `advanced`, `expert`.
+- **Certification Required**: Flag indicating whether the skill requires active certification (e.g., *Crane Operation* requires a valid NCCCO certification).
+
+---
+
+## Related Features
+
+- [Labor Overview](/docs/labor) — workforce suite
+- [Worker Certifications](/docs/labor/certifications) — safety qualifications

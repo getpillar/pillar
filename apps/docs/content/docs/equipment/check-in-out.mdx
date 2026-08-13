@@ -1,0 +1,60 @@
+---
+title: Equipment Check-In & Check-Out
+description: Track asset custody transfers, meter readings, digital signatures, and condition assessments in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+The **Check-In / Check-Out** system (`EquipmentAssignment`) maintains chain-of-custody records for machinery, vehicles, and high-value tools.
+
+When a worker takes custody of an asset, Pillar captures meter readings (hours or miles), physical condition ratings, digital signatures (`signatureOutUrl`), and checkout photos (`photoOutUrl`).
+
+---
+
+## Data Schema & Fields
+
+| Field | Type | Description |
+|---|---|---|
+| `equipmentId` | String | Target asset UUID. |
+| `projectId` | String | Project job site location. |
+| `assignedToId` | String | Custodian user ID taking equipment. |
+| `assignedById` | String | Issuer user ID authorizing checkout. |
+| `checkedOutAt` | DateTime | Timestamp checkout occurred. |
+| `expectedReturnAt` | DateTime | Planned return timestamp. |
+| `checkedInAt` | DateTime | Timestamp returned to storage. |
+| `conditionOut` | Enum | Condition at checkout (`excellent`, `good`, `fair`, `poor`). |
+| `conditionIn` | Enum | Condition at return. |
+| `meterOut` | Decimal | Odometer/hour meter reading at checkout. |
+| `meterIn` | Decimal | Odometer/hour meter reading at return. |
+| `signatureOutUrl` | String | Digital touchscreen signature image URL. |
+
+---
+
+## Workflow: Checking Out Equipment
+
+<Steps>
+  ### Scan Asset Tag
+  1. Open mobile app → **Equipment** → **Scan Barcode / QR Code**.
+  2. Asset profile opens displaying current status (`available`).
+
+  ### Record Checkout Details
+  1. Select **Assigned User** and **Project Site**.
+  2. Record current meter reading (`meterOut` hours/miles).
+  3. Rate physical condition (`conditionOut`).
+
+  ### Digital Signature & Photo Sign-off
+  1. Custodian signs on mobile touchscreen (`signatureOutUrl`).
+  2. Optional checkout photo taken (`photoOutUrl`).
+  3. Status updates to `checked_out`.
+</Steps>
+
+---
+
+## Related Features
+
+- [Equipment Overview](/docs/equipment) — main asset management
+- [Maintenance Scheduling](/docs/equipment/maintenance) — service intervals

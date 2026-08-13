@@ -1,0 +1,57 @@
+---
+title: Geofenced Timecards
+description: GPS-validated mobile clock-in/out, distance radius checks, timecard approval workflows, and payroll integration.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+Pillar's **Geofenced Timecards** system (`Timecard`, `TimecardEntry`) validates worker mobile clock-in and clock-out events against job site GPS coordinates.
+
+To eliminate buddy punching and off-site time logging, Pillar computes the worker's mobile GPS position against the project's configured `geofenceRadius` (default 150m), flagging out-of-fence events for superintendent review.
+
+---
+
+## GPS Validation Engine
+
+When a worker taps **Clock In** on the Pillar mobile application:
+
+1. **GPS Capture**: Captures `clockInLat`, `clockInLng`, and GPS accuracy in meters (`clockInAccuracy`).
+2. **Haversine Distance Check**: Calculates physical distance $D$ between worker coordinates and `Project` job site coordinates:
+
+```
+If Distance (D) <= Project.geofenceRadius -> clockInWithinFence = TRUE
+If Distance (D) >  Project.geofenceRadius -> clockInWithinFence = FALSE (FLAGGED)
+```
+
+---
+
+## Timecard Approval Workflow
+
+```
+open ──→ submitted ──→ approved
+                   └──→ rejected
+```
+
+<Steps>
+  ### Mobile Clock In / Out
+  Worker clocks in at shift start. GPS coordinates logged. Taps clock out at shift end.
+  Total regular hours (`totalRegularHours`) and overtime hours (`totalOvertimeHours`) calculate automatically.
+
+  ### Superintendent Review
+  Superintendent opens timecard queue. Flagged entries (`clockInWithinFence = false`) display an out-of-fence location map pin.
+  Superintendent verifies explanation notes and approves or adjusts hours.
+
+  ### Approval & Payroll Export
+  Approved timecards lock against editing and can be exported for payroll processing.
+</Steps>
+
+---
+
+## Related Features
+
+- [Project Settings](/docs/projects/project-settings) — configuring GPS coordinates & geofence radius
+- [Shift Scheduling](/docs/labor/shift-scheduling) — scheduled vs actual hours

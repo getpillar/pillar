@@ -1,0 +1,41 @@
+---
+title: Blueprint Pins
+description: Place interactive spatial pin annotations on drawing PDF sheets for offline mobile field inspections in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+**Blueprint Pins** (`BlueprintPin`) enable field inspectors and superintendents to place spatial pin markers directly on specific pages of architectural PDF drawings.
+
+Pins link physical job site locations to digital RFIs, punch list items, inspection defects, and progress photos.
+
+---
+
+## Pin Coordinate Schema
+
+Blueprint pins store relative percentage coordinates (`xPercent`, `yPercent`) so pins remain perfectly aligned regardless of screen resolution or zoom level:
+
+- `pageNumber`: 1-indexed PDF sheet page number.
+- `xPercent`: Horizontal position (0.0% to 100.0%).
+- `yPercent`: Vertical position (0.0% to 100.0%).
+- `label`: Pin title or defect summary.
+- `color`: Hex color coding (`#FF0000` red for defect, `#00FF00` green for verified).
+
+---
+
+## Offline Viewer Synchronization
+
+Pillar caches PDF drawings and blueprint pin coordinates locally on mobile devices. Field inspectors can view drawing sheets, drop new pins, and attach photos while offline in basements or parking structures without cellular connectivity.
+
+When the device reconnects to a network, offline blueprint pins automatically sync to the Pillar cloud repository.
+
+---
+
+## Related Features
+
+- [Documents Overview](/docs/documents) — document repository
+- [Punch Lists](/docs/tasks/punch-lists) — snag list item pin linking
+- [Site Inspections](/docs/field-operations/inspections) — inspection walkthrough pins
