@@ -1,18 +1,75 @@
 ---
 title: Schedule Baselines
-description: Capturing baseline schedule snapshots for delay variance analysis.
+description: Capture immutable schedule snapshots and analyze delay variance against contract baselines.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-A **Schedule Baseline** (`ScheduleBaseline`) captures an immutable JSON snapshot of all active project task start dates, end dates, and progress at a specific moment in time (e.g., *Contract Execution Baseline*, *Re-baseline Month 6*).
+## Overview
+
+A **Schedule Baseline** (`ScheduleBaseline`) captures an immutable JSON snapshot of all active project tasks, start dates, due dates, dependencies, and progress percentages at a specific point in time (e.g., *Contract Execution Baseline*, *Re-baseline Month 6*).
+
+As construction progresses, field conditions, weather delays, and scope change orders alter planned completion dates. Capturing baseline snapshots allows project managers to measure schedule performance against contractually agreed schedules.
 
 ---
 
-## Baseline Variance Calculations
+## How Baselines Work
 
-Pillar compares current task start/end dates against the baseline snapshot data to compute schedule drift:
+When a user creates a baseline snapshot, Pillar serialized the current state of all tasks for the project into the `snapshotData` JSON column:
 
-`Schedule Drift (Days) = Current Estimated End Date - Baseline End Date`
+1. **Snapshot Creation**: The system reads all `Task` records for the project, recording `id`, `title`, `startDate`, `dueDate`, `progressPercent`, `estimatedHours`, and `dependsOn`.
+2. **Immutability**: Once saved, baseline snapshot records cannot be modified. They serve as permanent historical reference points.
+3. **Comparison Engine**: Pillar compares current live task dates against the baseline snapshot data to calculate schedule drift.
 
-- **Positive Drift**: Schedule slippage / delay.
-- **Negative Drift**: Ahead of schedule.
+---
+
+## Variance Calculations
+
+Pillar calculates schedule variance per task and across the entire project schedule:
+
+```
+Schedule Drift (Days) = Current Estimated End Date - Baseline End Date
+```
+
+- **Positive Drift (+ Days)**: Schedule slippage / delay. The task is running behind the baseline.
+- **Negative Drift (- Days)**: Ahead of schedule. Work is completing faster than baselined.
+- **Zero Drift (0 Days)**: On schedule.
+
+<Callout type="info">
+  **Critical Path Drift**: If a task with dependent downstream tasks (`dependsOn`) experiences positive drift, the schedule engine recalculates the estimated completion date of all successor tasks automatically.
+</Callout>
+
+---
+
+## Creating a Baseline Snapshot
+
+1. Open your **Project** and navigate to **Tasks** → **Baselines**.
+2. Click **+ Capture Baseline**.
+3. Provide a clear **Name** (e.g., `Initial Contract Baseline` or `Q3 Approved Re-baseline`).
+4. Enter an optional **Description** noting why the baseline was captured (e.g., *Captured following approval of Change Order #4*).
+5. Click **Capture Snapshot**.
+
+> **Screenshot**
+> Add a screenshot showing the Schedule Baseline comparison view.
+>
+> The screenshot should highlight:
+> - Baseline selector dropdown
+> - Variance column showing (+/-) days drift in red/green
+> - Gantt comparison overlay showing baseline bars vs current bars
+
+---
+
+## Best Practices for Schedule Baselines
+
+- **Contract Award**: Always capture a baseline immediately upon contract execution before field work commences.
+- **Major Change Orders**: Capture a new baseline when an approved Change Order grants a formal extension of contract time.
+- **Monthly Reviews**: Compare active project progress against the primary baseline during monthly executive and owner status reviews.
+
+---
+
+## Related Features
+
+- [Task Management](/docs/tasks) — task hierarchies and Gantt schedules
+- [Change Orders](/docs/change-orders) — contract time extensions
+- [Weather Delays](/docs/projects/weather-delays) — weather impact documentation

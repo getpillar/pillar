@@ -1,43 +1,159 @@
 ---
 title: Pillar Platform Glossary
-description: Alphabetical glossary of construction management, accounting, and Pillar platform terms.
+description: Comprehensive dictionary of construction management, financial accounting, risk analytics, and Pillar platform terms.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
 
----
+## A
 
 ### AIA G702 / G703
 Standard progress billing forms produced by the American Institute of Architects. G702 provides the summary certificate for payment; G703 details the Schedule of Values (SOV) line-by-line breakdown.
 
+### Activity Log
+An immutable audit trail recording user actions, entity modifications, JSON field change diffs, and network IP addresses.
+
+### Alert Threshold
+A user-configured percentage (default 85%) on a budget line item. When actual + committed costs breach this threshold, Pillar dispatches overspend alerts.
+
+---
+
+## B
+
 ### Ball-in-Court
 The state indicator identifying which party (Contractor, Architect, Engineer, Owner) is currently required to respond to an open RFI or Submittal.
 
-### Change Order (CO)
-A legal document modifying project scope, contract budget, or contract completion date.
+### Bid Leveling
+The pre-construction practice of analyzing trade proposals side-by-side and applying plug adjustments for scope exclusions to normalize bids.
 
-### Cost Code (CSI Division)
-A standardized numerical classification code (e.g., `03-3000`) based on the Construction Specifications Institute (CSI) MasterFormat.
+### Blueprint Pin
+An interactive spatial pin placed on a specific page of a PDF drawing sheet, linking physical location to digital RFIs, punch list items, or photos.
+
+### Budget Transfer
+An internal reallocation of funds between budget line items within the same project without altering the overall contract budget sum.
+
+---
+
+## C
+
+### Cash Flow Curve (S-Curve)
+A daily financial projection curve modeling cash inflows (owner draw billings) vs cash outflows (subcontractor payouts, POs, expenses).
+
+### Change Order (CO)
+A legal contract amendment modifying project scope, contract budget, or completion timeline (PCO, COR, OCO, CCO).
+
+### Check Run
+An accounts payable batch payment processing run grouping approved invoices, certified pay apps, and retainage releases for check or ACH disbursement.
+
+### Concrete Pour Ticket
+A quality control log recording ready-mix concrete batch plant dispatch, arrival, placement timestamps, slump, air entrainment, and unit volume.
+
+### Cost Code (CSI MasterFormat)
+A standardized numerical classification code (e.g., `03-3100 Structural Concrete`) based on MasterFormat CSI divisions.
+
+---
+
+## D
 
 ### DART Rate
-Days Away, Restricted, or Transfer rate. An OSHA safety metric calculating workplace injury cases resulting in lost work time per 200,000 work hours.
+Days Away, Restricted, or Transfer rate. An OSHA safety metric calculating workplace injury cases resulting in lost work time or light-duty restriction per 200,000 work hours.
+
+### Daily Report (Daily Log)
+An official daily field log capturing weather observations, trade staffing counts, equipment hours, narrative notes, and progress photos.
+
+---
+
+## E
 
 ### Earned Value Management (EVM)
 A project management technique measuring performance against planned baselines using metrics like Cost Performance Index (CPI) and Schedule Performance Index (SPI).
 
+### Equipment Asset Tag
+A unique barcode/QR code identifier assigned to heavy machinery, power tools, vehicles, and safety equipment.
+
+---
+
+## F
+
 ### First-In-Place (FIP) Checklist
-A quality assurance inspection performed on the initial installation of a trade (e.g., first framed wall, first rough plumbing setup) to confirm design compliance before mass production.
+A quality assurance inspection performed on the initial installation of a trade scope to confirm compliance before mass production begins.
+
+---
+
+## G
 
 ### Geofenced Timecard
-A time tracking log that validates a worker's mobile GPS location against the job site's geographical radius upon clock-in and clock-out.
+A time tracking log that validates a worker's mobile GPS location against the job site's geographical coordinates and fence radius upon clock-in.
+
+---
+
+## I
+
+### Insurance Certificate (COI)
+An ACORD 25 legal document verifying a subcontractor's active General Liability, Workers' Comp, Auto, and Umbrella policy limits.
 
 ### Intelligence Card
-An AI-generated alert card produced by PillarAI when domain events trigger risk threshold detections, requiring project manager approval or rejection.
+An AI-generated risk alert card produced by PillarAI when domain events trigger risk rule evaluations, requiring human PM approval.
 
-### Retainage
-A contractual percentage (typically 5%–10%) withheld from progress payments until final contract completion.
+---
+
+## L
+
+### Lead Time
+The duration in calendar days required for a manufacturer to fabricate and deliver long-lead materials to a job site.
+
+### Lien Waiver
+A legal document signed by a subcontractor or supplier waiving mechanic's lien rights in exchange for payment (Conditional or Unconditional).
+
+---
+
+## M
+
+### Mastra Agent Framework
+The multi-agent AI framework powering PillarAI (`apps/ai`), executing database query tools and generating risk intelligence cards.
+
+### Monte Carlo Simulation
+A probabilistic simulation method used by PillarAI to compute project completion confidence intervals (P50, P80, P95).
+
+---
+
+## P
+
+### Punch List (Snag List)
+A list of minor defects, incomplete work, or quality issues identified during walkthroughs prior to final handover.
+
+---
+
+## R
+
+### Retainage (Retention)
+A contractual percentage (typically 5%–10%) withheld from progress payments until substantial completion milestones are met.
+
+### Request for Information (RFI)
+A formal technical inquiry submitted by a contractor to an architect or engineer requesting clarification of drawings or specifications.
+
+### Risk Radar
+A computed 0.00 to 100.00 project scorecard synthesizing Schedule, Financial, Safety, Quality, and Compliance risk dimensions.
+
+---
+
+## S
+
+### Schedule Baseline
+An immutable JSON snapshot of all active project tasks, start/due dates, and dependencies captured at a specific milestone.
 
 ### Subcontractor Genome
 A 6-dimension quantitative scorecard (0.00 to 100.00) calculated by Pillar to grade subcontractor performance across past projects.
 
-### TRIR
-Total Recordable Incident Rate. The standard OSHA rate of work-related injuries per 200,000 hours worked.
+---
+
+## T
+
+### Three-Way Matching
+The reconciliation of Purchase Orders, physical Delivery Receipts, and Vendor Invoices before approving AP payment.
+
+### Total Recordable Incident Rate (TRIR)
+The standard OSHA metric calculating total work-related recordable injuries per 200,000 hours worked.
+
+### Toolbox Talk
+A short, 5-to-10 minute pre-shift job site safety briefing with digital worker attendance sign-offs.

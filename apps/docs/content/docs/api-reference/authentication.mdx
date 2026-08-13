@@ -1,20 +1,41 @@
 ---
 title: Auth & Session API Reference
-description: API endpoints for user login, registration, token refresh, and tenant membership validation.
+description: Fastify REST API endpoints for user authentication, Argon2 password verification, JWT access tokens, refresh cookies, and tenant context.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { TypeTable } from 'fumadocs-ui/components/type-table';
+
+## Authentication Architecture
+
+Pillar API endpoints authenticate requests using standard HTTP Bearer JSON Web Tokens (JWT):
+
+```http
+Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9...
+```
+
+- **JWT Claims**: Each access token contains `userId`, `tenantId`, `role`, and token expiration (`exp`).
+- **Fastify Auth Guard**: The `auth-guard.plugin.ts` validates token signatures and derives `request.tenantId` on every request.
 
 ---
 
 ## 1. User Login
-`POST /api/docs/auth/login`
+`POST /api/v1/auth/login`
 
-Validates user credentials (Argon2 hash check) and returns access token.
+Validates user credentials against stored Argon2 password hashes and returns a JWT access token along with an HTTP-only refresh token cookie.
 
-### Request Body
+### Zod Request Validation Schema
+```typescript
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8),
+});
+```
+
+### Request Example
 ```json
 {
-  "email": "pm@acme-construction.com",
+  "email": "pm@apex-construction.com",
   "password": "SecurePassword123!"
 }
 ```
@@ -22,19 +43,45 @@ Validates user credentials (Argon2 hash check) and returns access token.
 ### Response `200 OK`
 ```json
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6...",
+  "accessToken": "eyJhbGciOiJSUzI1NiIsInR5cCI6...",
+  "expiresIn": 900,
   "tenantId": "c9b2e8d1-1234-4567-89ab-cdef01234567",
   "user": {
-    "id": "u123",
-    "email": "pm@acme-construction.com",
-    "name": "Jane Doe"
+    "id": "usr-101",
+    "email": "pm@apex-construction.com",
+    "name": "Sarah Chen",
+    "role": "manager"
   }
 }
 ```
 
 ---
 
-## 2. Refresh Access Token
-`POST /api/docs/auth/refresh`
+## 2. Organization Registration
+`POST /api/v1/auth/register`
 
-Reads HTTP-only refresh token cookie and issues a fresh JWT access token.
+Creates a new organization tenant and provisions the initial user account as `owner`.
+
+### Request Example
+```json
+{
+  "companyName": "Apex Construction Group",
+  "name": "Sarah Chen",
+  "email": "sarah@apex-construction.com",
+  "password": "StrongPassword2026!"
+}
+```
+
+---
+
+## 3. Refresh Access Token
+`POST /api/v1/auth/refresh`
+
+Reads the secure HTTP-only refresh cookie and issues a new 15-minute JWT access token.
+
+---
+
+## 4. User Logout
+`POST /api/v1/auth/logout`
+
+Invalidates the active refresh token and clears HTTP-only authentication cookies.
