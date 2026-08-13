@@ -1,0 +1,28 @@
+---
+title: Frequently Asked Questions (FAQ)
+description: Frequently asked questions regarding multi-tenant security isolation, subscription billing, mobile web PWA offline behavior, and data retention in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## Security & Multi-Tenancy
+
+### How does Pillar ensure my project financial data is isolated from other companies?
+Pillar enforces **Logical Multi-Tenancy** at the database layer. Every database table query automatically applies `tenantId` filtering derived directly from the authenticated user's cryptographically signed JWT token (`request.tenantId`). Cross-tenant queries are blocked by Fastify security plugins (`auth-guard.plugin.ts` and `tenant.plugin.ts`).
+
+### Can external subcontractors see our internal budget margins?
+No. External trade contractors log in via tokenized access links on the **Subcontractor Portal** (`/portal`). Portal access is strictly scoped to the contractor's explicit assignments — internal cost budgets, developer margins, and other trade bids are completely invisible to external users.
+
+---
+
+## Field Operations & Mobile Behavior
+
+### Can superintendents log daily reports without an active internet connection?
+Yes. The Pillar Mobile Web application caches form inputs locally using IndexedDB. Daily report narrative notes, trade headcounts, and site photos taken offline automatically queue and sync to the cloud once an active cellular or Wi-Fi connection is re-established.
+
+---
+
+## Pricing & Subscription Seats
+
+### How are user subscription seats calculated?
+Subscription plans (*Starter, Professional, Enterprise*) include a base allocation of full platform user seats (`owner`, `admin`, `manager`, `member`). External client portal users (`client`) and subcontractor portal links do not consume paid organization user seats.

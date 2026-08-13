@@ -1,4 +1,4 @@
 {
-  "title": "Workflows",
-  "pages": ["index"]
+  "title": "Cross-Module Workflows",
+  "pages": ["index", "procurement-to-payment", "rfi-to-change-order"]
 }
