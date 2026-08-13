@@ -1,0 +1,43 @@
+---
+title: Spec Section Routing Rules
+description: Automated RFI assignment and ball-in-court routing based on CSI specification sections in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Organizations can define **Spec Section Routing Rules** (`SpecSectionRoutingRule`) to automatically route new RFIs to the correct design reviewer based on the specification section referenced.
+
+For example, an RFI referencing spec section `03-3000 Concrete` can auto-assign to the Lead Structural Engineer with ball-in-court set to `engineer`, avoiding manual dispatch delays.
+
+---
+
+## How Automated Routing Works
+
+When a user submits a new RFI and enters a `specSection` (e.g., `26-0500`):
+
+1. **Rule Lookup**: Pillar searches `SpecSectionRoutingRule` records for `[projectId, specSection]`.
+2. **Auto-Assignment**: If a matching rule exists:
+   - Sets `assignedToId` to the rule's `assigneeId`.
+   - Sets `ballInCourt` to the rule's `defaultBallInCourt` (e.g., `engineer` or `architect`).
+   - Dispatches an immediate assignment notification to the reviewer.
+3. **Fallback**: If no rule matches, assignment defaults to the primary Project Architect.
+
+---
+
+## Setting Up Spec Routing Rules
+
+1. Open your **Project** and navigate to **RFIs** → **Routing Rules**.
+2. Click **+ Add Routing Rule**.
+3. Enter the **Spec Section** code (e.g., `23-0000`).
+4. Select the designated **Reviewer** (User) and **Default Ball-in-Court** party.
+5. Click **Save Rule**.
+
+---
+
+## Related Features
+
+- [RFIs Overview](/docs/rfis) — main RFI workflow
+- [Project Directory](/docs/projects/project-directory) — project contact roster

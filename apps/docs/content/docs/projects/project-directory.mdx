@@ -1,0 +1,133 @@
+---
+title: Project Directory
+description: Manage the stakeholder contacts associated with a project — architects, engineers, owner representatives, and other key personnel.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## What the Project Directory Is
+
+The Project Directory is a per-project roster of stakeholders — the people and companies involved in a construction engagement. Unlike the organization-level team (users with login access), directory contacts are records of external parties: the architect, structural engineer, MEP consultant, owner representative, code inspector, or any other person relevant to the project.
+
+Directory contacts appear throughout Pillar when you need to reference a project stakeholder — for example, when assigning an RFI reviewer, specifying a submittal reviewer, or documenting inspection participants.
+
+---
+
+## Why It Matters
+
+Setting up the project directory early saves time throughout the project lifecycle:
+
+- **RFI routing**: When you create an RFI and set the ball-in-court to "Architect," Pillar references the directory to identify the architect contact for notifications.
+- **Submittal reviews**: Approval chain steps reference directory contacts by role.
+- **Meeting minutes**: Action items can be assigned to directory contacts.
+- **Inspection records**: External inspectors (city inspectors, third-party testing firms) are tracked as directory contacts.
+- **Project communications**: Client-facing project updates can reference the owner representative.
+
+---
+
+## Contact Fields
+
+Each directory contact has the following information:
+
+| Field | Description | Required |
+|---|---|---|
+| **Name** | Full name of the contact | Yes |
+| **Company** | Company or firm name | No |
+| **Role** | Their function on the project | Yes |
+| **Email** | Email address for notifications and communications | No |
+| **Phone** | Phone number | No |
+| **Address** | Mailing or office address | No |
+| **Notes** | Additional context about this contact | No |
+| **Primary** | Whether this is the primary contact for their role | No (defaults to false) |
+
+### Common Roles
+
+The **Role** field is a free-text entry, but these are the most commonly used values in construction projects:
+
+- Architect
+- Structural Engineer
+- MEP Engineer (Mechanical, Electrical, Plumbing)
+- Civil Engineer
+- Owner / Owner Representative
+- General Contractor PM
+- Superintendent
+- Code Inspector
+- Geotechnical Engineer
+- Landscape Architect
+- Interior Designer
+- Environmental Consultant
+
+### Primary Contacts
+
+When multiple contacts share the same role (e.g., two structural engineers from the same firm), you can mark one as the **primary contact**. Pillar uses the primary designation when automated routing needs to select a single recipient for a given role.
+
+---
+
+## Adding Contacts
+
+1. Open the project and navigate to the **Directory** or **Contacts** section.
+2. Click **Add Contact**.
+3. Fill in the contact's name, company, role, and contact information.
+4. If this is the primary contact for their role, check the **Primary** checkbox.
+5. Click **Save**.
+
+> **Screenshot**
+> Add a screenshot showing the Add Contact form with fields filled in.
+>
+> The screenshot should highlight:
+> - Name and company fields
+> - Role field
+> - Primary contact checkbox
+> - Save button
+
+---
+
+## Editing and Removing Contacts
+
+To edit a contact, click on their name in the directory list and update the relevant fields. Changes are saved immediately.
+
+To remove a contact, click the delete action on their row. Removing a contact does not affect historical records — past RFIs, submittals, and meeting minutes that referenced this contact retain the original information.
+
+---
+
+## Permissions
+
+| Action | Required Role |
+|---|---|
+| View directory contacts | All roles |
+| Add or edit contacts | Owner, Admin, or Manager |
+| Delete contacts | Owner, Admin, or Manager |
+
+---
+
+## Example
+
+A project manager creates a new project for a mixed-use development. She adds the following contacts to the directory:
+
+| Name | Company | Role | Primary |
+|---|---|---|---|
+| Sarah Chen | Greenfield Associates | Architect | ✅ |
+| James Rivera | Greenfield Associates | Architect | — |
+| Michael Park | TRC Engineering | Structural Engineer | ✅ |
+| Priya Sharma | Apex MEP Group | MEP Engineer | ✅ |
+| David Thompson | Capital Development | Owner Representative | ✅ |
+
+When she later creates an RFI referencing spec section 03-3000 (Concrete) and sets ball-in-court to "Engineer," Pillar uses the directory to identify Michael Park as the primary Structural Engineer and sends him a notification.
+
+---
+
+## Related Features
+
+- [Creating a Project](/docs/projects/create-project) — project setup including when to add contacts
+- [RFIs](/docs/rfis) — how directory contacts are used in RFI routing
+- [Submittals](/docs/submittals) — approval chain assignment from directory
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card title="Project Settings" href="/docs/projects/project-settings" description="Configure GPS coordinates, geofencing, and client portal access." />
+  <Card title="RFIs" href="/docs/rfis" description="Learn how RFIs use directory contacts for ball-in-court routing." />
+</Cards>

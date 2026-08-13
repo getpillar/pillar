@@ -1,32 +1,166 @@
 ---
-title: Projects Overview
-description: Managing construction projects, statuses, metrics, and multi-site portfolios in Pillar.
+title: Projects
+description: Create and manage construction projects — the central workspace that connects budgets, tasks, field operations, procurement, and compliance in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-In Pillar, a **Project** represents an active or planned real estate development or construction job site. It serves as the primary organizational boundary linking all field, financial, equipment, document, and workforce operations.
+## What Projects Are
+
+A project in Pillar represents a single construction engagement — a job site, a development phase, or a construction contract. It is the primary organizational unit that connects all operational data: budgets, tasks, daily reports, RFIs, submittals, purchase orders, change orders, inspections, equipment assignments, timecards, and documents.
+
+When your organization creates a project, Pillar sets up the workspace for that engagement. From that point forward, every budget item, every purchase order, every field report, and every RFI exists within the context of that project.
+
+---
+
+## Why Projects Matter
+
+Without a project, there is no context for any other activity in Pillar. You cannot create a budget item without a project. You cannot file a daily report without a project. You cannot issue a purchase order without a project.
+
+Projects also provide the boundary for:
+
+- **Financial tracking** — all costs, revenues, and budget variances roll up to the project level
+- **Schedule management** — task dependencies, baselines, and completion tracking are project-scoped
+- **Access control** — project contacts determine who receives RFI notifications and submittal review assignments
+- **Analytics** — Risk Radar scores, project forecasts, and cash flow projections are calculated per project
+- **Geofencing** — each project defines its own GPS coordinates and fence radius for timecard validation
 
 ---
 
 ## Project Status Lifecycle
 
-Projects move through six defined operational statuses:
+Every project moves through a defined set of statuses. The current status determines what operations are available.
 
 ```
-planning ──> active ──> on_hold ──> completed ──> archived (or cancelled)
+Planning ──→ Active ──→ On Hold ──→ Completed ──→ Archived
+                                        └──→ Cancelled
 ```
 
-| Status | Description | Permitted Actions |
+| Status | What It Means | What You Can Do |
 |---|---|---|
-| `planning` | Initial scope definition, budget estimation, and design phase. | Full editing, budget setup, task planning. |
-| `active` | Active construction on site. Field reporting and time tracking enabled. | Daily reports, timecards, pay apps, RFIs, PO issuance. |
-| `on_hold` | Construction temporarily paused due to weather, funding, or permits. | View-only for field ops; admin edits allowed. |
-| `completed` | Construction finished, punch list items closed, retainage released. | Retainage release, final pay app processing, archiving. |
-| `archived` | Project finalized and preserved for historical compliance. | Read-only access across all modules. |
-| `cancelled` | Project abandoned prior to completion. | Read-only record keeping. |
+| **Planning** | Pre-construction phase. Scope definition, budget estimation, and design work. | Full editing: create budget items, add team contacts, plan tasks, configure settings |
+| **Active** | Construction is underway. This is the primary operational state. | All operations: daily reports, timecards, RFIs, purchase orders, inspections, pay applications |
+| **On Hold** | Construction temporarily paused — weather, funding, permits, or owner decision. | View-only for field operations; admin and financial edits still allowed |
+| **Completed** | Construction finished. Punch list items closed, final inspections passed. | Retainage release, final payment application processing, archiving preparation |
+| **Archived** | Project finalized and preserved for historical compliance and audit records. | Read-only access across all modules |
+| **Cancelled** | Project abandoned before completion. | Read-only record keeping |
+
+<Callout type="info">
+  Status transitions are logged in the Activity Log. Each transition records who changed the status, when, and from which previous state.
+</Callout>
+
+### When to Use Each Status
+
+**Planning → Active**: Transition when the Notice to Proceed (NTP) is issued or when construction activity begins on site. This enables daily reporting, timecard clock-in, and inspection scheduling.
+
+**Active → On Hold**: Use when construction must pause temporarily. Field operations become view-only, but administrative and financial work continues — budget adjustments, change order processing, and vendor communications remain active.
+
+**Active → Completed**: Transition when the project reaches substantial completion. All punch list items should be closed, final inspections passed, and the last payment application submitted. The project stays in Completed status while retainage release and final closeout processing occurs.
+
+**Completed → Archived**: Archive when all financial and compliance closeout is finished — final retainage released, all lien waivers collected, and audit documentation compiled. Archived projects are read-only but remain searchable and accessible for future reference.
 
 ---
 
-## Geofenced Timecards Configuration
+## Key Project Fields
 
-Every project contains a `geofenceRadius` setting (default: 150 meters). When field workers submit timecard clock-in entries via mobile devices, Pillar calculates the Haversine distance between the worker's GPS coordinate and the project's `latitude`/`longitude`. Clock-in events outside the geofence radius are flagged as `clockInWithinFence = false` for superintendent review.
+When you create a project, several fields shape how the project operates throughout its lifecycle:
+
+### Location & Geofencing
+
+| Field | Purpose |
+|---|---|
+| **Address / City / State / Postal Code** | Physical location of the job site, used in per diem calculations and on exported documents |
+| **Latitude / Longitude** | GPS coordinates used for geofenced timecard validation |
+| **Geofence Radius** | Distance in meters (default: 150) from the project coordinates within which timecard clock-in is considered valid |
+
+When a worker clocks in via the mobile interface, Pillar calculates the distance between the worker's GPS position and the project's coordinates using the Haversine formula. Clock-in events outside the geofence radius are flagged for superintendent review.
+
+### Schedule
+
+| Field | Purpose |
+|---|---|
+| **Start Date** | Planned construction start (or NTP date) |
+| **Estimated Completion** | Target completion date for schedule tracking |
+| **Actual End** | Populated when the project reaches Completed status |
+
+Schedule dates feed into analytics. Project forecasts compare planned vs. predicted completion, and schedule variance appears on Risk Radar calculations.
+
+### Financial
+
+| Field | Purpose |
+|---|---|
+| **Budget** | Total contract value for the project |
+| **Currency** | Operating currency (defaults to the organization's setting) |
+
+The project budget is the starting point for financial tracking. As budget items are created, expenses logged, and change orders approved, Pillar tracks actual costs against this baseline.
+
+### Client Portal
+
+| Field | Purpose |
+|---|---|
+| **Client Access Enabled** | Toggle to allow external client access through the customer portal |
+| **Client Access Token** | Auto-generated unique token for portal authentication |
+
+When enabled, clients can log in to view project progress updates, construction milestones, and submit support tickets.
+
+---
+
+## What Belongs to a Project
+
+A project acts as the parent for the following records:
+
+| Category | Records |
+|---|---|
+| **Financial** | Budget items, expenses, budget transfers, purchase orders, payment applications, retainage records, change orders, financial ledger entries, check run items, per diem records, lien waivers |
+| **Field Operations** | Daily reports, inspections, FIP checklists, concrete pours, utility locates, site logistics plans, weather delays, photos |
+| **Communications** | RFIs, submittals, meeting minutes, project updates |
+| **Schedule** | Tasks, schedule baselines, punch list items |
+| **Resources** | Equipment assignments, shift assignments, timecards, tool crib items, dumpster swaps |
+| **Compliance** | Safety incidents, safety risk snapshots, insurance certificates (project-scoped), toolbox talks |
+| **Documents** | Documents, document versions, blueprint pins |
+| **Analytics** | Project forecasts, cash flow forecasts, project risk scores, intelligence cards |
+| **Contacts** | Project directory contacts |
+| **Real Estate** | Towers, floors, units (for development projects) |
+
+---
+
+## Permissions
+
+| Action | Required Role |
+|---|---|
+| Create a project | Owner, Admin, or Manager |
+| Edit project details | Owner, Admin, or Manager |
+| Change project status | Owner, Admin, or Manager |
+| View a project | All roles (including Viewer and Client via portal) |
+| Delete a project | Owner or Admin |
+
+> **Screenshot**
+> Add a screenshot showing the Projects list page with several projects in different statuses.
+>
+> The screenshot should highlight:
+> - Project cards or table rows with names and status badges
+> - Status filter controls
+> - New Project button
+
+---
+
+## Related Features
+
+- [Creating a Project](/docs/projects/create-project) — step-by-step project creation guide
+- [Project Directory](/docs/projects/project-directory) — managing stakeholder contacts
+- [Project Settings](/docs/projects/project-settings) — configuring GPS, geofencing, and client portal
+- [Project Updates](/docs/projects/project-updates) — internal and client communications
+- [Weather Delays](/docs/projects/weather-delays) — documenting schedule impact from weather events
+- [Budget & Finance](/docs/budget-finance) — setting up and managing project budgets
+- [Tasks & Scheduling](/docs/tasks) — task management and schedule baselines
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card title="Create a Project" href="/docs/projects/create-project" description="Step-by-step guide to creating and configuring a new construction project." />
+  <Card title="Budget & Finance" href="/docs/budget-finance" description="Set up budget items, cost codes, and financial tracking for your project." />
+  <Card title="Field Operations" href="/docs/field-operations" description="Start filing daily reports, inspections, and FIP checklists." />
+</Cards>

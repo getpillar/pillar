@@ -1,10 +1,4 @@
 {
-  "title": "RFIs",
-  "pages": [
-    "index",
-    "create-rfi",
-    "ball-in-court-workflow",
-    "impact-assessment",
-    "spec-routing-rules"
-  ]
+  "title": "Requests for Information (RFIs)",
+  "pages": ["index", "ball-in-court", "spec-routing"]
 }

@@ -1,30 +1,169 @@
 ---
-title: Workspace & Interface Guide
-description: Understanding dashboard views, global search, navigation controls, and notification settings.
+title: Workspace & Organizations
+description: Understand how Pillar organizes data by organization, how multi-tenancy works, and how to manage your workspace settings.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-Pillar's user interface is designed for rapid navigation across multiple active job sites and operational modules.
+## How Organizations Work
+
+Every Pillar account operates within an **organization** (also called a tenant). An organization represents your company — whether that's a general contracting firm, a real estate developer, a construction management company, or a subcontractor.
+
+When you first register for Pillar, the system creates an organization and assigns you as its **Owner**. From there, you invite team members, configure settings, and start creating projects.
+
+### Data Isolation
+
+All data in Pillar is scoped to your organization. This means:
+
+- Your projects, budgets, documents, and subcontractor records are visible only to members of your organization.
+- A user who belongs to a different organization cannot see, search, or access your data — even if they know the record IDs.
+- This isolation is enforced at the database level, not just in the user interface. Every query the system executes is automatically filtered by your organization's identifier.
+
+This design is called **logical multi-tenancy**. All organizations share the same Pillar infrastructure, but their data is strictly separated.
+
+### Multiple Organizations
+
+A single Pillar user account (identified by email address) can belong to multiple organizations. This is common for:
+
+- **Consultants** who work with several general contractors
+- **Architects or engineers** who participate in projects across different firms
+- **Executives** who oversee separate business entities under a parent company
+
+Each organization membership is independent. A user might be an **Admin** in one organization and a **Member** in another.
+
+#### Switching Organizations
+
+When you belong to multiple organizations, Pillar displays a **tenant switcher** in the navigation header. Click it to switch your active workspace. After switching:
+
+- The sidebar navigation refreshes to show projects and data from the selected organization.
+- All subsequent actions occur within the context of that organization.
+- Your role and permissions update to match your membership in the selected organization.
+
+> **Screenshot**
+> Add a screenshot showing the tenant switcher dropdown in the navigation header.
+>
+> The screenshot should highlight:
+> - Current organization name displayed in the header
+> - Dropdown list showing available organizations
+> - Visual indicator of the currently selected organization
 
 ---
 
-## Navigation & Controls
+## Organization Settings
 
-### Top Header Bar
-- **Tenant Switcher**: Located in the top-left dropdown. Allows users belonging to multiple organizations to switch active tenant context seamlessly (sending `X-Tenant-ID` headers automatically).
-- **Command Palette (`Ctrl+K` or `⌘K`)**: Instant search across projects, RFIs, purchase orders, budget items, workers, and documents.
-- **PillarAI Drawer**: Toggle the AI assistant panel from any page to ask project questions, analyze change order impacts, or evaluate schedule risks.
-- **Notification Center**: Bell icon displaying real-time alerts for RFI ball-in-court updates, pending purchase order approvals, and expiring subcontractor compliance certificates.
+Organization-wide settings affect all projects and users within your workspace. Only users with the **Owner** or **Admin** role can modify these settings.
 
-### Main Navigation Sidebar
-Collapsible side menu grouped into primary domain workflows:
-1. **Dashboard & Portfolio**: Project health overview, Risk Radar scorecards, recent activity.
-2. **Projects**: Active project list, gantt timelines, tasks, weather delays.
-3. **Financials**: Budgets, expenses, pay applications, retainage records, check runs.
-4. **Procurement**: Purchase orders, vendor directory, bid leveling, lien waivers.
-5. **Field Ops**: Daily logs, site inspections, FIP checklists, concrete pours.
-6. **Communications**: RFIs, submittals, meeting minutes.
-7. **Assets & Labor**: Equipment registry, tool crib checkout, worker pool, geofenced timecards.
-8. **Compliance & Safety**: Insurance certificates (COI), safety incident logs, toolbox talks.
-9. **Properties & Sales**: Property hierarchy, lead management, customer portal.
-10. **PillarAI**: Intelligence card approval feed and AI run history.
+### General Settings
+
+Access via **Settings** → **General Settings** in the sidebar.
+
+| Setting | Description |
+|---|---|
+| **Organization Name** | Your company's display name, shown in the sidebar and on exported documents |
+| **Logo** | Company logo, used in the sidebar header and on PDF exports (payment applications, owner reports) |
+| **Slug** | URL-friendly identifier for your organization |
+| **Plan** | Current subscription tier (Free, Pro, Enterprise) — determines available features and usage limits |
+
+### Default Values
+
+Some settings establish defaults that apply across all new projects:
+
+| Setting | Description | Example |
+|---|---|---|
+| **Default Currency** | Currency used for new project budgets | USD, CAD, GBP, EUR |
+| **Default Retainage %** | Standard retainage percentage applied to new subcontractor payment applications | 10% |
+| **Default Geofence Radius** | GPS validation radius for timecard clock-in | 150 meters |
+
+<Callout type="info">
+  These defaults can be overridden at the project level. For example, one project might use a 5% retainage rate while another uses 10%.
+</Callout>
+
+---
+
+## Organization-Level Entities
+
+Several types of records live at the organization level rather than inside a single project. These shared resources can be referenced across multiple projects:
+
+### Subcontractors
+
+Trade partners your organization works with. Each subcontractor record includes company details, trade specialties, license information, insurance certificates, and a performance scorecard (the **Subcontractor Genome**). When you create a bid package or assign an inspection, you can reference subcontractors from your organization's directory.
+
+See [Subcontractor Management](/docs/subcontractors) for details.
+
+### Vendors
+
+Material suppliers and service providers. Vendor records track contact information, payment terms, tax ID, and performance scores. When creating a purchase order, you select from your organization's vendor list.
+
+See [Vendors](/docs/procurement) for details.
+
+### Workers
+
+Field personnel — laborers, foremen, operators, electricians, and other trade workers. Worker records track certifications, skills, availability, and maximum weekly hours. Workers are assigned to projects through shift assignments and tracked through geofenced timecards.
+
+See [Labor & Workforce](/docs/labor) for details.
+
+### Equipment
+
+Physical assets your organization owns or leases — tools, vehicles, heavy equipment, and safety gear. Equipment records include asset tags, manufacturer details, condition assessments, maintenance schedules, and current project assignments. Equipment moves between projects through the check-in/check-out system.
+
+See [Equipment & Assets](/docs/equipment) for details.
+
+### Cost Codes
+
+Your organization's standardized cost classification library, typically based on the CSI MasterFormat system. Cost codes are shared across all projects, ensuring consistent budget categorization. Cost codes support a parent-child hierarchy for detailed sub-categorization.
+
+See [CSI Cost Codes](/docs/reference/csi-cost-codes) for the full reference.
+
+---
+
+## Team Management
+
+### Viewing Team Members
+
+Navigate to **Team Settings** (in the System section of the sidebar) to see all members of your organization. The team list shows each member's name, email, role, and the date they joined.
+
+### Inviting New Members
+
+Click **Invite Member** to send an invitation. Enter the email address and select a role. The invited person receives an email with a link to accept the invitation and create their account (or link their existing account).
+
+<Callout type="warn">
+  Only **Owners** and **Admins** can invite new members or change existing members' roles. If you don't see the invite button, ask your organization administrator for access.
+</Callout>
+
+### Changing Roles
+
+To change a team member's role, find them in the team list and update their role assignment. Role changes take effect immediately — the member's available actions update the next time they load a page.
+
+### Removing Members
+
+Removing a member revokes their access to your organization. Their past activity (created projects, filed reports, submitted RFIs) remains in the system for audit purposes, but they can no longer sign in to your workspace.
+
+---
+
+## Subscription Plans
+
+Pillar offers three subscription tiers that determine available features and usage limits:
+
+<Tabs items={['Free', 'Pro', 'Enterprise']}>
+  <Tab value="Free">
+    Designed for small teams evaluating the platform. Includes core project management, basic budget tracking, and limited user seats.
+  </Tab>
+  <Tab value="Pro">
+    Full access to all platform modules including analytics, PillarAI intelligence cards, and advanced compliance tracking. Supports larger teams and more concurrent projects.
+  </Tab>
+  <Tab value="Enterprise">
+    Everything in Pro, plus dedicated support, custom integrations, advanced RBAC customization, SSO, and higher usage limits. Designed for large construction firms managing enterprise portfolios.
+  </Tab>
+</Tabs>
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card title="Navigation Guide" href="/docs/getting-started/navigation-guide" description="Learn how to navigate the Pillar interface, use the command palette, and find what you need." />
+  <Card title="Roles & Permissions" href="/docs/administration/roles-permissions" description="See the complete permissions matrix and understand what each role can do." />
+  <Card title="Quick Start Guide" href="/docs/getting-started/quick-start" description="Walk through creating your first project." />
+</Cards>

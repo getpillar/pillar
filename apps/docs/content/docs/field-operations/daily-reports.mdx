@@ -1,18 +1,58 @@
 ---
-title: Daily Reports (Field Logs)
-description: Capture weather, crew headcounts, trade hours, equipment logs, and site notes on daily field reports.
+title: Daily Field Reports (Daily Logs)
+description: Capture weather, trade labor headcounts, equipment usage, site notes, and photo documentation in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
 
-Superintendents create **Daily Reports** (`DailyReport`) to document site conditions and operational progress every working day.
+## Overview
+
+A **Daily Report** (`DailyReport`) provides an official timestamped record of daily job site activities, working conditions, sub-trade staffing, and progress.
+
+Field superintendents log daily reports at the end of each shift. Daily logs create an immutable historical record essential for resolving contractor delay claims, schedule disputes, and owner inquiries.
 
 ---
 
 ## Daily Report Sections
 
-- **Weather Log**: Temperature high/low, sky conditions (clear, rain, snow, wind), site condition notes.
-- **Trade Labor Headcount**: Number of workers on site per subcontractor and total hours worked.
-- **Equipment Log**: Active vs. idle machinery on site and meter readings.
-- **Site Incidents & Safety**: Near misses, first aid cases, or safety violations logged during the shift.
-- **Work Performed Notes**: Detailed summary of work completed across project zones.
-- **Site Photos**: Linked progress photos (`Photo`).
+Each daily report contains structured logs across 6 core operational areas:
+
+### 1. Weather Log
+Captures high/low temperatures, precipitation, wind conditions, and weather delays (`WeatherDelay`).
+
+### 2. Labor & Subcontractor Headcounts
+Tracks total workers on site grouped by subcontractor trade (e.g., *Framing: 12 workers*, *Electrical: 6 workers*).
+
+### 3. Equipment Usage
+Logs equipment active vs standby hours and meter readings.
+
+### 4. Progress Notes & Site Events
+Narrative notes detailing work accomplished, inspections held, visitors on site, and material deliveries.
+
+### 5. Safety Observations
+Near misses, safety hazard corrections, and toolbox talks conducted.
+
+### 6. Photo Documentation (`Photo`)
+High-resolution photos with captions, category tags (`progress`, `issue`, `safety`, `before`, `after`), and location metadata.
+
+---
+
+## Status Workflow
+
+```
+draft ──→ submitted ──→ approved
+```
+
+1. **Draft**: Created throughout the workday on a mobile tablet or smartphone.
+2. **Submitted**: Locked by the Superintendent at shift end.
+3. **Approved**: Certified by the Project Manager. Feeds into Owner Weekly Reports.
+
+---
+
+## Related Features
+
+- [Weather Delays](/docs/projects/weather-delays) — weather delay logging
+- [Labor & Workforce](/docs/labor) — worker shift assignments
+- [Equipment & Assets](/docs/equipment) — equipment usage logs

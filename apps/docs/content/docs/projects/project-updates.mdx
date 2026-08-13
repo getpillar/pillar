@@ -1,0 +1,70 @@
+---
+title: Project Updates
+description: Publish operational announcements and client-facing communications scoped to a project.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## What Project Updates Are
+
+Project updates are communication records posted to a project. They function as project-scoped announcements — a way to broadcast information to team members or external clients without leaving the platform.
+
+Each update has a **title**, **body** (rich text), and an **audience** setting that controls visibility.
+
+---
+
+## Audience Scoping
+
+| Audience | Who Can See It |
+|---|---|
+| **Internal** | Organization team members with access to the project |
+| **Client** | External clients accessing the project through the Customer Portal, in addition to internal team members |
+
+Internal updates are for your team — construction progress notes, schedule change notices, coordination updates, safety bulletins. Client updates are visible to both your team and the project's external stakeholders.
+
+<Callout type="info">
+  Client updates only appear in the Customer Portal if the project has **Client Access Enabled** in [Project Settings](/docs/projects/project-settings). If client access is disabled, client-scoped updates exist in the system but are not visible to external users.
+</Callout>
+
+---
+
+## Creating an Update
+
+1. Open the project and navigate to the **Updates** section.
+2. Click **New Update**.
+3. Enter a **Title** — a brief headline summarizing the update.
+4. Write the **Body** — the full content of the announcement.
+5. Select the **Audience** — Internal or Client.
+6. Click **Post**.
+
+The update is immediately visible to the appropriate audience. An activity log entry records who posted the update and when.
+
+---
+
+## Use Cases
+
+**Weekly progress summary (Client)**: Post a weekly update summarizing construction progress, milestones achieved, and upcoming activities. Clients see this in their portal alongside construction milestone tracking.
+
+**Schedule change notice (Internal)**: Announce a schedule shift to the project team — for example, a concrete pour rescheduled from Wednesday to Friday due to weather.
+
+**Safety bulletin (Internal)**: Communicate a site safety reminder or new procedure to all team members with project access.
+
+**Owner notification (Client)**: Inform the property owner about a significant event — permit approval, topping out ceremony, or substantial completion achieved.
+
+---
+
+## Permissions
+
+| Action | Required Role |
+|---|---|
+| View internal updates | All team members with project access |
+| View client updates | All team members + clients with portal access |
+| Create or edit updates | Owner, Admin, or Manager |
+| Delete updates | Owner or Admin |
+
+---
+
+## Related Features
+
+- [Project Settings](/docs/projects/project-settings) — enable client portal access
+- [Customer Portal](/docs/customer-portal) — how clients view project updates

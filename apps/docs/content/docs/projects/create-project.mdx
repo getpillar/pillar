@@ -1,45 +1,184 @@
 ---
-title: Creating & Managing Projects
-description: Step-by-step documentation for creating projects, setting parameters, and managing status transitions.
+title: Creating a Project
+description: Step-by-step guide to creating a new construction project in Pillar, including location setup, budget configuration, and team assignment.
 ---
 
 import { Steps } from 'fumadocs-ui/components/steps';
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
+## Before You Start
 
-This guide covers creating a new construction project, configuring location parameters, setting client portal access, and updating project lifecycles.
+To create a project, you need:
 
----
-
-## Required Permissions
-
-To create or edit projects, your user account must have one of the following tenant roles:
-- `owner`
-- `admin`
-- `manager`
+- A Pillar account with the **Owner**, **Admin**, or **Manager** role
+- Basic project information: name, type, location, schedule dates, and contract budget
+- GPS coordinates for the job site (if you plan to use geofenced timecards)
 
 ---
 
-## Step-by-Step Instructions
+## Creating the Project
 
 <Steps>
-  ### Open Project Creation Modal
-  Navigate to **Projects** in the main sidebar and click **+ New Project** in the upper right header.
+  ### Open the Projects Page
 
-  ### Complete Basic Info
-  - **Project Name**: Unique title (e.g., `Oakwood Commercial Tower Phase II`).
-  - **Project Type**: Select from `commercial`, `residential`, `industrial`, `infrastructure`, `mixed_use`.
-  - **Description**: Detailed summary of contract scope.
+  Click **Projects** in the sidebar navigation. The Projects page displays all existing projects in your organization.
 
-  ### Configure Address & Coordinates
-  - Enter physical street address, city, state, postal code, and country.
-  - Set exact **Latitude** and **Longitude** (required for geofenced timecard validation).
-  - Define **Geofence Radius** in meters (default: `150`).
+  ### Start a New Project
 
-  ### Define Schedule & Financial Baselines
-  - **Start Date** and **Estimated Completion Date**.
-  - **Contract Budget** (e.g., `$12,500,000.00`) and **Currency** (`USD`, `EUR`, `CAD`, `GBP`).
+  Click the **+ New Project** button in the upper right corner. The project creation form opens.
 
-  ### Enable Client Portal Access (Optional)
-  - Toggle **Client Access Enabled** to allow external project owners or clients to log in via a dedicated tokenized portal.
-  - Generates a unique `clientAccessToken` for client portal authentication.
+  > **Screenshot**
+  > Add a screenshot showing the Projects page with the New Project button highlighted.
+  >
+  > The screenshot should highlight:
+  > - The + New Project button
+  > - Existing projects list (if any)
+
+  ### Enter Basic Information
+
+  Fill in the core project details:
+
+  | Field | What to Enter | Example |
+  |---|---|---|
+  | **Project Name** | A descriptive name that your team will recognize | "Riverside Tower Phase 1" |
+  | **Description** | Brief summary of the project scope | "12-story residential tower with ground-floor retail" |
+  | **Project Type** | Construction category | Commercial, Residential, Industrial, Infrastructure, Mixed-Use |
+  | **Status** | Initial status — leave as "Planning" for new projects | Planning |
+
+  <Callout type="info">
+    The project name must be unique within your organization. Choose a name that distinguishes this project from others — include the phase, lot number, or location identifier if your organization manages multiple similar projects.
+  </Callout>
+
+  ### Set the Location
+
+  Enter the physical job site address:
+
+  | Field | Example |
+  |---|---|
+  | **Address** | 1200 Harbor Boulevard |
+  | **City** | Austin |
+  | **State** | Texas |
+  | **Postal Code** | 78701 |
+  | **Country** | United States |
+
+  If you plan to use **geofenced timecards**, also set:
+
+  | Field | Purpose | Example |
+  |---|---|---|
+  | **Latitude** | GPS latitude of the job site center | 30.2672 |
+  | **Longitude** | GPS longitude of the job site center | -97.7431 |
+  | **Geofence Radius** | Maximum distance (in meters) from the site center for valid clock-in | 150 |
+
+  The geofence radius defines the circle around the project coordinates. When a worker clocks in, Pillar checks whether their GPS position falls within this circle. Clock-in events outside the radius are flagged as out-of-fence for superintendent review.
+
+  > **Screenshot**
+  > Add a screenshot showing the location fields in the project creation form.
+  >
+  > The screenshot should highlight:
+  > - Address fields
+  > - Latitude/longitude inputs
+  > - Geofence radius field
+
+  ### Define the Schedule
+
+  Set the project timeline:
+
+  | Field | Purpose |
+  |---|---|
+  | **Start Date** | Planned or contractual construction start date |
+  | **Estimated Completion** | Target completion date |
+
+  These dates are used for schedule tracking, project forecasting, and timeline display in the portfolio view.
+
+  ### Set the Contract Budget
+
+  Enter the initial financial baseline:
+
+  | Field | Purpose | Example |
+  |---|---|---|
+  | **Budget** | Total contract value for the project | $12,500,000.00 |
+  | **Currency** | Operating currency | USD |
+
+  This top-level budget figure is the starting point. You'll break it down into detailed budget items (by cost code) after the project is created. See [Budget & Finance](/docs/budget-finance) for details.
+
+  ### Save the Project
+
+  Click **Create** to save the project. Pillar creates the project in **Planning** status and redirects you to the project detail page.
+
+  > **Screenshot**
+  > Add a screenshot showing the completed project creation form just before saving.
+  >
+  > The screenshot should highlight:
+  > - All filled fields
+  > - Create / Save button
 </Steps>
+
+---
+
+## After Creating the Project
+
+Once the project exists, complete these setup tasks before transitioning to Active status:
+
+### 1. Set Up the Budget
+
+Navigate to the **Budget** tab and create budget items for each cost area. Link items to CSI cost codes and set alert thresholds. This is the financial foundation for the project — purchase orders, expenses, and payment applications all reference budget items.
+
+→ See [Budget & Finance](/docs/budget-finance)
+
+### 2. Add Project Contacts
+
+Open the **Project Directory** and add the key stakeholders: architect, structural engineer, MEP engineer, owner representative, and any other project team members. These contacts are referenced when creating RFIs and assigning submittal reviews.
+
+→ See [Project Directory](/docs/projects/project-directory)
+
+### 3. Configure Spec Section Routing
+
+If your project will use RFIs, set up spec section routing rules. These rules automatically assign incoming RFIs to the correct reviewer based on the specification section referenced. For example, all concrete-related RFIs route to the structural engineer.
+
+→ See [RFIs](/docs/rfis)
+
+### 4. Add Subcontractors
+
+Link subcontractors from your organization's directory to this project. This enables bid package creation, subcontractor portal access, and payment application processing.
+
+→ See [Subcontractors](/docs/subcontractors)
+
+### 5. Transition to Active
+
+When the Notice to Proceed is issued or construction begins, change the project status from **Planning** to **Active**. This enables daily reporting, timecard clock-in, inspection scheduling, and full field operations.
+
+---
+
+## Example Scenario
+
+A project manager at Apex Construction is starting a new engagement: a 12-story residential development called "Riverside Tower Phase 1" in Austin, Texas.
+
+1. She opens Pillar and clicks **Projects → + New Project**.
+2. She enters the project name, selects "Residential" as the type, and writes a brief description.
+3. She enters the job site address and sets GPS coordinates (30.2672, -97.7431) with a 200-meter geofence radius — larger than the default because the site includes a staging area across the street.
+4. She sets the start date to March 1 and estimated completion to November 30, with a contract budget of $18,400,000.
+5. After saving, she opens the Budget tab and creates budget items for earthwork, concrete, structural steel, MEP rough-in, and finishes — each linked to the appropriate CSI division code.
+6. She adds the architect (Greenfield Associates), the structural engineer (TRC Engineering), and the owner representative (Capital Development Group) to the project directory.
+7. She sets up spec section routing so that Division 03 RFIs auto-route to TRC Engineering.
+8. Two weeks later, when the excavation permit is approved and site mobilization begins, she changes the project status from Planning to Active.
+
+---
+
+## Common Mistakes
+
+**Setting the geofence radius too small.** If the job site includes laydown areas, parking, or trailer complexes that are more than 150 meters from the site center, workers in those areas will be flagged as out-of-fence on every clock-in. Measure the full site footprint before setting the radius.
+
+**Skipping the budget setup.** Creating a project without budget items means purchase orders and expenses have nothing to commit against. Set up at least your major cost divisions before issuing the first PO.
+
+**Not adding project contacts before creating RFIs.** RFIs need to be assigned to reviewers. If the project directory is empty, you'll need to manually enter contact information on each RFI instead of selecting from the directory.
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card title="Project Directory" href="/docs/projects/project-directory" description="Add architects, engineers, and stakeholders to your project team." />
+  <Card title="Project Settings" href="/docs/projects/project-settings" description="Configure geofencing, client portal access, and project details." />
+  <Card title="Budget & Finance" href="/docs/budget-finance" description="Build out the budget structure for your project." />
+</Cards>

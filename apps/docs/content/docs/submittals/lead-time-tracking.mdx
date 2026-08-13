@@ -1,0 +1,36 @@
+---
+title: Submittal Lead Time Tracking
+description: Required on-site dates, fabrication lead times, and submittal schedule risk analysis in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Long-lead construction materials (e.g., *custom structural steel*, *air handling units*, *elevators*) require submittal approval weeks or months before installation can begin on site.
+
+Pillar's **Lead Time Tracking** engine monitors submittal review turnaround times against manufacturing lead times (`leadTimeDays`) and required job site delivery dates (`requiredOnSiteDate`).
+
+---
+
+## Submittal Schedule Calculations
+
+```
+Submittal Target Approval Date = Required On-Site Date - Lead Time (Days)
+```
+
+- **`requiredOnSiteDate`**: Date material must arrive on site per the Gantt schedule.
+- **`leadTimeDays`**: Manufacturing fabrication duration + shipping transit days.
+- **Submittal Float**: Days remaining between target approval date and current date.
+
+<Callout type="warn">
+  **Negative Float Alert**: If `current_date + review_duration > target_approval_date`, Pillar flags the submittal as **CRITICAL LEAD TIME RISK** on the project dashboard.
+</Callout>
+
+---
+
+## Related Features
+
+- [Submittals Overview](/docs/submittals) — submittal types and statuses
+- [Task Management](/docs/tasks) — schedule activity dependencies

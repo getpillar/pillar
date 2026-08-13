@@ -1,0 +1,116 @@
+---
+title: Weather Delays
+description: Document construction time lost to weather events for schedule extension claims and historical records.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## What Weather Delays Are
+
+Weather delays are formal records documenting construction time lost due to adverse weather conditions. In construction contracts, schedule extensions are typically allowed for weather days that exceed historical norms. Pillar captures these records so your team has the documentation needed to support time extension requests.
+
+Each weather delay record is linked to a specific project and optionally to a daily report for the same date.
+
+---
+
+## Why Weather Delays Matter
+
+Construction contracts often include provisions for excusable delays — schedule extensions granted when conditions beyond the contractor's control prevent work. Weather is one of the most common excusable delay categories.
+
+To claim a weather delay extension, contractors typically need to document:
+
+- The specific weather event and its type
+- The number of hours or days lost
+- Which trades were affected
+- Whether the delay was reported to the project owner
+
+Without this documentation, schedule extension claims during closeout negotiations become difficult to substantiate. Pillar's weather delay records create a timestamped, searchable log.
+
+---
+
+## Weather Types
+
+Pillar supports the following weather event classifications:
+
+| Type | Description |
+|---|---|
+| `rain` | Precipitation preventing exterior or concrete work |
+| `snow` | Snow accumulation or active snowfall |
+| `ice` | Icing conditions creating safety hazards |
+| `extreme_heat` | Temperatures exceeding safe working thresholds |
+| `extreme_cold` | Temperatures below safe working thresholds |
+| `wind` | High wind conditions preventing crane operation or elevated work |
+| `flooding` | Site flooding from rainfall, river overflow, or drainage failure |
+| `lightning` | Active lightning requiring work stoppage per safety protocols |
+| `hurricane` | Hurricane, tropical storm, or severe storm system |
+| `other` | Any other weather event not covered by the above categories |
+
+---
+
+## Recording a Weather Delay
+
+1. Open the project.
+2. Navigate to the weather delays section (or add a delay through the daily report for that date).
+3. Click **Add Weather Delay**.
+4. Fill in the delay details:
+
+| Field | Description | Required |
+|---|---|---|
+| **Delay Date** | The date the weather event occurred | Yes |
+| **Weather Type** | Category from the list above | Yes |
+| **Hours Lost** | Number of work hours lost (0.5 to 24.0) | Yes |
+| **Full Day Lost** | Whether the entire day was a shutdown | No (defaults to false) |
+| **Description** | Details about the weather conditions | No |
+| **Impacted Trades** | Which trades were unable to work | No |
+| **Reported to Owner** | Whether formal notice was sent to the project owner | No (defaults to false) |
+| **Daily Report** | Link to the daily report for the same date (if one exists) | No |
+
+5. Click **Save**.
+
+---
+
+## Linking to Daily Reports
+
+When a daily report exists for the same date as a weather delay, you can link the two records. This creates a cross-reference so that anyone reviewing the daily report can see the corresponding delay documentation, and vice versa.
+
+Daily reports typically capture weather observations as part of the standard report fields. The weather delay record adds the formal documentation layer needed for contractual schedule extension claims.
+
+---
+
+## Reporting Weather Delays to Owners
+
+The **Reported to Owner** flag tracks whether formal notice was submitted to the project owner. Most construction contracts require timely notification of weather delay claims — check your contract for specific notice requirements (e.g., within 48 hours of the event).
+
+Mark this flag after you've sent the formal notification so your team has a record of compliance with the notice provisions.
+
+---
+
+## Example
+
+During the week of October 12, a tropical storm system brings three days of heavy rain to a residential development project in Houston. The project superintendent logs the following weather delays:
+
+| Date | Type | Hours Lost | Full Day | Impacted Trades | Reported |
+|---|---|---|---|---|---|
+| Oct 12 | rain | 8.0 | ✅ | Concrete, framing, roofing | ✅ |
+| Oct 13 | flooding | 8.0 | ✅ | All trades (site inaccessible) | ✅ |
+| Oct 14 | rain | 4.5 | — | Concrete, exterior finishes | ✅ |
+
+At project closeout, the contractor uses these records to support a 3-day schedule extension claim. The timestamped records, linked to daily reports with weather observations and photos, provide the documentation needed for the claim.
+
+---
+
+## Permissions
+
+| Action | Required Role |
+|---|---|
+| View weather delays | All roles with project access |
+| Create or edit weather delays | Owner, Admin, Manager, or Member |
+| Delete weather delays | Owner or Admin |
+
+---
+
+## Related Features
+
+- [Daily Reports](/docs/field-operations/daily-reports) — daily field reporting that captures weather observations
+- [Project Settings](/docs/projects/project-settings) — project configuration
+- [Tasks & Scheduling](/docs/tasks) — schedule baseline management

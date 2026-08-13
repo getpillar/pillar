@@ -1,48 +1,179 @@
 ---
 title: Getting Started with Pillar
-description: Introduction to the Pillar platform, user personas, workspace architecture, and key capabilities.
+description: Understand the Pillar platform structure, user roles, and how projects, budgets, and field operations connect.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
 
-
-Pillar is an enterprise real-estate and construction management platform built to centralize complex construction workflows, field operations, financial ledgers, and workforce management into a single source of truth.
-
----
-
-## Who Uses Pillar?
-
-| Persona | Key Responsibilities in Pillar | Primary Modules Used |
-|---|---|---|
-| **General Contractors (GCs)** | Overall project delivery, field management, subcontractor coordination, schedule tracking | Projects, Field Ops, Labor, RFIs, Procurement |
-| **Real Estate Developers** | Financial management, portfolio monitoring, budget forecasting, owner weekly reports | Budget & Finance, Analytics, CRM, Properties |
-| **Construction Managers** | Quality assurance, safety compliance, inspection management, change order processing | Field Ops, Inspections, Safety, Change Orders |
-| **Subcontractors** | Submitting pay applications, responding to punch list items, logging daily timecards via portal | Subcontractor Portal, Timecards, RFIs |
-| **Property Buyers / Clients** | Monitoring construction progress, tracking support tickets, submitting warranty claims | Customer Portal, CRM, Properties |
+This page covers the platform structure, user roles, and how Pillar's modules relate to each other. If you haven't read [What is Pillar?](/docs/getting-started/what-is-pillar) yet, start there for context on who the platform serves and what problems it solves.
 
 ---
 
-## Pillar Mental Model
+## Platform Hierarchy
 
-Pillar operates on a hierarchical entity structure anchored by **Logical Multi-Tenancy**:
+Pillar organizes data in a clear hierarchy. Understanding this structure helps you navigate the platform and know where to find things.
 
-```
-Tenant (Organization)
- ├── Users & Tenant Memberships (Owner, Admin, Manager, Member, Viewer, Client)
- ├── Projects
- │    ├── Tasks & Schedule Baselines
- │    ├── Budget Items & Cost Codes (CSI Divisions)
- │    ├── Purchase Orders, Bids & Lien Waivers
- │    ├── Daily Reports, Inspections & FIP Checklists
- │    ├── RFIs, Submittals & Change Orders
- │    ├── Equipment Assignments & Maintenance
- │    ├── Geofenced Timecards & Shift Assignments
- │    └── Documents, Blueprint Pins & Version Approvals
- ├── Subcontractors & Subcontractor Genome
- ├── Real Estate Hierarchy (Towers → Floors → Units)
- └── PillarAI Intelligence Service
-```
+### Organization (Tenant)
 
-<Callout type="warn">
-  **Security Rule**: Every query, transaction, and background job in Pillar strictly enforces `tenantId` boundaries derived from the verified JWT context. Cross-tenant data leakage is prevented at both DB and API layers.
+Your organization is the top-level container. Everything in Pillar — projects, users, subcontractors, vendors, equipment, documents — belongs to an organization. Each organization has its own settings, logo, subscription plan, and team.
+
+When you log in, you're always working within the context of one organization. Users who belong to multiple organizations can switch between them using the tenant switcher in the navigation header.
+
+### Projects
+
+A project represents a single construction engagement — a job site, a development phase, or a construction contract. Projects are the main organizing unit inside an organization.
+
+When you open a project, you gain access to its budget, tasks, daily reports, RFIs, submittals, purchase orders, change orders, inspections, documents, and more. Each project tracks its own:
+
+- **Status**: Planning → Active → On Hold → Completed → Archived (or Cancelled)
+- **Location**: Address, GPS coordinates, and geofence radius for timecard validation
+- **Schedule**: Start date, estimated completion, and actual completion
+- **Budget**: Total contract value and currency
+- **Team**: Project contacts (architects, engineers, owner representatives)
+
+### Organization-Level Entities
+
+Some records exist at the organization level rather than inside a single project. These are shared resources:
+
+- **Users & Team Members** — People who access the platform
+- **Subcontractors** — Trade partners who work across multiple projects
+- **Vendors** — Material suppliers with performance scoring
+- **Workers** — Field personnel with certifications and skills tracking
+- **Equipment** — Physical assets that move between job sites
+- **Cost Codes** — Standardized CSI division codes used across all project budgets
+
+---
+
+## User Roles
+
+Every user in Pillar has a role within the organization. Roles determine what a user can see and do. Pillar supports six roles:
+
+<Tabs items={['Owner', 'Admin', 'Manager', 'Member', 'Viewer', 'Client']}>
+  <Tab value="Owner">
+    Full control over the organization. Can manage billing, delete the organization, and perform all administrative functions. Typically the company principal or account holder.
+
+    **Can do everything an Admin can, plus**: manage organization-level billing and subscription settings.
+  </Tab>
+  <Tab value="Admin">
+    Manages users, roles, and permissions. Can create projects, configure settings, set up integrations, and oversee all platform operations.
+
+    **Typical users**: Office managers, IT administrators, senior project executives.
+  </Tab>
+  <Tab value="Manager">
+    Manages projects, budgets, and operations. Can create projects, approve purchase orders, process change orders, and manage field operations.
+
+    **Typical users**: Project managers, construction managers, superintendents.
+  </Tab>
+  <Tab value="Member">
+    Standard operational access. Can submit RFIs, file daily reports, create tasks, log expenses, and perform day-to-day project work.
+
+    **Typical users**: Field engineers, project engineers, safety officers, procurement coordinators.
+  </Tab>
+  <Tab value="Viewer">
+    Read-only access across the platform. Can view projects, budgets, reports, and documents but cannot create or modify records.
+
+    **Typical users**: Stakeholders, auditors, external consultants with read access.
+  </Tab>
+  <Tab value="Client">
+    Limited portal access for property buyers or project clients. Can view construction progress, submit support tickets, and track warranty claims through the Customer Portal.
+
+    **Typical users**: Homebuyers, property investors, building owners.
+  </Tab>
+</Tabs>
+
+<Callout type="info">
+  Roles can be further customized with granular permissions. See [Roles & Permissions](/docs/administration/roles-permissions) for the complete permissions matrix.
 </Callout>
+
+---
+
+## How Modules Connect
+
+Pillar is not a collection of isolated tools. Its modules are connected through shared data relationships. Understanding these connections helps you see how a change in one area ripples through the platform.
+
+### The Financial Chain
+
+This is the most important relationship to understand. It shows how money flows through Pillar:
+
+```
+Budget Item (planned cost)
+    ↓
+Purchase Order (committed cost against budget)
+    ↓
+Vendor Invoice (billed cost)
+    ↓
+Three-Way Match (PO ↔ Receipt ↔ Invoice verification)
+    ↓
+Check Run (payment disbursement)
+    ↓
+Financial Ledger (immutable audit record)
+```
+
+At each step, Pillar tracks the actual cost against the budgeted amount. When actual costs approach the budget item's alert threshold (e.g., 80%), the system generates a notification and flags the budget item for review.
+
+### RFI → Change Order Flow
+
+When a field question requires a scope modification:
+
+```
+RFI Submitted → Under Review (Ball-in-Court tracks responsible party)
+    ↓
+Official Answer (cost/schedule impact assessed)
+    ↓
+Change Order Created (scope modification with cost impact)
+    ↓
+Budget Updated (contract sum adjusted)
+    ↓
+Payment Application Updated (net change by change orders recalculated)
+```
+
+### Field → Office Reporting
+
+Field activities generate data that feeds into financial and compliance systems:
+
+```
+Daily Reports → Weather Delays → Schedule Impact
+Inspections → Punch List Items → Project Completion
+Timecards (geofenced) → Labor Costs → Budget Tracking
+Safety Incidents → Risk Snapshots → OSHA Metrics
+```
+
+### Compliance Monitoring
+
+Pillar watches for expiring compliance records and generates alerts:
+
+```
+Insurance Certificates → Expiration Date Monitoring → Compliance Alerts
+Worker Certifications → Renewal Tracking → Compliance Alerts
+Equipment Documents → Warranty/Inspection Expiry → Compliance Alerts
+Permits → Status Tracking → Compliance Alerts
+```
+
+---
+
+## Project Status Lifecycle
+
+Every project moves through a defined set of statuses. The current status determines what operations are available:
+
+| Status | Meaning | What's Available |
+|---|---|---|
+| **Planning** | Pre-construction — scope definition, budget estimation, and design | Full editing, budget setup, task planning, team configuration |
+| **Active** | Construction underway — the primary operational state | Daily reports, timecards, pay applications, RFIs, PO issuance, inspections |
+| **On Hold** | Construction temporarily paused (weather, funding, permits) | View-only for field ops; admin and financial edits still allowed |
+| **Completed** | Construction finished, punch list items closed | Retainage release, final pay application processing, archiving preparation |
+| **Archived** | Finalized project preserved for historical and compliance records | Read-only access across all modules |
+| **Cancelled** | Project abandoned before completion | Read-only record keeping |
+
+---
+
+## What to Learn Next
+
+Depending on your role, here's where to go from here:
+
+<Cards>
+  <Card title="Quick Start Guide" href="/docs/getting-started/quick-start" description="Walk through creating your first project and setting up the basics." />
+  <Card title="Core Concepts" href="/docs/getting-started/core-concepts" description="Learn the construction industry terminology used throughout Pillar." />
+  <Card title="Workspace & Navigation" href="/docs/getting-started/workspace-guide" description="Understand the Pillar interface, sidebar navigation, and key controls." />
+</Cards>

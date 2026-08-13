@@ -1,19 +1,26 @@
 ---
 title: Field Operations Overview
-description: Managing daily logs, site inspections, First-in-Place quality checklists, concrete pours, and field documentation.
+description: Comprehensive overview of daily job site logs, site inspections, FIP checklists, concrete pour ticketing, utility locates, and site logistics plans.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-Pillar's field operations suite connects job site superintendents, field engineers, inspectors, and trade crews directly to project managers in real time.
+## Overview
+
+Pillar's Field Operations suite equips field superintendents, project engineers, and quality inspectors with mobile-first digital tools to capture real-time job site events.
+
+By replacing paper logs with structured data models, field activities directly feed project scheduling, quality compliance metrics, labor capacity tracking, and owner progress reports.
 
 ---
 
-## Field Ops Capabilities
+## Field Operations Modules
 
-1. **Daily Logs (`DailyReport`)**: Daily record of weather, site conditions, trade headcounts, equipment hours, and field notes.
-2. **Site Inspections (`Inspection`)**: Scheduling and recording structural, MEP, fire safety, and municipal building inspections.
-3. **First-In-Place Checklists (`FipChecklist`)**: Quality control verification for initial trade installations before mass production.
-4. **Concrete Pour Ticketing (`ConcretePour`)**: Batch mix designs, slump/air testing, slump temperatures, dispatch timestamps, and volume logs.
-5. **Photo Documentation (`Photo`)**: Category-tagged job site photos with JSON pin annotations (`annotations`).
-6. **Utility Locates (`UtilityLocate`)**: 811 call-before-you-dig ticket tracking and expiration management.
-7. **Site Logistics Plans (`SiteLogisticsPlan`)**: Interactive site layout maps with crane positions, material drop zones, and access gates.
+<Cards>
+  <Card title="Daily Reports" href="/docs/field-operations/daily-reports" description="Weather logs, trade headcounts, equipment hours, site notes, and progress photos." />
+  <Card title="Site Inspections" href="/docs/field-operations/inspections" description="Structural, MEP, and safety inspection walkthroughs with pass/fail defect logging." />
+  <Card title="First-In-Place (FIP) Checklists" href="/docs/field-operations/fip-checklists" description="Quality assurance inspections on initial trade installations to prevent systemic defects." />
+  <Card title="Concrete Pour Ticketing" href="/docs/field-operations/concrete-pours" description="Concrete delivery tickets, slump/air quality control tests, and pour logs." />
+  <Card title="Utility Locates (811)" href="/docs/field-operations/utility-locates" description="Underground utility ticket tracking, markout status, and expiration alerts." />
+  <Card title="Site Logistics Plans" href="/docs/field-operations/site-logistics" description="Interactive job site maps, crane radius zones, laydown areas, and gate logistics." />
+</Cards>
