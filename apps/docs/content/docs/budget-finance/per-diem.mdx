@@ -1,0 +1,69 @@
+---
+title: Per Diem Calculator
+description: Automate worker travel allowances, GSA location-based rates, lodging, meals, and first/last day proration in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Per Diem Calculator** (`PerDiemRecord`) automates travel, lodging, and meal (M&IE) allowances for workers traveling to out-of-town job sites.
+
+Pillar captures federal GSA (General Services Administration) per diem rates based on the job site's postal ZIP code and fiscal year, applying standard proration rules for first and last travel days.
+
+---
+
+## GSA Rate Calculations
+
+Per diem calculations combine three rate components:
+
+```
+Daily Rate = Lodging Rate + Meals & Incidentals (M&IE) Rate + Incidental Rate
+```
+
+### First and Last Day Proration
+Federal GSA rules dictate that travel on the first and last day of an assignment is reimbursed at **75% of the standard M&IE rate**:
+
+```
+First/Last Day Meals Rate = Meals Rate * 0.75
+```
+
+---
+
+## Data Schema & Fields
+
+| Field | Type | Description |
+|---|---|---|
+| `projectId` | String | Target project UUID. |
+| `workerId` | String | Target worker UUID. |
+| `startDate` | Date | Travel start date. |
+| `endDate` | Date | Travel end date. |
+| `totalDays` | Int | Total calendar days of travel assignment. |
+| `jobSiteZip` | String | Job site postal ZIP code (used for GSA lookup). |
+| `lodgingRate` | Decimal | Daily lodging rate limit. |
+| `mealsRate` | Decimal | Daily meals & incidentals (M&IE) rate. |
+| `firstLastDayRate` | Decimal | Prorated M&IE rate (75%). |
+| `totalLodging` | Decimal | Total lodging reimbursement (`lodgingRate * nights`). |
+| `totalMeals` | Decimal | Total meals reimbursement with proration applied. |
+| `totalAmount` | Decimal | Grand total per diem reimbursement payable. |
+| `status` | String | `calculated` → `submitted` → `approved` → `paid` (or `void`). |
+
+---
+
+## Workflow: Calculating and Payout
+
+1. Open **Financials** → **Per Diem Calculator**.
+2. Click **+ Calculate Per Diem**.
+3. Select **Worker** and **Project**.
+4. Enter **Travel Start Date**, **End Date**, and **Job Site ZIP Code**.
+5. Pillar automatically retrieves GSA rates for that ZIP code, calculates first/last day proration, and computes total lodging + meals.
+6. Click **Submit for Approval**.
+7. Once approved, the record links to a `CheckRunItem` for direct inclusion in batch AP check runs or direct deposit disbursements.
+
+---
+
+## Related Features
+
+- [Labor & Workforce](/docs/labor) — worker profiles and trade classifications
+- [Check Runs](/docs/budget-finance/check-runs) — disbursing per diem payments

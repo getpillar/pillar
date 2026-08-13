@@ -1,0 +1,59 @@
+---
+title: Cost & Schedule Impact Evaluation
+description: Line item pricing breakdowns, schedule extension calendar days, and downstream financial ledger updates in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Every Change Order captures two vital dimensions of contract modification: **Financial Cost Impact** and **Schedule Delay/Acceleration Impact**.
+
+Each change order consists of line items (`ChangeOrderItem`) specifying unit prices, quantities, and target CSI cost codes.
+
+---
+
+## Line Item Breakdown (`ChangeOrderItem`)
+
+Line items detail the pricing breakdown across 5 cost categories:
+
+- `labor`: Trade labor hours and hourly billing rates.
+- `materials`: Material quantities and unit purchase costs.
+- `equipment`: Machinery rental fees and operator hours.
+- `subcontractor`: Sub-trade lump sum or unit pricing.
+- `other`: Permits, engineering fees, or indirect costs.
+
+```
+Line Item Total = Quantity * Unit Cost
+```
+
+---
+
+## Schedule Impact (`scheduleDays`)
+
+When a scope change extends the project completion date:
+
+- **`scheduleImpact`**: `true`/`false`.
+- **`scheduleDays`**: Number of contract calendar days added (e.g., `+14 days`).
+
+Upon approval, Pillar automatically updates the project's estimated completion date and adjusts active Task Gantt dependencies.
+
+---
+
+## Automatic Downstream System Effects
+
+When a Change Order status changes to `approved`, Pillar automatically triggers 4 downstream accounting updates:
+
+1. **Contract Budget Update**: Adds `approvedCost` to `Project.budget`.
+2. **Payment Application Summary**: Recalculates Line 2 (`netChangeByChangeOrders`) on all future AIA G702 progress billing certificates.
+3. **Financial Ledger Record**: Posts `DEBIT` entry to `FinancialLedgerRecord` with `sourceCategory = "CHANGE_ORDER"`.
+4. **Risk Radar Update**: Recalculates Project Risk Radar score based on revised budget and completion timeline.
+
+---
+
+## Related Features
+
+- [Change Orders Overview](/docs/change-orders) — CO types and status lifecycles
+- [Payment Applications](/docs/budget-finance/payment-applications) — G702 Line 2 net changes
+- [Budget Line Items](/docs/budget-finance/budget-items) — budget allocations

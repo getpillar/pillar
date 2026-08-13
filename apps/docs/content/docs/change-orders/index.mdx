@@ -1,21 +1,47 @@
 ---
 title: Change Orders Overview
-description: Scope modifications, cost impact evaluation, contract schedule extensions, and approval flows.
+description: Managing scope modifications, contract budget adjustments, schedule extensions, and approval workflows in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-A **Change Order** (`ChangeOrder`) is a formal modification to a project's scope, contract budget, or agreed completion date.
+## Overview
+
+A **Change Order** (`ChangeOrder`) is a formal modification to a project's original contract scope, contract budget, or completion date.
+
+Whether driven by owner design alterations, unforeseen soil conditions, or RFI clarifications, Change Orders formally adjust the contract sum (`Project.budget`) and contract schedule baselines.
 
 ---
 
-## Data Structure & Line Items
+## Change Order Classifications (`changeOrderType`)
 
-Each change order consists of line items (`ChangeOrderItem`) specifying:
-- **Cost Code**: Target CSI division affected.
-- **Cost Impact**: Addition or reduction to contract budget.
-- **Schedule Impact**: Number of contract calendar days added to project completion date.
-- **Status Lifecycle**: `draft` → `submitted` → `approved` (or `rejected`).
+Pillar supports 4 standard industry change order classifications:
 
-<Callout type="info">
-  **Downstream Effects**: Approving a change order automatically updates the project's contract budget (`Project.budget`), adjusts net change figures on Payment Applications (`netChangeByChangeOrders`), and posts credit/debit records to the Financial Ledger.
-</Callout>
+- **`pco` (Proposed Change Order)**: Initial scope change proposal submitted for preliminary cost/schedule evaluation.
+- **`cor` (Change Order Request)**: Subcontractor pricing request submitted to General Contractor.
+- **`oco` (Owner Change Order)**: Formal contract amendment executed with Project Owner.
+- **`cco` (Subcontractor Change Order)**: Formal contract amendment executed with trade subcontractor.
+
+---
+
+## Status Workflow
+
+```
+draft ──→ submitted ──→ under_review ──→ approved (or rejected / void)
+```
+
+| Status | Meaning | Downstream System Impact |
+|---|---|---|
+| `draft` | Scope and line items being compiled. | None. |
+| `submitted` | Submitted for Owner / Executive review. | Displayed in pending change order logs. |
+| `approved` | Executed contract amendment. | Updates `Project.budget`, posts to ledger, adjusts Pay App Line 2. |
+| `rejected` | Change request denied. | Audit record retained; no budget/schedule adjustment. |
+
+---
+
+## Sub-Modules in Change Orders
+
+<Cards>
+  <Card title="Cost & Schedule Impact" href="/docs/change-orders/cost-schedule-impact" description="Evaluating line item cost breakdowns, schedule extensions, and downstream financial ledger updates." />
+</Cards>

@@ -1,0 +1,78 @@
+---
+title: Expenses & Cost Tracking
+description: Log operational outlays, upload digital receipts, manage approval workflows, and track actual costs against project budgets.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+The **Expenses** module (`Expense`) handles operational outlays, job site petty cash purchases, fuel receipts, rental fees, and vendor invoices that fall outside formal purchase order commitments.
+
+Every expense is linked to a project, classified by category and CSI division, and tracked through a multi-stage approval workflow before impacting actual cost totals and posting to the financial ledger.
+
+---
+
+## Expense Lifecycle
+
+```
+pending ──→ approved ──→ paid
+        └──→ rejected
+```
+
+1. **Pending**: Expense logged by field engineer or project staff with receipt attachment.
+2. **Approved**: Reviewed and approved by Project Manager. Increases `actualCost` on target `BudgetItem`.
+3. **Paid**: Disbursed via batch check run, credit card clearance, or direct reimbursement.
+4. **Rejected**: Denied with notes. Does not affect project budget.
+
+---
+
+## Data Schema & Fields
+
+| Field | Type | Description |
+|---|---|---|
+| `projectId` | String | Target project UUID. |
+| `budgetItemId` | String | Target budget line item. |
+| `amount` | Decimal | Total transaction amount. |
+| `currency` | String | Currency code (default `USD`). |
+| `vendor` | String | Vendor / merchant name (e.g., *Home Depot*, *Sunbelt Rentals*). |
+| `category` | String | Expense category (`materials`, `equipment_rental`, `permits`, `fuel`, `utilities`, `subcontractor`, `travel`, `other`). |
+| `description` | String | Explanation of outlay. |
+| `receiptUrl` | String | Document/Image URL of uploaded receipt attachment. |
+| `expenseDate` | Date | Date transaction took place. |
+| `approvedBy` | String | User ID of approver. |
+| `approvedAt` | DateTime | Approval timestamp. |
+
+---
+
+## Workflow: Submitting and Approving Expenses
+
+<Steps>
+  ### Log Expense from Field or Office
+  1. Navigate to **Expenses** in the sidebar (or inside a specific **Project**).
+  2. Click **+ Log Expense**.
+  3. Select project, target budget item, vendor name, amount, and expense date.
+  4. Upload digital receipt image or PDF file (`receiptUrl`).
+  5. Click **Submit Expense**.
+
+  ### Review & Approval
+  1. Project Manager reviews pending expenses in the approval queue.
+  2. Verifies receipt image and budget line item assignment.
+  3. Clicks **Approve**. 
+
+  ### Ledger & Budget Updates
+  Upon approval, Pillar automatically:
+  - Adds `amount` to the target `BudgetItem.actualCost`.
+  - Posts a `DEBIT` entry to `FinancialLedgerRecord` with `sourceCategory = "EXPENSE"`.
+  - Recalculates project Risk Radar financial risk score.
+</Steps>
+
+---
+
+## Related Features
+
+- [Budget Line Items](/docs/budget-finance/budget-items) — budget lines affected by actual expenses
+- [Financial Ledger](/docs/budget-finance/financial-ledger) — double-entry transaction record
+- [Check Runs](/docs/budget-finance/check-runs) — disbursing expense reimbursements

@@ -1,0 +1,57 @@
+---
+title: Lien Waivers
+description: Manage conditional and unconditional mechanic's lien waivers for trade subcontractors and material vendors in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+A **Lien Waiver** (`LienWaiver`) is a legal document signed by a subcontractor or material supplier waiving their right to file a mechanic's lien against a property in exchange for payment.
+
+Pillar tracks lien waivers across progress payment applications and vendor invoices, preventing financial disbursements until valid signed waivers are received.
+
+---
+
+## Waiver Types
+
+Pillar supports two standard industry lien waiver classifications:
+
+### 1. Conditional Lien Waiver (`CONDITIONAL`)
+- **Meaning**: Effective **only upon actual receipt of payment** (e.g., clearance of check or ACH wire).
+- **Usage**: Submitted along with a progress payment application or invoice *before* payment is issued.
+
+### 2. Unconditional Lien Waiver (`UNCONDITIONAL`)
+- **Meaning**: Effective **immediately upon signature**, acknowledging that payment has been received and cleared in full.
+- **Usage**: Submitted *after* payment has cleared.
+
+---
+
+## Waiver Status Lifecycle
+
+```
+DRAFT ──→ PENDING_SIGNATURE ──→ SIGNED (or REJECTED)
+```
+
+| Status | Meaning |
+|---|---|
+| `DRAFT` | Lien waiver template generated for a specific payment app or PO amount. |
+| `PENDING_SIGNATURE` | Sent to subcontractor/vendor for digital or physical signature. |
+| `SIGNED` | Executed waiver uploaded (`documentUrl`) and verified. |
+| `REJECTED` | Document rejected due to missing signature, incorrect dollar amount, or altered terms. |
+
+---
+
+## Lien Waiver Enforcement Guardrails
+
+<Callout type="warn">
+  **Payment Block**: Pillar's AP Check Run engine can be configured to block check printing or ACH release for a pay app or PO if a required signed `LienWaiver` is not attached to the record.
+</Callout>
+
+---
+
+## Related Features
+
+- [Payment Applications](/docs/budget-finance/payment-applications) — progress billing lien waivers
+- [Retainage Releases](/docs/budget-finance/retainage) — retainage release lien waiver conditions

@@ -1,33 +1,80 @@
 ---
-title: Budget Line Items & Cost Codes
-description: Creating budget items, associating CSI divisions, and tracking estimated vs actual costs.
+title: Budget Line Items
+description: Manage project budget line items, track committed vs actual costs, and set overspend alert thresholds in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-Budget items (`BudgetItem`) represent individual financial commitments within a project budget.
+## Overview
+
+Budget line items (`BudgetItem`) represent the individual financial allocations that make up a project's total contract budget. 
+
+Each budget item is categorized by a standard CSI Cost Code (e.g., `03-3100 Structural Concrete`) and serves as the baseline against which purchase orders, vendor invoices, expenses, and payment application line items are tracked.
 
 ---
 
-## Cost Code Hierarchy (`CostCode`)
+## Data Structure & Fields
 
-Cost codes organize budget items into standard CSI MasterFormat divisions:
+| Field | Type | Description |
+|---|---|---|
+| `category` | String | Broad category (e.g., `Concrete`, `Electrical`, `Site Work`). |
+| `description` | String | Detailed description of the cost scope. |
+| `costCodeId` | String | Link to the standard CSI Cost Code record. |
+| `estimatedCost` | Decimal | Original budgeted allocation amount. |
+| `actualCost` | Decimal | Cumulative actual costs incurred (expenses + certified pay app items). |
+| `committedCost` | Decimal | Total funds committed via open Purchase Orders. |
+| `alertThreshold` | Decimal | Percentage threshold (e.g., `85.00%`) for overspend alerts. |
+| `unit` | String | Unit of measurement (e.g., `SQFT`, `CY`, `LS`, `HRS`). |
+| `unitPrice` | Decimal | Unit cost rate. |
+| `quantity` | Decimal | Quantity of units budgeted. |
+
+---
+
+## Variance Calculations
+
+Pillar dynamically updates budget item metrics as financial transactions occur across the project:
 
 ```
-Division (e.g. 03 - Concrete)
- └── Sub-Division (e.g. 03-3000 Cast-in-Place Concrete)
-      └── Cost Code Code (e.g. 03-3100 Structural Concrete)
+Committed Variance = Estimated Cost - (Actual Cost + Committed Cost)
+Budget Usage % = ((Actual Cost + Committed Cost) / Estimated Cost) * 100
 ```
 
-Each cost code record contains:
-- `code`: Unique code per tenant (e.g., `03-3100`).
-- `division`: Division category string.
-- `parentCostCodeId`: Self-referential link establishing hierarchical trees.
+- **Positive Variance**: Remaining funds available under budget.
+- **Negative Variance**: Budget overrun. The line item is over budget.
 
 ---
 
-## Budget Item Calculations
+## Alert Threshold Monitoring
 
-- **Variance**: `Variance = Estimated Cost - Actual Cost`
-- **Estimated Cost**: Original budgeted amount.
-- **Actual Cost**: Sum of approved expenses, purchase order commitments, and payment application line items linked to this budget item.
-- **Alert Threshold**: Percentage (e.g., `85.00`). When `(Actual Cost / Estimated Cost) * 100 >= Alert Threshold`, an alert is dispatched.
+When `Budget Usage %` reaches or exceeds the configured `alertThreshold` (default `85%`):
+
+1. **System Notification**: Dispatches an urgent bell notification to the Project Manager and Admin team.
+2. **Visual Warning**: The budget line item is highlighted with an orange/red status bar in the Budget Table view.
+3. **PillarAI Event Trigger**: Publishes a domain event that prompts PillarAI to analyze potential overrun causes and generate an **Intelligence Card**.
+
+> **Screenshot**
+> Add a screenshot showing the Budget Items table view.
+>
+> The screenshot should highlight:
+> - Line items grouped by CSI division
+> - Progress bars showing actual vs committed vs estimated costs
+> - Red highlight on items breaching the alert threshold
+
+---
+
+## Creating and Managing Budget Items
+
+1. Open your **Project** and select the **Budget** tab.
+2. Click **+ Add Budget Item**.
+3. Select a **Cost Code** from the CSI library.
+4. Enter the **Description**, **Estimated Cost**, and set the **Alert Threshold** percentage.
+5. Click **Save Item**.
+
+---
+
+## Related Features
+
+- [CSI Cost Codes](/docs/budget-finance/cost-codes) — CSI division classification library
+- [Budget Transfers](/docs/budget-finance/budget-transfers) — shifting funds between budget items
+- [Expenses](/docs/budget-finance/expenses) — logging outlays against budget items

@@ -1,0 +1,62 @@
+---
+title: Bid Packages & Leveling
+description: Create competitive trade bid packages, collect subcontractor proposals, apply plug adjustments, and execute bid leveling in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+During pre-construction, project managers solicit competitive bids from trade subcontractors for specific scopes of work (e.g., `Structural Framing`, `Drywall & Framing`, `MEP Package`).
+
+Pillar's **Bid Leveling** suite allows estimators to compare subcontractor proposals line-by-line, normalize scope gaps by adding **plug values** for excluded items, and select the best value contractor.
+
+---
+
+## Bid Leveling Process
+
+Because subcontractors frequently exclude certain scope items or include different material specs, raw proposal totals cannot be compared directly.
+
+```
+Subcontractor Proposal A ($500,000 + $50,000 Plugs) ──┐
+Subcontractor Proposal B ($530,000 + $10,000 Plugs) ──┼─> Leveling Matrix ──> Award Contract
+Subcontractor Proposal C ($560,000 + $0 Plugs)      ──┘
+```
+
+### Plug Adjustments
+A **Plug** is a financial adjustment added during bid leveling to account for a scope item that a bidder excluded. For example, if Bidder A excludes final site cleanup ($5,000 value), the estimator adds a $5,000 plug to Bidder A's bid so all proposals represent identical total scopes.
+
+---
+
+## Workflow: Soliciting and Leveling Bids
+
+<Steps>
+  ### Create Bid Package
+  1. Navigate to **Procurement** → **Bid Packages**.
+  2. Click **+ Create Bid Package**.
+  3. Define package scope title (e.g., `Division 09 Finishes`), specifications, drawing references, and due date.
+  4. Add line item scope breakdown.
+
+  ### Invite Subcontractors
+  1. Select subcontractors from the directory or invite new trade partners.
+  2. Subcontractors receive secure portal invitation tokens to download bid drawings and submit proposals.
+
+  ### Analyze & Level Proposals
+  1. Open the **Bid Leveling Matrix** view.
+  2. Review submitted line items side-by-side.
+  3. Enter plug adjustments for scope exclusions or discrepancies.
+  4. Compare **Leveled Totals** (`Proposed Price + Plug Adjustments`).
+
+  ### Award Contract
+  1. Select the winning subcontractor.
+  2. Click **Award Bid**. Pillar automatically converts the winning proposal into a formal `Subcontract` or `PurchaseOrder`.
+</Steps>
+
+---
+
+## Related Features
+
+- [Subcontractor Genome](/docs/subcontractors) — subcontractor performance scoring
+- [Purchase Orders](/docs/procurement/purchase-orders) — converting awarded bids to POs
