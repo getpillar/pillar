@@ -1,0 +1,45 @@
+---
+title: Project Forecasts & Monte Carlo Simulation
+description: Predictive schedule completion dates (P50, P80, P95 confidence intervals) and predicted cost at completion in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Project Forecasts** module (`ProjectForecast`) computes predictive completion dates and estimated final cost at completion (EAC).
+
+Rather than relying on static single-date estimates, Pillar uses **Monte Carlo simulations** to generate statistical confidence intervals based on task historical variance and weather disruption frequencies.
+
+---
+
+## Confidence Interval Metrics
+
+Pillar calculates three probability-weighted completion targets:
+
+- **P50 Completion Date**: 50% probability project finishes on or before this date (most likely outcome).
+- **P80 Completion Date**: 80% probability project finishes on or before this date (standard baseline for executive reporting).
+- **P95 Completion Date**: 95% probability project finishes on or before this date (conservative risk buffer).
+
+```
+P50 Target (50% Probable) ──→ P80 Target (80% Executive Baseline) ──→ P95 Target (95% Risk Buffer)
+```
+
+---
+
+## Predicted Cost at Completion (EAC)
+
+```
+EAC = Actual Costs to Date + (Budget Remaining / CPI)
+```
+
+- **Cost Performance Index (CPI)**: `Earned Value / Actual Cost`.
+- **Predicted Cost Overrun**: Difference between calculated EAC and original `Project.budget`.
+
+---
+
+## Related Features
+
+- [Analytics Overview](/docs/analytics) — analytics sub-systems
+- [Risk Radar](/docs/analytics/risk-radar) — project risk scoring

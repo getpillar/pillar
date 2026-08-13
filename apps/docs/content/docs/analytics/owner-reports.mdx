@@ -1,0 +1,44 @@
+---
+title: Owner Weekly Reports
+description: Background generation of executive progress PDF reports summarizing milestone achievements, budget health, and risk scorecards.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Owner Weekly Reports** module (`OwnerWeeklyReport`) generates executive progress reports in PDF format for project owners, lenders, and investment partners.
+
+Reports are generated automatically by background worker queues (BullMQ), compiling milestone achievements, budget vs actual variance tables, Risk Radar scorecards, and progress photo galleries.
+
+---
+
+## Report Sections
+
+Each generated PDF report includes:
+
+1. **Executive Summary**: Narrative progress notes from daily logs and project updates.
+2. **Schedule & Milestones**: Planned vs actual completion dates and Gantt chart summary.
+3. **Financial Summary**: Contract sum, approved change orders, work completed to date, retainage held, and current budget variance.
+4. **Risk Radar Scorecard**: 5-dimension risk score radar chart and active alerts.
+5. **Safety Summary**: Total hours worked, recordable incident count, and OSHA safety metrics.
+6. **Progress Photo Gallery**: High-resolution job site progress photos with captions and location tags.
+
+---
+
+## Generation Lifecycle
+
+```
+GENERATING ──→ COMPLETED (PDF generated)
+           └──→ FAILED
+```
+
+Once generated, reports can be downloaded directly or auto-dispatched via email to project owners and lenders.
+
+---
+
+## Related Features
+
+- [Analytics Overview](/docs/analytics) — analytics suite
+- [Daily Reports](/docs/field-operations/daily-reports) — source progress logs

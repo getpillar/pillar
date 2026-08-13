@@ -1,0 +1,47 @@
+---
+title: Working with PillarAI
+description: Using the PillarAI drawer, natural language query examples, and inspecting AI execution run logs.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Users can interact with PillarAI from any page in the application using the **PillarAI Drawer** or by visiting the **PillarAI Feed**.
+
+This guide provides practical natural language prompt examples, instructions for opening the AI drawer, and details on inspecting AI run logs (`/pillar-ai/runs`).
+
+---
+
+## Opening the PillarAI Drawer
+
+Click the **PillarAI** spark icon in the top header bar (or press `Ctrl+K` and type `PillarAI`). The assistant drawer opens on the right side of your screen.
+
+---
+
+## Example Natural Language Prompts
+
+<Cards>
+  <Card title="Financial Queries" description="'What budget items are currently over 80% threshold on the Riverside Tower project?'" />
+  <Card title="Schedule & RFIs" description="'Show me all open RFIs with schedule impact assigned to the structural engineer that are overdue.'" />
+  <Card title="Compliance Checks" description="'List all trade subcontractors on site with insurance certificates expiring in the next 30 days.'" />
+  <Card title="Safety Audits" description="'Calculate our project DART rate for Q2 and highlight top risk factors.'" />
+</Cards>
+
+---
+
+## Auditing AI Run Logs (`/pillar-ai/runs`)
+
+Organization Admins can audit every AI execution log (`AIRunLog`):
+
+- **Model Token Usage**: Prompt and completion token counts per query.
+- **Tools Invoked**: List of database query tools called during execution.
+- **Latency & Execution Time**: Response generation time in milliseconds.
+
+---
+
+## Related Features
+
+- [PillarAI Overview](/docs/pillar-ai) — main AI architecture
+- [Intelligence Cards](/docs/pillar-ai/intelligence-cards) — recommendation feed

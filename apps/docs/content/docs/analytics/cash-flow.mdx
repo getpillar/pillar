@@ -1,0 +1,43 @@
+---
+title: Cash Flow Forecasts
+description: Model project cash inflow/outflow projection curves, S-curve forecasting, and automated cash deficit alerts in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Cash Flow Forecasts** module (`CashFlowForecast`) generates daily projection curves (`dailyProjections`) forecasting project cash inflows (certified payment app receipts) versus cash outflows (subcontractor payouts, PO invoices, payroll).
+
+Modeling cash flow curves enables real estate developers and general contractors to spot anticipated cash deficit gaps (`cashGapAlerts`) months before they impact liquidity.
+
+---
+
+## S-Curve Cash Forecasting
+
+Construction cash outflow naturally follows an **S-Curve** pattern:
+
+1. **Ramp Up (0% – 25% duration)**: Initial mobilization, excavation, foundation work (lower daily cash burn).
+2. **Peak Construction (25% – 75% duration)**: Structural framing, enclosure, MEP rough-in, interior finishes (maximum daily cash burn).
+3. **Commissioning & Closeout (75% – 100% duration)**: Final inspections, punch list, retainage release (tapering cash burn).
+
+---
+
+## Cash Deficit Alerts (`cashGapAlerts`)
+
+Pillar flags anticipated cash gaps when projected cumulative outflows exceed projected inflows and working capital reserves:
+
+```json
+[
+  { "projectedDate": "2026-09-15", "deficitAmount": 250000.00, "reason": "Retainage release payout precedes owner progress draw" }
+]
+```
+
+---
+
+## Related Features
+
+- [Analytics Overview](/docs/analytics) — analytics suite
+- [Payment Applications](/docs/budget-finance/payment-applications) — cash inflow billings
+- [Check Runs](/docs/budget-finance/check-runs) — cash outflow disbursements

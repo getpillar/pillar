@@ -1,21 +1,24 @@
 ---
-title: Analytics, Risk Radar & Forecasting
-description: Predictive schedule forecasts, compound Risk Radar scores, cash flow projections, and automated reports.
+title: Analytics & Reporting Overview
+description: Predictive schedule forecasting, compound Risk Radar scores, cash flow projections, and automated owner weekly reports in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-Pillar analytics combines historical project data with real-time domain events to deliver predictive risk insights.
+## Overview
+
+Pillar Analytics combines historical project data with real-time domain events to deliver predictive risk insights across your construction portfolio.
+
+By evaluating budget actuals, RFI ball-in-court bottlenecks, weather delays, and safety incident rates, Pillar calculates completion date confidence intervals and compound risk scores.
 
 ---
 
 ## Analytics Sub-Systems
 
-1. **Project Forecasts (`ProjectForecast`)**: Calculates completion date confidence intervals ($P_{50}, P_{80}, P_{95}$) and predicted cost at completion using Monte Carlo simulation parameters.
-2. **Compound Risk Radar (`ProjectRiskScore`)**: Generates an overall 0–100 risk score based on five weighted dimensions:
-   - Schedule Risk Score
-   - Financial Risk Score
-   - Safety Risk Score
-   - Quality Risk Score
-   - Compliance Risk Score
-3. **Cash Flow Forecasts (`CashFlowForecast`)**: Generates daily projection curves (`dailyProjections`) and flags anticipated cash gap alerts (`cashGapAlerts`).
-4. **Owner Weekly Reports (`OwnerWeeklyReport`)**: Background generation of executive progress PDFs summarizing milestone achievements, budget status, and risk radar scorecards.
+<Cards>
+  <Card title="Project Forecasts" href="/docs/analytics/project-forecasts" description="Monte Carlo simulation completion dates (P50, P80, P95) and predicted cost at completion." />
+  <Card title="Compound Risk Radar" href="/docs/analytics/risk-radar" description="Overall 0–100 risk score across Schedule, Financial, Safety, Quality, and Compliance dimensions." />
+  <Card title="Cash Flow Forecasts" href="/docs/analytics/cash-flow" description="Daily cash projection curves and automated cash gap alerts." />
+  <Card title="Owner Weekly Reports" href="/docs/analytics/owner-reports" description="Background PDF report generation summarizing milestone progress, budget health, and risk scorecards." />
+</Cards>
