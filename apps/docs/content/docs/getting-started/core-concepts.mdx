@@ -1,44 +1,259 @@
 ---
 title: Core Concepts
-description: Essential domain concepts, terminology, and data models in Pillar.
+description: Essential construction management terminology and mental models used throughout the Pillar platform.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
 
-Understanding Pillar's core domain model ensures smooth navigation and effective use of the platform.
+Before diving into specific modules, take a few minutes to review the terminology and concepts that appear throughout Pillar. Many of these terms come from the construction industry; Pillar adopts them as-is so the platform language matches how your team already communicates.
 
 ---
 
-## Key Terminology
+## Organization & Access
 
-### Tenant
-The top-level organization unit. All projects, budgets, users, subcontractors, and settings are isolated within a tenant. Multi-tenancy is logical—all data shares a database, isolated by `tenantId` columns.
+### Tenant (Organization)
+
+The top-level organizational unit in Pillar. A tenant represents a company — a general contracting firm, a real estate developer, or a construction management company. All data in Pillar is isolated within a tenant. Users from one tenant cannot see data belonging to another tenant.
+
+When you sign up, Pillar creates a tenant for your organization. Your team members join that tenant through invitations.
+
+### Tenant Membership
+
+The relationship between a user and an organization. A single user can belong to multiple organizations (e.g., a consultant working with several GCs), each with a different role and permission set. The user switches between organizations using the tenant switcher in the header.
+
+### Role
+
+A predefined access level assigned to each team member: **Owner**, **Admin**, **Manager**, **Member**, **Viewer**, or **Client**. Roles control what actions a user can perform and what data they can see. See [Roles & Permissions](/docs/administration/roles-permissions) for details.
+
+### Permission
+
+A specific capability granted to a user, such as `READ_PROJECTS`, `WRITE_PROJECTS`, `MANAGE_BILLING`, or `VIEW_FINANCIALS`. Permissions are associated with roles but can be customized per user through the JSON permissions array on their membership.
+
+---
+
+## Project Management
 
 ### Project
-A construction project serving as the central hub connecting tasks, budgets, field ops, equipment, team members, and compliance records.
+
+A construction project is the central workspace in Pillar. Every project has a name, physical address (with GPS coordinates), schedule dates, contract budget, and a status lifecycle. Most records in Pillar — budget items, tasks, RFIs, purchase orders, daily reports — belong to a specific project.
+
+### Project Status
+
+Projects move through six statuses: **Planning** → **Active** → **On Hold** → **Completed** → **Archived** (or **Cancelled**). The current status determines which operations are available. For example, daily reports and timecards can only be filed when a project is Active.
+
+### Project Contact (Directory)
+
+People and companies associated with a project — architects, structural engineers, owner representatives, MEP consultants. Each contact has a role, company affiliation, and contact details. One contact per role can be marked as the primary contact.
+
+### Project Update
+
+A communication record posted to a project. Updates can be scoped as **internal** (visible only to team members) or **client** (visible through the customer portal). Think of them as project-scoped announcements.
+
+---
+
+## Budget & Cost Management
 
 ### Cost Code (CSI Division)
-A standard classification code (MasterFormat) used to categorize budget items, expenses, and purchase orders (e.g., `03-3000 Cast-in-Place Concrete`).
 
-### RFI (Request for Information)
-A formal document created by contractors to clarify drawings, specifications, or field conditions with architects and engineers. RFIs feature a strict **Ball-in-Court** tracking state.
+A standardized classification code from the Construction Specifications Institute (CSI) MasterFormat system. Cost codes categorize construction work into divisions — for example, `03-3000` represents Cast-in-Place Concrete. Pillar uses cost codes to organize budget items, expenses, and purchase orders so that costs can be compared across projects and industry benchmarks.
 
-### Submittal
-A document or physical sample (shop drawings, product data, material samples) submitted to architects/engineers for approval before installation.
+Cost codes support a parent-child hierarchy, allowing your organization to define broad divisions with detailed sub-categories beneath them.
 
-### Change Order (CO)
-A formal amendment modifying a project's original scope, contract value, or completion date.
+### Budget Item
 
-### Daily Report / Daily Log
-A daily field log capturing weather conditions, labor headcounts, equipment usage, site notes, and progress photos.
+A line item in a project's budget representing a planned cost allocation. Each budget item tracks an estimated cost, actual cost, and optional alert threshold. When actual costs reach the threshold percentage (e.g., 80%), Pillar generates an alert. Budget items are linked to cost codes for standardized categorization.
 
-### Geofenced Timecard
-A worker time tracking record that captures GPS coordinates upon clock-in and clock-out to verify the worker is within the project's configured radius (default 150m).
+### Expense
 
-### Payment Application (AIA G702 / G703)
-A standardized application for payment submitted by contractors or subcontractors detailing work completed, materials stored, retainage held, and net payment requested.
+An operational cost logged against a project. Expenses have an amount, vendor, description, category, and optional receipt upload. Each expense goes through an approval workflow (Pending → Approved or Rejected) and can be linked to a specific budget item to track actual spend against planned cost.
+
+### Budget Transfer
+
+A formal reallocation of funds from one budget item to another within the same project. Budget transfers require approval and maintain an audit trail showing the original allocation, the transfer reason, and who approved it.
 
 ### Retainage
-A percentage (typically 5%–10%) withheld from progress payments until substantial or final completion of contract scope.
+
+A percentage of payment (typically 5%–10%) withheld from progress payments until substantial or final completion of the contract scope. Retainage protects the project owner against incomplete or defective work. Pillar tracks retainage records, partial releases, and release conditions (such as lien waiver receipt and punch list completion).
+
+### Payment Application (AIA G702 / G703)
+
+A standardized application for payment used in the construction industry. The G702 form provides the summary certificate for payment; the G703 form is the continuation sheet detailing the Schedule of Values (line-by-line breakdown of work completed, materials stored, and retainage held). Pillar generates these forms and tracks them through a draft → submitted → approved → paid lifecycle.
+
+### Financial Ledger
+
+An immutable audit log that records every financial transaction in Pillar. When an expense is approved, a purchase order is committed, a payment application is certified, or a check run is processed, Pillar creates a credit or debit entry in the financial ledger. These records cannot be edited or deleted — they form a permanent financial trail.
+
+### Check Run
+
+A batch accounts payable process for disbursing payments. A check run groups multiple payees (vendors, subcontractors, workers) and their outstanding amounts into a single processing batch. Check runs go through a draft → review → approved → processing → completed lifecycle.
+
+### Per Diem
+
+A daily allowance paid to workers for travel, lodging, and meals when working away from their home base. Pillar calculates per diem amounts using GSA (General Services Administration) rates based on the job site's location, with proration for first and last travel days.
+
+---
+
+## Procurement
+
+### Purchase Order (PO)
+
+A formal document authorizing a vendor to supply materials, equipment, or services for a project. Each PO includes line items with quantities, unit costs, and a total amount. POs commit funds against a budget item and go through a draft → submitted → approved → sent → received → closed lifecycle.
+
+### Vendor
+
+A material supplier or service provider. Pillar tracks vendor contact information, payment terms (Net 15, Net 30, Net 60, COD), tax identification, and performance scores across delivery reliability, quality, and pricing.
+
+### Three-Way Matching
+
+A verification process that compares three documents to ensure payment accuracy:
+1. **Purchase Order** — what was ordered and at what price
+2. **Receiving Record** — what was actually delivered to the site
+3. **Vendor Invoice** — what the vendor is billing
+
+When all three match, the invoice is approved for payment. Discrepancies (quantity mismatches, price variances, unapproved items) are flagged for review.
+
+### Bid Package
+
+A document defining a scope of work for competitive bidding. Bid packages contain item descriptions, estimated quantities, and units. Subcontractors submit bids against the package, and Pillar supports bid leveling — the process of normalizing bids by adding "plugs" for scope items that a bidder excluded.
+
+### Lien Waiver
+
+A legal document in which a contractor, subcontractor, or vendor waives the right to file a mechanic's lien against a property in exchange for payment. Lien waivers can be **conditional** (effective only upon payment receipt) or **unconditional** (effective immediately upon signing).
+
+---
+
+## Field Operations
+
+### Daily Report (Daily Log)
+
+A structured daily record of on-site conditions filed by field personnel. Each report captures weather conditions, labor headcounts by trade, equipment usage, visitor logs, site notes, safety observations, and progress photos. Daily reports create a chronological record of what happened on the job site each day.
+
+### Inspection
+
+A formal quality or compliance check. Inspections are categorized by type (structural, electrical, plumbing, fire safety, HVAC, roofing, foundation, final) and result in a pass, fail, or conditional pass. Failed inspections can generate punch list items that must be corrected before the next inspection.
+
+### FIP Checklist (First-In-Place)
+
+A quality assurance inspection performed on the **first installation** of a trade in a new area. For example, when a framing crew frames the first wall section, a superintendent inspects it against the checklist to confirm design compliance (stud spacing, blocking, header sizes) before the crew proceeds with remaining walls.
+
+FIP checklists prevent systemic quality issues by catching problems early, before they're repeated across the entire project.
+
+### Concrete Pour Ticket
+
+A record tracking a concrete delivery from dispatch to completion. Each ticket logs the supplier, mix design (e.g., "4000 PSI"), volume in cubic yards, quality control measurements (slump, air content, temperature), and timestamps for dispatch, arrival, pour start, and finish.
+
+### Utility Locate (811 / Call Before You Dig)
+
+A record tracking underground utility identification requests. Before excavation, contractors must request utility locates from service providers. Each record tracks the ticket number, utility company, request date, expiration date, and clearance status (pending, marked, cleared, expired).
+
+### Weather Delay
+
+A documented record of construction time lost due to weather events. Each record specifies the weather type (rain, snow, ice, extreme heat, wind, flooding), hours lost, impacted trades, and whether the delay was reported to the project owner for potential schedule extension claims.
+
+---
+
+## Communications
+
+### RFI (Request for Information)
+
+A formal written inquiry from a contractor to an architect, engineer, or project owner requesting clarification of construction plans, specifications, or field conditions. RFIs are numbered sequentially per project and carry a priority level, due date, and impact assessment (cost and schedule).
+
+### Ball-in-Court
+
+A tracking mechanism indicating which party is currently responsible for acting on an open RFI or submittal. Possible values: **Contractor**, **Architect**, **Engineer**, **Owner**, **Consultant**. Ball-in-court status updates automatically as responses are submitted and routed.
+
+### Spec Section Routing Rule
+
+A pre-configured rule that automatically assigns incoming RFIs to specific reviewers based on the specification section referenced. For example, all RFIs referencing spec section `03-3000` (Concrete) might auto-route to the Lead Structural Engineer with ball-in-court set to "Architect."
+
+### Submittal
+
+A document or physical sample submitted by a contractor to an architect or engineer for approval before installation. Common submittal types include shop drawings, product data sheets, material samples, and mockups. Submittals follow a multi-step approval chain and track lead times to ensure materials arrive on site when needed.
+
+### Change Order (CO)
+
+A formal written modification to a construction contract's scope, cost, or schedule. Each change order contains line items specifying the affected cost code, dollar amount (positive for additions, negative for deductions), and schedule impact in calendar days. Approved change orders automatically update the project's contract budget and affect payment application calculations.
+
+---
+
+## Equipment & Labor
+
+### Equipment (Asset)
+
+A tracked physical asset — tools, vehicles, heavy equipment, or safety gear. Each piece of equipment has an asset tag (barcode), category, manufacturer details, purchase information, current condition, and maintenance schedule. Equipment can be assigned to projects and checked in/out to individual users.
+
+### Equipment Assignment (Check-In / Check-Out)
+
+A record of who has custody of a piece of equipment, when they took it, and its condition at checkout and return. Assignments track meter readings (hours or miles) to monitor usage and schedule maintenance.
+
+### Worker
+
+A field personnel record tracking a laborer, foreman, operator, or other trade worker. Worker records include classification (apprentice, journeyman, foreman, superintendent), trade specialty, certifications, availability status, and maximum hours per week.
+
+### Worker Certification
+
+A formal qualification record — OSHA 30, crane operator license, CDL, welding certification, confined space, etc. Each certification tracks the issuing body, issue date, expiration date, and renewal status. Pillar monitors certifications and generates compliance alerts when they approach expiration.
+
+### Geofenced Timecard
+
+A time tracking record that validates a worker's GPS location upon clock-in and clock-out. Each project defines a geofence radius (default: 150 meters). When a worker clocks in, Pillar calculates the distance between their GPS position and the project's coordinates. If the worker is outside the geofence, the timecard is flagged for superintendent review.
+
+### Shift Assignment
+
+A scheduled work period for a worker on a specific project. Shift assignments specify the date, start/end times, hours scheduled, shift type (regular, overtime, double time, on call), and current status (scheduled, confirmed, in progress, completed, cancelled, no show).
+
+---
+
+## Compliance & Safety
+
+### Insurance Certificate (COI)
+
+A Certificate of Insurance documenting a subcontractor's active insurance coverage. Pillar tracks certificate types (general liability, workers' comp, auto liability, umbrella, professional liability, builders' risk, pollution), coverage amounts, policy numbers, effective dates, and expiration dates. When a COI approaches expiration, Pillar generates a compliance alert.
+
+### Safety Incident
+
+A reported workplace safety event — near miss, first aid case, recordable injury, or lost-time incident. Incident reports capture the event details, location, involved parties, and corrective actions. Aggregated incident data feeds into Safety Risk Snapshots.
+
+### Safety Risk Snapshot
+
+A periodic analytical summary of safety performance for a project. Each snapshot calculates aggregate metrics (total incidents, near misses, first aid cases, recordable cases, lost-time incidents) and OSHA-standard rates (TRIR, DART rate, severity rate) per 200,000 work hours. The snapshot produces an overall risk score (0–100) and trend direction (improving, stable, deteriorating).
+
+### Compliance Alert
+
+A unified notification generated when any compliance-tracked record approaches or passes its expiration date. Compliance alerts cover worker certifications, insurance certificates, permits, and equipment documents. Alerts are categorized by severity (info, warning, critical, expired) and can be acknowledged, resolved, or dismissed.
+
+### Toolbox Talk
+
+A short safety briefing conducted before work begins — typically 5–15 minutes covering a specific safety topic relevant to the day's work activities.
+
+---
+
+## Analytics & AI
 
 ### Intelligence Card
-An AI-generated alert created by PillarAI when domain events trigger risk threshold detections (e.g., schedule delay, cost overrun risk, safety hazard).
+
+An AI-generated alert produced by PillarAI when domain events trigger risk threshold detections. Examples: budget item approaching overspend, schedule milestone at risk, safety incident rate trending upward. Each intelligence card requires human review — a project manager can approve the recommendation, reject it, or flag it for further analysis.
+
+### Risk Radar (Project Risk Score)
+
+A composite 0–100 risk score calculated across five weighted dimensions: Schedule Risk, Financial Risk, Safety Risk, Quality Risk, and Compliance Risk. The Risk Radar provides a single-number summary of a project's health, with drill-down into each dimension.
+
+### Project Forecast
+
+A predictive estimate of project completion date and cost at completion, calculated using Monte Carlo simulation parameters. Forecasts produce confidence intervals (P50, P80, P95) and compare predicted outcomes against current baselines.
+
+### Domain Event
+
+A record of a significant database change (project updated, expense created, RFI answered, safety incident reported) that PillarAI processes to detect patterns and generate intelligence cards. Domain events are published through a transactional outbox for reliable processing.
+
+---
+
+## Next Steps
+
+Now that you know the vocabulary, explore the platform:
+
+<Cards>
+  <Card title="Quick Start Guide" href="/docs/getting-started/quick-start" description="Walk through setting up your organization and creating your first project." />
+  <Card title="Projects" href="/docs/projects" description="Learn how to create, configure, and manage construction projects." />
+  <Card title="Full Glossary" href="/docs/reference/glossary" description="Alphabetical reference of all platform and construction industry terms." />
+</Cards>

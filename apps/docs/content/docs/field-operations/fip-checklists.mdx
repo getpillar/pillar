@@ -1,0 +1,63 @@
+---
+title: First-In-Place (FIP) Checklists
+description: Quality assurance inspections for initial trade installations to prevent repetitive site defects.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+A **First-In-Place (FIP) Checklist** (`FipChecklist`) is a quality control inspection performed on the **initial installation** of a trade scope in a new area.
+
+For example, when a framing subcontractor completes the first wall section in Room 101, the superintendent performs an FIP inspection against approved shop drawings *before* allowing the crew to frame the remaining 200 rooms.
+
+---
+
+## Why FIP Checklists Prevent Costly Rework
+
+In mass construction (hotels, apartment towers, office complexes), a small design misinterpretation or trade error on the first unit — if undetected — gets repeated across hundreds of rooms.
+
+FIP inspections catch errors early:
+
+- **Prevents Systemic Rework**: Identifies tolerance errors, incorrect fastener patterns, or missing backing on unit #1 instead of unit #100.
+- **Establishes Quality Standard**: Serves as the benchmark visual sample for subcontractor work expectations.
+- **Architect/Owner Sign-off**: Requires joint verification before mass production begins.
+
+---
+
+## Structure of an FIP Checklist (`FipChecklistItem`)
+
+Each FIP checklist contains itemized acceptance criteria:
+
+- `title`: Acceptance criteria statement (e.g., *Stud spacing verified at 16 inches OC*).
+- `description`: Detailed specification reference or measurement tolerance.
+- `result`: `pending`, `pass`, `fail`, `na`.
+- `notes`: Inspector observation notes.
+
+---
+
+## Workflow: Conducting an FIP Inspection
+
+<Steps>
+  ### Schedule FIP Inspection
+  1. Open project **Field Ops** → **FIP Checklists**.
+  2. Click **+ New FIP Checklist**.
+  3. Specify Trade (e.g., `framing`, `plumbing_rough`), Location (`Unit 101`), and Spec Section.
+
+  ### Perform Joint Walkthrough
+  1. Superintendent, Architect, and Subcontractor Foreman inspect the first installation on site.
+  2. Mark each checklist item as `pass`, `fail`, or `na`.
+
+  ### Sign-off or Correct
+  1. If all items `pass`, checklist status updates to `passed`. Mass production is authorized.
+  2. If items `fail`, subcontractor corrects the sample installation and requests re-inspection.
+</Steps>
+
+---
+
+## Related Features
+
+- [Site Inspections](/docs/field-operations/inspections) — general quality inspections
+- [Subcontractor Genome](/docs/subcontractors) — quality scoring based on FIP pass ratios

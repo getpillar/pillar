@@ -1,0 +1,51 @@
+---
+title: Worker Certifications
+description: Track OSHA safety training, crane operator licenses, CDL permits, and automated expiration compliance alerts in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Worker Certifications** module (`WorkerCertification`) tracks safety training qualifications, trade licenses, union cards, and heavy machinery operator permits for all field personnel.
+
+Pillar monitors expiration dates (`expiresAt`), automatically generating **Compliance Alerts** prior to certificate expiration to ensure non-compliant workers are not scheduled on active job sites.
+
+---
+
+## Supported Certification Categories
+
+- `osha`: OSHA 10, OSHA 30, OSHA 500 Construction Safety.
+- `crane`: NCCCO Crane Operator, Rigging, Signalperson.
+- `welding`: AWS Structural Welding certifications.
+- `electrical`: Master / Journeyman Electrician License.
+- `plumbing`: Master / Journeyman Plumber License.
+- `cdl`: Commercial Driver's License (Class A/B).
+- `first_aid`: CPR / First Aid / AED Certification.
+- `forklift`: Industrial Forklift / Telehandler Operator.
+- `scaffold`: Scaffolding Erector / Competent Person.
+- `confined_space`: Confined Space Entry qualification.
+- `hazmat`: Hazardous Material Handling certification.
+
+---
+
+## Statuses & Expiration Alerts
+
+| Status | Condition | Scheduling Action |
+|---|---|---|
+| `valid` | Active certificate in force. | ✅ **Cleared to work** |
+| `expiring_soon` | Expiration date within `reminderDays` (default 30 days). | ⚠️ **Warning alert dispatched** |
+| `expired` | Expiration date passed. | ❌ **Blocked from high-risk tasks** |
+| `revoked` | License revoked or suspended by issuing body. | ❌ **Blocked from work** |
+
+<Callout type="warn">
+  **Safety Compliance Guardrail**: If a worker's certification status changes to `expired` for a required skill (e.g., *Crane Operation*), Pillar's shift scheduler automatically displays a blocking warning if that worker is assigned to a relevant task.
+</Callout>
+
+---
+
+## Related Features
+
+- [Workers & Trade Skills](/docs/labor/workers-skills) — worker roster
+- [Compliance & Safety](/docs/compliance-safety) — organizational compliance alerts

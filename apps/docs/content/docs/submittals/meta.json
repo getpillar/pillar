@@ -1,4 +1,4 @@
 {
-  "title": "Submittals",
-  "pages": ["index", "approval-workflow"]
+  "title": "Submittals Management",
+  "pages": ["index", "approval-chains", "lead-time-tracking"]
 }

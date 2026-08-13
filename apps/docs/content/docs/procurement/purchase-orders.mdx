@@ -1,0 +1,80 @@
+---
+title: Purchase Orders
+description: Creating purchase orders, line item commitments, status lifecycles, and approval workflows in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+A **Purchase Order** (`PurchaseOrder`) is a legally binding commitment issued to a vendor or material supplier for goods, equipment rentals, or sub-trade services.
+
+Creating and approving a Purchase Order commits funds against a specific project `BudgetItem`, updating `committedCost` metrics and ensuring funds are reserved prior to material delivery.
+
+---
+
+## Status Lifecycle
+
+Purchase orders progress through an 8-stage lifecycle:
+
+```
+draft ──→ submitted ──→ approved ──→ sent ──→ partially_received ──→ received ──→ closed (or void)
+```
+
+| Status | Meaning |
+|---|---|
+| `draft` | PO created by field engineer or purchasing agent. Line items editable. |
+| `submitted` | Submitted for Project Manager or Executive review. |
+| `approved` | Authorized by PM. Commits funds against project budget. |
+| `sent` | Dispatched to vendor via email or portal. |
+| `partially_received` | Partial delivery logged on job site. |
+| `received` | All line items delivered and verified on site. |
+| `closed` | Invoiced, matched 3-ways, and paid in full. |
+| `void` | Cancelled order. Releases committed funds back to budget line item. |
+
+---
+
+## Line Item Structure (`PurchaseOrderItem`)
+
+Each PO contains one or more line items detailing the scope:
+
+- **Description**: Material or service description (e.g., *#4 Rebar 20ft lengths*).
+- **Cost Code**: Linked CSI division code.
+- **Quantity & Unit**: E.g., `500` `TONS` or `1,200` `SQFT`.
+- **Unit Price**: Agreed price per unit.
+- **Total Amount**: `Quantity * Unit Price`.
+- **Quantity Received**: Cumulative quantity verified on job site delivery receipts.
+
+---
+
+## Workflow: Creating and Processing a Purchase Order
+
+<Steps>
+  ### Create PO Draft
+  1. Open your **Project** and navigate to **Procurement** → **Purchase Orders**.
+  2. Click **+ New Purchase Order**.
+  3. Select **Vendor** and payment terms (e.g., `Net 30`).
+  4. Add line items, assigning each item to a `BudgetItem` and entering quantity and unit price.
+
+  ### Approval & Financial Commitment
+  1. Click **Submit for Approval**.
+  2. Project Manager reviews order. Upon approval:
+     - The PO status changes to `approved`.
+     - `BudgetItem.committedCost` is updated automatically.
+     - A `DEBIT` entry is logged in `FinancialLedgerRecord` with `sourceCategory = "PURCHASE_ORDER"`.
+
+  ### Receiving & Fulfillment
+  1. As materials arrive on site, field personnel log received quantities (`quantityReceived`).
+  2. When all line items reach 100% receipt, status auto-advances to `received`.
+  3. The PO is now ready for **Three-Way Matching** against vendor invoices.
+</Steps>
+
+---
+
+## Related Features
+
+- [Vendors & Risk Scoring](/docs/procurement/vendors) — vendor directory and payment terms
+- [Three-Way Matching](/docs/procurement/three-way-matching) — invoice reconciliation
+- [Budget Line Items](/docs/budget-finance/budget-items) — budget commitments

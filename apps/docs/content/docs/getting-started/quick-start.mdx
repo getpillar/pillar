@@ -1,36 +1,288 @@
 ---
 title: Quick Start Guide
-description: Step-by-step walkthrough to set up your workspace and create your first project.
+description: Set up your Pillar organization, invite your team, and create your first construction project in under 15 minutes.
 ---
 
 import { Steps } from 'fumadocs-ui/components/steps';
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
+This guide walks through the essential steps to get your organization up and running in Pillar. By the end, you'll have a configured workspace, your team invited, and your first project created with a budget structure ready for tracking.
 
-Follow this guide to configure your organization workspace and set up your initial construction project in Pillar.
+<Callout type="info">
+  This guide assumes you already have access to a Pillar instance. If your organization hasn't set up Pillar yet, contact your system administrator.
+</Callout>
+
+---
+
+## 1. Sign In and Access Your Workspace
 
 <Steps>
-  ### Log In to Your Organization Workspace
-  Access Pillar at `http://localhost:3000` (or your company domain) and enter your credentials. If you are an organization owner setting up for the first time, check your email for the invitation link.
+  ### Open Pillar
 
-  ### Complete Organization Profile
-  Navigate to **Settings** → **Organization Settings**. Set your company logo, legal address, default currency (e.g., USD), and default retainage percentage.
+  Navigate to your Pillar instance (typically `https://your-company.pillar.app` or your organization's custom domain). You'll see the login screen.
 
-  ### Invite Team Members & Assign Roles
-  Navigate to **Settings** → **User Management** → **Invite Member**. Enter team emails and assign initial platform roles:
-  - **Admin**: Full workspace configuration access.
-  - **Manager**: Project oversight, budget creation, change order approval.
-  - **Member**: Standard operational access (RFIs, daily logs, tasks).
+  > **Screenshot**
+  > Add a screenshot showing the Pillar login page.
+  >
+  > The screenshot should highlight:
+  > - Email and password fields
+  > - Sign in button
+  > - Registration link for new accounts
 
-  ### Create Your First Project
-  Navigate to **Projects** → **New Project**:
-  1. Fill in **Project Name** and optional **Description**.
-  2. Set **Project Type** (e.g., Commercial, Residential, Infrastructure).
-  3. Define **Start Date** and **Estimated Completion Date**.
-  4. Enter total **Contract Budget** and specify **Geofence Radius** (default: 150 meters).
+  ### Sign In or Register
 
-  ### Set Up Budget & Cost Codes
-  Inside your project, open the **Budget** tab. Import standard CSI Cost Codes or click **Add Budget Item** to establish line items for labor, materials, equipment, and subcontracts.
+  **Existing users**: Enter your email and password, then click **Sign In**.
 
-  ### Add Project Contacts & Subcontractors
-  Open **Project Directory** to add key project stakeholders (Architects, Structural Engineers, Owner Reps) and link assigned Subcontractors.
+  **New users**: If you received an invitation email, click the invitation link. This takes you directly to the registration page with your organization pre-selected. Complete your profile (name, email, password) and submit.
+
+  **First-time organization setup**: If you're the first user, click **Register** to create both your account and your organization. You'll be assigned the **Owner** role automatically.
+
+  ### Confirm Your Workspace
+
+  After signing in, you'll land on the Dashboard. Confirm that your organization name appears in the sidebar header. If you belong to multiple organizations, use the tenant switcher to select the correct one.
+
+  > **Screenshot**
+  > Add a screenshot showing the Dashboard after first login.
+  >
+  > The screenshot should highlight:
+  > - Organization name in the sidebar header
+  > - Empty dashboard state (for new organizations)
+  > - Sidebar navigation groups
 </Steps>
+
+---
+
+## 2. Configure Your Organization
+
+<Steps>
+  ### Open Organization Settings
+
+  Click **Settings** in the sidebar, then select **General Settings**. This is where you configure your organization's profile.
+
+  ### Set Organization Details
+
+  Complete these fields:
+  - **Organization Name**: Your company's legal or operating name
+  - **Logo**: Upload your company logo (displayed in the sidebar and on exported documents)
+  - **Default Currency**: Set to your operating currency (e.g., USD, CAD, GBP)
+
+  > **Screenshot**
+  > Add a screenshot showing the Organization Settings page.
+  >
+  > The screenshot should highlight:
+  > - Organization name field
+  > - Logo upload area
+  > - Currency selector
+
+  ### Save Changes
+
+  Click **Save** to apply your organization settings. These settings apply across all projects.
+</Steps>
+
+---
+
+## 3. Invite Your Team
+
+Before creating projects, invite the team members who will use the platform. Each member needs a role that matches their responsibilities.
+
+<Steps>
+  ### Open Team Settings
+
+  Click **Team Settings** in the sidebar under the System section (or navigate to **Settings** → **Team**).
+
+  ### Send Invitations
+
+  Click **Invite Member**. Enter the team member's email address and select a role:
+
+  | Role | Best For | Key Capabilities |
+  |---|---|---|
+  | **Admin** | Office managers, IT staff | Full workspace configuration, user management |
+  | **Manager** | Project managers, superintendents | Project creation, budget management, approvals |
+  | **Member** | Field engineers, procurement staff | RFIs, daily reports, tasks, expenses |
+  | **Viewer** | Stakeholders, auditors | Read-only access across all modules |
+
+  > **Screenshot**
+  > Add a screenshot showing the Invite Member dialog.
+  >
+  > The screenshot should highlight:
+  > - Email input field
+  > - Role selector dropdown
+  > - Send invitation button
+
+  <Callout type="info">
+    Invited users receive an email with a link to accept the invitation and create their account. They'll be added to your organization with the role you selected once they complete registration.
+  </Callout>
+
+  ### Verify Team Members
+
+  After team members accept their invitations, they appear in the Team Settings list with their name, email, role, and join date. You can change a member's role at any time from this list.
+</Steps>
+
+---
+
+## 4. Create Your First Project
+
+<Steps>
+  ### Open the Projects Page
+
+  Click **Projects** in the sidebar. For a new organization, this page will be empty.
+
+  ### Click New Project
+
+  Click the **New Project** button (or **+ Create Project**, depending on your view). A project creation form appears.
+
+  ### Fill In Project Details
+
+  Complete the following fields:
+
+  | Field | Description | Required |
+  |---|---|---|
+  | **Project Name** | A descriptive name for the project (e.g., "Riverside Tower Phase 1") | Yes |
+  | **Description** | Brief summary of the project scope | No |
+  | **Project Type** | Category: Commercial, Residential, Infrastructure, Industrial, Mixed-Use | No |
+  | **Status** | Initial status — typically "Planning" for new projects | Yes (defaults to Planning) |
+  | **Start Date** | Planned construction start | No |
+  | **Estimated Completion** | Target completion date | No |
+  | **Budget** | Total contract value | No |
+  | **Address** | Physical job site address | No |
+  | **City / State / Postal Code** | Location details | No |
+
+  > **Screenshot**
+  > Add a screenshot showing the Create Project form with fields filled in.
+  >
+  > The screenshot should highlight:
+  > - Project name field
+  > - Project type selector
+  > - Date fields
+  > - Budget field
+  > - Address fields
+
+  ### Save the Project
+
+  Click **Create** (or **Save**). Pillar creates the project and redirects you to the Project Detail page.
+
+  > **Screenshot**
+  > Add a screenshot showing a newly created project's detail page.
+  >
+  > The screenshot should highlight:
+  > - Project name and status badge
+  > - Project details summary
+  > - Navigation tabs (Budget, Tasks, RFIs, etc.)
+</Steps>
+
+---
+
+## 5. Set Up Your Project Budget
+
+A project without a budget structure has no way to track costs. Setting up the budget is one of the first tasks after creating a project.
+
+<Steps>
+  ### Open the Budget Tab
+
+  From your project's detail page, click the **Budget** tab. For a new project, the budget table will be empty.
+
+  ### Add Budget Items
+
+  Click **Add Budget Item**. For each item, enter:
+
+  | Field | Description | Example |
+  |---|---|---|
+  | **Category** | Budget category | Structural, Electrical, Plumbing |
+  | **Description** | What this budget line covers | "Cast-in-place concrete for foundation" |
+  | **Cost Code** | CSI division code | `03-3000` |
+  | **Estimated Cost** | Planned cost for this line item | $250,000.00 |
+  | **Alert Threshold** | Percentage at which to receive cost alerts | 80% |
+
+  ### Build Your Cost Structure
+
+  Add budget items for each major cost area of your project. A typical structure might include:
+
+  - **General Conditions** (Division 01)
+  - **Site Work** (Division 02)
+  - **Concrete** (Division 03)
+  - **Masonry** (Division 04)
+  - **Metals / Structural Steel** (Division 05)
+  - **Wood & Plastics / Framing** (Division 06)
+  - **Mechanical / HVAC** (Division 23)
+  - **Electrical** (Division 26)
+
+  <Callout type="info">
+    Pillar includes a CSI cost code library. When adding budget items, you can search for and select standard cost codes rather than entering them manually. See [CSI Cost Codes](/docs/reference/csi-cost-codes) for the full reference.
+  </Callout>
+
+  > **Screenshot**
+  > Add a screenshot showing a project budget with several line items added.
+  >
+  > The screenshot should highlight:
+  > - Budget items table with categories and estimated costs
+  > - Total budget summary
+  > - Add Budget Item button
+</Steps>
+
+---
+
+## 6. Add Project Contacts
+
+Project contacts are the architects, engineers, owners, and other stakeholders associated with your project. Adding them early means you can reference them when creating RFIs, submittals, and inspection assignments.
+
+<Steps>
+  ### Open the Project Directory
+
+  From your project's detail page, navigate to the **Directory** or **Contacts** section.
+
+  ### Add Key Contacts
+
+  Click **Add Contact** and enter details for each stakeholder:
+
+  | Field | Description |
+  |---|---|
+  | **Name** | Contact's full name |
+  | **Company** | Company or firm name |
+  | **Role** | Their role on the project (Architect, Structural Engineer, MEP Engineer, Owner Rep, etc.) |
+  | **Email** | Email address |
+  | **Phone** | Phone number |
+  | **Primary** | Check this box to mark them as the primary contact for their role |
+
+  At minimum, add contacts for:
+  - **Architect of Record**
+  - **Structural Engineer**
+  - **Owner / Owner's Representative**
+  - **General Contractor Project Manager** (if different from the logged-in user)
+
+  > **Screenshot**
+  > Add a screenshot showing the Project Directory with several contacts added.
+  >
+  > The screenshot should highlight:
+  > - Contact list with names, companies, and roles
+  > - Primary contact indicator
+  > - Add Contact button
+</Steps>
+
+---
+
+## What's Next
+
+Your organization is set up, your team is invited, and your first project has a budget structure and key contacts. From here, the next steps depend on your project phase:
+
+<Tabs items={['Pre-Construction', 'Active Construction', 'Administration']}>
+  <Tab value="Pre-Construction">
+    - [Create tasks and schedule baselines](/docs/tasks) to plan your construction sequence
+    - [Set up spec section routing rules](/docs/rfis) so RFIs auto-route to the right reviewers
+    - [Add subcontractors](/docs/subcontractors) and create bid packages for competitive bidding
+    - [Configure vendor accounts](/docs/procurement) for material procurement
+  </Tab>
+  <Tab value="Active Construction">
+    - [File daily reports](/docs/field-operations/daily-reports) to document on-site conditions
+    - [Create purchase orders](/docs/procurement) to procure materials against budget items
+    - [Submit RFIs](/docs/rfis) to clarify design questions with architects and engineers
+    - [Schedule inspections](/docs/field-operations/inspections) for quality and compliance verification
+    - [Log worker timecards](/docs/labor) with geofenced clock-in validation
+  </Tab>
+  <Tab value="Administration">
+    - [Configure roles and permissions](/docs/administration/roles-permissions) for fine-grained access control
+    - [Set up ERP integrations](/docs/administration) for webhook-based accounting system connections
+    - [Review PillarAI intelligence cards](/docs/pillar-ai) for AI-generated risk alerts
+  </Tab>
+</Tabs>

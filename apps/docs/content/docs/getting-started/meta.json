@@ -1,4 +1,11 @@
 {
   "title": "Getting Started",
-  "pages": ["index", "core-concepts", "quick-start", "workspace-guide"]
+  "pages": [
+    "what-is-pillar",
+    "index",
+    "core-concepts",
+    "quick-start",
+    "workspace-guide",
+    "navigation-guide"
+  ]
 }

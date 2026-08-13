@@ -1,39 +1,124 @@
 ---
-title: Project Settings & Directory
-description: Configuring project contacts, updates communication, and weather delay logging.
+title: Project Settings
+description: Configure project-level settings including GPS coordinates, geofence radius, client portal access, and cover images.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
 
-Each project maintains an isolated directory of stakeholders, client update channels, and schedule delay documentation.
+## Accessing Project Settings
 
----
+Open a project and navigate to the **Settings** tab. Project settings control location-based features, external access, and display configuration.
 
-## Project Directory (`ProjectContact`)
-
-The project directory tracks key project personnel across companies and roles:
-- **Roles**: Architect, Structural Engineer, MEP Consultant, Owner Representative, General Contractor PM, Superintendent.
-- **Fields**: Name, Company, Email, Phone, Primary Contact Indicator (`isPrimary`).
-- **Permissions**: Admins and Managers can add contacts; all project members can view directory entries.
-
----
-
-## Project Updates (`ProjectUpdate`)
-
-Project updates allow teams to publish operational announcements to specific audiences:
-- **Internal**: Visible only to internal organization members.
-- **Client**: Visible to external clients with active client portal tokens.
+Only users with the **Owner**, **Admin**, or **Manager** role can modify project settings.
 
 ---
 
-## Weather Delay Log (`WeatherDelay`)
+## Location & Geofencing
 
-Construction contracts allow schedule extensions for severe weather days. Weather delays document lost productivity:
+These settings determine the project's physical location and how geofenced timecards are validated.
 
-### Supported Weather Types
-- `rain`, `snow`, `ice`, `extreme_heat`, `extreme_cold`, `wind`, `flooding`, `lightning`, `hurricane`, `other`.
+| Setting | Description | Default |
+|---|---|---|
+| **Address** | Street address of the job site | — |
+| **City / State / Postal Code / Country** | Location details | — |
+| **Latitude** | GPS latitude coordinate | — |
+| **Longitude** | GPS longitude coordinate | — |
+| **Geofence Radius** | Maximum distance (in meters) from the site center for valid timecard clock-in | 150 meters |
 
-### Data Fields
-- **Hours Lost**: Fractional hours (0.5 to 24.0).
-- **Full Day Lost**: Boolean flag indicating total job site shutdown.
-- **Impacted Trades**: Comma-separated list of affected sub-trades.
-- **Reported to Owner**: Tracks whether formal notice was submitted to the owner for contract time extension.
+### How Geofencing Works
+
+When a worker taps **Clock In** on their mobile device, Pillar captures the device's GPS coordinates. The system calculates the Haversine distance between the worker's position and the project's latitude/longitude. If the distance is within the geofence radius, the timecard records `clockInWithinFence = true`. If outside, it records `false` and the entry is flagged for superintendent review.
+
+### Setting the Right Geofence Radius
+
+The default 150 meters works well for compact urban job sites. Adjust the radius based on your site layout:
+
+<Tabs items={['Compact Site', 'Medium Site', 'Large Site']}>
+  <Tab value="Compact Site">
+    **100–150 meters** — Small renovation projects, tenant buildouts, or single-building sites where all workers park and stage within a city block of the building.
+  </Tab>
+  <Tab value="Medium Site">
+    **200–300 meters** — Mid-size developments where the site includes a laydown yard, parking area, and trailer complex within walking distance of the main structure.
+  </Tab>
+  <Tab value="Large Site">
+    **400–800 meters** — Large-scale infrastructure or campus projects where workers may clock in from a remote staging area, multiple buildings, or satellite parking lots.
+  </Tab>
+</Tabs>
+
+<Callout type="warn">
+  Setting the radius too small causes legitimate clock-in events to be flagged as out-of-fence, creating unnecessary review work for superintendents. Setting it too large reduces the value of geofencing as a verification tool. Measure your full site footprint before configuring.
+</Callout>
+
+> **Screenshot**
+> Add a screenshot showing the Project Settings page with location and geofence fields.
+>
+> The screenshot should highlight:
+> - Latitude/longitude input fields
+> - Geofence radius setting
+> - Map preview (if available)
+
+---
+
+## Client Portal Access
+
+These settings control whether external clients (property buyers, project owners, investors) can access project information through the Customer Portal.
+
+| Setting | Description | Default |
+|---|---|---|
+| **Client Access Enabled** | Toggle to activate/deactivate portal access for this project | Disabled |
+| **Client Access Token** | Auto-generated unique token used for portal authentication | Generated when enabled |
+
+### Enabling Client Portal
+
+1. Toggle **Client Access Enabled** to on.
+2. Pillar generates a unique `clientAccessToken` for this project.
+3. Share the portal URL and access credentials with your client.
+4. The client can view project updates marked as "Client" audience, construction milestones, and submit support tickets.
+
+### Disabling Client Portal
+
+Toggle **Client Access Enabled** back to off. The access token is invalidated immediately. Existing client sessions are terminated.
+
+<Callout type="info">
+  Client portal access is separate from team member access. Clients use the portal interface and can only see information explicitly published to them through client-scoped project updates.
+</Callout>
+
+---
+
+## Display Settings
+
+| Setting | Description |
+|---|---|
+| **Cover Image** | A header image for the project, displayed on the project detail page and in portfolio views. Upload a site photo, rendering, or project logo. |
+
+---
+
+## Financial Settings
+
+Some financial defaults are set at the project level and override organization-wide defaults:
+
+| Setting | Description | Default |
+|---|---|---|
+| **Currency** | Operating currency for this project | Inherited from organization |
+| **Budget** | Total contract value | Set during project creation |
+
+---
+
+## Important Considerations
+
+- **GPS coordinates are optional** but required for geofenced timecards. If you don't set coordinates, timecard validation will not include geofence checks.
+- **Changing the geofence radius** does not retroactively update past timecards. Only future clock-in events use the new radius.
+- **Client access tokens** are unique per project. Each project generates its own token when client access is enabled.
+- **Project settings changes** are logged in the Activity Log with the previous and new values.
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card title="Project Updates" href="/docs/projects/project-updates" description="Publish internal and client-facing communications." />
+  <Card title="Weather Delays" href="/docs/projects/weather-delays" description="Document weather-related schedule impacts." />
+  <Card title="Labor & Workforce" href="/docs/labor" description="Configure workers and geofenced timecards." />
+</Cards>

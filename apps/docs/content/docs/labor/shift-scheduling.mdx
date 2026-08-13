@@ -1,0 +1,42 @@
+---
+title: Shift Scheduling & Capacity Planner
+description: Schedule work shifts, manage overtime rules, track task descriptions, and balance workforce capacity across project sites.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Shift Assignments** module (`ShiftAssignment`) schedules worker hours across active project sites, ensuring trade crews are assigned to tasks matching their qualifications.
+
+Pillar's **Capacity Planner** provides portfolio-wide visibility into trade availability, preventing labor shortages and highlighting overtime bottlenecks.
+
+---
+
+## Shift Types & Parameters
+
+| Field | Type | Description |
+|---|---|---|
+| `shiftDate` | Date | Scheduled shift date. |
+| `startTime` / `endTime` | String | Scheduled shift hours (e.g., `07:00` to `15:30`). |
+| `hoursScheduled` | Decimal | Scheduled hours (e.g., `8.0`, `10.0`). |
+| `shiftType` | Enum | `regular`, `overtime`, `double_time`, `on_call`. |
+| `taskDescription` | Text | Specific work task for the shift (e.g., *Formwork framing for 2nd floor deck*). |
+| `status` | Enum | `scheduled`, `confirmed`, `in_progress`, `completed`, `cancelled`, `no_show`. |
+| `hoursActual` | Decimal | Actual hours logged post-shift. |
+
+---
+
+## Overtime and Capacity Controls
+
+1. **Max Hours Threshold**: If total scheduled shift hours in a week exceed `Worker.maxHoursPerWeek`, Pillar alerts the scheduler.
+2. **Overtime Authorization**: If `overtimeAllowed = false`, overtime shift assignments require manager override.
+3. **Double-Booking Protection**: Pillar prevents assigning a worker to overlapping shift times on different project sites.
+
+---
+
+## Related Features
+
+- [Workers & Skills](/docs/labor/workers-skills) — worker roster
+- [Geofenced Timecards](/docs/labor/geofenced-timecards) — actual hours validation

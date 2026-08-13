@@ -1,15 +1,33 @@
 ---
-title: Document Management & Blueprint Annotations
-description: Version control, redline annotations, document approval workflows, and offline blueprint pins.
+title: Documents Management Overview
+description: Document version control, revision approval workflows, redline annotations, and blueprint pin annotations in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-Pillar's document management sub-system handles blueprints, specifications, contracts, and design revisions.
+## Overview
+
+Pillar's Documents Management module (`Document`, `DocumentVersion`) serves as the central repository for architectural drawings, engineering specifications, contracts, permits, and inspection reports.
+
+The module provides version control, redline annotations, reviewer stamps (*Approved for Construction*, *Revise & Resubmit*), and interactive blueprint pin annotations for offline mobile viewing.
 
 ---
 
-## Features & Capabilities
+## Document Architecture
 
-- **Document Version Control (`DocumentVersion`)**: Preserves complete revision history with version numbers, file byte sizes, change notes, and JSON redline annotations.
-- **Document Approvals (`DocumentApproval`)**: Formally requests review sign-offs from Architects, Engineers, or PMs with stamp labels (e.g., *"Approved for Construction"*, *"Revise & Resubmit"*).
-- **Blueprint Pins (`BlueprintPin`)**: Allows field personnel to pin issue callouts, photo tags, or RFI numbers directly onto specific PDF page coordinates (`xPercent`, `yPercent`).
+```
+Document (File Container)
+  ├── DocumentVersion (v1, v2, v3... with JSON redlines)
+  ├── DocumentApproval (Reviewer stamps & sign-offs)
+  └── BlueprintPin (Interactive spatial pins on drawing sheets)
+```
+
+---
+
+## Sub-Modules in Documents Management
+
+<Cards>
+  <Card title="Version Control & Approvals" href="/docs/documents/version-approvals" description="Managing drawing revisions (v1, v2, v3), redline annotations, and approval stamps." />
+  <Card title="Blueprint Pins" href="/docs/documents/blueprint-pins" description="Placing spatial pin annotations on drawing sheets for offline mobile inspection." />
+</Cards>

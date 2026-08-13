@@ -1,0 +1,48 @@
+---
+title: Ball-in-Court Lifecycle & Escalation
+description: Track responsible reviewer entities, response due dates, distribution lists, and overdue RFI escalations in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Ball-in-Court** (`ballInCourt`) field identifies which party is currently required to take action on an RFI. 
+
+In construction project management, unresolved RFIs are a primary cause of job site delay claims. Ball-in-court tracking eliminates ambiguity regarding who is holding up a design response.
+
+---
+
+## Ball-in-Court Parties
+
+| Party (`ballInCourt`) | Operational Responsibility |
+|---|---|
+| `contractor` | Contractor drafting RFI, providing additional field details, or reviewing official answer. |
+| `architect` | Architect of Record reviewing design clarification or drawing conflict. |
+| `engineer` | Structural, MEP, Civil, or Geotechnical consultant evaluating technical inquiry. |
+| `owner` | Project owner evaluating scope change or financial impact options. |
+| `consultant` | Third-party specialty consultant (e.g., acoustical, waterproofing, facade). |
+
+---
+
+## Due Dates and Overdue Escalations
+
+Each RFI specifies a `dateRequired` (response due date). 
+
+1. **Active Monitoring**: When `current_date > dateRequired` and `status != "closed"`, the RFI is flagged as **OVERDUE**.
+2. **Dashboard Warning**: Overdue RFIs appear in red callouts on the Project Dashboard and Risk Radar.
+3. **Escalation Notification**: Pillar dispatches daily notification emails to the assigned user (`assignedToId`) and project executive until answered.
+
+---
+
+## RFI Response Chain (`RFIResponse`)
+
+While an RFI is open, multiple reviewers can submit discussion notes (`RFIResponse`). However, only the designated primary reviewer can submit the **Official Answer** (`isOfficial = true`), which advances the status to `answered` and moves the ball-in-court back to `contractor`.
+
+---
+
+## Related Features
+
+- [RFIs Overview](/docs/rfis) — main RFI documentation
+- [Spec Section Routing](/docs/rfis/spec-routing) — automated reviewer assignment

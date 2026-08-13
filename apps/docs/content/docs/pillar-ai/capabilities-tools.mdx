@@ -1,29 +1,41 @@
 ---
-title: PillarAI Tools & Capabilities
-description: Detailed reference for the 15 specialized tools powering the Construction PM Mastra agent.
+title: AI Capabilities & Agent Tools
+description: Mastra AI agent tool definitions, database query capabilities, and domain tool integrations in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-The Mastra `constructionPMAgent` is equipped with 15 specialized execution tools to analyze project state.
+## Overview
+
+PillarAI uses the **Mastra Agent Framework** (`apps/ai`) to execute autonomous tool calls on behalf of users.
+
+Agents possess specialized domain tools enabling them to query project databases, analyze change order financial impact, calculate schedule drift, and evaluate subcontractor risk scores safely.
 
 ---
 
-## Tool Catalog
+## Agent Tool Registry
 
-| Tool Name | File Path | Functionality |
+| Agent Tool Name | Purpose / Function | Output Data Provided |
 |---|---|---|
-| `get-project-context` | `tools/get-project-context.tool.ts` | Fetches project metadata, status, dates, and baseline contract totals. |
-| `get-budget-status` | `tools/get-budget-status.tool.ts` | Aggregates budget items, cost codes, actual expenses, and over-budget warnings. |
-| `get-active-rfis` | `tools/get-active-rfis.tool.ts` | Queries open RFIs, ball-in-court bottlenecks, and overdue response dates. |
-| `get-risk-radar` | `tools/get-risk-radar.tool.ts` | Evaluates current 5-dimension project risk score snapshot. |
-| `get-schedule-impact` | `tools/get-schedule-impact.tool.ts` | Analyzes task dependencies and critical path delay days. |
-| `analyze-change-order-impact` | `tools/analyze-change-order-impact.tool.ts` | Predicts financial and schedule consequences of proposed change orders. |
-| `analyze-weather-schedule-impact` | `tools/analyze-weather-schedule-impact.tool.ts` | Correlates historical weather delay logs with task progress. |
-| `detect-predictive-bottlenecks` | `tools/detect-predictive-bottlenecks.tool.ts` | Identifies trade productivity drops and material delivery delays. |
-| `predict-evm` | `tools/predict-evm.tool.ts` | Calculates Earned Value Management metrics (CPI, SPI, EAC, VAC). |
-| `extract-submittal-log-tasks` | `tools/extract-submittal-log-tasks.tool.ts` | Parses submittal requirements from specification sections. |
-| `analyze-org-patterns` | `tools/analyze-org-patterns.tool.ts` | Benchmarks vendor reliability and trade performance across projects. |
-| `manage-project-memory` | `tools/manage-project-memory.tool.ts` | Persists long-term project learnings and context in memory. |
-| `search-documents` | `tools/search-documents.tool.ts` | Vector similarity RAG search across uploaded document embeddings. |
-| `evaluate-autonomous-action` | `tools/evaluate-autonomous-action.tool.ts` | Determines if an AI recommendation requires human PM approval. |
-| `create-intelligence-card` | `tools/create-intelligence-card.tool.ts` | Generates a pending Intelligence Card for PM review. |
+| `getProjectFinancials` | Queries project contract budget, actual spend, committed PO costs, and line item variances. | Budget items, committed costs, CPI/SPI metrics. |
+| `analyzeRFIImpact` | Scans open RFIs for cost/schedule impact flags and overdue ball-in-court reviewers. | RFI list, days overdue, estimated delay impact. |
+| `getSafetyRiskMetrics` | Calculates project OSHA TRIR, DART rates, and recent incident counts. | TRIR rate, DART rate, active incident log. |
+| `evalSubcontractorGenome` | Fetches 6-dimension Subcontractor Genome scorecards. | On-time, quality, safety, and compliance scores. |
+| `checkComplianceExpirations` | Scans for expiring worker certs, COIs, permits, and equipment licenses. | Active compliance alerts grouped by severity. |
+
+---
+
+## Security & Tenant Scoping
+
+Every tool execution in Mastra is strictly scoped to the authenticated user's active `tenantId`:
+
+- **No Cross-Tenant Leaks**: Agent tools automatically attach `tenantId` to all database Prisma queries.
+- **Role Enforcement**: Tool capabilities respect the user's role permissions (e.g., a `Viewer` cannot trigger financial modification tools).
+
+---
+
+## Related Features
+
+- [PillarAI Overview](/docs/pillar-ai) — main AI architecture
+- [Intelligence Cards](/docs/pillar-ai/intelligence-cards) — AI recommendation feed

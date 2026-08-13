@@ -1,43 +1,43 @@
 ---
-title: Task-Oriented How-To Guides
-description: Practical step-by-step instructions for executing specific operations in Pillar.
+title: How-To Guides
+description: Practical, task-focused step-by-step guides for everyday operations in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 import { Steps } from 'fumadocs-ui/components/steps';
 
+## Quick Task Index
 
-This section provides actionable step-by-step instructions for completing key operations.
-
----
-
-## How to Create and Approve a Purchase Order
-
+### Project & Budget Setup
 <Steps>
-  ### Create PO Draft
-  Navigate to **Procurement** → **Purchase Orders** → **+ New Purchase Order**.
-  Select target **Project**, choose a **Vendor**, and enter required-by date.
+  ### How to Create a Project & Geofence
+  Navigate to **Projects** → **+ New Project**. Enter site location, latitude, longitude, and set fence radius (default 150m).
+  
+  ### How to Set Up CSI Budget Line Items
+  Navigate to project **Budget** tab → **+ Add Budget Item**. Select CSI Cost Code (e.g. `03-3100`), enter estimated allocation, and set overspend alert threshold (default 85%).
 
-  ### Add Line Items
-  Click **Add Line Item**. Enter description, category (`materials`, `equipment`), quantity, unit, and unit cost. Select the target **Budget Item** to commit costs against.
-
-  ### Submit for Approval
-  Click **Submit PO**. Status updates from `draft` to `submitted`. An email alert is dispatched to project managers with `approve_purchase_orders` permission.
-
-  ### PM Approval & Dispatch
-  The Project Manager reviews the line items against remaining budget item balances. Upon clicking **Approve**, the PO status transitions to `approved` and Pillar logs a credit entry to the financial outbox.
+  ### How to Execute a Budget Transfer
+  Navigate to project **Budget** → **Transfers**. Select source and destination line items, enter reallocation amount and justification, and submit for executive approval.
 </Steps>
 
----
-
-## How to Set Up Geofenced Timecards for Field Crews
-
+### Procurement & Financials
 <Steps>
-  ### Configure Project GPS Coordinates
-  In **Projects** → **Settings**, enter the exact latitude, longitude, and geofence radius (e.g., `150` meters) for the job site.
+  ### How to Issue a Purchase Order
+  Navigate to **Procurement** → **Purchase Orders** → **+ New PO**. Select vendor, add line items, assign target budget line, and submit for PM authorization.
 
-  ### Create Worker Roster
-  In **Labor** → **Workers**, add workers with trade roles, employee IDs, and max hours per week.
+  ### How to Submit an AIA G702 / G703 Payment Application
+  Open **Financials** → **Payment Applications** → **+ New Pay App**. Input work completed and materials stored per Schedule of Values line item. System auto-calculates retainage and net payment due.
 
-  ### Field Clock-in Verification
-  Workers tap **Clock In** on mobile browsers or app. Pillar captures the device's location. If the worker is within 150m of site center, `clockInWithinFence` is recorded as `true`.
+  ### How to Process a Batch AP Check Run
+  Open **Financials** → **Check Runs** → **+ New Check Run**. Select payment method (Check or ACH), pick approved unpaid invoices and pay apps, and execute batch disbursement.
+</Steps>
+
+### Field Operations & Safety
+<Steps>
+  ### How to File a Daily Field Report
+  Open mobile app → **Field Ops** → **Daily Reports**. Log weather observations, trade headcounts, equipment hours, site narrative notes, and attach progress photos.
+
+  ### How to Conduct an FIP Checklist
+  Navigate to **Field Ops** → **FIP Checklists** → **+ New FIP**. Perform joint inspection on unit #1 installation with subcontractor foreman and sign off on quality acceptance criteria.
 </Steps>

@@ -1,0 +1,29 @@
+---
+title: ERP & Accounting Integrations
+description: Connect Pillar to ERP systems via webhooks, REST API endpoints, and automated accounting syncs.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Pillar integrates with enterprise ERP systems (*Sage 300 CRE, QuickBooks Enterprise, Procore, Foundation Software*) via REST API webhooks and automated event subscriptions.
+
+---
+
+## Webhook Outbox Subscriptions
+
+Pillar emits domain outbox events (`DomainEvent`) when key financial operations execute:
+
+- `payment_application.approved`: Syncs approved pay app to ERP Accounts Payable.
+- `purchase_order.approved`: Syncs PO commitments to ERP General Ledger.
+- `expense.approved`: Syncs operational outlays to AP.
+- `financial_ledger.recorded`: Syncs credit/debit audit transactions.
+
+---
+
+## Related Features
+
+- [System Administration](/docs/administration) — admin suite
+- [Financial Ledger](/docs/budget-finance/financial-ledger) — double-entry ledger

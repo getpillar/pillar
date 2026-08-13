@@ -1,4 +1,4 @@
 {
-  "title": "Equipment & Assets",
-  "pages": ["index"]
+  "title": "Equipment & Asset Management",
+  "pages": ["index", "check-in-out", "maintenance", "fuel-mileage"]
 }

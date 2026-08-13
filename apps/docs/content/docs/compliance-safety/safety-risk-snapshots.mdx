@@ -1,0 +1,62 @@
+---
+title: Safety Risk Snapshots & OSHA Metrics
+description: Compute OSHA Total Recordable Incident Rate (TRIR), DART rate, severity rate, and compound safety risk scores in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+A **Safety Risk Snapshot** (`SafetyRiskSnapshot`) is a computed analytical scorecard summarizing a project's safety performance over a specific period.
+
+Snapshots calculate standardized OSHA rates per **200,000 work hours** (representing 100 full-time workers for one year), producing an overall Safety Risk Score (0–100) and trend direction (*improving*, *stable*, *deteriorating*).
+
+---
+
+## Standard OSHA Rate Formulas
+
+Pillar automatically computes 3 standard OSHA industry rates:
+
+### 1. Total Recordable Incident Rate (TRIR)
+Measures total OSHA-recordable injuries per 200,000 hours worked:
+
+```
+TRIR = (Total Recordable Incidents * 200,000) / Total Work Hours
+```
+
+### 2. DART Rate (Days Away, Restricted, or Transfer)
+Measures injuries resulting in lost work time or light-duty restriction:
+
+```
+DART Rate = ((Lost Time Incidents + Restricted Incidents) * 200,000) / Total Work Hours
+```
+
+### 3. Severity Rate
+Measures total lost workdays per 200,000 hours worked:
+
+```
+Severity Rate = (Total Days Lost * 200,000) / Total Work Hours
+```
+
+---
+
+## Subcontractor Risk Scoring
+
+Each snapshot evaluates safety performance by sub-trade subcontractor:
+
+```json
+[
+  { "subcontractorId": "sub-101", "name": "Apex Framing", "incidentCount": 2, "riskScore": 65.00 },
+  { "subcontractorId": "sub-102", "name": "Titan Concrete", "incidentCount": 0, "riskScore": 95.00 }
+]
+```
+
+Subcontractor safety scores directly feed into the **Subcontractor Genome** safety dimension.
+
+---
+
+## Related Features
+
+- [Safety Incidents](/docs/compliance-safety/safety-incidents) — incident logging
+- [Subcontractor Genome](/docs/subcontractors) — trade scorecard

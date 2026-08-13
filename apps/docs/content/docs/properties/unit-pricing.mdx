@@ -1,0 +1,38 @@
+---
+title: Unit Pricing & Financial Premiums
+description: Configure base pricing, floor-rise premiums, view adjustments, parking fees, and statutory tax components in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Real estate unit pricing extends beyond simple per-square-foot rates. 
+
+Pillar's **Unit Pricing** module (`UnitPricing`) breaks down a unit's total purchase price into modular components — including base price, floor-rise premiums, corner/view adjustments, parking space allocations, and statutory tax additions.
+
+---
+
+## Pricing Component Breakdown
+
+```
+Total Unit Price = Base Price + Floor Rise Premium + View Premium + Parking Allocation + Statutory Taxes
+```
+
+| Component | Description | Editable? |
+|---|---|---|
+| `base` | Core price based on unit super built-up area. | Yes |
+| `floor-rise` | Incremental premium charged per floor level above ground. | Yes |
+| `corner` | Premium for corner units with extra natural light. | Yes |
+| `view` | Premium for sea view, park view, or pool view. | Yes |
+| `parking` | Fee for allocated covered/open parking slot. | Yes |
+| `stamp-duty` | Statutory property registration fee. | No (Formula) |
+| `GST` | Statutory Goods & Services Tax / VAT rate. | No (Formula) |
+
+---
+
+## Related Features
+
+- [Tower, Floor & Unit Hierarchy](/docs/properties/tower-floor-unit) — physical unit structure
+- [Customer Portal](/docs/customer-portal) — buyer account milestone statements

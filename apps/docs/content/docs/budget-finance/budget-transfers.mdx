@@ -1,0 +1,67 @@
+---
+title: Budget Transfers
+description: Internal budget reallocations, approval workflows, and audit trails in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+A **Budget Transfer** (`BudgetTransfer`) enables project managers to reallocate funds between budget line items within the same project without altering the overall contract budget total.
+
+For example, if savings were realized on `Excavation` ($10,000 under budget), those funds can be transferred to `Concrete Formwork` to absorb an unexpected price increase.
+
+---
+
+## Transfer Approval Workflow
+
+Budget transfers require formal review to ensure cost discipline:
+
+```
+draft ──→ pending_approval ──→ approved ──→ executed
+                          └──→ rejected
+```
+
+| Status | Description |
+|---|---|
+| `draft` | Transfer request created by Project Manager. Target items and amounts specified. |
+| `pending_approval` | Submitted for executive/admin sign-off. |
+| `approved` | Formally approved. |
+| `executed` | System updates `estimatedCost` on source and target budget items and writes audit record. |
+| `rejected` | Transfer denied. Funds remain in original source budget item. |
+
+---
+
+## Data Fields
+
+| Field | Type | Description |
+|---|---|---|
+| `fromBudgetItemId` | String | Source budget line item losing funds. |
+| `toBudgetItemId` | String | Target budget line item receiving funds. |
+| `amount` | Decimal | Amount to transfer. |
+| `reason` | String | Justification (e.g., *Reallocating savings from earthwork to cover steel price surge*). |
+| `requestedBy` | String | User ID of the requester. |
+| `approvedBy` | String | User ID of the approving Project Executive or Admin. |
+| `approvedAt` | DateTime | Timestamp of approval. |
+
+---
+
+## Creating a Budget Transfer
+
+1. Open your **Project** and select **Budget** → **Transfers**.
+2. Click **+ New Transfer**.
+3. Select the **From Item** (source) and **To Item** (destination).
+4. Enter the **Transfer Amount** and a clear **Reason**.
+5. Click **Submit for Approval**.
+
+<Callout type="warn">
+  **Balance Guardrail**: Pillar will block a transfer request if the `amount` exceeds the remaining available uncommitted funds on the source budget item (`estimatedCost - actualCost - committedCost`).
+</Callout>
+
+---
+
+## Related Features
+
+- [Budget Line Items](/docs/budget-finance/budget-items) — line item allocations
+- [Change Orders](/docs/change-orders) — external contract budget adjustments

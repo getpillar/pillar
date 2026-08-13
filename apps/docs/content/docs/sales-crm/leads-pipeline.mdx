@@ -1,0 +1,34 @@
+---
+title: Leads & Sales Pipeline Management
+description: Lead capture, qualification stages, source attribution, communication logs, and sales deal tracking in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Lead Pipeline** (`Lead`) tracks prospective real estate buyers from initial inquiry to contract booking.
+
+Sales teams track buyer budget ranges, preferred unit types (*2BHK, Penthouse, Retail Shop*), lead sources (*website, channel partner, social ad, walk-in*), and follow-up activity logs.
+
+---
+
+## Lead Pipeline Fields
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | String | Buyer name. |
+| `email` / `phone` | String | Contact details. |
+| `source` | Enum | `website`, `channel_partner`, `social_ad`, `referral`, `walk_in`. |
+| `preferredType` | String | Desired unit type (e.g., `2BHK`, `3BHK`). |
+| `budgetMin` / `budgetMax` | Decimal | Target budget range. |
+| `stage` | Enum | `new`, `contacted`, `qualified`, `visit_scheduled`, `negotiation`, `booked`, `lost`. |
+| `assignedAgentId` | String | Sales agent user ID. |
+
+---
+
+## Related Features
+
+- [Sales & CRM Overview](/docs/sales-crm) — main CRM overview
+- [Site Visits & Bookings](/docs/sales-crm/site-visits-bookings) — walkthroughs and bookings

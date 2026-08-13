@@ -1,40 +1,95 @@
 ---
 title: Retainage Tracking & Releases
-description: Retainage ledger management, partial releases, substantial completion conditions, and release workflows.
+description: Manage retainage withholding ledgers, partial releases, substantial completion conditions, and release sign-offs in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
 
-Retainage records (`RetainageRecord`) track funds withheld from progress payments to ensure satisfactory contract completion.
+## Overview
 
----
+**Retainage** (or retention) is a contractual arrangement in construction where a percentage of progress payments (typically 5% to 10%) is withheld from subcontractors until project milestones or substantial completion are achieved.
 
-## Retainage Ledger Fields
-
-- **`grossAmount`**: Amount before retainage withholding.
-- **`retainagePercent`**: Percentage withheld (e.g., `10.00%`).
-- **`retainedAmount`**: Total held back amount.
-- **`releasedAmount`**: Cumulative amount released via retainage releases.
-- **`balanceHeld`**: Remaining held retainage (`retainedAmount - releasedAmount`).
+Pillar tracks retainage ledgers (`RetainageRecord`) per project, subcontractor, and vendor, enforcing structured pre-condition checks prior to releasing retained balances.
 
 ---
 
-## Retainage Release Workflow (`RetainageRelease`)
+## Retainage Ledger Formulas
+
+For every progress payment application, Pillar tracks the retainage breakdown:
 
 ```
-pending ──> approved ──> paid (or rejected)
+Retained Amount = Gross Billed Amount * (Retainage % / 100)
+Balance Held = Retained Amount - Released Amount
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `grossAmount` | Decimal | Total earned value before retainage reduction. |
+| `retainagePercent` | Decimal | Retainage percentage (e.g., `10.00`). |
+| `retainedAmount` | Decimal | Dollar value withheld. |
+| `releasedAmount` | Decimal | Cumulative retainage released to date. |
+| `balanceHeld` | Decimal | Net remaining retainage held in escrow (`retainedAmount - releasedAmount`). |
+
+---
+
+## Retainage Release Workflow
+
+Retainage releases (`RetainageRelease`) govern the formal payout of held retainage:
+
+```
+pending ──→ approved ──→ paid
+        └──→ rejected
 ```
 
 ### Release Reasons
-- `substantial_completion`: Major construction finished; partial retainage released.
-- `final_completion`: All punch list items verified closed; 100% balance released.
-- `partial_release`: Agreed interim release.
-- `contract_closeout`: Closeout documentation submitted.
+- `substantial_completion`: Major construction scope finished; partial retainage released (e.g., reduce retention from 10% to 5%).
+- `final_completion`: All punch list items verified closed; 100% remaining balance released.
+- `partial_release`: Agreed milestone release per contract terms.
+- `contract_closeout`: Closeout documentation, warranties, and as-built drawings submitted.
 
-### Release Conditions Verification
-Retainage releases support structured JSON pre-conditions (`conditions` array):
+---
+
+## Pre-Conditions Verification
+
+Before a retainage release can be approved, Pillar checks a JSON array of compliance conditions (`conditions`):
+
 ```json
 [
-  { "condition": "All Lien Waivers Signed", "met": true, "metAt": "2026-06-15T10:00:00Z" },
-  { "condition": "Punch List Verified Closed", "met": true, "metAt": "2026-06-16T14:30:00Z" }
+  { "condition": "All Subcontractor Lien Waivers Signed", "met": true, "metAt": "2026-06-15T10:00:00Z" },
+  { "condition": "Punch List Items Verified Closed", "met": true, "metAt": "2026-06-16T14:30:00Z" },
+  { "condition": "As-Built Drawings & Warranties Delivered", "met": false }
 ]
 ```
+
+<Callout type="warn">
+  **Release Guardrail**: Pillar prevents final retainage release approval if any required pre-condition has `met = false` or if outstanding critical safety incidents remain open for that subcontractor.
+</Callout>
+
+---
+
+## Processing a Retainage Release
+
+<Steps>
+  ### Initiate Release Request
+  1. Open project **Financials** → **Retainage**.
+  2. Select subcontractor record and click **Request Retainage Release**.
+  3. Select **Release Reason** and enter **Release Amount**.
+
+  ### Verify Release Conditions
+  1. Check off verified conditions (Lien waivers received, punch list items closed, COI valid).
+  2. Click **Submit for Approval**.
+
+  ### Approval & Payment
+  1. Project Manager reviews condition verification and approves request.
+  2. Approved release moves to **Check Runs** queue for batch AP check or ACH disbursement.
+</Steps>
+
+---
+
+## Related Features
+
+- [Payment Applications](/docs/budget-finance/payment-applications) — G702/G703 progress billings with retainage withholding
+- [Lien Waivers](/docs/procurement) — conditional and unconditional lien waivers
+- [Punch Lists](/docs/tasks/punch-lists) — snag list verification sign-offs

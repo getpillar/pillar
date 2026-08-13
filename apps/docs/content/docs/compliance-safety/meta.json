@@ -1,4 +1,11 @@
 {
   "title": "Compliance & Safety",
-  "pages": ["index"]
+  "pages": [
+    "index",
+    "insurance-certificates",
+    "safety-incidents",
+    "safety-risk-snapshots",
+    "compliance-alerts",
+    "toolbox-talks"
+  ]
 }

@@ -1,24 +1,98 @@
 ---
 title: Punch Lists (Snag Lists)
-description: Defect tracking, room-by-room inspection walkthroughs, photo evidence, and verification sign-offs.
+description: Defect tracking, room-by-room inspection walkthroughs, photo evidence, and verification sign-offs in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+import { Steps } from 'fumadocs-ui/components/steps';
 
-Punch list items (`PunchListItem`) document deficiencies, incomplete work, or quality issues identified during project walkthroughs prior to final handover.
+## Overview
+
+A **Punch List** (also known as a Snag List) contains minor defects, incomplete items, or quality issues identified during pre-handover walkthroughs. 
+
+Pillar's Punch List module enables field superintendents, architects, and owners to document defects on mobile devices during job site walkthroughs, attach photo evidence, assign items to specific subcontractors, and require formal verification sign-offs prior to final payment release.
 
 ---
 
 ## Punch Item Lifecycle
 
+Punch list items (`PunchListItem`) follow a strict 5-stage lifecycle to guarantee accountability:
+
 ```
-open ──> in_progress ──> resolved ──> verified (or wont_fix)
+open ──→ in_progress ──→ resolved ──→ verified
+                                └──→ wont_fix
 ```
 
-| Field | Description |
-|---|---|
-| `itemNumber` | Unique auto-generated identifier (e.g., `PROJ-PL-001`). |
-| `category` | `general`, `electrical`, `plumbing`, `hvac`, `structural`, `finish`, `landscape`, `other`. |
-| `location` | Specific job site location (Floor, Room Number, Drawing Ref). |
-| `assignedToId` | Responsible user or subcontractor assigned to fix the snag. |
-| `photoUrls` | Photo attachments demonstrating the defect before and after resolution. |
-| `verifiedById` | User (e.g., Superintendent or Architect) who verified the completed correction. |
+| Status | Meaning | Action Required |
+|---|---|---|
+| `open` | Defect logged during inspection walkthrough. | Assigned subcontractor or trade lead notified. |
+| `in_progress` | Subcontractor actively rectifying the defect on site. | Repair work underway. |
+| `resolved` | Subcontractor completed repair and uploaded resolution photo. | Pending verification walkthrough. |
+| `verified` | Superintendent or Architect inspected repair and approved. | Item closed. |
+| `wont_fix` | Owner or Engineer accepted as-is (e.g., minor cosmetic waiver). | Closed with explanatory notes. |
+
+---
+
+## Key Data Fields
+
+Each punch list item captures comprehensive location and resolution data:
+
+| Field | Type | Description |
+|---|---|---|
+| `itemNumber` | String | Auto-generated unique tag (e.g., `PROJ-PL-001`). |
+| `title` | String | Short summary (e.g., *Scratched door frame in Unit 302*). |
+| `category` | Enum | `general`, `electrical`, `plumbing`, `hvac`, `structural`, `finish`, `landscape`, `other`. |
+| `priority` | Enum | `low`, `medium`, `high`, `critical`. |
+| `location` | String | Physical area (e.g., *Tower A, 3rd Floor*). |
+| `room` / `floor` | String | Specific room number (e.g., *Room 302*) and floor. |
+| `drawingRef` | String | Reference blueprint sheet (e.g., *A-102 Finish Plan*). |
+| `assignedToId` | String | Responsible user or subcontractor team member. |
+| `subcontractorId` | String | Assigned subcontractor organization. |
+| `photoUrls` | String[] | Photo attachments showing defect and completed repair. |
+| `verifiedById` | String | User ID of the inspector who signed off on the resolution. |
+
+---
+
+## Workflow: Logging and Resolving Punch Items
+
+<Steps>
+  ### Log Defect During Walkthrough
+  Using a tablet or mobile device on site:
+  1. Open the project and tap **Punch List** → **+ New Punch Item**.
+  2. Enter the title, select category (`finish`, `electrical`, etc.), and set priority.
+  3. Specify location details (Floor, Room, Drawing Reference).
+  4. Snap a photo of the defect directly in the app.
+  5. Assign the item to the responsible Subcontractor and set a due date.
+
+  ### Subcontractor Notification & Repair
+  The assigned subcontractor receives a notification on their portal.
+  1. Subcontractor reviews the defect description and photo.
+  2. Performs corrective work on site.
+  3. Changes item status to `resolved`, uploads a completion photo, and submits notes.
+
+  ### Inspection Sign-off & Verification
+  The field superintendent or architect receives a resolution notification.
+  1. Inspects the repaired item on site.
+  2. If satisfactory, taps **Verify Item**. Pillar records `verifiedById` and timestamp `verifiedAt`.
+  3. If unsatisfactory, rejects the resolution and moves status back to `in_progress` with comments.
+</Steps>
+
+---
+
+## Retainage and Closeout Integration
+
+Pillar links punch list status directly to financial retainage release workflows. 
+
+<Callout type="warn">
+  **Financial Guardrail**: Retainage release applications (`RetainageRelease`) can be configured to block approval until all critical and high-priority punch list items assigned to that subcontractor have reached `verified` status.
+</Callout>
+
+---
+
+## Related Features
+
+- [Field Operations](/docs/field-operations) — site inspections and FIP checklists
+- [Subcontractor Portal](/docs/subcontractors) — subcontractor repair response interface
+- [Retainage Release](/docs/budget-finance) — retainage release conditions

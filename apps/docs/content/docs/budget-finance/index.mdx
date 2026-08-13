@@ -1,26 +1,63 @@
 ---
 title: Budget & Financial Management
-description: Comprehensive overview of financial accounting, cost control, pay applications, and ledger records in Pillar.
+description: Comprehensive overview of financial accounting, cost control, pay applications, retainage, check runs, and immutable ledger records in Pillar.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
 
+## Overview
 
-Pillar provides a strict double-entry style financial framework designed specifically for multi-phase real estate development and trade subcontracts.
+Pillar delivers a robust financial control system built specifically for commercial real estate development and trade subcontracts. 
+
+By unifying budget estimation, purchase order commitments, operational expenses, payment applications (AIA G702/G703), retainage holdings, and batch accounts payable check runs into a single transactional framework, project teams maintain real-time visibility into project profitability and cash flow.
 
 ---
 
-## Core Financial Modules Overview
+## Core Financial Framework
 
-1. **Budget Line Items (`BudgetItem`)**: Detailed breakdown of project cost allocations linked to CSI cost codes.
-2. **Budget Transfers (`BudgetTransfer`)**: Governed workflow for shifting budget allocations between line items with approval trails.
-3. **Expenses (`Expense`)**: Operational outlays logged against budget items with receipt uploads and approval states.
-4. **Retainage Tracking (`RetainageRecord`)**: Dedicated holding ledger for withheld project funds and release conditions.
-5. **Payment Applications (`PaymentApplication`)**: Industry-standard AIA G702/G703 progress billings with Schedule of Values (SOV) tracking.
-6. **Batch Check Runs (`CheckRun`)**: Accounts payable batch processing for vendors, sub-trade payees, and workers.
-7. **Per Diem Calculator (`PerDiemRecord`)**: GSA rate-based worker travel and lodging reimbursement calculations.
-8. **Financial Ledger (`FinancialLedgerRecord`)**: Immutable audit log capturing every credit/debit transaction across the system.
+The financial engine operates on a structured flow:
 
-<Callout type="info">
-  **Alert Thresholds**: Every budget line item supports an `alertThreshold` percentage (e.g., `80%`). When total actual costs exceed this threshold, Pillar automatically dispatches notification alerts and triggers PillarAI risk evaluation.
-</Callout>
+```
+Contract Budget
+  ├── Budget Items (linked to CSI Cost Codes)
+  │    ├── Purchase Orders (committed costs)
+  │    ├── Expenses (actual incurred costs)
+  │    └── Budget Transfers (reallocated funds)
+  │
+  ├── Payment Applications (AIA G702/G703 progress billings)
+  │    └── Retainage Records (withheld funds & release workflows)
+  │
+  ├── Accounts Payable Batch Check Runs (AP payments to vendors/subs)
+  └── Financial Ledger (immutable debit/credit audit trail)
+```
+
+---
+
+## Sub-Modules in Budget & Finance
+
+<Cards>
+  <Card title="Budget Line Items" href="/docs/budget-finance/budget-items" description="Cost item allocations, variance calculations, and overspend alert thresholds." />
+  <Card title="CSI Cost Codes" href="/docs/budget-finance/cost-codes" description="Standardized MasterFormat CSI cost code library and hierarchical breakdown." />
+  <Card title="Budget Transfers" href="/docs/budget-finance/budget-transfers" description="Internal budget reallocations with formal approval workflows." />
+  <Card title="Expenses" href="/docs/budget-finance/expenses" description="Logging operational outlays, category tracking, receipt uploads, and approvals." />
+  <Card title="Payment Applications" href="/docs/budget-finance/payment-applications" description="Industry-standard AIA G702 / G703 progress billing and Schedule of Values." />
+  <Card title="Retainage Tracking" href="/docs/budget-finance/retainage" description="Retainage holding ledger, partial releases, and substantial completion conditions." />
+  <Card title="Check Runs" href="/docs/budget-finance/check-runs" description="Accounts payable batch check runs, ACH disbursements, and remittance tracking." />
+  <Card title="Per Diem Calculator" href="/docs/budget-finance/per-diem" description="GSA location-based rate calculations and travel reimbursement." />
+  <Card title="Financial Ledger" href="/docs/budget-finance/financial-ledger" description="Immutable credit/debit transaction log for audit compliance." />
+</Cards>
+
+---
+
+## Financial Controls and Guardrails
+
+### 1. Alert Thresholds
+Every budget item supports an `alertThreshold` percentage (default `85%`). When actual costs (approved expenses + committed POs) cross this percentage of the estimated cost, Pillar sends real-time alert notifications and dispatches a **PillarAI Intelligence Card** for project manager review.
+
+### 2. Multi-Level Approval Workflows
+Expenses exceeding designated limits or retainage releases require dual approval (Project Manager + Organization Admin) before ledger entries can be posted.
+
+### 3. Immutable Ledger Trail
+All certified payment applications, approved expenses, and executed check runs automatically post `CREDIT` or `DEBIT` records to `FinancialLedgerRecord`. Ledger records are unalterable, ensuring compliance during financial audits.

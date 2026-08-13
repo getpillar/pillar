@@ -1,0 +1,40 @@
+---
+title: Permit Tracking & Expiration Alerts
+description: Municipal permit applications, approval statuses, fees, inspection conditions, and expiration tracking in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Permit Tracking** module (`Permit`) maintains a centralized repository of all municipal building permits, trade permits, and environmental clearances required for a construction project.
+
+---
+
+## Permit Types & Statuses
+
+### Categories (`type`)
+- `building`: Primary structural building permit.
+- `electrical`: Electrical trade permit.
+- `plumbing`: Plumbing & gas trade permit.
+- `hvac`: Mechanical HVAC permit.
+- `excavation`: Site grading & excavation permit.
+- `environmental`: EPA / stormwater pollution prevention (SWPPP) permit.
+- `occupancy`: Certificate of Occupancy (CO / TCO).
+
+### Status Lifecycle (`status`)
+`applied` ──→ `in_review` ──→ `approved` (or `expired` / `rejected`)
+
+---
+
+## Expiration Alerts & Renewal
+
+Pillar monitors permit expiration dates (`expiresAt`), generating **Compliance Alerts** 30 days prior to expiration so project managers can file renewal applications before municipal work-stop orders occur.
+
+---
+
+## Related Features
+
+- [Compliance Alerts](/docs/compliance-safety/compliance-alerts) — expiration tracking
+- [Site Inspections](/docs/field-operations/inspections) — municipal inspection sign-offs

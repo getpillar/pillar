@@ -1,0 +1,68 @@
+---
+title: Insurance Certificates (COI)
+description: Track subcontractor Certificate of Insurance (COI) policies, per-occurrence limits, additional insured endorsements, and renewal workflows in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+The **Insurance Certificates** module (`InsuranceCertificate`) tracks Certificate of Insurance (COI) policies for trade subcontractors.
+
+Before a trade subcontractor mobilizes on site or receives progress payments, Pillar verifies that active policies meeting minimum coverage thresholds are uploaded and verified.
+
+---
+
+## Policy Types & Fields
+
+| Policy Type (`certificateType`) | Description | Minimum Standard |
+|---|---|---|
+| `general_liability` | Commercial General Liability (CGL) coverage. | $1,000,000 per occurrence / $2,000,000 aggregate |
+| `workers_comp` | Statutory Workers' Compensation & Employers' Liability. | Statutory limits ($500,000 / $500,000) |
+| `auto_liability` | Business Automobile Liability for trade vehicles on site. | $1,000,000 combined single limit |
+| `umbrella` | Commercial Excess / Umbrella Liability. | $5,000,000 aggregate |
+| `professional_liability` | Errors & Omissions coverage for design-build trades. | $2,000,000 limit |
+| `builders_risk` | Property insurance covering structure under construction. | 100% replacement value |
+| `pollution` | Environmental Contractor's Pollution Liability. | Required for abatement / excavation |
+
+### Additional Insured Endorsement (`additionalInsured`)
+Pillar verifies whether the Certificate Holder lists the General Contractor or Project Owner as an **Additional Insured** on a primary and non-contributory basis.
+
+---
+
+## Status Lifecycles
+
+```
+active ──→ expiring_soon ──→ expired (or renewed / cancelled)
+```
+
+<Callout type="warn">
+  **Subcontractor Payment Block**: If a subcontractor's General Liability or Workers' Comp COI enters `expired` status, Pillar's payment application engine flags the subcontractor as non-compliant and blocks payment release.
+</Callout>
+
+---
+
+## Workflow: Verifying and Renewing COIs
+
+<Steps>
+  ### Subcontractor Upload
+  Subcontractor uploads PDF certificate (`certificateUrl`) via the Subcontractor Portal (`/portal`).
+
+  ### Compliance Verification
+  1. Safety / Compliance Manager reviews policy number, insurer rating, effective dates, and coverage limits.
+  2. Verifies `additionalInsured = true`.
+  3. Clicks **Verify COI**. Status sets to `active`.
+
+  ### Expiration Monitoring & Renewal Request
+  1. At 30 days prior to `expirationDate`, system auto-dispatches an **Insurance Expiration Alert** to subcontractor.
+  2. Subcontractor obtains renewed ACORD 25 certificate from broker and uploads renewal.
+</Steps>
+
+---
+
+## Related Features
+
+- [Compliance Alerts](/docs/compliance-safety/compliance-alerts) — expiration tracking
+- [Subcontractors](/docs/subcontractors) — subcontractor directory

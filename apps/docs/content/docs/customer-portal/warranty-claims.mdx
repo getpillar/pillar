@@ -1,0 +1,52 @@
+---
+title: Warranty Claims
+description: Post-handover homeowner defect reporting, warranty coverage periods, and contractor repair workflows in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+After property handover, homeowners can submit **Warranty Claims** (`WarrantyClaim`) for defects covered under builder warranty agreements (e.g., *1-year workmanship*, *2-year MEP systems*, *10-year structural warranty*).
+
+Pillar routes warranty claims to the responsible trade subcontractor, managing repair inspections, completion sign-offs, and homeowner satisfaction verifications.
+
+---
+
+## Claim Lifecycles & Fields
+
+```
+submitted ──→ under_review ──→ in_repair ──→ resolved ──→ verified
+```
+
+- `claimNumber`: Auto-generated unique tag (e.g., `WC-2026-001`).
+- `unitId`: Target unit UUID.
+- `category`: `plumbing`, `electrical`, `hvac`, `drywall`, `windows`, `structural`.
+- `warrantyType`: `workmanship_1yr`, `systems_2yr`, `structural_10yr`.
+- `subcontractorId`: Trade subcontractor assigned to perform repair under original subcontract agreement.
+
+---
+
+## Workflow: Processing a Warranty Claim
+
+<Steps>
+  ### Claim Submission
+  Homeowner submits defect photos and description via Customer Portal.
+
+  ### Verification & Subcontractor Assignment
+  1. Developer Warranty Manager inspects claim against active warranty period.
+  2. If valid, assigns claim to original Subcontractor who installed the work.
+
+  ### Repair & Homeowner Sign-off
+  1. Subcontractor contacts homeowner and performs repair on site.
+  2. Homeowner verifies repair and signs digital completion sign-off on portal.
+</Steps>
+
+---
+
+## Related Features
+
+- [Customer Portal Overview](/docs/customer-portal) — buyer portal
+- [Subcontractors](/docs/subcontractors) — trade contractor assignments

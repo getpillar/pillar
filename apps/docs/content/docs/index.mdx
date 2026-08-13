@@ -1,43 +1,100 @@
 ---
-title: Welcome to Pillar Documentation
-description: Authoritative source of truth for the Pillar Real Estate & Construction Management Platform.
+title: Pillar Documentation
+description: Learn how to use Pillar to manage construction projects, budgets, field operations, procurement, compliance, and more.
 ---
 
 import { Card, Cards } from 'fumadocs-ui/components/card';
 import { Callout } from 'fumadocs-ui/components/callout';
 
+Pillar is an enterprise construction and real estate management platform that brings project management, budget control, field operations, procurement, workforce planning, compliance tracking, and AI-powered analytics into one workspace.
 
-Welcome to the official documentation for **Pillar**, an enterprise-grade Real Estate & Construction Management Platform designed for general contractors, real estate developers, construction managers, and field personnel.
-
-Pillar unifies project management, budget control, field operations, workforce planning, procurement, safety compliance, real estate CRM, and autonomous AI-driven analytics into a single multi-tenant platform.
+This documentation covers every module in the platform — from setting up your first project to running procurement workflows, managing field crews, and reviewing AI-generated intelligence cards.
 
 ---
 
-## Explore Platform Modules
+## Start Here
 
 <Cards>
-  <Card title="Getting Started" href="/docs/getting-started" description="Platform mental model, key concepts, multi-tenant workspace hierarchy, and quick setup." />
-  <Card title="Projects & Tasks" href="/docs/projects" description="Project creation, directory, updates, task scheduling, baselines, and punch lists." />
-  <Card title="Budget & Finance" href="/docs/budget-finance" description="Budget line items, cost codes, budget transfers, pay applications (AIA G702/G703), and retainage." />
-  <Card title="Procurement & Bidding" href="/docs/procurement" description="Purchase orders, vendor scoring, 3-way invoice matching, bid leveling, and lien waivers." />
-  <Card title="Field Operations" href="/docs/field-operations" description="Daily field logs, site inspections, FIP quality checklists, concrete pour ticketing, and utility locates." />
-  <Card title="RFIs & Submittals" href="/docs/rfis" description="RFI ball-in-court lifecycle, spec routing rules, submittal review chains, and lead time tracking." />
-  <Card title="Equipment & Assets" href="/docs/equipment" description="Asset registry, check-in/out tracking, maintenance scheduling, and fuel/mileage logs." />
-  <Card title="Labor & Workforce" href="/docs/labor" description="Worker skills, OSHA cert tracking, shift scheduling, geofenced timecards, and tool crib checkout." />
-  <Card title="Compliance & Safety" href="/docs/compliance-safety" description="COI insurance tracking, unified compliance alerts, safety incident reports, and OSHA risk rates." />
-  <Card title="Analytics & Forecasting" href="/docs/analytics" description="Monte Carlo schedule forecasts, compound Risk Radar, safety risk snapshots, and cash flow." />
-  <Card title="PillarAI System" href="/docs/pillar-ai" description="Autonomous Mastra agents, natural language reasoning, intelligence cards, and vector RAG." />
-  <Card title="API Reference" href="/docs/api-reference" description="REST API endpoint specifications, authentication schemas, and request/response models." />
+  <Card title="What is Pillar?" href="/docs/getting-started/what-is-pillar" description="Understand the platform, who it's built for, and the problems it solves for construction teams." />
+  <Card title="Core Concepts" href="/docs/getting-started/core-concepts" description="Learn the key terminology and mental models that appear throughout Pillar." />
+  <Card title="Quick Start Guide" href="/docs/getting-started/quick-start" description="Set up your organization, invite your team, and create your first project in under 15 minutes." />
 </Cards>
 
 ---
 
-## Core Architecture Principles
+## Platform Modules
+
+### Project & Schedule Management
+
+<Cards>
+  <Card title="Projects" href="/docs/projects" description="Create projects, manage contacts, configure settings, and track project status across your portfolio." />
+  <Card title="Tasks & Scheduling" href="/docs/tasks" description="Manage task assignments, schedule baselines, and punch lists." />
+</Cards>
+
+### Financial Management
+
+<Cards>
+  <Card title="Budget & Finance" href="/docs/budget-finance" description="Budget line items, cost codes, expenses, payment applications, retainage, check runs, and the financial ledger." />
+  <Card title="Procurement" href="/docs/procurement" description="Purchase orders, vendor management, bid packages, three-way invoice matching, and lien waivers." />
+  <Card title="Change Orders" href="/docs/change-orders" description="Scope modifications with cost and schedule impact tracking." />
+</Cards>
+
+### Field & Site Operations
+
+<Cards>
+  <Card title="Field Operations" href="/docs/field-operations" description="Daily reports, inspections, FIP checklists, concrete pour ticketing, utility locates, and site logistics." />
+  <Card title="RFIs" href="/docs/rfis" description="Request for Information lifecycle with ball-in-court tracking and spec section routing." />
+  <Card title="Submittals" href="/docs/submittals" description="Material and equipment submittal workflows with multi-step approval chains." />
+</Cards>
+
+### Resource Management
+
+<Cards>
+  <Card title="Equipment & Assets" href="/docs/equipment" description="Asset registry, check-in/check-out tracking, maintenance scheduling, and fuel/mileage logs." />
+  <Card title="Labor & Workforce" href="/docs/labor" description="Worker management, certifications, shift scheduling, and geofenced timecards." />
+</Cards>
+
+### Compliance & Intelligence
+
+<Cards>
+  <Card title="Compliance & Safety" href="/docs/compliance-safety" description="Insurance certificate tracking, safety incidents, compliance alerts, and OSHA risk metrics." />
+  <Card title="Analytics & Reporting" href="/docs/analytics" description="Project forecasts, Risk Radar scores, cash flow projections, and automated owner reports." />
+  <Card title="PillarAI" href="/docs/pillar-ai" description="AI-powered intelligence cards, natural language queries, and domain event processing." />
+  <Card title="Documents" href="/docs/documents" description="File management with versioning, approval workflows, and blueprint pin annotations." />
+</Cards>
+
+### Real Estate & CRM
+
+<Cards>
+  <Card title="Properties" href="/docs/properties" description="Tower, floor, and unit hierarchy for real estate development projects." />
+  <Card title="CRM & Sales" href="/docs/sales-crm" description="Lead management, sales pipeline, site visits, and bookings." />
+  <Card title="Customer Portal" href="/docs/customer-portal" description="Customer accounts, support tickets, warranty claims, and construction milestone tracking." />
+</Cards>
+
+### Operations & Reference
+
+<Cards>
+  <Card title="Administration" href="/docs/administration" description="Organization settings, user management, roles, permissions, invitations, and ERP integrations." />
+  <Card title="How-To Guides" href="/docs/how-to-guides" description="Step-by-step instructions for common workflows across all modules." />
+  <Card title="Cross-Module Workflows" href="/docs/workflows" description="End-to-end business processes that span multiple Pillar modules." />
+  <Card title="Reference" href="/docs/reference" description="Glossary, CSI cost codes, status lifecycles, and permissions matrix." />
+  <Card title="API Reference" href="/docs/api-reference" description="REST API endpoints, authentication, and request/response schemas." />
+</Cards>
+
+---
+
+## Who This Documentation Is For
+
+| Role | What You'll Find |
+|---|---|
+| **General Contractors** | Project setup, field operations, procurement workflows, subcontractor management, budget tracking |
+| **Project Managers** | Schedule baselines, change order processing, RFI management, payment applications, reporting |
+| **Field Superintendents** | Daily reporting, inspections, FIP checklists, concrete pour ticketing, geofenced timecards |
+| **Finance & Accounting** | Budget management, expense tracking, retainage, check runs, financial ledger, per diem calculations |
+| **Procurement Teams** | Purchase orders, vendor scoring, bid leveling, three-way matching, lien waivers |
+| **Safety Officers** | Compliance alerts, insurance certificates, safety incidents, toolbox talks, OSHA metrics |
+| **Organization Admins** | User management, role configuration, ERP integrations, tenant settings |
 
 <Callout type="info">
-  **Logical Multi-Tenancy**: All Pillar data is scoped to an organization (`tenantId`). Data isolation is enforced at four distinct architectural layers: JWT token verification, Fastify request plugin, Prisma AsyncLocalStorage (`tenantContext`), and database query clauses.
+  Looking for a specific topic? Use the search bar at the top of this page or press `Ctrl+K` / `⌘K` to search across all documentation.
 </Callout>
-
-1. **Single Source of Truth**: Eliminates fragmented spreadsheets and legacy single-purpose point solutions by consolidating field, financial, and administrative operations into PostgreSQL.
-2. **AI-Augmented Operations**: PillarAI constantly evaluates domain events in real time to calculate risk scores, detect schedule bottlenecks, and generate actionable Intelligence Cards.
-3. **Auditability & Compliance**: Every entity modification creates structured activity logs and financial ledger records for total transparency.

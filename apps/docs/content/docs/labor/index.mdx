@@ -1,18 +1,36 @@
 ---
 title: Labor & Workforce Management
-description: Workforce rosters, certification tracking, geofenced timecards, tool crib checkout, and resource bookings.
+description: Comprehensive overview of worker pools, trade classifications, shift scheduling, geofenced timecards, and certification compliance in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-The **Labor** module coordinates field workers, tradesmen, union locals, certifications, timecards, and shared job site equipment.
+## Overview
+
+Pillar's Labor & Workforce Management suite (`Worker`) coordinates trade personnel, shift scheduling, time tracking, and safety certification compliance across active job sites.
+
+By combining GPS-validated mobile clock-ins with trade skills tracking and OSHA certification alerts, project superintendents maintain field productivity while mitigating labor compliance risks.
 
 ---
 
-## Sub-Modules & Data Entities
+## Workforce Architecture
 
-1. **Worker Roster (`Worker`)**: Master registry of site personnel with trade classifications (`journeyman`, `apprentice`, `foreman`, `superintendent`), union affiliations, and maximum weekly hours.
-2. **Worker Certifications (`WorkerCertification`)**: Structured tracking of OSHA 30, Crane Operator, CDL, First Aid, and Scaffolding licenses with automated expiration reminder days.
-3. **Shift Assignments (`ShiftAssignment`)**: Daily or weekly shift schedules detailing task descriptions, scheduled hours, and status (`scheduled`, `confirmed`, `completed`, `no_show`).
-4. **Geofenced Timecards (`Timecard`, `TimecardEntry`)**: Digital clock-in/out records with GPS latitude/longitude verification against the project's geofence radius.
-5. **Tool Crib Checkout (`ToolCribItem`, `ToolCheckout`)**: Job site tool trailer inventory checkout system tracking tool counts, condition out/in, and return due dates.
-6. **Resource Bookings (`ResourceBooking`)**: Shared equipment calendar for booking heavy cranes, loading docks, or material hoists between subcontractors.
+```
+Worker Pool (Skills & Certifications)
+  ├── Shift Assignments (Scheduled job site shifts)
+  ├── Geofenced Timecards (GPS-validated clock-in/out)
+  ├── Capacity Planner (Labor allocation across project portfolio)
+  └── Compliance Alerts (OSHA, CDL, Crane, Rigging cert expirations)
+```
+
+---
+
+## Sub-Modules in Labor Management
+
+<Cards>
+  <Card title="Workers & Trade Skills" href="/docs/labor/workers-skills" description="Worker profiles, trade specialties, union affiliations, and proficiency ratings." />
+  <Card title="Shift Scheduling & Capacity" href="/docs/labor/shift-scheduling" description="Shift assignments, overtime controls, and capacity planning across project sites." />
+  <Card title="Geofenced Timecards" href="/docs/labor/geofenced-timecards" description="GPS-validated mobile clock-in/out, distance radius checks, and hours approval." />
+  <Card title="Worker Certifications" href="/docs/labor/certifications" description="OSHA 30, crane operator, CDL, and safety qualification tracking with expiration alerts." />
+</Cards>

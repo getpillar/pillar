@@ -1,16 +1,41 @@
 ---
-title: Equipment & Asset Tracking
-description: Machinery inventory, QR code tagging, check-in/out assignments, maintenance, and fuel/mileage logs.
+title: Equipment & Asset Management
+description: Manage job site machinery, power tools, asset tag check-in/out tracking, maintenance schedules, and fuel logs in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-Pillar provides enterprise-grade fleet and machinery tracking via the **Equipment** module.
+## Overview
+
+Pillar's Equipment & Asset Management suite (`Equipment`) tracks physical assets across job sites — including heavy machinery (*excavators, boom lifts, skid steers*), power tools (*generators, saws, lasers*), vehicles, and safety gear.
+
+The module manages asset tag barcodes, project location assignments, digital check-in/out sign-offs, preventive maintenance schedules, and fuel/mileage logs.
 
 ---
 
-## Key Features
+## Equipment Statuses & Conditions
 
-1. **Asset Registry (`Equipment`)**: Tracks machinery by unique `assetTag`, serial number, manufacturer, model, depreciation rate, current market value, and status (`available`, `checked_out`, `maintenance`, `retired`, `lost`).
-2. **Assignments (`EquipmentAssignment`)**: Records digital sign-out/in events between job sites, capturing meter readings (`meterOut`/`meterIn`), physical condition ratings (`excellent`, `good`, `fair`, `poor`), and optional digital photo signatures.
-3. **Maintenance Logs (`EquipmentMaintenance`)**: Manages scheduled, preventive, or emergency maintenance work orders, labor/parts costs, and technician findings.
-4. **Fuel & Mileage Logs (`FuelLog`, `MileageLog`)**: Tracks diesel/gasoline consumption, tank capacities, and odometer readings across fleet vehicles.
+### Operational Status (`status`)
+- `available`: Asset parked in storage yard, ready for project assignment.
+- `checked_out`: Assigned to a project and user custody.
+- `maintenance`: In shop for scheduled service or emergency repair.
+- `retired`: Asset sold, decommissioned, or written off.
+- `lost`: Asset reported missing.
+
+### Physical Condition (`condition`)
+- `excellent`: New or freshly overhauled condition.
+- `good`: Fully operational with normal wear.
+- `fair`: Operational, minor cosmetic defects.
+- `poor`: Requires non-urgent servicing.
+- `needs_repair`: Out of service until repaired.
+
+---
+
+## Sub-Modules in Equipment Management
+
+<Cards>
+  <Card title="Check-In / Check-Out System" href="/docs/equipment/check-in-out" description="Digital signatures, photo evidence, condition assessments, and meter readings." />
+  <Card title="Maintenance Scheduling" href="/docs/equipment/maintenance" description="Preventive maintenance intervals, work orders, parts costs, and technician logs." />
+  <Card title="Fuel & Mileage Logs" href="/docs/equipment/fuel-mileage" description="Gallons consumed, MPG/hourly consumption tracking, and odometer logs." />
+</Cards>

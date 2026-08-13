@@ -1,15 +1,23 @@
 ---
-title: Customer Portal & Support
-description: Homebuyer portal access, construction milestone updates, support ticketing, and post-handover warranty claims.
+title: Customer Portal Overview
+description: Property buyer customer accounts, construction milestone tracking, support tickets, and post-handover warranty claims in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-Pillar provides a dedicated portal for property buyers (`CustomerAccount`) to track construction progress and submit post-purchase inquiries.
+## Overview
+
+The **Customer Portal** is a buyer-facing workspace where real estate property buyers, investors, and homeowners track construction progress for their purchased units.
+
+Developers use the Customer Portal to publish client project updates, track buyer payment milestone schedules, manage customer support tickets, and process post-handover warranty claims (`WarrantyClaim`).
 
 ---
 
-## Features
+## Sub-Modules in Customer Portal
 
-- **Construction Milestones (`ConstructionMilestone`)**: Displays real-time progress updates, target completion dates, and photo progress for buyers' specific units/towers.
-- **Customer Support Tickets (`CustomerTicket`, `CustomerTicketMessage`)**: Ticketing system for buyer inquiries regarding payment schedules, customizations, or documentation requests.
-- **Warranty Claims (`WarrantyClaim`)**: Post-handover defect reporting for structural, plumbing, or finish issues with photo attachment uploads.
+<Cards>
+  <Card title="Customer Accounts" href="/docs/customer-portal/customer-accounts" description="Buyer portal provisioning, client access tokens, and milestone tracking." />
+  <Card title="Support Tickets" href="/docs/customer-portal/support-tickets" description="Pre-handover buyer inquiries, customization requests, and customer support channels." />
+  <Card title="Warranty Claims" href="/docs/customer-portal/warranty-claims" description="Post-handover defect reporting, warranty coverage periods, and contractor repair workflows." />
+</Cards>

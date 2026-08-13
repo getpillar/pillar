@@ -1,0 +1,168 @@
+---
+title: What is Pillar?
+description: An introduction to the Pillar platform — what it does, who it's for, and how it helps construction teams manage projects from pre-construction through closeout.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## The Problem Pillar Solves
+
+Construction firms typically manage projects across a patchwork of tools — spreadsheets for budgets, email threads for RFIs, paper forms for daily reports, standalone apps for scheduling, and filing cabinets (physical or digital) for compliance documents. Each tool holds a fragment of the project picture, and none of them talk to each other.
+
+The result:
+
+- Budget overruns surface too late because cost data lives in spreadsheets disconnected from purchase orders and change orders.
+- RFIs stall because no one can see which party is responsible for the response.
+- Compliance gaps (expired insurance certificates, lapsed OSHA certifications) go unnoticed until an audit or incident.
+- Field teams duplicate data entry — logging the same information on paper, in email, and in the project management system.
+- Executives lack a single view of project health across their entire portfolio.
+
+Pillar replaces that fragmented toolkit with one platform.
+
+---
+
+## What Pillar Does
+
+Pillar is a multi-tenant construction and real estate management platform. It handles the full lifecycle of a construction project — from initial planning and budgeting through active construction, field reporting, procurement, and financial closeout.
+
+The platform is organized into integrated modules:
+
+| Module | What It Handles |
+|---|---|
+| **Projects** | Central workspace for each construction engagement — settings, team contacts, status tracking |
+| **Budget & Finance** | Budget line items, cost codes, expenses, payment applications (AIA G702/G703), retainage, check runs, financial ledger |
+| **Procurement** | Purchase orders, vendor management, bid packages, three-way invoice matching, lien waivers |
+| **Field Operations** | Daily reports, site inspections, FIP quality checklists, concrete pour ticketing, utility locates |
+| **RFIs** | Request for Information lifecycle with ball-in-court tracking and automated spec section routing |
+| **Submittals** | Material and equipment submittal review workflows with multi-step approval chains |
+| **Change Orders** | Scope modifications with cost and schedule impact assessment |
+| **Equipment** | Asset registry, check-in/check-out tracking, maintenance scheduling, fuel and mileage logs |
+| **Labor** | Worker management, certifications (OSHA, crane, CDL), shift scheduling, geofenced timecards |
+| **Compliance & Safety** | Insurance certificate (COI) tracking, safety incident reports, compliance alerts, toolbox talks |
+| **Documents** | File management with versioning, revision approval workflows, and blueprint pin annotations |
+| **Analytics** | Project forecasting (Monte Carlo), compound Risk Radar scores, cash flow projections |
+| **PillarAI** | AI-powered intelligence cards, natural language project queries, domain event analysis |
+| **Properties** | Real estate property hierarchy (Towers → Floors → Units) for development projects |
+| **CRM & Sales** | Lead management, sales pipeline tracking, site visits, and bookings |
+| **Customer Portal** | Buyer/client access for tracking construction progress, support tickets, and warranty claims |
+
+The key design principle is that these modules are connected. A purchase order draws against a budget item. An RFI can trigger a change order. A change order updates the project budget, which flows through to payment applications and the financial ledger. Pillar tracks these relationships so nothing falls through the cracks.
+
+---
+
+## Who Uses Pillar
+
+Pillar serves several distinct roles within a construction organization. Each role interacts with different parts of the platform:
+
+### General Contractors
+
+General contractors manage the overall delivery of construction projects. In Pillar, they coordinate field crews, track subcontractor performance, manage procurement, and monitor project budgets across multiple active job sites.
+
+**Primary modules**: Projects, Field Operations, Procurement, Subcontractors, Budget & Finance, Labor
+
+### Real Estate Developers
+
+Developers focus on the financial and portfolio dimensions of construction. They track property portfolios, monitor budgets against forecasts, review risk scores, and generate owner reports.
+
+**Primary modules**: Budget & Finance, Analytics, Properties, CRM & Sales, Customer Portal
+
+### Construction Managers
+
+Construction managers handle quality assurance, safety compliance, and coordination between trades. They manage inspections, process RFIs and submittals, handle change orders, and oversee daily reporting.
+
+**Primary modules**: Field Operations, RFIs, Submittals, Change Orders, Compliance & Safety, Inspections
+
+### Project Managers
+
+Project managers coordinate schedules, review payment applications, approve purchase orders, and track project health metrics. They use PillarAI intelligence cards to identify risks early.
+
+**Primary modules**: Projects, Tasks, Budget & Finance, Change Orders, Analytics, PillarAI
+
+### Subcontractors (via Portal)
+
+Subcontractors access Pillar through a separate portal interface. They submit payment applications, view assigned documents and drawings, and respond to punch list items and RFIs relevant to their scope.
+
+**Primary modules**: Subcontractor Portal, Payment Applications, Documents, Punch Lists
+
+### Organization Administrators
+
+Admins configure the organization workspace, manage team members and roles, set up integrations, and control access permissions across the platform.
+
+**Primary modules**: Administration, User Management, Settings
+
+---
+
+## How Pillar Is Organized
+
+Every Pillar account starts with an **organization** (called a Tenant in the platform). All data — projects, users, budgets, documents, subcontractors — belongs to that organization and is isolated from other organizations using the platform.
+
+Within an organization, the primary unit of work is a **Project**. Most modules in Pillar are scoped to a project: budgets, tasks, field reports, RFIs, purchase orders, and equipment assignments all belong to a specific project.
+
+Some entities live at the organization level and can be shared across projects — subcontractors, vendors, workers, equipment, and cost code libraries.
+
+```
+Organization
+├── Users & Team Members
+├── Subcontractors
+├── Vendors
+├── Workers
+├── Equipment Registry
+├── Cost Code Library
+│
+├── Project A
+│   ├── Budget Items
+│   ├── Tasks & Schedule
+│   ├── Daily Reports
+│   ├── RFIs & Submittals
+│   ├── Purchase Orders
+│   ├── Change Orders
+│   ├── Inspections
+│   ├── Documents
+│   └── ...
+│
+├── Project B
+│   └── ...
+│
+└── PillarAI (operates across all projects)
+```
+
+> **Screenshot**
+> Add a screenshot showing the Pillar dashboard with the sidebar navigation visible.
+>
+> The screenshot should highlight:
+> - The organization name in the top-left
+> - The sidebar navigation groups (Operations, Supply Chain, Assets & Finance, System)
+> - The project selector or projects page
+
+---
+
+## Pillar vs. Individual Tools
+
+| Capability | Without Pillar | With Pillar |
+|---|---|---|
+| Budget tracking | Spreadsheets updated manually | Budget items linked to cost codes, expenses, POs, and change orders with automatic totals |
+| RFI management | Email threads with no accountability | Ball-in-court tracking with automated routing, due dates, and cost/schedule impact assessment |
+| Daily field reporting | Paper forms or standalone apps | Structured daily reports with weather, labor hours, equipment usage, and photo documentation |
+| Compliance | Manual calendar reminders | Automated compliance alerts for expiring insurance certificates, certifications, and permits |
+| Payment applications | Manual AIA G702/G703 spreadsheets | Generated payment applications with Schedule of Values, retainage calculations, and approval workflows |
+| Subcontractor evaluation | Gut feeling | Quantitative Subcontractor Genome scoring across six performance dimensions |
+| Risk assessment | Monthly status meetings | Real-time Risk Radar scores and AI-generated intelligence cards |
+
+---
+
+## Security and Data Isolation
+
+Pillar uses logical multi-tenancy. All organizations share the same infrastructure, but every database query is automatically scoped to the requesting organization's data. A user from Organization A cannot access data belonging to Organization B — this is enforced at multiple layers of the application, not just at the UI level.
+
+User access within an organization is controlled through role-based permissions. Each team member is assigned a role (Owner, Admin, Manager, Member, Viewer, or Client) that determines what actions they can perform.
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card title="Core Concepts" href="/docs/getting-started/core-concepts" description="Learn the terminology and mental models used throughout Pillar." />
+  <Card title="Quick Start Guide" href="/docs/getting-started/quick-start" description="Set up your workspace and create your first project." />
+  <Card title="Platform Overview" href="/docs/getting-started" description="Explore the platform hierarchy and see how all the modules fit together." />
+</Cards>

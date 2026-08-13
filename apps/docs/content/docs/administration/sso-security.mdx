@@ -1,0 +1,26 @@
+---
+title: Single Sign-On (SSO) & Security
+description: Enterprise SAML 2.0 / OIDC authentication, JWT token refresh mechanics, and data security standards in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Pillar supports **Enterprise Single Sign-On (SSO)** via SAML 2.0 and OpenID Connect (OIDC) protocols (*Okta, Azure AD / Entra ID, Ping Identity*).
+
+---
+
+## Authentication & Session Architecture
+
+- **JWT Bearer Tokens**: Short-lived access tokens signed via RS256 algorithm.
+- **Refresh Tokens**: Stored securely in HTTP-only cookies with Argon2 password hashing.
+- **Tenant Context Plugin**: Fastify `auth-guard` and `tenant.plugin` derive `tenantId` strictly from the validated JWT token payload.
+
+---
+
+## Related Features
+
+- [System Administration](/docs/administration) — admin suite
+- [Roles & Permissions](/docs/administration/roles-permissions) — RBAC matrix

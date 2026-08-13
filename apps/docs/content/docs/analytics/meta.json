@@ -1,4 +1,10 @@
 {
   "title": "Analytics & Reporting",
-  "pages": ["index"]
+  "pages": [
+    "index",
+    "project-forecasts",
+    "risk-radar",
+    "cash-flow",
+    "owner-reports"
+  ]
 }

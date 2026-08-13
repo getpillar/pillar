@@ -1,0 +1,27 @@
+---
+title: Activity Logs & Audit Trails
+description: Inspect system activity logs, user action histories, entity modifications, and IP address tracking in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Activity Log** (`ActivityLog`) provides an immutable audit trail capturing every action performed within your organization workspace.
+
+---
+
+## Log Entry Structure
+
+- `action`: `created`, `updated`, `deleted`, `completed`, `approved`, `rejected`.
+- `entityType`: `task`, `budget_item`, `expense`, `daily_report`, `permit`, etc.
+- `changes`: JSON delta diff recording old vs new field values (`{ "status": { "old": "pending", "new": "approved" } }`).
+- `ipAddress` & `userAgent`: Client network IP and browser metadata.
+
+---
+
+## Related Features
+
+- [System Administration](/docs/administration) — admin suite
+- [Financial Ledger](/docs/budget-finance/financial-ledger) — financial audit trail

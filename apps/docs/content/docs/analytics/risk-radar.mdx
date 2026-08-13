@@ -1,0 +1,45 @@
+---
+title: Compound Risk Radar
+description: Composite 0–100 project risk score across Schedule, Financial, Safety, Quality, and Compliance dimensions in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Compound Risk Radar** (`ProjectRiskScore`) synthesizes operational metrics across 5 key dimensions into a single composite 0.00 to 100.00 project risk score.
+
+Executive management uses Risk Radar scorecards to spot troubled projects across the portfolio early — before cost overruns or schedule delays occur.
+
+---
+
+## Risk Radar Dimensions & Weightings
+
+```
+Overall Risk Score = (0.25 * Schedule Risk) + (0.25 * Financial Risk) + (0.20 * Safety Risk) + (0.15 * Quality Risk) + (0.15 * Compliance Risk)
+```
+
+| Dimension | Key Input Signals Evaluated | Weight |
+|---|---|---|
+| **Schedule Risk** | Task drift vs baseline, overdue RFIs, long-lead submittal float | 25% |
+| **Financial Risk** | Budget lines exceeding alert thresholds, pending change orders, cash gap projections | 25% |
+| **Safety Risk** | OSHA TRIR / DART rates, recordable safety incidents, unaddressed near misses | 20% |
+| **Quality Risk** | Failed site inspections ratio, unresolved punch list items, FIP rejections | 15% |
+| **Compliance Risk** | Expired subcontractor COIs, lapsed worker certifications, pending utility 811 tickets | 15% |
+
+---
+
+## Risk Score Categories
+
+- **Green (0.00 – 25.00)**: Low risk. Project operating within baselines.
+- **Yellow (25.01 – 50.00)**: Moderate risk. Minor schedule drift or COI expirations.
+- **Orange (50.01 – 75.00)**: High risk. Action required. Overdue RFIs or budget overruns detected.
+- **Red (75.01 – 100.00)**: Critical risk. Immediate executive intervention required.
+
+---
+
+## Related Features
+
+- [Analytics Overview](/docs/analytics) — analytics suite
+- [PillarAI Intelligence Cards](/docs/pillar-ai) — automated AI risk alerts

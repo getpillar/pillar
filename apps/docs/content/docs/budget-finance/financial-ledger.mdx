@@ -1,27 +1,70 @@
 ---
 title: Financial Ledger & Audit Log
-description: Double-entry system transaction logs, source category tracking, and financial audit trails.
+description: Immutable double-entry financial audit trail, credit/debit tracking, source entity references, and compliance guarantees in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-The **Financial Ledger** (`FinancialLedgerRecord`) is Pillar's immutable audit log for all financial events occurring within a project.
+## Overview
+
+The **Financial Ledger** (`FinancialLedgerRecord`) is Pillar's immutable accounting audit log. 
+
+Whenever financial transactions occur within a project — such as an approved expense, a certified payment application, an executed check run disbursement, or an approved purchase order commitment — Pillar writes an immutable record to the ledger.
 
 ---
 
-## Ledger Entry Structure
+## Ledger Entry Schema
 
-Every financial operation (approved expense, pay app certification, check run disbursement) writes a record containing:
-- `entryType`: `CREDIT` or `DEBIT`.
-- `amount`: Decimal transaction magnitude.
-- `sourceCategory`: `EXPENSE`, `PAYMENT_APPLICATION`, `PURCHASE_ORDER`, `CHECK_RUN`.
-- `sourceId`: UUID of the originating transactional entity.
-- `recordedAt`: Timestamp of financial recording.
-- `recordedBy`: User ID of the actor executing the action.
+Every financial ledger record captures full transaction context:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | UUID | Unique ledger record identifier. |
+| `tenantId` | String | Organization tenant scoping ID. |
+| `projectId` | String | Project UUID. |
+| `entryType` | Enum | `CREDIT` or `DEBIT`. |
+| `amount` | Decimal | Transaction dollar magnitude. |
+| `currency` | String | Currency code (e.g., `USD`). |
+| `sourceCategory` | String | Source transaction type (`EXPENSE`, `PAYMENT_APPLICATION`, `PURCHASE_ORDER`, `CHECK_RUN`). |
+| `sourceId` | String | Foreign key UUID of the originating record. |
+| `description` | Text | Human-readable explanation of the ledger entry. |
+| `metadata` | Json | Additional contextual metadata (vendor details, previous state snapshots). |
+| `recordedAt` | DateTime | Timestamp of financial entry posting. |
+| `recordedBy` | String | User ID of the actor executing the action. |
+
+---
+
+## Source Categories and Entry Types
+
+| Source Category | Entry Type | Triggering Event |
+|---|---|---|
+| `EXPENSE` | `DEBIT` | Operational expense approved by Project Manager. |
+| `PAYMENT_APPLICATION` | `DEBIT` | Progress payment application certified and approved. |
+| `PURCHASE_ORDER` | `DEBIT` | Purchase order issued to vendor (committed cost). |
+| `CHECK_RUN` | `CREDIT` | Batch check run disbursement completed (cash payout). |
 
 ---
 
 ## Accounting Integrity Guarantees
 
-1. **Immutability**: Ledger records cannot be updated or deleted via standard user operations.
-2. **Tenant Scoping**: Queries enforce `tenantId` and `projectId` indexing.
-3. **PillarAI Monitoring**: Outbox events emit on ledger creation to update project risk scores and cash flow projections.
+1. **Strict Immutability**: Ledger records cannot be modified or deleted through API endpoints or UI operations. Once written, a record remains permanently in the database.
+2. **Tenant & Project Isolation**: All ledger queries enforce compound indexing on `[tenantId, projectId]` to eliminate cross-tenant data leaks.
+3. **Outbox Domain Events**: Each new ledger entry triggers a domain outbox event, allowing PillarAI to analyze cash flow impact, recalculate Risk Radar scores, and update project financial forecasts in real time.
+
+> **Screenshot**
+> Add a screenshot showing the Financial Ledger table view.
+>
+> The screenshot should highlight:
+> - Chronological ledger timeline with Debit/Credit badges
+> - Source category labels (Expense, Pay App, PO, Check Run)
+> - Export CSV / Audit Report buttons
+
+---
+
+## Related Features
+
+- [Budget & Financial Management](/docs/budget-finance) — main financial overview
+- [Expenses](/docs/budget-finance/expenses) — operational outlays
+- [Payment Applications](/docs/budget-finance/payment-applications) — AIA G702/G703 billings
+- [Check Runs](/docs/budget-finance/check-runs) — batch AP disbursements

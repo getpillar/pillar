@@ -1,0 +1,44 @@
+---
+title: Version Control & Document Approvals
+description: Managing sequential document versions (v1, v2, v3), JSON redline annotations, and approval stamps in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+As architectural plans and engineering specifications are revised during construction, maintaining version control is vital to ensure field crews work off the latest **Approved for Construction** drawings.
+
+Pillar's **Document Versioning** (`DocumentVersion`) tracks incremental revisions (`versionNumber`: 1, 2, 3), change notes, MIME types, and embedded JSON redline markup annotations.
+
+---
+
+## Versioning & Redline Annotations
+
+Each document version stores redline markup annotations as a structured JSON array (`annotations`):
+
+```json
+[
+  { "id": "ann-1", "type": "rectangle", "x": 120, "y": 340, "width": 80, "height": 50, "text": "Verify duct clearance", "color": "#FF0000", "createdBy": "user-101" },
+  { "id": "ann-2", "type": "cloud", "x": 400, "y": 200, "width": 150, "height": 100, "text": "RFI #42 Revision", "color": "#00FF00", "createdBy": "user-102" }
+]
+```
+
+---
+
+## Document Approvals (`DocumentApproval`)
+
+Document versions undergo formal design reviews:
+
+- **Reviewer Roles**: `architect`, `engineer`, `owner`, `pm`.
+- **Status Lifecycle**: `pending` ──→ `approved` (or `rejected` / `revise`).
+- **Stamp Labels**: `Approved for Construction`, `Revise & Resubmit`, `Rejected`, `Informational Only`.
+
+---
+
+## Related Features
+
+- [Documents Overview](/docs/documents) — main document repository
+- [Blueprint Pins](/docs/documents/blueprint-pins) — drawing pin annotations

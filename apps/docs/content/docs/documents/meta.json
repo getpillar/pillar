@@ -1,4 +1,4 @@
 {
-  "title": "Documents",
-  "pages": ["index"]
+  "title": "Documents Management",
+  "pages": ["index", "version-approvals", "blueprint-pins"]
 }

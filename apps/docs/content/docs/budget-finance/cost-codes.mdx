@@ -1,0 +1,78 @@
+---
+title: CSI Cost Codes
+description: Understand standard Construction Specifications Institute (CSI) MasterFormat cost code hierarchies in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Pillar organizes project budgets and financial line items using standard **CSI MasterFormat** Cost Codes (`CostCode`). 
+
+A standardized cost coding structure allows general contractors and developers to compare cost estimates across projects, analyze trade historical trends, and automate accounting system syncs.
+
+---
+
+## Cost Code Hierarchy
+
+Cost codes support self-referential parent-child relationships (`parentCostCodeId`), enabling 3-tier organizational trees:
+
+```
+Division 03 - Concrete
+  └── Sub-Division 03-3000 Cast-in-Place Concrete
+       └── Cost Code 03-3100 Structural Concrete Formwork
+```
+
+| Level | Code Example | Name / Description |
+|---|---|---|
+| **Tier 1 (Division)** | `03` | Division 03 - Concrete |
+| **Tier 2 (Sub-Division)** | `03-3000` | Cast-in-Place Concrete |
+| **Tier 3 (Detail Code)** | `03-3100` | Structural Concrete Formwork |
+
+---
+
+## Common CSI MasterFormat Divisions in Pillar
+
+Pillar comes pre-populated with major CSI MasterFormat divisions:
+
+| Division | Category Name | Typical Scopes Covered |
+|---|---|---|
+| **Division 01** | General Requirements | Project management, field trailers, temporary utilities, safety |
+| **Division 02** | Existing Conditions | Site demolition, hazardous material abatement, site remediation |
+| **Division 03** | Concrete | Formwork, rebar reinforcement, cast-in-place concrete, post-tensioning |
+| **Division 04** | Masonry | Brick masonry, concrete block (CMU), stone cladding |
+| **Division 05** | Metals | Structural steel framing, metal decking, ornamental ironwork |
+| **Division 06** | Wood, Plastics & Composites | Rough carpentry, framing, architectural woodwork, millwork |
+| **Division 07** | Thermal & Moisture Protection | Waterproofing, insulation, roofing, joint sealants |
+| **Division 08** | Openings | Doors, windows, curtain walls, storefront glass, hardware |
+| **Division 09** | Finishes | Drywall, flooring, tile, painting, acoustical ceilings |
+| **Division 14** | Conveying Equipment | Elevators, escalators, material lifts |
+| **Division 21** | Fire Suppression | Fire sprinkler systems, standpipes, fire pumps |
+| **Division 22** | Plumbing | Piping, fixtures, water heaters, storm drainage |
+| **Division 23** | HVAC | Air handling units, ductwork, chillers, boilers, controls |
+| **Division 26** | Electrical | Power distribution, wiring, lighting fixtures, panels |
+| **Division 31** | Earthwork | Excavation, grading, backfill, soil stabilization |
+| **Division 32** | Exterior Improvements | Paving, curbing, landscaping, fencing, site lighting |
+| **Division 33** | Utilities | Water lines, sewer mains, storm utilities |
+
+---
+
+## Managing Cost Codes
+
+1. Navigate to **Organization Settings** → **Cost Codes** (or view reference list).
+2. Click **+ Add Cost Code**.
+3. Select the parent division (e.g., `Division 03`).
+4. Enter the unique **Code** (e.g., `03-3200`) and **Title** (e.g., `Concrete Slab Finishing`).
+5. Save code.
+
+<Callout type="info">
+  **Organization-Wide Scope**: Cost codes are configured at the tenant level. Once added, a cost code can be selected when creating budget items in any project across your portfolio.
+</Callout>
+
+---
+
+## Related Features
+
+- [Budget Line Items](/docs/budget-finance/budget-items) — assigning cost codes to budget lines
+- [CSI Cost Codes Reference](/docs/reference/csi-cost-codes) — complete alphabetical code dictionary

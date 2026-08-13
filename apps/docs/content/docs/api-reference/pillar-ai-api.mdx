@@ -1,56 +1,50 @@
 ---
-title: PillarAI Service API Reference
-description: API endpoints for AI conversational chat, vector RAG embeddings, and Intelligence Card approvals.
+title: PillarAI Agent API Reference
+description: Endpoints for natural language assistant queries, intelligence card feeds, recommendation approvals, and AI execution run logs.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { TypeTable } from 'fumadocs-ui/components/type-table';
 
-PillarAI Service Endpoint: `http://localhost:4100`
+## 1. Natural Language Agent Query
+`POST /api/v1/ai/chat`
 
----
-
-## 1. Conversational Chat Reasoning
-`POST /chat`
-
-Submits a prompt to the Mastra `constructionPMAgent` with project memory and organizational learning context.
+Dispatches a natural language prompt to the Mastra construction intelligence agent (`apps/ai`).
 
 ### Request Body
 ```json
 {
-  "tenantId": "tenant-uuid",
-  "userId": "user-uuid",
-  "projectId": "proj-uuid",
-  "message": "What is the earned value CPI and SPI for concrete trade right now?",
-  "history": [
-    { "role": "user", "content": "Hello" },
-    { "role": "assistant", "content": "How can I assist with your construction project today?" }
-  ]
+  "projectId": "p123-riverside-tower",
+  "message": "Which budget items have breached their 85% alert threshold?"
 }
 ```
 
-### Response `200 OK`
+### Response `200 OK` (Streamed or JSON)
 ```json
 {
-  "response": "Based on current budget items and progress reports for Concrete Pour, the Cost Performance Index (CPI) is 0.94 and Schedule Performance Index (SPI) is 1.02...",
-  "usage": {
-    "inputTokens": 1420,
-    "outputTokens": 280,
-    "estimatedCostUsd": 0.000381
-  },
-  "runId": "run-uuid-1234",
-  "timestamp": "2026-08-11T12:00:00.000Z"
+  "response": "Currently, 2 budget line items on Riverside Tower have breached their alert threshold:\n1. Cost Code 03-3100 (Structural Concrete Formwork): 89.2% utilized ($223,000 of $250,000 estimated).\n2. Cost Code 26-0500 (Electrical Rough-In): 86.4% utilized.",
+  "toolsUsed": ["getProjectFinancials"],
+  "runId": "run-987654"
 }
 ```
 
 ---
 
-## 2. Ingest Document Embeddings (RAG)
-`POST /documents/embed`
+## 2. List Intelligence Cards
+`GET /api/v1/ai/cards`
 
-Splits document text into vector chunks for similarity search.
+Returns active AI-generated risk recommendation cards requiring human approval.
 
 ---
 
-## 3. Human Approval Decision (Intelligence Cards)
-`POST /cards/approve`
+## 3. Approve Intelligence Card Recommendation
+`POST /api/v1/ai/cards/:cardId/approve`
 
-Processes a PM approval or rejection decision on an AI Intelligence Card.
+Formally approves an AI recommendation, triggering downstream automated action.
+
+---
+
+## 4. Query AI Run Logs
+`GET /api/v1/ai/runs`
+
+Inspects Mastra agent execution run logs, prompt/completion token usage, and latency.

@@ -1,24 +1,51 @@
 ---
-title: Submittals & Approvals
-description: Managing shop drawings, product samples, material data sheets, and multi-step approval chains.
+title: Submittals Management
+description: Manage shop drawings, product data sheets, material samples, multi-step approval chains, and submittal lead times in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-A **Submittal** (`Submittal`) represents shop drawings, material samples, product cut sheets, or mockups submitted for design team approval prior to material fabrication or installation.
+## Overview
+
+A **Submittal** (`Submittal`) is a document or physical sample (e.g., *shop drawings*, *product data sheets*, *material samples*, *mockups*) submitted by a contractor to an architect or engineer for approval prior to fabrication or installation on site.
+
+Pillar provides enterprise asset and document submittal tracking with multi-step review chains (`SubmittalApprovalStep`), revision version control, and material lead time monitoring.
 
 ---
 
-## Submittal Types & Workflow
+## Submittal Types
 
-- **Types**: `product_data`, `shop_drawing`, `sample`, `mockup`, `other`.
-- **Status Lifecycle**: `draft` → `open` → `under_review` → `approved` | `approved_as_noted` | `revise_and_resubmit` | `rejected` → `closed`.
+- `shop_drawing`: Detailed fabrication drawings prepared by subcontractors (e.g., structural steel framing plans, ductwork layouts).
+- `product_data`: Manufacturer specification sheets, performance tables, and installation instructions.
+- `sample`: Physical material sample (e.g., brick masonry color sample, carpet swatch, paint finish).
+- `mockup`: Physical full-scale assembly model built on site for quality verification.
+- `other`: Specialized submittal type.
 
 ---
 
-## Multi-Step Approval Chains (`SubmittalApprovalStep`)
+## Submittal Status Lifecycle
 
-Pillar supports sequential approval steps:
-- **Step 1**: Contractor Internal PM Review.
-- **Step 2**: Architect Review.
-- **Step 3**: Structural / MEP Engineer Stamp.
-- **Step 4**: Owner Approval (if required).
+```
+draft ──→ open ──→ under_review ──→ approved
+                                ├──→ approved_as_noted
+                                ├──→ revise_and_resubmit
+                                ├──→ rejected
+                                └──→ closed
+```
+
+| Status | Meaning | Can Fabricate / Order? |
+|---|---|---|
+| `approved` | Full approval granted without exceptions. | ✅ **Yes** |
+| `approved_as_noted` | Approved subject to minor noted markups. | ✅ **Yes (with noted corrections)** |
+| `revise_and_resubmit` | Major corrections required. Resubmission mandatory. | ❌ **No** |
+| `rejected` | Submittal rejected as non-compliant. | ❌ **No** |
+
+---
+
+## Sub-Modules in Submittals
+
+<Cards>
+  <Card title="Approval Chains" href="/docs/submittals/approval-chains" description="Multi-step sequential review workflows across general contractor, architect, and engineer." />
+  <Card title="Lead Time Tracking" href="/docs/submittals/lead-time-tracking" description="Required on-site dates, fabrication lead times, and submittal schedule risk analysis." />
+</Cards>

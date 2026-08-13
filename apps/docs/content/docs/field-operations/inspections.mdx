@@ -1,24 +1,81 @@
 ---
-title: Site Inspections & FIP Checklists
-description: Quality assurance inspections, pass/fail results, and First-in-Place quality verification.
+title: Site Inspections
+description: Quality control walkthroughs, trade inspections, pass/fail result logging, and deficiency tracking in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
 
-Pillar enforces rigorous quality control via **Site Inspections** and **First-In-Place (FIP) Checklists**.
+## Overview
 
----
+The **Inspections** module (`Inspection`) tracks quality assurance walkthroughs, municipal code compliance checks, and third-party engineering inspections.
 
-## Site Inspections (`Inspection`)
-
-- **Inspection Types**: `structural`, `electrical`, `plumbing`, `fire_safety`, `hvac`, `roofing`, `foundation`, `final`, `other`.
-- **Status Options**: `scheduled`, `in_progress`, `passed`, `failed`, `needs_reinspection`, `cancelled`.
-- **Inspection Results**: `pass`, `fail`, `conditional_pass`.
-- **Impact Tracking**: Identifies if inspection failures cause cost impact (`costImpact`) or schedule delays (`scheduleImpact`).
+Inspections verify that installed construction work conforms to architectural drawings, structural specs, building codes, and safety standards.
 
 ---
 
-## First-In-Place (FIP) Checklists (`FipChecklist`)
+## Inspection Categories & Types
 
-FIP checklists verify that the initial mock-up or first room installation of a trade meets architect specifications before mass production begins.
-- **Checklist Items (`FipChecklistItem`)**: Each item records an explicit result: `pending`, `pass`, `fail`, `na`.
-- **Sign-off**: Requires inspector sign-off (`inspectedBy`) to transition checklist status from `in_progress` to `passed`.
+Pillar categorizes inspections into key trade types:
+
+- `structural`: Rebar, concrete strength, structural steel welds, shear walls.
+- `electrical`: Rough-in conduit, main panel, grounding, high-voltage testing.
+- `plumbing`: Pressure tests, drain-waste-vent (DWV), gas piping.
+- `hvac`: Ductwork pressure, chiller hookup, fire dampers, TAB balancing.
+- `fire_safety`: Sprinkler pressure, fire alarms, smoke evacuation, firestopping.
+- `roofing`: Waterproof membrane, flashing, insulation pull tests.
+- `foundation`: Soil compaction, footings, waterproofing.
+- `final`: Pre-occupancy Certificate of Occupancy (CO) walkthrough.
+
+---
+
+## Status & Result States
+
+```
+scheduled ──→ in_progress ──→ passed
+                          ├──→ failed
+                          └──→ needs_reinspection
+```
+
+- **`passed`**: Scope complies with specifications. Inspection report signed.
+- **`failed`**: Deficiencies identified. Automatically creates Punch List items or corrective action logs.
+- **`needs_reinspection`**: Conditional pass requiring minor follow-up check.
+
+---
+
+## Cost and Schedule Impact Tracking
+
+When an inspection fails, Pillar records potential project impacts:
+
+- **`costImpact`**: Boolean flag indicating repair or rework cost.
+- **`scheduleImpact`**: Boolean flag indicating delay to dependent tasks.
+- **`estimatedCost`**: Estimated rework cost.
+- **`delayDays`**: Estimated schedule delay in days.
+
+---
+
+## Workflow: Executing an Inspection
+
+<Steps>
+  ### Schedule Inspection
+  1. Open project **Field Ops** → **Inspections**.
+  2. Click **+ Schedule Inspection**.
+  3. Select Inspection Type, Scheduled Date/Time, and assigned Inspector (or third-party inspector firm).
+  4. Link relevant Subcontractor and Drawing Reference.
+
+  ### Perform Walkthrough
+  1. Inspector uses mobile app on site to review checklist items.
+  2. Records findings, corrective actions, and attaches photo evidence (`photoUrls`).
+
+  ### Record Result & Follow-Up
+  1. Mark inspection result: `pass`, `fail`, or `conditional_pass`.
+  2. If failed, Pillar auto-generates punch list deficiency items assigned to the responsible trade subcontractor.
+</Steps>
+
+---
+
+## Related Features
+
+- [Punch Lists](/docs/tasks/punch-lists) — defect tracking for failed inspections
+- [FIP Checklists](/docs/field-operations/fip-checklists) — first-in-place quality checklists

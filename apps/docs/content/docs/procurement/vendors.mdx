@@ -1,0 +1,55 @@
+---
+title: Vendor Directory & Risk Scoring
+description: Manage material supplier profiles, payment terms, quality ratings, and vendor risk analytics in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Vendor Directory** (`Vendor`) maintains organization-wide profiles for material suppliers, equipment rental companies, and specialized trade service providers.
+
+Pillar evaluates vendor performance using automated risk analytics, scoring vendors on a 0.00 to 100.00 scale across delivery timeliness, product quality, and pricing stability.
+
+---
+
+## Vendor Profile Data Schema
+
+| Field | Type | Description |
+|---|---|---|
+| `companyName` | String | Legal company name. |
+| `category` | String | Supply category (e.g., `lumber`, `concrete`, `steel`, `electrical`, `plumbing`). |
+| `paymentTerms` | Enum | `net_15`, `net_30`, `net_45`, `net_60`, `cod`. |
+| `taxId` | String | Tax ID / W-9 EIN number. |
+| `reliabilityScore` | Decimal | Overall vendor rating (0.00 to 5.00 stars). |
+| `riskCategory` | Enum | `low`, `medium`, `high`, `critical`. |
+| `overallScore` | Decimal | Composite performance score (0.00 to 100.00). |
+| `deliveryScore` | Decimal | Punctuality score based on delivery schedule compliance. |
+| `qualityScore` | Decimal | Quality score based on passed vs defective material receipts. |
+| `priceScore` | Decimal | Pricing accuracy score based on PO vs invoice price drift. |
+
+---
+
+## Automated Vendor Risk Analytics
+
+Pillar automatically computes vendor scores using historical performance logs (`VendorPerformanceLog`):
+
+```
+Overall Score = (0.40 * Delivery Score) + (0.40 * Quality Score) + (0.20 * Price Score)
+```
+
+- **Low Risk (80.00 – 100.00)**: Consistently on-time, zero material defect receipts, accurate invoicing.
+- **Medium Risk (60.00 – 79.99)**: Minor delivery delays or occasional price discrepancies.
+- **High / Critical Risk (< 60.00)**: Frequent delivery slippage, quality rejections, or unapproved price surges.
+
+<Callout type="warn">
+  **Procurement Alert**: When creating a new Purchase Order for a vendor categorized as `high` or `critical` risk, Pillar displays a warning banner recommending executive review.
+</Callout>
+
+---
+
+## Related Features
+
+- [Purchase Orders](/docs/procurement/purchase-orders) — issuing POs to vendors
+- [Three-Way Matching](/docs/procurement/three-way-matching) — price variance tracking

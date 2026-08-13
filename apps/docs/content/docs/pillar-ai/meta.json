@@ -1,10 +1,9 @@
 {
-  "title": "PillarAI System",
+  "title": "PillarAI",
   "pages": [
     "index",
-    "chat-interface",
     "intelligence-cards",
     "capabilities-tools",
-    "safety-guardrails"
+    "working-with-ai"
   ]
 }

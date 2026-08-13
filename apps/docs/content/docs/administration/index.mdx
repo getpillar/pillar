@@ -1,30 +1,23 @@
 ---
-title: Platform Administration
-description: Organization settings, multi-tenant RBAC permissions, member onboarding, and ERP integrations.
+title: System Administration Overview
+description: Tenant workspace management, fine-grained RBAC roles, ERP webhook integrations, activity logs, and enterprise SSO in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-Workspace administrators configure tenant settings, control access control permissions, and manage external webhook integrations.
+## Overview
 
----
-
-## Role-Based Access Control (RBAC) Matrix
-
-| Permission Key | `owner` | `admin` | `manager` | `member` | `viewer` | `client` |
-|---|---|---|---|---|---|---|
-| `manage_organization` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| `manage_users` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| `create_project` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| `edit_budget` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| `approve_change_orders` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| `submit_rfi` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| `create_daily_report` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| `view_project` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ (Portal) |
+Pillar's **System Administration** suite (`apps/api/src/modules/admin`) provides system administrators and IT leaders with controls for organization profile management, Role-Based Access Control (RBAC), ERP integrations, activity audit logs, and enterprise single sign-on (SSO).
 
 ---
 
-## ERP Integrations (`ErpIntegration`)
+## Administration Modules
 
-Pillar supports webhook integrations with enterprise accounting software:
-- **Events**: `PO_APPROVED`, `PAY_APP_CERTIFIED`, `CHECK_RUN_PROCESSED`.
-- **Security**: Webhook signature verification via `ERP_WEBHOOK_SECRET`.
+<Cards>
+  <Card title="Roles & Permissions (RBAC)" href="/docs/administration/roles-permissions" description="Complete permissions matrix for Owner, Admin, Manager, Member, Viewer, and Client roles." />
+  <Card title="Tenant Configuration" href="/docs/administration/tenant-configuration" description="Organization profiles, default currencies, retainage percentages, and geofence radii." />
+  <Card title="ERP & Accounting Integrations" href="/docs/administration/erp-integrations" description="Webhook subscriptions, REST API endpoints, and accounting software synchronization." />
+  <Card title="Activity & Audit Logs" href="/docs/administration/activity-logs" description="Immutable tenant audit trail tracking user actions, entity modifications, and IP addresses." />
+  <Card title="SSO & Enterprise Security" href="/docs/administration/sso-security" description="SAML 2.0 / OIDC single sign-on, session management, and security compliance." />
+</Cards>

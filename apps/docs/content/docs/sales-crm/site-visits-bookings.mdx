@@ -1,0 +1,43 @@
+---
+title: Site Visits & Customer Bookings
+description: Schedule job site walkthroughs, process token deposit reservations, and execute customer unit bookings in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+The **Site Visits & Bookings** module (`SiteVisit`, `Booking`) converts qualified leads into committed property buyers.
+
+When a buyer selects a unit, Pillar processes the token reservation deposit, locks the target `Unit.status` to `booked`, generates the buyer agreement, and provisions a buyer account on the **Customer Portal**.
+
+---
+
+## Workflow: From Site Visit to Booking
+
+<Steps>
+  ### Schedule Site Visit
+  Sales agent schedules a job site walkthrough for a qualified buyer (`SiteVisit`).
+  1. Record date, target tower/units to view, and assigned sales representative.
+  2. Log buyer feedback post-visit.
+
+  ### Reserve Unit & Token Deposit
+  Buyer selects a specific unit (e.g., *Unit 1402*).
+  1. Click **Reserve Unit**.
+  2. Input token deposit amount and payment reference.
+  3. Target unit status updates from `available` to `booked` to prevent double-booking.
+
+  ### Contract Booking & Customer Onboarding
+  1. Execute sales contract (`Booking`).
+  2. Pillar provisions a buyer account on the **Customer Portal**.
+  3. Buyer gains access to track construction progress, payment milestone schedules, and warranty claims.
+</Steps>
+
+---
+
+## Related Features
+
+- [Leads & Pipeline](/docs/sales-crm/leads-pipeline) — lead management
+- [Customer Portal](/docs/customer-portal) — buyer portal accounts

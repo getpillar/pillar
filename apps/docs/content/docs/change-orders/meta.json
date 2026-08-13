@@ -1,4 +1,4 @@
 {
   "title": "Change Orders",
-  "pages": ["index"]
+  "pages": ["index", "cost-schedule-impact"]
 }

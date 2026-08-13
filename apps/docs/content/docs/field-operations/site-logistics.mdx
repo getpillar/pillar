@@ -1,0 +1,40 @@
+---
+title: Site Logistics Plans
+description: Interactive job site site logistics maps, crane swing radii, material laydown zones, and gate access management in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Site Logistics Plan** (`SiteLogisticsPlan`) provides an interactive spatial map of the job site, coordinating crane swing radii, material laydown areas, field trailer complexes, dumpster locations, and delivery gate access points.
+
+---
+
+## Interactive Map Markers
+
+A site logistics plan contains JSON map markers (`markers`):
+
+```json
+[
+  { "id": "m1", "type": "crane", "x": 45.2, "y": 60.1, "label": "Tower Crane #1 (180ft Radius)" },
+  { "id": "m2", "type": "laydown", "x": 20.0, "y": 15.5, "label": "Rebar Laydown Area B" },
+  { "id": "m3", "type": "gate", "x": 10.5, "y": 90.0, "label": "Gate 1 - Concrete Trucks Only" }
+]
+```
+
+### Marker Categories
+- `crane`: Tower and mobile crane setup locations + operational radius circles.
+- `laydown`: Designated material storage yards grouped by subcontractor trade.
+- `trailer`: Site superintendent and subcontractor office trailers.
+- `gate`: Truck access gates, traffic control, and staging queues.
+- `hoist`: Personnel and material construction hoists (buck hoists).
+- `waste`: Dumpster placement and waste haul-off zones.
+
+---
+
+## Related Features
+
+- [Projects Overview](/docs/projects) — site address and GPS coordinates
+- [Daily Reports](/docs/field-operations/daily-reports) — site visitor logs

@@ -1,36 +1,85 @@
 ---
 title: Payment Applications (AIA G702 / G703)
-description: Progress billing, Schedule of Values (SOV) line items, retainage calculation, and payment approval workflows.
+description: Progress billing, Schedule of Values (SOV) line items, retainage withholding, and certificate for payment workflows in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
 
-Pillar supports contractor and subcontractor progress billings modeled directly on the standard **AIA G702 Application and Certificate for Payment** and **G703 Continuation Sheet**.
+## Overview
+
+Pillar supports contractor and subcontractor progress billings modeled directly on the industry-standard **AIA G702 Application and Certificate for Payment** and **G703 Continuation Sheet**.
+
+Payment applications (`PaymentApplication`) allow trade contractors to bill monthly for work completed and materials stored on site against a line-item Schedule of Values (SOV).
 
 ---
 
-## G702 Summary Calculations
+## G702 Summary Schedule of Values Calculations
 
-| Line Item | Description | Calculation Formula |
+Pillar automatically calculates all 9 lines of the standard AIA G702 certificate summary:
+
+| Line # | Header Name | Formula / Source |
 |---|---|---|
-| **1. Original Contract Sum** | Base contract value | `originalContractSum` |
-| **2. Net Change by Change Orders** | Approved scope adjustments | `netChangeByChangeOrders` |
-| **3. Contract Sum to Date** | Revised total contract | `Line 1 + Line 2` |
-| **4. Total Completed & Stored** | Total work completed + materials stored | Sum of G703 SOV line items |
-| **5. Retainage** | Total retainage held to date | `Total Completed * Retainage %` |
-| **6. Total Earned Less Retainage** | Net amount earned to date | `Line 4 - Line 5` |
-| **7. Less Previous Certificates** | Sum of prior approved payment apps | `lessPreviousCertificates` |
-| **8. Current Payment Due** | Amount payable for this period | `Line 6 - Line 7` |
-| **9. Balance to Finish** | Remaining unbilled contract value | `Line 3 - Line 6` |
+| **Line 1** | Original Contract Sum | `originalContractSum` |
+| **Line 2** | Net Change by Change Orders | `netChangeByChangeOrders` |
+| **Line 3** | Contract Sum to Date | `Line 1 + Line 2` |
+| **Line 4** | Total Completed & Stored to Date | Sum of G703 SOV line items (`workCompleted + materialsStored`) |
+| **Line 5** | Retainage | `Line 4 * (retainagePercentage / 100)` |
+| **Line 6** | Total Earned Less Retainage | `Line 4 - Line 5` |
+| **Line 7** | Less Previous Certificates for Payment | `lessPreviousCertificates` (Line 6 from previous pay app) |
+| **Line 8** | Current Payment Due | `Line 6 - Line 7` |
+| **Line 9** | Balance to Finish, Including Retainage | `Line 3 - Line 6` |
 
 ---
 
-## Payment Application Workflow
+## G703 Line Item Breakdown (`PaymentApplicationLineItem`)
+
+The continuation sheet breaks down progress by budget item or Schedule of Values line:
+
+- **Scheduled Value**: Original budgeted dollar amount for this scope line.
+- **Work Completed From Previous Applications**: Cumulative work completed prior to this billing period.
+- **Work Completed This Period**: Value of work performed during the current billing period.
+- **Materials Presently Stored**: Value of uninstalled materials stored on site.
+- **Total Completed and Stored**: `Previous Work + Current Work + Stored Materials`.
+- **% Complete**: `(Total Completed and Stored / Scheduled Value) * 100`.
+- **Balance to Finish**: `Scheduled Value - Total Completed and Stored`.
+- **Retainage**: Dollar retainage withheld on this line item.
+
+---
+
+## Payment Application Lifecycle
 
 ```
-draft ──> submitted ──> approved ──> paid
+draft ──→ submitted ──→ approved ──→ paid
+                    └──→ rejected
 ```
 
-1. **Draft**: Created by general contractor or submitted by subcontractor via portal. SOV line items (`PaymentApplicationLineItem`) record work completed this period and stored materials.
-2. **Submitted**: Locked for reviewer inspection (Architect / Project Manager).
-3. **Approved**: Formally certified. Financial ledger debit entries are recorded against project accounts.
-4. **Paid**: Disbursement recorded via Check Run or direct ACH entry.
+<Steps>
+  ### Create Draft Application
+  Created by the General Contractor or submitted directly by a Subcontractor via the Subcontractor Portal (`/portal`).
+  1. Set billing period (`periodStart` to `periodEnd`).
+  2. Enter work completed and materials stored for each SOV line item.
+
+  ### Review & Certification
+  Submitted pay app locks for architect, engineer, or PM review.
+  1. Reviewer inspects job site progress against claimed completion percentages.
+  2. Adjusts line item amounts if claimed progress exceeds actual field progress.
+
+  ### Approval & PDF Generation
+  Upon approval:
+  1. Pillar generates an official PDF document (`pdfDocumentUrl`) formatted to AIA G702/G703 standards.
+  2. Creates a `DEBIT` entry in the `FinancialLedgerRecord`.
+  3. Updates project net change and budget actuals.
+
+  ### Payment Disbursement
+  The approved current payment due (`Line 8`) flows to the **Check Runs** queue for batch payment processing.
+</Steps>
+
+---
+
+## Related Features
+
+- [Retainage Tracking](/docs/budget-finance/retainage) — retainage ledgers and release workflows
+- [Change Orders](/docs/change-orders) — contract value adjustments (Line 2)
+- [Check Runs](/docs/budget-finance/check-runs) — disbursing approved payment app funds

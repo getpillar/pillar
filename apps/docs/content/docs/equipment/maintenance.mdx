@@ -1,0 +1,65 @@
+---
+title: Equipment Maintenance & Work Orders
+description: Preventive maintenance scheduling, meter-based service intervals, work orders, and repair cost tracking in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+The **Equipment Maintenance** module (`EquipmentMaintenance`) manages scheduled preventive servicing, oil changes, calibrations, structural inspections, and emergency repairs for job site machinery.
+
+Pillar monitors calendar intervals (`maintenanceIntervalDays`) and meter thresholds (`nextMaintenanceDate`) to auto-dispatch maintenance alerts before equipment breakdowns occur on site.
+
+---
+
+## Maintenance Types & Priorities
+
+### Maintenance Types (`type`)
+- `preventive`: Routine oil/filter change, hydraulic fluid flush, lube.
+- `scheduled`: Calendar-based annual safety or crane certification inspection.
+- `repair`: Corrective repair for broken component.
+- `calibration`: Meter or laser calibration.
+- `emergency`: Critical breakdown repair on active job site.
+
+### Statuses (`status`)
+`scheduled` ──→ `in_progress` ──→ `completed` (or `overdue` / `cancelled`)
+
+---
+
+## Cost Tracking Fields
+
+Each work order tracks detailed maintenance expenditures:
+
+- `laborHours`: Technician hours spent.
+- `laborCost`: Total labor cost.
+- `partsCost`: Cost of replacement parts.
+- `otherCost`: Vendor or towing charges.
+- `totalCost`: Cumulative maintenance cost (`laborCost + partsCost + otherCost`).
+- `partsUsed`: JSON array of parts (e.g., `[{"name": "Oil Filter #X", "quantity": 2, "cost": 45.00}]`).
+
+---
+
+## Workflow: Completing a Work Order
+
+<Steps>
+  ### Service Alert Triggered
+  System triggers alert when asset reaches `nextMaintenanceDate` or meter threshold. Status sets to `overdue` if lapsed.
+
+  ### Perform Servicing
+  Technician logs work completed, actions taken, and inputs parts used (`partsUsed`).
+
+  ### Work Order Sign-Off
+  Technician inputs total costs and clicks **Complete Maintenance**.
+  - Equipment status returns to `available`.
+  - Next maintenance date automatically advances by `maintenanceIntervalDays`.
+</Steps>
+
+---
+
+## Related Features
+
+- [Equipment Overview](/docs/equipment) — asset registry
+- [Fuel & Mileage Logs](/docs/equipment/fuel-mileage) — meter tracking

@@ -1,0 +1,46 @@
+---
+title: Intelligence Cards
+description: AI-generated risk alerts, recommended corrective actions, and project manager approval feeds in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+An **Intelligence Card** (`IntelligenceCard`) is an AI-generated alert card produced when PillarAI detects a critical risk pattern or optimization opportunity during domain event evaluation.
+
+Intelligence cards appear in the **PillarAI Feed** (`/pillar-ai/cards`) and require human review. A Project Manager can approve the recommended action, reject it, or flag it for discussion.
+
+---
+
+## Intelligence Card Anatomy
+
+Each card presents structured risk details:
+
+- **Title & Severity**: Headline summary with severity indicator (`info`, `warning`, `critical`).
+- **Domain Category**: `budget`, `schedule`, `safety`, `procurement`, `compliance`.
+- **Triggering Event**: The specific domain event that triggered the card (e.g., *Budget Item #03-3100 exceeded 85% alert threshold*).
+- **AI Recommendation**: Text analysis explaining the risk and recommending specific corrective steps.
+- **Action Buttons**: **Approve Recommendation** or **Reject / Dismiss**.
+
+---
+
+## Human-in-the-Loop Approval Workflow
+
+```
+pending ──→ approved (Triggers automated system action)
+        └──→ rejected (Dismissed with reason notes)
+```
+
+<Callout type="info">
+  **Human Sovereignty**: PillarAI never modifies project budgets, issues purchase orders, or changes schedules autonomously. Every AI recommendation must be reviewed and approved by a human user with appropriate role permissions.
+</Callout>
+
+---
+
+## Related Features
+
+- [PillarAI Overview](/docs/pillar-ai) — AI agent architecture
+- [Risk Radar](/docs/analytics/risk-radar) — project risk scoring

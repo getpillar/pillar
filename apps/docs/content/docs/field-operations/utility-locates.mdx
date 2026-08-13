@@ -1,0 +1,43 @@
+---
+title: Utility Locates (811 / Call Before You Dig)
+description: Underground utility markout ticket tracking, status updates, and expiration alerts in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Before any excavation, trenching, or foundation digging begins, construction crews must request underground utility markouts (e.g., 811 / Call Before You Dig).
+
+The **Utility Locates** module (`UtilityLocate`) logs locate ticket numbers, utility company responses, paint/flag markout verifications, and expiration dates to prevent utility strikes.
+
+---
+
+## Status Lifecycles
+
+```
+pending ──→ marked ──→ cleared (or expired)
+```
+
+| Status | Meaning | Safe to Dig? |
+|---|---|---|
+| `pending` | Ticket submitted to 811 center. Utility markout teams notified. | ❌ **No** |
+| `marked` | Utility lines painted/flagged on site (Electric, Gas, Water, Telecom). | ⚠️ **Hand dig within tolerance zone** |
+| `cleared` | All utility providers confirmed no facilities present in excavation zone. | ✅ **Yes** |
+| `expired` | Ticket validity window (typically 14–30 days) lapsed. Re-ticket required. | ❌ **No** |
+
+---
+
+## Expiration Tracking & Alerts
+
+<Callout type="warn">
+  **Safety Compliance**: Utility locate tickets expire legally after a fixed period (e.g., 14 days in TX, 28 days in CA). Pillar dispatches an urgent **Compliance Alert** 3 days prior to `expiresAt` so field teams can renew the ticket before excavation halts.
+</Callout>
+
+---
+
+## Related Features
+
+- [Daily Reports](/docs/field-operations/daily-reports) — excavation site notes
+- [Compliance Alerts](/docs/compliance-safety) — expiration monitoring

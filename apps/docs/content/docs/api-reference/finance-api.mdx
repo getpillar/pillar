@@ -1,45 +1,47 @@
 ---
-title: Financial & Payment API Reference
-description: API routes for payment applications, retainage releases, expenses, and check runs.
+title: Finance & Budget API Reference
+description: Fastify REST API endpoints for budget items, budget transfers, expenses, payment applications, retainage releases, and check runs.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { TypeTable } from 'fumadocs-ui/components/type-table';
 
-Base Route: `/api/docs/finance`
+## 1. Create Budget Item
+`POST /api/v1/projects/:projectId/budget-items`
 
----
+Adds a budget line item linked to a CSI Cost Code.
 
-## 1. Create Payment Application
-`POST /api/docs/finance/payment-applications`
-
-Creates a new AIA G702/G703 payment application.
-
-### Request Body
-```json
-{
-  "projectId": "proj-uuid",
-  "subcontractorId": "sub-uuid",
-  "applicationNumber": 1,
-  "periodStart": "2026-05-01",
-  "periodEnd": "2026-05-31",
-  "dateOfApplication": "2026-06-01",
-  "originalContractSum": 500000.00,
-  "netChangeByChangeOrders": 25000.00,
-  "contractSumToDate": 525000.00,
-  "retainagePercentage": 10.00,
-  "lineItems": [
-    {
-      "description": "Concrete Footings Pour",
-      "scheduledValue": 100000.00,
-      "workCompletedThisPeriod": 80000.00,
-      "materialsPresentlyStored": 10000.00
-    }
-  ]
-}
+### Zod Request Schema
+```typescript
+const createBudgetItemSchema = z.object({
+  costCodeId: z.string().uuid(),
+  category: z.string(),
+  description: z.string(),
+  estimatedCost: z.number().positive(),
+  alertThreshold: z.number().min(0).max(100).default(85.0),
+  unit: z.string().optional(),
+  unitPrice: z.number().optional(),
+  quantity: z.number().optional(),
+});
 ```
 
 ---
 
-## 2. Release Retainage
-`POST /api/docs/finance/retainage/release`
+## 2. Submit Payment Application (AIA G702 / G703)
+`POST /api/v1/projects/:projectId/payment-applications`
 
-Submits a retainage release request for approval.
+Submits a progress payment application with line-item Schedule of Values (SOV).
+
+---
+
+## 3. Execute Batch Check Run
+`POST /api/v1/financials/check-runs`
+
+Creates an AP check run batch for vendor and subcontractor disbursements.
+
+---
+
+## 4. Query Financial Ledger
+`GET /api/v1/projects/:projectId/financial-ledger`
+
+Retrieves immutable credit/debit transaction logs.

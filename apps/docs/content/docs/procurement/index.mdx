@@ -1,26 +1,36 @@
 ---
 title: Procurement & Bidding Overview
-description: Purchase order lifecycles, vendor scoring, bid packages, 3-way invoice matching, and lien waivers.
+description: Comprehensive overview of material procurement, purchase order management, vendor risk scoring, competitive bidding, three-way matching, and lien waivers.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-Pillar's procurement suite manages material supply chains, trade bidding, purchase order approvals, and accounts payable verification.
+## Overview
+
+Pillar's Procurement & Bidding module manages the entire material supply chain and trade subcontractor procurement lifecycle. 
+
+From creating competitive bid packages and leveling subcontractor bids to issuing purchase orders, logging site delivery receipts, executing 3-way invoice matching, and tracking conditional/unconditional lien waivers, Pillar enforces rigorous financial control over job site expenditures.
 
 ---
 
-## Purchase Order Status Lifecycle
+## Supply Chain Lifecycle
 
 ```
-draft ──> submitted ──> approved ──> sent ──> partially_received ──> received ──> closed (or void)
+Bid Package ──→ Bid Leveling ──→ Subcontract / Purchase Order
+                                         │
+Lien Waiver ◄── Check Run ◄── 3-Way Match ◄── Delivery Receipt
 ```
 
-| Status | Operational Meaning |
-|---|---|
-| `draft` | PO created by field engineer or purchasing agent. Items editable. |
-| `submitted` | Pending approval by project manager or executive. |
-| `approved` | Authorized by PM. Commits funds against budget item. |
-| `sent` | Dispatched to vendor. |
-| `partially_received` | Delivery receipt recorded; remaining balance open. |
-| `received` | All line items delivered and verified on site. |
-| `closed` | Invoiced and paid in full. |
-| `void` | Cancelled order. |
+---
+
+## Sub-Modules in Procurement
+
+<Cards>
+  <Card title="Purchase Orders" href="/docs/procurement/purchase-orders" description="Creating POs, line item commitments, approval chains, and order status lifecycles." />
+  <Card title="Vendor Directory & Risk" href="/docs/procurement/vendors" description="Vendor profiles, payment terms, reliability scoring, and risk analytics." />
+  <Card title="Bid Packages & Leveling" href="/docs/procurement/bidding-leveling" description="Scope bidding packages, subcontractor proposals, plug adjustments, and bid leveling." />
+  <Card title="Three-Way Matching" href="/docs/procurement/three-way-matching" description="Reconciling Purchase Orders, physical job site Delivery Receipts, and Vendor Invoices." />
+  <Card title="Lien Waivers" href="/docs/procurement/lien-waivers" description="Conditional and unconditional lien waiver management and payment release checks." />
+  <Card title="Material Tracking" href="/docs/procurement/material-tracking" description="Job site material delivery logs, inventory receipts, and lead time monitoring." />
+</Cards>

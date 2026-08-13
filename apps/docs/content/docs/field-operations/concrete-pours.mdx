@@ -1,0 +1,47 @@
+---
+title: Concrete Pour Ticketing
+description: Concrete delivery ticket tracking, mix designs, slump/air quality testing, and volume logs in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+The **Concrete Pour** module (`ConcretePour`) tracks ready-mix concrete deliveries from batch plant dispatch to final pour placement on site.
+
+Concrete is a structural critical-path material. Logging pour tickets, slump test results, air entrainment, and placement timestamps creates the quality documentation required for structural engineering sign-off.
+
+---
+
+## Data Schema & Quality Fields
+
+| Field | Type | Description |
+|---|---|---|
+| `ticketNumber` | String | Delivery ticket number from ready-mix supplier. |
+| `supplier` | String | Concrete supplier (e.g., *Vulcan Materials*, *Cemex*). |
+| `mixDesign` | String | Approved mix design specification (e.g., `4000 PSI Exterior`, `5000 PSI High-Early`). |
+| `volume` | Decimal | Volume delivered in Cubic Yards (`CY`) or Cubic Meters (`M3`). |
+| `dispatchTime` | DateTime | Batch plant dispatch timestamp. |
+| `arrivalTime` | DateTime | Ready-mix truck arrival timestamp on site. |
+| `pourStartTime` | DateTime | Timestamp concrete discharge began. |
+| `finishTime` | DateTime | Timestamp pour placement finished. |
+| `slump` | Decimal | Measured slump in inches (e.g., `4.50`). |
+| `airContent` | Decimal | Measured air content percentage (e.g., `6.00%`). |
+| `temperature` | Decimal | Concrete mix temperature at placement (°F or °C). |
+| `location` | String | Pour location (e.g., *Tower B - 4th Floor Deck Pour*). |
+
+---
+
+## Time-to-Placement Rules
+
+<Callout type="warn">
+  **Concrete Quality Rule**: Concrete must typically be discharged within **90 minutes** of batch plant dispatch time (`dispatchTime`). Pillar automatically flags pour tickets where `pourStartTime - dispatchTime > 90 minutes` as a potential strength compliance risk.
+</Callout>
+
+---
+
+## Related Features
+
+- [Daily Reports](/docs/field-operations/daily-reports) — daily pour logs
+- [Budget Line Items](/docs/budget-finance/budget-items) — concrete cost code tracking

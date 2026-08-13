@@ -1,29 +1,54 @@
 ---
-title: Requests for Information (RFIs) Overview
-description: Formal RFI management, ball-in-court tracking, cost/schedule impact, and spec section routing rules.
+title: Requests for Information (RFIs)
+description: Formal RFI inquiries, ball-in-court lifecycle tracking, cost/schedule impact analysis, and automated spec routing in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
 
-An **RFI** (`RFI`) is a formal inquiry submitted by a contractor to an architect, engineer, or owner requesting clarification of construction plans or specifications.
+## Overview
+
+An **RFI** (`RFI`) is a formal inquiry submitted by a general contractor or subcontractor to an architect, engineer, or project owner requesting clarification of construction plans, specifications, or unforeseen field conditions.
+
+In Pillar, RFIs feature strict **Ball-in-Court** accountability tracking, automated spec-section reviewer routing, document attachment markup, and cost/schedule impact evaluation.
 
 ---
 
-## RFI Workflow & Ball-in-Court Lifecycle
+## RFI Workflow & Lifecycle
 
 ```
-draft ──> open ──> under_review ──> answered ──> closed (or void)
+draft ──→ open ──→ under_review ──→ answered ──→ closed (or void)
 ```
 
-### Ball-in-Court (`ballInCourt`)
-Tracks which entity is currently responsible for taking action on the RFI:
-- `contractor`: Drafting RFI or reviewing proposed official answer.
-- `architect`: Primary design review.
-- `engineer`: Structural, MEP, or civil engineering technical evaluation.
-- `owner`: Client scope approval.
-- `consultant`: Specialized reviewer.
+| Status | Meaning |
+|---|---|
+| `draft` | RFI being drafted by contractor. Question and drawing references entered. |
+| `open` | Submitted for review. Assigned to designated design reviewer. |
+| `under_review` | Reviewer actively evaluating technical solution or consulting design discipline. |
+| `answered` | Official design answer submitted (`officialAnswer`). Contractor reviewing answer. |
+| `closed` | Official answer accepted by contractor. Field action taken. |
+| `void` | Cancelled inquiry (e.g., duplicate question or resolved on site). |
 
 ---
 
-## Automated Spec Routing Rules (`SpecSectionRoutingRule`)
+## Cost & Schedule Impact Assessment
 
-Organizations can define automatic assignment rules based on specification sections (e.g., `03-3000 Concrete` → Assign to Lead Structural Engineer with `ballInCourt = architect`).
+Every RFI requires the submitter to evaluate potential project impacts:
+
+- **`costImpact`**: `true`/`false`. If true, records `costAmount` (estimated cost delta).
+- **`scheduleImpact`**: `true`/`false`. If true, records `scheduleDays` (estimated schedule delay).
+- **`impactNotes`**: Contextual explanation of potential cost/schedule risks.
+
+<Callout type="warn">
+  **RFI-to-Change-Order Linkage**: If an RFI answer results in a material scope modification with `costImpact = true`, Pillar enables 1-click creation of a Proposed Change Order (`PCO`), carrying forward the RFI number, description, and cost estimate.
+</Callout>
+
+---
+
+## Sub-Modules in RFIs
+
+<Cards>
+  <Card title="Ball-in-Court Lifecycle" href="/docs/rfis/ball-in-court" description="Detailed guide to ball-in-court state indicators, due dates, and response escalation." />
+  <Card title="Spec Section Routing" href="/docs/rfis/spec-routing" description="Automated assignment rules routing incoming RFIs by CSI specification section." />
+</Cards>

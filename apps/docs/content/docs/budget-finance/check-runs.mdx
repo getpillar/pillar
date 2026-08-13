@@ -1,0 +1,88 @@
+---
+title: Batch Check Runs (Accounts Payable)
+description: Accounts payable batch payment processing, payment methods, check printing, ACH transfers, and remittance tracking in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+The **Check Runs** module (`CheckRun`) handles accounts payable (AP) batch disbursements for vendors, sub-trade payees, and worker per diem reimbursements.
+
+Instead of issuing individual manual payments, financial managers group approved invoices, certified payment applications, retainage releases, and expense reimbursements into a single, numbered Check Run batch (e.g., `CR-2026-001`).
+
+---
+
+## Check Run Lifecycle
+
+```
+draft ──→ review ──→ approved ──→ processing ──→ completed (or void)
+```
+
+| Status | Meaning |
+|---|---|
+| `draft` | Batch created. Items added to the run. |
+| `review` | Financial manager reviewing total run amount and payee accounts. |
+| `approved` | Executive approval granted for fund release. |
+| `processing` | Check printing or NACHA/ACH file generation underway. |
+| `completed` | All items printed, mailed, or cleared through bank. |
+| `void` | Entire run voided due to banking error or stop-payment order. |
+
+---
+
+## Check Run Item Payee Types (`CheckRunItem`)
+
+Each line item within a Check Run specifies a payee and source reference:
+
+- **Payee Types**: `vendor`, `subcontractor`, `worker`.
+- **Payment Methods**: `check` (physical printed check), `ach` (direct deposit / electronic transfer), `wire_transfer`.
+- **Source Types**:
+  - `expense` — Approved operational expenses.
+  - `purchase_order` — Vendor invoices linked to POs.
+  - `payment_application` — Certified progress payment apps (Line 8).
+  - `retainage_release` — Approved retainage release payouts.
+  - `per_diem` — Worker travel reimbursements.
+
+---
+
+## Item Clearance and Voiding
+
+Each item within a batch maintains its own individual status lifecycle (`pending` → `printed` → `mailed` → `cleared` or `void`).
+
+If a printed check is lost or damaged:
+1. The user flags the individual `CheckRunItem` as `void`.
+2. Enters a mandatory `voidReason` (e.g., *Check lost in mail; reissuing*).
+3. The system reverses the payment record and makes the underlying source invoice/payment app available for a future check run.
+
+---
+
+## Workflow: Executing a Batch Check Run
+
+<Steps>
+  ### Create New Check Run Batch
+  1. Open **Financials** → **Check Runs**.
+  2. Click **+ New Check Run**.
+  3. Select Payment Method (`check`, `ach`, `wire_transfer`) and bank account.
+  4. Auto-generated run number created (e.g., `CR-2026-004`).
+
+  ### Select Unpaid Invoices & Payment Apps
+  1. Click **+ Add Items**.
+  2. Pillar displays all approved, unpaid financial items ready for disbursement.
+  3. Select items to include in this batch. Total items and total amount calculate automatically.
+
+  ### Approve and Process Batch
+  1. Executive or Admin reviews summary totals and clicks **Approve Check Run**.
+  2. For checks: Generate printable check batch PDF with remittance advice.
+  3. For ACH: Export NACHA electronic payment file for bank upload.
+  4. Mark run as **Completed** once bank confirms clearance.
+</Steps>
+
+---
+
+## Related Features
+
+- [Payment Applications](/docs/budget-finance/payment-applications) — approved progress billings
+- [Expenses](/docs/budget-finance/expenses) — approved operational outlays
+- [Per Diem](/docs/budget-finance/per-diem) — worker per diem payouts

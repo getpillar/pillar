@@ -1,18 +1,82 @@
 ---
 title: Task & Gantt Management
-description: Managing project tasks, dependencies, percent complete, and timeline visualizers.
+description: Manage project tasks, subtasks, task dependencies, progress tracking, and timeline visualizers in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
 
-Tasks in Pillar represent discrete construction activities (e.g., `Excavation`, `Formwork Pouring`, `Rough Electrical Inspection`).
+## Overview
+
+Tasks in Pillar represent discrete construction activities (e.g., `Site Excavation`, `Concrete Formwork`, `Rough Electrical Inspection`, `Drywall Hanging`).
+
+Task management brings schedule clarity to project managers, field superintendents, and subcontractors. By linking tasks in parent-child hierarchies and defining dependency chains (`dependsOn`), Pillar generates Gantt chart visualizations and tracks schedule drift against baseline snapshots.
 
 ---
 
-## Task Model Data Fields
+## Key Task Features
 
-- **Task Hierarchy**: Tasks support child subtasks (`parentId`).
-- **Dependencies**: Array of prerequisite task IDs (`dependsOn`). Used by Gantt visualizers to calculate critical path delays.
-- **Progress Tracking**: `progressPercent` (0 to 100).
-- **Assignments**: Assignable to platform Users (`assignedTo`) or Subcontractor companies (`subcontractorId`).
-- **Hours Tracking**: `estimatedHours` vs. `actualHours`.
-- **Status Lifecycle**: `pending` → `in_progress` → `completed` (or `cancelled`).
+### Task Hierarchy (`parentId`)
+Tasks can be organized into multi-level breakdown structures. A parent task (e.g., `Phase 1 Foundation`) contains child subtasks (e.g., `Excavation`, `Rebar Placement`, `Pouring`). Subtasks roll up progress metrics to parent activities.
+
+### Dependency Chains (`dependsOn`)
+Tasks support array-based prerequisites (`dependsOn`). For example, `Concrete Pouring` depends on `Rebar Inspection`. If an upstream task is delayed, Gantt visualizers automatically highlight dependent downstream activities affected by schedule slippage.
+
+### Assignment & Responsibilities
+Tasks can be assigned to internal platform users (`assignedTo`) or external subcontractor organizations (`subcontractorId`). Assigned users receive notifications and see their active tasks in their workspace view.
+
+### Progress & Tracking
+- **Progress Percentage**: `progressPercent` (0% to 100%).
+- **Hours Tracking**: `estimatedHours` vs `actualHours` to monitor labor variance.
+- **Priority**: `low`, `medium`, `high`, `critical`.
+- **Custom Color Coding**: Custom hex values (`color`) for Gantt chart color-coding by trade or phase.
+
+---
+
+## Task Lifecycle
+
+Tasks move through a 4-stage status lifecycle:
+
+```
+pending ──→ in_progress ──→ completed (or cancelled)
+```
+
+| Status | Description |
+|---|---|
+| `pending` | Scheduled task not yet started. Prerequisites may still be in progress. |
+| `in_progress` | Active work underway on site. `progressPercent` updated incrementally. |
+| `completed` | Work finished, inspected, and verified. `completedAt` timestamp logged. |
+| `cancelled` | Task abandoned or scope modified out of the schedule. |
+
+---
+
+## Creating and Managing Tasks
+
+1. Navigate to your **Project** and select the **Tasks** tab.
+2. Click **+ Add Task**.
+3. Configure the task fields:
+   - **Title**: Descriptive name of the construction activity.
+   - **Dates**: Start Date and Due Date.
+   - **Priority & Status**: Select priority (`low`, `medium`, `high`, `critical`) and initial status.
+   - **Assignment**: Select a team member or subcontractor.
+   - **Parent Task**: Select an existing task to create a child subtask.
+   - **Dependencies**: Select prerequisite tasks that must complete before this task begins.
+4. Click **Save Task**.
+
+> **Screenshot**
+> Add a screenshot showing the Task List and Gantt Chart view in Pillar.
+>
+> The screenshot should highlight:
+> - Interactive Gantt chart timeline with dependency lines
+> - Task status badges and progress percentages
+> - Filter controls for subcontractor and assignee
+
+---
+
+## Sub-Modules in Task Management
+
+<Cards>
+  <Card title="Schedule Baselines" href="/docs/tasks/schedule-baselines" description="Capture immutable schedule snapshots and analyze schedule drift variance." />
+  <Card title="Punch Lists" href="/docs/tasks/punch-lists" description="Track defects, room-by-room snag lists, photo evidence, and verification sign-offs." />
+</Cards>

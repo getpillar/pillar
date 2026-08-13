@@ -1,28 +1,22 @@
 ---
 title: Subcontractor Management & Subcontractor Genome
-description: Directory management, Subcontractor Genome performance scoring, and external subcontractor portal tokens.
+description: Trade contractor directory management, Subcontractor Genome performance scoring, and external subcontractor portal access in Pillar.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
 
-Pillar manages sub-trade relationships, legal compliance, and performance ratings via the **Subcontractor** module.
+## Overview
 
----
+Pillar's **Subcontractor Management** module manages trade contractor relationships, legal compliance, performance scorecards, and external portal access.
 
-## The Subcontractor Genome (`SubcontractorGenome`)
-
-Pillar automatically computes an aggregated performance scorecard for every subcontractor across six dimensions (scale 0.00 to 100.00):
-1. **On-Time Score**: Punctuality in completing assigned schedule tasks and milestones.
-2. **Quality Score**: Ratio of passed FIP checklists and inspections vs. failed items.
-3. **Safety Score**: Incident rate history on job sites where the sub operated.
-4. **Compliance Score**: Timeliness of submitting valid W-9s, COIs, and licenses before expiry.
-5. **Financial Score**: Payment application accuracy and lien waiver submission speed.
-6. **Overall Score**: Weighted composite index used by General Contractors during bid leveling.
+General contractors use the Subcontractor suite to track trade capabilities, evaluate past project performance using the 6-dimension **Subcontractor Genome**, and collaborate with trade partners securely via the Subcontractor Portal (`/portal`).
 
 ---
 
-## Subcontractor Portal Access
+## Sub-Modules in Subcontractor Management
 
-Subcontractors receive secure portal access using Argon2 hashed access secrets (`portalSecretHash`). Subcontractors can log in via `/portal` to:
-- Submit progress payment applications.
-- View project documents and drawings.
-- Respond to assigned punch list items and RFIs.
+<Cards>
+  <Card title="Subcontractor Genome" href="/docs/subcontractors/subcontractor-genome" description="Quantitative performance scorecards evaluating On-Time, Quality, Safety, Compliance, and Financial scores." />
+  <Card title="Subcontractor Portal" href="/docs/subcontractors/subcontractor-portal" description="Tokenized external portal for progress pay applications, document downloads, and punch list responses." />
+</Cards>

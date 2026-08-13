@@ -1,46 +1,72 @@
 ---
-title: Projects API Reference
-description: API routes for listing, creating, updating, and deleting construction projects.
+title: Projects & Field API Reference
+description: Fastify REST API endpoints for projects, tasks, daily reports, inspections, RFIs, and submittals in Pillar.
 ---
 
-
-Base Route: `/api/docs/projects`
-
----
+import { Callout } from 'fumadocs-ui/components/callout';
+import { TypeTable } from 'fumadocs-ui/components/type-table';
 
 ## 1. List Projects
-`GET /api/docs/projects`
+`GET /api/v1/projects`
 
-Returns paginated list of projects scoped to the active `X-Tenant-ID`.
+Returns all projects scoped to the authenticated user's `tenantId`.
 
 ### Query Parameters
-- `page` (optional): Page number (default: `1`).
-- `limit` (optional): Items per page (default: `20`).
-- `status` (optional): Filter by project status (`planning`, `active`, `on_hold`, `completed`, `archived`).
+- `status`: Filter by status (`planning`, `active`, `on_hold`, `completed`, `archived`).
+- `limit`: Items per page (default `20`).
+- `offset`: Pagination offset.
 
 ---
 
 ## 2. Create Project
-`POST /api/docs/projects`
+`POST /api/v1/projects`
 
-### Request Body
+Creates a new construction project workspace.
+
+### Zod Request Schema
+```typescript
+const createProjectSchema = z.object({
+  name: z.string().min(1).max(255),
+  description: z.string().optional(),
+  projectType: z.enum(['commercial', 'residential', 'industrial', 'infrastructure', 'mixed_use']),
+  address: z.string().optional(),
+  city: z.string().optional(),
+  state: z.string().optional(),
+  postalCode: z.string().optional(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  geofenceRadius: z.number().default(150),
+  startDate: z.string().datetime().optional(),
+  estimatedCompletion: z.string().datetime().optional(),
+  budget: z.number().positive().optional(),
+  currency: z.string().default('USD'),
+});
+```
+
+### Request Example
 ```json
 {
-  "name": "Oakwood Commercial Center",
-  "description": "12-story commercial tower development",
+  "name": "Riverside Commercial Tower",
   "projectType": "commercial",
-  "status": "planning",
-  "address": "100 Main Street",
   "city": "Austin",
   "state": "TX",
-  "postalCode": "78701",
-  "country": "USA",
   "latitude": 30.2672,
   "longitude": -97.7431,
-  "startDate": "2026-09-01",
-  "estimatedEnd": "2028-03-31",
-  "budget": 15000000.00,
-  "currency": "USD",
-  "geofenceRadius": 150
+  "geofenceRadius": 150,
+  "budget": 18500000.00
 }
 ```
+
+---
+
+## 3. Submit RFI
+`POST /api/v1/projects/:projectId/rfis`
+
+Submits a Request for Information.
+
+---
+
+## 4. Create Daily Report
+`POST /api/v1/projects/:projectId/daily-reports`
+
+Logs a daily field report with weather, trade headcounts, and photo attachments.

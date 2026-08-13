@@ -1,32 +1,72 @@
 ---
 title: Three-Way Matching & Invoicing
-description: Automated purchase order, material delivery receipt, and vendor invoice reconciliation.
+description: Reconcile Purchase Orders, job site delivery receipts, and vendor invoices to prevent overbilling and unapproved charges.
 ---
 
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
 
-Pillar prevents overbilling and unapproved supplier charges through automated **Three-Way Matching**.
+## Overview
 
----
+Pillar prevents overbilling, double payment, and unapproved vendor charges through automated **Three-Way Matching**.
 
-## The Three Match Artifacts
+Three-way matching compares three separate transactional artifacts before a vendor invoice can be approved for payment:
 
 ```
-Purchase Order (PO) ───[Quantities & Agreed Rates]───┐
-                                                       ├─> Match Evaluator ──> Match Status
-Delivery Receipt    ───[Quantities Received on Site]──┤
-                                                       │
-Vendor Invoice      ───[Invoiced Quantities & Rates]──┘
+Purchase Order (PO) ───[Agreed Unit Prices & Quantities]───┐
+                                                            ├──> Match Engine ──> Match Status
+Delivery Receipt    ───[Physical Site Count Delivered]─────┤
+                                                            │
+Vendor Invoice      ───[Billed Quantities & Amount]────────┘
 ```
 
-1. **Purchase Order (`PurchaseOrder`)**: Agrees upon unit prices, descriptions, and expected quantities with the supplier.
-2. **Delivery Receipt (`PurchaseOrderItem.quantityReceived`)**: Confirms physical count of materials received on site by field crews.
-3. **Vendor Invoice (`VendorInvoice`)**: Bill submitted by vendor for payment.
+1. **Purchase Order (`PurchaseOrder`)**: Initial contract specifying agreed items, quantities, and unit prices.
+2. **Delivery Receipt (`PurchaseOrderItem.quantityReceived`)**: Verified physical quantity logged by field superintendents upon delivery.
+3. **Vendor Invoice (`VendorInvoice`)**: Bill submitted by vendor requesting payment.
 
 ---
 
-## Match Status Lifecycle
+## Match Status Classifications
 
-- **`MATCHED`**: Invoice totals and quantities match PO and receiving records within configured tolerance.
-- **`DISCREPANCY_FLAGGED`**: Quantity or price variance detected. Creates a `ReceivingDiscrepancy` record.
-- **`APPROVED_WITH_VARIANCE`**: Project Manager manually approves invoice after reviewing variance justification.
-- **`REJECTED`**: Invoice rejected back to vendor.
+| Status | Condition | Action Taken |
+|---|---|---|
+| `MATCHED` | Invoice price and quantities match PO and receiving records within configured tolerance (e.g., ±1%). | Auto-approved for payment. |
+| `DISCREPANCY_FLAGGED` | Billed price exceeds PO unit rate OR billed quantity exceeds verified site delivery receipt count. | Creates `ReceivingDiscrepancy` record for PM review. |
+| `APPROVED_WITH_VARIANCE` | Project Manager reviews discrepancy notes and manually approves invoice. | PM justification logged in audit trail. |
+| `REJECTED` | Invoice rejected back to vendor for correction. | Invoice locked out of check runs. |
+
+---
+
+## Discrepancy Types
+
+- **Price Discrepancy**: Vendor billed `$150/ton` when agreed PO rate was `$135/ton`.
+- **Quantity Discrepancy**: Vendor billed for `100 units` when job site delivery receipt logged only `80 units` delivered.
+- **Unapproved Item Discrepancy**: Invoice includes line items not present on the original PO.
+
+---
+
+## Workflow: Resolving a Matching Discrepancy
+
+<Steps>
+  ### Invoice Ingestion
+  Vendor submits invoice via email or portal. System matches invoice against open PO numbers.
+
+  ### Automated Reconciliation
+  Pillar compares invoice lines against PO lines and verified delivery receipts. If a variance occurs, status updates to `DISCREPANCY_FLAGGED`.
+
+  ### Manager Review & Resolution
+  1. Project Manager opens **Procurement** → **Discrepancies**.
+  2. Reviews side-by-side comparison of PO rates, site receipts, and invoice charges.
+  3. Chooses resolution:
+     - **Accept Variance**: Enter justification and approve.
+     - **Request Credit Memo**: Send credit request to vendor for overbilled difference.
+     - **Reject Invoice**: Return invoice to vendor.
+</Steps>
+
+---
+
+## Related Features
+
+- [Purchase Orders](/docs/procurement/purchase-orders) — PO creation and line items
+- [Check Runs](/docs/budget-finance/check-runs) — disbursing matched invoices

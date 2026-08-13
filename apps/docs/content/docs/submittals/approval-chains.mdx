@@ -1,0 +1,58 @@
+---
+title: Submittal Approval Chains
+description: Sequential multi-step review workflows across general contractor, architect, structural engineer, and owner consultants.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+
+## Overview
+
+Submittals typically require review by multiple professional design disciplines before final approval is granted.
+
+Pillar's **Submittal Approval Steps** (`SubmittalApprovalStep`) support multi-tier sequential review chains, tracking reviewer comments, action dates, and ball-in-court states at each step.
+
+---
+
+## Standard Approval Chain Sequence
+
+```
+Step 1: General Contractor Review (Verify scope compliance)
+   ↓
+Step 2: Architect Review (Verify architectural design intent)
+   ↓
+Step 3: Engineering Review (Structural / MEP technical sign-off)
+   ↓
+Step 4: Official Stamp & Distribution
+```
+
+---
+
+## Review Step States
+
+Each step in the approval chain maintains an independent status:
+
+- `pending`: Waiting for prior step completion.
+- `under_review`: Currently active in this reviewer's queue.
+- `approved`: Reviewer signed off without objections.
+- `approved_as_noted`: Reviewer signed off with redline annotations.
+- `rejected`: Reviewer rejected submittal. Halts downstream steps.
+- `skipped`: Step bypassed by Project Manager.
+
+---
+
+## Revisions and Resubmissions
+
+When a submittal receives a `revise_and_resubmit` response:
+
+1. Pillar increments `revisionNumber` (e.g., Revision 1 → Revision 2).
+2. Links the new revision to `previousSubmittalId` to preserve full audit history.
+3. Resets approval steps back to Step 1 for re-review.
+
+---
+
+## Related Features
+
+- [Submittals Overview](/docs/submittals) — main submittal documentation
+- [Lead Time Tracking](/docs/submittals/lead-time-tracking) — fabrication lead times

@@ -1,0 +1,47 @@
+---
+title: Material Tracking & Lead Times
+description: Monitor long-lead material procurement, job site delivery logs, inventory receipts, and supply chain schedules in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+In commercial construction, long-lead materials (e.g., *structural steel*, *custom AHU chillers*, *curtain wall glass panels*, *switchgear*) must be tracked closely to prevent schedule delays.
+
+Pillar's **Material Tracking** system connects submittals, purchase orders, factory manufacturing updates, and job site receiving logs to ensure critical path materials arrive on site when needed.
+
+---
+
+## Lead Time Schedule Calculations
+
+Pillar monitors material schedule milestones to flag potential critical path delays:
+
+```
+Required Order Date = Required On-Site Date - Lead Time (Days)
+```
+
+- **Required On-Site Date**: Date material is required on job site per the Task Gantt schedule.
+- **Lead Time (Days)**: Factory fabrication + transit duration.
+- **Order Buffer**: Days remaining before the order must be placed to avoid schedule delays.
+
+---
+
+## Tracking Delivery Status
+
+As materials move through procurement:
+
+1. **Submittal Approved**: Material specifications certified by architect/engineer.
+2. **PO Issued**: Order placed with supplier with confirmed fabrication schedule.
+3. **In Production**: Vendor logs manufacturing progress updates.
+4. **In Transit**: Freight tracking number and ETA logged.
+5. **Received On Site**: Field team verifies physical delivery count (`quantityReceived`) and logs storage location.
+
+---
+
+## Related Features
+
+- [Submittals](/docs/submittals) — material spec submittal approvals
+- [Purchase Orders](/docs/procurement/purchase-orders) — order placement
+- [Task Management](/docs/tasks) — schedule activity dependencies

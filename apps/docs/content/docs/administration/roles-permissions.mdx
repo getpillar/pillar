@@ -1,0 +1,49 @@
+---
+title: Roles & Permissions (RBAC Matrix)
+description: Fine-grained Role-Based Access Control matrix for Owner, Admin, Manager, Member, Viewer, and Client roles in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Pillar enforces strict Role-Based Access Control (RBAC) across all database entities and API endpoints (`@pillar/shared` auth types).
+
+User permissions are evaluated per organization tenant membership (`TenantMembership`), ensuring users perform only authorized actions.
+
+---
+
+## Role Definitions
+
+- **`owner`**: Organization founder / executive. Full platform privileges including billing, tenant deletion, and user role modification.
+- **`admin`**: System administrator. Full administrative access to settings, user management, and ERP integrations.
+- **`manager`**: Project Manager / Superintendent. Project creation, budget adjustments, PO approval, and team management.
+- **`member`**: Field Engineer / Estimator. Daily report logging, RFI submission, expense creation, and task tracking.
+- **`viewer`**: Executive stakeholder / Auditor. Read-only access across all organization projects and analytics dashboards.
+- **`client`**: Property buyer / External client. Token-gated access limited to Customer Portal updates and support tickets.
+
+---
+
+## Comprehensive Permissions Matrix
+
+| Capability / Module | Owner | Admin | Manager | Member | Viewer | Client |
+|---|---|---|---|---|---|---|
+| **Manage Tenant & Billing** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Invite & Assign Roles** | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Create & Edit Projects** | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Approve Budget Transfers** | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Issue Purchase Orders** | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Approve Expenses** | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Submit RFIs & Submittals** | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Log Daily Reports** | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **Log Timecard Hours** | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **View Analytics & Reports** | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| **Customer Portal Access** | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+
+---
+
+## Related Features
+
+- [System Administration](/docs/administration) — admin suite
+- [Workspace Guide](/docs/getting-started/workspace-guide) — multi-tenancy rules

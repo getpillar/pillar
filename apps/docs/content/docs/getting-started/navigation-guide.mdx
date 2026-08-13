@@ -1,0 +1,197 @@
+---
+title: Navigation Guide
+description: Learn how to navigate the Pillar interface — sidebar groups, project context, command palette, notifications, and the PillarAI drawer.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+This page covers the Pillar interface layout and the key navigation controls you'll use daily. Pillar's interface is organized into a sidebar, header bar, and main content area.
+
+---
+
+## Interface Layout
+
+When you sign in, Pillar displays a dashboard layout with three main areas:
+
+1. **Sidebar** (left) — Primary navigation organized by functional area
+2. **Header Bar** (top) — Organization name, search, notifications, and user menu
+3. **Content Area** (center) — The active page or module
+
+> **Screenshot**
+> Add a screenshot showing the full Pillar interface with sidebar, header, and content area.
+>
+> The screenshot should highlight:
+> - Sidebar with navigation groups labeled
+> - Header bar with key controls annotated
+> - Content area showing the dashboard
+
+---
+
+## Sidebar Navigation
+
+The sidebar organizes Pillar's modules into four groups:
+
+### Operations
+
+The primary working area for day-to-day construction management.
+
+| Item | What It Shows |
+|---|---|
+| **Overview** | Dashboard with portfolio health, recent activity, and project status summaries |
+| **Projects** | All projects in your organization with status filters and search |
+| **PillarAI Feed** | AI-generated intelligence cards requiring your review |
+| **Daily Reports** | Cross-project view of filed daily reports |
+| **Safety Alerts** | Safety incident reports and compliance alert notifications |
+| **Activity Logs** | Chronological feed of all actions taken across the platform |
+| **Notifications** | In-app notification center for RFI assignments, PO approvals, compliance alerts, and more |
+
+### Sales & CRM
+
+Customer relationship management for real estate developers.
+
+| Item | What It Shows |
+|---|---|
+| **CRM Pipeline** | Lead management with pipeline stages, site visits, and bookings |
+
+### Supply Chain
+
+Management of trade partners, workforce, and material suppliers.
+
+| Item | What It Shows |
+|---|---|
+| **Contractors** | Subcontractor directory with Genome performance scores |
+| **Workers** | Field personnel roster with certifications, skills, and availability |
+| **Vendors** | Material supplier directory with performance ratings |
+| **Vendor Risk** | Vendor risk assessment dashboard |
+| **Capacity Planner** | Workforce capacity and shift planning across projects |
+| **Leaderboard** | Subcontractor performance leaderboard across your project portfolio |
+
+### Assets & Finance
+
+Financial tracking and asset management.
+
+| Item | What It Shows |
+|---|---|
+| **Expenses** | Cross-project expense tracking and approval |
+| **Budget Analytics** | Financial dashboards, budget vs. actual comparisons, and trend analysis |
+| **Equipment** | Asset registry, maintenance schedules, and assignment tracking |
+| **Documents** | Organization-wide document management |
+
+### System
+
+Platform configuration and administration.
+
+| Item | What It Shows |
+|---|---|
+| **AI Run Logs** | PillarAI execution history, model usage, and token consumption |
+| **Team Settings** | User management, invitations, and role assignments |
+| **General Settings** | Organization profile, logo, and default configuration |
+
+<Callout type="info">
+  The sidebar is collapsible. Click the collapse button at the bottom of the sidebar to minimize it to icons only, giving more space to the content area. Click again to expand.
+</Callout>
+
+---
+
+## Project Context
+
+Many pages in Pillar operate within the context of a specific project. When you click into a project from the Projects list, the content area shifts to show that project's detail view with its own set of tabs and sub-pages:
+
+- **Overview** — Project summary, status, key dates, budget totals
+- **Budget** — Budget items, cost codes, expenses, budget transfers
+- **Tasks** — Task management, schedule baselines, punch lists
+- **RFIs** — RFI list, creation, response tracking
+- **Submittals** — Submittal management and approval chains
+- **Procurement** — Purchase orders, vendor invoices, lien waivers
+- **Field Ops** — Daily reports, inspections, FIP checklists, concrete pours
+- **Change Orders** — Scope modification proposals and approvals
+- **Documents** — Project-specific file management and versioning
+- **Settings** — Project-level configuration (GPS coordinates, geofence, client access)
+
+The specific tabs available may vary based on your role and permissions.
+
+> **Screenshot**
+> Add a screenshot showing a project detail page with tabs visible.
+>
+> The screenshot should highlight:
+> - Project name and status badge
+> - Tab navigation bar (Budget, Tasks, RFIs, etc.)
+> - Active tab content below
+
+---
+
+## Command Palette
+
+Press **`Ctrl+K`** (Windows/Linux) or **`⌘K`** (Mac) from any page to open the Command Palette. This is the fastest way to find anything in Pillar.
+
+The Command Palette searches across:
+
+- **Projects** — by name
+- **RFIs** — by number or subject
+- **Purchase Orders** — by PO number or title
+- **Budget Items** — by description or cost code
+- **Workers** — by name or employee ID
+- **Documents** — by file name
+- **Subcontractors** — by company name
+
+Start typing to filter results. Click a result (or press Enter) to navigate directly to that record.
+
+> **Screenshot**
+> Add a screenshot showing the Command Palette open with search results.
+>
+> The screenshot should highlight:
+> - Search input field
+> - Categorized search results (Projects, RFIs, POs, etc.)
+> - Keyboard shortcut hint
+
+---
+
+## Notification Center
+
+Click the **bell icon** in the header bar to open the Notification Center. Notifications are generated when events require your attention:
+
+- **RFI ball-in-court change** — an RFI has been assigned to you or moved to your court
+- **PO approval request** — a purchase order is waiting for your approval
+- **Compliance alert** — an insurance certificate, worker certification, or permit is approaching expiration
+- **PillarAI intelligence card** — a new AI-generated risk alert needs your review
+- **Budget threshold alert** — a budget item's actual cost has reached its alert threshold
+- **Task assignment** — a task has been assigned to you
+- **Submittal review** — a submittal is waiting for your review step
+
+Notifications appear in reverse chronological order. Unread notifications show a badge count on the bell icon.
+
+---
+
+## PillarAI Drawer
+
+Pillar includes an AI assistant accessible from any page. Click the **PillarAI** button in the header (or navigate to **PillarAI Feed** in the sidebar) to interact with PillarAI.
+
+From the AI drawer, you can:
+
+- Ask natural language questions about your projects ("What's the budget variance on the Riverside Tower project?")
+- Request analysis ("Show me all RFIs with cost impact that are overdue")
+- Review intelligence cards — AI-generated alerts about budget overruns, schedule risks, or safety trends
+
+PillarAI operates across all projects in your organization. It can access project data, budget information, RFI history, safety records, and other operational data to generate responses.
+
+See [PillarAI](/docs/pillar-ai) for details on capabilities and how the system works.
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+K` / `⌘K` | Open Command Palette |
+| `Esc` | Close modal dialogs, drawers, or the command palette |
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card title="Quick Start Guide" href="/docs/getting-started/quick-start" description="Create your first project and set up a budget." />
+  <Card title="Projects" href="/docs/projects" description="Learn how to create, configure, and manage construction projects." />
+  <Card title="PillarAI" href="/docs/pillar-ai" description="Explore AI-powered intelligence cards and natural language queries." />
+</Cards>
