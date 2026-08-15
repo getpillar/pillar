@@ -79,7 +79,7 @@ export const updateTaskDates = async (params: {
   }
 
   const updated = await prisma.task.findFirst({
-    where: { id: taskId },
+    where: { id: taskId, tenantId },
   });
 
   return { data: updated };
@@ -121,7 +121,7 @@ export const updateTaskDependencies = async (params: {
   }
 
   const updated = await prisma.task.findFirst({
-    where: { id: taskId },
+    where: { id: taskId, tenantId },
   });
 
   return { data: updated };
@@ -145,10 +145,14 @@ export const updateTaskProgress = async (params: {
     updateData.completedAt = new Date();
   } else if (progress > 0) {
     updateData.status = "in_progress";
+    updateData.completedAt = null;
+  } else {
+    updateData.status = "pending";
+    updateData.completedAt = null;
   }
 
   const result = await prisma.task.updateMany({
-    where: { id: taskId, tenantId, status: { not: "completed" } },
+    where: { id: taskId, tenantId },
     data: updateData,
   });
 
@@ -157,7 +161,7 @@ export const updateTaskProgress = async (params: {
   }
 
   const updated = await prisma.task.findFirst({
-    where: { id: taskId },
+    where: { id: taskId, tenantId },
   });
 
   return { data: updated };

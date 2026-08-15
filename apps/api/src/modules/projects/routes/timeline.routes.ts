@@ -13,6 +13,29 @@ const taskIdParamSchema = z.object({
   taskId: z.string().uuid("Invalid task ID"),
 });
 
+const updateTaskDatesSchema = z
+  .object({
+    startDate: z.string().optional(),
+    dueDate: z.string().optional(),
+  })
+  .refine(
+    (data) => data.startDate !== undefined || data.dueDate !== undefined,
+    {
+      message: "Provide startDate or dueDate",
+    },
+  );
+
+const updateTaskDependenciesSchema = z.object({
+  dependsOn: z.array(z.string().uuid("Invalid dependency task ID")),
+});
+
+const updateTaskProgressSchema = z.object({
+  progress: z
+    .number({ required_error: "Progress is required" })
+    .min(0, "Progress must be at least 0")
+    .max(100, "Progress cannot exceed 100"),
+});
+
 export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
@@ -37,16 +60,13 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const { startDate, dueDate } = request.body as {
-        startDate?: string;
-        dueDate?: string;
-      };
+      const body = updateTaskDatesSchema.parse(request.body);
 
       const result = await TimelineService.updateTaskDates({
         taskId,
         tenantId,
-        startDate,
-        dueDate,
+        startDate: body.startDate,
+        dueDate: body.dueDate,
       });
 
       if (result.error === "INVALID_INPUT") {
@@ -71,12 +91,12 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const { dependsOn } = request.body as { dependsOn: string[] };
+      const body = updateTaskDependenciesSchema.parse(request.body);
 
       const result = await TimelineService.updateTaskDependencies({
         taskId,
         tenantId,
-        dependsOn,
+        dependsOn: body.dependsOn,
       });
 
       if (result.error === "INVALID_INPUT") {
@@ -117,12 +137,12 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const { progress } = request.body as { progress: number };
+      const body = updateTaskProgressSchema.parse(request.body);
 
       const result = await TimelineService.updateTaskProgress({
         taskId,
         tenantId,
-        progress,
+        progress: body.progress,
       });
 
       if (result.error === "INVALID_INPUT") {
@@ -130,7 +150,7 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Task or already completed");
+        return sendNotFound(reply, "Task");
       }
 
       return sendSuccess(reply, result.data);
