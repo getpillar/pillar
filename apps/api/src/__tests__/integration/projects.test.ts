@@ -154,4 +154,39 @@ describe("Projects API", () => {
 
     expect(getResponse.statusCode).toBe(404);
   });
+
+  it("GET /projects/:id/dashboard should return 401 Unauthorized without token", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: `/api/v1/projects/${projectId}/dashboard`,
+    });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it("GET /projects/:id/dashboard should return dashboard summary for valid project", async () => {
+    const response = await injectAuthenticated(app, token, {
+      method: "GET",
+      url: `/api/v1/projects/${projectId}/dashboard`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const { data } = response.json();
+    expect(data.id).toBe(projectId);
+    expect(data.name).toBe("Test Project");
+    expect(data).toHaveProperty("progress");
+    expect(data).toHaveProperty("budgetSpent");
+    expect(data).toHaveProperty("budgetTotal");
+    expect(data).toHaveProperty("tasksCompleted");
+    expect(data).toHaveProperty("tasksTotal");
+  });
+
+  it("GET /projects/:id/dashboard should return 404 for non-existent project", async () => {
+    const fakeId = "00000000-0000-0000-0000-000000000000";
+    const response = await injectAuthenticated(app, token, {
+      method: "GET",
+      url: `/api/v1/projects/${fakeId}/dashboard`,
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
 });

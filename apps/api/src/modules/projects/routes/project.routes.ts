@@ -169,33 +169,41 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   // Get project dashboard/summary
-  fastify.get("/:id/dashboard", async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = requireTenantId(request);
+  fastify.get(
+    "/:id/dashboard",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
 
-    const summary = await ProjectService.getProjectDashboard(id, tenantId);
+      const summary = await ProjectService.getProjectDashboard(id, tenantId);
 
-    if (!summary) {
-      return sendNotFound(reply, "Project");
-    }
+      if (!summary) {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendSuccess(reply, summary);
-  });
+      return sendSuccess(reply, summary);
+    },
+  );
 
   // Get project health score
-  fastify.get("/:id/health", async (request, reply) => {
-    const { id } = idParamSchema.parse(request.params);
-    const tenantId = requireTenantId(request);
+  fastify.get(
+    "/:id/health",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
 
-    const healthResult = await ProjectHealthService.getProjectHealth(
-      id,
-      tenantId,
-    );
+      const healthResult = await ProjectHealthService.getProjectHealth(
+        id,
+        tenantId,
+      );
 
-    if (!healthResult) {
-      return sendNotFound(reply, "Project");
-    }
+      if (!healthResult) {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendSuccess(reply, healthResult);
-  });
+      return sendSuccess(reply, healthResult);
+    },
+  );
 };
