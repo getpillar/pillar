@@ -11,6 +11,15 @@ export const getProjectHealth = async (id: string, tenantId: string) => {
     };
   }
 
+  const project = await prisma.project.findFirst({
+    where: { id, tenantId },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return null;
+  }
+
   const now = new Date();
 
   // 1. Task Metrics
