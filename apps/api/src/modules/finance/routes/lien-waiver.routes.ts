@@ -1,7 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { Role } from "@pillar/shared";
 import { reportsQueue } from "@/common/queues.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendAccepted } from "@/common/utils/response.util.js";
 
 export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
@@ -13,7 +19,13 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/lien-waivers",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);

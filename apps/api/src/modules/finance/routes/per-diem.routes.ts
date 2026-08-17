@@ -61,7 +61,13 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -80,7 +86,13 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/submit",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -97,7 +109,13 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/approve",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);

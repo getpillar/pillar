@@ -1,11 +1,14 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
+  Role,
   CreatePaymentApplicationSchema,
   UpdatePaymentApplicationStatusSchema,
 } from "@pillar/shared";
 import PdfPrinter from "pdfmake";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
+  requireUser,
   requireTenantId,
   requireUserId,
 } from "@/plugins/tenant.plugin.js";
@@ -76,26 +79,42 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   // 3. Create a payment application
-  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
-    const data = CreatePaymentApplicationSchema.parse(request.body);
+  fastify.post(
+    "/",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const data = CreatePaymentApplicationSchema.parse(request.body);
 
-    const result = await PaymentApplicationService.createPaymentApplication(
-      tenantId,
-      data,
-    );
+      const result = await PaymentApplicationService.createPaymentApplication(
+        tenantId,
+        data,
+      );
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   // 4. Update status
   fastify.put(
     "/:id/status",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);

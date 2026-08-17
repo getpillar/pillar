@@ -1,6 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
+import { Role } from "@pillar/shared";
 import { getLatestCashFlowForecast } from "@/modules/finance/services/cashflow.service.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import { sendSuccess } from "@/common/utils/response.util.js";
 
 export const cashFlowRoutes: FastifyPluginAsync = async (fastify) => {
@@ -19,7 +25,13 @@ export const cashFlowRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/cash-flow/generate",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
