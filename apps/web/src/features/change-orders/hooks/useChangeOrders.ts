@@ -45,6 +45,33 @@ export const defaultItemForm: ItemForm = {
   notes: "",
 };
 
+export interface ChangeOrderListItem {
+  id: string;
+  coNumber: string;
+  title: string;
+  description?: string | null;
+  status: string;
+  priority: string;
+  estimatedCost?: number | null;
+  approvedCost?: number | null;
+  scheduleDays?: number | null;
+  scheduleImpact?: boolean | null;
+  createdAt: string;
+  submittedAt?: string | null;
+  approvedAt?: string | null;
+  rejectionReason?: string | null;
+  requester?: { name: string } | null;
+  approvedBy?: { name: string } | null;
+  items?: {
+    id: string;
+    category: string;
+    description: string;
+    quantity: number;
+    unitCost: number;
+    totalCost: number;
+  }[];
+}
+
 export function useChangeOrders() {
   const { projectId } = useParams<{ projectId: string }>();
   const queryClient = useQueryClient();
@@ -115,17 +142,28 @@ export function useChangeOrders() {
       queryClient.invalidateQueries({
         queryKey: changeOrderKeys.project(projectId!),
       });
+      queryClient.invalidateQueries({
+        queryKey: ["change-orders", "budget-variance", projectId],
+      });
       setRejectingId(null);
       setRejectReason("");
     },
   });
 
   const addItemMutation = useMutation({
-    mutationFn: (variables: { id: string; data: CreateChangeOrderItemInput }) =>
-      changeOrderApi.addItem(variables.id, variables.data),
+    mutationFn: ({
+      coId,
+      item,
+    }: {
+      coId: string;
+      item: CreateChangeOrderItemInput;
+    }) => changeOrderApi.addItem(coId, item),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: changeOrderKeys.project(projectId!),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["change-orders", "budget-variance", projectId],
       });
       setShowAddItem(null);
       setItemForm(defaultItemForm);
@@ -142,7 +180,7 @@ export function useChangeOrders() {
     },
   });
 
-  const changeOrders = (data?.data?.items as any[]) ?? [];
+  const changeOrders = (data?.data?.items as ChangeOrderListItem[]) ?? [];
 
   const deleteMutation = useMutation({
     mutationFn: changeOrderApi.delete,
@@ -178,8 +216,8 @@ export function useChangeOrders() {
 
   const handleAddItem = (coId: string) => {
     addItemMutation.mutate({
-      id: coId,
-      data: {
+      coId,
+      item: {
         changeOrderId: coId,
         category: itemForm.category,
         description: itemForm.description,

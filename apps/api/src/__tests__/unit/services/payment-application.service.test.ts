@@ -90,7 +90,9 @@ describe("Payment Application Service", () => {
       ];
 
       vi.mocked(prisma.paymentApplication.findMany).mockResolvedValue(
-        mockApps as any,
+        mockApps as unknown as Awaited<
+          ReturnType<typeof prisma.paymentApplication.findMany>
+        >,
       );
 
       const result = await PaymentApplicationService.getPaymentApplications(
@@ -99,8 +101,8 @@ describe("Payment Application Service", () => {
       );
 
       expect(result.data).toHaveLength(1);
-      expect(result.data[0].originalContractSum).toBe(10000);
-      expect(result.data[0].currentPaymentDue).toBe(4500);
+      expect(result.data![0]!.originalContractSum).toBe(10000);
+      expect(result.data![0]!.currentPaymentDue).toBe(4500);
     });
   });
 

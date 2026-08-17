@@ -129,7 +129,9 @@ export function ProjectTimelinePage() {
   }
 
   const { project, tasks, summary } = timelineData;
-  const criticalPathSet = new Set(criticalPathTasks.map((c: any) => c.id));
+  const criticalPathSet = new Set(
+    criticalPathTasks.map((c: TimelineTaskItem) => c.id),
+  );
 
   // Calculate timeline range
   const startDate = project.startDate
@@ -277,7 +279,7 @@ export function ProjectTimelinePage() {
             Path Tasks ({overdueTasks.length})
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-            {overdueTasks.slice(0, 6).map((task: any) => (
+            {overdueTasks.slice(0, 6).map((task: TimelineTaskItem) => (
               <div
                 key={task.id}
                 className="flex items-center justify-between p-2 bg-[#1A202C] border border-[#2D3748] rounded text-xs text-gray-200"

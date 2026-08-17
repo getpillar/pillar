@@ -127,11 +127,14 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Retainage record");
       }
 
-      if (result.error === "BAD_REQUEST") {
+      if (
+        result.error === "INSUFFICIENT_BALANCE" ||
+        result.error === "BAD_REQUEST"
+      ) {
         return sendBadRequest(
           reply,
-          "BAD_REQUEST",
-          "Release amount exceeds balance held",
+          result.error,
+          result.message || "Release amount exceeds balance held",
         );
       }
 
@@ -170,6 +173,14 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
           reply,
           "UNMET_CONDITIONS",
           `Release has unmet mandatory conditions: ${result.unmetConditions?.join(", ")}`,
+        );
+      }
+
+      if (result.error === "INSUFFICIENT_BALANCE") {
+        return sendBadRequest(
+          reply,
+          "INSUFFICIENT_BALANCE",
+          result.message || "Release amount exceeds available balance held",
         );
       }
 

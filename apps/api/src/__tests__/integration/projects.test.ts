@@ -123,9 +123,13 @@ describe("Projects API", () => {
   });
 
   it("PATCH /projects/:id should update fields", async () => {
+    const project = await seedProject(app, token, {
+      name: "Project To Update",
+    });
+
     const response = await injectAuthenticated(app, token, {
       method: "PATCH",
-      url: `/api/v1/projects/${projectId}`,
+      url: `/api/v1/projects/${project.id}`,
       payload: {
         name: "Updated Project",
       },

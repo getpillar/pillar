@@ -103,14 +103,16 @@ export function useSubmittalDetail() {
     queryFn: () =>
       submittalsApi
         .get(submittalId!)
-        .then((res: any) => res.data.data as SubmittalDetail),
+        .then((res) => (res.data as { data: SubmittalDetail }).data),
     enabled: !!submittalId,
   });
 
   const historyQuery = useQuery({
     queryKey: submittalKeys.history(submittalId!),
     queryFn: () =>
-      submittalsApi.getHistory(submittalId!).then((res: any) => res.data.data),
+      submittalsApi
+        .getHistory(submittalId!)
+        .then((res) => (res.data as { data: unknown }).data),
     enabled: !!submittalId && activeTab === "history",
   });
 
@@ -149,7 +151,7 @@ export function useSubmittalDetail() {
   const revisionMutation = useMutation({
     mutationFn: (notes?: string) =>
       submittalsApi.createRevision(submittalId!, { notes }),
-    onSuccess: (res: any) => {
+    onSuccess: (res: { data: { data?: { id?: string } } }) => {
       queryClient.invalidateQueries({
         queryKey: submittalKeys.list(projectId!),
       });

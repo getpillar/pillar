@@ -413,7 +413,9 @@ export const changePurchaseOrderStatus = async (
         tx,
       );
 
-      const retainageRate = Number((po as any).retainagePercent || 10);
+      const retainageRate = Number(
+        (po as Record<string, unknown>).retainagePercent || 10,
+      );
       const gross = Number(updateData.totalAmount || po.totalAmount);
       const retained = Number((gross * (retainageRate / 100)).toFixed(2));
 

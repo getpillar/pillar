@@ -18,6 +18,7 @@ import type { ChangeOrderItemCategory } from "@pillar/shared";
 
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import { CHANGE_ORDER_STATUS_VARIANT } from "@/lib/constants";
+import type { ChangeOrderListItem } from "../hooks/useChangeOrders";
 
 const STATUS_TABS = [
   { value: "", label: "All Statuses" },
@@ -217,215 +218,184 @@ export function ChangeOrdersPage() {
         />
       ) : (
         <div className="space-y-3">
-          {changeOrders.map(
-            (co: {
-              id: string;
-              coNumber: string;
-              title: string;
-              description?: string;
-              status: string;
-              priority: string;
-              estimatedCost?: number;
-              approvedCost?: number;
-              scheduleDays?: number;
-              scheduleImpact?: boolean;
-              createdAt: string;
-              submittedAt?: string;
-              approvedAt?: string;
-              rejectionReason?: string;
-              requester?: { name: string };
-              approvedBy?: { name: string };
-              items?: {
-                id: string;
-                category: string;
-                description: string;
-                quantity: number;
-                unitCost: number;
-                totalCost: number;
-              }[];
-            }) => (
-              <div
-                key={co.id}
-                className="bg-[#0A0A0A] border border-[#1A1A1A] p-5 hover:border-[#2A2A2A] transition-colors"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-4 flex-1">
-                    <div className="mt-0.5">
-                      {co.status === "approved" ? (
-                        <CheckCircle className="h-4 w-4 text-[#4A9079]" />
-                      ) : co.status === "rejected" ? (
-                        <XCircle className="h-4 w-4 text-[#9E534F]" />
-                      ) : co.status === "submitted" ||
-                        co.status === "under_review" ? (
-                        <Clock className="h-4 w-4 text-[#A68B5B]" />
-                      ) : (
-                        <FileDiff className="h-4 w-4 text-[#718096]" />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-3 mb-1">
-                        <span className="text-[10px] text-[#4A5568] font-mono">
-                          {co.coNumber}
-                        </span>
-                        <StatusBadge
-                          variant={
-                            CHANGE_ORDER_STATUS_VARIANT[co.status] ?? "neutral"
-                          }
-                          label={co.status.replace(/_/g, " ")}
-                        />
-                        {co.priority !== "medium" && (
-                          <span
-                            className={`text-[10px] uppercase tracking-wider ${
-                              co.priority === "urgent" || co.priority === "high"
-                                ? "text-[#9E534F]"
-                                : "text-[#718096]"
-                            }`}
-                          >
-                            {co.priority === "urgent" && (
-                              <AlertTriangle className="h-3 w-3 inline mr-1" />
-                            )}
-                            {co.priority}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-white font-medium mb-1">
-                        {co.title}
-                      </h3>
-                      {co.description && (
-                        <p className="text-xs text-[#718096] mb-2 line-clamp-2">
-                          {co.description}
-                        </p>
-                      )}
-                      <div className="flex flex-wrap gap-4 text-xs text-[#718096]">
-                        {co.estimatedCost != null && (
-                          <span className="flex items-center gap-1.5">
-                            <DollarSign className="h-3 w-3" />
-                            Est: {formatCurrency(Number(co.estimatedCost))}
-                          </span>
-                        )}
-                        {co.approvedCost != null &&
-                          co.status === "approved" && (
-                            <span className="flex items-center gap-1.5 text-[#4A9079]">
-                              <CheckCircle className="h-3 w-3" />
-                              Approved:{" "}
-                              {formatCurrency(Number(co.approvedCost))}
-                            </span>
-                          )}
-                        {co.scheduleImpact && co.scheduleDays && (
-                          <span className="flex items-center gap-1.5 text-[#A68B5B]">
-                            <Calendar className="h-3 w-3" />+{co.scheduleDays}{" "}
-                            days
-                          </span>
-                        )}
-                        <span className="flex items-center gap-1.5">
-                          <Calendar className="h-3 w-3" />
-                          {new Date(co.createdAt).toLocaleDateString()}
-                        </span>
-                        {co.requester && (
-                          <span className="flex items-center gap-1.5">
-                            <User className="h-3 w-3" />
-                            {co.requester.name}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Items summary */}
-                      {co.items && co.items.length > 0 && (
-                        <div className="mt-3 pt-3 border-t border-[#1A1A1A]">
-                          <p className="text-[10px] text-[#4A5568] uppercase tracking-wider mb-2">
-                            Line Items ({co.items.length})
-                          </p>
-                          <div className="space-y-1">
-                            {co.items.slice(0, 3).map((item) => (
-                              <div
-                                key={item.id}
-                                className="flex items-center justify-between text-xs"
-                              >
-                                <span className="text-[#718096]">
-                                  <span className="text-[#4A5568] uppercase mr-2">
-                                    {item.category}
-                                  </span>
-                                  {item.description}
-                                </span>
-                                <span className="text-white font-mono">
-                                  {formatCurrency(Number(item.totalCost))}
-                                </span>
-                              </div>
-                            ))}
-                            {co.items.length > 3 && (
-                              <p className="text-[10px] text-[#4A5568]">
-                                +{co.items.length - 3} more items
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {co.rejectionReason && (
-                        <p className="text-xs text-[#9E534F] mt-2">
-                          Rejected: {co.rejectionReason}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex gap-2">
-                    {co.status === "draft" && (
-                      <>
-                        <button
-                          onClick={() => submitMutation.mutate(co.id)}
-                          className="p-2 text-[#A68B5B] hover:bg-[#A68B5B]/10 transition-colors"
-                          title="Submit for Review"
-                        >
-                          <Send className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={() => setShowAddItem(co.id)}
-                          className="p-2 text-[#718096] hover:bg-[#111111]/5 transition-colors"
-                          title="Add Line Item"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={() => deleteMutation.mutate(co.id)}
-                          className="p-2 text-[#9E534F] hover:bg-[#9E534F]/10 transition-colors"
-                          title="Delete"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </>
+          {changeOrders.map((co: ChangeOrderListItem) => (
+            <div
+              key={co.id}
+              className="bg-[#0A0A0A] border border-[#1A1A1A] p-5 hover:border-[#2A2A2A] transition-colors"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-4 flex-1">
+                  <div className="mt-0.5">
+                    {co.status === "approved" ? (
+                      <CheckCircle className="h-4 w-4 text-[#4A9079]" />
+                    ) : co.status === "rejected" ? (
+                      <XCircle className="h-4 w-4 text-[#9E534F]" />
+                    ) : co.status === "submitted" ||
+                      co.status === "under_review" ? (
+                      <Clock className="h-4 w-4 text-[#A68B5B]" />
+                    ) : (
+                      <FileDiff className="h-4 w-4 text-[#718096]" />
                     )}
-                    {["submitted", "under_review"].includes(co.status) && (
-                      <>
-                        <button
-                          onClick={() => approveMutation.mutate(co.id)}
-                          className="p-2 text-[#4A9079] hover:bg-[#4A9079]/10 transition-colors"
-                          title="Approve"
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-3 mb-1">
+                      <span className="text-[10px] text-[#4A5568] font-mono">
+                        {co.coNumber}
+                      </span>
+                      <StatusBadge
+                        variant={
+                          CHANGE_ORDER_STATUS_VARIANT[co.status] ?? "neutral"
+                        }
+                        label={co.status.replace(/_/g, " ")}
+                      />
+                      {co.priority !== "medium" && (
+                        <span
+                          className={`text-[10px] uppercase tracking-wider ${
+                            co.priority === "urgent" || co.priority === "high"
+                              ? "text-[#9E534F]"
+                              : "text-[#718096]"
+                          }`}
                         >
-                          <CheckCircle className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={() => setRejectingId(co.id)}
-                          className="p-2 text-[#9E534F] hover:bg-[#9E534F]/10 transition-colors"
-                          title="Reject"
-                        >
-                          <XCircle className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={() => setShowAddItem(co.id)}
-                          className="p-2 text-[#718096] hover:bg-[#111111]/5 transition-colors"
-                          title="Add Line Item"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                      </>
+                          {co.priority === "urgent" && (
+                            <AlertTriangle className="h-3 w-3 inline mr-1" />
+                          )}
+                          {co.priority}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-white font-medium mb-1">{co.title}</h3>
+                    {co.description && (
+                      <p className="text-xs text-[#718096] mb-2 line-clamp-2">
+                        {co.description}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-4 text-xs text-[#718096]">
+                      {co.estimatedCost != null && (
+                        <span className="flex items-center gap-1.5">
+                          <DollarSign className="h-3 w-3" />
+                          Est: {formatCurrency(Number(co.estimatedCost))}
+                        </span>
+                      )}
+                      {co.approvedCost != null && co.status === "approved" && (
+                        <span className="flex items-center gap-1.5 text-[#4A9079]">
+                          <CheckCircle className="h-3 w-3" />
+                          Approved: {formatCurrency(Number(co.approvedCost))}
+                        </span>
+                      )}
+                      {co.scheduleImpact && co.scheduleDays && (
+                        <span className="flex items-center gap-1.5 text-[#A68B5B]">
+                          <Calendar className="h-3 w-3" />+{co.scheduleDays}{" "}
+                          days
+                        </span>
+                      )}
+                      <span className="flex items-center gap-1.5">
+                        <Calendar className="h-3 w-3" />
+                        {new Date(co.createdAt).toLocaleDateString()}
+                      </span>
+                      {co.requester && (
+                        <span className="flex items-center gap-1.5">
+                          <User className="h-3 w-3" />
+                          {co.requester.name}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Items summary */}
+                    {co.items && co.items.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-[#1A1A1A]">
+                        <p className="text-[10px] text-[#4A5568] uppercase tracking-wider mb-2">
+                          Line Items ({co.items.length})
+                        </p>
+                        <div className="space-y-1">
+                          {co.items.slice(0, 3).map((item) => (
+                            <div
+                              key={item.id}
+                              className="flex items-center justify-between text-xs"
+                            >
+                              <span className="text-[#718096]">
+                                <span className="text-[#4A5568] uppercase mr-2">
+                                  {item.category}
+                                </span>
+                                {item.description}
+                              </span>
+                              <span className="text-white font-mono">
+                                {formatCurrency(Number(item.totalCost))}
+                              </span>
+                            </div>
+                          ))}
+                          {co.items.length > 3 && (
+                            <p className="text-[10px] text-[#4A5568]">
+                              +{co.items.length - 3} more items
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {co.rejectionReason && (
+                      <p className="text-xs text-[#9E534F] mt-2">
+                        Rejected: {co.rejectionReason}
+                      </p>
                     )}
                   </div>
                 </div>
+
+                {/* Actions */}
+                <div className="flex gap-2">
+                  {co.status === "draft" && (
+                    <>
+                      <button
+                        onClick={() => submitMutation.mutate(co.id)}
+                        className="p-2 text-[#A68B5B] hover:bg-[#A68B5B]/10 transition-colors"
+                        title="Submit for Review"
+                      >
+                        <Send className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => setShowAddItem(co.id)}
+                        className="p-2 text-[#718096] hover:bg-[#111111]/5 transition-colors"
+                        title="Add Line Item"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => deleteMutation.mutate(co.id)}
+                        className="p-2 text-[#9E534F] hover:bg-[#9E534F]/10 transition-colors"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+                  {["submitted", "under_review"].includes(co.status) && (
+                    <>
+                      <button
+                        onClick={() => approveMutation.mutate(co.id)}
+                        className="p-2 text-[#4A9079] hover:bg-[#4A9079]/10 transition-colors"
+                        title="Approve"
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => setRejectingId(co.id)}
+                        className="p-2 text-[#9E534F] hover:bg-[#9E534F]/10 transition-colors"
+                        title="Reject"
+                      >
+                        <XCircle className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => setShowAddItem(co.id)}
+                        className="p-2 text-[#718096] hover:bg-[#111111]/5 transition-colors"
+                        title="Add Line Item"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-            ),
-          )}
+            </div>
+          ))}
         </div>
       )}
 
