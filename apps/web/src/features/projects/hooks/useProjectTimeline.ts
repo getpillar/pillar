@@ -25,7 +25,7 @@ export function useProjectTimeline() {
   const { data: criticalPathData } = useQuery({
     queryKey: [...projectKeys.timeline(projectId!), "critical-path"],
     queryFn: () =>
-      tasksApi.getCriticalPath(projectId!).then((res: any) => res.data.data),
+      tasksApi.getCriticalPath(projectId!).then((res) => res.data?.data),
     enabled: !!projectId && showCriticalPath,
   });
 

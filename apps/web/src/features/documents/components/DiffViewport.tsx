@@ -85,8 +85,8 @@ export function DiffViewport({
 
       try {
         // Load PDFs
-        const taskA = pdfjsLib.getDocument(versionAUrl).promise;
-        const taskB = pdfjsLib.getDocument(versionBUrl).promise;
+        const taskA = pdfjsLib.getDocument({ url: versionAUrl }).promise;
+        const taskB = pdfjsLib.getDocument({ url: versionBUrl }).promise;
 
         const [pdfA, pdfB] = await Promise.all([taskA, taskB]);
         if (!active) return;

@@ -37,7 +37,7 @@ export function PdfCanvas({
 
       try {
         const url = URL.createObjectURL(blob);
-        const loadingTask = pdfjsLib.getDocument(url);
+        const loadingTask = pdfjsLib.getDocument({ url });
         const pdf = await loadingTask.promise;
 
         if (!active) return;
