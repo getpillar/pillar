@@ -201,8 +201,9 @@ export const signOffDailyReport = async (
 };
 
 export const deleteDailyReport = async (id: string, tenantId: string) => {
-  const result = await prisma.dailyReport.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.dailyReport.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {

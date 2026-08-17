@@ -188,8 +188,9 @@ export const updateTask = async (
 };
 
 export const deleteTask = async (id: string, tenantId: string) => {
-  const result = await prisma.task.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.task.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {
