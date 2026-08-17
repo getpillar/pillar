@@ -115,7 +115,7 @@ export const requestRetainageRelease = async (
 ) => {
   return await runInTransaction(async (tx) => {
     const lock = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM "RetainageRecord" 
+      SELECT id FROM "retainage_records" 
       WHERE id = ${id} AND "tenantId" = ${tenantId} 
       FOR UPDATE
     `;
@@ -128,7 +128,7 @@ export const requestRetainageRelease = async (
       where: { id, tenantId },
     });
 
-    if (!record) {
+    if (!record || record.deletedAt) {
       return { error: "NOT_FOUND" };
     }
 
@@ -138,19 +138,21 @@ export const requestRetainageRelease = async (
     });
 
     const totalPending = Number(pendingReleases._sum.releaseAmount || 0);
+    const requestedAmount = Number(data.releaseAmount);
 
-    if (
-      Number(data.releaseAmount) + totalPending >
-      Number(record.balanceHeld)
-    ) {
-      return { error: "BAD_REQUEST" };
+    if (requestedAmount + totalPending > Number(record.balanceHeld)) {
+      return {
+        error: "INSUFFICIENT_BALANCE",
+        message:
+          "Requested release amount plus pending releases exceeds available retainage balance held",
+      };
     }
 
     const release = await tx.retainageRelease.create({
       data: {
         tenantId,
         retainageRecordId: id,
-        releaseAmount: Number(data.releaseAmount),
+        releaseAmount: requestedAmount,
         releaseDate: new Date(data.releaseDate as string),
         releaseReason: String(data.releaseReason),
         status: "pending",
@@ -170,32 +172,61 @@ export const approveRetainageRelease = async (
   userId: string,
   bypassConditions?: boolean,
 ) => {
-  const release = await prisma.retainageRelease.findUnique({
-    where: { id: releaseId, tenantId },
-    include: { retainageRecord: true },
-  });
-
-  if (!release) {
-    return { error: "NOT_FOUND" };
-  }
-
-  if (release.status !== "pending") {
-    return { error: "BAD_REQUEST" };
-  }
-
-  // Enforce Release Condition Validation (e.g. Lien waivers, final inspections, punch list)
-  const conditions =
-    (release.conditions as Array<{ condition: string; met: boolean }>) || [];
-  const unmet = conditions.filter((c) => !c.met).map((c) => c.condition);
-
-  if (unmet.length > 0 && !bypassConditions) {
-    return {
-      error: "UNMET_CONDITIONS",
-      unmetConditions: unmet,
-    };
-  }
-
   const result = await runInTransaction(async (tx) => {
+    const release = await tx.retainageRelease.findUnique({
+      where: { id: releaseId, tenantId },
+    });
+
+    if (!release || release.deletedAt) {
+      return { error: "NOT_FOUND" as const };
+    }
+
+    if (release.status !== "pending") {
+      return { error: "BAD_REQUEST" as const };
+    }
+
+    // Lock parent RetainageRecord for update to prevent concurrent balance calculation race conditions
+    const lock = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "retainage_records"
+      WHERE id = ${release.retainageRecordId} AND "tenantId" = ${tenantId}
+      FOR UPDATE
+    `;
+
+    if (!lock || lock.length === 0) {
+      return { error: "NOT_FOUND" as const };
+    }
+
+    const record = await tx.retainageRecord.findUnique({
+      where: { id: release.retainageRecordId, tenantId },
+    });
+
+    if (!record || record.deletedAt) {
+      return { error: "NOT_FOUND" as const };
+    }
+
+    // Enforce Release Condition Validation (e.g. Lien waivers, final inspections, punch list)
+    const conditions =
+      (release.conditions as Array<{ condition: string; met: boolean }>) || [];
+    const unmet = conditions.filter((c) => !c.met).map((c) => c.condition);
+
+    if (unmet.length > 0 && !bypassConditions) {
+      return {
+        error: "UNMET_CONDITIONS" as const,
+        unmetConditions: unmet,
+      };
+    }
+
+    // Concurrency / Over-release check: releaseAmount must not exceed current balanceHeld
+    const currentBalance = Number(record.balanceHeld);
+    const releaseAmount = Number(release.releaseAmount);
+
+    if (releaseAmount > currentBalance) {
+      return {
+        error: "INSUFFICIENT_BALANCE" as const,
+        message: `Cannot approve release: Release amount ($${releaseAmount}) exceeds available balance held ($${currentBalance}).`,
+      };
+    }
+
     const approvedRelease = await tx.retainageRelease.update({
       where: { id: releaseId },
       data: {
@@ -205,11 +236,8 @@ export const approveRetainageRelease = async (
       },
     });
 
-    const newReleasedAmount =
-      Number(release.retainageRecord.releasedAmount) +
-      Number(release.releaseAmount);
-    const newBalanceHeld =
-      Number(release.retainageRecord.retainedAmount) - newReleasedAmount;
+    const newReleasedAmount = Number(record.releasedAmount) + releaseAmount;
+    const newBalanceHeld = Number(record.retainedAmount) - newReleasedAmount;
 
     let newStatus = "partially_released";
     if (newBalanceHeld <= 0) {
@@ -217,7 +245,7 @@ export const approveRetainageRelease = async (
     }
 
     const updatedRecord = await tx.retainageRecord.update({
-      where: { id: release.retainageRecordId },
+      where: { id: record.id },
       data: {
         releasedAmount: newReleasedAmount,
         balanceHeld: newBalanceHeld,
@@ -225,11 +253,31 @@ export const approveRetainageRelease = async (
       },
     });
 
-    return { release: approvedRelease, record: updatedRecord };
+    return {
+      release: approvedRelease,
+      record: updatedRecord,
+      projectId: record.projectId,
+    };
   });
 
+  if ("error" in result) {
+    if (result.error === "UNMET_CONDITIONS") {
+      return {
+        error: result.error,
+        unmetConditions: result.unmetConditions,
+      };
+    }
+    if (result.error === "INSUFFICIENT_BALANCE") {
+      return {
+        error: result.error,
+        message: result.message,
+      };
+    }
+    return { error: result.error };
+  }
+
   await cacheService.del(
-    `tenant:${tenantId}:project:${release.retainageRecord.projectId}:retainage_summary`,
+    `tenant:${tenantId}:project:${result.projectId}:retainage_summary`,
   );
 
   return { data: result.release };

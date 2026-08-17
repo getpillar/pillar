@@ -4,6 +4,7 @@ import { prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", () => ({
   prisma: {
+    $queryRaw: vi.fn(),
     retainageRecord: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("@pillar/database", () => ({
     },
     retainageRelease: {
       findUnique: vi.fn(),
+      aggregate: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
     },
@@ -33,24 +35,115 @@ describe("Retainage Service Unit Tests", () => {
     vi.clearAllMocks();
   });
 
-  describe("approveRetainageRelease Condition Enforcement", () => {
+  describe("requestRetainageRelease", () => {
+    it("should create a pending release when amount is within balanceHeld", async () => {
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([
+        { id: "rec-1" },
+      ] as unknown as Awaited<ReturnType<typeof prisma.$queryRaw>>);
+      vi.mocked(prisma.retainageRecord.findUnique).mockResolvedValue({
+        id: "rec-1",
+        tenantId: "tenant-1",
+        balanceHeld: 10000,
+        deletedAt: null,
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRecord.findUnique>
+      >);
+      vi.mocked(prisma.retainageRelease.aggregate).mockResolvedValue({
+        _sum: { releaseAmount: 2000 },
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRelease.aggregate>
+      >);
+      vi.mocked(prisma.retainageRelease.create).mockResolvedValue({
+        id: "rel-1",
+        tenantId: "tenant-1",
+        retainageRecordId: "rec-1",
+        releaseAmount: 3000,
+        status: "pending",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRelease.create>
+      >);
+
+      const result = await RetainageService.requestRetainageRelease(
+        "rec-1",
+        "tenant-1",
+        "user-1",
+        {
+          releaseAmount: 3000,
+          releaseDate: "2026-06-01",
+          releaseReason: "substantial_completion",
+        },
+      );
+
+      expect(result.data).toBeDefined();
+      expect(prisma.$queryRaw).toHaveBeenCalled();
+      expect(prisma.retainageRelease.create).toHaveBeenCalled();
+    });
+
+    it("should reject request when requestedAmount + totalPending exceeds balanceHeld", async () => {
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([
+        { id: "rec-1" },
+      ] as unknown as Awaited<ReturnType<typeof prisma.$queryRaw>>);
+      vi.mocked(prisma.retainageRecord.findUnique).mockResolvedValue({
+        id: "rec-1",
+        tenantId: "tenant-1",
+        balanceHeld: 5000,
+        deletedAt: null,
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRecord.findUnique>
+      >);
+      vi.mocked(prisma.retainageRelease.aggregate).mockResolvedValue({
+        _sum: { releaseAmount: 4000 },
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRelease.aggregate>
+      >);
+
+      const result = await RetainageService.requestRetainageRelease(
+        "rec-1",
+        "tenant-1",
+        "user-1",
+        {
+          releaseAmount: 2000,
+          releaseDate: "2026-06-01",
+          releaseReason: "substantial_completion",
+        },
+      );
+
+      expect(result.error).toBe("INSUFFICIENT_BALANCE");
+      expect(prisma.retainageRelease.create).not.toHaveBeenCalled();
+    });
+
+    it("should return NOT_FOUND if retainage record lock fails", async () => {
+      vi.mocked(prisma.$queryRaw).mockResolvedValue(
+        [] as unknown as Awaited<ReturnType<typeof prisma.$queryRaw>>,
+      );
+
+      const result = await RetainageService.requestRetainageRelease(
+        "rec-nonexistent",
+        "tenant-1",
+        "user-1",
+        {
+          releaseAmount: 1000,
+          releaseDate: "2026-06-01",
+          releaseReason: "substantial_completion",
+        },
+      );
+
+      expect(result.error).toBe("NOT_FOUND");
+    });
+  });
+
+  describe("approveRetainageRelease Condition & Balance Enforcement", () => {
     it("should reject release approval when mandatory conditions are unmet", async () => {
       const mockRelease = {
         id: "rel-1",
         tenantId: "tenant-1",
+        retainageRecordId: "rec-1",
         status: "pending",
         releaseAmount: 5000,
         conditions: [
           { condition: "Subcontractor Lien Waiver Received", met: false },
           { condition: "Final Punch List Signed Off", met: true },
         ],
-        retainageRecord: {
-          id: "rec-1",
-          projectId: "proj-1",
-          retainedAmount: 10000,
-          releasedAmount: 0,
-          balanceHeld: 10000,
-        },
       };
 
       vi.mocked(prisma.retainageRelease.findUnique).mockResolvedValue(
@@ -58,6 +151,20 @@ describe("Retainage Service Unit Tests", () => {
           ReturnType<typeof prisma.retainageRelease.findUnique>
         >,
       );
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([
+        { id: "rec-1" },
+      ] as unknown as Awaited<ReturnType<typeof prisma.$queryRaw>>);
+      vi.mocked(prisma.retainageRecord.findUnique).mockResolvedValue({
+        id: "rec-1",
+        tenantId: "tenant-1",
+        projectId: "proj-1",
+        retainedAmount: 10000,
+        releasedAmount: 0,
+        balanceHeld: 10000,
+        deletedAt: null,
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRecord.findUnique>
+      >);
 
       const result = await RetainageService.approveRetainageRelease(
         "rel-1",
@@ -72,22 +179,14 @@ describe("Retainage Service Unit Tests", () => {
       expect(prisma.retainageRelease.update).not.toHaveBeenCalled();
     });
 
-    it("should approve release when bypassConditions is true despite unmet conditions", async () => {
+    it("should reject approval when releaseAmount exceeds current balanceHeld (race condition prevention)", async () => {
       const mockRelease = {
         id: "rel-1",
         tenantId: "tenant-1",
+        retainageRecordId: "rec-1",
         status: "pending",
-        releaseAmount: 5000,
-        conditions: [
-          { condition: "Subcontractor Lien Waiver Received", met: false },
-        ],
-        retainageRecord: {
-          id: "rec-1",
-          projectId: "proj-1",
-          retainedAmount: 10000,
-          releasedAmount: 0,
-          balanceHeld: 10000,
-        },
+        releaseAmount: 7000,
+        conditions: [],
       };
 
       vi.mocked(prisma.retainageRelease.findUnique).mockResolvedValue(
@@ -95,17 +194,80 @@ describe("Retainage Service Unit Tests", () => {
           ReturnType<typeof prisma.retainageRelease.findUnique>
         >,
       );
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([
+        { id: "rec-1" },
+      ] as unknown as Awaited<ReturnType<typeof prisma.$queryRaw>>);
+      vi.mocked(prisma.retainageRecord.findUnique).mockResolvedValue({
+        id: "rec-1",
+        tenantId: "tenant-1",
+        projectId: "proj-1",
+        retainedAmount: 10000,
+        releasedAmount: 6000,
+        balanceHeld: 4000, // Only 4000 available, release requests 7000
+        deletedAt: null,
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRecord.findUnique>
+      >);
+
+      const result = await RetainageService.approveRetainageRelease(
+        "rel-1",
+        "tenant-1",
+        "user-admin",
+      );
+
+      expect(result.error).toBe("INSUFFICIENT_BALANCE");
+      if (result.error === "INSUFFICIENT_BALANCE") {
+        expect(result.message).toContain("exceeds available balance held");
+      }
+      expect(prisma.retainageRelease.update).not.toHaveBeenCalled();
+      expect(prisma.retainageRecord.update).not.toHaveBeenCalled();
+    });
+
+    it("should approve release and update balances accurately under lock", async () => {
+      const mockRelease = {
+        id: "rel-1",
+        tenantId: "tenant-1",
+        retainageRecordId: "rec-1",
+        status: "pending",
+        releaseAmount: 5000,
+        conditions: [
+          { condition: "Subcontractor Lien Waiver Received", met: false },
+        ],
+      };
+
+      vi.mocked(prisma.retainageRelease.findUnique).mockResolvedValue(
+        mockRelease as unknown as Awaited<
+          ReturnType<typeof prisma.retainageRelease.findUnique>
+        >,
+      );
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([
+        { id: "rec-1" },
+      ] as unknown as Awaited<ReturnType<typeof prisma.$queryRaw>>);
+      vi.mocked(prisma.retainageRecord.findUnique).mockResolvedValue({
+        id: "rec-1",
+        tenantId: "tenant-1",
+        projectId: "proj-1",
+        retainedAmount: 10000,
+        releasedAmount: 0,
+        balanceHeld: 10000,
+        deletedAt: null,
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRecord.findUnique>
+      >);
       vi.mocked(prisma.retainageRelease.update).mockResolvedValue({
         ...mockRelease,
         status: "approved",
       } as unknown as Awaited<
         ReturnType<typeof prisma.retainageRelease.update>
       >);
-      vi.mocked(prisma.retainageRecord.update).mockResolvedValue(
-        {} as unknown as Awaited<
-          ReturnType<typeof prisma.retainageRecord.update>
-        >,
-      );
+      vi.mocked(prisma.retainageRecord.update).mockResolvedValue({
+        id: "rec-1",
+        releasedAmount: 5000,
+        balanceHeld: 5000,
+        status: "partially_released",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRecord.update>
+      >);
 
       const result = await RetainageService.approveRetainageRelease(
         "rel-1",
@@ -115,9 +277,79 @@ describe("Retainage Service Unit Tests", () => {
       );
 
       expect(result.data).toBeDefined();
+      expect(prisma.$queryRaw).toHaveBeenCalled();
       expect(prisma.retainageRelease.update).toHaveBeenCalledWith({
         where: { id: "rel-1" },
         data: expect.objectContaining({ status: "approved" }),
+      });
+      expect(prisma.retainageRecord.update).toHaveBeenCalledWith({
+        where: { id: "rec-1" },
+        data: {
+          releasedAmount: 5000,
+          balanceHeld: 5000,
+          status: "partially_released",
+        },
+      });
+    });
+
+    it("should mark retainageRecord as 'released' when full balance is released", async () => {
+      const mockRelease = {
+        id: "rel-1",
+        tenantId: "tenant-1",
+        retainageRecordId: "rec-1",
+        status: "pending",
+        releaseAmount: 10000,
+        conditions: [],
+      };
+
+      vi.mocked(prisma.retainageRelease.findUnique).mockResolvedValue(
+        mockRelease as unknown as Awaited<
+          ReturnType<typeof prisma.retainageRelease.findUnique>
+        >,
+      );
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([
+        { id: "rec-1" },
+      ] as unknown as Awaited<ReturnType<typeof prisma.$queryRaw>>);
+      vi.mocked(prisma.retainageRecord.findUnique).mockResolvedValue({
+        id: "rec-1",
+        tenantId: "tenant-1",
+        projectId: "proj-1",
+        retainedAmount: 10000,
+        releasedAmount: 0,
+        balanceHeld: 10000,
+        deletedAt: null,
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRecord.findUnique>
+      >);
+      vi.mocked(prisma.retainageRelease.update).mockResolvedValue({
+        ...mockRelease,
+        status: "approved",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRelease.update>
+      >);
+      vi.mocked(prisma.retainageRecord.update).mockResolvedValue({
+        id: "rec-1",
+        releasedAmount: 10000,
+        balanceHeld: 0,
+        status: "released",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.retainageRecord.update>
+      >);
+
+      const result = await RetainageService.approveRetainageRelease(
+        "rel-1",
+        "tenant-1",
+        "user-admin",
+      );
+
+      expect(result.data).toBeDefined();
+      expect(prisma.retainageRecord.update).toHaveBeenCalledWith({
+        where: { id: "rec-1" },
+        data: {
+          releasedAmount: 10000,
+          balanceHeld: 0,
+          status: "released",
+        },
       });
     });
   });
