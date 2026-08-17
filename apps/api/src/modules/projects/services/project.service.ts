@@ -151,20 +151,106 @@ export const updateProject = async (
 };
 
 export const deleteProject = async (id: string, tenantId: string) => {
-  const result = await prisma.project.deleteMany({
-    where: { id, tenantId },
+  const project = await prisma.project.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
-  if (result.count > 0) {
-    await cacheService.del(`project:${tenantId}:${id}`);
-    await cacheService.invalidateByTenantAndPattern(
-      tenantId,
-      `projects:${tenantId}:list:*`,
-    );
-    return true;
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
   }
 
-  return false;
+  // Safeguards (H-3): Check for active financial or contractual commitments
+  const [approvedPayApps, activeRetainage, approvedChangeOrders] =
+    await Promise.all([
+      prisma.paymentApplication.count({
+        where: {
+          projectId: id,
+          tenantId,
+          deletedAt: null,
+          status: { in: ["approved", "paid"] },
+        },
+      }),
+      prisma.retainageRecord.count({
+        where: {
+          projectId: id,
+          tenantId,
+          deletedAt: null,
+          balanceHeld: { gt: 0 },
+        },
+      }),
+      prisma.changeOrder.count({
+        where: {
+          projectId: id,
+          tenantId,
+          deletedAt: null,
+          status: "approved",
+        },
+      }),
+    ]);
+
+  if (approvedPayApps > 0 || activeRetainage > 0 || approvedChangeOrders > 0) {
+    return {
+      error: "ACTIVE_FINANCIAL_OBLIGATIONS" as const,
+      message:
+        "Cannot delete project with approved payment applications, active retainage balances, or approved change orders. Please archive or void them first.",
+    };
+  }
+
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.project.updateMany({
+      where: { id, tenantId, deletedAt: null },
+      data: { deletedAt: now },
+    });
+
+    await Promise.all([
+      tx.budgetItem.updateMany({
+        where: { projectId: id, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+      tx.expense.updateMany({
+        where: { projectId: id, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+      tx.task.updateMany({
+        where: { projectId: id, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+      tx.changeOrder.updateMany({
+        where: { projectId: id, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+      tx.paymentApplication.updateMany({
+        where: { projectId: id, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+      tx.retainageRecord.updateMany({
+        where: { projectId: id, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+      tx.rFI.updateMany({
+        where: { projectId: id, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+      tx.dailyReport.updateMany({
+        where: { projectId: id, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+      tx.permit.updateMany({
+        where: { projectId: id, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+    ]);
+  });
+
+  await cacheService.del(`project:${tenantId}:${id}`);
+  await cacheService.del(`tenant:${tenantId}:project:${id}:dashboard`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `projects:${tenantId}:list:*`,
+  );
+
+  return { data: true };
 };
 
 export const getProjectDashboard = async (id: string, tenantId: string) => {

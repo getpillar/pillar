@@ -258,8 +258,9 @@ export const updateBudgetThreshold = async (
 };
 
 export const deleteBudgetItem = async (id: string, tenantId: string) => {
-  const result = await prisma.budgetItem.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.budgetItem.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {

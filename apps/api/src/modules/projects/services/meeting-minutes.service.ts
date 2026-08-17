@@ -143,8 +143,9 @@ export const updateMeeting = async (
 };
 
 export const deleteMeeting = async (id: string, tenantId: string) => {
-  const result = await prisma.meetingMinutes.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.meetingMinutes.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {
