@@ -1,10 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
+  Role,
   CreateRetainageRecordSchema,
   RequestRetainageReleaseSchema,
 } from "@pillar/shared";
 import * as RetainageService from "@/modules/finance/services/retainage.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -89,7 +91,13 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -108,7 +116,13 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/releases",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -144,7 +158,13 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/releases/:releaseId/approve",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { releaseId } = request.params as { releaseId: string };
       const tenantId = requireTenantId(request);
@@ -190,7 +210,13 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/releases/:releaseId/mark-paid",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { releaseId } = request.params as { releaseId: string };
       const tenantId = requireTenantId(request);
