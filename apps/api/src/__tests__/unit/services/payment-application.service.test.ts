@@ -30,6 +30,10 @@ vi.mock("@pillar/database", () => {
       budgetItem: {
         findMany: vi.fn(),
       },
+      subcontractor: {
+        findFirst: vi.fn(),
+        findUnique: vi.fn(),
+      },
       retainageRecord: {
         create: vi.fn(),
       },
@@ -158,13 +162,14 @@ describe("Payment Application Service", () => {
   });
 
   describe("updatePaymentApplicationStatus", () => {
-    it("should trigger RetainageRecord, LienWaiver, and FinancialLedgerRecord on approval", async () => {
-      const mockDecimal = (val: number) => ({ toNumber: () => val });
+    const mockDecimal = (val: number) => ({ toNumber: () => val });
 
+    it("should trigger RetainageRecord, LienWaiver, and FinancialLedgerRecord on valid approval transition", async () => {
       const mockExisting = {
         id: "app-1",
         tenantId,
         projectId,
+        subcontractorId: "sub-1",
         status: "submitted",
         deletedAt: null,
       };
@@ -194,6 +199,11 @@ describe("Payment Application Service", () => {
       vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
         mockExisting as any,
       );
+      vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue({
+        id: "sub-1",
+        tenantId,
+        insuranceExpiry: new Date(Date.now() + 86400000 * 30), // future date
+      } as any);
       vi.mocked(prisma.paymentApplication.update).mockResolvedValue(
         mockApproved as any,
       );
@@ -213,6 +223,164 @@ describe("Payment Application Service", () => {
       expect(prisma.retainageRecord.create).toHaveBeenCalled();
       expect(prisma.lienWaiver.create).toHaveBeenCalled();
       expect(prisma.financialLedgerRecord.create).toHaveBeenCalled();
+    });
+
+    it("should allow valid draft -> submitted transition", async () => {
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        status: "draft",
+        deletedAt: null,
+      };
+
+      const mockSubmitted = {
+        ...mockExisting,
+        status: "submitted",
+        originalContractSum: mockDecimal(10000),
+        netChangeByChangeOrders: mockDecimal(0),
+        contractSumToDate: mockDecimal(10000),
+        totalCompletedAndStored: mockDecimal(5000),
+        retainagePercentage: mockDecimal(10),
+        totalRetainage: mockDecimal(500),
+        totalEarnedLessRetainage: mockDecimal(4500),
+        lessPreviousCertificates: mockDecimal(0),
+        currentPaymentDue: mockDecimal(4500),
+        balanceToFinish: mockDecimal(5500),
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+      vi.mocked(prisma.paymentApplication.update).mockResolvedValue(
+        mockSubmitted as any,
+      );
+
+      const result =
+        await PaymentApplicationService.updatePaymentApplicationStatus(
+          "app-1",
+          tenantId,
+          "submitted",
+        );
+
+      expect(result.data?.status).toBe("submitted");
+      expect(prisma.retainageRecord.create).not.toHaveBeenCalled();
+    });
+
+    it("should reject invalid transition from draft directly to paid", async () => {
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        status: "draft",
+        deletedAt: null,
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+
+      const result =
+        await PaymentApplicationService.updatePaymentApplicationStatus(
+          "app-1",
+          tenantId,
+          "paid",
+        );
+
+      expect(result.error).toBe("INVALID_STATUS_TRANSITION");
+      expect(result.message).toBeDefined();
+      expect(prisma.paymentApplication.update).not.toHaveBeenCalled();
+    });
+
+    it("should reject invalid transition from draft directly to approved", async () => {
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        status: "draft",
+        deletedAt: null,
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+
+      const result =
+        await PaymentApplicationService.updatePaymentApplicationStatus(
+          "app-1",
+          tenantId,
+          "approved",
+        );
+
+      expect(result.error).toBe("INVALID_STATUS_TRANSITION");
+      expect(prisma.paymentApplication.update).not.toHaveBeenCalled();
+    });
+
+    it("should reject transition from terminal state paid", async () => {
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        status: "paid",
+        deletedAt: null,
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+
+      const result =
+        await PaymentApplicationService.updatePaymentApplicationStatus(
+          "app-1",
+          tenantId,
+          "draft",
+        );
+
+      expect(result.error).toBe("INVALID_STATUS_TRANSITION");
+      expect(prisma.paymentApplication.update).not.toHaveBeenCalled();
+    });
+
+    it("should reject approval if subcontractor insurance has expired", async () => {
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        subcontractorId: "sub-1",
+        status: "submitted",
+        deletedAt: null,
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+      vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue({
+        id: "sub-1",
+        tenantId,
+        insuranceExpiry: new Date(Date.now() - 86400000), // yesterday
+      } as any);
+
+      const result =
+        await PaymentApplicationService.updatePaymentApplicationStatus(
+          "app-1",
+          tenantId,
+          "approved",
+        );
+
+      expect(result.error).toBe("INSURANCE_EXPIRED");
+      expect(prisma.paymentApplication.update).not.toHaveBeenCalled();
+    });
+
+    it("should return NOT_FOUND if payment application does not exist", async () => {
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(null);
+
+      const result =
+        await PaymentApplicationService.updatePaymentApplicationStatus(
+          "non-existent",
+          tenantId,
+          "submitted",
+        );
+
+      expect(result.error).toBe("NOT_FOUND");
     });
   });
 

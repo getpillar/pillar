@@ -13,6 +13,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendBadRequest,
 } from "@/common/utils/response.util.js";
 import * as PaymentApplicationService from "@/modules/finance/services/payment-application.service.js";
 
@@ -114,6 +115,14 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Payment application");
+      }
+
+      if (result.error) {
+        return sendBadRequest(
+          reply,
+          result.error,
+          result.message || "Failed to update payment application status",
+        );
       }
 
       return sendSuccess(reply, result.data);
