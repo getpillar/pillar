@@ -18,6 +18,18 @@ export const PaymentApplicationLineItemSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
+export const PaymentApplicationStatusSchema = z.enum([
+  "draft",
+  "submitted",
+  "approved",
+  "rejected",
+  "paid",
+]);
+
+export type PaymentApplicationStatus = z.infer<
+  typeof PaymentApplicationStatusSchema
+>;
+
 export const PaymentApplicationSchema = z.object({
   id: z.string().uuid(),
   tenantId: z.string().uuid(),
@@ -37,7 +49,7 @@ export const PaymentApplicationSchema = z.object({
   lessPreviousCertificates: z.number().min(0),
   currentPaymentDue: z.number(),
   balanceToFinish: z.number().min(0),
-  status: z.enum(["draft", "submitted", "approved", "paid"]),
+  status: PaymentApplicationStatusSchema,
   pdfDocumentUrl: z.string().url().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -65,7 +77,7 @@ export const CreatePaymentApplicationSchema = z.object({
 });
 
 export const UpdatePaymentApplicationStatusSchema = z.object({
-  status: z.enum(["draft", "submitted", "approved", "paid"]),
+  status: PaymentApplicationStatusSchema,
 });
 
 export type PaymentApplication = z.infer<typeof PaymentApplicationSchema>;
