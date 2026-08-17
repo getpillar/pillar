@@ -516,15 +516,21 @@ export const removeChangeOrderItem = async (
   tenantId: string,
 ) => {
   const co = await prisma.changeOrder.findFirst({
-    where: { id, tenantId, status: { in: ["draft", "submitted"] } },
+    where: {
+      id,
+      tenantId,
+      deletedAt: null,
+      status: { in: ["draft", "submitted"] },
+    },
   });
 
   if (!co) {
     return { error: "INVALID_STATE" };
   }
 
-  const deleted = await prisma.changeOrderItem.deleteMany({
-    where: { id: itemId, changeOrderId: id },
+  const deleted = await prisma.changeOrderItem.updateMany({
+    where: { id: itemId, changeOrderId: id, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (deleted.count === 0) {
@@ -532,7 +538,7 @@ export const removeChangeOrderItem = async (
   }
 
   const remaining = await prisma.changeOrderItem.findMany({
-    where: { changeOrderId: id },
+    where: { changeOrderId: id, deletedAt: null },
   });
   const totalEstimated = remaining.reduce(
     (sum, i) => sum + Number(i.totalCost),
@@ -547,13 +553,30 @@ export const removeChangeOrderItem = async (
 };
 
 export const deleteChangeOrder = async (id: string, tenantId: string) => {
-  const result = await prisma.changeOrder.deleteMany({
-    where: { id, tenantId, status: "draft" },
+  const co = await prisma.changeOrder.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
-  if (result.count === 0) {
+  if (!co) {
     return { error: "INVALID_STATE" };
   }
+
+  if (co.status !== "draft") {
+    return { error: "INVALID_STATE" };
+  }
+
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.changeOrder.updateMany({
+      where: { id, tenantId, status: "draft", deletedAt: null },
+      data: { deletedAt: now },
+    });
+
+    await tx.changeOrderItem.updateMany({
+      where: { changeOrderId: id, deletedAt: null },
+      data: { deletedAt: now },
+    });
+  });
 
   return { data: true };
 };

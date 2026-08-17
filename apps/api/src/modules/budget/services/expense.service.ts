@@ -18,6 +18,7 @@ export const getExpenses = async (
   const where = {
     projectId,
     tenantId,
+    deletedAt: null,
     ...(category && { category }),
     ...(status && { status }),
     ...(startDate &&
@@ -41,7 +42,7 @@ export const getExpenses = async (
   ]);
 
   const totals = await prisma.expense.aggregate({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     _sum: { amount: true },
     _count: true,
   });
@@ -172,14 +173,17 @@ export const updateExpense = async (
 
 export const deleteExpense = async (id: string, tenantId: string) => {
   const existing = await prisma.expense.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
   if (!existing) {
     return { error: "NOT_FOUND" };
   }
 
   await runInTransaction(async (tx) => {
-    await tx.expense.delete({ where: { id } });
+    await tx.expense.updateMany({
+      where: { id, tenantId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
     if (existing.budgetItemId) {
       await recalculateBudgetItemActualCost(
         tx,
