@@ -160,4 +160,93 @@ describe("RBAC (Role-Based Access Control)", () => {
       expect(response.statusCode).toBe(201);
     });
   });
+
+  describe("Financial Mutations RBAC", () => {
+    it("viewer cannot create retainage records", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/retainage",
+        payload: {
+          projectId,
+          subcontractorId: "00000000-0000-0000-0000-000000000001",
+          contractAmount: 50000,
+          retainageRate: 10,
+        },
+        headers: {
+          Authorization: `Bearer ${viewerToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+      });
+      expect(response.statusCode).toBe(403);
+    });
+
+    it("viewer cannot create check runs", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/check-runs",
+        payload: {
+          bankAccountId: "00000000-0000-0000-0000-000000000001",
+          paymentDate: new Date().toISOString(),
+        },
+        headers: {
+          Authorization: `Bearer ${viewerToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+      });
+      expect(response.statusCode).toBe(403);
+    });
+
+    it("viewer cannot update payment application status", async () => {
+      const response = await app.inject({
+        method: "PUT",
+        url: "/api/v1/finance/payment-applications/00000000-0000-0000-0000-000000000001/status",
+        payload: {
+          status: "approved",
+        },
+        headers: {
+          Authorization: `Bearer ${viewerToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+      });
+      expect(response.statusCode).toBe(403);
+    });
+
+    it("member cannot approve retainage releases", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/retainage/releases/00000000-0000-0000-0000-000000000001/approve",
+        payload: {},
+        headers: {
+          Authorization: `Bearer ${memberToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+      });
+      expect(response.statusCode).toBe(403);
+    });
+
+    it("member cannot approve per diem records", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/per-diem/00000000-0000-0000-0000-000000000001/approve",
+        payload: {},
+        headers: {
+          Authorization: `Bearer ${memberToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+      });
+      expect(response.statusCode).toBe(403);
+    });
+
+    it("viewer cannot trigger cash flow forecast generation", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: `/api/v1/finance/projects/${projectId}/cash-flow/generate`,
+        headers: {
+          Authorization: `Bearer ${viewerToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+      });
+      expect(response.statusCode).toBe(403);
+    });
+  });
 });
