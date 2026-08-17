@@ -19,6 +19,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendBadRequest,
   sendNoContent,
 } from "@/common/utils/response.util.js";
 import {
@@ -158,10 +159,19 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const success = await ProjectService.deleteProject(id, tenantId!);
+      const result = await ProjectService.deleteProject(id, tenantId!);
 
-      if (!success) {
+      if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
+      }
+
+      if (result.error === "ACTIVE_FINANCIAL_OBLIGATIONS") {
+        return sendBadRequest(
+          reply,
+          result.error,
+          result.message ||
+            "Cannot delete project with active financial obligations",
+        );
       }
 
       return sendNoContent(reply);
