@@ -1,18 +1,41 @@
 import { prisma, runInTransaction } from "@pillar/database";
-import type { CreatePaymentApplication } from "@pillar/shared";
+import type {
+  CreatePaymentApplication,
+  PaymentApplicationStatus,
+} from "@pillar/shared";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 import { reportsQueue } from "@/common/queues.js";
+import { validatePaymentApplicationTransition } from "@/modules/finance/domain/payment-application.rules.js";
 
-function toNum(val: any): number {
+function toNum(val: unknown): number {
   if (val === null || val === undefined) return 0;
   if (typeof val === "number") return val;
-  if (typeof val === "object" && typeof val.toNumber === "function") {
-    return val.toNumber();
+  if (
+    typeof val === "object" &&
+    val !== null &&
+    "toNumber" in val &&
+    typeof (val as { toNumber: () => number }).toNumber === "function"
+  ) {
+    return (val as { toNumber: () => number }).toNumber();
   }
   return Number(val) || 0;
 }
 
-function formatPayAppResponse(app: any) {
+function formatPayAppResponse<T extends Record<string, unknown>>(app: T) {
+  const lineItems = Array.isArray(app.lineItems)
+    ? (app.lineItems as Record<string, unknown>[]).map((li) => ({
+        ...li,
+        scheduledValue: toNum(li.scheduledValue),
+        workCompletedFromPrevious: toNum(li.workCompletedFromPrevious),
+        workCompletedThisPeriod: toNum(li.workCompletedThisPeriod),
+        materialsPresentlyStored: toNum(li.materialsPresentlyStored),
+        totalCompletedAndStored: toNum(li.totalCompletedAndStored),
+        percentageComplete: toNum(li.percentageComplete),
+        balanceToFinish: toNum(li.balanceToFinish),
+        retainage: toNum(li.retainage),
+      }))
+    : undefined;
+
   return {
     ...app,
     originalContractSum: toNum(app.originalContractSum),
@@ -25,19 +48,7 @@ function formatPayAppResponse(app: any) {
     lessPreviousCertificates: toNum(app.lessPreviousCertificates),
     currentPaymentDue: toNum(app.currentPaymentDue),
     balanceToFinish: toNum(app.balanceToFinish),
-    lineItems: app.lineItems
-      ? app.lineItems.map((li: any) => ({
-          ...li,
-          scheduledValue: toNum(li.scheduledValue),
-          workCompletedFromPrevious: toNum(li.workCompletedFromPrevious),
-          workCompletedThisPeriod: toNum(li.workCompletedThisPeriod),
-          materialsPresentlyStored: toNum(li.materialsPresentlyStored),
-          totalCompletedAndStored: toNum(li.totalCompletedAndStored),
-          percentageComplete: toNum(li.percentageComplete),
-          balanceToFinish: toNum(li.balanceToFinish),
-          retainage: toNum(li.retainage),
-        }))
-      : undefined,
+    lineItems,
   };
 }
 
@@ -182,7 +193,7 @@ export const createPaymentApplication = async (
 export const updatePaymentApplicationStatus = async (
   id: string,
   tenantId: string,
-  status: "draft" | "submitted" | "approved" | "paid",
+  status: PaymentApplicationStatus,
   userId?: string,
 ) => {
   const existing = await prisma.paymentApplication.findUnique({
@@ -192,6 +203,17 @@ export const updatePaymentApplicationStatus = async (
 
   if (!existing || existing.deletedAt) {
     return { error: "NOT_FOUND" };
+  }
+
+  const transitionCheck = validatePaymentApplicationTransition(
+    existing.status,
+    status,
+  );
+  if (!transitionCheck.valid) {
+    return {
+      error: "INVALID_STATUS_TRANSITION",
+      message: transitionCheck.error,
+    };
   }
 
   if (status === "approved" && existing.subcontractorId) {

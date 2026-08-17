@@ -202,4 +202,89 @@ describe("Task Gantt & Progress Tracking Service", () => {
       expect(result.data.criticalPath.length).toBeGreaterThan(0);
     });
   });
+
+  describe("TimelineService task updates & tenant isolation", () => {
+    it("should allow reopening or updating progress on already completed task and scope to tenantId", async () => {
+      vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 });
+      vi.mocked(prisma.task.findFirst).mockResolvedValue({
+        id: "task-completed",
+        tenantId,
+        status: "in_progress",
+        progressPercent: 50,
+      } as any);
+
+      const result = await TimelineService.updateTaskProgress({
+        taskId: "task-completed",
+        tenantId,
+        progress: 50,
+      });
+
+      expect(result.data).toBeDefined();
+      expect(prisma.task.updateMany).toHaveBeenCalledWith({
+        where: { id: "task-completed", tenantId },
+        data: {
+          progressPercent: 50,
+          status: "in_progress",
+          completedAt: null,
+        },
+      });
+      expect(prisma.task.findFirst).toHaveBeenCalledWith({
+        where: { id: "task-completed", tenantId },
+      });
+    });
+
+    it("should set status to completed and completedAt when progress is 100", async () => {
+      vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 });
+      vi.mocked(prisma.task.findFirst).mockResolvedValue({
+        id: "task-100",
+        tenantId,
+        status: "completed",
+        progressPercent: 100,
+      } as any);
+
+      const result = await TimelineService.updateTaskProgress({
+        taskId: "task-100",
+        tenantId,
+        progress: 100,
+      });
+
+      expect(result.data).toBeDefined();
+      expect(prisma.task.updateMany).toHaveBeenCalledWith({
+        where: { id: "task-100", tenantId },
+        data: expect.objectContaining({
+          progressPercent: 100,
+          status: "completed",
+        }),
+      });
+    });
+
+    it("should scope updateTaskDates findFirst and updateMany to tenantId", async () => {
+      vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 });
+      vi.mocked(prisma.task.findFirst).mockResolvedValue({
+        id: "task-dates",
+        tenantId,
+        startDate: new Date("2026-09-01"),
+        dueDate: new Date("2026-09-10"),
+      } as any);
+
+      const result = await TimelineService.updateTaskDates({
+        taskId: "task-dates",
+        tenantId,
+        startDate: "2026-09-01",
+        dueDate: "2026-09-10",
+      });
+
+      expect(result.data).toBeDefined();
+      expect(prisma.task.updateMany).toHaveBeenCalledWith({
+        where: { id: "task-dates", tenantId },
+        data: {
+          startDate: expect.any(Date),
+          dueDate: expect.any(Date),
+        },
+      });
+      expect(prisma.task.findFirst).toHaveBeenCalledWith({
+        where: { id: "task-dates", tenantId },
+      });
+    });
+  });
 });
