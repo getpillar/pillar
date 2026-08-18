@@ -39,6 +39,7 @@ export async function generateReport(
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       expenseDate: { gte: start, lte: end },
     },
   });

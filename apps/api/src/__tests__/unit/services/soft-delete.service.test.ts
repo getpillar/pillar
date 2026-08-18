@@ -7,27 +7,51 @@ import {
 import {
   deleteExpense,
   getExpenses,
+  updateExpense,
+  approveExpense,
+  rejectExpense,
 } from "@/modules/budget/services/expense.service.js";
+import {
+  getBudgetAnalytics,
+  getBudgetBurndown,
+} from "@/modules/budget/services/budget.service.js";
 import { prisma, runInTransaction } from "@pillar/database";
 
-vi.mock("@pillar/database", () => {
-  const mockTx = {
-    changeOrder: {
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    },
-    changeOrderItem: {
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    },
-    expense: {
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    },
-    budgetItem: {
-      update: vi.fn(),
+const { mockTx } = vi.hoisted(() => {
+  return {
+    mockTx: {
+      changeOrder: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      changeOrderItem: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      expense: {
+        update: vi.fn().mockResolvedValue({ id: "exp-1", amount: 100 }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({ id: "exp-1", budgetItemId: "b-1" }),
+      },
+      budgetItem: {
+        update: vi.fn(),
+      },
     },
   };
+});
 
+vi.mock("@pillar/database", () => {
   return {
     prisma: {
+      project: {
+        findFirst: vi.fn(),
+      },
+      budgetItem: {
+        findMany: vi.fn(),
+      },
+      task: {
+        findMany: vi.fn(),
+      },
       changeOrder: {
         findFirst: vi.fn(),
         update: vi.fn(),
@@ -42,6 +66,7 @@ vi.mock("@pillar/database", () => {
         findMany: vi.fn(),
         count: vi.fn(),
         aggregate: vi.fn(),
+        update: vi.fn(),
         updateMany: vi.fn(),
       },
       $transaction: vi
@@ -66,7 +91,7 @@ vi.mock("@/modules/budget/services/budget-recalc.service.js", () => ({
   recalculateBudgetItemActualCost: vi.fn().mockResolvedValue(undefined),
 }));
 
-describe("Change Order & Budget Security & Soft Delete Services (Task C-4 + H-2)", () => {
+describe("Change Order & Budget Security & Soft Delete Services (Task C-4 + H-2 + H-1)", () => {
   const tenantId = "tenant-123";
 
   beforeEach(() => {
@@ -206,7 +231,7 @@ describe("Change Order & Budget Security & Soft Delete Services (Task C-4 + H-2)
     });
   });
 
-  describe("Expense Soft Deletes and Queries", () => {
+  describe("Expense Soft Deletes and Queries (Task H-1)", () => {
     it("deleteExpense uses soft-delete with deletedAt and recalculates budget", async () => {
       vi.mocked(prisma.expense.findFirst).mockResolvedValue({
         id: "exp-1",
@@ -244,6 +269,79 @@ describe("Change Order & Budget Security & Soft Delete Services (Task C-4 + H-2)
       );
 
       expect(prisma.expense.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId,
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it("updateExpense checks deletedAt: null before updating", async () => {
+      vi.mocked(prisma.expense.findFirst).mockResolvedValue(null);
+
+      const result = await updateExpense("exp-deleted", tenantId, {
+        amount: 500,
+      });
+
+      expect(result).toEqual({ error: "NOT_FOUND" });
+      expect(prisma.expense.findFirst).toHaveBeenCalledWith({
+        where: { id: "exp-deleted", tenantId, deletedAt: null },
+      });
+    });
+
+    it("approveExpense and rejectExpense check deletedAt: null", async () => {
+      vi.mocked(prisma.expense.findFirst).mockResolvedValue(null);
+
+      // In the transaction, updateMany returns 0 when no matching non-deleted pending expense is found
+      mockTx.expense.updateMany.mockResolvedValue({ count: 0 });
+
+      const approveResult = await approveExpense("exp-1", tenantId, "user-1");
+      expect(approveResult).toEqual({ error: "NOT_FOUND" });
+
+      const rejectResult = await rejectExpense("exp-1", tenantId);
+      expect(rejectResult).toEqual({ error: "NOT_FOUND" });
+    });
+
+    it("getBudgetAnalytics and getBudgetBurndown query expenses with deletedAt: null", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: "proj-1",
+        tenantId,
+        currency: "USD",
+        budget: 10000,
+        startDate: new Date("2026-01-01"),
+        estimatedEnd: new Date("2026-12-31"),
+        budgetItems: [],
+      } as unknown as Awaited<ReturnType<typeof prisma.project.findFirst>>);
+
+      vi.mocked(prisma.expense.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.budgetItem.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.task.findMany).mockResolvedValue([]);
+
+      await getBudgetAnalytics("proj-1", tenantId);
+      expect(prisma.expense.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId,
+            deletedAt: null,
+          }),
+        }),
+      );
+
+      await getBudgetBurndown("proj-1", tenantId);
+      expect(prisma.expense.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId,
+            deletedAt: null,
+          }),
+        }),
+      );
+      expect(prisma.budgetItem.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             projectId: "proj-1",

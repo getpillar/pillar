@@ -47,13 +47,18 @@ export const generateProjectForecast = async (
 
   // Financials
   const expenses = await prisma.expense.aggregate({
-    where: { projectId, tenantId, status: { not: "rejected" } },
+    where: {
+      projectId,
+      tenantId,
+      deletedAt: null,
+      status: { not: "rejected" },
+    },
     _sum: { amount: true },
   });
   const totalExpenses = Number(expenses._sum.amount || 0);
 
   const changeOrders = await prisma.changeOrder.aggregate({
-    where: { projectId, tenantId, status: "approved" },
+    where: { projectId, tenantId, deletedAt: null, status: "approved" },
     _sum: { approvedCost: true },
   });
   const totalCOs = Number(changeOrders._sum.approvedCost || 0);

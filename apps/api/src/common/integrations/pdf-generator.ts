@@ -178,6 +178,7 @@ export const generateOwnerWeeklyReportPdf = async (data: {
       where: {
         tenantId,
         projectId,
+        deletedAt: null,
         createdAt: { gte: startDate, lte: endDate },
       },
     }),
@@ -185,6 +186,7 @@ export const generateOwnerWeeklyReportPdf = async (data: {
       where: {
         tenantId,
         projectId,
+        deletedAt: null,
         createdAt: { gte: startDate, lte: endDate },
       },
     }),
