@@ -21,7 +21,7 @@ import {
 import * as LienWaiverService from "@/modules/finance/services/lien-waiver.service.js";
 import {
   sendSuccess,
-  sendCreated,
+  sendAccepted,
   sendNotFound,
   sendBadRequest,
   sendNoContent,
@@ -101,7 +101,10 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Vendor");
       }
 
-      return sendCreated(reply, result.data);
+      return sendAccepted(reply, {
+        ...result.data,
+        status: "DRAFT_PENDING",
+      });
     },
   );
 
