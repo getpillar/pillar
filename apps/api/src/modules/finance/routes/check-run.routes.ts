@@ -17,6 +17,7 @@ import {
   sendCreated,
   sendNotFound,
   sendConflict,
+  sendBadRequest,
 } from "@/common/utils/response.util.js";
 
 export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
@@ -148,6 +149,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Check run");
+      }
+
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_STATE",
+          "Check run must be in approved status to be processed.",
+        );
       }
 
       return sendSuccess(reply, result.data);
