@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   deleteChangeOrder,
   removeChangeOrderItem,
+  updateChangeOrder,
 } from "@/modules/change-orders/services/change-order.service.js";
 import {
   deleteExpense,
@@ -65,11 +66,85 @@ vi.mock("@/modules/budget/services/budget-recalc.service.js", () => ({
   recalculateBudgetItemActualCost: vi.fn().mockResolvedValue(undefined),
 }));
 
-describe("Soft Delete Services (Task C-4)", () => {
+describe("Change Order & Budget Security & Soft Delete Services (Task C-4 + H-2)", () => {
   const tenantId = "tenant-123";
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe("Change Order Field Allowlisting (Task H-2)", () => {
+    it("updateChangeOrder allowlists safe fields and ignores mass-assignment attempts", async () => {
+      vi.mocked(prisma.changeOrder.findFirst).mockResolvedValue({
+        id: "co-1",
+        tenantId,
+        status: "draft",
+      } as unknown as Awaited<ReturnType<typeof prisma.changeOrder.findFirst>>);
+
+      vi.mocked(prisma.changeOrder.update).mockResolvedValue({
+        id: "co-1",
+        title: "Updated Title",
+        description: "Updated Description",
+        status: "draft",
+      } as unknown as Awaited<ReturnType<typeof prisma.changeOrder.update>>);
+
+      // Attempt to pass unauthorized fields like status, approvedCost, approvedById, tenantId
+      const maliciousPayload = {
+        title: "Updated Title",
+        description: "Updated Description",
+        status: "approved",
+        approvedCost: 999999,
+        approvedById: "attacker-user-id",
+        tenantId: "attacker-tenant-id",
+      };
+
+      const result = await updateChangeOrder(
+        "co-1",
+        tenantId,
+        maliciousPayload as unknown as Parameters<typeof updateChangeOrder>[2],
+      );
+
+      expect(result).toEqual({
+        data: expect.objectContaining({ id: "co-1" }),
+      });
+
+      // Verify that prisma.changeOrder.update was called ONLY with allowlisted fields
+      expect(prisma.changeOrder.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "co-1" },
+          data: {
+            title: "Updated Title",
+            description: "Updated Description",
+          },
+        }),
+      );
+    });
+
+    it("updateChangeOrder rejects edits when change order is in approved status", async () => {
+      vi.mocked(prisma.changeOrder.findFirst).mockResolvedValue({
+        id: "co-1",
+        tenantId,
+        status: "approved",
+      } as unknown as Awaited<ReturnType<typeof prisma.changeOrder.findFirst>>);
+
+      const result = await updateChangeOrder("co-1", tenantId, {
+        title: "Attempted Update",
+      });
+
+      expect(result).toEqual({ error: "INVALID_STATE" });
+      expect(prisma.changeOrder.update).not.toHaveBeenCalled();
+    });
+
+    it("updateChangeOrder returns NOT_FOUND when change order does not exist or is soft-deleted", async () => {
+      vi.mocked(prisma.changeOrder.findFirst).mockResolvedValue(null);
+
+      const result = await updateChangeOrder("nonexistent", tenantId, {
+        title: "New Title",
+      });
+
+      expect(result).toEqual({ error: "NOT_FOUND" });
+      expect(prisma.changeOrder.update).not.toHaveBeenCalled();
+    });
   });
 
   describe("Change Order Soft Deletes", () => {
