@@ -13,12 +13,29 @@ export const generateCashFlowForecast = async (
   const ninetyDaysFromNow = new Date(now);
   ninetyDaysFromNow.setDate(ninetyDaysFromNow.getDate() + 90);
 
-  // 1. Fetch Inflows
+  // 1. Calculate Actual Starting Cash Position from Financial Ledger Records (Task H-5)
+  const ledgerAggregates = await prisma.financialLedgerRecord.groupBy({
+    by: ["entryType"],
+    where: { tenantId, projectId },
+    _sum: { amount: true },
+  });
+
+  const totalCredits = Number(
+    ledgerAggregates.find((a) => a.entryType === "CREDIT")?._sum.amount || 0,
+  );
+  const totalDebits = Number(
+    ledgerAggregates.find((a) => a.entryType === "DEBIT")?._sum.amount || 0,
+  );
+
+  let currentCashPosition = totalCredits - totalDebits;
+
+  // 2. Fetch Inflows
   // Approved Payment Applications not yet paid (Assume paid 30 days after application date)
   const pendingPayApps = await prisma.paymentApplication.findMany({
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       status: "approved",
     },
     select: {
@@ -32,7 +49,7 @@ export const generateCashFlowForecast = async (
   // Actually, Change Orders are billed via Pay Apps, so we shouldn't double count them as inflows unless we are projecting future unbilled Pay Apps.
   // For this deterministic model, we'll project future Pay Apps based on remaining budget / months.
 
-  // 2. Fetch Outflows
+  // 3. Fetch Outflows
   // Purchase Orders (Approved but not fully paid/received)
   const pendingPOs = await prisma.purchaseOrder.findMany({
     where: {
@@ -59,9 +76,8 @@ export const generateCashFlowForecast = async (
   const monthlyBurnRate = Number(recentExpenses._sum.amount || 0);
   const dailyBurnRate = monthlyBurnRate / 30;
 
-  // 3. Run Daily Simulation
+  // 4. Run Daily Simulation
   const dailyProjections: DailyCashProjection[] = [];
-  let currentCashPosition = 0; // Starting balance assumption
 
   const alerts: CashGapAlert[] = [];
   const recommendations: CashFlowRecommendation[] = [];
