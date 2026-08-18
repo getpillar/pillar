@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export type WorkerCertificationCategory =
   | "osha"
   | "crane"
@@ -173,5 +175,74 @@ export interface ComplianceDashboardSummary {
     info: number;
   };
   alertsByType: Record<string, number>;
+  totalActiveActiveAlerts?: number;
   totalActiveAlerts: number;
 }
+
+// LIEN WAIVER LIFECYCLE TYPES & SCHEMAS
+
+export type LienWaiverType = "CONDITIONAL" | "UNCONDITIONAL";
+
+export type LienWaiverStatus =
+  | "DRAFT"
+  | "PENDING_SIGNATURE"
+  | "SIGNED"
+  | "REJECTED"
+  | "VOID";
+
+export interface LienWaiver {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  vendorId?: string | null;
+  type: LienWaiverType;
+  status: LienWaiverStatus;
+  amount: number;
+  documentUrl?: string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  deletedAt?: Date | string | null;
+
+  // Populated relations
+  vendor?: {
+    id: string;
+    name: string;
+    email?: string | null;
+  } | null;
+  project?: {
+    id: string;
+    name: string;
+  } | null;
+}
+
+export const createLienWaiverSchema = z.object({
+  projectId: z.string().uuid().optional(),
+  vendorId: z.string().uuid().optional().nullable(),
+  type: z.enum(["CONDITIONAL", "UNCONDITIONAL"]),
+  amount: z.number().positive(),
+  status: z
+    .enum(["DRAFT", "PENDING_SIGNATURE", "SIGNED", "REJECTED", "VOID"])
+    .optional(),
+});
+
+export type CreateLienWaiverInput = z.infer<typeof createLienWaiverSchema>;
+
+export const signLienWaiverSchema = z.object({
+  signerName: z.string().min(1),
+  signerTitle: z.string().optional().nullable(),
+  notes: z.string().optional().nullable(),
+});
+
+export type SignLienWaiverInput = z.infer<typeof signLienWaiverSchema>;
+
+export const convertLienWaiverSchema = z.object({
+  notes: z.string().optional().nullable(),
+});
+
+export type ConvertLienWaiverInput = z.infer<typeof convertLienWaiverSchema>;
+
+export const rejectLienWaiverSchema = z.object({
+  reason: z.string().min(1),
+});
+
+export type RejectLienWaiverInput = z.infer<typeof rejectLienWaiverSchema>;
