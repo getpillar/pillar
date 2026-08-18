@@ -1,24 +1,150 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { Role } from "@pillar/shared";
-import { reportsQueue } from "@/common/queues.js";
+import {
+  Role,
+  createLienWaiverSchema,
+  signLienWaiverSchema,
+  convertLienWaiverSchema,
+  rejectLienWaiverSchema,
+} from "@pillar/shared";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
   requireTenantId,
+  requireUserId,
 } from "@/plugins/tenant.plugin.js";
-import { sendSuccess, sendAccepted } from "@/common/utils/response.util.js";
+import {
+  idParamSchema,
+  projectIdParamSchema,
+} from "@/common/schemas/common.schema.js";
+import * as LienWaiverService from "@/modules/finance/services/lien-waiver.service.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+  sendNoContent,
+} from "@/common/utils/response.util.js";
+
+const filterQuerySchema = z.object({
+  status: z.string().optional(),
+  type: z.string().optional(),
+  vendorId: z.string().uuid().optional(),
+});
 
 export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
-  const createSchema = z.object({
-    vendorId: z.string().uuid().optional(),
-    type: z.enum(["CONDITIONAL", "UNCONDITIONAL"]),
-    amount: z.number().positive(),
-  });
+  // GET /finance/projects/:projectId/lien-waivers
+  fastify.get(
+    "/projects/:projectId/lien-waivers",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const query = filterQuerySchema.parse(request.query || {});
 
+      const result = await LienWaiverService.getProjectLienWaivers(
+        projectId,
+        tenantId,
+        query,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // GET /finance/lien-waivers/:id
+  fastify.get(
+    "/lien-waivers/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await LienWaiverService.getLienWaiverById(id, tenantId);
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lien waiver");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // POST /finance/projects/:projectId/lien-waivers
   fastify.post(
     "/projects/:projectId/lien-waivers",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+      const body = createLienWaiverSchema.parse(request.body);
+
+      const result = await LienWaiverService.createLienWaiver({
+        ...body,
+        projectId,
+        tenantId,
+        userId,
+      });
+
+      if (result.error === "PROJECT_NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
+      if (result.error === "VENDOR_NOT_FOUND") {
+        return sendNotFound(reply, "Vendor");
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  // POST /finance/lien-waivers/:id/request-signature
+  fastify.post(
+    "/lien-waivers/:id/request-signature",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const result = await LienWaiverService.requestLienWaiverSignature(
+        id,
+        tenantId,
+        userId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lien waiver");
+      }
+
+      if (result.error === "ALREADY_SIGNED") {
+        return sendBadRequest(
+          reply,
+          "ALREADY_SIGNED",
+          "Lien waiver has already been signed.",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // POST /finance/lien-waivers/:id/sign
+  fastify.post(
+    "/lien-waivers/:id/sign",
     {
       preHandler: [
         requireTenant,
@@ -27,50 +153,124 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
       ],
     },
     async (request, reply) => {
-      const { projectId } = request.params as { projectId: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+      const body = signLienWaiverSchema.parse(request.body);
 
-      const data = createSchema.parse(request.body);
-
-      // 1. Create the DRAFT record in the DB instantly
-      const waiver = await fastify.prisma.lienWaiver.create({
-        data: {
-          tenantId,
-          projectId,
-          vendorId: data.vendorId,
-          type: data.type,
-          amount: data.amount,
-          status: "DRAFT",
-        },
-      });
-
-      // 2. Offload the heavy PDF generation to BullMQ background worker
-      await reportsQueue.add("generate-lien-waiver", {
+      const result = await LienWaiverService.signLienWaiver(
+        id,
         tenantId,
-        projectId,
-        waiverId: waiver.id,
-        type: data.type,
-        amount: data.amount,
-      });
+        userId,
+        body,
+      );
 
-      // 3. Return a 202 Accepted immediately so the frontend doesn't hang
-      return sendAccepted(reply, { id: waiver.id, status: "DRAFT_PENDING" });
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lien waiver");
+      }
+
+      if (result.error === "ALREADY_SIGNED") {
+        return sendBadRequest(
+          reply,
+          "ALREADY_SIGNED",
+          "Lien waiver has already been signed.",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 
-  fastify.get(
-    "/projects/:projectId/lien-waivers",
-    { preHandler: [requireTenant] },
+  // POST /finance/lien-waivers/:id/convert-to-unconditional
+  fastify.post(
+    "/lien-waivers/:id/convert-to-unconditional",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
-      const { projectId } = request.params as { projectId: string };
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+      const body = convertLienWaiverSchema.parse(request.body || {});
+
+      const result = await LienWaiverService.convertLienWaiverToUnconditional(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lien waiver");
+      }
+
+      if (result.error === "ALREADY_UNCONDITIONAL") {
+        return sendBadRequest(
+          reply,
+          "ALREADY_UNCONDITIONAL",
+          "Lien waiver is already unconditional.",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // POST /finance/lien-waivers/:id/reject
+  fastify.post(
+    "/lien-waivers/:id/reject",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+      const body = rejectLienWaiverSchema.parse(request.body);
+
+      const result = await LienWaiverService.rejectLienWaiver(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lien waiver");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // DELETE /finance/lien-waivers/:id
+  fastify.delete(
+    "/lien-waivers/:id",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const waivers = await fastify.prisma.lienWaiver.findMany({
-        where: { tenantId, projectId },
-        orderBy: { createdAt: "desc" },
-      });
+      const result = await LienWaiverService.deleteLienWaiver(id, tenantId);
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lien waiver");
+      }
 
-      return sendSuccess(reply, waivers);
+      return sendNoContent(reply);
     },
   );
 };
