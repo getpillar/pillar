@@ -81,10 +81,10 @@ export const createBudgetTransfer = async (
 
   const [fromItem, toItem] = await Promise.all([
     prisma.budgetItem.findFirst({
-      where: { id: fromBudgetItemId, projectId, tenantId },
+      where: { id: fromBudgetItemId, projectId, tenantId, deletedAt: null },
     }),
     prisma.budgetItem.findFirst({
-      where: { id: toBudgetItemId, projectId, tenantId },
+      where: { id: toBudgetItemId, projectId, tenantId, deletedAt: null },
     }),
   ]);
 
@@ -157,7 +157,7 @@ export const approveBudgetTransfer = async (
   userId: string,
 ) => {
   const existing = await prisma.budgetTransfer.findFirst({
-    where: { id, tenantId, status: "pending" },
+    where: { id, tenantId, status: "pending", deletedAt: null },
     include: {
       fromBudgetItem: true,
       toBudgetItem: true,
@@ -174,71 +174,106 @@ export const approveBudgetTransfer = async (
     return { error: "INSUFFICIENT_FUNDS" };
   }
 
-  const updated = await runInTransaction(async (tx) => {
-    // Deduct from source budget item
-    await tx.budgetItem.update({
-      where: { id: existing.fromBudgetItemId },
-      data: {
-        estimatedCost: { decrement: transferAmount },
-      },
-    });
+  try {
+    const updated = await runInTransaction(async (tx) => {
+      // Re-verify transfer state within transaction
+      const transferInTx = await tx.budgetTransfer.findFirst({
+        where: { id, tenantId, status: "pending", deletedAt: null },
+      });
+      if (!transferInTx) {
+        throw new Error("NOT_FOUND");
+      }
 
-    // Add to destination budget item
-    await tx.budgetItem.update({
-      where: { id: existing.toBudgetItemId },
-      data: {
-        estimatedCost: { increment: transferAmount },
-      },
-    });
+      // Re-check source item inside transaction for race conditions / double spend
+      const srcItem = await tx.budgetItem.findFirst({
+        where: { id: existing.fromBudgetItemId, tenantId, deletedAt: null },
+      });
+      if (!srcItem || Number(srcItem.estimatedCost) < transferAmount) {
+        throw new Error("INSUFFICIENT_FUNDS");
+      }
 
-    // Mark transfer approved
-    return tx.budgetTransfer.update({
-      where: { id },
-      data: {
-        status: "approved",
-        approvedById: userId,
-        approvedAt: new Date(),
-      },
-      include: {
-        fromBudgetItem: {
-          select: {
-            id: true,
-            category: true,
-            description: true,
-            estimatedCost: true,
+      const destItem = await tx.budgetItem.findFirst({
+        where: { id: existing.toBudgetItemId, tenantId, deletedAt: null },
+      });
+      if (!destItem) {
+        throw new Error("NOT_FOUND");
+      }
+
+      // Deduct from source budget item
+      await tx.budgetItem.update({
+        where: { id: existing.fromBudgetItemId },
+        data: {
+          estimatedCost: { decrement: transferAmount },
+        },
+      });
+
+      // Add to destination budget item
+      await tx.budgetItem.update({
+        where: { id: existing.toBudgetItemId },
+        data: {
+          estimatedCost: { increment: transferAmount },
+        },
+      });
+
+      // Mark transfer approved
+      return tx.budgetTransfer.update({
+        where: { id },
+        data: {
+          status: "approved",
+          approvedById: userId,
+          approvedAt: new Date(),
+        },
+        include: {
+          fromBudgetItem: {
+            select: {
+              id: true,
+              category: true,
+              description: true,
+              estimatedCost: true,
+            },
+          },
+          toBudgetItem: {
+            select: {
+              id: true,
+              category: true,
+              description: true,
+              estimatedCost: true,
+            },
           },
         },
-        toBudgetItem: {
-          select: {
-            id: true,
-            category: true,
-            description: true,
-            estimatedCost: true,
-          },
-        },
-      },
+      });
     });
-  });
 
-  if (existing.requestedById) {
-    await notifyUsers(prisma, {
-      tenantId,
-      actorId: userId,
-      userIds: [existing.requestedById],
-      type: "budget_transfer_approved",
-      title: `Budget Transfer Approved: ${updated.transferNumber}`,
-      message: `Budget Transfer #${updated.transferNumber} ($${transferAmount.toLocaleString()}) was approved.`,
-      link: `/projects/${updated.projectId}/budget`,
-      preferenceKey: "notifyBudgetAlerts",
-    });
+    if (existing.requestedById) {
+      await notifyUsers(prisma, {
+        tenantId,
+        actorId: userId,
+        userIds: [existing.requestedById],
+        type: "budget_transfer_approved",
+        title: `Budget Transfer Approved: ${updated.transferNumber}`,
+        message: `Budget Transfer #${updated.transferNumber} ($${transferAmount.toLocaleString()}) was approved.`,
+        link: `/projects/${updated.projectId}/budget`,
+        preferenceKey: "notifyBudgetAlerts",
+      });
+    }
+
+    return {
+      data: {
+        ...updated,
+        amount: Number(updated.amount),
+      },
+    };
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === "INSUFFICIENT_FUNDS") {
+        return { error: "INSUFFICIENT_FUNDS" };
+      }
+      if (error.message === "NOT_FOUND") {
+        return { error: "NOT_FOUND" };
+      }
+    }
+    throw error;
   }
-
-  return {
-    data: {
-      ...updated,
-      amount: Number(updated.amount),
-    },
-  };
 };
 
 export const rejectBudgetTransfer = async (
@@ -248,7 +283,7 @@ export const rejectBudgetTransfer = async (
   data: { reason: string },
 ) => {
   const existing = await prisma.budgetTransfer.findFirst({
-    where: { id, tenantId, status: "pending" },
+    where: { id, tenantId, status: "pending", deletedAt: null },
   });
 
   if (!existing) {
