@@ -130,7 +130,7 @@ export const updateExpense = async (
   data: Record<string, unknown>,
 ) => {
   const existing = await prisma.expense.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
   if (!existing) {
     return { error: "NOT_FOUND" };
@@ -203,12 +203,14 @@ export const approveExpense = async (
 ) => {
   const expense = await runInTransaction(async (tx) => {
     const updated = await tx.expense.updateMany({
-      where: { id, tenantId, status: "pending" },
+      where: { id, tenantId, status: "pending", deletedAt: null },
       data: { status: "approved", approvedBy: userId, approvedAt: new Date() },
     });
 
     if (updated.count > 0) {
-      const exp = await tx.expense.findFirst({ where: { id } });
+      const exp = await tx.expense.findFirst({
+        where: { id, deletedAt: null },
+      });
       if (exp?.budgetItemId) {
         await recalculateBudgetItemActualCost(tx, exp.budgetItemId, tenantId);
       }
@@ -220,19 +222,23 @@ export const approveExpense = async (
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.expense.findFirst({ where: { id } });
+  const updated = await prisma.expense.findFirst({
+    where: { id, deletedAt: null },
+  });
   return { data: updated };
 };
 
 export const rejectExpense = async (id: string, tenantId: string) => {
   const expense = await runInTransaction(async (tx) => {
     const updated = await tx.expense.updateMany({
-      where: { id, tenantId, status: "pending" },
+      where: { id, tenantId, status: "pending", deletedAt: null },
       data: { status: "rejected" },
     });
 
     if (updated.count > 0) {
-      const exp = await tx.expense.findFirst({ where: { id } });
+      const exp = await tx.expense.findFirst({
+        where: { id, deletedAt: null },
+      });
       if (exp?.budgetItemId) {
         await recalculateBudgetItemActualCost(tx, exp.budgetItemId, tenantId);
       }
@@ -244,6 +250,8 @@ export const rejectExpense = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.expense.findFirst({ where: { id } });
+  const updated = await prisma.expense.findFirst({
+    where: { id, deletedAt: null },
+  });
   return { data: updated };
 };

@@ -1,4 +1,5 @@
 import { runInTransaction, prisma } from "@pillar/database";
+import type { Prisma } from "@pillar/database";
 import type { CreateChangeOrderInput } from "@pillar/shared";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
@@ -229,26 +230,65 @@ export const createChangeOrder = async (
   return { data: changeOrder };
 };
 
+export interface UpdateChangeOrderDTO {
+  title?: string;
+  description?: string;
+  reason?: string;
+  changeOrderType?: "pco" | "cor" | "oco" | "cco";
+  priority?: "low" | "medium" | "high" | "urgent";
+  estimatedCost?: number;
+  scheduleDays?: number;
+  scheduleImpact?: boolean;
+  drawingRef?: string;
+  specSection?: string;
+  subcontractorId?: string | null;
+}
+
 export const updateChangeOrder = async (
   id: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: UpdateChangeOrderDTO,
 ) => {
   const existing = await prisma.changeOrder.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   if (!["draft", "submitted"].includes(existing.status)) {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
+  }
+
+  // Field allowlisting (H-2) to prevent mass assignment of sensitive/state fields
+  const updatePayload: Prisma.ChangeOrderUpdateInput = {};
+
+  if (typeof data.title === "string") updatePayload.title = data.title;
+  if (data.description !== undefined)
+    updatePayload.description = data.description;
+  if (data.reason !== undefined) updatePayload.reason = data.reason;
+  if (typeof data.changeOrderType === "string")
+    updatePayload.changeOrderType = data.changeOrderType;
+  if (typeof data.priority === "string") updatePayload.priority = data.priority;
+  if (typeof data.estimatedCost === "number")
+    updatePayload.estimatedCost = data.estimatedCost;
+  if (typeof data.scheduleDays === "number")
+    updatePayload.scheduleDays = data.scheduleDays;
+  if (typeof data.scheduleImpact === "boolean")
+    updatePayload.scheduleImpact = data.scheduleImpact;
+  if (data.drawingRef !== undefined) updatePayload.drawingRef = data.drawingRef;
+  if (data.specSection !== undefined)
+    updatePayload.specSection = data.specSection;
+  if (data.subcontractorId !== undefined) {
+    updatePayload.subcontractor = data.subcontractorId
+      ? { connect: { id: data.subcontractorId } }
+      : { disconnect: true };
   }
 
   const updated = await prisma.changeOrder.update({
     where: { id },
-    data,
+    data: updatePayload,
     include: {
       requester: { select: { id: true, name: true } },
       approvedBy: { select: { id: true, name: true } },

@@ -49,6 +49,7 @@ export const generateCashFlowForecast = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       status: "approved",
       expenseDate: { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) }, // Last 30 days
     },

@@ -59,7 +59,12 @@ export const getBudgetAnalytics = async (
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
   const expenses = await prisma.expense.findMany({
-    where: { projectId, tenantId, expenseDate: { gte: thirtyDaysAgo } },
+    where: {
+      projectId,
+      tenantId,
+      deletedAt: null,
+      expenseDate: { gte: thirtyDaysAgo },
+    },
     orderBy: { expenseDate: "asc" },
   });
 
@@ -109,7 +114,7 @@ export const getBudgetBurndown = async (
   tenantId: string,
 ) => {
   const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
+    where: { id: projectId, tenantId, deletedAt: null },
   });
 
   if (!project) {
@@ -117,15 +122,15 @@ export const getBudgetBurndown = async (
   }
 
   const budgetItems = await prisma.budgetItem.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
   });
 
   const expenses = await prisma.expense.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
   });
 
   const tasks = await prisma.task.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
   });
 
   const inputs = {

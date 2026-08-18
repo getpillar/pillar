@@ -86,12 +86,12 @@ export const getAnalyticsSummary = async (tenantId: string) => {
     }),
     prisma.expense.groupBy({
       by: ["category"],
-      where: { tenantId },
+      where: { tenantId, deletedAt: null },
       _sum: { amount: true },
       _count: true,
     }),
     prisma.expense.findMany({
-      where: { tenantId },
+      where: { tenantId, deletedAt: null },
       select: {
         id: true,
         description: true,
@@ -525,7 +525,7 @@ export const exportAnalytics = async (
   } else if (type === "expenses") {
     // Get a reasonable number of expenses for export, e.g., the last 1000
     const expenses = await prisma.expense.findMany({
-      where: { tenantId },
+      where: { tenantId, deletedAt: null },
       include: { project: { select: { name: true } } },
       orderBy: { expenseDate: "desc" },
       take: 1000,
