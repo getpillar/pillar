@@ -41,31 +41,71 @@ export const createCheckRun = async (params: {
 }) => {
   const { tenantId, userId } = params;
 
-  const run = await runInTransaction(async (tx) => {
-    const year = new Date().getFullYear();
-    const runNumber = await generateSequence(
-      tx,
+  // Single-active-draft constraint: Check if a draft check run already exists for this tenant
+  const existingDraft = await prisma.checkRun.findFirst({
+    where: {
       tenantId,
-      `CHECK_RUN_${year}`,
-      `CR-${year}`,
-      3,
-    );
-
-    return tx.checkRun.create({
-      data: {
-        tenantId,
-        runNumber,
-        title: params.title,
-        runDate: new Date(params.runDate),
-        paymentMethod: params.paymentMethod,
-        bankAccount: params.bankAccount,
-        notes: params.notes,
-        createdBy: userId,
-      },
-    });
+      status: "draft",
+      deletedAt: null,
+    },
   });
 
-  return { data: run };
+  if (existingDraft) {
+    return {
+      error: "ACTIVE_DRAFT_EXISTS" as const,
+      message: `An active draft check run (${existingDraft.runNumber}) already exists for this organization. Please review, approve, or void it before creating a new one.`,
+    };
+  }
+
+  try {
+    const run = await runInTransaction(async (tx) => {
+      // Concurrency check within transaction
+      const draftInTx = await tx.checkRun.findFirst({
+        where: {
+          tenantId,
+          status: "draft",
+          deletedAt: null,
+        },
+      });
+
+      if (draftInTx) {
+        throw new Error("ACTIVE_DRAFT_EXISTS");
+      }
+
+      const year = new Date().getFullYear();
+      const runNumber = await generateSequence(
+        tx,
+        tenantId,
+        `CHECK_RUN_${year}`,
+        `CR-${year}`,
+        3,
+      );
+
+      return tx.checkRun.create({
+        data: {
+          tenantId,
+          runNumber,
+          title: params.title,
+          runDate: new Date(params.runDate),
+          paymentMethod: params.paymentMethod,
+          bankAccount: params.bankAccount,
+          notes: params.notes,
+          createdBy: userId,
+        },
+      });
+    });
+
+    return { data: run };
+  } catch (error) {
+    if (error instanceof Error && error.message === "ACTIVE_DRAFT_EXISTS") {
+      return {
+        error: "ACTIVE_DRAFT_EXISTS" as const,
+        message:
+          "An active draft check run already exists for this organization.",
+      };
+    }
+    throw error;
+  }
 };
 
 export const addCheckRunItem = async (
