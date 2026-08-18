@@ -121,7 +121,13 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/transfers",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
