@@ -16,6 +16,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendConflict,
 } from "@/common/utils/response.util.js";
 
 export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
@@ -64,6 +65,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
         userId,
       });
+
+      if (result.error === "ACTIVE_DRAFT_EXISTS") {
+        return sendConflict(
+          reply,
+          "ACTIVE_DRAFT_EXISTS",
+          result.message || "An active draft check run already exists.",
+        );
+      }
 
       return sendCreated(reply, result.data);
     },
