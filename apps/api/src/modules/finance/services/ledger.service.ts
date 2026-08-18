@@ -51,6 +51,35 @@ export const ledgerService = {
   },
 
   /**
+   * Records multiple immutable entries in the financial ledger in a single batch operation.
+   * Allows passing an external transaction client (tx) if part of a broader transaction.
+   */
+  async recordEntries(
+    entries: RecordLedgerEntryParams[],
+    tx: Omit<
+      Prisma.TransactionClient,
+      "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends"
+    > = prisma,
+  ) {
+    if (entries.length === 0) return { count: 0 };
+
+    return tx.financialLedgerRecord.createMany({
+      data: entries.map((params) => ({
+        tenantId: params.tenantId,
+        projectId: params.projectId,
+        amount: params.amount,
+        currency: params.currency || "USD",
+        entryType: params.entryType,
+        sourceCategory: params.sourceCategory,
+        sourceId: params.sourceId,
+        description: params.description,
+        metadata: params.metadata || Prisma.JsonNull,
+        recordedBy: params.recordedBy,
+      })),
+    });
+  },
+
+  /**
    * Fetches the ledger history for a specific project.
    */
   async getProjectLedger(
