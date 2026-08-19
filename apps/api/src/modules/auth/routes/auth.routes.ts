@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 
 import { z } from "zod";
 import rateLimit from "@fastify/rate-limit";
+import { SwitchTenantSchema } from "@pillar/shared";
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 import { hashToken } from "@/common/utils/token.util.js";
 import { redis } from "@/common/redis.js";
@@ -47,6 +48,7 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string(),
+  tenantId: z.string().uuid().optional(),
 });
 
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
@@ -266,6 +268,48 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
           }),
         ),
       });
+    },
+  );
+
+  fastify.post(
+    "/switch-tenant",
+    {
+      config: {
+        rateLimit: {
+          max: 20,
+          timeWindow: "1 minute",
+        },
+      },
+    },
+    async (request, reply) => {
+      await request.jwtVerify();
+      const userId = request.userId;
+
+      if (!userId) {
+        return sendUnauthorized(reply, "UNAUTHORIZED", "Not authenticated");
+      }
+
+      const { tenantId } = SwitchTenantSchema.parse(request.body);
+
+      const result = await AuthService.switchTenant(
+        userId,
+        tenantId,
+        fastify.jwt.sign.bind(fastify.jwt),
+      );
+
+      if (result.error === "USER_NOT_FOUND") {
+        return sendUnauthorized(reply, "USER_NOT_FOUND", "User not found");
+      }
+
+      if (result.error === "TENANT_ACCESS_DENIED" || !result.data) {
+        return sendForbidden(
+          reply,
+          "TENANT_ACCESS_DENIED",
+          "User has no active membership in the requested organization",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 };
