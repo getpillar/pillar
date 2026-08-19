@@ -23,10 +23,19 @@ export const retainageApi = {
   requestRelease: (id: string, data: RequestRetainageReleasePayload) =>
     api.post<RetainageReleaseDTO>(`/retainage/${id}/releases`, data),
 
-  getAgingReport: (projectId?: string) =>
-    api.get<RetainageAgingReport>("/retainage/aging", {
-      params: { projectId },
-    }),
+  getAgingReport: (
+    paramsOrProjectId?:
+      | string
+      | { projectId?: string; page?: number; limit?: number },
+  ) => {
+    const params =
+      typeof paramsOrProjectId === "string"
+        ? { projectId: paramsOrProjectId }
+        : paramsOrProjectId;
+    return api.get<RetainageAgingReport>("/retainage/aging", {
+      params,
+    });
+  },
 
   approveRelease: (releaseId: string, bypassConditions?: boolean) =>
     api.post<RetainageReleaseDTO>(`/retainage/releases/${releaseId}/approve`, {

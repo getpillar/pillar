@@ -4,6 +4,7 @@ import {
   Role,
   CreateRetainageRecordSchema,
   RequestRetainageReleaseSchema,
+  RetainageAgingQuerySchema,
 } from "@pillar/shared";
 import * as RetainageService from "@/modules/finance/services/retainage.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -26,11 +27,11 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const { projectId } = request.query as { projectId?: string };
+      const query = RetainageAgingQuerySchema.parse(request.query || {});
 
       const result = await RetainageService.getRetainageAgingReport(
         tenantId,
-        projectId,
+        query,
       );
 
       return sendSuccess(reply, result.data);

@@ -355,7 +355,7 @@ describe("Retainage Service Unit Tests", () => {
   });
 
   describe("getRetainageAgingReport", () => {
-    it("should aggregate retainage balances into 30, 60, 90+ day buckets", async () => {
+    it("should aggregate retainage balances into 30, 60, 90+ day buckets and return default pagination metadata", async () => {
       const now = Date.now();
       const mockRecords = [
         {
@@ -389,6 +389,15 @@ describe("Retainage Service Unit Tests", () => {
 
       const result = await RetainageService.getRetainageAgingReport("tenant-1");
 
+      expect(prisma.retainageRecord.findMany).toHaveBeenCalledWith({
+        where: {
+          tenantId: "tenant-1",
+          deletedAt: null,
+          status: { in: ["held", "partially_released"] },
+        },
+        orderBy: { createdAt: "asc" },
+      });
+
       expect(result.data.overallBuckets).toEqual({
         under30Days: 2000,
         days30To60: 3000,
@@ -398,6 +407,89 @@ describe("Retainage Service Unit Tests", () => {
       });
 
       expect(result.data.groups).toHaveLength(2);
+      expect(result.data.pagination).toEqual({
+        page: 1,
+        limit: 50,
+        totalGroups: 2,
+        totalPages: 1,
+        totalRecords: 3,
+      });
+    });
+
+    it("should paginate entity groups with custom page and limit", async () => {
+      const now = Date.now();
+      const mockRecords = [
+        {
+          id: "rec-1",
+          tenantId: "tenant-1",
+          subcontractorId: "sub-1",
+          balanceHeld: 1000,
+          createdAt: new Date(now - 10 * 24 * 60 * 60 * 1000),
+        },
+        {
+          id: "rec-2",
+          tenantId: "tenant-1",
+          subcontractorId: "sub-2",
+          balanceHeld: 2000,
+          createdAt: new Date(now - 20 * 24 * 60 * 60 * 1000),
+        },
+        {
+          id: "rec-3",
+          tenantId: "tenant-1",
+          vendorId: "ven-3",
+          balanceHeld: 3000,
+          createdAt: new Date(now - 30 * 24 * 60 * 60 * 1000),
+        },
+      ];
+
+      vi.mocked(prisma.retainageRecord.findMany).mockResolvedValue(
+        mockRecords as unknown as Awaited<
+          ReturnType<typeof prisma.retainageRecord.findMany>
+        >,
+      );
+
+      // Request page 1 with limit 2
+      const page1 = await RetainageService.getRetainageAgingReport("tenant-1", {
+        projectId: "proj-1",
+        page: 1,
+        limit: 2,
+      });
+
+      expect(prisma.retainageRecord.findMany).toHaveBeenCalledWith({
+        where: {
+          tenantId: "tenant-1",
+          projectId: "proj-1",
+          deletedAt: null,
+          status: { in: ["held", "partially_released"] },
+        },
+        orderBy: { createdAt: "asc" },
+      });
+
+      expect(page1.data.overallBuckets.totalHeld).toBe(6000);
+      expect(page1.data.groups).toHaveLength(2);
+      expect(page1.data.pagination).toEqual({
+        page: 1,
+        limit: 2,
+        totalGroups: 3,
+        totalPages: 2,
+        totalRecords: 3,
+      });
+
+      // Request page 2 with limit 2
+      const page2 = await RetainageService.getRetainageAgingReport("tenant-1", {
+        projectId: "proj-1",
+        page: 2,
+        limit: 2,
+      });
+
+      expect(page2.data.groups).toHaveLength(1);
+      expect(page2.data.pagination).toEqual({
+        page: 2,
+        limit: 2,
+        totalGroups: 3,
+        totalPages: 2,
+        totalRecords: 3,
+      });
     });
   });
 });
