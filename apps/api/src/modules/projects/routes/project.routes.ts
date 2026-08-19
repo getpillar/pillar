@@ -134,20 +134,26 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Update project
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const body = updateProjectSchema.parse(request.body);
 
-      const project = await ProjectService.updateProject(id, tenantId!, body);
+      const result = await ProjectService.updateProject(id, tenantId!, body);
 
-      if (!project) {
+      if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
       }
 
-      return sendSuccess(reply, project);
+      return sendSuccess(reply, result.data);
     },
   );
 

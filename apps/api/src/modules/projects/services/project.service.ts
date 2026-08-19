@@ -1,6 +1,5 @@
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
-import { logger } from "@/common/logger.js";
 import type { UpdateProjectDTO } from "@/modules/projects/schemas/project.schema.js";
 import { cacheService } from "@/plugins/cache.plugin.js";
 
@@ -65,7 +64,7 @@ export const getProjectById = async (id: string, tenantId: string) => {
   }
 
   const project = await prisma.project.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       tasks: {
         where: { parentId: null, deletedAt: null },
@@ -123,31 +122,33 @@ export const updateProject = async (
   tenantId: string,
   data: UpdateProjectDTO,
 ) => {
+  const existing = await prisma.project.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" as const };
+  }
+
   const { startDate, estimatedEnd, ...rest } = data;
 
-  try {
-    const project = await prisma.project.update({
-      where: { id, tenantId },
-      data: {
-        ...rest,
-        startDate: startDate ? new Date(startDate as string) : undefined,
-        estimatedEnd: estimatedEnd
-          ? new Date(estimatedEnd as string)
-          : undefined,
-      },
-    });
+  const project = await prisma.project.update({
+    where: { id },
+    data: {
+      ...rest,
+      startDate: startDate ? new Date(startDate as string) : undefined,
+      estimatedEnd: estimatedEnd ? new Date(estimatedEnd as string) : undefined,
+    },
+  });
 
-    await cacheService.del(`project:${tenantId}:${id}`);
-    await cacheService.invalidateByTenantAndPattern(
-      tenantId,
-      `projects:${tenantId}:list:*`,
-    );
+  await cacheService.del(`project:${tenantId}:${id}`);
+  await cacheService.del(`tenant:${tenantId}:project:${id}:dashboard`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `projects:${tenantId}:list:*`,
+  );
 
-    return project;
-  } catch (error) {
-    logger.error(error, "Failed to update project");
-    return null;
-  }
+  return { data: project };
 };
 
 export const deleteProject = async (id: string, tenantId: string) => {
@@ -159,7 +160,7 @@ export const deleteProject = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" as const };
   }
 
-  // Safeguards (H-3): Check for active financial or contractual commitments
+  // Safeguards: Check for active financial or contractual commitments
   const [approvedPayApps, activeRetainage, approvedChangeOrders] =
     await Promise.all([
       prisma.paymentApplication.count({
