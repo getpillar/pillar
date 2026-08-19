@@ -125,6 +125,13 @@ export type UpdateRetainageReleasePayload = z.infer<
   typeof UpdateRetainageReleaseSchema
 >;
 
+export const RetainageAgingQuerySchema = z.object({
+  projectId: z.string().uuid().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type RetainageAgingQuery = z.infer<typeof RetainageAgingQuerySchema>;
+
 export interface RetainageAgingBucket {
   under30Days: number;
   days30To60: number;
@@ -144,4 +151,11 @@ export interface RetainageAgingGroup {
 export interface RetainageAgingReport {
   overallBuckets: RetainageAgingBucket;
   groups: RetainageAgingGroup[];
+  pagination?: {
+    page: number;
+    limit: number;
+    totalGroups: number;
+    totalPages: number;
+    totalRecords: number;
+  };
 }

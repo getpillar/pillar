@@ -312,12 +312,35 @@ export const markRetainageReleasePaid = async (
   return { data: updatedRelease };
 };
 
+export interface RetainageAgingReportOptions {
+  projectId?: string;
+  page?: number;
+  limit?: number;
+}
+
 export const getRetainageAgingReport = async (
   tenantId: string,
-  projectId?: string,
+  projectIdOrOptions?: string | RetainageAgingReportOptions,
 ) => {
+  let projectId: string | undefined;
+  let page = 1;
+  let limit = 50;
+
+  if (typeof projectIdOrOptions === "string") {
+    projectId = projectIdOrOptions;
+  } else if (projectIdOrOptions && typeof projectIdOrOptions === "object") {
+    projectId = projectIdOrOptions.projectId;
+    if (projectIdOrOptions.page && projectIdOrOptions.page >= 1) {
+      page = Math.floor(projectIdOrOptions.page);
+    }
+    if (projectIdOrOptions.limit && projectIdOrOptions.limit >= 1) {
+      limit = Math.min(Math.floor(projectIdOrOptions.limit), 100);
+    }
+  }
+
   const where: Record<string, unknown> = {
     tenantId,
+    deletedAt: null,
     status: { in: ["held", "partially_released"] },
   };
 
@@ -401,10 +424,23 @@ export const getRetainageAgingReport = async (
     group.recordCount += 1;
   }
 
+  const allGroups = Array.from(groupMap.values());
+  const totalGroups = allGroups.length;
+  const totalPages = Math.max(1, Math.ceil(totalGroups / limit));
+  const offset = (page - 1) * limit;
+  const paginatedGroups = allGroups.slice(offset, offset + limit);
+
   return {
     data: {
       overallBuckets,
-      groups: Array.from(groupMap.values()),
+      groups: paginatedGroups,
+      pagination: {
+        page,
+        limit,
+        totalGroups,
+        totalPages,
+        totalRecords: records.length,
+      },
     },
   };
 };
