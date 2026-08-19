@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 // User & Auth Types
 export interface User {
   id: string;
@@ -71,3 +73,15 @@ export interface Tenant {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export const LoginSchema = z.object({
+  email: z.string().email(),
+  password: z.string(),
+  tenantId: z.string().uuid().optional(),
+});
+export type LoginPayload = z.infer<typeof LoginSchema>;
+
+export const SwitchTenantSchema = z.object({
+  tenantId: z.string().uuid(),
+});
+export type SwitchTenantPayload = z.infer<typeof SwitchTenantSchema>;

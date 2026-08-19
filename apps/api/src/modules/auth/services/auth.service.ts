@@ -135,9 +135,11 @@ export const loginUser = async (
   {
     email,
     password,
+    tenantId,
   }: {
     email: string;
     password: string;
+    tenantId?: string;
   },
   signJwt: (
     payload: Record<string, unknown>,
@@ -146,7 +148,12 @@ export const loginUser = async (
 ) => {
   const user = await prisma.user.findUnique({
     where: { email },
-    include: { memberships: { include: { tenant: true } } },
+    include: {
+      memberships: {
+        include: { tenant: true },
+        orderBy: { joinedAt: "asc" },
+      },
+    },
   });
 
   const passwordHashToCheck = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
@@ -163,7 +170,11 @@ export const loginUser = async (
     return { error: "INVALID_CREDENTIALS" };
   }
 
-  const defaultMembership = user.memberships[0];
+  const defaultMembership =
+    (tenantId
+      ? user.memberships.find((m) => m.tenantId === tenantId)
+      : undefined) ?? user.memberships[0];
+
   if (!defaultMembership) {
     logger.warn(
       { userId: user.id },
@@ -183,7 +194,10 @@ export const loginUser = async (
   );
   const refreshToken = await issueRefreshToken(prisma, user.id);
 
-  logger.info({ userId: user.id }, "User logged in successfully");
+  logger.info(
+    { userId: user.id, tenantId: defaultMembership.tenantId },
+    "User logged in successfully",
+  );
   return {
     data: {
       user,
@@ -245,7 +259,12 @@ export const verifyRefreshToken = async (
 
   const user = await prisma.user.findUnique({
     where: { id: storedToken.userId },
-    include: { memberships: true },
+    include: {
+      memberships: {
+        include: { tenant: true },
+        orderBy: { joinedAt: "asc" },
+      },
+    },
   });
 
   if (!user) {
@@ -290,7 +309,12 @@ export const getUserProfile = async (userId: string) => {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    include: { memberships: { include: { tenant: true } } },
+    include: {
+      memberships: {
+        include: { tenant: true },
+        orderBy: { joinedAt: "asc" },
+      },
+    },
   });
 
   if (!user) {
@@ -300,4 +324,56 @@ export const getUserProfile = async (userId: string) => {
   userProfileCache.set(userId, user);
 
   return { data: user };
+};
+
+export const switchTenant = async (
+  userId: string,
+  targetTenantId: string,
+  signJwt: (
+    payload: Record<string, unknown>,
+    options?: Record<string, unknown>,
+  ) => string,
+) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: {
+      memberships: {
+        include: { tenant: true },
+        orderBy: { joinedAt: "asc" },
+      },
+    },
+  });
+
+  if (!user) {
+    return { error: "USER_NOT_FOUND" as const };
+  }
+
+  const membership = user.memberships.find(
+    (m) => m.tenantId === targetTenantId,
+  );
+  if (!membership) {
+    logger.warn(
+      { userId, targetTenantId },
+      "Switch tenant failed: User is not a member of target tenant",
+    );
+    return { error: "TENANT_ACCESS_DENIED" as const };
+  }
+
+  const accessToken = signJwt(
+    { sub: user.id, tenantId: membership.tenantId },
+    { expiresIn: authConfig.jwtExpiresIn },
+  );
+
+  logger.info(
+    { userId, tenantId: membership.tenantId },
+    "User switched tenant successfully",
+  );
+
+  return {
+    data: {
+      tenantId: membership.tenantId,
+      membership,
+      tokens: { accessToken, expiresIn: 900 },
+    },
+  };
 };
