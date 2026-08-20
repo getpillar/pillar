@@ -353,6 +353,48 @@ export const getRetainageAgingReport = async (
     orderBy: { createdAt: "asc" },
   });
 
+  // Extract unique subcontractor and vendor IDs to batch-fetch real names
+  const subcontractorIds = Array.from(
+    new Set(
+      records
+        .map((r) => r.subcontractorId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  const vendorIds = Array.from(
+    new Set(
+      records.map((r) => r.vendorId).filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  const [subcontractors, vendors] = await Promise.all([
+    subcontractorIds.length > 0
+      ? prisma.subcontractor.findMany({
+          where: { id: { in: subcontractorIds }, tenantId },
+          select: { id: true, companyName: true, contactName: true },
+        })
+      : [],
+    vendorIds.length > 0
+      ? prisma.vendor.findMany({
+          where: { id: { in: vendorIds }, tenantId },
+          select: { id: true, companyName: true, contactName: true },
+        })
+      : [],
+  ]);
+
+  const subMap = new Map(
+    subcontractors.map((s) => [
+      s.id,
+      s.companyName || s.contactName || `Subcontractor ${s.id.slice(0, 8)}`,
+    ]),
+  );
+  const vendorMap = new Map(
+    vendors.map((v) => [
+      v.id,
+      v.companyName || v.contactName || `Vendor ${v.id.slice(0, 8)}`,
+    ]),
+  );
+
   const now = Date.now();
   const overallBuckets = {
     under30Days: 0,
@@ -396,9 +438,10 @@ export const getRetainageAgingReport = async (
         ? "vendor"
         : "general";
     const entityName = rec.subcontractorId
-      ? `Subcontractor ${rec.subcontractorId.slice(0, 8)}`
+      ? subMap.get(rec.subcontractorId) ||
+        `Subcontractor ${rec.subcontractorId.slice(0, 8)}`
       : rec.vendorId
-        ? `Vendor ${rec.vendorId.slice(0, 8)}`
+        ? vendorMap.get(rec.vendorId) || `Vendor ${rec.vendorId.slice(0, 8)}`
         : "General Project Retainage";
 
     let group = groupMap.get(entityId);
