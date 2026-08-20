@@ -159,7 +159,27 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       const payApp = await fastify.prisma.paymentApplication.findUnique({
         where: { id, tenantId },
         include: {
-          project: true,
+          project: {
+            include: {
+              tenant: { select: { name: true } },
+              contacts: {
+                where: {
+                  deletedAt: null,
+                  role: {
+                    in: [
+                      "Owner",
+                      "owner",
+                      "Client",
+                      "client",
+                      "Developer",
+                      "developer",
+                    ],
+                  },
+                },
+                orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+              },
+            },
+          },
           subcontractor: true,
           lineItems: true,
         },
@@ -168,6 +188,21 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       if (!payApp || payApp.deletedAt) {
         return sendNotFound(reply, "Payment application");
       }
+
+      // Resolve dynamic owner name from project directory contacts, tenant name, or fallback
+      const ownerContact = payApp.project.contacts?.[0];
+      const ownerName =
+        ownerContact?.company ||
+        ownerContact?.name ||
+        payApp.project.tenant?.name ||
+        "Project Owner";
+
+      // Resolve dynamic submitting contractor name from subcontractor profile, tenant name, or fallback
+      const contractorName =
+        payApp.subcontractor?.companyName ||
+        payApp.subcontractor?.contactName ||
+        payApp.project.tenant?.name ||
+        "General Contractor";
 
       // Setup basic standard fonts for pdfmake (no external TTF files needed if using standard)
       const fonts = {
@@ -196,11 +231,11 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
             columns: [
               {
                 width: "50%",
-                text: `TO OWNER: Owner Name\nPROJECT: ${payApp.project.name}\nAPPLICATION NO: ${payApp.applicationNumber}`,
+                text: `TO OWNER: ${ownerName}\nPROJECT: ${payApp.project.name}\nAPPLICATION NO: ${payApp.applicationNumber}`,
               },
               {
                 width: "50%",
-                text: `PERIOD TO: ${payApp.periodEnd.toISOString().split("T")[0]}\nPROJECT NOS: ${payApp.projectId.slice(0, 8)}`,
+                text: `FROM CONTRACTOR: ${contractorName}\nPERIOD TO: ${payApp.periodEnd.toISOString().split("T")[0]}\nPROJECT NOS: ${payApp.projectId.slice(0, 8)}`,
               },
             ],
             margin: [0, 0, 0, 20],

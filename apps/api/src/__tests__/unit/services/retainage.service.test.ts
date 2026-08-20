@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as RetainageService from "../../../modules/finance/services/retainage.service.js";
 import { prisma } from "@pillar/database";
@@ -17,6 +18,12 @@ vi.mock("@pillar/database", () => ({
       aggregate: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+    },
+    subcontractor: {
+      findMany: vi.fn(),
+    },
+    vendor: {
+      findMany: vi.fn(),
     },
   },
   runInTransaction: vi.fn((fn) => fn(prisma)),
@@ -355,7 +362,7 @@ describe("Retainage Service Unit Tests", () => {
   });
 
   describe("getRetainageAgingReport", () => {
-    it("should aggregate retainage balances into 30, 60, 90+ day buckets and return default pagination metadata", async () => {
+    it("should aggregate retainage balances into 30, 60, 90+ day buckets, resolve real company names, and return default pagination metadata", async () => {
       const now = Date.now();
       const mockRecords = [
         {
@@ -387,6 +394,22 @@ describe("Retainage Service Unit Tests", () => {
         >,
       );
 
+      vi.mocked(prisma.subcontractor.findMany).mockResolvedValue([
+        {
+          id: "sub-100",
+          companyName: "Apex Plumbing LLC",
+          contactName: "John Doe",
+        },
+      ] as any);
+
+      vi.mocked(prisma.vendor.findMany).mockResolvedValue([
+        {
+          id: "vendor-500",
+          companyName: "Structural Steel Co",
+          contactName: "Jane Smith",
+        },
+      ] as any);
+
       const result = await RetainageService.getRetainageAgingReport("tenant-1");
 
       expect(prisma.retainageRecord.findMany).toHaveBeenCalledWith({
@@ -398,6 +421,16 @@ describe("Retainage Service Unit Tests", () => {
         orderBy: { createdAt: "asc" },
       });
 
+      expect(prisma.subcontractor.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ["sub-100"] }, tenantId: "tenant-1" },
+        select: { id: true, companyName: true, contactName: true },
+      });
+
+      expect(prisma.vendor.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ["vendor-500"] }, tenantId: "tenant-1" },
+        select: { id: true, companyName: true, contactName: true },
+      });
+
       expect(result.data.overallBuckets).toEqual({
         under30Days: 2000,
         days30To60: 3000,
@@ -407,6 +440,9 @@ describe("Retainage Service Unit Tests", () => {
       });
 
       expect(result.data.groups).toHaveLength(2);
+      expect(result.data.groups[0]?.entityName).toBe("Apex Plumbing LLC");
+      expect(result.data.groups[1]?.entityName).toBe("Structural Steel Co");
+
       expect(result.data.pagination).toEqual({
         page: 1,
         limit: 50,
@@ -416,7 +452,7 @@ describe("Retainage Service Unit Tests", () => {
       });
     });
 
-    it("should paginate entity groups with custom page and limit", async () => {
+    it("should paginate entity groups with custom page and limit and handle fallback entity names", async () => {
       const now = Date.now();
       const mockRecords = [
         {
@@ -448,6 +484,15 @@ describe("Retainage Service Unit Tests", () => {
         >,
       );
 
+      vi.mocked(prisma.subcontractor.findMany).mockResolvedValue([
+        { id: "sub-1", companyName: "Sub One Inc", contactName: null },
+        // sub-2 intentionally missing from DB to test fallback
+      ] as any);
+
+      vi.mocked(prisma.vendor.findMany).mockResolvedValue([
+        { id: "ven-3", companyName: null, contactName: "Vendor Three Contact" },
+      ] as any);
+
       // Request page 1 with limit 2
       const page1 = await RetainageService.getRetainageAgingReport("tenant-1", {
         projectId: "proj-1",
@@ -467,6 +512,9 @@ describe("Retainage Service Unit Tests", () => {
 
       expect(page1.data.overallBuckets.totalHeld).toBe(6000);
       expect(page1.data.groups).toHaveLength(2);
+      expect(page1.data.groups[0]?.entityName).toBe("Sub One Inc");
+      expect(page1.data.groups[1]?.entityName).toBe("Subcontractor sub-2"); // Fallback
+
       expect(page1.data.pagination).toEqual({
         page: 1,
         limit: 2,
@@ -483,6 +531,8 @@ describe("Retainage Service Unit Tests", () => {
       });
 
       expect(page2.data.groups).toHaveLength(1);
+      expect(page2.data.groups[0]?.entityName).toBe("Vendor Three Contact"); // Contact name fallback
+
       expect(page2.data.pagination).toEqual({
         page: 2,
         limit: 2,
