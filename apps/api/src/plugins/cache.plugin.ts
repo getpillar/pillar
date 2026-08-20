@@ -1,12 +1,12 @@
+import crypto from "node:crypto";
 import fp from "fastify-plugin";
 import { redis } from "@/common/redis.js";
+import { logger } from "@/common/logger.js";
 
 // Options for the cache plugin
 export interface CachePluginOptions {
   ttl?: number; // Time to live in seconds
 }
-
-import crypto from "node:crypto";
 
 export const cacheService = {
   get: async <T = unknown>(key: string): Promise<T | null> => {
@@ -19,7 +19,7 @@ export const cacheService = {
         return data as unknown as T;
       }
     } catch (error) {
-      console.warn(`Redis GET error for key ${key}: ${error}`);
+      logger.warn({ key, err: error }, "Redis GET error");
       return null;
     }
   },
@@ -44,14 +44,14 @@ export const cacheService = {
 
       await pipeline.exec();
     } catch (error) {
-      console.warn(`Redis SET error for key ${key}: ${error}`);
+      logger.warn({ key, err: error }, "Redis SET error");
     }
   },
   del: async (key: string) => {
     try {
       await redis.del(key);
     } catch (error) {
-      console.warn(`Redis DEL error for key ${key}: ${error}`);
+      logger.warn({ key, err: error }, "Redis DEL error");
     }
   },
   invalidateByTenantAndPattern: async (tenantId: string, pattern: string) => {
@@ -76,8 +76,9 @@ export const cacheService = {
         await pipeline.exec();
       }
     } catch (error) {
-      console.warn(
-        `Redis invalidateByTenantAndPattern error for tenant ${tenantId} and pattern ${pattern}: ${error}`,
+      logger.warn(
+        { tenantId, pattern, err: error },
+        "Redis invalidateByTenantAndPattern error",
       );
     }
   },

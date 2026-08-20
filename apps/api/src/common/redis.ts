@@ -1,6 +1,7 @@
 import { Redis } from "ioredis";
 
 import { redisConfig } from "@pillar/config";
+import { logger } from "@/common/logger.js";
 
 const redisUrl = redisConfig.url;
 
@@ -19,21 +20,20 @@ export const redis = new Redis(redisUrl, {
 redis.on("error", (err: Error & { code?: string }) => {
   if (err.code === "ECONNREFUSED") {
     if (!hasLoggedConnectionError) {
-      console.warn(
-        "[Redis] Connection refused at " +
-          redisUrl +
-          ". Ensure Redis container is running (`docker compose up -d redis`). Retrying in background...",
+      logger.warn(
+        { redisUrl },
+        "[Redis] Connection refused. Ensure Redis container is running. Retrying in background...",
       );
       hasLoggedConnectionError = true;
     }
   } else {
-    console.error("[Redis] Error:", err.message);
+    logger.error({ err: err.message }, "[Redis] Client error");
   }
 });
 
 redis.on("connect", () => {
   hasLoggedConnectionError = false;
-  console.log("[Redis] Connected successfully.");
+  logger.info("[Redis] Connected successfully.");
 });
 
 // A separate connection for BullMQ subscribers/workers
@@ -48,7 +48,7 @@ export const createRedisConnection = () => {
 
   conn.on("error", (err: Error & { code?: string }) => {
     if (err.code !== "ECONNREFUSED") {
-      console.error("[BullMQ Redis] Error:", err.message);
+      logger.error({ err: err.message }, "[BullMQ Redis] Client error");
     }
   });
 
