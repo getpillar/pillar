@@ -34,11 +34,11 @@ describe("Earned Value Management (EVM) Engine Service", () => {
       { estimatedCost: 50000, actualCost: 40000 },
     ]; // BAC = 150,000, AC = 100,000
 
-    const tasks = [{ progressPercent: 60 }, { progressPercent: 60 }]; // Actual Progress = 60% -> EV = 150,000 * 0.6 = 90,000
+    const tasks = [{ progressPercent: 50 }, { progressPercent: 50 }]; // Actual Progress = 50% -> EV = 150,000 * 0.5 = 75,000
 
-    const startDate = new Date("2026-01-01");
-    const endDate = new Date("2026-12-31");
-    // Mid-year -> Planned progress approx 50-60%
+    const startDate = new Date(Date.now() - 50 * 86400000);
+    const endDate = new Date(Date.now() + 50 * 86400000);
+    // Mid-project -> Planned progress = 50%, SPI = 1.0 (on schedule)
 
     const metrics = calculateProjectEVMMetrics(
       "proj-1",
@@ -51,10 +51,10 @@ describe("Earned Value Management (EVM) Engine Service", () => {
 
     expect(metrics.budgetAtCompletion).toBe(150000);
     expect(metrics.actualCost).toBe(100000);
-    expect(metrics.actualProgressPercentage).toBe(60);
-    expect(metrics.earnedValue).toBe(90000);
-    expect(metrics.costVariance).toBe(-10000); // 90,000 - 100,000
-    expect(metrics.costPerformanceIndex).toBe(0.9); // 90,000 / 100,000 = 0.90 (COST_OVERRUN)
+    expect(metrics.actualProgressPercentage).toBe(50);
+    expect(metrics.earnedValue).toBe(75000);
+    expect(metrics.costVariance).toBe(-25000); // 75,000 - 100,000
+    expect(metrics.costPerformanceIndex).toBe(0.75); // 75,000 / 100,000 = 0.75 (COST_OVERRUN)
     expect(metrics.healthStatus).toBe("COST_OVERRUN");
   });
 
@@ -104,12 +104,15 @@ describe("Earned Value Management (EVM) Engine Service", () => {
   });
 
   it("should aggregate portfolio EVM summary across all tenant projects", async () => {
+    const startDate = new Date(Date.now() - 10 * 86400000);
+    const endDate = new Date(Date.now() + 90 * 86400000);
+
     vi.mocked(prisma.project.findMany).mockResolvedValue([
       {
         id: "proj-1",
         name: "Project One",
-        startDate: new Date("2026-01-01"),
-        endDate: new Date("2026-12-31"),
+        startDate,
+        endDate,
         budget: 100000,
       } as any,
     ]);
