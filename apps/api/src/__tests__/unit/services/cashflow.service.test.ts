@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   generateCashFlowForecast,
@@ -16,6 +17,9 @@ vi.mock("@pillar/database", () => ({
     purchaseOrder: {
       findMany: vi.fn(),
     },
+    retainageRelease: {
+      findMany: vi.fn(),
+    },
     expense: {
       aggregate: vi.fn(),
     },
@@ -29,7 +33,7 @@ vi.mock("@pillar/database", () => ({
   },
 }));
 
-describe("Cash Flow Forecasting Service (Task H-5)", () => {
+describe("Cash Flow Forecasting Service (Phase 4: Cash Flow Accuracy)", () => {
   const tenantId = "tenant-100";
   const projectId = "project-100";
 
@@ -48,6 +52,7 @@ describe("Cash Flow Forecasting Service (Task H-5)", () => {
 
     vi.mocked(prisma.paymentApplication.findMany).mockResolvedValue([]);
     vi.mocked(prisma.purchaseOrder.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.retainageRelease.findMany).mockResolvedValue([]);
     vi.mocked(prisma.expense.aggregate).mockResolvedValue({
       _sum: { amount: 0 },
     } as unknown as Awaited<ReturnType<typeof prisma.expense.aggregate>>);
@@ -85,6 +90,7 @@ describe("Cash Flow Forecasting Service (Task H-5)", () => {
     vi.mocked(prisma.financialLedgerRecord.groupBy).mockResolvedValue([]);
     vi.mocked(prisma.paymentApplication.findMany).mockResolvedValue([]);
     vi.mocked(prisma.purchaseOrder.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.retainageRelease.findMany).mockResolvedValue([]);
     vi.mocked(prisma.expense.aggregate).mockResolvedValue({
       _sum: { amount: 0 },
     } as unknown as Awaited<ReturnType<typeof prisma.expense.aggregate>>);
@@ -107,10 +113,10 @@ describe("Cash Flow Forecasting Service (Task H-5)", () => {
     expect(dailyProjections[0]?.projectedCashPosition).toBe(0);
   });
 
-  it("correctly simulates inflows, outflows, burn rate, and triggers shortfall alerts when cash < -$5,000", async () => {
-    // Starting balance: $2,000
+  it("correctly simulates inflows from approved and submitted pay apps, outflows from POs, retainage releases, and burn rate", async () => {
+    // Starting balance: $5,000
     vi.mocked(prisma.financialLedgerRecord.groupBy).mockResolvedValue([
-      { entryType: "CREDIT", _sum: { amount: 2000 } },
+      { entryType: "CREDIT", _sum: { amount: 5000 } },
     ] as unknown as Awaited<
       ReturnType<typeof prisma.financialLedgerRecord.groupBy>
     >);
@@ -121,20 +127,51 @@ describe("Cash Flow Forecasting Service (Task H-5)", () => {
     } as unknown as Awaited<ReturnType<typeof prisma.expense.aggregate>>);
 
     const now = new Date();
-    const payAppDate = new Date(now);
-    payAppDate.setDate(payAppDate.getDate() - 25); // Will pay in 5 days (day 5 of simulation)
+    const approvedPayAppDate = new Date(now);
+    approvedPayAppDate.setDate(approvedPayAppDate.getDate() - 25); // Due in 5 days (Net 30)
+
+    const submittedPayAppDate = new Date(now);
+    submittedPayAppDate.setDate(submittedPayAppDate.getDate() - 35); // Due in 10 days (Net 45)
 
     vi.mocked(prisma.paymentApplication.findMany).mockResolvedValue([
       {
         currentPaymentDue: 15000,
-        dateOfApplication: payAppDate,
+        dateOfApplication: approvedPayAppDate,
         applicationNumber: "PA-001",
+        status: "approved",
+      },
+      {
+        currentPaymentDue: 20000,
+        dateOfApplication: submittedPayAppDate,
+        applicationNumber: "PA-002",
+        status: "submitted",
       },
     ] as unknown as Awaited<
       ReturnType<typeof prisma.paymentApplication.findMany>
     >);
 
-    vi.mocked(prisma.purchaseOrder.findMany).mockResolvedValue([]);
+    const poDate = new Date(now);
+    poDate.setDate(poDate.getDate() - 12); // Due in 3 days (Net 15)
+    vi.mocked(prisma.purchaseOrder.findMany).mockResolvedValue([
+      {
+        totalAmount: 4000,
+        requiredByDate: poDate,
+        poNumber: "1001",
+        vendorName: "Steel Suppliers LLC",
+      },
+    ] as unknown as Awaited<ReturnType<typeof prisma.purchaseOrder.findMany>>);
+
+    const releaseDate = new Date(now);
+    releaseDate.setDate(releaseDate.getDate() + 7); // Due on day 7
+    vi.mocked(prisma.retainageRelease.findMany).mockResolvedValue([
+      {
+        releaseAmount: 3000,
+        releaseDate,
+        retainageRecordId: "rec-1",
+      },
+    ] as unknown as Awaited<
+      ReturnType<typeof prisma.retainageRelease.findMany>
+    >);
 
     vi.mocked(prisma.cashFlowForecast.create).mockImplementation((async ({
       data,
@@ -152,7 +189,33 @@ describe("Cash Flow Forecasting Service (Task H-5)", () => {
           projectId,
           tenantId,
           deletedAt: null,
+          status: { in: ["approved", "submitted"] },
+        }),
+      }),
+    );
+
+    expect(prisma.purchaseOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          projectId,
+          tenantId,
+          deletedAt: null,
           status: "approved",
+        }),
+      }),
+    );
+
+    expect(prisma.retainageRelease.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId,
+          deletedAt: null,
+          status: "approved",
+          paidAt: null,
+          retainageRecord: {
+            projectId,
+            deletedAt: null,
+          },
         }),
       }),
     );
@@ -164,15 +227,20 @@ describe("Cash Flow Forecasting Service (Task H-5)", () => {
       outflows: number;
     }>;
 
-    // Day 0: $2,000 starting - $1,000 burn rate = $1,000
-    expect(dailyProjections[0]?.projectedCashPosition).toBe(1000);
+    // Day 0: $5,000 starting - $1,000 burn rate = $4,000
+    expect(dailyProjections[0]?.projectedCashPosition).toBe(4000);
 
-    // Day 4: $1,000 - 4 * $1,000 = -$3,000
-    expect(dailyProjections[4]?.projectedCashPosition).toBe(-3000);
+    // Day 3: PO of $4,000 + $1,000 burn rate
+    expect(dailyProjections[3]?.outflows).toBe(5000);
 
-    // Day 5: -$3,000 + $15,000 (PayApp) - $1,000 (burn) = $11,000
-    expect(dailyProjections[5]?.projectedCashPosition).toBe(11000);
+    // Day 5: PayApp PA-001 inflow of $15,000
     expect(dailyProjections[5]?.inflows).toBe(15000);
+
+    // Day 7: Retainage release of $3,000 + $1,000 burn rate
+    expect(dailyProjections[7]?.outflows).toBe(4000);
+
+    // Day 10: Submitted PayApp PA-002 inflow of $20,000
+    expect(dailyProjections[10]?.inflows).toBe(20000);
   });
 
   it("fetches the latest forecast for a project ordered by date", async () => {
