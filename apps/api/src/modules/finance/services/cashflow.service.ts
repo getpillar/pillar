@@ -30,35 +30,58 @@ export const generateCashFlowForecast = async (
   let currentCashPosition = totalCredits - totalDebits;
 
   // 2. Fetch Inflows
-  // Approved Payment Applications not yet paid (Assume paid 30 days after application date)
+  // Pending Payment Applications (Approved: Net-30, Submitted: Net-45)
   const pendingPayApps = await prisma.paymentApplication.findMany({
     where: {
       projectId,
       tenantId,
       deletedAt: null,
-      status: "approved",
+      status: { in: ["approved", "submitted"] },
     },
     select: {
       currentPaymentDue: true,
       dateOfApplication: true,
       applicationNumber: true,
+      status: true,
     },
   });
 
-  // Approved Change Orders (Assume paid evenly over remaining project duration, but for simplicity, we'll lump them in if they have a scheduled date, or just ignore for pure cash flow if they are billed via PayApps)
-  // Actually, Change Orders are billed via Pay Apps, so we shouldn't double count them as inflows unless we are projecting future unbilled Pay Apps.
-  // For this deterministic model, we'll project future Pay Apps based on remaining budget / months.
-
   // 3. Fetch Outflows
-  // Purchase Orders (Approved but not fully paid/received)
+  // Purchase Orders (Approved but not fully paid/received) with soft-delete filter
   const pendingPOs = await prisma.purchaseOrder.findMany({
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       status: "approved",
       requiredByDate: { not: null, lte: ninetyDaysFromNow },
     },
-    select: { totalAmount: true, requiredByDate: true, poNumber: true },
+    select: {
+      totalAmount: true,
+      requiredByDate: true,
+      poNumber: true,
+      vendorName: true,
+    },
+  });
+
+  // Approved unpaid retainage releases within next 90 days
+  const pendingRetainageReleases = await prisma.retainageRelease.findMany({
+    where: {
+      tenantId,
+      deletedAt: null,
+      status: "approved",
+      paidAt: null,
+      releaseDate: { lte: ninetyDaysFromNow },
+      retainageRecord: {
+        projectId,
+        deletedAt: null,
+      },
+    },
+    select: {
+      releaseAmount: true,
+      releaseDate: true,
+      retainageRecordId: true,
+    },
   });
 
   // Recent Expenses to calculate a daily burn rate for recurring/unplanned costs
@@ -90,13 +113,14 @@ export const generateCashFlowForecast = async (
     let dailyInflow = 0;
     let dailyOutflow = 0;
 
-    // Add PayApp inflows
+    // Add PayApp inflows (Net 30 for approved, Net 45 for submitted)
     for (const pa of pendingPayApps) {
       const expectedPaymentDate = new Date(pa.dateOfApplication);
-      expectedPaymentDate.setDate(expectedPaymentDate.getDate() + 30); // 30-day payment terms
+      const daysToAdd = pa.status === "approved" ? 30 : 45;
+      expectedPaymentDate.setDate(expectedPaymentDate.getDate() + daysToAdd);
 
       if (expectedPaymentDate.toISOString().split("T")[0] === dateStr) {
-        dailyInflow += Number(pa.currentPaymentDue);
+        dailyInflow += Number(pa.currentPaymentDue || 0);
       }
     }
 
@@ -108,16 +132,37 @@ export const generateCashFlowForecast = async (
         expectedPaymentDate.setDate(expectedPaymentDate.getDate() + 15);
 
         if (expectedPaymentDate.toISOString().split("T")[0] === dateStr) {
-          dailyOutflow += Number(po.totalAmount);
+          const poAmount = Number(po.totalAmount || 0);
+          dailyOutflow += poAmount;
 
           // Recommendation trigger: If this PO causes a dip below 0
           if (currentCashPosition + dailyInflow - dailyOutflow < 0) {
             recommendations.push({
               action: `Delay PO-${po.poNumber} delivery`,
-              impact: Number(po.totalAmount),
-              description: `Delaying this PO by 14 days will avoid a cash shortfall on ${dateStr}.`,
+              impact: poAmount,
+              description: `Delaying PO-${po.poNumber}${po.vendorName ? ` (${po.vendorName})` : ""} by 14 days will avoid a cash shortfall on ${dateStr}.`,
             });
           }
+        }
+      }
+    }
+
+    // Subtract Retainage Release outflows
+    for (const rr of pendingRetainageReleases) {
+      const releaseDateStr = new Date(rr.releaseDate)
+        .toISOString()
+        .split("T")[0];
+      if (releaseDateStr === dateStr) {
+        const releaseAmount = Number(rr.releaseAmount || 0);
+        dailyOutflow += releaseAmount;
+
+        // Recommendation trigger: If retainage disbursement causes shortfall
+        if (currentCashPosition + dailyInflow - dailyOutflow < 0) {
+          recommendations.push({
+            action: "Align Retainage Disbursement",
+            impact: releaseAmount,
+            description: `Retainage release of $${releaseAmount.toFixed(2)} on ${dateStr} creates a shortfall. Coordinate release with incoming receivables.`,
+          });
         }
       }
     }
@@ -154,13 +199,31 @@ export const generateCashFlowForecast = async (
   if (alerts.length > 0) {
     const firstAlert = alerts[0];
     if (firstAlert) {
-      recommendations.push({
-        action: "Accelerate Pay App Submission",
-        impact: Math.abs(firstAlert.amount) * 1.2,
-        description:
-          "Submit the next payment application 5 days early to bridge the upcoming cash gap.",
-      });
+      const submittedPayApp = pendingPayApps.find(
+        (p) => p.status === "submitted",
+      );
+      if (submittedPayApp) {
+        recommendations.push({
+          action: "Accelerate Pay App Submission & Approval",
+          impact: Number(submittedPayApp.currentPaymentDue || 0),
+          description: `Expedite approval of submitted Pay App ${submittedPayApp.applicationNumber} to realize $${Number(submittedPayApp.currentPaymentDue).toFixed(2)} before the projected shortfall on ${firstAlert.date}.`,
+        });
+      } else {
+        recommendations.push({
+          action: "Accelerate Pay App Submission",
+          impact: Math.abs(firstAlert.amount) * 1.2,
+          description:
+            "Submit the next payment application 5 days early to bridge the upcoming cash gap.",
+        });
+      }
     }
+  } else if (currentCashPosition > 10000 && recommendations.length === 0) {
+    recommendations.push({
+      action: "Capture Early Vendor Payment Discounts",
+      impact: currentCashPosition * 0.02,
+      description:
+        "Cash position is stable throughout the projection window. Consider leveraging 2/10 Net 30 vendor discounts.",
+    });
   }
 
   // 4. Save to Database
