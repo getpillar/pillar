@@ -46,6 +46,16 @@ const AvailabilityMatrixPage = lazy(() =>
     default: m.AvailabilityMatrixPage,
   })),
 );
+const TasksPage = lazy(() =>
+  import("@/features/tasks").then((m) => ({
+    default: m.TasksPage,
+  })),
+);
+const TaskDetailPage = lazy(() =>
+  import("@/features/tasks").then((m) => ({
+    default: m.TaskDetailPage,
+  })),
+);
 
 export const ProjectRoutes = (
   <>
@@ -59,6 +69,12 @@ export const ProjectRoutes = (
       path="/projects/:projectId/timeline"
       element={<ProjectTimelinePage />}
     />
+    <Route path="/projects/:projectId/tasks" element={<TasksPage />} />
+    <Route
+      path="/projects/:projectId/tasks/:taskId"
+      element={<TaskDetailPage />}
+    />
+    <Route path="/tasks" element={<TasksPage />} />
     <Route
       path="/projects/:projectId/meetings"
       element={<MeetingMinutesPage />}

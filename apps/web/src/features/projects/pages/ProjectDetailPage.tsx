@@ -171,6 +171,7 @@ export function ProjectDetailPage() {
       title: "Logistics & Assets",
       icon: CalendarClock,
       links: [
+        { to: `/projects/${id}/tasks`, label: "Work Breakdown & Tasks" },
         { to: `/projects/${id}/timeline`, label: "Project Timeline" },
         { to: `/projects/${id}/site-logistics`, label: "Site Logistics" },
         { to: `/projects/${id}/resource-calendar`, label: "Resource Calendar" },

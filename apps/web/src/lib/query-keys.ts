@@ -338,6 +338,20 @@ export const concreteKeys = {
     [...concreteKeys.all, "mix-designs", projectId] as const,
 };
 
+export const taskKeys = {
+  all: ["tasks"] as const,
+  project: (projectId: string) =>
+    [...taskKeys.all, "project", projectId] as const,
+  list: (projectId: string, filter?: string) =>
+    [...taskKeys.project(projectId), "list", filter ?? "all"] as const,
+  detail: (taskId: string) => [...taskKeys.all, "detail", taskId] as const,
+  cpm: (projectId: string) => [...taskKeys.project(projectId), "cpm"] as const,
+  baselines: (projectId: string) =>
+    [...taskKeys.project(projectId), "baselines"] as const,
+  baselineCompare: (projectId: string, baselineId: string) =>
+    [...taskKeys.baselines(projectId), "compare", baselineId] as const,
+};
+
 export const pillarAIKeys = {
   all: ["pillar-ai"] as const,
   cards: () => [...pillarAIKeys.all, "cards"] as const,

@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   FolderKanban,
+  Layers,
   Users,
   Settings,
   Clock,
@@ -27,6 +28,7 @@ export const navGroups = [
     items: [
       { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
       { to: "/projects", icon: FolderKanban, label: "Projects" },
+      { to: "/tasks", icon: Layers, label: "Tasks & WBS" },
       { to: "/pillar-ai/cards", icon: Sparkles, label: "PillarAI Feed" },
       { to: "/daily-reports", icon: FileText, label: "Daily Reports" },
       { to: "/safety-incidents", icon: ShieldAlert, label: "Safety Alerts" },
