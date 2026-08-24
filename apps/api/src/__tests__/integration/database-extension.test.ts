@@ -128,6 +128,88 @@ describe("Prisma Extension (Tenant, Soft Delete, Audit)", () => {
       expect(rawRecords.length).toBe(1);
       expect(rawRecords[0]!.deletedAt).not.toBeNull();
     });
+
+    it("should soft delete multiple records via deleteMany", async () => {
+      await tenantContext.run(
+        { tenantId: tenantA.id, userId: tenantA.userId },
+        async () => {
+          const p1 = await prisma.project.create({
+            data: {
+              tenantId: tenantA.id,
+              name: "Batch Delete 1",
+              projectType: "residential",
+              createdBy: tenantA.userId,
+            },
+          });
+          const p2 = await prisma.project.create({
+            data: {
+              tenantId: tenantA.id,
+              name: "Batch Delete 2",
+              projectType: "residential",
+              createdBy: tenantA.userId,
+            },
+          });
+
+          // Delete many matching name prefix
+          await prisma.project.deleteMany({
+            where: { id: { in: [p1.id, p2.id] } },
+          });
+
+          // Standard findMany should return 0 records
+          const activeProjects = await prisma.project.findMany({
+            where: { id: { in: [p1.id, p2.id] } },
+          });
+          expect(activeProjects.length).toBe(0);
+
+          // Explicit query for deleted records should return both
+          const deletedProjects = await prisma.project.findMany({
+            where: {
+              id: { in: [p1.id, p2.id] },
+              deletedAt: { not: null },
+            },
+          });
+          expect(deletedProjects.length).toBe(2);
+        },
+      );
+    });
+
+    it("should support restoring a soft-deleted record", async () => {
+      await tenantContext.run(
+        { tenantId: tenantA.id, userId: tenantA.userId },
+        async () => {
+          const p = await prisma.project.create({
+            data: {
+              tenantId: tenantA.id,
+              name: "Restorable Project",
+              projectType: "commercial",
+              createdBy: tenantA.userId,
+            },
+          });
+
+          // Soft delete
+          await prisma.project.delete({
+            where: { id: p.id },
+          });
+
+          expect(
+            await prisma.project.findUnique({ where: { id: p.id } }),
+          ).toBeNull();
+
+          // Restore record by explicitly updating deletedAt to null
+          await prisma.project.update({
+            where: { id: p.id, deletedAt: { not: null } },
+            data: { deletedAt: null },
+          });
+
+          // Now findUnique should find it again
+          const restored = await prisma.project.findUnique({
+            where: { id: p.id },
+          });
+          expect(restored).not.toBeNull();
+          expect(restored?.name).toBe("Restorable Project");
+        },
+      );
+    });
   });
 
   describe("Audit Logging", () => {
