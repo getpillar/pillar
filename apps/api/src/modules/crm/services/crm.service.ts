@@ -18,7 +18,7 @@ export class CrmService {
         tenantId,
       },
       include: {
-        assignedTo: { select: { id: true, firstName: true, lastName: true } },
+        assignedTo: { select: { id: true, name: true, avatarUrl: true } },
       },
     });
   }
@@ -37,8 +37,7 @@ export class CrmService {
         assignedTo: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            name: true,
             avatarUrl: true,
           },
         },
@@ -54,7 +53,7 @@ export class CrmService {
         activities: {
           include: {
             createdBy: {
-              select: { id: true, firstName: true, lastName: true },
+              select: { id: true, name: true, avatarUrl: true },
             },
           },
           orderBy: { createdAt: "desc" },
@@ -66,10 +65,10 @@ export class CrmService {
         assignedTo: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            name: true,
             email: true,
             phone: true,
+            avatarUrl: true,
           },
         },
       },
