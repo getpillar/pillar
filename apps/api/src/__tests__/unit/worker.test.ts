@@ -55,8 +55,8 @@ vi.mock("../../modules/compliance/domain/compliance-scanner.rules.js", () => ({
 
 vi.mock("@pillar/database", () => ({
   prisma: {
-    lienWaiver: { update: vi.fn() },
-    ownerWeeklyReport: { update: vi.fn() },
+    lienWaiver: { updateMany: vi.fn() },
+    ownerWeeklyReport: { updateMany: vi.fn() },
     tenant: { findMany: vi.fn().mockResolvedValue([{ id: "t1" }]) },
   },
   tenantContext: {
@@ -93,10 +93,9 @@ describe("Background Job Processors (worker.ts)", () => {
 
     const result = await processor(job);
     expect(result).toEqual({ success: true });
-    // It should invoke processNotificationsWork
   });
 
-  it("should generate lien waiver and update database", async () => {
+  it("should generate lien waiver and update database with tenantId scoping", async () => {
     const job = {
       id: "job-2",
       name: "generate-lien-waiver",
@@ -119,11 +118,37 @@ describe("Background Job Processors (worker.ts)", () => {
       amount: 1500.5,
     });
 
-    expect(prisma.lienWaiver.update).toHaveBeenCalledWith({
-      where: { id: "w1" },
+    expect(prisma.lienWaiver.updateMany).toHaveBeenCalledWith({
+      where: { id: "w1", tenantId: "t1" },
       data: {
         documentUrl: "http://s3.local/lien.pdf",
         status: "PENDING_SIGNATURE",
+      },
+    });
+
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should generate owner weekly report and update database with tenantId scoping", async () => {
+    const job = {
+      id: "job-owner-1",
+      name: "generate-owner-report",
+      data: {
+        tenantId: "t1",
+        projectId: "p1",
+        reportId: "r1",
+        startDate: "2026-01-01",
+        endDate: "2026-01-07",
+      },
+    } as Job;
+
+    const result = await processor(job);
+
+    expect(prisma.ownerWeeklyReport.updateMany).toHaveBeenCalledWith({
+      where: { id: "r1", tenantId: "t1" },
+      data: {
+        documentUrl: "http://s3.local/owner.pdf",
+        status: "COMPLETED",
       },
     });
 
