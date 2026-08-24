@@ -133,11 +133,6 @@ export async function registerV1Routes(app: FastifyInstance) {
       await instance.register(budgetAnomalyRoutes, { prefix: "/budget" });
       await instance.register(expenseRoutes, { prefix: "/expenses" });
 
-      // Daily Reports
-      await instance.register(dailyReportRoutes, {
-        prefix: "/daily-reports",
-      });
-
       // Subcontractor Management
       await instance.register(subcontractorRoutes, {
         prefix: "/subcontractors",
@@ -236,9 +231,20 @@ export async function registerV1Routes(app: FastifyInstance) {
         prefix: "/safety-intelligence",
       });
 
-      // Financial Compliance & Reports
+      // Financial Compliance
       await instance.register(financeRoutes, { prefix: "/finance" });
+
+      // Reports (Daily, Owner, Progress, Weather)
+      await instance.register(dailyReportRoutes, {
+        prefix: "/daily-reports",
+      });
       await instance.register(ownerReportRoutes, { prefix: "/reports" });
+      await instance.register(progressReportRoutes, {
+        prefix: "/reports",
+      });
+      await instance.register(weatherDelayRoutes, {
+        prefix: "/weather-delays",
+      });
 
       // ERP Integration
       await instance.register(erpConnectionRoutes, {
@@ -293,19 +299,9 @@ export async function registerV1Routes(app: FastifyInstance) {
         prefix: "/change-orders",
       });
 
-      // Progress Reports
-      await instance.register(progressReportRoutes, {
-        prefix: "/reports",
-      });
-
       // Project Directory
       await instance.register(directoryRoutes, {
         prefix: "/directory",
-      });
-
-      // Weather Delays
-      await instance.register(weatherDelayRoutes, {
-        prefix: "/weather-delays",
       });
 
       // Meeting Minutes

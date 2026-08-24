@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import PdfPrinter from "pdfmake";
+import { generatePdfBuffer } from "@/common/integrations/pdf-generator.js";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as ProgressReportService from "@/modules/reports/services/progress-report.service.js";
 import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
@@ -125,7 +125,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  const generateProgressPdf = (
+  const generateProgressPdfBuffer = async (
     report: {
       project?: { name?: string | null };
       tasks: { completed: number; inProgress: number; blocked: number };
@@ -137,20 +137,8 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     periodStart: Date,
     periodEnd: Date,
   ) => {
-    const fonts = {
-      Helvetica: {
-        normal: "Helvetica",
-        bold: "Helvetica-Bold",
-        italics: "Helvetica-Oblique",
-        bolditalics: "Helvetica-BoldOblique",
-      },
-    };
-    const printer = new (PdfPrinter as unknown as new (fonts: unknown) => {
-      createPdfKitDocument: (docDefinition: unknown) => NodeJS.ReadableStream;
-    })(fonts);
-
-    const docDefinition: Record<string, unknown> = {
-      defaultStyle: { font: "Helvetica", fontSize: 10 },
+    const docDefinition = {
+      defaultStyle: { font: "Roboto", fontSize: 10 },
       content: [
         {
           text: title,
@@ -221,7 +209,9 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
       },
     };
 
-    return printer.createPdfKitDocument(docDefinition);
+    return generatePdfBuffer(
+      docDefinition as unknown as Parameters<typeof generatePdfBuffer>[0],
+    );
   };
 
   fastify.get(
@@ -246,7 +236,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Project");
       }
 
-      const pdfDoc = generateProgressPdf(
+      const pdfBuffer = await generateProgressPdfBuffer(
         result.data,
         "WEEKLY PROGRESS REPORT",
         start,
@@ -259,7 +249,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
         `attachment; filename="Weekly_Progress_${start.toISOString().split("T")[0]}.pdf"`,
       );
 
-      return reply.send(pdfDoc);
+      return reply.send(pdfBuffer);
     },
   );
 
@@ -285,7 +275,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Project");
       }
 
-      const pdfDoc = generateProgressPdf(
+      const pdfBuffer = await generateProgressPdfBuffer(
         result.data,
         "MONTHLY PROGRESS REPORT",
         start,
@@ -298,7 +288,7 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
         `attachment; filename="Monthly_Progress_${start.toISOString().split("T")[0]}.pdf"`,
       );
 
-      return reply.send(pdfDoc);
+      return reply.send(pdfBuffer);
     },
   );
 };
