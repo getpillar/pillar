@@ -1,7 +1,7 @@
 import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import PdfPrinter from "pdfmake";
+import { generatePdfBuffer } from "@/common/integrations/pdf-generator.js";
 import {
   idParamSchema,
   projectIdParamSchema,
@@ -130,20 +130,6 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
 
       const summary = result.data;
 
-      const fonts = {
-        Helvetica: {
-          normal: "Helvetica",
-          bold: "Helvetica-Bold",
-          italics: "Helvetica-Oblique",
-          bolditalics: "Helvetica-BoldOblique",
-        },
-      };
-      const printer = new (PdfPrinter as unknown as {
-        new (fonts: Record<string, unknown>): {
-          createPdfKitDocument: (doc: unknown) => NodeJS.ReadableStream;
-        };
-      })(fonts);
-
       const breakdownBody: (string | { text: string; bold?: boolean })[][] = [
         [
           { text: "Weather Type", bold: true },
@@ -160,8 +146,8 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
         ]);
       }
 
-      const docDefinition: Record<string, unknown> = {
-        defaultStyle: { font: "Helvetica", fontSize: 10 },
+      const docDefinition = {
+        defaultStyle: { font: "Roboto", fontSize: 10 },
         content: [
           {
             text: "WEATHER DELAY SUMMARY REPORT",
@@ -211,7 +197,9 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
         },
       };
 
-      const pdfDoc = printer.createPdfKitDocument(docDefinition);
+      const pdfBuffer = await generatePdfBuffer(
+        docDefinition as unknown as Parameters<typeof generatePdfBuffer>[0],
+      );
 
       reply.header("Content-Type", "application/pdf");
       reply.header(
@@ -219,7 +207,7 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
         `attachment; filename="Weather_Delay_Summary.pdf"`,
       );
 
-      return reply.send(pdfDoc);
+      return reply.send(pdfBuffer);
     },
   );
 

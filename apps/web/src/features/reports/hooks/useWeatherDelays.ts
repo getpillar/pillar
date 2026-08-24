@@ -115,7 +115,7 @@ export function useWeatherDelays() {
   const handleDownloadPdf = async () => {
     try {
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/v1/reports/weather-delays/projects/${projectId}/summary/pdf`,
+        `${import.meta.env.VITE_API_URL}/api/v1/weather-delays/projects/${projectId}/summary/pdf`,
         {
           method: "GET",
           headers: {

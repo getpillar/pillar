@@ -1,7 +1,7 @@
 import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import PdfPrinter from "pdfmake";
+import { generatePdfBuffer } from "@/common/integrations/pdf-generator.js";
 import {
   idParamSchema,
   projectIdParamSchema,
@@ -124,20 +124,8 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
 
       const report = result.data;
 
-      const fonts = {
-        Helvetica: {
-          normal: "Helvetica",
-          bold: "Helvetica-Bold",
-          italics: "Helvetica-Oblique",
-          bolditalics: "Helvetica-BoldOblique",
-        },
-      };
-      const printer = new (PdfPrinter as unknown as new (fonts: unknown) => {
-        createPdfKitDocument: (docDefinition: unknown) => NodeJS.ReadableStream;
-      })(fonts);
-
-      const docDefinition: Record<string, unknown> = {
-        defaultStyle: { font: "Helvetica", fontSize: 10 },
+      const docDefinition = {
+        defaultStyle: { font: "Roboto", fontSize: 10 },
         content: [
           {
             text: "DAILY CONSTRUCTION REPORT",
@@ -243,7 +231,9 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
         },
       };
 
-      const pdfDoc = printer.createPdfKitDocument(docDefinition);
+      const pdfBuffer = await generatePdfBuffer(
+        docDefinition as unknown as Parameters<typeof generatePdfBuffer>[0],
+      );
 
       reply.header("Content-Type", "application/pdf");
       reply.header(
@@ -251,7 +241,7 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
         `attachment; filename="Daily_Report_${report.reportDate.toISOString().split("T")[0]}.pdf"`,
       );
 
-      return reply.send(pdfDoc);
+      return reply.send(pdfBuffer);
     },
   );
 

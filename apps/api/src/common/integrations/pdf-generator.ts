@@ -7,8 +7,17 @@ import os from "os";
 import type { Readable } from "stream";
 import { prisma } from "@pillar/database";
 
-// Define fonts for pdfmake
+const ActualPdfPrinter =
+  (PdfPrinterImport as { default?: unknown }).default || PdfPrinterImport;
+
+// Define fonts for pdfmake using standard Helvetica
 const fonts = {
+  Helvetica: {
+    normal: "Helvetica",
+    bold: "Helvetica-Bold",
+    italics: "Helvetica-Oblique",
+    bolditalics: "Helvetica-BoldOblique",
+  },
   Roboto: {
     normal: "Helvetica",
     bold: "Helvetica-Bold",
@@ -17,46 +26,52 @@ const fonts = {
   },
 };
 
-interface PdfFontDefinition {
-  normal?: string;
-  bold?: string;
-  italics?: string;
-  bolditalics?: string;
-}
-
 interface IPdfDocument extends Readable {
   end(): void;
 }
 
-interface PdfPrinterConstructor {
-  new (fonts: Record<string, PdfFontDefinition>): {
-    createPdfKitDocument(docDefinition: TDocumentDefinitions): IPdfDocument;
-  };
+interface PdfPrinterInstance {
+  createPdfKitDocument(
+    docDefinition: TDocumentDefinitions,
+  ): Promise<IPdfDocument>;
 }
 
-const ActualPdfPrinterImport =
-  (PdfPrinterImport as { default?: unknown }).default || PdfPrinterImport;
-// TYPE-CAST-REASON: pdfmake constructor typing mismatch
-const PdfPrinter = ActualPdfPrinterImport as unknown as PdfPrinterConstructor;
-const printer = new PdfPrinter(fonts);
+let printerInstance: PdfPrinterInstance | null = null;
+
+function getPrinter(): PdfPrinterInstance {
+  if (!printerInstance) {
+    const PrinterConstructor = ActualPdfPrinter as unknown as new (
+      fonts: unknown,
+      fs: unknown,
+      urlResolver: unknown,
+    ) => PdfPrinterInstance;
+    const dummyUrlResolver = {
+      resolve: () => {},
+      resolved: async () => {},
+    };
+    printerInstance = new PrinterConstructor(
+      fonts,
+      undefined,
+      dummyUrlResolver,
+    );
+  }
+  return printerInstance;
+}
 
 /**
  * Helper to generate a PDF buffer from pdfmake doc definition
  */
-export const generatePdfBuffer = (
+export const generatePdfBuffer = async (
   docDefinition: TDocumentDefinitions,
 ): Promise<Buffer> => {
+  const printer = getPrinter();
+  const pdfDoc = await printer.createPdfKitDocument(docDefinition);
   return new Promise((resolve, reject) => {
-    try {
-      const pdfDoc = printer.createPdfKitDocument(docDefinition);
-      const chunks: Buffer[] = [];
-      pdfDoc.on("data", (chunk: Buffer) => chunks.push(chunk));
-      pdfDoc.on("end", () => resolve(Buffer.concat(chunks)));
-      pdfDoc.on("error", (err: Error) => reject(err));
-      pdfDoc.end();
-    } catch (error) {
-      reject(error);
-    }
+    const chunks: Buffer[] = [];
+    pdfDoc.on("data", (chunk: Buffer) => chunks.push(chunk));
+    pdfDoc.on("end", () => resolve(Buffer.concat(chunks)));
+    pdfDoc.on("error", (err: Error) => reject(err));
+    pdfDoc.end();
   });
 };
 
