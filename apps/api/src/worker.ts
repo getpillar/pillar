@@ -35,11 +35,6 @@ const jobProcessor = async (job: Job) => {
         await processNotificationsWork(prisma, job.data);
         logger.info(`[Worker] Notifications dispatched!`);
         break;
-      case "generate-pdf":
-        logger.info(
-          `[Worker] Generating PDF for document: ${job.data.documentId}`,
-        );
-        throw new Error("Not implemented: generate-pdf");
       case "generate-lien-waiver": {
         logger.info(
           `[Worker] Generating Lien Waiver PDF for project: ${job.data.projectId}`,
@@ -51,8 +46,8 @@ const jobProcessor = async (job: Job) => {
           type: job.data.type,
           amount: Number(job.data.amount),
         });
-        await prisma.lienWaiver.update({
-          where: { id: job.data.waiverId },
+        await prisma.lienWaiver.updateMany({
+          where: { id: job.data.waiverId, tenantId: job.data.tenantId },
           data: { documentUrl: waiverUrl, status: "PENDING_SIGNATURE" },
         });
         logger.info(`[Worker] Lien Waiver generated: ${waiverUrl}`);
@@ -69,16 +64,13 @@ const jobProcessor = async (job: Job) => {
           startDate: new Date(job.data.startDate),
           endDate: new Date(job.data.endDate),
         });
-        await prisma.ownerWeeklyReport.update({
-          where: { id: job.data.reportId },
+        await prisma.ownerWeeklyReport.updateMany({
+          where: { id: job.data.reportId, tenantId: job.data.tenantId },
           data: { documentUrl: reportUrl, status: "COMPLETED" },
         });
         logger.info(`[Worker] Owner Report generated: ${reportUrl}`);
         break;
       }
-      case "send-email":
-        logger.info(`[Worker] Sending email to: ${job.data.to}`);
-        throw new Error("Not implemented: send-email");
       case "generate-project-forecast":
         logger.info(
           `[Worker] Generating project forecast for project: ${job.data.projectId}`,
