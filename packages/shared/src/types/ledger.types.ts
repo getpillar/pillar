@@ -1,0 +1,54 @@
+export type LedgerEntryType = "CREDIT" | "DEBIT";
+
+export type LedgerSourceCategory =
+  | "EXPENSE"
+  | "PAYMENT_APPLICATION"
+  | "PURCHASE_ORDER"
+  | "CHECK_RUN"
+  | "CHANGE_ORDER"
+  | "RETAINAGE"
+  | "MANUAL_ADJUSTMENT";
+
+export interface FinancialLedgerRecordDTO {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  amount: number | string;
+  currency: string;
+  entryType: LedgerEntryType | string;
+  sourceCategory: LedgerSourceCategory | string;
+  sourceId: string;
+  description: string;
+  metadata?: Record<string, unknown> | null;
+  recordedAt: string;
+  recordedBy?: string | null;
+}
+
+export interface ProjectLedgerResponseDTO {
+  records: FinancialLedgerRecordDTO[];
+  totalCount: number;
+  balance: number;
+  totalCredits: number;
+  totalDebits: number;
+}
+
+export interface CreateLedgerEntryPayload {
+  projectId: string;
+  amount: number;
+  currency?: string;
+  entryType: LedgerEntryType;
+  sourceCategory: LedgerSourceCategory;
+  sourceId?: string;
+  description: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface LedgerFilterParams {
+  limit?: number;
+  offset?: number;
+  entryType?: LedgerEntryType;
+  sourceCategory?: LedgerSourceCategory;
+  startDate?: string;
+  endDate?: string;
+  search?: string;
+}
