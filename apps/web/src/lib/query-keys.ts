@@ -184,6 +184,8 @@ export const financeKeys = {
     [...financeKeys.all, "payment-applications", projectId] as const,
   checkRuns: () => [...financeKeys.all, "check-runs"] as const,
   pendingPayables: () => [...financeKeys.all, "pending-payables"] as const,
+  ledger: (projectId: string, filters?: Record<string, unknown>) =>
+    [...financeKeys.all, "ledger", projectId, filters ?? {}] as const,
 };
 export const inventoryKeys = {
   all: ["inventory"] as const,
