@@ -12,11 +12,22 @@ export interface RecordLedgerEntryParams {
     | "PURCHASE_ORDER"
     | "CHECK_RUN"
     | "CHANGE_ORDER"
-    | "RETAINAGE";
+    | "RETAINAGE"
+    | "MANUAL_ADJUSTMENT";
   sourceId: string;
   description: string;
   metadata?: Prisma.InputJsonValue;
   recordedBy?: string;
+}
+
+export interface GetProjectLedgerOptions {
+  limit?: number;
+  offset?: number;
+  entryType?: string;
+  sourceCategory?: string;
+  startDate?: string;
+  endDate?: string;
+  search?: string;
 }
 
 /**
@@ -80,41 +91,68 @@ export const ledgerService = {
   },
 
   /**
-   * Fetches the ledger history for a specific project.
+   * Fetches the ledger history for a specific project with optional filtering and search.
    */
   async getProjectLedger(
     tenantId: string,
     projectId: string,
-    options?: {
-      limit?: number;
-      offset?: number;
-    },
+    options?: GetProjectLedgerOptions,
   ) {
     const limit = options?.limit || 50;
     const offset = options?.offset || 0;
 
-    const [records, totalCount] = await Promise.all([
+    const where: Prisma.FinancialLedgerRecordWhereInput = {
+      tenantId,
+      projectId,
+    };
+
+    if (options?.entryType) {
+      where.entryType = options.entryType;
+    }
+
+    if (options?.sourceCategory) {
+      where.sourceCategory = options.sourceCategory;
+    }
+
+    if (options?.startDate || options?.endDate) {
+      where.recordedAt = {};
+      if (options.startDate) {
+        where.recordedAt.gte = new Date(options.startDate);
+      }
+      if (options.endDate) {
+        where.recordedAt.lte = new Date(options.endDate);
+      }
+    }
+
+    if (options?.search) {
+      const query = options.search.trim();
+      if (query) {
+        where.OR = [
+          { description: { contains: query, mode: "insensitive" } },
+          { sourceId: { contains: query, mode: "insensitive" } },
+          { recordedBy: { contains: query, mode: "insensitive" } },
+        ];
+      }
+    }
+
+    const [records, totalCount, aggregates] = await Promise.all([
       prisma.financialLedgerRecord.findMany({
-        where: { tenantId, projectId },
+        where,
         orderBy: { recordedAt: "desc" },
         take: limit,
         skip: offset,
       }),
       prisma.financialLedgerRecord.count({
+        where,
+      }),
+      prisma.financialLedgerRecord.groupBy({
+        by: ["entryType"],
         where: { tenantId, projectId },
+        _sum: {
+          amount: true,
+        },
       }),
     ]);
-
-    // Calculate current running balance on the fly
-    // A positive balance could mean remaining budget, while credits are budget and debits are actuals.
-    // For now, we just aggregate the totals.
-    const aggregates = await prisma.financialLedgerRecord.groupBy({
-      by: ["entryType"],
-      where: { tenantId, projectId },
-      _sum: {
-        amount: true,
-      },
-    });
 
     const totalCredits =
       aggregates
@@ -140,5 +178,61 @@ export const ledgerService = {
       totalCredits,
       totalDebits,
     };
+  },
+
+  /**
+   * Generates a standard CSV string for financial ledger records.
+   */
+  generateCsv(
+    records: Array<{
+      recordedAt: Date;
+      entryType: string;
+      sourceCategory: string;
+      sourceId: string;
+      description: string;
+      amount: Prisma.Decimal | number;
+      currency: string;
+      recordedBy?: string | null;
+    }>,
+  ): string {
+    const headers = [
+      "Timestamp",
+      "Entry Type",
+      "Category",
+      "Source ID",
+      "Description",
+      "Amount",
+      "Currency",
+      "Recorded By",
+    ];
+
+    const escapeCsv = (val: unknown): string => {
+      if (val === null || val === undefined) return "";
+      const str = String(val).replace(/"/g, '""');
+      return `"${str}"`;
+    };
+
+    const rows = records.map((r) => [
+      escapeCsv(
+        r.recordedAt instanceof Date
+          ? r.recordedAt.toISOString()
+          : r.recordedAt,
+      ),
+      escapeCsv(r.entryType),
+      escapeCsv(r.sourceCategory),
+      escapeCsv(r.sourceId),
+      escapeCsv(r.description),
+      escapeCsv(
+        typeof r.amount === "number"
+          ? r.amount.toFixed(2)
+          : Number(r.amount).toFixed(2),
+      ),
+      escapeCsv(r.currency || "USD"),
+      escapeCsv(r.recordedBy || "System"),
+    ]);
+
+    return [headers.join(","), ...rows.map((row) => row.join(","))].join(
+      "\r\n",
+    );
   },
 };
