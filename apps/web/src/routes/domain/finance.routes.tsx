@@ -41,6 +41,11 @@ const LienWaiversPage = lazy(() =>
     default: m.LienWaiversPage,
   })),
 );
+const LedgerPage = lazy(() =>
+  import("@/features/finance/pages/LedgerPage").then((m) => ({
+    default: m.LedgerPage,
+  })),
+);
 
 export const FinanceRoutes = (
   <>
@@ -56,6 +61,7 @@ export const FinanceRoutes = (
     <Route path="finance/check-runs" element={<CheckRunsPage />} />
     <Route path="finance/retainage" element={<RetainagePage />} />
     <Route path="finance/per-diem" element={<PerDiemPage />} />
+    <Route path="finance/ledger" element={<LedgerPage />} />
     <Route
       path="projects/:projectId/payment-applications"
       element={<PaymentApplicationsPage />}
@@ -66,5 +72,6 @@ export const FinanceRoutes = (
     />
     <Route path="projects/:projectId/per-diem" element={<PerDiemPage />} />
     <Route path="projects/:projectId/retainage" element={<RetainagePage />} />
+    <Route path="projects/:projectId/ledger" element={<LedgerPage />} />
   </>
 );

@@ -19,6 +19,7 @@ import {
   Trophy,
   Sparkles,
   Activity,
+  BookOpen,
 } from "lucide-react";
 
 export const navGroups = [
@@ -63,6 +64,7 @@ export const navGroups = [
     items: [
       { to: "/expenses", icon: Receipt, label: "Expenses" },
       { to: "/budget-analytics", icon: BarChart3, label: "Budget Analytics" },
+      { to: "/finance/ledger", icon: BookOpen, label: "Financial Ledger" },
       { to: "/equipment", icon: HardHat, label: "Equipment" },
       { to: "/documents", icon: FolderOpen, label: "Documents" },
     ],
