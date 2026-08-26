@@ -21,6 +21,13 @@ describe("Global Search API Integration Suite", () => {
     projectId = ctx.projectId;
     tenantId = ctx.tenantId;
 
+    // Get an existing user for foreign key relations
+    const user = await prisma.user.findFirst({
+      where: { memberships: { some: { tenantId } } },
+    });
+    const userId =
+      user?.id || (await prisma.user.findFirst())?.id || "user-placeholder";
+
     // Seed test entities for search testing
     await prisma.rFI.create({
       data: {
@@ -32,7 +39,7 @@ describe("Global Search API Integration Suite", () => {
         status: "open",
         priority: "high",
         dateRequired: new Date(),
-        createdBy: "test-user",
+        createdBy: userId,
       },
     });
 
