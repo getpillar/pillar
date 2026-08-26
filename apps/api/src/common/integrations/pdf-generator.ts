@@ -164,7 +164,9 @@ export const generateOwnerWeeklyReportPdf = async (data: {
     expenses,
     photos,
   ] = await Promise.all([
-    prisma.project.findUnique({ where: { id: projectId, tenantId } }),
+    prisma.project.findFirst({
+      where: { id: projectId, tenantId, deletedAt: null },
+    }),
     prisma.weatherDelay.findMany({
       where: {
         tenantId,
