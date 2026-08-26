@@ -160,6 +160,7 @@ export function ProjectDetailPage() {
       title: "Finance & Labor",
       icon: Receipt,
       links: [
+        { to: `/projects/${id}/evm`, label: "Earned Value (EVM)" },
         { to: `/projects/${id}/ledger`, label: "Financial Ledger" },
         { to: `/projects/${id}/budget`, label: "Budget Analytics" },
         { to: `/projects/${id}/change-orders`, label: "Change Orders" },
