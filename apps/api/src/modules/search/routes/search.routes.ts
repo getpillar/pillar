@@ -5,7 +5,7 @@ import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess } from "@/common/utils/response.util.js";
 import type { SearchEntityType } from "@pillar/shared";
 
-const searchQueryParamsSchema = z.object({
+export const searchQueryParamsSchema = z.object({
   q: z.string().min(1, "Search query cannot be empty"),
   type: z
     .enum([
@@ -34,32 +34,7 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
     {
       preHandler: [requireTenant],
       schema: {
-        querystring: {
-          type: "object",
-          required: ["q"],
-          properties: {
-            q: { type: "string", minLength: 1 },
-            type: {
-              type: "string",
-              enum: [
-                "all",
-                "project",
-                "task",
-                "user",
-                "rfi",
-                "submittal",
-                "document",
-                "change_order",
-                "purchase_order",
-                "vendor",
-                "subcontractor",
-                "equipment",
-                "daily_report",
-              ],
-            },
-            limit: { type: "integer", minimum: 1, maximum: 50 },
-          },
-        },
+        querystring: searchQueryParamsSchema,
       },
     },
     async (request, reply) => {
