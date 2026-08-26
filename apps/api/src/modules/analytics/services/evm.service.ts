@@ -143,7 +143,8 @@ export const getProjectEVMMetrics = async (
       id: true,
       name: true,
       startDate: true,
-      endDate: true,
+      estimatedEnd: true,
+      actualEnd: true,
       budget: true,
     },
   });
@@ -169,7 +170,7 @@ export const getProjectEVMMetrics = async (
     budgetItems,
     tasks,
     project.startDate,
-    project.endDate,
+    project.estimatedEnd || project.actualEnd,
     project.budget ? Number(project.budget) : null,
   );
 
@@ -185,7 +186,8 @@ export const getPortfolioEVMMetrics = async (
       id: true,
       name: true,
       startDate: true,
-      endDate: true,
+      estimatedEnd: true,
+      actualEnd: true,
       budget: true,
     },
     orderBy: { name: "asc" },
@@ -222,7 +224,7 @@ export const getPortfolioEVMMetrics = async (
       budgetItems,
       tasks,
       project.startDate,
-      project.endDate,
+      project.estimatedEnd || project.actualEnd,
       project.budget ? Number(project.budget) : null,
     );
 
