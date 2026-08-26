@@ -281,6 +281,10 @@ export const reportKeys = {
     [...reportKeys.all, "progress", projectId, period, offset] as const,
   daily: (projectId?: string) =>
     [...reportKeys.all, "daily", projectId ?? "all"] as const,
+  ownerReports: (projectId?: string) =>
+    [...reportKeys.all, "owner-reports", projectId ?? "all"] as const,
+  ownerReportDetail: (projectId: string, reportId: string) =>
+    [...reportKeys.all, "owner-report", projectId, reportId] as const,
 };
 export const rfiKeys = {
   all: ["rfis"] as const,

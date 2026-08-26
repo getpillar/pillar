@@ -87,3 +87,33 @@ export interface ExecutiveSummaryReport {
   coReadinessScore: number;
   activeRiskFlags: string[];
 }
+
+// Owner Weekly Report Types
+export type OwnerReportStatus =
+  | "GENERATING"
+  | "COMPLETED"
+  | "FAILED"
+  | "DRAFT_PENDING";
+
+export interface OwnerWeeklyReportDTO {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  status: OwnerReportStatus;
+  documentUrl: string | null;
+  startDate: string | Date;
+  endDate: string | Date;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+  deletedAt?: string | Date | null;
+}
+
+export interface CreateOwnerReportInput {
+  startDate: string;
+  endDate: string;
+}
+
+export interface CreateOwnerReportResponse {
+  id: string;
+  status: string;
+}
