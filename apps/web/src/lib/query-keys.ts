@@ -16,6 +16,9 @@ export const analyticsKeys = {
   summary: () => [...analyticsKeys.all, "summary"] as const,
   subcontractorPerformance: () =>
     [...analyticsKeys.all, "subcontractor-performance"] as const,
+  evmPortfolio: () => [...analyticsKeys.all, "evm", "portfolio"] as const,
+  evmProject: (projectId: string) =>
+    [...analyticsKeys.all, "evm", "project", projectId] as const,
 };
 
 export const authKeys = {
