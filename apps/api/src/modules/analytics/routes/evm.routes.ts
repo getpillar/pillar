@@ -14,7 +14,12 @@ import {
 export const evmRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/evm/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

@@ -20,6 +20,7 @@ import {
   Sparkles,
   Activity,
   BookOpen,
+  TrendingUp,
 } from "lucide-react";
 
 export const navGroups = [
@@ -64,6 +65,7 @@ export const navGroups = [
     items: [
       { to: "/expenses", icon: Receipt, label: "Expenses" },
       { to: "/budget-analytics", icon: BarChart3, label: "Budget Analytics" },
+      { to: "/analytics/evm", icon: TrendingUp, label: "Earned Value (EVM)" },
       { to: "/finance/ledger", icon: BookOpen, label: "Financial Ledger" },
       { to: "/equipment", icon: HardHat, label: "Equipment" },
       { to: "/documents", icon: FolderOpen, label: "Documents" },

@@ -16,6 +16,11 @@ const SubcontractorLeaderboardPage = lazy(() =>
     (m) => ({ default: m.SubcontractorLeaderboardPage }),
   ),
 );
+const EVMDashboardPage = lazy(() =>
+  import("@/features/analytics/pages/EVMDashboardPage").then((m) => ({
+    default: m.EVMDashboardPage,
+  })),
+);
 const DailyReportsPage = lazy(() =>
   import("@/features/reports/pages/DailyReportsPage").then((m) => ({
     default: m.DailyReportsPage,
@@ -60,6 +65,9 @@ export const CoreRoutes = (
       path="/subcontractor-analytics"
       element={<SubcontractorLeaderboardPage />}
     />
+    <Route path="/analytics/evm" element={<EVMDashboardPage />} />
+    <Route path="/evm" element={<EVMDashboardPage />} />
+    <Route path="/projects/:projectId/evm" element={<EVMDashboardPage />} />
     <Route path="/daily-reports" element={<DailyReportsPage />} />
     <Route path="/projects/:projectId/reports" element={<DailyReportsPage />} />
     <Route

@@ -1,4 +1,5 @@
 import { api } from "@/lib/api/core";
+import type { ProjectEVMResponse, PortfolioEVMResponse } from "@pillar/shared";
 
 export const analyticsApi = {
   getSummary: async () => {
@@ -18,6 +19,24 @@ export const analyticsApi = {
   },
   getTaskVelocity: async (projectId: string) => {
     return api.get(`/analytics/projects/${projectId}/task-velocity`);
+  },
+  getProjectEVM: async (projectId: string): Promise<ProjectEVMResponse> => {
+    const response = await api.get<
+      { data: ProjectEVMResponse } | ProjectEVMResponse
+    >(`/analytics/evm/projects/${projectId}`);
+    return (
+      (response.data as { data?: ProjectEVMResponse }).data ||
+      (response.data as ProjectEVMResponse)
+    );
+  },
+  getPortfolioEVM: async (): Promise<PortfolioEVMResponse> => {
+    const response = await api.get<
+      { data: PortfolioEVMResponse } | PortfolioEVMResponse
+    >("/analytics/evm/portfolio");
+    return (
+      (response.data as { data?: PortfolioEVMResponse }).data ||
+      (response.data as PortfolioEVMResponse)
+    );
   },
   exportData: async (type: "portfolio" | "expenses" | "subcontractors") => {
     const response = await api.get(`/analytics/export/${type}`, {
