@@ -21,6 +21,7 @@ import {
   Activity,
   BookOpen,
   TrendingUp,
+  Building2,
 } from "lucide-react";
 
 export const navGroups = [
@@ -33,6 +34,7 @@ export const navGroups = [
       { to: "/tasks", icon: Layers, label: "Tasks & WBS" },
       { to: "/pillar-ai/cards", icon: Sparkles, label: "PillarAI Feed" },
       { to: "/daily-reports", icon: FileText, label: "Daily Reports" },
+      { to: "/owner-reports", icon: Building2, label: "Owner Reports" },
       { to: "/safety-incidents", icon: ShieldAlert, label: "Safety Alerts" },
       { to: "/activity", icon: Clock, label: "Activity Logs" },
       { to: "/notifications", icon: Bell, label: "Notifications" },

@@ -36,6 +36,11 @@ const WeatherDelaysPage = lazy(() =>
     default: m.WeatherDelaysPage,
   })),
 );
+const OwnerReportsPage = lazy(() =>
+  import("@/features/reports/pages/OwnerReportsPage").then((m) => ({
+    default: m.OwnerReportsPage,
+  })),
+);
 const ActivityTimelinePage = lazy(() =>
   import("@/features/activity/pages/ActivityTimelinePage").then((m) => ({
     default: m.ActivityTimelinePage,
@@ -77,6 +82,15 @@ export const CoreRoutes = (
     <Route
       path="/projects/:projectId/weather-delays"
       element={<WeatherDelaysPage />}
+    />
+    <Route path="/owner-reports" element={<OwnerReportsPage />} />
+    <Route
+      path="/projects/:projectId/owner-reports"
+      element={<OwnerReportsPage />}
+    />
+    <Route
+      path="/projects/:projectId/reports/owner"
+      element={<OwnerReportsPage />}
     />
     <Route path="/activity" element={<ActivityTimelinePage />} />
     <Route
