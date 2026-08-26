@@ -6,22 +6,20 @@ import type {
   SearchResponseDTO,
 } from "@pillar/shared";
 
-interface SearchOptions {
-  type?: SearchEntityType | "all";
-  limit?: number;
-}
-
 export const searchService = {
   /**
-   * Performs a global Full-Text and partial substring search across all major platform entities.
-   * Leverages Prisma text queries and Postgres indexes with strict tenant isolation.
+   * Universal Global Search across all 12 platform entity types with strict tenantId scoping.
+   * Uses case-insensitive substring matching for optimal accuracy across text and code fields.
    */
-  async globalSearch(
+  globalSearch: async (
     query: string,
     tenantId: string,
-    options: SearchOptions = {},
-  ): Promise<SearchResponseDTO> {
-    const rawQuery = query.trim();
+    options?: {
+      type?: SearchEntityType | "all";
+      limit?: number;
+    },
+  ): Promise<SearchResponseDTO> => {
+    const rawQuery = (query || "").trim();
     if (!rawQuery) {
       return {
         results: {
@@ -43,18 +41,13 @@ export const searchService = {
       };
     }
 
-    const { type = "all", limit = 8 } = options;
-
-    // Convert generic string query into a tsquery friendly format (words joined by &)
-    const tsQuery = rawQuery
-      .split(/\s+/)
-      .filter((w) => w.length > 0)
-      .join(" & ");
+    const type = options?.type || "all";
+    const limit = options?.limit && options.limit > 0 ? options.limit : 8;
 
     const shouldQuery = (entityType: SearchEntityType) =>
       type === "all" || type === entityType;
 
-    // Parallel entity queries with strict tenantId scoping
+    // Parallel entity queries with strict tenantId scoping and schema-accurate filters
     const [
       projects,
       tasks,
@@ -69,45 +62,45 @@ export const searchService = {
       equipment,
       dailyReports,
     ] = await Promise.all([
-      // 1. Projects
+      // 1. Projects (model: Project, has deletedAt)
       shouldQuery("project")
         ? prisma.project.findMany({
             where: {
               tenantId,
+              deletedAt: null,
               OR: [
-                { name: { search: tsQuery } },
-                { description: { search: tsQuery } },
                 { name: { contains: rawQuery, mode: "insensitive" } },
-                { code: { contains: rawQuery, mode: "insensitive" } },
+                { description: { contains: rawQuery, mode: "insensitive" } },
+                { city: { contains: rawQuery, mode: "insensitive" } },
+                { state: { contains: rawQuery, mode: "insensitive" } },
               ],
             },
             select: {
               id: true,
               name: true,
-              code: true,
               description: true,
               status: true,
+              city: true,
+              state: true,
             },
             take: limit,
           })
         : Promise.resolve([]),
 
-      // 2. Tasks
+      // 2. Tasks (model: Task, has deletedAt)
       shouldQuery("task")
         ? prisma.task.findMany({
             where: {
               tenantId,
+              deletedAt: null,
               OR: [
-                { title: { search: tsQuery } },
-                { description: { search: tsQuery } },
                 { title: { contains: rawQuery, mode: "insensitive" } },
-                { taskNumber: { contains: rawQuery, mode: "insensitive" } },
+                { description: { contains: rawQuery, mode: "insensitive" } },
               ],
             },
             select: {
               id: true,
               title: true,
-              taskNumber: true,
               status: true,
               projectId: true,
               project: { select: { name: true } },
@@ -116,16 +109,15 @@ export const searchService = {
           })
         : Promise.resolve([]),
 
-      // 3. Users / Members
+      // 3. Users / Members (model: User, scoped via memberships)
       shouldQuery("user")
         ? prisma.user.findMany({
             where: {
               memberships: { some: { tenantId } },
               OR: [
-                { name: { search: tsQuery } },
-                { email: { search: tsQuery } },
                 { name: { contains: rawQuery, mode: "insensitive" } },
                 { email: { contains: rawQuery, mode: "insensitive" } },
+                { phone: { contains: rawQuery, mode: "insensitive" } },
               ],
             },
             select: {
@@ -137,16 +129,18 @@ export const searchService = {
           })
         : Promise.resolve([]),
 
-      // 4. RFIs
+      // 4. RFIs (model: RFI, has deletedAt)
       shouldQuery("rfi")
         ? prisma.rFI.findMany({
             where: {
               tenantId,
+              deletedAt: null,
               OR: [
-                { subject: { search: tsQuery } },
-                { question: { search: tsQuery } },
                 { subject: { contains: rawQuery, mode: "insensitive" } },
+                { question: { contains: rawQuery, mode: "insensitive" } },
                 { rfiNumber: { contains: rawQuery, mode: "insensitive" } },
+                { location: { contains: rawQuery, mode: "insensitive" } },
+                { specSection: { contains: rawQuery, mode: "insensitive" } },
               ],
             },
             select: {
@@ -162,19 +156,18 @@ export const searchService = {
           })
         : Promise.resolve([]),
 
-      // 5. Submittals
+      // 5. Submittals (model: Submittal, NO deletedAt in schema)
       shouldQuery("submittal")
         ? prisma.submittal.findMany({
             where: {
               tenantId,
-              deletedAt: null,
               OR: [
-                { title: { search: tsQuery } },
-                { description: { search: tsQuery } },
                 { title: { contains: rawQuery, mode: "insensitive" } },
+                { description: { contains: rawQuery, mode: "insensitive" } },
                 {
                   submittalNumber: { contains: rawQuery, mode: "insensitive" },
                 },
+                { specSection: { contains: rawQuery, mode: "insensitive" } },
               ],
             },
             select: {
@@ -189,7 +182,7 @@ export const searchService = {
           })
         : Promise.resolve([]),
 
-      // 6. Documents
+      // 6. Documents (model: Document, has deletedAt)
       shouldQuery("document")
         ? prisma.document.findMany({
             where: {
@@ -211,17 +204,18 @@ export const searchService = {
           })
         : Promise.resolve([]),
 
-      // 7. Change Orders
+      // 7. Change Orders (model: ChangeOrder, has deletedAt)
       shouldQuery("change_order")
         ? prisma.changeOrder.findMany({
             where: {
               tenantId,
+              deletedAt: null,
               OR: [
-                { title: { search: tsQuery } },
-                { description: { search: tsQuery } },
-                { reason: { search: tsQuery } },
                 { title: { contains: rawQuery, mode: "insensitive" } },
+                { description: { contains: rawQuery, mode: "insensitive" } },
+                { reason: { contains: rawQuery, mode: "insensitive" } },
                 { coNumber: { contains: rawQuery, mode: "insensitive" } },
+                { specSection: { contains: rawQuery, mode: "insensitive" } },
               ],
             },
             select: {
@@ -236,15 +230,15 @@ export const searchService = {
           })
         : Promise.resolve([]),
 
-      // 8. Purchase Orders
+      // 8. Purchase Orders (model: PurchaseOrder, has deletedAt)
       shouldQuery("purchase_order")
         ? prisma.purchaseOrder.findMany({
             where: {
               tenantId,
+              deletedAt: null,
               OR: [
-                { title: { search: tsQuery } },
-                { description: { search: tsQuery } },
                 { title: { contains: rawQuery, mode: "insensitive" } },
+                { description: { contains: rawQuery, mode: "insensitive" } },
                 { poNumber: { contains: rawQuery, mode: "insensitive" } },
                 { vendorName: { contains: rawQuery, mode: "insensitive" } },
               ],
@@ -262,16 +256,15 @@ export const searchService = {
           })
         : Promise.resolve([]),
 
-      // 9. Vendors
+      // 9. Vendors (model: Vendor, has deletedAt)
       shouldQuery("vendor")
         ? prisma.vendor.findMany({
             where: {
               tenantId,
               deletedAt: null,
               OR: [
-                { companyName: { search: tsQuery } },
-                { contactName: { search: tsQuery } },
                 { companyName: { contains: rawQuery, mode: "insensitive" } },
+                { contactName: { contains: rawQuery, mode: "insensitive" } },
                 { email: { contains: rawQuery, mode: "insensitive" } },
                 { category: { contains: rawQuery, mode: "insensitive" } },
               ],
@@ -287,16 +280,15 @@ export const searchService = {
           })
         : Promise.resolve([]),
 
-      // 10. Subcontractors
+      // 10. Subcontractors (model: Subcontractor, has deletedAt)
       shouldQuery("subcontractor")
         ? prisma.subcontractor.findMany({
             where: {
               tenantId,
               deletedAt: null,
               OR: [
-                { companyName: { search: tsQuery } },
-                { contactName: { search: tsQuery } },
                 { companyName: { contains: rawQuery, mode: "insensitive" } },
+                { contactName: { contains: rawQuery, mode: "insensitive" } },
                 { email: { contains: rawQuery, mode: "insensitive" } },
                 { trade: { contains: rawQuery, mode: "insensitive" } },
               ],
@@ -312,18 +304,19 @@ export const searchService = {
           })
         : Promise.resolve([]),
 
-      // 11. Equipment
+      // 11. Equipment (model: Equipment, NO deletedAt in schema)
       shouldQuery("equipment")
         ? prisma.equipment.findMany({
             where: {
               tenantId,
               OR: [
-                { name: { search: tsQuery } },
-                { description: { search: tsQuery } },
                 { name: { contains: rawQuery, mode: "insensitive" } },
+                { description: { contains: rawQuery, mode: "insensitive" } },
                 { assetTag: { contains: rawQuery, mode: "insensitive" } },
                 { serialNumber: { contains: rawQuery, mode: "insensitive" } },
                 { category: { contains: rawQuery, mode: "insensitive" } },
+                { manufacturer: { contains: rawQuery, mode: "insensitive" } },
+                { model: { contains: rawQuery, mode: "insensitive" } },
               ],
             },
             select: {
@@ -338,16 +331,18 @@ export const searchService = {
           })
         : Promise.resolve([]),
 
-      // 12. Daily Reports
+      // 12. Daily Reports (model: DailyReport, has deletedAt)
       shouldQuery("daily_report")
         ? prisma.dailyReport.findMany({
             where: {
               tenantId,
               deletedAt: null,
               OR: [
-                { workSummary: { search: tsQuery } },
-                { weather: { search: tsQuery } },
                 { workSummary: { contains: rawQuery, mode: "insensitive" } },
+                { weather: { contains: rawQuery, mode: "insensitive" } },
+                { issues: { contains: rawQuery, mode: "insensitive" } },
+                { equipmentUsed: { contains: rawQuery, mode: "insensitive" } },
+                { materialsUsed: { contains: rawQuery, mode: "insensitive" } },
               ],
             },
             select: {
@@ -368,9 +363,10 @@ export const searchService = {
       id: p.id,
       type: "project",
       title: p.name,
-      subtitle: p.code
-        ? `Code: ${p.code} • ${p.description?.substring(0, 80) || "No description"}`
-        : p.description?.substring(0, 100) || "Project",
+      subtitle:
+        p.city && p.state
+          ? `${p.city}, ${p.state}${p.description ? ` • ${p.description.substring(0, 70)}` : ""}`
+          : p.description?.substring(0, 100) || "Project",
       badge: p.status,
       href: `/projects/${p.id}`,
     }));
@@ -378,7 +374,7 @@ export const searchService = {
     const formattedTasks: SearchResultDTO[] = tasks.map((t) => ({
       id: t.id,
       type: "task",
-      title: t.taskNumber ? `[${t.taskNumber}] ${t.title}` : t.title,
+      title: t.title,
       subtitle: t.project?.name ? `Project: ${t.project.name}` : "Task",
       badge: t.status,
       href: `/tasks?selected=${t.id}`,
