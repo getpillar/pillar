@@ -49,3 +49,15 @@ export const documentVersionApi = {
   updateApproval: (id: string, data: UpdateDocumentApprovalInput) =>
     api.patch(`/document-versions/approvals/${id}`, data),
 };
+
+// Document Approval Bottleneck Analytics API
+export const documentBottleneckApi = {
+  getSummary: (projectId?: string) =>
+    api.get("/documents/approvals/bottlenecks", {
+      params: projectId ? { projectId } : undefined,
+    }),
+  sendReminders: (projectId?: string) =>
+    api.post("/documents/approvals/remind", null, {
+      params: projectId ? { projectId } : undefined,
+    }),
+};

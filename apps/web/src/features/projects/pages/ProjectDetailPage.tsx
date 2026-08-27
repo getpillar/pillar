@@ -190,6 +190,10 @@ export function ProjectDetailPage() {
       links: [
         { to: `/projects/${id}/directory`, label: "Project Directory" },
         { to: `/projects/${id}/document-versions`, label: "Document Versions" },
+        {
+          to: `/projects/${id}/document-bottlenecks`,
+          label: "Approval Bottlenecks",
+        },
         { to: `/projects/${id}/submittals`, label: "Submittals Registry" },
         { to: `/projects/${id}/bim`, label: "BIM 3D Model Viewer" },
       ],

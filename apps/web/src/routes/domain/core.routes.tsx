@@ -62,6 +62,12 @@ const ErpIntegrationPage = lazy(() =>
   })),
 );
 
+const DocumentBottlenecksPage = lazy(() =>
+  import("@/features/documents/pages/DocumentBottlenecksPage").then((m) => ({
+    default: m.DocumentBottlenecksPage,
+  })),
+);
+
 export const CoreRoutes = (
   <>
     <Route path="/dashboard" element={<DashboardPage />} />
@@ -73,6 +79,14 @@ export const CoreRoutes = (
     <Route path="/analytics/evm" element={<EVMDashboardPage />} />
     <Route path="/evm" element={<EVMDashboardPage />} />
     <Route path="/projects/:projectId/evm" element={<EVMDashboardPage />} />
+    <Route
+      path="/analytics/document-approvals"
+      element={<DocumentBottlenecksPage />}
+    />
+    <Route
+      path="/analytics/document-bottlenecks"
+      element={<DocumentBottlenecksPage />}
+    />
     <Route path="/daily-reports" element={<DailyReportsPage />} />
     <Route path="/projects/:projectId/reports" element={<DailyReportsPage />} />
     <Route
