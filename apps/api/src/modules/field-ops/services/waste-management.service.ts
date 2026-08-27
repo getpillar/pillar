@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { prisma, runInTransaction } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 
 export const getDumpsterSwaps = async (projectId: string, tenantId: string) => {
@@ -120,28 +120,31 @@ export const createDumpsterSwap = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const swapNumber = await generateSequence(
-    prisma,
-    projectId,
-    "DUMPSTER_SWAP",
-    "WM",
-  );
-
-  const swap = await prisma.dumpsterSwap.create({
-    data: {
-      tenantId,
+  const swap = await runInTransaction(async (tx) => {
+    const swapNumber = await generateSequence(
+      tx,
       projectId,
-      swapNumber,
-      dumpsterSize,
-      wasteType,
-      disposalMethod,
-      swapDate: new Date(swapDate),
-      ...body,
-      loggedBy: userId,
-    },
-    include: {
-      logger: { select: { id: true, name: true } },
-    },
+      "DUMPSTER_SWAP",
+      "WM",
+      3,
+    );
+
+    return tx.dumpsterSwap.create({
+      data: {
+        tenantId,
+        projectId,
+        swapNumber,
+        dumpsterSize,
+        wasteType,
+        disposalMethod,
+        swapDate: new Date(swapDate),
+        ...body,
+        loggedBy: userId,
+      },
+      include: {
+        logger: { select: { id: true, name: true } },
+      },
+    });
   });
 
   return { data: swap };

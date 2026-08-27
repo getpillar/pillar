@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { prisma, runInTransaction } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 
 export const getInspections = async (
@@ -61,27 +61,30 @@ export const createInspection = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const inspectionNumber = await generateSequence(
-    prisma,
-    body.projectId,
-    "INSPECTION",
-    "INS",
-  );
+  const inspection = await runInTransaction(async (tx) => {
+    const inspectionNumber = await generateSequence(
+      tx,
+      body.projectId,
+      "INSPECTION",
+      "INS",
+      3,
+    );
 
-  const inspection = await prisma.inspection.create({
-    data: {
-      ...body,
-      tenantId,
-      inspectionNumber,
-      title: params.title,
-      inspectionType: params.inspectionType,
-      scheduledDate: new Date(scheduledDateStr),
-      createdBy: userId,
-    },
-    include: {
-      inspector: { select: { id: true, name: true } },
-      creator: { select: { id: true, name: true } },
-    },
+    return tx.inspection.create({
+      data: {
+        ...body,
+        tenantId,
+        inspectionNumber,
+        title: params.title,
+        inspectionType: params.inspectionType,
+        scheduledDate: new Date(scheduledDateStr),
+        createdBy: userId,
+      },
+      include: {
+        inspector: { select: { id: true, name: true } },
+        creator: { select: { id: true, name: true } },
+      },
+    });
   });
 
   return { data: inspection };
@@ -188,31 +191,34 @@ export const completeInspection = async (
 
   // If inspection failed or passed conditionally, auto-generate a Punch List deficiency item
   if (data.result === "fail" || data.result === "conditional_pass") {
-    const itemNumber = await generateSequence(
-      prisma,
-      existing.projectId,
-      "PUNCH_LIST",
-      "PL",
-    );
+    await runInTransaction(async (tx) => {
+      const itemNumber = await generateSequence(
+        tx,
+        existing.projectId,
+        "PUNCH_LIST",
+        "PL",
+        3,
+      );
 
-    await prisma.punchListItem.create({
-      data: {
-        tenantId,
-        projectId: existing.projectId,
-        itemNumber,
-        title: `Deficiency from ${existing.title} (${existing.inspectionNumber})`,
-        description:
-          data.deficiencies ||
-          data.findings ||
-          "Inspection failed acceptance criteria.",
-        category: existing.inspectionType || "general",
-        priority: data.result === "fail" ? "high" : "medium",
-        status: "open",
-        location: existing.location,
-        drawingRef: existing.drawingRef,
-        subcontractorId: existing.subcontractorId,
-        createdBy: existing.createdBy,
-      },
+      await tx.punchListItem.create({
+        data: {
+          tenantId,
+          projectId: existing.projectId,
+          itemNumber,
+          title: `Deficiency from ${existing.title} (${existing.inspectionNumber})`,
+          description:
+            data.deficiencies ||
+            data.findings ||
+            "Inspection failed acceptance criteria.",
+          category: existing.inspectionType || "general",
+          priority: data.result === "fail" ? "high" : "medium",
+          status: "open",
+          location: existing.location,
+          drawingRef: existing.drawingRef,
+          subcontractorId: existing.subcontractorId,
+          createdBy: existing.createdBy,
+        },
+      });
     });
   }
 

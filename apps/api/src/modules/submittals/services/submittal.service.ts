@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { prisma, runInTransaction } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 
 export const getSubmittals = async (projectId: string, tenantId: string) => {
@@ -104,39 +104,44 @@ export const createSubmittal = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const submittalNumber = await generateSequence(
-    prisma,
-    body.projectId,
-    "SUBMITTAL",
-    "SUB",
-  );
+  const submittal = await runInTransaction(async (tx) => {
+    const submittalNumber = await generateSequence(
+      tx,
+      body.projectId,
+      "SUBMITTAL",
+      "SUB",
+      3,
+    );
 
-  const submittal = await prisma.submittal.create({
-    data: {
-      tenantId,
-      projectId: body.projectId,
-      submittalNumber,
-      title: body.title,
-      description: body.description === null ? undefined : body.description,
-      type: body.type,
-      specSection: body.specSection === null ? undefined : body.specSection,
-      priority: body.priority === null ? undefined : body.priority,
-      assignedToId: body.assignedToId === null ? undefined : body.assignedToId,
-      dueDate: new Date(body.dueDate as string | number | Date),
-      leadTimeDays: body.leadTimeDays === null ? undefined : body.leadTimeDays,
-      requiredOnSiteDate: body.requiredOnSiteDate
-        ? new Date(body.requiredOnSiteDate as string | number | Date)
-        : undefined,
-      createdBy: userId,
-    },
-    include: {
-      assignedTo: { select: { id: true, name: true, avatarUrl: true } },
-      creator: { select: { id: true, name: true, avatarUrl: true } },
-      reviewedBy: { select: { id: true, name: true, avatarUrl: true } },
-      attachments: { where: { deletedAt: null } },
-      approvalSteps: true,
-      distributions: true,
-    },
+    return tx.submittal.create({
+      data: {
+        tenantId,
+        projectId: body.projectId,
+        submittalNumber,
+        title: body.title,
+        description: body.description === null ? undefined : body.description,
+        type: body.type,
+        specSection: body.specSection === null ? undefined : body.specSection,
+        priority: body.priority === null ? undefined : body.priority,
+        assignedToId:
+          body.assignedToId === null ? undefined : body.assignedToId,
+        dueDate: new Date(body.dueDate as string | number | Date),
+        leadTimeDays:
+          body.leadTimeDays === null ? undefined : body.leadTimeDays,
+        requiredOnSiteDate: body.requiredOnSiteDate
+          ? new Date(body.requiredOnSiteDate as string | number | Date)
+          : undefined,
+        createdBy: userId,
+      },
+      include: {
+        assignedTo: { select: { id: true, name: true, avatarUrl: true } },
+        creator: { select: { id: true, name: true, avatarUrl: true } },
+        reviewedBy: { select: { id: true, name: true, avatarUrl: true } },
+        attachments: { where: { deletedAt: null } },
+        approvalSteps: true,
+        distributions: true,
+      },
+    });
   });
 
   return { data: submittal };

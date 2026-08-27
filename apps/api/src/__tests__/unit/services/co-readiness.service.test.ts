@@ -21,6 +21,7 @@ vi.mock("@pillar/database", () => {
         create: vi.fn(),
       },
     },
+    runInTransaction: vi.fn((fn) => fn(prisma)),
   };
 });
 

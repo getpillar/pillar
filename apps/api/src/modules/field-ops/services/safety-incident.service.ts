@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { prisma, runInTransaction } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { notifyUsers } from "@/common/integrations/notifications.js";
 
@@ -85,28 +85,31 @@ export const createSafetyIncident = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const incidentNumber = await generateSequence(
-    prisma,
-    body.projectId,
-    "SAFETY_INCIDENT",
-    "SI",
-  );
+  const incident = await runInTransaction(async (tx) => {
+    const incidentNumber = await generateSequence(
+      tx,
+      body.projectId,
+      "SAFETY_INCIDENT",
+      "SI",
+      3,
+    );
 
-  const incident = await prisma.safetyIncident.create({
-    data: {
-      ...body,
-      tenantId,
-      incidentNumber,
-      title: params.title,
-      description: String(params.description || ""),
-      incidentType: params.incidentType,
-      incidentDate: new Date(incidentDateStr),
-      reportedBy: userId,
-    },
-    include: {
-      project: { select: { id: true, name: true } },
-      reporter: { select: { id: true, name: true } },
-    },
+    return tx.safetyIncident.create({
+      data: {
+        ...body,
+        tenantId,
+        incidentNumber,
+        title: params.title,
+        description: String(params.description || ""),
+        incidentType: params.incidentType,
+        incidentDate: new Date(incidentDateStr),
+        reportedBy: userId,
+      },
+      include: {
+        project: { select: { id: true, name: true } },
+        reporter: { select: { id: true, name: true } },
+      },
+    });
   });
 
   // Notify tenant admins/owners if severity is high/critical

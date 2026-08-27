@@ -165,14 +165,15 @@ export const createChangeOrder = async (
     return { error: "INVALID_BUDGET_ITEM" };
   }
 
-  const coNumber = await generateSequence(
-    prisma,
-    projectId,
-    "CHANGE_ORDER",
-    "CO",
-  );
-
   const changeOrder = await runInTransaction(async (tx) => {
+    const coNumber = await generateSequence(
+      tx,
+      projectId,
+      "CHANGE_ORDER",
+      "CO",
+      3,
+    );
+
     const co = await tx.changeOrder.create({
       data: {
         tenantId,

@@ -3,6 +3,7 @@ import type {
   CreatePaymentApplication,
   PaymentApplicationStatus,
 } from "@pillar/shared";
+import { generateSequenceInt } from "@/common/utils/sequence.util.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 import { reportsQueue } from "@/common/queues.js";
 import { validatePaymentApplicationTransition } from "@/modules/finance/domain/payment-application.rules.js";
@@ -113,78 +114,91 @@ export const createPaymentApplication = async (
   const totalRetainage = totalCompletedAndStored * (retainagePercentage / 100);
   const totalEarnedLessRetainage = totalCompletedAndStored - totalRetainage;
 
-  // Previous certificate amounts
-  const previousApps = await prisma.paymentApplication.aggregate({
-    where: {
-      tenantId,
-      projectId: data.projectId,
-      subcontractorId: data.subcontractorId || null,
-      applicationNumber: { lt: data.applicationNumber },
-      deletedAt: null,
-    },
-    _sum: {
-      currentPaymentDue: true,
-    },
-  });
-  const lessPreviousCertificates = Number(
-    previousApps._sum.currentPaymentDue || 0,
-  );
+  const payApp = await runInTransaction(async (tx) => {
+    const scopeId = data.subcontractorId
+      ? `${data.projectId}:${data.subcontractorId}`
+      : data.projectId;
 
-  const currentPaymentDue = totalEarnedLessRetainage - lessPreviousCertificates;
-  const balanceToFinish = contractSumToDate - totalEarnedLessRetainage;
+    const applicationNumber =
+      data.applicationNumber && data.applicationNumber > 0
+        ? data.applicationNumber
+        : await generateSequenceInt(tx, scopeId, "PAYMENT_APP");
 
-  const payApp = await prisma.paymentApplication.create({
-    data: {
-      tenantId,
-      projectId: data.projectId,
-      subcontractorId: data.subcontractorId || null,
-      applicationNumber: data.applicationNumber,
-      periodStart: new Date(data.periodStart),
-      periodEnd: new Date(data.periodEnd),
-      dateOfApplication: new Date(data.dateOfApplication),
-
-      originalContractSum,
-      netChangeByChangeOrders,
-      contractSumToDate,
-      totalCompletedAndStored,
-      retainagePercentage,
-      totalRetainage,
-      totalEarnedLessRetainage,
-      lessPreviousCertificates,
-      currentPaymentDue,
-      balanceToFinish,
-
-      lineItems: {
-        create: data.lineItems.map((item) => {
-          const itemTotalCompleted =
-            item.workCompletedFromPrevious +
-            item.workCompletedThisPeriod +
-            item.materialsPresentlyStored;
-          const itemPercentageComplete =
-            item.scheduledValue > 0
-              ? (itemTotalCompleted / item.scheduledValue) * 100
-              : 0;
-          const itemBalanceToFinish = item.scheduledValue - itemTotalCompleted;
-          const itemRetainage =
-            itemTotalCompleted * (retainagePercentage / 100);
-
-          return {
-            tenantId,
-            budgetItemId: item.budgetItemId || null,
-            description: item.description,
-            scheduledValue: item.scheduledValue,
-            workCompletedFromPrevious: item.workCompletedFromPrevious,
-            workCompletedThisPeriod: item.workCompletedThisPeriod,
-            materialsPresentlyStored: item.materialsPresentlyStored,
-            totalCompletedAndStored: itemTotalCompleted,
-            percentageComplete: itemPercentageComplete,
-            balanceToFinish: itemBalanceToFinish,
-            retainage: itemRetainage,
-          };
-        }),
+    // Previous certificate amounts
+    const previousApps = await tx.paymentApplication.aggregate({
+      where: {
+        tenantId,
+        projectId: data.projectId,
+        subcontractorId: data.subcontractorId || null,
+        applicationNumber: { lt: applicationNumber },
+        deletedAt: null,
       },
-    },
-    include: { lineItems: true, subcontractor: true },
+      _sum: {
+        currentPaymentDue: true,
+      },
+    });
+    const lessPreviousCertificates = Number(
+      previousApps._sum.currentPaymentDue || 0,
+    );
+
+    const currentPaymentDue =
+      totalEarnedLessRetainage - lessPreviousCertificates;
+    const balanceToFinish = contractSumToDate - totalEarnedLessRetainage;
+
+    return tx.paymentApplication.create({
+      data: {
+        tenantId,
+        projectId: data.projectId,
+        subcontractorId: data.subcontractorId || null,
+        applicationNumber,
+        periodStart: new Date(data.periodStart),
+        periodEnd: new Date(data.periodEnd),
+        dateOfApplication: new Date(data.dateOfApplication),
+
+        originalContractSum,
+        netChangeByChangeOrders,
+        contractSumToDate,
+        totalCompletedAndStored,
+        retainagePercentage,
+        totalRetainage,
+        totalEarnedLessRetainage,
+        lessPreviousCertificates,
+        currentPaymentDue,
+        balanceToFinish,
+
+        lineItems: {
+          create: data.lineItems.map((item) => {
+            const itemTotalCompleted =
+              item.workCompletedFromPrevious +
+              item.workCompletedThisPeriod +
+              item.materialsPresentlyStored;
+            const itemPercentageComplete =
+              item.scheduledValue > 0
+                ? (itemTotalCompleted / item.scheduledValue) * 100
+                : 0;
+            const itemBalanceToFinish =
+              item.scheduledValue - itemTotalCompleted;
+            const itemRetainage =
+              itemTotalCompleted * (retainagePercentage / 100);
+
+            return {
+              tenantId,
+              budgetItemId: item.budgetItemId || null,
+              description: item.description,
+              scheduledValue: item.scheduledValue,
+              workCompletedFromPrevious: item.workCompletedFromPrevious,
+              workCompletedThisPeriod: item.workCompletedThisPeriod,
+              materialsPresentlyStored: item.materialsPresentlyStored,
+              totalCompletedAndStored: itemTotalCompleted,
+              percentageComplete: itemPercentageComplete,
+              balanceToFinish: itemBalanceToFinish,
+              retainage: itemRetainage,
+            };
+          }),
+        },
+      },
+      include: { lineItems: true, subcontractor: true },
+    });
   });
 
   return { data: formatPayAppResponse(payApp) };

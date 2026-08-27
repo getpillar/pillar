@@ -117,14 +117,15 @@ export const createFipChecklist = async (params: {
 }) => {
   const { tenantId, userId, projectId, items, ...body } = params;
 
-  const checklistNumber = await generateSequence(
-    prisma,
-    projectId,
-    "FIP_CHECKLIST",
-    "FIP",
-  );
-
   const checklist = await runInTransaction(async (tx) => {
+    const checklistNumber = await generateSequence(
+      tx,
+      projectId,
+      "FIP_CHECKLIST",
+      "FIP",
+      3,
+    );
+
     const created = await tx.fipChecklist.create({
       data: {
         tenantId,

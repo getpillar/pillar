@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { prisma, runInTransaction } from "@pillar/database";
 import type {
   CreateToolBoxTalkInput,
   UpdateToolBoxTalkInput,
@@ -6,10 +6,6 @@ import type {
 } from "@pillar/shared";
 import { TOOL_BOX_TALK_TEMPLATES } from "@/modules/compliance/domain/tool-box-talk-templates.data.js";
 import { generateSequence } from "@/common/utils/sequence.util.js";
-
-async function getNextTalkNumber(projectId: string): Promise<string> {
-  return generateSequence(prisma, projectId, "TOOL_BOX_TALK", "TBT", 3);
-}
 
 export const getTemplates = async () => {
   return { data: TOOL_BOX_TALK_TEMPLATES };
@@ -82,20 +78,28 @@ export const createTalk = async (
     return { error: "NOT_FOUND" };
   }
 
-  const talkNumber = await getNextTalkNumber(params.projectId);
+  const talk = await runInTransaction(async (tx) => {
+    const talkNumber = await generateSequence(
+      tx,
+      params.projectId,
+      "TOOL_BOX_TALK",
+      "TBT",
+      3,
+    );
 
-  const talk = await prisma.toolBoxTalk.create({
-    data: {
-      ...body,
-      tenantId,
-      projectId: params.projectId,
-      title: params.title,
-      topic: params.topic,
-      content: params.content,
-      talkNumber,
-      createdBy: userId,
-      scheduledDate: new Date(params.scheduledDate),
-    },
+    return tx.toolBoxTalk.create({
+      data: {
+        ...body,
+        tenantId,
+        projectId: params.projectId,
+        title: params.title,
+        topic: params.topic,
+        content: params.content,
+        talkNumber,
+        createdBy: userId,
+        scheduledDate: new Date(params.scheduledDate),
+      },
+    });
   });
 
   return { data: talk };
@@ -134,22 +138,30 @@ export const createTalkFromTemplate = async (params: {
     return { error: "PROJECT_NOT_FOUND" };
   }
 
-  const talkNumber = await getNextTalkNumber(projectId);
-
-  const talk = await prisma.toolBoxTalk.create({
-    data: {
-      tenantId,
+  const talk = await runInTransaction(async (tx) => {
+    const talkNumber = await generateSequence(
+      tx,
       projectId,
-      talkNumber,
-      title: template.title,
-      topic: template.topic,
-      content: template.content,
-      durationMins: template.durationMins,
-      scheduledDate: new Date(scheduledDate),
-      scheduledTime,
-      location,
-      createdBy: userId,
-    },
+      "TOOL_BOX_TALK",
+      "TBT",
+      3,
+    );
+
+    return tx.toolBoxTalk.create({
+      data: {
+        tenantId,
+        projectId,
+        talkNumber,
+        title: template.title,
+        topic: template.topic,
+        content: template.content,
+        durationMins: template.durationMins,
+        scheduledDate: new Date(scheduledDate),
+        scheduledTime,
+        location,
+        createdBy: userId,
+      },
+    });
   });
 
   return { data: talk };
