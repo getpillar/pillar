@@ -132,6 +132,8 @@ export const documentKeys = {
     [...documentKeys.all, "blueprint-pins", versionId] as const,
   blueprints: (projectId: string) =>
     [...documentKeys.all, "blueprints", projectId] as const,
+  bottlenecks: (projectId?: string) =>
+    [...documentKeys.all, "bottlenecks", projectId ?? "portfolio"] as const,
 };
 
 export const equipmentKeys = {
