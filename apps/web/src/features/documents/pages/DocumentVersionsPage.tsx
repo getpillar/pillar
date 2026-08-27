@@ -91,6 +91,37 @@ export function DocumentVersionsPage() {
         description="Check out documents, upload new revisions, and manage approval workflows."
       />
 
+      <div className="flex items-center gap-1 border-b border-[#1A1A1A] mb-6 pb-px overflow-x-auto">
+        <Link
+          to={`/projects/${projectId}/documents`}
+          className="px-4 py-2 text-xs font-medium text-[#718096] hover:text-[#E1E1E1] border-b-2 border-transparent transition-colors whitespace-nowrap"
+        >
+          Document Explorer
+        </Link>
+        <span className="px-4 py-2 text-xs font-medium text-[#A68B5B] border-b-2 border-[#A68B5B] whitespace-nowrap">
+          Version Control & Approvals
+        </span>
+        <Link
+          to={`/projects/${projectId}/document-bottlenecks`}
+          className="px-4 py-2 text-xs font-medium text-[#718096] hover:text-[#A68B5B] border-b-2 border-transparent transition-colors whitespace-nowrap flex items-center gap-1.5"
+        >
+          <Layers className="h-3.5 w-3.5" />
+          Approval Bottlenecks
+        </Link>
+        <Link
+          to={`/projects/${projectId}/revision-overlay`}
+          className="px-4 py-2 text-xs font-medium text-[#718096] hover:text-[#E1E1E1] border-b-2 border-transparent transition-colors whitespace-nowrap"
+        >
+          Revision Overlay
+        </Link>
+        <Link
+          to={`/projects/${projectId}/photos`}
+          className="px-4 py-2 text-xs font-medium text-[#718096] hover:text-[#E1E1E1] border-b-2 border-transparent transition-colors whitespace-nowrap"
+        >
+          Photo Gallery
+        </Link>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Document List */}
         <div className="lg:col-span-1 bg-[#0A0A0A] border border-[#1A1A1A] overflow-hidden">

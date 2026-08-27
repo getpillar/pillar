@@ -71,6 +71,11 @@ export const navGroups = [
       { to: "/finance/ledger", icon: BookOpen, label: "Financial Ledger" },
       { to: "/equipment", icon: HardHat, label: "Equipment" },
       { to: "/documents", icon: FolderOpen, label: "Documents" },
+      {
+        to: "/documents/bottlenecks",
+        icon: Clock,
+        label: "Approval Bottlenecks",
+      },
     ],
   },
   {

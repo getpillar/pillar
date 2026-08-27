@@ -11,6 +11,11 @@ const DocumentVersionsPage = lazy(() =>
     default: m.DocumentVersionsPage,
   })),
 );
+const DocumentBottlenecksPage = lazy(() =>
+  import("@/features/documents/pages/DocumentBottlenecksPage").then((m) => ({
+    default: m.DocumentBottlenecksPage,
+  })),
+);
 const BlueprintViewerPage = lazy(
   () => import("@/features/documents/pages/BlueprintViewerPage"),
 );
@@ -36,6 +41,18 @@ const SubmittalDetailPage = lazy(() =>
 export const DocumentRoutes = (
   <>
     <Route path="/documents" element={<DocumentsPage />} />
+    <Route
+      path="/documents/bottlenecks"
+      element={<DocumentBottlenecksPage />}
+    />
+    <Route
+      path="/projects/:projectId/document-bottlenecks"
+      element={<DocumentBottlenecksPage />}
+    />
+    <Route
+      path="/projects/:projectId/documents/bottlenecks"
+      element={<DocumentBottlenecksPage />}
+    />
     <Route
       path="/projects/:projectId/document-versions"
       element={<DocumentVersionsPage />}
