@@ -143,6 +143,16 @@ export const updateExpense = async (
     ),
   );
 
+  if (updateData.amount !== undefined) {
+    updateData.amount = Number(updateData.amount);
+  }
+  if (
+    updateData.expenseDate !== undefined &&
+    typeof updateData.expenseDate === "string"
+  ) {
+    updateData.expenseDate = new Date(updateData.expenseDate);
+  }
+
   const expense = await runInTransaction(async (tx) => {
     const updatedExp = await tx.expense.update({
       where: { id },

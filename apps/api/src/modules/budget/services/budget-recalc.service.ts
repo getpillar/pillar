@@ -1,4 +1,6 @@
-import type { Prisma } from "@pillar/database";
+import type { Prisma, PrismaClient } from "@pillar/database";
+
+export type DbClient = Prisma.TransactionClient | PrismaClient;
 
 /**
  * Recalculates the `actualCost` of a BudgetItem from the single source of truth
@@ -8,7 +10,7 @@ import type { Prisma } from "@pillar/database";
  * accurately updates the top-level budget metric.
  */
 export const recalculateBudgetItemActualCost = async (
-  tx: Prisma.TransactionClient,
+  tx: DbClient,
   budgetItemId: string,
   tenantId: string,
 ) => {
