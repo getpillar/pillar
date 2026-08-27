@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { prisma, runInTransaction } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 
 export const getPunchListItems = async (
@@ -71,26 +71,29 @@ export const createPunchListItem = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const itemNumber = await generateSequence(
-    prisma,
-    body.projectId,
-    "PUNCH_LIST",
-    "PL",
-  );
+  const item = await runInTransaction(async (tx) => {
+    const itemNumber = await generateSequence(
+      tx,
+      body.projectId,
+      "PUNCH_LIST",
+      "PL",
+      3,
+    );
 
-  const item = await prisma.punchListItem.create({
-    data: {
-      ...body,
-      tenantId,
-      itemNumber,
-      title: params.title,
-      dueDate: dueDateStr ? new Date(dueDateStr) : undefined,
-      createdBy: userId,
-    },
-    include: {
-      assignedTo: { select: { id: true, name: true } },
-      creator: { select: { id: true, name: true } },
-    },
+    return tx.punchListItem.create({
+      data: {
+        ...body,
+        tenantId,
+        itemNumber,
+        title: params.title,
+        dueDate: dueDateStr ? new Date(dueDateStr) : undefined,
+        createdBy: userId,
+      },
+      include: {
+        assignedTo: { select: { id: true, name: true } },
+        creator: { select: { id: true, name: true } },
+      },
+    });
   });
 
   return { data: item };

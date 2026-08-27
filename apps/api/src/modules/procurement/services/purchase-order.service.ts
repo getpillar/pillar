@@ -4,10 +4,6 @@ import { generateSequence } from "@/common/utils/sequence.util.js";
 import { reportsQueue } from "@/common/queues.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 
-const generatePONumber = async (_tenantId: string, projectId: string) => {
-  return generateSequence(prisma, projectId, "PO", "PO", 3);
-};
-
 export const getPurchaseOrders = async (
   projectId: string,
   tenantId: string,
@@ -99,9 +95,9 @@ export const createPurchaseOrder = async (params: {
   const taxAmount = subtotal * Number(data.taxRate ?? 0);
   const totalAmount = subtotal + taxAmount + Number(data.shippingCost ?? 0);
 
-  const poNumber = await generatePONumber(tenantId, data.projectId);
-
   const purchaseOrder = await runInTransaction(async (tx) => {
+    const poNumber = await generateSequence(tx, data.projectId, "PO", "PO", 3);
+
     const po = await tx.purchaseOrder.create({
       data: {
         ...data,

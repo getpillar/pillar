@@ -69,25 +69,28 @@ export const createToolCribItem = async (params: {
     return { error: "NOT_FOUND" };
   }
 
-  const itemNumber = await generateSequence(
-    prisma,
-    projectId,
-    "TOOL_CRIB",
-    "TC",
-  );
-
-  const item = await prisma.toolCribItem.create({
-    data: {
-      tenantId,
+  const item = await runInTransaction(async (tx) => {
+    const itemNumber = await generateSequence(
+      tx,
       projectId,
-      itemNumber,
-      ...body,
-      availableQty: body.quantity,
-      createdBy: userId,
-    },
-    include: {
-      creator: { select: { id: true, name: true } },
-    },
+      "TOOL_CRIB",
+      "TC",
+      3,
+    );
+
+    return tx.toolCribItem.create({
+      data: {
+        tenantId,
+        projectId,
+        itemNumber,
+        ...body,
+        availableQty: body.quantity,
+        createdBy: userId,
+      },
+      include: {
+        creator: { select: { id: true, name: true } },
+      },
+    });
   });
 
   return { data: item };

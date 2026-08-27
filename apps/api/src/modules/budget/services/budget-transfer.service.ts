@@ -96,31 +96,36 @@ export const createBudgetTransfer = async (
     return { error: "INSUFFICIENT_FUNDS" };
   }
 
-  const transferNumber = await generateSequence(
-    prisma,
-    projectId,
-    "BUDGET_TRANSFER",
-    "BT",
-  );
-
-  const transfer = await prisma.budgetTransfer.create({
-    data: {
-      tenantId,
+  const transfer = await runInTransaction(async (tx) => {
+    const transferNumber = await generateSequence(
+      tx,
       projectId,
-      transferNumber,
-      fromBudgetItemId,
-      toBudgetItemId,
-      amount,
-      reason,
-      status: "pending",
-      requestedById: userId,
-    },
-    include: {
-      fromBudgetItem: {
-        select: { id: true, category: true, description: true },
+      "BUDGET_TRANSFER",
+      "BT",
+      4,
+    );
+
+    return tx.budgetTransfer.create({
+      data: {
+        tenantId,
+        projectId,
+        transferNumber,
+        fromBudgetItemId,
+        toBudgetItemId,
+        amount,
+        reason,
+        status: "pending",
+        requestedById: userId,
       },
-      toBudgetItem: { select: { id: true, category: true, description: true } },
-    },
+      include: {
+        fromBudgetItem: {
+          select: { id: true, category: true, description: true },
+        },
+        toBudgetItem: {
+          select: { id: true, category: true, description: true },
+        },
+      },
+    });
   });
 
   // Notify project managers/admins of pending transfer
@@ -136,7 +141,7 @@ export const createBudgetTransfer = async (
       actorId: userId,
       userIds: adminUserIds,
       type: "budget_transfer_requested",
-      title: `Budget Transfer Requested: ${transferNumber}`,
+      title: `Budget Transfer Requested: ${transfer.transferNumber}`,
       message: `A transfer of $${amount.toLocaleString()} from "${fromItem.description}" to "${toItem.description}" was requested.`,
       link: `/projects/${projectId}/budget`,
       preferenceKey: "notifyBudgetAlerts",

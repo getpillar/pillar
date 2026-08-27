@@ -7,6 +7,7 @@ const { mockTx } = vi.hoisted(() => {
     mockTx: {
       budgetTransfer: {
         findFirst: vi.fn(),
+        create: vi.fn(),
         update: vi.fn(),
       },
       budgetItem: {
@@ -146,7 +147,7 @@ describe("Budget Transfer Service & Concurrency (Phase 2)", () => {
           ReturnType<typeof prisma.budgetItem.findFirst>
         >);
 
-      vi.mocked(prisma.budgetTransfer.create).mockResolvedValue({
+      vi.mocked(mockTx.budgetTransfer.create).mockResolvedValue({
         id: "bt-1",
         transferNumber: "BT-0001",
         amount: 500,
@@ -171,7 +172,7 @@ describe("Budget Transfer Service & Concurrency (Phase 2)", () => {
 
       expect(res.data).toBeDefined();
       expect(res.data?.transferNumber).toBe("BT-0001");
-      expect(prisma.budgetTransfer.create).toHaveBeenCalled();
+      expect(mockTx.budgetTransfer.create).toHaveBeenCalled();
     });
   });
 
