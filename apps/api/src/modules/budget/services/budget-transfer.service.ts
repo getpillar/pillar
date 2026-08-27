@@ -220,6 +220,19 @@ export const approveBudgetTransfer = async (
         },
       });
 
+      const { recalculateBudgetItemActualCost } =
+        await import("@/modules/budget/services/budget-recalc.service.js");
+      await recalculateBudgetItemActualCost(
+        tx,
+        existing.fromBudgetItemId,
+        tenantId,
+      );
+      await recalculateBudgetItemActualCost(
+        tx,
+        existing.toBudgetItemId,
+        tenantId,
+      );
+
       // Mark transfer approved
       return tx.budgetTransfer.update({
         where: { id },

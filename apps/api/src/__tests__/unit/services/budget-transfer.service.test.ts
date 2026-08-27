@@ -51,6 +51,10 @@ vi.mock("@/common/integrations/notifications.js", () => ({
   notifyUsers: vi.fn().mockResolvedValue(true),
 }));
 
+vi.mock("@/modules/budget/services/budget-recalc.service.js", () => ({
+  recalculateBudgetItemActualCost: vi.fn().mockResolvedValue(true),
+}));
+
 describe("Budget Transfer Service & Concurrency (Phase 2)", () => {
   const tenantId = "tenant-1";
   const userId = "user-1";

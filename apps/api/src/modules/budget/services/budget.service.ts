@@ -210,23 +210,38 @@ export const updateBudgetItem = async (
   tenantId: string,
   data: {
     dueDate?: string;
+    estimatedCost?: number | string;
     [key: string]: unknown;
   },
 ) => {
-  const result = await prisma.budgetItem.updateMany({
-    where: { id, tenantId },
-    data: {
-      ...data,
-      dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
-    },
+  const existing = await prisma.budgetItem.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
-  if (result.count === 0) {
+  if (!existing) {
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.budgetItem.findFirst({
-    where: { id, tenantId },
+  const updated = await runInTransaction(async (tx) => {
+    await tx.budgetItem.updateMany({
+      where: { id, tenantId, deletedAt: null },
+      data: {
+        ...data,
+        estimatedCost:
+          data.estimatedCost !== undefined
+            ? Number(data.estimatedCost)
+            : undefined,
+        dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
+      },
+    });
+
+    const { recalculateBudgetItemActualCost } =
+      await import("@/modules/budget/services/budget-recalc.service.js");
+    await recalculateBudgetItemActualCost(tx, id, tenantId);
+
+    return tx.budgetItem.findFirst({
+      where: { id, tenantId },
+    });
   });
 
   return { data: updated };

@@ -43,11 +43,13 @@ const createExpenseSchema = z.object({
 });
 
 const updateExpenseSchema = z.object({
+  budgetItemId: z.string().uuid().optional().nullable(),
   amount: z.number().positive().optional(),
   vendor: z.string().optional(),
   description: z.string().optional(),
   category: z.string().optional(),
   receiptUrl: z.string().url().optional(),
+  expenseDate: z.string().optional(),
 });
 
 export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
