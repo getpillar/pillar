@@ -3,6 +3,7 @@ import type { ConnectionOptions } from "bullmq";
 import { createRedisConnection } from "@/common/redis.js";
 import { processNotificationsWork } from "@/common/integrations/notifications.js";
 import { emailService } from "@/common/services/email.service.js";
+import { pdfService } from "@/common/services/pdf.service.js";
 import {
   generateLienWaiverPdf,
   generateOwnerWeeklyReportPdf,
@@ -69,6 +70,16 @@ const jobProcessor = async (job: Job) => {
         }
         logger.info(
           `[Worker] Email notification processed for ${job.data.to}: success=${emailResult.success}`,
+        );
+        break;
+      }
+      case "generate-pdf": {
+        logger.info(
+          `[Worker] Processing generate-pdf job for documentType: ${job.data.documentType}`,
+        );
+        const pdfResult = await pdfService.processPdfJob(job.data);
+        logger.info(
+          `[Worker] PDF generated successfully: ${pdfResult.documentUrl}`,
         );
         break;
       }
