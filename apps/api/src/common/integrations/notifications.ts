@@ -111,9 +111,64 @@ export async function processNotificationsWork(
     ];
   });
 
-  if (data.length === 0) return { sent: 0 };
+  if (data.length === 0) return { sent: 0, emailsQueued: 0 };
 
-  await prisma.notification.createMany({ data });
+  const users = await prisma.user.findMany({
+    where: { id: { in: uniqueUserIds } },
+    select: { id: true, email: true, name: true },
+  });
+  const userMap = new Map(users.map((u) => [u.id, u]));
+
+  const createdNotifications = await Promise.all(
+    data.map((item) => prisma.notification.create({ data: item })),
+  );
+
+  // Queue email notifications for users with emailEnabled
+  const emailJobs = createdNotifications.flatMap((notif) => {
+    const rawPref = prefMap.get(notif.userId);
+    const pref: NotificationPreferenceFlags = rawPref
+      ? { ...defaultPreference, ...rawPref }
+      : defaultPreference;
+
+    const allowEvent =
+      !input.preferenceKey ||
+      Boolean(pref[input.preferenceKey as keyof NotificationPreferenceFlags]);
+
+    if (!pref.emailEnabled || !allowEvent) {
+      return [];
+    }
+
+    const user = userMap.get(notif.userId);
+    if (!user?.email) {
+      return [];
+    }
+
+    return [
+      {
+        name: "send-email",
+        data: {
+          tenantId: input.tenantId,
+          userId: notif.userId,
+          notificationId: notif.id,
+          to: user.email,
+          recipientName: user.name,
+          title: input.title,
+          message: input.message,
+          link: input.link,
+          priority: input.priority || "normal",
+        },
+        opts: {
+          attempts: 3,
+          backoff: { type: "exponential", delay: 2000 },
+          removeOnComplete: true,
+        },
+      },
+    ];
+  });
+
+  if (emailJobs.length > 0) {
+    await notificationsQueue.addBulk(emailJobs);
+  }
 
   // Publish to Redis for SSE real-time updates
   const { redis } = await import("@/common/redis.js");
@@ -125,7 +180,7 @@ export async function processNotificationsWork(
   );
   await Promise.allSettled(promises);
 
-  return { sent: data.length };
+  return { sent: createdNotifications.length, emailsQueued: emailJobs.length };
 }
 
 export async function ensureNotificationPreference(
