@@ -36,6 +36,14 @@ const envSchema = z.object({
   ENCRYPTION_KEY: z.string().optional(),
   ERP_WEBHOOK_SECRET: z.string().optional(),
 
+  // Email Configuration (SMTP / Transporter)
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_SECURE: z.coerce.boolean().default(false),
+  EMAIL_FROM: z.string().default("notifications@pillar.build"),
+
   // PillarAI Configuration
   PILLAR_AI_ENABLED: z.coerce.boolean().default(false),
   PILLAR_AI_LLM_PROVIDER: z
@@ -102,6 +110,17 @@ export const monitoringConfig = Object.freeze({
 export const securityConfig = Object.freeze({
   encryptionKey: parsed.ENCRYPTION_KEY,
   erpWebhookSecret: parsed.ERP_WEBHOOK_SECRET,
+});
+
+/** Email & SMTP settings */
+export const emailConfig = Object.freeze({
+  host: parsed.SMTP_HOST,
+  port: parsed.SMTP_PORT,
+  user: parsed.SMTP_USER,
+  pass: parsed.SMTP_PASS,
+  secure: parsed.SMTP_SECURE,
+  from: parsed.EMAIL_FROM,
+  isConfigured: Boolean(parsed.SMTP_HOST && parsed.SMTP_USER),
 });
 
 /** PillarAI Configuration */

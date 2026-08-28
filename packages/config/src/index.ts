@@ -6,6 +6,7 @@ export {
   redisConfig,
   monitoringConfig,
   securityConfig,
+  emailConfig,
   pillarAIConfig,
 } from "./env.js";
 export * from "./app.config.js";
