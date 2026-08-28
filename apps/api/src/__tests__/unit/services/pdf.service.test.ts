@@ -1,0 +1,204 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { pdfService } from "@/common/services/pdf.service.js";
+import { reportsQueue } from "@/common/queues.js";
+import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
+
+vi.mock("@/common/queues.js", () => ({
+  reportsQueue: {
+    add: vi.fn().mockResolvedValue({ id: "job-pdf-1" }),
+  },
+}));
+
+vi.mock("@pillar/database", () => {
+  const mockPrisma = {
+    project: {
+      findFirst: vi
+        .fn()
+        .mockResolvedValue({ id: "proj-101", name: "Grand Tower Center" }),
+    },
+    weatherDelay: {
+      findMany: vi
+        .fn()
+        .mockResolvedValue([
+          {
+            id: "wd-1",
+            delayDate: new Date(),
+            delayHours: 4,
+            reason: "Heavy Rain",
+          },
+        ]),
+    },
+    task: {
+      findMany: vi
+        .fn()
+        .mockResolvedValue([
+          { id: "t-1", title: "Foundation Pour", status: "in_progress" },
+        ]),
+    },
+    safetyIncident: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    changeOrder: {
+      findMany: vi
+        .fn()
+        .mockResolvedValue([
+          { id: "co-1", coNumber: "CO-001", title: "Add Rebar Support" },
+        ]),
+    },
+    expense: {
+      findMany: vi.fn().mockResolvedValue([{ id: "exp-1", amount: 15400.5 }]),
+    },
+    dailyReport: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: "dr-101",
+        reportDate: new Date("2026-06-15T00:00:00.000Z"),
+        weather: "Sunny",
+        temperature: 75,
+        workersCount: 42,
+        workSummary: "Installed drywall on 4th floor.",
+        safetyNotes: "All workers wearing PPE.",
+        project: { id: "proj-101", name: "Grand Tower Center" },
+      }),
+    },
+    lienWaiver: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    ownerWeeklyReport: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+  };
+  return {
+    prisma: mockPrisma,
+    tenantContext: {
+      run: vi.fn((_ctx, fn) => fn()),
+    },
+  };
+});
+
+describe("PdfService Suite", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("generatePdfBuffer", () => {
+    it("should generate a valid PDF Buffer with %PDF header", async () => {
+      const docDefinition: TDocumentDefinitions = {
+        content: [
+          { text: "Pillar Construction Platform", fontSize: 16, bold: true },
+          { text: "Automated Test PDF Document" },
+        ],
+        defaultStyle: {
+          font: "Helvetica",
+        },
+      };
+
+      const buffer = await pdfService.generatePdfBuffer(docDefinition);
+      expect(buffer).toBeInstanceOf(Buffer);
+      expect(buffer.length).toBeGreaterThan(100);
+
+      // Standard PDF magic bytes start with %PDF
+      const header = buffer.subarray(0, 4).toString("utf8");
+      expect(header).toBe("%PDF");
+    });
+  });
+
+  describe("persistPdf", () => {
+    it("should write buffer and return formatted cloud storage URL", async () => {
+      const sampleBuffer = Buffer.from("%PDF-1.4 Mock Content");
+      const url = await pdfService.persistPdf(sampleBuffer, "test-export.pdf");
+
+      expect(url).toContain(
+        "https://pillar-saas-documents-prod.s3.us-east-1.amazonaws.com/reports/test-export.pdf",
+      );
+    });
+  });
+
+  describe("generateLienWaiverPdf", () => {
+    it("should generate lien waiver document and return URL", async () => {
+      const url = await pdfService.generateLienWaiverPdf({
+        tenantId: "tenant-1",
+        projectId: "proj-101",
+        waiverId: "waiver-999",
+        type: "Conditional Final",
+        amount: 250000,
+      });
+
+      expect(url).toContain("lien-waiver-waiver-999.pdf");
+    });
+  });
+
+  describe("generateOwnerWeeklyReportPdf", () => {
+    it("should aggregate project progress and return owner report URL", async () => {
+      const url = await pdfService.generateOwnerWeeklyReportPdf({
+        tenantId: "tenant-1",
+        projectId: "proj-101",
+        reportId: "rep-555",
+        startDate: new Date("2026-06-01"),
+        endDate: new Date("2026-06-07"),
+      });
+
+      expect(url).toContain("owner-report-rep-555.pdf");
+    });
+  });
+
+  describe("generateDailyReportPdf", () => {
+    it("should fetch daily report and return report URL", async () => {
+      const url = await pdfService.generateDailyReportPdf("dr-101", "tenant-1");
+      expect(url).toContain("daily-report-dr-101.pdf");
+    });
+  });
+
+  describe("queuePdfGeneration", () => {
+    it("should enqueue generate-pdf job to reportsQueue", async () => {
+      await pdfService.queuePdfGeneration({
+        documentType: "lien-waiver",
+        tenantId: "tenant-1",
+        projectId: "proj-101",
+        recordId: "waiver-999",
+      });
+
+      expect(reportsQueue.add).toHaveBeenCalledWith(
+        "generate-pdf",
+        expect.objectContaining({
+          documentType: "lien-waiver",
+          tenantId: "tenant-1",
+          recordId: "waiver-999",
+        }),
+        expect.any(Object),
+      );
+    });
+  });
+
+  describe("processPdfJob", () => {
+    it("should process lien-waiver job and update database", async () => {
+      const result = await pdfService.processPdfJob({
+        documentType: "lien-waiver",
+        tenantId: "tenant-1",
+        recordId: "waiver-999",
+        data: {
+          projectId: "proj-101",
+          type: "Unconditional",
+          amount: 50000,
+        },
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.documentUrl).toContain("lien-waiver-waiver-999.pdf");
+      expect(result.filename).toBe("lien-waiver-waiver-999.pdf");
+    });
+
+    it("should process custom docDefinition job", async () => {
+      const result = await pdfService.processPdfJob({
+        documentType: "custom",
+        tenantId: "tenant-1",
+        docDefinition: {
+          content: [{ text: "Custom Report" }],
+          defaultStyle: { font: "Helvetica" },
+        },
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.documentUrl).toBeDefined();
+    });
+  });
+});
