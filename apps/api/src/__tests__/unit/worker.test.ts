@@ -6,6 +6,12 @@ import { prisma } from "@pillar/database";
 // Mock external dependencies
 vi.mock("bullmq", () => {
   return {
+    Queue: vi.fn(function (_name, _options) {
+      return {
+        add: vi.fn().mockResolvedValue({ id: "job-mock-1" }),
+        addBulk: vi.fn().mockResolvedValue([]),
+      };
+    }),
     Worker: vi.fn(function (_name, processor, _options) {
       return {
         on: vi.fn(),
@@ -23,6 +29,22 @@ vi.mock("../../common/redis.js", () => ({
 
 vi.mock("../../common/integrations/notifications.js", () => ({
   processNotificationsWork: vi.fn().mockResolvedValue(true),
+}));
+
+vi.mock("../../common/services/email.service.js", () => ({
+  emailService: {
+    sendNotificationEmail: vi.fn().mockResolvedValue({ success: true }),
+  },
+}));
+
+vi.mock("../../common/services/pdf.service.js", () => ({
+  pdfService: {
+    processPdfJob: vi.fn().mockResolvedValue({
+      success: true,
+      documentUrl: "http://s3.local/pdf-job.pdf",
+      filename: "pdf-job.pdf",
+    }),
+  },
 }));
 
 vi.mock("../../common/integrations/pdf-generator.js", () => ({
@@ -168,6 +190,55 @@ describe("Background Job Processors (worker.ts)", () => {
     const result = await processor(job);
 
     expect(runComplianceScan).toHaveBeenCalledWith(expect.anything(), "t1");
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should process generate-pdf job successfully", async () => {
+    const { pdfService } = await import("../../common/services/pdf.service.js");
+
+    const job = {
+      id: "job-pdf-exec-1",
+      name: "generate-pdf",
+      data: {
+        documentType: "lien-waiver",
+        tenantId: "t1",
+        recordId: "w1",
+        data: { projectId: "p1", type: "Conditional", amount: 2500 },
+      },
+    } as Job;
+
+    const result = await processor(job);
+
+    expect(pdfService.processPdfJob).toHaveBeenCalledWith(job.data);
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should process send-email job successfully", async () => {
+    const { emailService } =
+      await import("../../common/services/email.service.js");
+
+    const job = {
+      id: "job-email-exec-1",
+      name: "send-email",
+      data: {
+        to: "worker@pillar.build",
+        recipientName: "Worker Bob",
+        title: "Site Notice",
+        message: "Report to Gate 2.",
+        tenantId: "t1",
+      },
+    } as Job;
+
+    const result = await processor(job);
+
+    expect(emailService.sendNotificationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "worker@pillar.build",
+        recipientName: "Worker Bob",
+        title: "Site Notice",
+        message: "Report to Gate 2.",
+      }),
+    );
     expect(result).toEqual({ success: true });
   });
 
