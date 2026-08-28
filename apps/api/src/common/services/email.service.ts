@@ -1,0 +1,432 @@
+import { emailConfig, serverConfig } from "@pillar/config";
+import { logger } from "@/common/logger.js";
+
+export interface SendEmailOptions {
+  to: string | string[];
+  subject: string;
+  text?: string;
+  html?: string;
+  from?: string;
+  replyTo?: string;
+}
+
+export interface NotificationEmailOptions {
+  to: string;
+  recipientName?: string;
+  title: string;
+  message: string;
+  link?: string;
+  priority?: "low" | "normal" | "high" | "urgent";
+  tenantId?: string;
+  notificationId?: string;
+}
+
+export interface EmailSendResult {
+  success: boolean;
+  messageId?: string;
+  error?: string;
+  mock?: boolean;
+}
+
+export interface SentEmailRecord extends SendEmailOptions {
+  sentAt: Date;
+  messageId: string;
+}
+
+class EmailService {
+  private sentEmails: SentEmailRecord[] = [];
+
+  /**
+   * Clears the in-memory recorded emails (used in unit/integration tests).
+   */
+  public clearSentEmails(): void {
+    this.sentEmails = [];
+  }
+
+  /**
+   * Retrieves recorded emails (used for test assertions and debugging).
+   */
+  public getSentEmails(): SentEmailRecord[] {
+    return [...this.sentEmails];
+  }
+
+  /**
+   * Renders a branded HTML email template matching Pillar's Obsidian theme.
+   */
+  public renderNotificationHtml(options: {
+    title: string;
+    message: string;
+    recipientName?: string;
+    link?: string;
+    priority?: "low" | "normal" | "high" | "urgent";
+  }): string {
+    const priority = options.priority || "normal";
+    const appUrl = serverConfig.frontendUrl.replace(/\/$/, "");
+    const actionUrl = options.link
+      ? options.link.startsWith("http")
+        ? options.link
+        : `${appUrl}${options.link.startsWith("/") ? "" : "/"}${options.link}`
+      : `${appUrl}/notifications`;
+
+    const settingsUrl = `${appUrl}/settings/notifications`;
+
+    let currentPriority = {
+      bg: "#1E3A8A",
+      text: "#93C5FD",
+      label: "NOTIFICATION",
+    };
+    switch (priority) {
+      case "urgent":
+        currentPriority = { bg: "#7F1D1D", text: "#FCA5A5", label: "URGENT" };
+        break;
+      case "high":
+        currentPriority = {
+          bg: "#7C2D12",
+          text: "#FDBA74",
+          label: "HIGH PRIORITY",
+        };
+        break;
+      case "low":
+        currentPriority = { bg: "#27272A", text: "#A1A1AA", label: "INFO" };
+        break;
+      default:
+        break;
+    }
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(options.title)}</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0A0A0A;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #EDEDED;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrapper {
+      width: 100%;
+      background-color: #0A0A0A;
+      padding: 32px 16px;
+      box-sizing: border-box;
+    }
+    .container {
+      max-width: 580px;
+      margin: 0 auto;
+      background-color: #141414;
+      border: 1px solid #262626;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .header {
+      padding: 24px 28px;
+      background: linear-gradient(180deg, #1A1A1A 0%, #141414 100%);
+      border-bottom: 1px solid #262626;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #D4AF37;
+      text-transform: uppercase;
+      margin: 0;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      margin-top: 12px;
+    }
+    .content {
+      padding: 28px;
+    }
+    .title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #FFFFFF;
+      margin: 0 0 16px 0;
+      line-height: 1.4;
+    }
+    .message {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #D4D4D8;
+      margin: 0 0 24px 0;
+      white-space: pre-wrap;
+    }
+    .button-wrapper {
+      margin: 28px 0 16px 0;
+    }
+    .button {
+      display: inline-block;
+      background-color: #A68B5B;
+      color: #0A0A0A !important;
+      font-weight: 600;
+      font-size: 14px;
+      padding: 12px 24px;
+      border-radius: 8px;
+      text-decoration: none;
+      text-align: center;
+    }
+    .footer {
+      padding: 20px 28px;
+      background-color: #0F0F0F;
+      border-top: 1px solid #222222;
+      font-size: 12px;
+      color: #71717A;
+      line-height: 1.5;
+    }
+    .footer a {
+      color: #A68B5B;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <table class="container" cellpadding="0" cellspacing="0" width="100%">
+      <tr>
+        <td class="header">
+          <div class="brand">PILLAR</div>
+          <div class="badge" style="background-color: ${currentPriority.bg}; color: ${currentPriority.text};">
+            ${currentPriority.label}
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="content">
+          ${options.recipientName ? `<p style="color: #A1A1AA; font-size: 14px; margin: 0 0 12px 0;">Hello ${escapeHtml(options.recipientName)},</p>` : ""}
+          <h1 class="title">${escapeHtml(options.title)}</h1>
+          <div class="message">${escapeHtml(options.message)}</div>
+          <div class="button-wrapper">
+            <a href="${actionUrl}" class="button" target="_blank">View Details in Pillar &rarr;</a>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="footer">
+          This is an automated notification from Pillar Construction Platform.<br>
+          Manage your notification preferences or unsubscribe at <a href="${settingsUrl}" target="_blank">Notification Settings</a>.
+        </td>
+      </tr>
+    </table>
+  </div>
+</body>
+</html>`;
+  }
+
+  /**
+   * Renders a clean plain-text fallback version.
+   */
+  public renderNotificationText(options: {
+    title: string;
+    message: string;
+    recipientName?: string;
+    link?: string;
+    priority?: "low" | "normal" | "high" | "urgent";
+  }): string {
+    const appUrl = serverConfig.frontendUrl.replace(/\/$/, "");
+    const actionUrl = options.link
+      ? options.link.startsWith("http")
+        ? options.link
+        : `${appUrl}${options.link.startsWith("/") ? "" : "/"}${options.link}`
+      : `${appUrl}/notifications`;
+
+    const greeting = options.recipientName
+      ? `Hello ${options.recipientName},\n\n`
+      : "";
+    const priorityTag =
+      options.priority && options.priority !== "normal"
+        ? `[${options.priority.toUpperCase()}] `
+        : "";
+
+    return `${greeting}${priorityTag}${options.title}\n\n${options.message}\n\nView details: ${actionUrl}\n\n---\nPillar Construction Platform\nManage notifications: ${appUrl}/settings/notifications`;
+  }
+
+  /**
+   * High-level helper to render and send a notification email.
+   */
+  public async sendNotificationEmail(
+    options: NotificationEmailOptions,
+  ): Promise<EmailSendResult> {
+    const subject = `[Pillar] ${options.title}`;
+    const html = this.renderNotificationHtml(options);
+    const text = this.renderNotificationText(options);
+
+    return this.sendMail({
+      to: options.to,
+      subject,
+      html,
+      text,
+    });
+  }
+
+  /**
+   * Core dispatch method sending via SMTP or local fallback.
+   */
+  public async sendMail(options: SendEmailOptions): Promise<EmailSendResult> {
+    const messageId = `<${Date.now()}.${Math.random().toString(36).substring(2, 9)}@pillar.build>`;
+    const from = options.from || emailConfig.from;
+
+    const record: SentEmailRecord = {
+      ...options,
+      from,
+      sentAt: new Date(),
+      messageId,
+    };
+
+    // If SMTP is configured and we're not in a test environment, attempt network delivery
+    if (emailConfig.isConfigured && !serverConfig.isTest) {
+      try {
+        await this.dispatchSmtp(record);
+        this.sentEmails.push(record);
+        logger.info(
+          `[EmailService] Dispatched email ${messageId} to ${Array.isArray(options.to) ? options.to.join(", ") : options.to}`,
+        );
+        return { success: true, messageId, mock: false };
+      } catch (err) {
+        const errorMsg = (err as Error).message;
+        logger.error(
+          `[EmailService] SMTP delivery failed for ${messageId}: ${errorMsg}`,
+        );
+        // In case of SMTP connection error, save record to fallback queue and return error
+        this.sentEmails.push(record);
+        return { success: false, messageId, error: errorMsg };
+      }
+    }
+
+    // Default / Mock / Dev / Test delivery
+    this.sentEmails.push(record);
+    logger.info(
+      `[EmailService] (Local/Test) Simulated email delivery ${messageId} to ${Array.isArray(options.to) ? options.to.join(", ") : options.to} — Subject: "${options.subject}"`,
+    );
+
+    return { success: true, messageId, mock: true };
+  }
+
+  /**
+   * Lightweight SMTP dispatcher using built-in Node sockets when configured.
+   */
+  private async dispatchSmtp(record: SentEmailRecord): Promise<void> {
+    const host = emailConfig.host;
+    const port = emailConfig.port;
+
+    if (!host) {
+      throw new Error("SMTP host not configured");
+    }
+
+    // Dynamic import to avoid holding socket handles in memory when unused
+    const net = await import("node:net");
+    const tls = await import("node:tls");
+
+    return new Promise((resolve, reject) => {
+      const socket = emailConfig.secure
+        ? tls.connect({ host, port, rejectUnauthorized: serverConfig.isProd })
+        : net.createConnection({ host, port });
+
+      let stage = 0;
+      const recipients = Array.isArray(record.to) ? record.to : [record.to];
+
+      socket.setTimeout(10000, () => {
+        socket.destroy();
+        reject(new Error("SMTP connection timed out"));
+      });
+
+      socket.on("error", (err) => {
+        reject(err);
+      });
+
+      socket.on("data", (chunk) => {
+        const response = chunk.toString();
+        const code = parseInt(response.slice(0, 3), 10);
+
+        if (code >= 400) {
+          socket.end("QUIT\r\n");
+          return reject(new Error(`SMTP error (${code}): ${response.trim()}`));
+        }
+
+        switch (stage) {
+          case 0: // Connected, send EHLO
+            socket.write(`EHLO pillar.build\r\n`);
+            stage++;
+            break;
+          case 1: // EHLO response, send AUTH LOGIN or MAIL FROM
+            if (emailConfig.user && emailConfig.pass) {
+              socket.write(`AUTH LOGIN\r\n`);
+              stage = 10;
+            } else {
+              socket.write(`MAIL FROM:<${record.from}>\r\n`);
+              stage = 2;
+            }
+            break;
+          case 10: // AUTH LOGIN username
+            socket.write(
+              `${Buffer.from(emailConfig.user!).toString("base64")}\r\n`,
+            );
+            stage = 11;
+            break;
+          case 11: // AUTH LOGIN password
+            socket.write(
+              `${Buffer.from(emailConfig.pass!).toString("base64")}\r\n`,
+            );
+            stage = 12;
+            break;
+          case 12: // Auth successful, send MAIL FROM
+            socket.write(`MAIL FROM:<${record.from}>\r\n`);
+            stage = 2;
+            break;
+          case 2: // MAIL FROM response, send RCPT TO for first recipient
+            socket.write(`RCPT TO:<${recipients[0]}>\r\n`);
+            stage = 3;
+            break;
+          case 3: // RCPT TO response, send DATA
+            socket.write(`DATA\r\n`);
+            stage = 4;
+            break;
+          case 4: {
+            // DATA response, send headers and body
+            const headers = [
+              `From: ${record.from}`,
+              `To: ${recipients.join(", ")}`,
+              `Subject: ${record.subject}`,
+              `Message-ID: ${record.messageId}`,
+              `Date: ${new Date().toUTCString()}`,
+              `MIME-Version: 1.0`,
+              `Content-Type: text/html; charset=UTF-8`,
+              `Content-Transfer-Encoding: 8bit`,
+              "",
+              record.html || record.text || "",
+              ".\r\n",
+            ].join("\r\n");
+
+            socket.write(headers);
+            stage = 5;
+            break;
+          }
+          case 5: // Message accepted, send QUIT and resolve
+            socket.write(`QUIT\r\n`);
+            resolve();
+            break;
+        }
+      });
+    });
+  }
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+export const emailService = new EmailService();

@@ -2,6 +2,7 @@ import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { createRedisConnection } from "@/common/redis.js";
 import { processNotificationsWork } from "@/common/integrations/notifications.js";
+import { emailService } from "@/common/services/email.service.js";
 import {
   generateLienWaiverPdf,
   generateOwnerWeeklyReportPdf,
@@ -35,6 +36,42 @@ const jobProcessor = async (job: Job) => {
         await processNotificationsWork(prisma, job.data);
         logger.info(`[Worker] Notifications dispatched!`);
         break;
+      case "send-email": {
+        logger.info(
+          `[Worker] Sending email notification to: ${job.data.to} (Subject: "${job.data.title}")`,
+        );
+        const emailResult = await emailService.sendNotificationEmail({
+          to: job.data.to,
+          recipientName: job.data.recipientName,
+          title: job.data.title,
+          message: job.data.message,
+          link: job.data.link,
+          priority: job.data.priority,
+          tenantId: job.data.tenantId,
+          notificationId: job.data.notificationId,
+        });
+
+        if (
+          emailResult.success &&
+          job.data.notificationId &&
+          job.data.tenantId
+        ) {
+          await prisma.notification.updateMany({
+            where: {
+              id: job.data.notificationId,
+              tenantId: job.data.tenantId,
+            },
+            data: {
+              emailSent: true,
+              emailSentAt: new Date(),
+            },
+          });
+        }
+        logger.info(
+          `[Worker] Email notification processed for ${job.data.to}: success=${emailResult.success}`,
+        );
+        break;
+      }
       case "generate-lien-waiver": {
         logger.info(
           `[Worker] Generating Lien Waiver PDF for project: ${job.data.projectId}`,
