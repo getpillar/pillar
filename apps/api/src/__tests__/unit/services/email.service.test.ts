@@ -1,0 +1,271 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import type { PrismaClient } from "@pillar/database";
+import { emailService } from "@/common/services/email.service.js";
+import { processNotificationsWork } from "@/common/integrations/notifications.js";
+import { notificationsQueue } from "@/common/queues.js";
+
+vi.mock("@/common/queues.js", () => ({
+  notificationsQueue: {
+    add: vi.fn().mockResolvedValue({ id: "job-1" }),
+    addBulk: vi.fn().mockResolvedValue([{ id: "job-1" }]),
+  },
+}));
+
+vi.mock("@/common/redis.js", () => ({
+  redis: {
+    publish: vi.fn().mockResolvedValue(1),
+  },
+}));
+
+describe("EmailService & Email Notification Delivery Suite", () => {
+  beforeEach(() => {
+    emailService.clearSentEmails();
+    vi.clearAllMocks();
+  });
+
+  describe("Template Rendering", () => {
+    it("should render Obsidian branded HTML email with CTA link and recipient greeting", () => {
+      const html = emailService.renderNotificationHtml({
+        title: "New RFI Assigned: #RFI-042",
+        message: "Architect requested structural load details for Section C.",
+        recipientName: "Alex Architect",
+        link: "/projects/proj-123/rfis/rfi-042",
+        priority: "high",
+      });
+
+      expect(html).toContain("PILLAR");
+      expect(html).toContain("HIGH PRIORITY");
+      expect(html).toContain("Hello Alex Architect,");
+      expect(html).toContain("New RFI Assigned: #RFI-042");
+      expect(html).toContain(
+        "Architect requested structural load details for Section C.",
+      );
+      expect(html).toContain("View Details in Pillar");
+      expect(html).toContain("/projects/proj-123/rfis/rfi-042");
+      expect(html).toContain("Notification Settings");
+    });
+
+    it("should escape HTML entities to prevent XSS in email clients", () => {
+      const html = emailService.renderNotificationHtml({
+        title: "<script>alert('xss')</script> Critical Alert",
+        message: "Check balance < $1,000 & review 'urgent' items",
+        priority: "urgent",
+      });
+
+      expect(html).not.toContain("<script>");
+      expect(html).toContain(
+        "&lt;script&gt;alert(&#039;xss&#039;)&lt;/script&gt;",
+      );
+      expect(html).toContain("&lt; $1,000 &amp; review &#039;urgent&#039;");
+      expect(html).toContain("URGENT");
+    });
+
+    it("should render clean plain text fallback", () => {
+      const text = emailService.renderNotificationText({
+        title: "Concrete Pour Inspection Scheduled",
+        message: "Pour is scheduled for 06:00 AM tomorrow at Grid Line 4.",
+        recipientName: "Sarah Superintendent",
+        link: "/inspections/ins-101",
+        priority: "normal",
+      });
+
+      expect(text).toContain("Hello Sarah Superintendent,");
+      expect(text).toContain("Concrete Pour Inspection Scheduled");
+      expect(text).toContain(
+        "Pour is scheduled for 06:00 AM tomorrow at Grid Line 4.",
+      );
+      expect(text).toContain(
+        "View details: http://localhost:3000/inspections/ins-101",
+      );
+      expect(text).toContain(
+        "Manage notifications: http://localhost:3000/settings/notifications",
+      );
+    });
+  });
+
+  describe("Email Dispatch & In-Memory Capture", () => {
+    it("should send notification email and record in sent queue", async () => {
+      const result = await emailService.sendNotificationEmail({
+        to: "pm@pillar.build",
+        recipientName: "Peter Manager",
+        title: "Budget Threshold Warning",
+        message: "Structural Steel item has reached 92% of budget.",
+        link: "/budget",
+        priority: "urgent",
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.messageId).toBeDefined();
+      expect(result.mock).toBe(true);
+
+      const sent = emailService.getSentEmails();
+      expect(sent.length).toBe(1);
+      const first = sent[0]!;
+      expect(first.to).toBe("pm@pillar.build");
+      expect(first.subject).toBe("[Pillar] Budget Threshold Warning");
+      expect(first.html).toContain("Budget Threshold Warning");
+      expect(first.text).toContain("Budget Threshold Warning");
+    });
+
+    it("should support direct sendMail with multiple recipients", async () => {
+      const result = await emailService.sendMail({
+        to: ["user1@pillar.build", "user2@pillar.build"],
+        subject: "Weekly Digest",
+        text: "Summary of platform events.",
+      });
+
+      expect(result.success).toBe(true);
+      const sent = emailService.getSentEmails();
+      expect(sent.length).toBe(1);
+      expect(sent[0]!.to).toEqual(["user1@pillar.build", "user2@pillar.build"]);
+    });
+
+    it("should clear recorded emails when requested", async () => {
+      await emailService.sendMail({
+        to: "test@example.com",
+        subject: "Test",
+      });
+      expect(emailService.getSentEmails().length).toBe(1);
+
+      emailService.clearSentEmails();
+      expect(emailService.getSentEmails().length).toBe(0);
+    });
+  });
+
+  describe("processNotificationsWork Email Queue Integration", () => {
+    it("should enqueue send-email job when user has emailEnabled: true", async () => {
+      const mockPrisma = {
+        notificationPreference: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              userId: "user-email-on",
+              inAppEnabled: true,
+              emailEnabled: true,
+              notifyTaskAssigned: true,
+            },
+          ]),
+        },
+        user: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: "user-email-on",
+              email: "active-worker@example.com",
+              name: "Active Worker",
+            },
+          ]),
+        },
+        notification: {
+          create: vi.fn().mockImplementation((args) =>
+            Promise.resolve({
+              id: "notif-uuid-1",
+              ...args.data,
+            }),
+          ),
+        },
+      } as unknown as PrismaClient;
+
+      const result = await processNotificationsWork(mockPrisma, {
+        tenantId: "tenant-1",
+        userIds: ["user-email-on"],
+        type: "TASK_ASSIGNED",
+        title: "New Task Assigned",
+        message: "You have been assigned to Finish Carpentry.",
+        preferenceKey: "notifyTaskAssigned",
+      });
+
+      expect(result.sent).toBe(1);
+      expect(result.emailsQueued).toBe(1);
+
+      expect(notificationsQueue.addBulk).toHaveBeenCalledWith([
+        expect.objectContaining({
+          name: "send-email",
+          data: expect.objectContaining({
+            to: "active-worker@example.com",
+            recipientName: "Active Worker",
+            title: "New Task Assigned",
+            message: "You have been assigned to Finish Carpentry.",
+          }),
+        }),
+      ]);
+    });
+
+    it("should NOT enqueue send-email job when user has emailEnabled: false", async () => {
+      const mockPrisma = {
+        notificationPreference: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              userId: "user-email-off",
+              inAppEnabled: true,
+              emailEnabled: false,
+              notifyTaskAssigned: true,
+            },
+          ]),
+        },
+        user: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: "user-email-off",
+              email: "optout@example.com",
+              name: "Optout User",
+            },
+          ]),
+        },
+        notification: {
+          create: vi.fn().mockImplementation((args) =>
+            Promise.resolve({
+              id: "notif-uuid-2",
+              ...args.data,
+            }),
+          ),
+        },
+      } as unknown as PrismaClient;
+
+      const result = await processNotificationsWork(mockPrisma, {
+        tenantId: "tenant-1",
+        userIds: ["user-email-off"],
+        type: "TASK_ASSIGNED",
+        title: "New Task Assigned",
+        message: "Task details",
+        preferenceKey: "notifyTaskAssigned",
+      });
+
+      expect(result.sent).toBe(1);
+      expect(result.emailsQueued).toBe(0);
+      expect(notificationsQueue.addBulk).not.toHaveBeenCalled();
+    });
+
+    it("should NOT enqueue send-email job when preferenceKey is disabled for user", async () => {
+      const mockPrisma = {
+        notificationPreference: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              userId: "user-task-disabled",
+              inAppEnabled: true,
+              emailEnabled: true,
+              notifyTaskAssigned: false, // disabled for tasks
+            },
+          ]),
+        },
+        user: {
+          findMany: vi.fn().mockResolvedValue([]),
+        },
+        notification: {
+          create: vi.fn(),
+        },
+      } as unknown as PrismaClient;
+
+      const result = await processNotificationsWork(mockPrisma, {
+        tenantId: "tenant-1",
+        userIds: ["user-task-disabled"],
+        type: "TASK_ASSIGNED",
+        title: "New Task Assigned",
+        message: "Task details",
+        preferenceKey: "notifyTaskAssigned",
+      });
+
+      expect(result.sent).toBe(0);
+      expect(result.emailsQueued).toBe(0);
+      expect(notificationsQueue.addBulk).not.toHaveBeenCalled();
+    });
+  });
+});
