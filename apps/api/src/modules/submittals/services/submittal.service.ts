@@ -225,17 +225,13 @@ export const updateSubmittal = async (
 };
 
 export const deleteSubmittal = async (id: string, tenantId: string) => {
-  const target = await prisma.submittal.findFirst({
+  const result = await prisma.submittal.deleteMany({
     where: { id, tenantId },
   });
 
-  if (!target) {
+  if (result.count === 0) {
     return { error: "NOT_FOUND" };
   }
-
-  await prisma.submittal.delete({
-    where: { id },
-  });
 
   return { data: true };
 };

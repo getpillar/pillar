@@ -390,7 +390,7 @@ export const updateDocument = async (
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.document.findFirst({ where: { id } });
+  const updated = await prisma.document.findFirst({ where: { id, tenantId } });
 
   const serializedDocument = {
     ...updated,
@@ -425,8 +425,8 @@ export const deleteDocument = async (id: string, tenantId: string) => {
     }
   }
 
-  await prisma.document.delete({
-    where: { id },
+  await prisma.document.deleteMany({
+    where: { id, tenantId },
   });
 
   await cacheService.invalidateByTenantAndPattern(

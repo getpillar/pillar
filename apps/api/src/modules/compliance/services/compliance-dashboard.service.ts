@@ -72,7 +72,9 @@ export const acknowledgeAlert = async (
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.complianceAlert.findFirst({ where: { id } });
+  const updated = await prisma.complianceAlert.findFirst({
+    where: { id, tenantId },
+  });
   return { data: updated };
 };
 

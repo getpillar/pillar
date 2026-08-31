@@ -149,21 +149,17 @@ export const updateProjectContact = async (
 };
 
 export const deleteProjectContact = async (id: string, tenantId: string) => {
-  const existing = await prisma.projectContact.findFirst({
+  const result = await prisma.projectContact.deleteMany({
     where: { id, tenantId },
   });
 
-  if (!existing) {
+  if (result.count === 0) {
     logger.warn(
       { contactId: id, tenantId },
       "Project contact not found when deleting",
     );
     return { error: "NOT_FOUND" };
   }
-
-  await prisma.projectContact.delete({
-    where: { id },
-  });
 
   logger.info({ contactId: id }, "Project contact deleted");
   return { data: true };

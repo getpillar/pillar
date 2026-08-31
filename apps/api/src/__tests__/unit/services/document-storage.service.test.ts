@@ -17,6 +17,7 @@ vi.mock("@pillar/database", () => ({
       update: vi.fn(),
       updateMany: vi.fn(),
       delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
     documentVersion: {
       findFirst: vi.fn(),
@@ -163,15 +164,17 @@ describe("Document Storage Service", () => {
         ],
       } as any);
 
-      vi.mocked(prisma.document.delete).mockResolvedValue({} as any);
+      vi.mocked(prisma.document.deleteMany).mockResolvedValue({
+        count: 1,
+      } as any);
 
       const result = await DocumentService.deleteDocument("doc-1", tenantId);
 
       expect(result.data).toBe(true);
       expect(storageService.deleteFile).toHaveBeenCalledWith("path/v1.pdf");
       expect(storageService.deleteFile).toHaveBeenCalledWith("path/v2.pdf");
-      expect(prisma.document.delete).toHaveBeenCalledWith({
-        where: { id: "doc-1" },
+      expect(prisma.document.deleteMany).toHaveBeenCalledWith({
+        where: { id: "doc-1", tenantId },
       });
     });
   });

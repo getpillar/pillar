@@ -192,7 +192,7 @@ export const updatePhoto = async (
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.photo.findFirst({ where: { id } });
+  const updated = await prisma.photo.findFirst({ where: { id, tenantId } });
   return { data: updated };
 };
 

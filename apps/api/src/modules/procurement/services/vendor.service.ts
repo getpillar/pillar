@@ -87,21 +87,14 @@ export const updateVendor = async (
 };
 
 export const deleteVendor = async (id: string, tenantId: string) => {
-  const vendor = await prisma.vendor.findUnique({
-    where: {
-      id,
-      tenantId,
-    },
-  });
-
-  if (!vendor) {
-    return { error: "NOT_FOUND" };
-  }
-
-  await prisma.vendor.update({
-    where: { id },
+  const result = await prisma.vendor.updateMany({
+    where: { id, tenantId },
     data: { isActive: false },
   });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
 
   return { data: true };
 };

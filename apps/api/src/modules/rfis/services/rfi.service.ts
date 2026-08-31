@@ -298,13 +298,21 @@ export const submitRFI = async (
     return { error: "INVALID_TRANSITION", status: rfi.status };
   }
 
-  const updated = await prisma.rFI.update({
-    where: { id },
+  const result = await prisma.rFI.updateMany({
+    where: { id, tenantId },
     data: {
       status: "open",
       dateSubmitted: new Date(),
       ballInCourt: rfi.assignedToId ? "architect" : rfi.ballInCourt,
     },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updated = await prisma.rFI.findFirst({
+    where: { id, tenantId },
   });
 
   await prisma.activityLog.create({
@@ -364,8 +372,8 @@ export const respondToRFI = async (
     rfiUpdateData.answeredById = userId;
   }
 
-  await prisma.rFI.update({
-    where: { id },
+  await prisma.rFI.updateMany({
+    where: { id, tenantId },
     data: rfiUpdateData,
   });
 
@@ -429,13 +437,21 @@ export const closeRFI = async (
     return { error: "INVALID_TRANSITION", status: rfi.status };
   }
 
-  const updated = await prisma.rFI.update({
-    where: { id },
+  const result = await prisma.rFI.updateMany({
+    where: { id, tenantId },
     data: {
       status: "closed",
       dateClosed: new Date(),
       officialAnswer: officialAnswer || rfi.officialAnswer,
     },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updated = await prisma.rFI.findFirst({
+    where: { id, tenantId },
   });
 
   await prisma.activityLog.create({
@@ -466,9 +482,17 @@ export const voidRFI = async (id: string, tenantId: string, userId: string) => {
     return { error: "INVALID_TRANSITION", status: rfi.status };
   }
 
-  const updated = await prisma.rFI.update({
-    where: { id },
+  const result = await prisma.rFI.updateMany({
+    where: { id, tenantId },
     data: { status: "void" },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updated = await prisma.rFI.findFirst({
+    where: { id, tenantId },
   });
 
   await prisma.activityLog.create({
@@ -499,7 +523,13 @@ export const deleteRFI = async (id: string, tenantId: string) => {
     return { error: "INVALID_STATE" };
   }
 
-  await prisma.rFI.delete({ where: { id } });
+  const result = await prisma.rFI.deleteMany({
+    where: { id, tenantId },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
 
   return { data: true };
 };

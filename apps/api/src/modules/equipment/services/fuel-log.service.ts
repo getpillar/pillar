@@ -275,13 +275,13 @@ export const updateFuelLog = async (
 };
 
 export const deleteFuelLog = async (id: string, tenantId: string) => {
-  const existing = await prisma.fuelLog.findFirst({ where: { id, tenantId } });
+  const result = await prisma.fuelLog.deleteMany({
+    where: { id, tenantId },
+  });
 
-  if (!existing) {
+  if (result.count === 0) {
     return { error: "NOT_FOUND" };
   }
-
-  await prisma.fuelLog.delete({ where: { id } });
 
   return { data: true };
 };

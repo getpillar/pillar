@@ -141,4 +141,79 @@ describe("Tenant Isolation", () => {
       false,
     );
   });
+
+  it("should prevent Tenant B from deleting or modifying Tenant A's RFIs", async () => {
+    // Tenant A creates an RFI
+    const rfiResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/rfis",
+      payload: {
+        projectId: tenantA.projectId!,
+        subject: "Tenant A Foundation RFI",
+        question: "Is rebar grade 60 approved?",
+        dateRequired: new Date(Date.now() + 86400000).toISOString(),
+      },
+      headers: {
+        Authorization: `Bearer ${tenantA.token}`,
+        "X-Tenant-ID": tenantA.id,
+      },
+    });
+    expect(rfiResponse.statusCode).toBe(201);
+    const rfiId = rfiResponse.json().data.id;
+
+    // Tenant B attempts to delete Tenant A's RFI
+    const deleteAttempt = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/rfis/${rfiId}`,
+      headers: {
+        Authorization: `Bearer ${tenantB.token}`,
+        "X-Tenant-ID": tenantB.id,
+      },
+    });
+    expect(deleteAttempt.statusCode).toBe(404);
+
+    // Tenant B attempts to submit Tenant A's RFI
+    const submitAttempt = await app.inject({
+      method: "POST",
+      url: `/api/v1/rfis/${rfiId}/submit`,
+      headers: {
+        Authorization: `Bearer ${tenantB.token}`,
+        "X-Tenant-ID": tenantB.id,
+      },
+    });
+    expect(submitAttempt.statusCode).toBe(404);
+  });
+
+  it("should prevent Tenant B from deleting or modifying Tenant A's permits", async () => {
+    // Tenant A creates a permit
+    const permitResponse = await app.inject({
+      method: "POST",
+      url: "/api/v1/permits",
+      payload: {
+        projectId: tenantA.projectId!,
+        permitType: "Building",
+        permitNumber: "PERM-TENANT-A-001",
+      },
+      headers: {
+        Authorization: `Bearer ${tenantA.token}`,
+        "X-Tenant-ID": tenantA.id,
+      },
+    });
+    expect(permitResponse.statusCode).toBe(201);
+    const permitId = permitResponse.json().data.id;
+
+    // Tenant B attempts to approve/update Tenant A's permit
+    const approveAttempt = await app.inject({
+      method: "POST",
+      url: `/api/v1/permits/${permitId}/approve`,
+      payload: {
+        permitNumber: "FORGED-001",
+      },
+      headers: {
+        Authorization: `Bearer ${tenantB.token}`,
+        "X-Tenant-ID": tenantB.id,
+      },
+    });
+    expect(approveAttempt.statusCode).toBe(400); // INVALID_STATE or 404
+  });
 });

@@ -256,15 +256,13 @@ export const updateMileageLog = async (
 };
 
 export const deleteMileageLog = async (id: string, tenantId: string) => {
-  const existing = await prisma.mileageLog.findFirst({
+  const result = await prisma.mileageLog.deleteMany({
     where: { id, tenantId },
   });
 
-  if (!existing) {
+  if (result.count === 0) {
     return { error: "NOT_FOUND" };
   }
-
-  await prisma.mileageLog.delete({ where: { id } });
 
   return { data: true };
 };

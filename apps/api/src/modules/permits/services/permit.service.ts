@@ -105,7 +105,7 @@ export const updatePermit = async (
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.permit.findFirst({ where: { id } });
+  const updated = await prisma.permit.findFirst({ where: { id, tenantId } });
   return { data: updated };
 };
 
@@ -119,7 +119,7 @@ export const submitPermit = async (id: string, tenantId: string) => {
     return { error: "INVALID_STATE" };
   }
 
-  const updated = await prisma.permit.findFirst({ where: { id } });
+  const updated = await prisma.permit.findFirst({ where: { id, tenantId } });
   return { data: updated };
 };
 
@@ -142,7 +142,7 @@ export const approvePermit = async (
     return { error: "INVALID_STATE" };
   }
 
-  const updated = await prisma.permit.findFirst({ where: { id } });
+  const updated = await prisma.permit.findFirst({ where: { id, tenantId } });
   return { data: updated };
 };
 
