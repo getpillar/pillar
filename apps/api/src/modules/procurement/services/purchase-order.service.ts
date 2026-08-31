@@ -187,9 +187,13 @@ export const deletePurchaseOrder = async (id: string, tenantId: string) => {
     return { error: "BAD_REQUEST" };
   }
 
-  await prisma.purchaseOrder.delete({
-    where: { id },
+  const result = await prisma.purchaseOrder.deleteMany({
+    where: { id, tenantId },
   });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
 
   return { data: true };
 };
@@ -558,8 +562,8 @@ export const receivePurchaseOrderItems = async (
       });
     }
 
-    return tx.purchaseOrder.findUnique({
-      where: { id },
+    return tx.purchaseOrder.findFirst({
+      where: { id, tenantId },
       include: {
         items: { where: { deletedAt: null } },
         statusHistory: {

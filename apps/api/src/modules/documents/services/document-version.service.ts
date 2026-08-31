@@ -163,7 +163,12 @@ export const deleteVersion = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
-  await prisma.documentVersion.delete({ where: { id } });
+  const result = await prisma.documentVersion.deleteMany({
+    where: { id, tenantId },
+  });
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
   return { data: true };
 };
 
