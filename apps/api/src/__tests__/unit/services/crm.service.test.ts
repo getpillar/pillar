@@ -1,62 +1,109 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { CrmService } from "@/modules/crm/services/crm.service.js";
 import type { PrismaClient } from "@pillar/database";
 
+const { mockTx } = vi.hoisted(() => {
+  return {
+    mockTx: {
+      lead: {
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        updateMany: vi.fn(),
+      },
+      unit: {
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
+      },
+      booking: {
+        create: vi.fn(),
+      },
+      leadActivity: {
+        create: vi.fn(),
+      },
+    },
+  };
+});
+
+vi.mock("@pillar/database", async () => {
+  const actual = await vi.importActual<any>("@pillar/database");
+  return {
+    ...actual,
+    runInTransaction: vi.fn((cb) => cb(mockTx)),
+  };
+});
+
 describe("CrmService Unit Suite", () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mockPrisma: any;
   let crmService: CrmService;
 
   beforeEach(() => {
-    mockPrisma = {
-      lead: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            id: "lead-1",
-            tenantId: "tenant-101",
-            name: "Alice Johnson",
-            email: "alice@example.com",
-            phone: "+15550001",
-            status: "new",
-            source: "website",
-            notes: "Interested in 2BHK corner unit",
-            assignedTo: { id: "user-1", name: "Agent Smith", avatarUrl: null },
-            createdAt: new Date(),
-          },
-        ]),
-        count: vi.fn().mockResolvedValue(15),
-        create: vi.fn().mockImplementation((args) =>
-          Promise.resolve({
-            id: "lead-new-1",
-            ...args.data,
-            assignedTo: null,
-          }),
-        ),
-        findUniqueOrThrow: vi.fn().mockResolvedValue({
-          id: "lead-1",
-          tenantId: "tenant-101",
-          name: "Alice Johnson",
-          activities: [],
-          siteVisits: [],
-          bookings: [],
-        }),
-        update: vi.fn().mockImplementation((args) =>
-          Promise.resolve({
-            id: args.where.id,
-            tenantId: args.where.tenantId,
-            ...args.data,
-          }),
-        ),
+    vi.clearAllMocks();
+
+    mockPrisma = mockTx;
+
+    mockPrisma.lead.findMany.mockResolvedValue([
+      {
+        id: "lead-1",
+        tenantId: "tenant-101",
+        name: "Alice Johnson",
+        email: "alice@example.com",
+        phone: "+15550001",
+        status: "new",
+        source: "website",
+        notes: "Interested in 2BHK corner unit",
+        assignedTo: { id: "user-1", name: "Agent Smith", avatarUrl: null },
+        createdAt: new Date(),
       },
-      leadActivity: {
-        create: vi.fn().mockImplementation((args) =>
-          Promise.resolve({
-            id: "act-1",
-            ...args.data,
-          }),
-        ),
-      },
-    };
+    ]);
+    mockPrisma.lead.count.mockResolvedValue(15);
+    mockPrisma.lead.create.mockImplementation((args: any) =>
+      Promise.resolve({
+        id: "lead-new-1",
+        ...args.data,
+        assignedTo: null,
+      }),
+    );
+    mockPrisma.lead.findFirst.mockResolvedValue({
+      id: "lead-101",
+      tenantId: "tenant-101",
+      name: "Alice Johnson",
+      activities: [],
+      siteVisits: [],
+      bookings: [],
+    });
+    mockPrisma.lead.update.mockImplementation((args: any) =>
+      Promise.resolve({
+        id: args.where.id,
+        name: args.data.name,
+      }),
+    );
+    mockPrisma.lead.updateMany.mockResolvedValue({ count: 1 });
+
+    mockPrisma.unit.findFirst.mockResolvedValue({
+      id: "unit-201",
+      tenantId: "tenant-101",
+      status: "available",
+      deletedAt: null,
+    });
+    mockPrisma.unit.updateMany.mockResolvedValue({ count: 1 });
+
+    mockPrisma.booking.create.mockImplementation((args: any) =>
+      Promise.resolve({
+        id: "booking-301",
+        ...args.data,
+      }),
+    );
+
+    mockPrisma.leadActivity.create.mockImplementation((args: any) =>
+      Promise.resolve({
+        id: "act-1",
+        ...args.data,
+      }),
+    );
 
     crmService = new CrmService(mockPrisma as unknown as PrismaClient);
   });
@@ -173,6 +220,164 @@ describe("CrmService Unit Suite", () => {
           }),
         }),
       );
+    });
+  });
+
+  describe("getLeadById & updateLead", () => {
+    it("should throw 404 when lead is not found in tenant", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue(null);
+
+      await expect(
+        crmService.getLeadById("tenant-101", "non-existent-lead"),
+      ).rejects.toMatchObject({
+        statusCode: 404,
+        code: "NOT_FOUND",
+      });
+    });
+
+    it("should update lead when found in tenant", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue({
+        id: "lead-1",
+        tenantId: "tenant-101",
+        name: "Alice Johnson",
+      });
+
+      const updated = await crmService.updateLead("tenant-101", "lead-1", {
+        name: "Alice J. Smith",
+      });
+
+      expect(updated.name).toBe("Alice J. Smith");
+      expect(mockPrisma.lead.update).toHaveBeenCalledWith({
+        where: { id: "lead-1" },
+        data: { name: "Alice J. Smith" },
+      });
+    });
+  });
+
+  describe("createBooking Tenant & State Validation", () => {
+    it("should successfully create a booking when lead and unit are valid and available", async () => {
+      const bookingData = {
+        leadId: "lead-101",
+        unitId: "unit-201",
+        agreementValue: 500000,
+        bookingAmount: 50000,
+      };
+
+      const result = await crmService.createBooking("tenant-101", bookingData);
+
+      expect(result).toBeDefined();
+      expect(result.status).toBe("booked");
+      expect(result.tenantId).toBe("tenant-101");
+      expect(mockPrisma.booking.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenantId: "tenant-101",
+          leadId: "lead-101",
+          unitId: "unit-201",
+          status: "booked",
+        }),
+      });
+      expect(mockPrisma.unit.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: "unit-201",
+          tenantId: "tenant-101",
+          status: "available",
+          deletedAt: null,
+        },
+        data: { status: "booked" },
+      });
+      expect(mockPrisma.lead.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: "lead-101",
+          tenantId: "tenant-101",
+          deletedAt: null,
+        },
+        data: { status: "booked" },
+      });
+    });
+
+    it("should reject booking if lead does not belong to tenant", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue(null);
+
+      await expect(
+        crmService.createBooking("tenant-101", {
+          leadId: "cross-tenant-lead",
+          unitId: "unit-201",
+          agreementValue: 500000,
+          bookingAmount: 50000,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 404,
+        code: "NOT_FOUND",
+      });
+    });
+
+    it("should reject booking if unit does not belong to tenant", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue({
+        id: "lead-101",
+        tenantId: "tenant-101",
+      });
+      mockPrisma.unit.findFirst.mockResolvedValue(null);
+
+      await expect(
+        crmService.createBooking("tenant-101", {
+          leadId: "lead-101",
+          unitId: "cross-tenant-unit",
+          agreementValue: 500000,
+          bookingAmount: 50000,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 404,
+        code: "NOT_FOUND",
+      });
+    });
+
+    it("should reject booking if unit is not in available status", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue({
+        id: "lead-101",
+        tenantId: "tenant-101",
+      });
+      mockPrisma.unit.findFirst.mockResolvedValue({
+        id: "unit-201",
+        tenantId: "tenant-101",
+        status: "booked", // Already booked!
+      });
+
+      await expect(
+        crmService.createBooking("tenant-101", {
+          leadId: "lead-101",
+          unitId: "unit-201",
+          agreementValue: 500000,
+          bookingAmount: 50000,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        code: "UNIT_NOT_AVAILABLE",
+      });
+    });
+
+    it("should reject booking on race condition where unit becomes unavailable during update", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue({
+        id: "lead-101",
+        tenantId: "tenant-101",
+      });
+      mockPrisma.unit.findFirst.mockResolvedValue({
+        id: "unit-201",
+        tenantId: "tenant-101",
+        status: "available",
+      });
+      mockPrisma.unit.updateMany.mockResolvedValue({ count: 0 }); // Concurrent transaction took it!
+
+      await expect(
+        crmService.createBooking("tenant-101", {
+          leadId: "lead-101",
+          unitId: "unit-201",
+          agreementValue: 500000,
+          bookingAmount: 50000,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        code: "CONFLICT",
+      });
     });
   });
 });

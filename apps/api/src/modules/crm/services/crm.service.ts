@@ -91,8 +91,8 @@ export class CrmService {
   }
 
   async getLeadById(tenantId: string, leadId: string) {
-    return this.prisma.lead.findUniqueOrThrow({
-      where: { id: leadId, tenantId },
+    const lead = await this.prisma.lead.findFirst({
+      where: { id: leadId, tenantId, deletedAt: null },
       include: {
         activities: {
           include: {
@@ -117,11 +117,33 @@ export class CrmService {
         },
       },
     });
+
+    if (!lead) {
+      const err = new Error("Lead not found");
+      (err as unknown as { statusCode: number; code: string }).statusCode = 404;
+      (err as unknown as { statusCode: number; code: string }).code =
+        "NOT_FOUND";
+      throw err;
+    }
+
+    return lead;
   }
 
   async updateLead(tenantId: string, leadId: string, data: UpdateLeadInput) {
+    const existing = await this.prisma.lead.findFirst({
+      where: { id: leadId, tenantId, deletedAt: null },
+    });
+
+    if (!existing) {
+      const err = new Error("Lead not found");
+      (err as unknown as { statusCode: number; code: string }).statusCode = 404;
+      (err as unknown as { statusCode: number; code: string }).code =
+        "NOT_FOUND";
+      throw err;
+    }
+
     return this.prisma.lead.update({
-      where: { id: leadId, tenantId },
+      where: { id: leadId },
       data,
     });
   }
@@ -134,6 +156,18 @@ export class CrmService {
     userId: string,
     data: CreateLeadActivityInput,
   ) {
+    const lead = await this.prisma.lead.findFirst({
+      where: { id: leadId, tenantId, deletedAt: null },
+    });
+
+    if (!lead) {
+      const err = new Error("Lead not found");
+      (err as unknown as { statusCode: number; code: string }).statusCode = 404;
+      (err as unknown as { statusCode: number; code: string }).code =
+        "NOT_FOUND";
+      throw err;
+    }
+
     return this.prisma.leadActivity.create({
       data: {
         tenantId,
@@ -149,7 +183,82 @@ export class CrmService {
 
   async createBooking(tenantId: string, data: CreateBookingInput) {
     return runInTransaction(async (tx) => {
-      // 1. Create the booking
+      // 1. Verify Lead belongs to this tenant and is not deleted
+      const lead = await tx.lead.findFirst({
+        where: { id: data.leadId, tenantId, deletedAt: null },
+      });
+      if (!lead) {
+        const err = new Error("Lead not found");
+        (err as unknown as { statusCode: number; code: string }).statusCode =
+          404;
+        (err as unknown as { statusCode: number; code: string }).code =
+          "NOT_FOUND";
+        throw err;
+      }
+
+      // 2. Verify Unit belongs to this tenant and is not deleted
+      const unit = await tx.unit.findFirst({
+        where: { id: data.unitId, tenantId, deletedAt: null },
+      });
+      if (!unit) {
+        const err = new Error("Unit not found");
+        (err as unknown as { statusCode: number; code: string }).statusCode =
+          404;
+        (err as unknown as { statusCode: number; code: string }).code =
+          "NOT_FOUND";
+        throw err;
+      }
+
+      // 3. Verify Unit availability
+      if (unit.status !== "available") {
+        const err = new Error(
+          `Unit is not available for booking (current status: ${unit.status})`,
+        );
+        (err as unknown as { statusCode: number; code: string }).statusCode =
+          400;
+        (err as unknown as { statusCode: number; code: string }).code =
+          "UNIT_NOT_AVAILABLE";
+        throw err;
+      }
+
+      // 4. Atomically update unit status to booked with tenantId scoping
+      const unitUpdateResult = await tx.unit.updateMany({
+        where: {
+          id: data.unitId,
+          tenantId,
+          status: "available",
+          deletedAt: null,
+        },
+        data: { status: "booked" },
+      });
+      if (unitUpdateResult.count === 0) {
+        const err = new Error("Unit is no longer available for booking");
+        (err as unknown as { statusCode: number; code: string }).statusCode =
+          409;
+        (err as unknown as { statusCode: number; code: string }).code =
+          "CONFLICT";
+        throw err;
+      }
+
+      // 5. Atomically update lead status to booked with tenantId scoping
+      const leadUpdateResult = await tx.lead.updateMany({
+        where: {
+          id: data.leadId,
+          tenantId,
+          deletedAt: null,
+        },
+        data: { status: "booked" },
+      });
+      if (leadUpdateResult.count === 0) {
+        const err = new Error("Lead not found");
+        (err as unknown as { statusCode: number; code: string }).statusCode =
+          404;
+        (err as unknown as { statusCode: number; code: string }).code =
+          "NOT_FOUND";
+        throw err;
+      }
+
+      // 6. Create the booking with tenantId scoping
       const booking = await tx.booking.create({
         data: {
           tenantId,
@@ -159,18 +268,6 @@ export class CrmService {
           bookingAmount: data.bookingAmount,
           status: "booked",
         },
-      });
-
-      // 2. Update the unit status to booked
-      await tx.unit.update({
-        where: { id: data.unitId },
-        data: { status: "booked" },
-      });
-
-      // 3. Update the lead status to booked
-      await tx.lead.update({
-        where: { id: data.leadId },
-        data: { status: "booked" },
       });
 
       return booking;
