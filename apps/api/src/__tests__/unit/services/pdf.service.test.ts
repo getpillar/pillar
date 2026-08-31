@@ -17,16 +17,14 @@ vi.mock("@pillar/database", () => {
         .mockResolvedValue({ id: "proj-101", name: "Grand Tower Center" }),
     },
     weatherDelay: {
-      findMany: vi
-        .fn()
-        .mockResolvedValue([
-          {
-            id: "wd-1",
-            delayDate: new Date(),
-            delayHours: 4,
-            reason: "Heavy Rain",
-          },
-        ]),
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: "wd-1",
+          delayDate: new Date(),
+          delayHours: 4,
+          reason: "Heavy Rain",
+        },
+      ]),
     },
     task: {
       findMany: vi
