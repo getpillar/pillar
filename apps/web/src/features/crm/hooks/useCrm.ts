@@ -7,6 +7,8 @@ import type {
   CreateBookingInput,
   CreateLeadActivityInput,
   Lead,
+  LeadFilterQuery,
+  PaginatedLeadsResponse,
 } from "@pillar/shared";
 
 type LeadWithActivities = Lead & {
@@ -19,11 +21,25 @@ type LeadWithActivities = Lead & {
   }[];
 };
 
-export const useLeads = (filters?: { status?: string; projectId?: string }) => {
+export const useLeads = (filters?: LeadFilterQuery) => {
   return useQuery({
     queryKey: ["leads", filters],
     queryFn: () =>
-      crmApi.getLeads(filters).then((res) => (res as { data: Lead[] }).data),
+      crmApi.getLeads(filters).then((res) => {
+        const payload = (res as { data: Lead[] | PaginatedLeadsResponse }).data;
+        if (Array.isArray(payload)) {
+          return {
+            items: payload,
+            pagination: {
+              page: 1,
+              limit: payload.length,
+              total: payload.length,
+              totalPages: 1,
+            },
+          };
+        }
+        return payload;
+      }),
   });
 };
 
