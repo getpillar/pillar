@@ -63,6 +63,34 @@ export const CreateLeadActivitySchema = z.object({
 });
 export type CreateLeadActivityInput = z.infer<typeof CreateLeadActivitySchema>;
 
+export const LeadFilterQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  status: z.string().optional(),
+  projectId: z.string().uuid().optional(),
+  search: z.string().optional(),
+  assignedToId: z.string().uuid().optional(),
+  source: z.string().optional(),
+});
+export type LeadFilterQuery = z.input<typeof LeadFilterQuerySchema>;
+export type ParsedLeadFilterQuery = z.infer<typeof LeadFilterQuerySchema>;
+
+export interface PaginatedLeadsResponse {
+  items: Lead[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  meta?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 export interface Lead {
   id: string;
   tenantId: string;

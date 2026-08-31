@@ -15,6 +15,7 @@ import {
   UpdateLeadSchema,
   CreateBookingSchema,
   CreateLeadActivitySchema,
+  LeadFilterQuerySchema,
 } from "@pillar/shared";
 
 export const crmRoutes: FastifyPluginAsync = async (fastify) => {
@@ -32,12 +33,7 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get("/leads", async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const filters = z
-      .object({
-        status: z.string().optional(),
-        projectId: z.string().uuid().optional(),
-      })
-      .parse(request.query);
+    const filters = LeadFilterQuerySchema.parse(request.query);
     const leads = await crmService.getLeads(tenantId, filters);
     return sendSuccess(reply, leads);
   });

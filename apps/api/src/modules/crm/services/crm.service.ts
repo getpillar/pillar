@@ -25,25 +25,69 @@ export class CrmService {
 
   async getLeads(
     tenantId: string,
-    filters?: { status?: string; projectId?: string },
+    filters?: {
+      page?: number;
+      limit?: number;
+      status?: string;
+      projectId?: string;
+      search?: string;
+      assignedToId?: string;
+      source?: string;
+    },
   ) {
+    const page = Math.max(1, filters?.page ?? 1);
+    const limit = Math.min(100, Math.max(1, filters?.limit ?? 50));
+    const skip = (page - 1) * limit;
+
     const where: Prisma.LeadWhereInput = { tenantId, deletedAt: null };
     if (filters?.status) where.status = filters.status;
     if (filters?.projectId) where.projectId = filters.projectId;
+    if (filters?.assignedToId) where.assignedToId = filters.assignedToId;
+    if (filters?.source) where.source = filters.source;
+    if (filters?.search) {
+      const search = filters.search.trim();
+      where.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { phone: { contains: search, mode: "insensitive" } },
+        { notes: { contains: search, mode: "insensitive" } },
+      ];
+    }
 
-    return this.prisma.lead.findMany({
-      where,
-      include: {
-        assignedTo: {
-          select: {
-            id: true,
-            name: true,
-            avatarUrl: true,
+    const [items, total] = await Promise.all([
+      this.prisma.lead.findMany({
+        where,
+        include: {
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              avatarUrl: true,
+            },
           },
         },
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+      }),
+      this.prisma.lead.count({ where }),
+    ]);
+
+    return {
+      items,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
       },
-      orderBy: { createdAt: "desc" },
-    });
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async getLeadById(tenantId: string, leadId: string) {
