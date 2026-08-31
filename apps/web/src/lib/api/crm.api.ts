@@ -4,10 +4,11 @@ import type {
   UpdateLeadInput,
   CreateBookingInput,
   CreateLeadActivityInput,
+  LeadFilterQuery,
 } from "@pillar/shared";
 
 export const crmApi = {
-  getLeads: (filters?: { status?: string; projectId?: string }) => {
+  getLeads: (filters?: LeadFilterQuery) => {
     return apiClient.get("/crm/leads", { params: filters });
   },
   getLead: (id: string) => {

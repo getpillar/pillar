@@ -5,7 +5,7 @@ import {
   Draggable,
   DropResult,
 } from "@hello-pangea/dnd";
-import { Plus, Phone, Mail, MoreVertical } from "lucide-react";
+import { Plus, Phone, Mail, MoreVertical, Search } from "lucide-react";
 import { useLeads, useUpdateLead } from "@/features/crm/hooks/useCrm";
 import type { Lead, LeadStatus } from "@pillar/shared";
 import { Link } from "react-router-dom";
@@ -45,17 +45,23 @@ const STATUS_COLUMNS: { id: LeadStatus; title: string; color: string }[] = [
 ];
 
 export function LeadsPipelinePage() {
-  const { data: leadsResponse, isLoading } = useLeads();
+  const [searchTerm, setSearchTerm] = useState("");
+  const { data: leadsResponse, isLoading } = useLeads({
+    search: searchTerm || undefined,
+    limit: 100,
+  });
   const updateLead = useUpdateLead();
   const [columns, setColumns] = useState<Record<string, Lead[]>>({});
 
   useEffect(() => {
     if (leadsResponse) {
+      const leads = Array.isArray(leadsResponse)
+        ? leadsResponse
+        : leadsResponse.items || [];
+
       const grouped: Record<string, Lead[]> = {};
       STATUS_COLUMNS.forEach((col) => {
-        grouped[col.id] = leadsResponse.filter(
-          (l: Lead) => l.status === col.id,
-        );
+        grouped[col.id] = leads.filter((l: Lead) => l.status === col.id);
       });
       setColumns(grouped);
     }
@@ -99,21 +105,46 @@ export function LeadsPipelinePage() {
     }
   };
 
-  if (isLoading) return <div className="p-8">Loading CRM Pipeline...</div>;
+  if (isLoading && !leadsResponse)
+    return <div className="p-8">Loading CRM Pipeline...</div>;
+
+  const totalCount =
+    !Array.isArray(leadsResponse) && leadsResponse?.pagination
+      ? leadsResponse.pagination.total
+      : Object.values(columns).reduce((acc, col) => acc + col.length, 0);
 
   return (
     <div className="h-full flex flex-col bg-gray-50">
-      <div className="p-6 bg-white border-b border-gray-200 flex justify-between items-center shrink-0">
+      <div className="p-6 bg-white border-b border-gray-200 flex flex-col sm:flex-row justify-between sm:items-center gap-4 shrink-0">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Sales Pipeline</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold text-gray-900">Sales Pipeline</h1>
+            <span className="bg-gray-100 text-gray-700 text-xs font-semibold px-2.5 py-1 rounded-full">
+              {totalCount} {totalCount === 1 ? "Lead" : "Leads"}
+            </span>
+          </div>
           <p className="text-sm text-gray-500 mt-1">
-            Manage and track property leads
+            Manage and track property leads with real-time pipeline status
           </p>
         </div>
-        <button className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700">
-          <Plus className="w-4 h-4" />
-          New Lead
-        </button>
+
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search leads..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 w-48 sm:w-64"
+            />
+          </div>
+
+          <button className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700">
+            <Plus className="w-4 h-4" />
+            New Lead
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-x-auto p-6">
