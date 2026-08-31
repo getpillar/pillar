@@ -17,14 +17,18 @@ vi.mock("@pillar/database", () => {
         findFirst: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn(),
         aggregate: vi.fn(),
       },
       changeOrderItem: {
         createMany: vi.fn(),
+        findMany: vi.fn(),
+        updateMany: vi.fn(),
       },
       paymentApplication: {
         findMany: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn(),
       },
     },
     runInTransaction: vi.fn((cb) => cb(prisma)),
@@ -100,7 +104,7 @@ describe("Change Order & Budget Reconciliation Service", () => {
   });
 
   describe("approveChangeOrder & PayApp Sync", () => {
-    it("should recalculate budget items and propagate netChangeByChangeOrders to open payment applications", async () => {
+    it("should recalculate budget items and propagate netChangeByChangeOrders to open payment applications with tenantId scoping", async () => {
       const mockCO = {
         id: "co-1",
         projectId,
@@ -114,6 +118,10 @@ describe("Change Order & Budget Reconciliation Service", () => {
         .mockResolvedValueOnce(mockCO as any)
         .mockResolvedValueOnce({ ...mockCO, status: "approved" } as any);
 
+      vi.mocked(prisma.changeOrder.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+
       vi.mocked(prisma.changeOrder.aggregate).mockResolvedValue({
         _sum: { approvedCost: 15000 },
       } as any);
@@ -126,6 +134,10 @@ describe("Change Order & Budget Reconciliation Service", () => {
         },
       ] as any);
 
+      vi.mocked(prisma.paymentApplication.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+
       const result = await ChangeOrderService.approveChangeOrder(
         "co-1",
         tenantId,
@@ -134,8 +146,12 @@ describe("Change Order & Budget Reconciliation Service", () => {
       );
 
       expect(result.data?.status).toBe("approved");
-      expect(prisma.paymentApplication.update).toHaveBeenCalledWith({
-        where: { id: "app-1" },
+      expect(prisma.changeOrder.updateMany).toHaveBeenCalledWith({
+        where: { id: "co-1", tenantId },
+        data: expect.objectContaining({ status: "approved" }),
+      });
+      expect(prisma.paymentApplication.updateMany).toHaveBeenCalledWith({
+        where: { id: "app-1", tenantId },
         data: {
           netChangeByChangeOrders: 15000,
           contractSumToDate: 115000,

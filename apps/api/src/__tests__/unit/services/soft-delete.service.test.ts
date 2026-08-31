@@ -220,12 +220,17 @@ describe("Change Order & Budget Security & Soft Delete Services (Task C-4 + H-2 
       expect(result).toEqual({ data: true });
       expect(prisma.changeOrderItem.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "item-1", changeOrderId: "co-1", deletedAt: null },
+          where: {
+            id: "item-1",
+            changeOrderId: "co-1",
+            tenantId,
+            deletedAt: null,
+          },
           data: expect.objectContaining({ deletedAt: expect.any(Date) }),
         }),
       );
-      expect(prisma.changeOrder.update).toHaveBeenCalledWith({
-        where: { id: "co-1" },
+      expect(prisma.changeOrder.updateMany).toHaveBeenCalledWith({
+        where: { id: "co-1", tenantId },
         data: { estimatedCost: 250 },
       });
     });
