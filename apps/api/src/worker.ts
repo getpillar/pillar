@@ -20,6 +20,8 @@ const connection = createRedisConnection();
 
 logger.info("Starting BullMQ Background Worker...");
 
+const GLOBAL_JOB_TYPES = new Set(["run-compliance-scan"]);
+
 const jobProcessor = async (job: Job) => {
   logger.info(
     `[Worker] Processing job ${job.id} of type ${job.name} on queue ${job.queueName}`,
@@ -27,6 +29,16 @@ const jobProcessor = async (job: Job) => {
 
   const tenantId = job.data?.tenantId;
   const userId = job.data?.userId;
+
+  const isGlobalAllowed = GLOBAL_JOB_TYPES.has(job.name) && !tenantId;
+
+  if (!isGlobalAllowed) {
+    if (!tenantId || typeof tenantId !== "string" || tenantId.trim() === "") {
+      const errorMsg = `[Worker] Job ${job.id || "unknown"} of type "${job.name}" rejected: missing or invalid tenantId`;
+      logger.error(errorMsg);
+      throw new Error(errorMsg);
+    }
+  }
 
   await tenantContext.run({ tenantId, userId }, async () => {
     switch (job.name) {

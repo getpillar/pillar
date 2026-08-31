@@ -110,10 +110,45 @@ describe("Background Job Processors (worker.ts)", () => {
     const job = {
       id: "job-1",
       name: "process-notifications",
-      data: { type: "ALERT" },
+      data: { type: "ALERT", tenantId: "t1" },
     } as Job;
 
     const result = await processor(job);
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should reject tenant-scoped jobs when tenantId is missing", async () => {
+    const job = {
+      id: "job-invalid-1",
+      name: "generate-lien-waiver",
+      data: { projectId: "p1", waiverId: "w1" },
+    } as Job;
+
+    await expect(processor(job)).rejects.toThrow(/missing or invalid tenantId/);
+  });
+
+  it("should reject tenant-scoped jobs when tenantId is empty or whitespace", async () => {
+    const job = {
+      id: "job-invalid-2",
+      name: "send-email",
+      data: { to: "test@example.com", tenantId: "   " },
+    } as Job;
+
+    await expect(processor(job)).rejects.toThrow(/missing or invalid tenantId/);
+  });
+
+  it("should allow run-compliance-scan without tenantId for global scans", async () => {
+    const { runComplianceScan } =
+      await import("../../modules/compliance/domain/compliance-scanner.rules.js");
+
+    const job = {
+      id: "job-compliance-global",
+      name: "run-compliance-scan",
+      data: {},
+    } as Job;
+
+    const result = await processor(job);
+    expect(runComplianceScan).toHaveBeenCalled();
     expect(result).toEqual({ success: true });
   });
 
@@ -242,11 +277,11 @@ describe("Background Job Processors (worker.ts)", () => {
     expect(result).toEqual({ success: true });
   });
 
-  it("should handle unknown job types gracefully", async () => {
+  it("should handle unknown job types gracefully when tenantId is provided", async () => {
     const job = {
       id: "job-unknown",
       name: "non-existent-job",
-      data: {},
+      data: { tenantId: "t1" },
     } as Job;
 
     // Dynamically import logger to get the instance used by worker.ts
