@@ -358,8 +358,8 @@ export const approveChangeOrder = async (
   }
 
   await runInTransaction(async (tx) => {
-    await tx.changeOrder.update({
-      where: { id },
+    await tx.changeOrder.updateMany({
+      where: { id, tenantId },
       data: {
         status: "approved",
         approvedCost: data.approvedCost ?? existing.estimatedCost ?? 0,
@@ -403,8 +403,8 @@ export const approveChangeOrder = async (
       const totalEarnedLessRetainage = Number(app.totalEarnedLessRetainage);
       const balanceToFinish = contractSumToDate - totalEarnedLessRetainage;
 
-      await tx.paymentApplication.update({
-        where: { id: app.id },
+      await tx.paymentApplication.updateMany({
+        where: { id: app.id, tenantId },
         data: {
           netChangeByChangeOrders: netChange,
           contractSumToDate,
@@ -537,14 +537,14 @@ export const addChangeOrderItem = async (
   });
 
   const allItems = await prisma.changeOrderItem.findMany({
-    where: { changeOrderId: id },
+    where: { changeOrderId: id, tenantId, deletedAt: null },
   });
   const totalEstimated = allItems.reduce(
     (sum: number, i: { totalCost: unknown }) => sum + Number(i.totalCost),
     0,
   );
-  await prisma.changeOrder.update({
-    where: { id },
+  await prisma.changeOrder.updateMany({
+    where: { id, tenantId },
     data: { estimatedCost: totalEstimated },
   });
 
@@ -570,7 +570,7 @@ export const removeChangeOrderItem = async (
   }
 
   const deleted = await prisma.changeOrderItem.updateMany({
-    where: { id: itemId, changeOrderId: id, deletedAt: null },
+    where: { id: itemId, changeOrderId: id, tenantId, deletedAt: null },
     data: { deletedAt: new Date() },
   });
 
@@ -579,14 +579,14 @@ export const removeChangeOrderItem = async (
   }
 
   const remaining = await prisma.changeOrderItem.findMany({
-    where: { changeOrderId: id, deletedAt: null },
+    where: { changeOrderId: id, tenantId, deletedAt: null },
   });
   const totalEstimated = remaining.reduce(
     (sum, i) => sum + Number(i.totalCost),
     0,
   );
-  await prisma.changeOrder.update({
-    where: { id },
+  await prisma.changeOrder.updateMany({
+    where: { id, tenantId },
     data: { estimatedCost: totalEstimated },
   });
 
@@ -614,7 +614,7 @@ export const deleteChangeOrder = async (id: string, tenantId: string) => {
     });
 
     await tx.changeOrderItem.updateMany({
-      where: { changeOrderId: id, deletedAt: null },
+      where: { changeOrderId: id, tenantId, deletedAt: null },
       data: { deletedAt: now },
     });
   });
