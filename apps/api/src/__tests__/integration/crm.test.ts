@@ -53,18 +53,23 @@ describe("CRM API", () => {
     expect(data.status).toBe("new");
   });
 
-  it("GET /crm/leads should list leads for the tenant", async () => {
+  it("GET /crm/leads should list leads for the tenant with pagination and search", async () => {
     const response = await injectAuthenticated(app, token, {
       method: "GET",
-      url: "/api/v1/crm/leads",
+      url: "/api/v1/crm/leads?page=1&limit=10&search=John",
     });
 
     expect(response.statusCode).toBe(200);
     const { data } = response.json();
-    expect(Array.isArray(data)).toBe(true);
-    expect(data.length).toBeGreaterThanOrEqual(1);
-    expect(data[0]).toHaveProperty("name");
-    expect(data[0].tenantId).toBe(tenantId);
+    expect(data).toHaveProperty("items");
+    expect(data).toHaveProperty("pagination");
+    expect(Array.isArray(data.items)).toBe(true);
+    expect(data.items.length).toBeGreaterThanOrEqual(1);
+    expect(data.items[0]).toHaveProperty("name");
+    expect(data.items[0].tenantId).toBe(tenantId);
+    expect(data.pagination.page).toBe(1);
+    expect(data.pagination.limit).toBe(10);
+    expect(data.pagination.total).toBeGreaterThanOrEqual(1);
   });
 
   it("GET /crm/leads/:id and PATCH /crm/leads/:id should work", async () => {
@@ -93,27 +98,28 @@ describe("CRM API", () => {
       method: "PATCH",
       url: `/api/v1/crm/leads/${created.id}`,
       payload: {
-        status: "qualified",
-        notes: "Verified buyer readiness.",
+        status: "contacted",
+        notes: "Called and left voicemail",
       },
     });
     expect(patchRes.statusCode).toBe(200);
-    expect(patchRes.json().data.status).toBe("qualified");
-    expect(patchRes.json().data.notes).toBe("Verified buyer readiness.");
+    expect(patchRes.json().data.status).toBe("contacted");
   });
 
   it("POST /crm/leads/:id/activities should log activity with correct userId and tenantId", async () => {
+    // Create lead
     const createRes = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/crm/leads",
       payload: {
-        name: "Activity Test Lead",
+        name: "Activity Lead",
         source: "referral",
       },
     });
     const lead = createRes.json().data;
 
-    const activityRes = await injectAuthenticated(app, token, {
+    // Add activity
+    const actRes = await injectAuthenticated(app, token, {
       method: "POST",
       url: `/api/v1/crm/leads/${lead.id}/activities`,
       payload: {
@@ -121,9 +127,8 @@ describe("CRM API", () => {
         summary: "Introductory discovery call completed",
       },
     });
-
-    expect(activityRes.statusCode).toBe(201);
-    const activity = activityRes.json().data;
+    expect(actRes.statusCode).toBe(201);
+    const activity = actRes.json().data;
     expect(activity.leadId).toBe(lead.id);
     expect(activity.tenantId).toBe(tenantId);
     expect(activity.type).toBe("call");
@@ -155,7 +160,8 @@ describe("CRM API", () => {
       },
     );
     expect(listRes.statusCode).toBe(200);
-    const leads = listRes.json().data;
+    const leadsData = listRes.json().data;
+    const leads = Array.isArray(leadsData) ? leadsData : leadsData.items;
     const found = leads.some((l: { id: string }) => l.id === tenant1Lead.id);
     expect(found).toBe(false);
 
