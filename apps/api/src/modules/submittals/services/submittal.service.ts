@@ -6,6 +6,7 @@ export const getSubmittals = async (projectId: string, tenantId: string) => {
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
     },
     include: {
       assignedTo: { select: { id: true, name: true, avatarUrl: true } },
@@ -31,7 +32,7 @@ export const getSubmittals = async (projectId: string, tenantId: string) => {
 
 export const getSubmittalById = async (id: string, tenantId: string) => {
   const submittal = await prisma.submittal.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       assignedTo: { select: { id: true, name: true, avatarUrl: true } },
@@ -86,12 +87,15 @@ export const createSubmittal = async (params: {
   projectId: string;
   title: string;
   description?: string | null;
-  type: string;
+  type?: string;
+  submittalType?: string;
   specSection?: string | null;
   priority?: string | null;
   assignedToId?: string | null;
-  dueDate: string | Date;
+  dueDate?: string | Date;
   leadTimeDays?: number | null;
+  leadTimeWeeks?: number;
+  packageNumber?: string;
   requiredOnSiteDate?: string | Date | null;
 }) => {
   const { tenantId, userId, ...body } = params;
@@ -103,6 +107,19 @@ export const createSubmittal = async (params: {
   if (!project) {
     return { error: "NOT_FOUND" };
   }
+
+  const submittalType = (body.type ||
+    body.submittalType ||
+    "product_data") as string;
+  const dueDate = body.dueDate
+    ? new Date(body.dueDate as string | number | Date)
+    : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  const leadTimeDays =
+    body.leadTimeDays !== undefined && body.leadTimeDays !== null
+      ? body.leadTimeDays
+      : body.leadTimeWeeks !== undefined
+        ? Number(body.leadTimeWeeks) * 7
+        : undefined;
 
   const submittal = await runInTransaction(async (tx) => {
     const submittalNumber = await generateSequence(
@@ -120,14 +137,13 @@ export const createSubmittal = async (params: {
         submittalNumber,
         title: body.title,
         description: body.description === null ? undefined : body.description,
-        type: body.type,
+        type: submittalType,
         specSection: body.specSection === null ? undefined : body.specSection,
-        priority: body.priority === null ? undefined : body.priority,
+        priority: body.priority || "normal",
         assignedToId:
           body.assignedToId === null ? undefined : body.assignedToId,
-        dueDate: new Date(body.dueDate as string | number | Date),
-        leadTimeDays:
-          body.leadTimeDays === null ? undefined : body.leadTimeDays,
+        dueDate,
+        leadTimeDays,
         requiredOnSiteDate: body.requiredOnSiteDate
           ? new Date(body.requiredOnSiteDate as string | number | Date)
           : undefined,
@@ -154,7 +170,7 @@ export const updateSubmittal = async (
   data: Record<string, unknown>,
 ) => {
   const existing = await prisma.submittal.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {
@@ -225,8 +241,9 @@ export const updateSubmittal = async (
 };
 
 export const deleteSubmittal = async (id: string, tenantId: string) => {
-  const result = await prisma.submittal.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.submittal.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {

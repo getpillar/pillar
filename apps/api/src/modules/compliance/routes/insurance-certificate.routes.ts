@@ -98,40 +98,60 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     },
   );
 
+  const handleGetProjectCertificates = async (
+    request: import("fastify").FastifyRequest,
+    reply: import("fastify").FastifyReply,
+  ) => {
+    const { projectId } = projectIdParamSchema.parse(request.params);
+    const tenantId = requireTenantId(request);
+
+    const result =
+      await InsuranceCertificateService.getProjectInsuranceCertificates(
+        projectId,
+        tenantId,
+      );
+
+    return sendSuccess(reply, result.data);
+  };
+
   fastify.get(
     "/project/:projectId",
     { preHandler: [requireTenant] },
-    async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = requireTenantId(request);
-
-      const result =
-        await InsuranceCertificateService.getProjectInsuranceCertificates(
-          projectId,
-          tenantId,
-        );
-
-      return sendSuccess(reply, result.data);
-    },
+    handleGetProjectCertificates,
   );
+  fastify.get(
+    "/projects/:projectId",
+    { preHandler: [requireTenant] },
+    handleGetProjectCertificates,
+  );
+
+  const handleGetSubcontractorCertificates = async (
+    request: import("fastify").FastifyRequest,
+    reply: import("fastify").FastifyReply,
+  ) => {
+    const { subcontractorId } = subcontractorIdParamSchema.parse(
+      request.params,
+    );
+    const tenantId = requireTenantId(request);
+
+    const result =
+      await InsuranceCertificateService.getSubcontractorInsuranceCertificates(
+        subcontractorId,
+        tenantId,
+      );
+
+    return sendSuccess(reply, result.data);
+  };
 
   fastify.get(
     "/subcontractor/:subcontractorId",
     { preHandler: [requireTenant] },
-    async (request, reply) => {
-      const { subcontractorId } = subcontractorIdParamSchema.parse(
-        request.params,
-      );
-      const tenantId = requireTenantId(request);
-
-      const result =
-        await InsuranceCertificateService.getSubcontractorInsuranceCertificates(
-          subcontractorId,
-          tenantId,
-        );
-
-      return sendSuccess(reply, result.data);
-    },
+    handleGetSubcontractorCertificates,
+  );
+  fastify.get(
+    "/subcontractors/:subcontractorId",
+    { preHandler: [requireTenant] },
+    handleGetSubcontractorCertificates,
   );
 
   fastify.get(

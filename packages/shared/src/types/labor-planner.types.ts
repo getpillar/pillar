@@ -64,6 +64,7 @@ export const createWorkerSchema = z.object({
   unionLocal: z.string().optional(),
   certifications: z.any().optional(),
   status: z.string().default("active"),
+  hourlyRate: z.number().or(z.string()).optional(),
   maxHoursPerWeek: z.number().default(40),
   overtimeAllowed: z.boolean().default(true),
   homeProjectId: z.string().optional(),
@@ -74,6 +75,7 @@ export type CreateWorkerInput = z.infer<typeof createWorkerSchema>;
 
 export const updateWorkerSchema = createWorkerSchema.partial().extend({
   isActive: z.boolean().optional(),
+  hourlyRate: z.number().or(z.string()).optional(),
 });
 
 export type UpdateWorkerInput = z.infer<typeof updateWorkerSchema>;
