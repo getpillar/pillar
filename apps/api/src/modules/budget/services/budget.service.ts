@@ -211,6 +211,7 @@ export const updateBudgetItem = async (
   data: {
     dueDate?: string;
     estimatedCost?: number | string;
+    actualCost?: number | string;
     [key: string]: unknown;
   },
 ) => {
@@ -231,13 +232,17 @@ export const updateBudgetItem = async (
           data.estimatedCost !== undefined
             ? Number(data.estimatedCost)
             : undefined,
+        actualCost:
+          data.actualCost !== undefined ? Number(data.actualCost) : undefined,
         dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
       },
     });
 
-    const { recalculateBudgetItemActualCost } =
-      await import("@/modules/budget/services/budget-recalc.service.js");
-    await recalculateBudgetItemActualCost(tx, id, tenantId);
+    if (data.actualCost === undefined) {
+      const { recalculateBudgetItemActualCost } =
+        await import("@/modules/budget/services/budget-recalc.service.js");
+      await recalculateBudgetItemActualCost(tx, id, tenantId);
+    }
 
     return tx.budgetItem.findFirst({
       where: { id, tenantId },

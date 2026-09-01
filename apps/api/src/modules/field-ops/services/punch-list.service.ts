@@ -190,7 +190,14 @@ export const resolvePunchListItem = async (
     }
   }
 
-  return { data: updated };
+  return {
+    data: updated
+      ? {
+          ...updated,
+          resolutionNotes: updated.resolution,
+        }
+      : updated,
+  };
 };
 
 export const verifyPunchListItem = async (

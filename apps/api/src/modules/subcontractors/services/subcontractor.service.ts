@@ -119,14 +119,21 @@ export const getSubcontractorById = async (id: string, tenantId: string) => {
 
 export const createSubcontractor = async (params: {
   tenantId: string;
-  companyName: string;
+  companyName?: string;
   [key: string]: unknown;
 }) => {
-  const { tenantId, ...body } = params;
+  const { tenantId, name, contactEmail, contactPhone, ...body } = params;
+
+  const companyName = (body.companyName || name) as string;
+  const email = (body.email || contactEmail) as string | undefined;
+  const phone = (body.phone || contactPhone) as string | undefined;
 
   const subcontractor = await prisma.subcontractor.create({
     data: {
       ...body,
+      companyName,
+      email,
+      phone,
       tenantId,
       licenseExpiry: body.licenseExpiry
         ? new Date(body.licenseExpiry as string)
@@ -142,7 +149,12 @@ export const createSubcontractor = async (params: {
     `subcontractors:${tenantId}:list:*`,
   );
 
-  return { data: subcontractor };
+  return {
+    data: {
+      ...subcontractor,
+      name: subcontractor.companyName,
+    },
+  };
 };
 
 export const updateSubcontractor = async (

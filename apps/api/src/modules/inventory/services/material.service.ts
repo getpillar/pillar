@@ -96,7 +96,7 @@ export const getMaterialByQrCode = async (qrCode: string, tenantId: string) => {
 
 export const getMaterialById = async (id: string, tenantId: string) => {
   const item = await prisma.materialItem.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, isActive: true },
     include: {
       transactions: {
         orderBy: { performedAt: "desc" },
@@ -140,7 +140,7 @@ export const updateMaterial = async (
   data: UpdateMaterialItemInput,
 ) => {
   const existing = await prisma.materialItem.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, isActive: true },
   });
 
   if (!existing) {
@@ -157,7 +157,7 @@ export const updateMaterial = async (
 
 export const deleteMaterial = async (id: string, tenantId: string) => {
   const item = await prisma.materialItem.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, isActive: true },
   });
 
   if (!item) {

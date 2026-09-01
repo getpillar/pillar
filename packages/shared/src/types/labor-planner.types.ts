@@ -115,8 +115,9 @@ export const createShiftAssignmentSchema = z.object({
   endTime: z
     .string()
     .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format must be HH:MM"),
-  hoursScheduled: z.number().min(0.5),
+  hoursScheduled: z.number().min(0.1).optional(),
   shiftType: z.string().default("regular"),
+  role: z.string().optional(),
   taskDescription: z.string().optional(),
   status: z.string().default("scheduled"),
   notes: z.string().optional(),
