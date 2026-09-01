@@ -63,11 +63,17 @@ export interface Unit {
 
 export const CreateTowerSchema = z.object({
   name: z.string().min(1).max(100),
+  code: z.string().optional(),
+  description: z.string().optional(),
   totalFloors: z.number().int().min(1).max(200),
-  type: z.enum(["residential", "commercial", "mixed"]).default("residential"),
+  type: z
+    .enum(["residential", "commercial", "mixed"])
+    .default("residential")
+    .optional(),
   status: z
     .enum(["planning", "under_construction", "completed"])
-    .default("planning"),
+    .default("planning")
+    .optional(),
 });
 export type CreateTowerInput = z.infer<typeof CreateTowerSchema>;
 
@@ -76,12 +82,15 @@ export type UpdateTowerInput = z.infer<typeof UpdateTowerSchema>;
 
 export const CreateFloorSchema = z.object({
   floorNumber: z.number().int(),
+  name: z.string().optional(),
   type: z
     .enum(["podium", "typical", "penthouse", "basement"])
-    .default("typical"),
+    .default("typical")
+    .optional(),
   status: z
     .enum(["planning", "under_construction", "completed"])
-    .default("planning"),
+    .default("planning")
+    .optional(),
 });
 export type CreateFloorInput = z.infer<typeof CreateFloorSchema>;
 
@@ -90,14 +99,14 @@ export type UpdateFloorInput = z.infer<typeof UpdateFloorSchema>;
 
 export const CreateUnitSchema = z.object({
   unitNumber: z.string().min(1).max(50),
-  unitType: z.enum(["1BHK", "2BHK", "3BHK", "shop", "office"]),
+  unitType: z.string().default("2BHK"),
   carpetArea: z.number().optional(),
   builtUpArea: z.number().optional(),
   superBuiltUpArea: z.number().optional(),
+  totalArea: z.number().optional(),
   facingDirection: z.string().optional(),
-  status: z
-    .enum(["available", "booked", "sold", "blocked"])
-    .default("available"),
+  facing: z.string().optional(),
+  status: z.string().default("available"),
   basePrice: z.number().optional(),
   premiums: z.any().optional(),
 });

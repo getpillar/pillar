@@ -64,7 +64,7 @@ export const submitSubmittal = async (
   const updated = await prisma.submittal.update({
     where: { id: submittalId },
     data: {
-      status: "open",
+      status: "submitted",
       ballInCourt: firstStepRole,
       dateSubmitted: new Date(),
     },

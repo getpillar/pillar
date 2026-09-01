@@ -12,6 +12,7 @@ export const submittalSchema = z.object({
   status: z.enum([
     "draft",
     "open",
+    "submitted",
     "under_review",
     "approved",
     "approved_as_noted",
@@ -80,22 +81,28 @@ export const submittalDistributionSchema = z.object({
 
 export type SubmittalDistribution = z.infer<typeof submittalDistributionSchema>;
 
-export const createSubmittalSchema = submittalSchema
-  .pick({
-    projectId: true,
-    title: true,
-    description: true,
-    type: true,
-    specSection: true,
-    priority: true,
-    assignedToId: true,
-    dueDate: true,
-  })
-  .extend({
-    dueDate: z.coerce.date(),
-    leadTimeDays: z.number().int().optional(),
-    requiredOnSiteDate: z.coerce.date().optional(),
-  });
+export const createSubmittalSchema = z.object({
+  projectId: z.string().uuid(),
+  title: z.string().min(1, "Title is required"),
+  description: z.string().nullable().optional(),
+  type: z
+    .enum(["product_data", "shop_drawing", "sample", "mockup", "other"])
+    .optional(),
+  submittalType: z
+    .enum(["product_data", "shop_drawing", "sample", "mockup", "other"])
+    .optional(),
+  specSection: z.string().nullable().optional(),
+  priority: z
+    .enum(["low", "normal", "high", "urgent"])
+    .default("normal")
+    .optional(),
+  assignedToId: z.string().uuid().nullable().optional(),
+  dueDate: z.coerce.date().optional(),
+  leadTimeDays: z.number().int().nullable().optional(),
+  leadTimeWeeks: z.number().optional(),
+  packageNumber: z.string().optional(),
+  requiredOnSiteDate: z.coerce.date().nullable().optional(),
+});
 
 export type CreateSubmittalInput = z.infer<typeof createSubmittalSchema>;
 
@@ -110,6 +117,7 @@ export const updateSubmittalSchema = z.object({
     .enum([
       "draft",
       "open",
+      "submitted",
       "under_review",
       "approved",
       "approved_as_noted",

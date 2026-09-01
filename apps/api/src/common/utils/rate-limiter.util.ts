@@ -47,7 +47,7 @@ export class RateLimiter {
       }
 
       return current <= this.limit;
-    } catch (_e) {
+    } catch {
       // Fail open if Redis is completely down to not break auth entirely,
       // but in production Redis shouldn't be down.
       return true;
@@ -66,7 +66,7 @@ export class RateLimiter {
     const fullKey = `${this.prefix}${key}`;
     try {
       await redis.del(fullKey);
-    } catch (_e) {
+    } catch {
       // Ignore Redis errors on reset
     }
   }

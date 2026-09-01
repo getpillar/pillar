@@ -5,10 +5,12 @@ export const clockIn = async (params: {
   tenantId: string;
   projectId: string;
   workerId: string;
-  latitude: number;
-  longitude: number;
+  latitude?: number;
+  longitude?: number;
   accuracy?: number;
-  entryType: string;
+  entryType?: string;
+  clockIn?: string;
+  location?: string;
 }) => {
   const {
     tenantId,
@@ -17,7 +19,8 @@ export const clockIn = async (params: {
     latitude,
     longitude,
     accuracy,
-    entryType,
+    entryType = "regular",
+    clockIn: customClockIn,
   } = params;
 
   const project = await prisma.project.findFirst({
@@ -29,7 +32,12 @@ export const clockIn = async (params: {
   }
 
   let withinFence = false;
-  if (project.latitude && project.longitude) {
+  if (
+    latitude !== undefined &&
+    longitude !== undefined &&
+    project.latitude &&
+    project.longitude
+  ) {
     withinFence = isWithinGeofence(
       latitude,
       longitude,
@@ -72,31 +80,57 @@ export const clockIn = async (params: {
     return { error: "BAD_REQUEST" };
   }
 
+  const clockInAt = customClockIn ? new Date(customClockIn) : new Date();
+
   const entry = await prisma.timecardEntry.create({
     data: {
       timecardId: timecard.id,
       tenantId,
-      clockInAt: new Date(),
-      clockInLat: latitude,
-      clockInLng: longitude,
+      clockInAt,
+      clockInLat: latitude !== undefined ? latitude : 0,
+      clockInLng: longitude !== undefined ? longitude : 0,
       clockInAccuracy: accuracy,
       clockInWithinFence: withinFence,
       entryType,
     },
   });
 
-  return { data: { timecard, entry } };
+  return {
+    data: {
+      id: entry.id,
+      timecardId: timecard.id,
+      workerId: timecard.workerId,
+      projectId: timecard.projectId,
+      clockIn: entry.clockInAt.toISOString(),
+      clockInAt: entry.clockInAt,
+      timecard,
+      entry,
+    },
+  };
 };
 
 export const clockOut = async (params: {
   entryId: string;
   tenantId: string;
-  latitude: number;
-  longitude: number;
+  latitude?: number;
+  longitude?: number;
   accuracy?: number;
   notes?: string;
+  clockOut?: string;
+  summaryNotes?: string;
 }) => {
-  const { entryId, tenantId, latitude, longitude, accuracy, notes } = params;
+  const {
+    entryId,
+    tenantId,
+    latitude,
+    longitude,
+    accuracy,
+    notes: directNotes,
+    clockOut: customClockOut,
+    summaryNotes,
+  } = params;
+
+  const notes = directNotes || summaryNotes;
 
   const entry = await prisma.timecardEntry.findUnique({
     where: { id: entryId },
@@ -113,7 +147,12 @@ export const clockOut = async (params: {
 
   let withinFence = false;
   const project = entry.timecard.project;
-  if (project.latitude && project.longitude) {
+  if (
+    latitude !== undefined &&
+    longitude !== undefined &&
+    project.latitude &&
+    project.longitude
+  ) {
     withinFence = isWithinGeofence(
       latitude,
       longitude,
@@ -123,7 +162,7 @@ export const clockOut = async (params: {
     );
   }
 
-  const clockOutAt = new Date();
+  const clockOutAt = customClockOut ? new Date(customClockOut) : new Date();
   const hoursWorked =
     (clockOutAt.getTime() - entry.clockInAt.getTime()) / (1000 * 60 * 60);
 
@@ -131,11 +170,11 @@ export const clockOut = async (params: {
     where: { id: entryId },
     data: {
       clockOutAt,
-      clockOutLat: latitude,
-      clockOutLng: longitude,
+      clockOutLat: latitude !== undefined ? latitude : 0,
+      clockOutLng: longitude !== undefined ? longitude : 0,
       clockOutAccuracy: accuracy,
       clockOutWithinFence: withinFence,
-      hoursWorked,
+      hoursWorked: hoursWorked > 0 ? hoursWorked : 0,
       notes,
     },
   });
@@ -163,7 +202,13 @@ export const clockOut = async (params: {
     },
   });
 
-  return { data: updatedEntry };
+  return {
+    data: {
+      ...updatedEntry,
+      clockOut: updatedEntry.clockOutAt?.toISOString(),
+      clockOutAt: updatedEntry.clockOutAt,
+    },
+  };
 };
 
 export const getProjectTimecards = async (

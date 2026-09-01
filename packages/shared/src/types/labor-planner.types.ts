@@ -64,6 +64,7 @@ export const createWorkerSchema = z.object({
   unionLocal: z.string().optional(),
   certifications: z.any().optional(),
   status: z.string().default("active"),
+  hourlyRate: z.number().or(z.string()).optional(),
   maxHoursPerWeek: z.number().default(40),
   overtimeAllowed: z.boolean().default(true),
   homeProjectId: z.string().optional(),
@@ -74,6 +75,7 @@ export type CreateWorkerInput = z.infer<typeof createWorkerSchema>;
 
 export const updateWorkerSchema = createWorkerSchema.partial().extend({
   isActive: z.boolean().optional(),
+  hourlyRate: z.number().or(z.string()).optional(),
 });
 
 export type UpdateWorkerInput = z.infer<typeof updateWorkerSchema>;
@@ -115,8 +117,9 @@ export const createShiftAssignmentSchema = z.object({
   endTime: z
     .string()
     .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Format must be HH:MM"),
-  hoursScheduled: z.number().min(0.5),
+  hoursScheduled: z.number().min(0.1).optional(),
   shiftType: z.string().default("regular"),
+  role: z.string().optional(),
   taskDescription: z.string().optional(),
   status: z.string().default("scheduled"),
   notes: z.string().optional(),

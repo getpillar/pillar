@@ -36,13 +36,22 @@ export async function createTower(
   projectId: string,
   data: CreateTowerInput,
 ) {
-  return prisma.tower.create({
+  const tower = await prisma.tower.create({
     data: {
-      ...data,
+      name: data.name,
+      totalFloors: data.totalFloors,
+      type: data.type || "residential",
+      status: data.status || "planning",
       tenantId,
       projectId,
     },
   });
+  return {
+    ...tower,
+    code:
+      (data as Record<string, unknown>).code || `TW-${tower.id.slice(0, 4)}`,
+    description: (data as Record<string, unknown>).description,
+  };
 }
 
 export async function updateTower(
@@ -129,13 +138,19 @@ export async function createFloor(
   towerId: string,
   data: CreateFloorInput,
 ) {
-  return prisma.floor.create({
+  const floor = await prisma.floor.create({
     data: {
-      ...data,
+      floorNumber: data.floorNumber,
+      type: data.type || "typical",
+      status: data.status || "planning",
       tenantId,
       towerId,
     },
   });
+  return {
+    ...floor,
+    name: (data as Record<string, unknown>).name,
+  };
 }
 
 export async function bulkCreateFloors(
@@ -203,7 +218,7 @@ export async function getProjectUnits(tenantId: string, projectId: string) {
 }
 
 export async function getUnit(tenantId: string, unitId: string) {
-  return prisma.unit.findUnique({
+  return prisma.unit.findFirst({
     where: { id: unitId, tenantId, deletedAt: null },
     include: {
       pricing: true,
@@ -221,7 +236,22 @@ export async function createUnit(
 ) {
   return prisma.unit.create({
     data: {
-      ...data,
+      unitNumber: data.unitNumber,
+      unitType: data.unitType || "2BHK",
+      carpetArea: data.carpetArea,
+      builtUpArea:
+        data.builtUpArea || (data as Record<string, unknown>).totalArea
+          ? Number(
+              data.builtUpArea || (data as Record<string, unknown>).totalArea,
+            )
+          : undefined,
+      superBuiltUpArea: data.superBuiltUpArea,
+      facingDirection:
+        data.facingDirection ||
+        ((data as Record<string, unknown>).facing as string | undefined),
+      status: data.status || "available",
+      basePrice: data.basePrice !== undefined ? data.basePrice : undefined,
+      premiums: data.premiums || {},
       tenantId,
       floorId,
     },
@@ -247,9 +277,35 @@ export async function updateUnit(
   unitId: string,
   data: UpdateUnitInput,
 ) {
+  const updateData: Record<string, unknown> = {};
+  if (data.unitNumber !== undefined) updateData.unitNumber = data.unitNumber;
+  if (data.unitType !== undefined) updateData.unitType = data.unitType;
+  if (data.carpetArea !== undefined) updateData.carpetArea = data.carpetArea;
+  if (
+    data.builtUpArea !== undefined ||
+    (data as Record<string, unknown>).totalArea !== undefined
+  ) {
+    updateData.builtUpArea =
+      data.builtUpArea || (data as Record<string, unknown>).totalArea;
+  }
+  if (data.superBuiltUpArea !== undefined) {
+    updateData.superBuiltUpArea = data.superBuiltUpArea;
+  }
+  if (
+    data.facingDirection !== undefined ||
+    (data as Record<string, unknown>).facing !== undefined
+  ) {
+    updateData.facingDirection =
+      data.facingDirection ||
+      ((data as Record<string, unknown>).facing as string);
+  }
+  if (data.status !== undefined) updateData.status = data.status;
+  if (data.basePrice !== undefined) updateData.basePrice = data.basePrice;
+  if (data.premiums !== undefined) updateData.premiums = data.premiums;
+
   return prisma.unit.update({
     where: { id: unitId, tenantId },
-    data,
+    data: updateData,
   });
 }
 

@@ -12,6 +12,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 import {
   Role,
@@ -286,7 +287,7 @@ export const propertyRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { unitId } = unitIdSchema.parse(request.params);
       await PropertyService.deleteUnit(requireTenantId(request), unitId);
-      return sendSuccess(reply, { success: true });
+      return sendNoContent(reply);
     },
   );
 

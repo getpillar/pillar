@@ -18,6 +18,19 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
   fastify.get(
+    "/overview",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+
+      const result =
+        await ComplianceDashboardService.getComplianceOverview(tenantId);
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
     "/dashboard",
     { preHandler: [requireTenant] },
     async (request, reply) => {

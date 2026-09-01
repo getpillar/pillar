@@ -1,7 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import * as ErpWebhookService from "@/modules/erp/services/erp-webhook.service.js";
-import { sendSuccess } from "@/common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendTooManyRequests,
+} from "@/common/utils/response.util.js";
+import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
 const webhookParamSchema = z.object({
   provider: z.string(),
@@ -12,11 +16,29 @@ const webhookQuerySchema = z.object({
   connectionId: z.string().uuid().optional(),
 });
 
+const erpWebhookRateLimiter = new RateLimiter(60, 60 * 1000, "rl:erp-webhook:");
+
 export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/:provider",
-    { config: { rawBody: true } },
+    {
+      config: {
+        rawBody: true,
+        rateLimit: {
+          max: 60,
+          timeWindow: "1 minute",
+        },
+      },
+    },
     async (request, reply) => {
+      if (!(await erpWebhookRateLimiter.check(request.ip))) {
+        return sendTooManyRequests(
+          reply,
+          "TOO_MANY_REQUESTS",
+          "Too many webhook requests from this IP",
+        );
+      }
+
       const { provider } = webhookParamSchema.parse(request.params);
       const query = webhookQuerySchema.parse(request.query);
 

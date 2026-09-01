@@ -14,11 +14,36 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const createSubcontractorSchema = z.object({
-  companyName: z.string().min(1),
+const createSubcontractorSchema = z
+  .object({
+    companyName: z.string().optional(),
+    name: z.string().optional(),
+    contactName: z.string().optional(),
+    email: z.string().email().optional().or(z.literal("")),
+    contactEmail: z.string().email().optional().or(z.literal("")),
+    phone: z.string().optional(),
+    contactPhone: z.string().optional(),
+    address: z.string().optional(),
+    trade: z.string().optional(),
+    licenseNumber: z.string().optional(),
+    licenseExpiry: z.string().optional(),
+    insuranceNumber: z.string().optional(),
+    insuranceExpiry: z.string().optional(),
+    notes: z.string().optional(),
+  })
+  .refine((data) => !!(data.companyName || data.name), {
+    message: "Company name or name is required",
+    path: ["companyName"],
+  });
+
+const updateSubcontractorSchema = z.object({
+  companyName: z.string().optional(),
+  name: z.string().optional(),
   contactName: z.string().optional(),
-  email: z.string().email().optional(),
+  email: z.string().email().optional().or(z.literal("")),
+  contactEmail: z.string().email().optional().or(z.literal("")),
   phone: z.string().optional(),
+  contactPhone: z.string().optional(),
   address: z.string().optional(),
   trade: z.string().optional(),
   licenseNumber: z.string().optional(),
@@ -26,9 +51,6 @@ const createSubcontractorSchema = z.object({
   insuranceNumber: z.string().optional(),
   insuranceExpiry: z.string().optional(),
   notes: z.string().optional(),
-});
-
-const updateSubcontractorSchema = createSubcontractorSchema.partial().extend({
   rating: z.number().min(0).max(5).optional(),
   isActive: z.boolean().optional(),
   w9Url: z.string().url().optional(),

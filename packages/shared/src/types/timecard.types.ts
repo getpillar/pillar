@@ -47,18 +47,22 @@ export type Timecard = z.infer<typeof timecardSchema>;
 export const clockInSchema = z.object({
   workerId: z.string().min(1, "Worker ID is required"),
   projectId: z.string().min(1, "Project ID is required"),
-  latitude: z.number(),
-  longitude: z.number(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
   accuracy: z.number().optional(),
+  clockIn: z.string().optional(),
+  location: z.string().optional(),
   entryType: z.string().default("regular"),
 });
 
 export type ClockInInput = z.infer<typeof clockInSchema>;
 
 export const clockOutSchema = z.object({
-  latitude: z.number(),
-  longitude: z.number(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
   accuracy: z.number().optional(),
+  clockOut: z.string().optional(),
+  summaryNotes: z.string().optional(),
   notes: z.string().optional(),
 });
 

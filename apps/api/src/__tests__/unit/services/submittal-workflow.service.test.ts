@@ -43,7 +43,7 @@ describe("Submittal Workflow Service", () => {
   });
 
   describe("submitSubmittal", () => {
-    it("should initialize approval steps and set status to open when submitting draft", async () => {
+    it("should initialize approval steps and set status to submitted when submitting draft", async () => {
       vi.mocked(prisma.submittal.findFirst).mockResolvedValue({
         id: submittalId,
         tenantId,
@@ -61,7 +61,7 @@ describe("Submittal Workflow Service", () => {
 
       vi.mocked(prisma.submittal.update).mockResolvedValue({
         id: submittalId,
-        status: "open",
+        status: "submitted",
         ballInCourt: "contractor",
         dateSubmitted: new Date(),
       } as any);
@@ -78,7 +78,7 @@ describe("Submittal Workflow Service", () => {
         expect.objectContaining({
           where: { id: submittalId },
           data: expect.objectContaining({
-            status: "open",
+            status: "submitted",
             ballInCourt: "contractor",
           }),
         }),

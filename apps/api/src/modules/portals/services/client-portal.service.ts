@@ -31,7 +31,14 @@ export const enableClientAccess = async (
 
   const portalUrl = `${serverConfig.frontendUrl}/client/${accessToken}`;
 
-  return { data: { accessToken, portalUrl } };
+  return {
+    data: {
+      clientAccessEnabled: true,
+      clientAccessToken: accessToken,
+      accessToken,
+      portalUrl,
+    },
+  };
 };
 
 export const disableClientAccess = async (
@@ -63,7 +70,14 @@ export const regenerateAccessToken = async (
 
   const portalUrl = `${serverConfig.frontendUrl}/client/${newToken}`;
 
-  return { data: { accessToken: newToken, portalUrl } };
+  return {
+    data: {
+      clientAccessEnabled: true,
+      clientAccessToken: newToken,
+      accessToken: newToken,
+      portalUrl,
+    },
+  };
 };
 
 export const getProjectOverview = async (token: string) => {
@@ -80,6 +94,10 @@ export const getProjectOverview = async (token: string) => {
       estimatedEnd: true,
       coverImage: true,
       tenant: { select: { name: true, logoUrl: true } },
+      tasks: {
+        select: { id: true, status: true },
+        where: { deletedAt: null },
+      },
     },
   });
 
@@ -87,7 +105,23 @@ export const getProjectOverview = async (token: string) => {
     return { error: "INVALID_TOKEN" };
   }
 
-  return { data: project };
+  const tasks = project.tasks || [];
+  const totalTasks = tasks.length;
+  const completedTasks = tasks.filter((t) => t.status === "completed").length;
+  const metrics = {
+    totalTasks,
+    completedTasks,
+    progressPercentage:
+      totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0,
+  };
+
+  return {
+    data: {
+      ...project,
+      project,
+      metrics,
+    },
+  };
 };
 
 export const getProjectProgress = async (token: string) => {
