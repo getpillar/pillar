@@ -37,13 +37,21 @@ export const getWorkerById = async (id: string, tenantId: string) => {
 };
 
 export const createWorker = async (
-  params: Prisma.WorkerUncheckedCreateInput,
+  params: Prisma.WorkerUncheckedCreateInput & {
+    hourlyRate?: number | string;
+  },
 ) => {
+  const { hourlyRate, ...prismaData } = params;
   const worker = await prisma.worker.create({
-    data: params,
+    data: prismaData as Prisma.WorkerUncheckedCreateInput,
   });
 
-  return { data: worker };
+  return {
+    data: {
+      ...worker,
+      hourlyRate: hourlyRate !== undefined ? Number(hourlyRate) : undefined,
+    },
+  };
 };
 
 export const updateWorker = async (

@@ -12,6 +12,7 @@ export const submittalSchema = z.object({
   status: z.enum([
     "draft",
     "open",
+    "submitted",
     "under_review",
     "approved",
     "approved_as_noted",
@@ -116,6 +117,7 @@ export const updateSubmittalSchema = z.object({
     .enum([
       "draft",
       "open",
+      "submitted",
       "under_review",
       "approved",
       "approved_as_noted",
