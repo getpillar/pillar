@@ -17,7 +17,11 @@ export const getEquipmentMileageLogs = async (
 ) => {
   const { from, to, tripType, page, limit } = query;
 
-  const where: Record<string, unknown> = { equipmentId, tenantId };
+  const where: Record<string, unknown> = {
+    equipmentId,
+    tenantId,
+    deletedAt: null,
+  };
   if (tripType) where.tripType = tripType;
   if (from || to) {
     where.tripDate = {
@@ -49,7 +53,11 @@ export const getProjectMileageLogs = async (
 ) => {
   const { from, to, page, limit } = query;
 
-  const where: Record<string, unknown> = { projectId, tenantId };
+  const where: Record<string, unknown> = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+  };
   if (from || to) {
     where.tripDate = {
       ...(from ? { gte: new Date(from) } : {}),
@@ -83,6 +91,7 @@ export const getYearlyMileageSummary = async (
   const logs = await prisma.mileageLog.findMany({
     where: {
       tenantId,
+      deletedAt: null,
       tripDate: {
         gte: new Date(`${year}-01-01`),
         lte: new Date(`${year}-12-31`),
@@ -146,7 +155,9 @@ export const getYearlyMileageSummary = async (
 };
 
 export const getMileageLogById = async (id: string, tenantId: string) => {
-  const log = await prisma.mileageLog.findFirst({ where: { id, tenantId } });
+  const log = await prisma.mileageLog.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
 
   if (!log) {
     return { error: "NOT_FOUND" };
@@ -164,7 +175,7 @@ export const createMileageLog = async (
   const { tenantId, userId } = params;
 
   const equipment = await prisma.equipment.findFirst({
-    where: { id: params.equipmentId, tenantId },
+    where: { id: params.equipmentId, tenantId, deletedAt: null },
   });
   if (!equipment) {
     return { error: "NOT_FOUND" };
@@ -213,7 +224,7 @@ export const updateMileageLog = async (
   body: UpdateMileageLogInput,
 ) => {
   const existing = await prisma.mileageLog.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {
@@ -230,8 +241,8 @@ export const updateMileageLog = async (
       ? parseFloat((totalMiles * irsRate).toFixed(2))
       : null;
 
-  const updated = await prisma.mileageLog.update({
-    where: { id },
+  const updateResult = await prisma.mileageLog.updateMany({
+    where: { id, tenantId, deletedAt: null },
     data: {
       ...(body.tripDate ? { tripDate: new Date(body.tripDate) } : {}),
       ...(body.purpose !== undefined ? { purpose: body.purpose } : {}),
@@ -252,12 +263,21 @@ export const updateMileageLog = async (
     },
   });
 
+  if (updateResult.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updated = await prisma.mileageLog.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+
   return { data: updated };
 };
 
 export const deleteMileageLog = async (id: string, tenantId: string) => {
-  const result = await prisma.mileageLog.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.mileageLog.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {

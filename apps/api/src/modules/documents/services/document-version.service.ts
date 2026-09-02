@@ -4,7 +4,7 @@ import { notifyUsers } from "@/common/integrations/notifications.js";
 
 export const getVersions = async (documentId: string, tenantId: string) => {
   const doc = await prisma.document.findFirst({
-    where: { id: documentId, tenantId },
+    where: { id: documentId, tenantId, deletedAt: null },
   });
 
   if (!doc) {
@@ -12,7 +12,7 @@ export const getVersions = async (documentId: string, tenantId: string) => {
   }
 
   const versions = await prisma.documentVersion.findMany({
-    where: { documentId, tenantId },
+    where: { documentId, tenantId, deletedAt: null },
     orderBy: { versionNumber: "desc" },
     include: {
       uploader: { select: { id: true, name: true, avatarUrl: true } },
@@ -42,7 +42,7 @@ export const createVersion = async (params: {
   const { tenantId, userId, ...body } = params;
 
   const doc = await prisma.document.findFirst({
-    where: { id: body.documentId, tenantId },
+    where: { id: body.documentId, tenantId, deletedAt: null },
   });
 
   if (!doc) {
@@ -73,8 +73,8 @@ export const createVersion = async (params: {
         uploader: { select: { id: true, name: true, avatarUrl: true } },
       },
     }),
-    prisma.document.update({
-      where: { id: body.documentId },
+    prisma.document.updateMany({
+      where: { id: body.documentId, tenantId, deletedAt: null },
       data: {
         version: nextVersion,
         lockedById: null,
@@ -97,7 +97,7 @@ export const checkoutDocument = async (
   userId: string,
 ) => {
   const doc = await prisma.document.findFirst({
-    where: { id: documentId, tenantId },
+    where: { id: documentId, tenantId, deletedAt: null },
     include: {
       lockedBy: { select: { id: true, name: true } },
     },
@@ -120,9 +120,13 @@ export const checkoutDocument = async (
     };
   }
 
-  const updated = await prisma.document.update({
-    where: { id: documentId },
+  await prisma.document.updateMany({
+    where: { id: documentId, tenantId, deletedAt: null },
     data: { lockedById: userId, lockedAt: new Date() },
+  });
+
+  const updated = await prisma.document.findFirst({
+    where: { id: documentId, tenantId, deletedAt: null },
     select: { id: true, lockedById: true, lockedAt: true },
   });
 
@@ -135,7 +139,7 @@ export const checkinDocument = async (
   userId: string,
 ) => {
   const doc = await prisma.document.findFirst({
-    where: { id: documentId, tenantId },
+    where: { id: documentId, tenantId, deletedAt: null },
   });
 
   if (!doc) {
@@ -146,8 +150,8 @@ export const checkinDocument = async (
     return { error: "LOCKED" };
   }
 
-  await prisma.document.update({
-    where: { id: documentId },
+  await prisma.document.updateMany({
+    where: { id: documentId, tenantId, deletedAt: null },
     data: { lockedById: null, lockedAt: null },
   });
 
@@ -156,15 +160,16 @@ export const checkinDocument = async (
 
 export const deleteVersion = async (id: string, tenantId: string) => {
   const version = await prisma.documentVersion.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!version) {
     return { error: "NOT_FOUND" };
   }
 
-  const result = await prisma.documentVersion.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.documentVersion.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
   if (result.count === 0) {
     return { error: "NOT_FOUND" };
@@ -174,7 +179,7 @@ export const deleteVersion = async (id: string, tenantId: string) => {
 
 export const getApprovals = async (documentId: string, tenantId: string) => {
   const doc = await prisma.document.findFirst({
-    where: { id: documentId, tenantId },
+    where: { id: documentId, tenantId, deletedAt: null },
   });
 
   if (!doc) {
@@ -182,7 +187,7 @@ export const getApprovals = async (documentId: string, tenantId: string) => {
   }
 
   const approvals = await prisma.documentApproval.findMany({
-    where: { documentId, tenantId },
+    where: { documentId, tenantId, deletedAt: null },
     orderBy: { createdAt: "desc" },
     include: {
       reviewer: { select: { id: true, name: true, avatarUrl: true } },
@@ -204,19 +209,19 @@ export const requestApproval = async (params: {
   const { tenantId, userId, ...body } = params;
 
   const doc = await prisma.document.findFirst({
-    where: { id: body.documentId, tenantId },
+    where: { id: body.documentId, tenantId, deletedAt: null },
   });
 
   if (!doc) {
     return { error: "NOT_FOUND" };
   }
 
-  const version = await prisma.documentVersion.findUnique({
+  const version = await prisma.documentVersion.findFirst({
     where: {
-      documentId_versionNumber: {
-        documentId: body.documentId,
-        versionNumber: body.versionNumber,
-      },
+      documentId: body.documentId,
+      versionNumber: body.versionNumber,
+      tenantId,
+      deletedAt: null,
     },
   });
 
@@ -264,7 +269,7 @@ export const updateApproval = async (
   data: Record<string, unknown>,
 ) => {
   const existing = await prisma.documentApproval.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: { document: true },
   });
 
@@ -284,9 +289,17 @@ export const updateApproval = async (
     updateData.reviewerId = userId;
   }
 
-  const updated = await prisma.documentApproval.update({
-    where: { id },
+  const updateResult = await prisma.documentApproval.updateMany({
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
+  });
+
+  if (updateResult.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updated = await prisma.documentApproval.findFirst({
+    where: { id, tenantId, deletedAt: null },
     include: {
       reviewer: { select: { id: true, name: true, avatarUrl: true } },
       requester: { select: { id: true, name: true, avatarUrl: true } },

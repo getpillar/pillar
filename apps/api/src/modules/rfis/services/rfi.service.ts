@@ -36,7 +36,11 @@ export const getRFIs = async (params: {
 }) => {
   const { projectId, tenantId, ...query } = params;
 
-  const where: Record<string, unknown> = { projectId, tenantId };
+  const where: Record<string, unknown> = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+  };
   if (query.status) where.status = query.status;
   if (query.ballInCourt) where.ballInCourt = query.ballInCourt;
   if (query.priority) where.priority = query.priority;
@@ -75,7 +79,7 @@ export const getRFIs = async (params: {
 
 export const getRFIById = async (id: string, tenantId: string) => {
   const rfi = await prisma.rFI.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       assignedTo: { select: { id: true, name: true, email: true } },
@@ -132,7 +136,7 @@ export const createRFI = async (params: {
   const { tenantId, userId, distributionUserIds, ...body } = params;
 
   const project = await prisma.project.findFirst({
-    where: { id: body.projectId, tenantId },
+    where: { id: body.projectId, tenantId, deletedAt: null },
   });
   if (!project) {
     return { error: "NOT_FOUND" };
@@ -221,7 +225,7 @@ export const updateRFI = async (
   data: Record<string, unknown>,
 ) => {
   const existing = await prisma.rFI.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {
@@ -287,7 +291,7 @@ export const submitRFI = async (
   userId: string,
 ) => {
   const rfi = await prisma.rFI.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!rfi) {
@@ -299,7 +303,7 @@ export const submitRFI = async (
   }
 
   const result = await prisma.rFI.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: {
       status: "open",
       dateSubmitted: new Date(),
@@ -312,7 +316,7 @@ export const submitRFI = async (
   }
 
   const updated = await prisma.rFI.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   await prisma.activityLog.create({
@@ -337,7 +341,7 @@ export const respondToRFI = async (
   params: { response: string; isOfficial?: boolean },
 ) => {
   const rfi = await prisma.rFI.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!rfi) {
@@ -373,7 +377,7 @@ export const respondToRFI = async (
   }
 
   await prisma.rFI.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: rfiUpdateData,
   });
 
@@ -426,7 +430,7 @@ export const closeRFI = async (
   officialAnswer?: string,
 ) => {
   const rfi = await prisma.rFI.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!rfi) {
@@ -438,7 +442,7 @@ export const closeRFI = async (
   }
 
   const result = await prisma.rFI.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: {
       status: "closed",
       dateClosed: new Date(),
@@ -451,7 +455,7 @@ export const closeRFI = async (
   }
 
   const updated = await prisma.rFI.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   await prisma.activityLog.create({
@@ -471,7 +475,7 @@ export const closeRFI = async (
 
 export const voidRFI = async (id: string, tenantId: string, userId: string) => {
   const rfi = await prisma.rFI.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!rfi) {
@@ -483,7 +487,7 @@ export const voidRFI = async (id: string, tenantId: string, userId: string) => {
   }
 
   const result = await prisma.rFI.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: { status: "void" },
   });
 
@@ -492,7 +496,7 @@ export const voidRFI = async (id: string, tenantId: string, userId: string) => {
   }
 
   const updated = await prisma.rFI.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   await prisma.activityLog.create({
@@ -512,7 +516,7 @@ export const voidRFI = async (id: string, tenantId: string, userId: string) => {
 
 export const deleteRFI = async (id: string, tenantId: string) => {
   const rfi = await prisma.rFI.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!rfi) {
@@ -523,8 +527,9 @@ export const deleteRFI = async (id: string, tenantId: string) => {
     return { error: "INVALID_STATE" };
   }
 
-  const result = await prisma.rFI.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.rFI.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {
@@ -540,6 +545,7 @@ export const getOverdueRFIs = async (tenantId: string) => {
   const overdue = await prisma.rFI.findMany({
     where: {
       tenantId,
+      deletedAt: null,
       status: { in: ["open", "under_review"] },
       dateRequired: { lt: now },
     },
@@ -567,6 +573,7 @@ export const getRFIsByBallInCourt = async (party: string, tenantId: string) => {
   const rfis = await prisma.rFI.findMany({
     where: {
       tenantId,
+      deletedAt: null,
       ballInCourt: party,
       status: { in: ["open", "under_review"] },
     },
@@ -584,21 +591,22 @@ export const getRFIsByBallInCourt = async (party: string, tenantId: string) => {
 
 export const getRFIStats = async (projectId: string, tenantId: string) => {
   const [total, byStatus, byPriority, avgResponseTime] = await Promise.all([
-    prisma.rFI.count({ where: { projectId, tenantId } }),
+    prisma.rFI.count({ where: { projectId, tenantId, deletedAt: null } }),
     prisma.rFI.groupBy({
       by: ["status"],
-      where: { projectId, tenantId },
+      where: { projectId, tenantId, deletedAt: null },
       _count: true,
     }),
     prisma.rFI.groupBy({
       by: ["priority"],
-      where: { projectId, tenantId },
+      where: { projectId, tenantId, deletedAt: null },
       _count: true,
     }),
     prisma.rFI.findMany({
       where: {
         projectId,
         tenantId,
+        deletedAt: null,
         status: { in: ["answered", "closed"] },
         dateSubmitted: { not: null },
         dateAnswered: { not: null },
@@ -624,6 +632,7 @@ export const getRFIStats = async (projectId: string, tenantId: string) => {
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       status: { in: ["open", "under_review"] },
       dateRequired: { lt: now },
     },

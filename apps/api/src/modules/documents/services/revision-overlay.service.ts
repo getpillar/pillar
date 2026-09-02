@@ -7,7 +7,7 @@ export const getComparisonVersions = async (
   versionB: number,
 ) => {
   const doc = await prisma.document.findFirst({
-    where: { id: documentId, tenantId },
+    where: { id: documentId, tenantId, deletedAt: null },
     select: { id: true, name: true },
   });
 
@@ -16,17 +16,23 @@ export const getComparisonVersions = async (
   }
 
   const [verA, verB] = await Promise.all([
-    prisma.documentVersion.findUnique({
+    prisma.documentVersion.findFirst({
       where: {
-        documentId_versionNumber: { documentId, versionNumber: versionA },
+        documentId,
+        versionNumber: versionA,
+        tenantId,
+        deletedAt: null,
       },
       include: {
         uploader: { select: { id: true, name: true } },
       },
     }),
-    prisma.documentVersion.findUnique({
+    prisma.documentVersion.findFirst({
       where: {
-        documentId_versionNumber: { documentId, versionNumber: versionB },
+        documentId,
+        versionNumber: versionB,
+        tenantId,
+        deletedAt: null,
       },
       include: {
         uploader: { select: { id: true, name: true } },
@@ -59,7 +65,7 @@ export const getDocumentVersions = async (
   tenantId: string,
 ) => {
   const doc = await prisma.document.findFirst({
-    where: { id: documentId, tenantId },
+    where: { id: documentId, tenantId, deletedAt: null },
   });
 
   if (!doc) {
@@ -67,7 +73,7 @@ export const getDocumentVersions = async (
   }
 
   const versions = await prisma.documentVersion.findMany({
-    where: { documentId, tenantId },
+    where: { documentId, tenantId, deletedAt: null },
     orderBy: { versionNumber: "desc" },
     select: {
       id: true,

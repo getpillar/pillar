@@ -21,7 +21,11 @@ export const getEquipmentFuelLogs = async (
 ) => {
   const { from, to, fuelType, page, limit } = query;
 
-  const where: Record<string, unknown> = { equipmentId, tenantId };
+  const where: Record<string, unknown> = {
+    equipmentId,
+    tenantId,
+    deletedAt: null,
+  };
   if (fuelType) where.fuelType = fuelType;
   if (from || to) {
     where.fuelDate = {
@@ -53,7 +57,11 @@ export const getProjectFuelLogs = async (
 ) => {
   const { from, to, page, limit } = query;
 
-  const where: Record<string, unknown> = { projectId, tenantId };
+  const where: Record<string, unknown> = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+  };
   if (from || to) {
     where.fuelDate = {
       ...(from ? { gte: new Date(from) } : {}),
@@ -87,7 +95,7 @@ export const getEquipmentFuelSummary = async (
   tenantId: string,
 ) => {
   const logs = await prisma.fuelLog.findMany({
-    where: { equipmentId, tenantId },
+    where: { equipmentId, tenantId, deletedAt: null },
     select: { fuelType: true, gallons: true, totalCost: true, co2Pounds: true },
   });
 
@@ -139,7 +147,7 @@ export const getProjectFuelSummary = async (
   tenantId: string,
 ) => {
   const logs = await prisma.fuelLog.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     select: { fuelType: true, gallons: true, totalCost: true, co2Pounds: true },
   });
 
@@ -185,7 +193,9 @@ export const getProjectFuelSummary = async (
 };
 
 export const getFuelLogById = async (id: string, tenantId: string) => {
-  const log = await prisma.fuelLog.findFirst({ where: { id, tenantId } });
+  const log = await prisma.fuelLog.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
 
   if (!log) {
     return { error: "NOT_FOUND" };
@@ -203,7 +213,7 @@ export const createFuelLog = async (
   const { tenantId, userId } = params;
 
   const equipment = await prisma.equipment.findFirst({
-    where: { id: params.equipmentId, tenantId },
+    where: { id: params.equipmentId, tenantId, deletedAt: null },
   });
   if (!equipment) {
     return { error: "NOT_FOUND" };
@@ -240,14 +250,16 @@ export const updateFuelLog = async (
   tenantId: string,
   body: UpdateFuelLogInput,
 ) => {
-  const existing = await prisma.fuelLog.findFirst({ where: { id, tenantId } });
+  const existing = await prisma.fuelLog.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
 
   if (!existing) {
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.fuelLog.update({
-    where: { id },
+  const updateResult = await prisma.fuelLog.updateMany({
+    where: { id, tenantId, deletedAt: null },
     data: {
       ...(body.fuelDate ? { fuelDate: new Date(body.fuelDate) } : {}),
       ...(body.fuelType !== undefined ? { fuelType: body.fuelType } : {}),
@@ -271,12 +283,21 @@ export const updateFuelLog = async (
     },
   });
 
+  if (updateResult.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const updated = await prisma.fuelLog.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+
   return { data: updated };
 };
 
 export const deleteFuelLog = async (id: string, tenantId: string) => {
-  const result = await prisma.fuelLog.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.fuelLog.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {

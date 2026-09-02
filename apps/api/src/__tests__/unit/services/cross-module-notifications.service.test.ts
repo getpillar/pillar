@@ -10,7 +10,11 @@ import { prisma } from "@pillar/database";
 vi.mock("@pillar/database", () => ({
   prisma: {
     document: { findFirst: vi.fn() },
-    documentVersion: { findUnique: vi.fn(), create: vi.fn() },
+    documentVersion: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+    },
     documentApproval: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
     changeOrder: {
       findFirst: vi.fn(),
@@ -59,7 +63,7 @@ describe("Cross-Module Notifications Wiring", () => {
         name: "Architectural_Plan.pdf",
       } as any);
 
-      vi.mocked(prisma.documentVersion.findUnique).mockResolvedValue({
+      vi.mocked(prisma.documentVersion.findFirst).mockResolvedValue({
         id: "ver-1",
         versionNumber: 2,
       } as any);

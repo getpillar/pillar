@@ -7,11 +7,14 @@ export const getApprovedBlueprints = async (
   const approvedVersions = await prisma.documentVersion.findMany({
     where: {
       tenantId,
+      deletedAt: null,
       document: {
         projectId,
+        deletedAt: null,
         approvals: {
           some: {
             status: "approved",
+            deletedAt: null,
             stampLabel: {
               contains: "Approved",
               mode: "insensitive",

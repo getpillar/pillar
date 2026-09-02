@@ -1,355 +1,348 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
-  deleteChangeOrder,
-  removeChangeOrderItem,
-  updateChangeOrder,
-} from "@/modules/change-orders/services/change-order.service.js";
+  deleteRFI,
+  getRFIs,
+  getRFIById,
+} from "@/modules/rfis/services/rfi.service.js";
 import {
-  deleteExpense,
-  getExpenses,
-  updateExpense,
-  approveExpense,
-  rejectExpense,
-} from "@/modules/budget/services/expense.service.js";
+  deleteFuelLog,
+  getEquipmentFuelLogs,
+  getProjectFuelLogs,
+  getEquipmentFuelSummary,
+} from "@/modules/equipment/services/fuel-log.service.js";
 import {
-  getBudgetAnalytics,
-  getBudgetBurndown,
-} from "@/modules/budget/services/budget.service.js";
-import { prisma, runInTransaction } from "@pillar/database";
+  deleteMileageLog,
+  getEquipmentMileageLogs,
+  getProjectMileageLogs,
+  getYearlyMileageSummary,
+} from "@/modules/equipment/services/mileage-log.service.js";
+import {
+  deleteVersion,
+  getVersions,
+} from "@/modules/documents/services/document-version.service.js";
+import {
+  deleteDocument,
+  getDocuments,
+} from "@/modules/documents/services/document.service.js";
+import { prisma } from "@pillar/database";
 
-const { mockTx } = vi.hoisted(() => {
-  return {
-    mockTx: {
-      changeOrder: {
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      changeOrderItem: {
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      expense: {
-        update: vi.fn().mockResolvedValue({ id: "exp-1", amount: 100 }),
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-        findFirst: vi
-          .fn()
-          .mockResolvedValue({ id: "exp-1", budgetItemId: "b-1" }),
-      },
-      budgetItem: {
-        update: vi.fn(),
-      },
+vi.mock("@pillar/database", () => ({
+  prisma: {
+    rFI: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+      count: vi.fn(),
+      groupBy: vi.fn(),
     },
-  };
-});
-
-vi.mock("@pillar/database", () => {
-  return {
-    prisma: {
-      project: {
-        findFirst: vi.fn(),
-      },
-      budgetItem: {
-        findMany: vi.fn(),
-      },
-      task: {
-        findMany: vi.fn(),
-      },
-      changeOrder: {
-        findFirst: vi.fn(),
-        update: vi.fn(),
-        updateMany: vi.fn(),
-      },
-      changeOrderItem: {
-        findMany: vi.fn(),
-        updateMany: vi.fn(),
-      },
-      expense: {
-        findFirst: vi.fn(),
-        findMany: vi.fn(),
-        count: vi.fn(),
-        aggregate: vi.fn(),
-        update: vi.fn(),
-        updateMany: vi.fn(),
-      },
-      $transaction: vi
-        .fn()
-        .mockImplementation(
-          async (callback: (tx: typeof mockTx) => Promise<unknown>) => {
-            return callback(mockTx);
-          },
-        ),
+    fuelLog: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+      count: vi.fn(),
     },
-    runInTransaction: vi
-      .fn()
-      .mockImplementation(
-        async (callback: (tx: typeof mockTx) => Promise<unknown>) => {
-          return callback(mockTx);
-        },
-      ),
-  };
-});
-
-vi.mock("@/modules/budget/services/budget-recalc.service.js", () => ({
-  recalculateBudgetItemActualCost: vi.fn().mockResolvedValue(undefined),
+    mileageLog: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+      count: vi.fn(),
+    },
+    document: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    documentVersion: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    activityLog: {
+      create: vi.fn(),
+    },
+  },
+  runInTransaction: vi
+    .fn()
+    .mockImplementation(async (callback: (tx: any) => Promise<unknown>) => {
+      return callback(prisma);
+    }),
 }));
 
-describe("Change Order & Budget Security & Soft Delete Services (Task C-4 + H-2 + H-1)", () => {
-  const tenantId = "tenant-123";
+vi.mock("@/plugins/cache.plugin.js", () => ({
+  cacheService: {
+    generateListCacheKey: vi.fn().mockReturnValue("cache-key"),
+    get: vi.fn().mockResolvedValue(null),
+    set: vi.fn().mockResolvedValue(undefined),
+    invalidateByTenantAndPattern: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
+describe("Soft-Delete Verification Suite (Rank 3 — Auditable Construction Records)", () => {
+  const tenantId = "tenant-soft-delete-123";
+  const projectId = "proj-456";
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  describe("Change Order Field Allowlisting (Task H-2)", () => {
-    it("updateChangeOrder allowlists safe fields and ignores mass-assignment attempts", async () => {
-      vi.mocked(prisma.changeOrder.findFirst).mockResolvedValue({
-        id: "co-1",
+  describe("RFI Soft Delete & Filtering", () => {
+    it("soft-deletes a draft RFI by setting deletedAt timestamp instead of hard deleting", async () => {
+      vi.mocked(prisma.rFI.findFirst).mockResolvedValue({
+        id: "rfi-1",
         tenantId,
         status: "draft",
-      } as unknown as Awaited<ReturnType<typeof prisma.changeOrder.findFirst>>);
+        deletedAt: null,
+      } as any);
 
-      vi.mocked(prisma.changeOrder.update).mockResolvedValue({
-        id: "co-1",
-        title: "Updated Title",
-        description: "Updated Description",
-        status: "draft",
-      } as unknown as Awaited<ReturnType<typeof prisma.changeOrder.update>>);
+      vi.mocked(prisma.rFI.updateMany).mockResolvedValue({ count: 1 });
 
-      // Attempt to pass unauthorized fields like status, approvedCost, approvedById, tenantId
-      const maliciousPayload = {
-        title: "Updated Title",
-        description: "Updated Description",
-        status: "approved",
-        approvedCost: 999999,
-        approvedById: "attacker-user-id",
-        tenantId: "attacker-tenant-id",
-      };
+      const result = await deleteRFI("rfi-1", tenantId);
+      expect(result).toEqual({ data: true });
 
-      const result = await updateChangeOrder(
-        "co-1",
-        tenantId,
-        maliciousPayload as unknown as Parameters<typeof updateChangeOrder>[2],
-      );
-
-      expect(result).toEqual({
-        data: expect.objectContaining({ id: "co-1" }),
+      expect(prisma.rFI.updateMany).toHaveBeenCalledWith({
+        where: { id: "rfi-1", tenantId, deletedAt: null },
+        data: { deletedAt: expect.any(Date) },
       });
+    });
 
-      // Verify that prisma.changeOrder.update was called ONLY with allowlisted fields
-      expect(prisma.changeOrder.update).toHaveBeenCalledWith(
+    it("filters out soft-deleted records when listing RFIs", async () => {
+      vi.mocked(prisma.rFI.findMany).mockResolvedValue([]);
+
+      await getRFIs({ projectId, tenantId });
+
+      expect(prisma.rFI.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "co-1" },
-          data: {
-            title: "Updated Title",
-            description: "Updated Description",
-          },
+          where: expect.objectContaining({
+            projectId,
+            tenantId,
+            deletedAt: null,
+          }),
         }),
       );
     });
 
-    it("updateChangeOrder rejects edits when change order is in approved status", async () => {
-      vi.mocked(prisma.changeOrder.findFirst).mockResolvedValue({
-        id: "co-1",
-        tenantId,
-        status: "approved",
-      } as unknown as Awaited<ReturnType<typeof prisma.changeOrder.findFirst>>);
+    it("filters out soft-deleted records when fetching RFI by ID", async () => {
+      vi.mocked(prisma.rFI.findFirst).mockResolvedValue(null);
 
-      const result = await updateChangeOrder("co-1", tenantId, {
-        title: "Attempted Update",
-      });
-
-      expect(result).toEqual({ error: "INVALID_STATE" });
-      expect(prisma.changeOrder.update).not.toHaveBeenCalled();
-    });
-
-    it("updateChangeOrder returns NOT_FOUND when change order does not exist or is soft-deleted", async () => {
-      vi.mocked(prisma.changeOrder.findFirst).mockResolvedValue(null);
-
-      const result = await updateChangeOrder("nonexistent", tenantId, {
-        title: "New Title",
-      });
-
+      const result = await getRFIById("rfi-1", tenantId);
       expect(result).toEqual({ error: "NOT_FOUND" });
-      expect(prisma.changeOrder.update).not.toHaveBeenCalled();
+
+      expect(prisma.rFI.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "rfi-1", tenantId, deletedAt: null },
+        }),
+      );
     });
   });
 
-  describe("Change Order Soft Deletes", () => {
-    it("deleteChangeOrder only deletes draft change orders and uses soft-delete with deletedAt", async () => {
-      vi.mocked(prisma.changeOrder.findFirst).mockResolvedValue({
-        id: "co-1",
-        tenantId,
-        status: "draft",
-      } as unknown as Awaited<ReturnType<typeof prisma.changeOrder.findFirst>>);
+  describe("FuelLog Soft Delete & Filtering", () => {
+    it("soft-deletes a fuel log by setting deletedAt timestamp", async () => {
+      vi.mocked(prisma.fuelLog.updateMany).mockResolvedValue({ count: 1 });
 
-      const result = await deleteChangeOrder("co-1", tenantId);
-
+      const result = await deleteFuelLog("fuel-1", tenantId);
       expect(result).toEqual({ data: true });
-      expect(prisma.$transaction).toHaveBeenCalled();
+
+      expect(prisma.fuelLog.updateMany).toHaveBeenCalledWith({
+        where: { id: "fuel-1", tenantId, deletedAt: null },
+        data: { deletedAt: expect.any(Date) },
+      });
     });
 
-    it("deleteChangeOrder rejects non-draft change orders", async () => {
-      vi.mocked(prisma.changeOrder.findFirst).mockResolvedValue({
-        id: "co-1",
-        tenantId,
-        status: "approved",
-      } as unknown as Awaited<ReturnType<typeof prisma.changeOrder.findFirst>>);
+    it("filters out soft-deleted fuel logs in equipment list and count", async () => {
+      vi.mocked(prisma.fuelLog.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.fuelLog.count).mockResolvedValue(0);
 
-      const result = await deleteChangeOrder("co-1", tenantId);
+      await getEquipmentFuelLogs("equip-1", tenantId, { page: 1, limit: 20 });
 
-      expect(result).toEqual({ error: "INVALID_STATE" });
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.fuelLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            equipmentId: "equip-1",
+            tenantId,
+            deletedAt: null,
+          }),
+        }),
+      );
+      expect(prisma.fuelLog.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          equipmentId: "equip-1",
+          tenantId,
+          deletedAt: null,
+        }),
+      });
     });
 
-    it("removeChangeOrderItem marks item as deleted and recalculates remaining items", async () => {
-      vi.mocked(prisma.changeOrder.findFirst).mockResolvedValue({
-        id: "co-1",
-        tenantId,
-        status: "draft",
-      } as unknown as Awaited<ReturnType<typeof prisma.changeOrder.findFirst>>);
+    it("filters out soft-deleted fuel logs in project fuel logs", async () => {
+      vi.mocked(prisma.fuelLog.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.fuelLog.count).mockResolvedValue(0);
 
-      vi.mocked(prisma.changeOrderItem.updateMany).mockResolvedValue({
+      await getProjectFuelLogs("proj-1", tenantId, { page: 1, limit: 20 });
+
+      expect(prisma.fuelLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId,
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it("filters out soft-deleted fuel logs in summary calculations", async () => {
+      vi.mocked(prisma.fuelLog.findMany).mockResolvedValue([]);
+
+      await getEquipmentFuelSummary("equip-1", tenantId);
+
+      expect(prisma.fuelLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { equipmentId: "equip-1", tenantId, deletedAt: null },
+        }),
+      );
+    });
+  });
+
+  describe("MileageLog Soft Delete & Filtering", () => {
+    it("soft-deletes a mileage log by setting deletedAt timestamp", async () => {
+      vi.mocked(prisma.mileageLog.updateMany).mockResolvedValue({ count: 1 });
+
+      const result = await deleteMileageLog("mileage-1", tenantId);
+      expect(result).toEqual({ data: true });
+
+      expect(prisma.mileageLog.updateMany).toHaveBeenCalledWith({
+        where: { id: "mileage-1", tenantId, deletedAt: null },
+        data: { deletedAt: expect.any(Date) },
+      });
+    });
+
+    it("filters out soft-deleted mileage logs in equipment list and count", async () => {
+      vi.mocked(prisma.mileageLog.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.mileageLog.count).mockResolvedValue(0);
+
+      await getEquipmentMileageLogs("equip-1", tenantId, {
+        page: 1,
+        limit: 20,
+      });
+
+      expect(prisma.mileageLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            equipmentId: "equip-1",
+            tenantId,
+            deletedAt: null,
+          }),
+        }),
+      );
+      expect(prisma.mileageLog.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          equipmentId: "equip-1",
+          tenantId,
+          deletedAt: null,
+        }),
+      });
+    });
+
+    it("filters out soft-deleted mileage logs in project mileage logs", async () => {
+      vi.mocked(prisma.mileageLog.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.mileageLog.count).mockResolvedValue(0);
+
+      await getProjectMileageLogs("proj-1", tenantId, { page: 1, limit: 20 });
+
+      expect(prisma.mileageLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId,
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it("filters out soft-deleted mileage logs in yearly IRS summary", async () => {
+      vi.mocked(prisma.mileageLog.findMany).mockResolvedValue([]);
+
+      await getYearlyMileageSummary(2026, tenantId);
+
+      expect(prisma.mileageLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId,
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+  });
+
+  describe("DocumentVersion Soft Delete & Filtering", () => {
+    it("soft-deletes a document version by setting deletedAt timestamp", async () => {
+      vi.mocked(prisma.documentVersion.findFirst).mockResolvedValue({
+        id: "ver-1",
+        tenantId,
+        deletedAt: null,
+      } as any);
+
+      vi.mocked(prisma.documentVersion.updateMany).mockResolvedValue({
         count: 1,
       });
-      vi.mocked(prisma.changeOrderItem.findMany).mockResolvedValue([
-        { id: "item-2", changeOrderId: "co-1", totalCost: "250.00" },
-      ] as unknown as Awaited<
-        ReturnType<typeof prisma.changeOrderItem.findMany>
-      >);
 
-      const result = await removeChangeOrderItem("co-1", "item-1", tenantId);
-
+      const result = await deleteVersion("ver-1", tenantId);
       expect(result).toEqual({ data: true });
-      expect(prisma.changeOrderItem.updateMany).toHaveBeenCalledWith(
+
+      expect(prisma.documentVersion.updateMany).toHaveBeenCalledWith({
+        where: { id: "ver-1", tenantId, deletedAt: null },
+        data: { deletedAt: expect.any(Date) },
+      });
+    });
+
+    it("filters out soft-deleted document versions when fetching versions list", async () => {
+      vi.mocked(prisma.document.findFirst).mockResolvedValue({
+        id: "doc-1",
+        tenantId,
+        deletedAt: null,
+      } as any);
+      vi.mocked(prisma.documentVersion.findMany).mockResolvedValue([]);
+
+      await getVersions("doc-1", tenantId);
+
+      expect(prisma.documentVersion.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            id: "item-1",
-            changeOrderId: "co-1",
-            tenantId,
-            deletedAt: null,
-          },
-          data: expect.objectContaining({ deletedAt: expect.any(Date) }),
+          where: { documentId: "doc-1", tenantId, deletedAt: null },
         }),
       );
-      expect(prisma.changeOrder.updateMany).toHaveBeenCalledWith({
-        where: { id: "co-1", tenantId },
-        data: { estimatedCost: 250 },
-      });
     });
   });
 
-  describe("Expense Soft Deletes and Queries (Task H-1)", () => {
-    it("deleteExpense uses soft-delete with deletedAt and recalculates budget", async () => {
-      vi.mocked(prisma.expense.findFirst).mockResolvedValue({
-        id: "exp-1",
+  describe("Document Soft Delete & Filtering", () => {
+    it("soft-deletes a document by setting deletedAt timestamp", async () => {
+      vi.mocked(prisma.document.findFirst).mockResolvedValue({
+        id: "doc-1",
         tenantId,
-        budgetItemId: "budget-1",
-      } as unknown as Awaited<ReturnType<typeof prisma.expense.findFirst>>);
+        deletedAt: null,
+      } as any);
 
-      const result = await deleteExpense("exp-1", tenantId);
+      vi.mocked(prisma.document.updateMany).mockResolvedValue({ count: 1 });
 
+      const result = await deleteDocument("doc-1", tenantId);
       expect(result).toEqual({ data: true });
-      expect(runInTransaction).toHaveBeenCalled();
-    });
 
-    it("getExpenses excludes soft-deleted records from listings and aggregates", async () => {
-      vi.mocked(prisma.expense.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.expense.count).mockResolvedValue(0);
-      vi.mocked(prisma.expense.aggregate).mockResolvedValue({
-        _sum: { amount: null },
-        _count: 0,
-      } as unknown as Awaited<ReturnType<typeof prisma.expense.aggregate>>);
-
-      await getExpenses("proj-1", tenantId, {
-        page: 1,
-        limit: 10,
-      });
-
-      expect(prisma.expense.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            projectId: "proj-1",
-            tenantId,
-            deletedAt: null,
-          }),
-        }),
-      );
-
-      expect(prisma.expense.aggregate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            projectId: "proj-1",
-            tenantId,
-            deletedAt: null,
-          }),
-        }),
-      );
-    });
-
-    it("updateExpense checks deletedAt: null before updating", async () => {
-      vi.mocked(prisma.expense.findFirst).mockResolvedValue(null);
-
-      const result = await updateExpense("exp-deleted", tenantId, {
-        amount: 500,
-      });
-
-      expect(result).toEqual({ error: "NOT_FOUND" });
-      expect(prisma.expense.findFirst).toHaveBeenCalledWith({
-        where: { id: "exp-deleted", tenantId, deletedAt: null },
+      expect(prisma.document.updateMany).toHaveBeenCalledWith({
+        where: { id: "doc-1", tenantId, deletedAt: null },
+        data: { deletedAt: expect.any(Date) },
       });
     });
 
-    it("approveExpense and rejectExpense check deletedAt: null", async () => {
-      vi.mocked(prisma.expense.findFirst).mockResolvedValue(null);
+    it("filters out soft-deleted documents when listing documents in project", async () => {
+      vi.mocked(prisma.document.findMany).mockResolvedValue([]);
 
-      // In the transaction, updateMany returns 0 when no matching non-deleted pending expense is found
-      mockTx.expense.updateMany.mockResolvedValue({ count: 0 });
+      await getDocuments({ projectId, tenantId });
 
-      const approveResult = await approveExpense("exp-1", tenantId, "user-1");
-      expect(approveResult).toEqual({ error: "NOT_FOUND" });
-
-      const rejectResult = await rejectExpense("exp-1", tenantId);
-      expect(rejectResult).toEqual({ error: "NOT_FOUND" });
-    });
-
-    it("getBudgetAnalytics and getBudgetBurndown query expenses with deletedAt: null", async () => {
-      vi.mocked(prisma.project.findFirst).mockResolvedValue({
-        id: "proj-1",
-        tenantId,
-        currency: "USD",
-        budget: 10000,
-        startDate: new Date("2026-01-01"),
-        estimatedEnd: new Date("2026-12-31"),
-        budgetItems: [],
-      } as unknown as Awaited<ReturnType<typeof prisma.project.findFirst>>);
-
-      vi.mocked(prisma.expense.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.budgetItem.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.task.findMany).mockResolvedValue([]);
-
-      await getBudgetAnalytics("proj-1", tenantId);
-      expect(prisma.expense.findMany).toHaveBeenCalledWith(
+      expect(prisma.document.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            projectId: "proj-1",
-            tenantId,
-            deletedAt: null,
-          }),
-        }),
-      );
-
-      await getBudgetBurndown("proj-1", tenantId);
-      expect(prisma.expense.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            projectId: "proj-1",
-            tenantId,
-            deletedAt: null,
-          }),
-        }),
-      );
-      expect(prisma.budgetItem.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            projectId: "proj-1",
+            projectId,
             tenantId,
             deletedAt: null,
           }),

@@ -13,6 +13,7 @@ export const getDocuments = async (params: {
   const where: Record<string, unknown> = {
     projectId,
     tenantId,
+    deletedAt: null,
   };
 
   if (folderId !== undefined) {
@@ -44,11 +45,12 @@ export const getDocuments = async (params: {
 
 export const getDocumentById = async (id: string, tenantId: string) => {
   const document = await prisma.document.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       uploader: { select: { id: true, name: true } },
       project: { select: { id: true, name: true } },
       versions: {
+        where: { deletedAt: null },
         orderBy: { versionNumber: "desc" },
         include: { uploader: { select: { id: true, name: true } } },
       },
@@ -83,7 +85,7 @@ export const createDocument = async (params: {
   const { tenantId, userId, ...body } = params;
 
   const project = await prisma.project.findFirst({
-    where: { id: body.projectId, tenantId },
+    where: { id: body.projectId, tenantId, deletedAt: null },
   });
 
   if (!project) {
@@ -92,7 +94,12 @@ export const createDocument = async (params: {
 
   if (body.folderId) {
     const parentFolder = await prisma.document.findFirst({
-      where: { id: body.folderId, tenantId, projectId: body.projectId },
+      where: {
+        id: body.folderId,
+        tenantId,
+        projectId: body.projectId,
+        deletedAt: null,
+      },
     });
     if (!parentFolder || parentFolder.type !== "folder") {
       return { error: "INVALID_FOLDER" };
@@ -147,7 +154,7 @@ export const uploadDocumentFile = async (params: {
   } = params;
 
   const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
+    where: { id: projectId, tenantId, deletedAt: null },
   });
 
   if (!project) {
@@ -156,7 +163,7 @@ export const uploadDocumentFile = async (params: {
 
   if (folderId) {
     const parentFolder = await prisma.document.findFirst({
-      where: { id: folderId, tenantId, projectId },
+      where: { id: folderId, tenantId, projectId, deletedAt: null },
     });
     if (!parentFolder || parentFolder.type !== "folder") {
       return { error: "INVALID_FOLDER" };
@@ -203,12 +210,16 @@ export const uploadDocumentFile = async (params: {
   });
 
   // 4. Update Document with actual size and path
-  const updatedDoc = await prisma.document.update({
-    where: { id: document.id },
+  await prisma.document.updateMany({
+    where: { id: document.id, tenantId, deletedAt: null },
     data: {
       storagePath,
       sizeBytes: BigInt(sizeBytes),
     },
+  });
+
+  const refreshedDoc = await prisma.document.findFirst({
+    where: { id: document.id, tenantId, deletedAt: null },
     include: {
       uploader: { select: { id: true, name: true } },
     },
@@ -221,7 +232,7 @@ export const uploadDocumentFile = async (params: {
 
   return {
     data: {
-      ...updatedDoc,
+      ...refreshedDoc,
       sizeBytes,
     },
   };
@@ -247,7 +258,7 @@ export const uploadDocumentVersion = async (params: {
   } = params;
 
   const existing = await prisma.document.findFirst({
-    where: { id: documentId, tenantId },
+    where: { id: documentId, tenantId, deletedAt: null },
   });
 
   if (!existing || !existing.projectId) {
@@ -282,14 +293,18 @@ export const uploadDocumentVersion = async (params: {
   });
 
   // 3. Update parent Document
-  const updatedDoc = await prisma.document.update({
-    where: { id: existing.id },
+  await prisma.document.updateMany({
+    where: { id: existing.id, tenantId, deletedAt: null },
     data: {
       version: nextVersion,
       storagePath,
       sizeBytes: BigInt(sizeBytes),
       mimeType: mimetype,
     },
+  });
+
+  const updatedDoc = await prisma.document.findFirst({
+    where: { id: existing.id, tenantId, deletedAt: null },
     include: {
       uploader: { select: { id: true, name: true } },
     },
@@ -322,7 +337,7 @@ export const getDocumentFileStream = async (params: {
   const { id, tenantId, versionNumber } = params;
 
   const document = await prisma.document.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!document) {
@@ -336,7 +351,7 @@ export const getDocumentFileStream = async (params: {
 
   if (versionNumber) {
     const docVersion = await prisma.documentVersion.findFirst({
-      where: { documentId: id, tenantId, versionNumber },
+      where: { documentId: id, tenantId, versionNumber, deletedAt: null },
     });
     if (!docVersion) {
       return { error: "VERSION_NOT_FOUND" };
@@ -374,7 +389,7 @@ export const updateDocument = async (
   data: Record<string, unknown>,
 ) => {
   const existing = await prisma.document.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {
@@ -382,7 +397,7 @@ export const updateDocument = async (
   }
 
   const result = await prisma.document.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data,
   });
 
@@ -390,7 +405,9 @@ export const updateDocument = async (
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.document.findFirst({ where: { id, tenantId } });
+  const updated = await prisma.document.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
 
   const serializedDocument = {
     ...updated,
@@ -407,27 +424,21 @@ export const updateDocument = async (
 
 export const deleteDocument = async (id: string, tenantId: string) => {
   const targetDocument = await prisma.document.findFirst({
-    where: { id, tenantId },
-    include: { versions: true },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!targetDocument) {
     return { error: "NOT_FOUND" };
   }
 
-  // Cleanup physical files from disk
-  if (targetDocument.storagePath) {
-    await storageService.deleteFile(targetDocument.storagePath);
-  }
-  for (const v of targetDocument.versions) {
-    if (v.storagePath && v.storagePath !== targetDocument.storagePath) {
-      await storageService.deleteFile(v.storagePath);
-    }
-  }
-
-  await prisma.document.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.document.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
 
   await cacheService.invalidateByTenantAndPattern(
     tenantId,
