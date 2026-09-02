@@ -244,12 +244,28 @@ export const updatePaymentApplicationStatus = async (
     }
   }
 
+  const jobsToEnqueue: Array<{
+    tenantId: string;
+    projectId: string;
+    waiverId: string;
+    type: "CONDITIONAL";
+    amount: number;
+  }> = [];
+
   const result = await runInTransaction(async (tx) => {
-    const updated = await tx.paymentApplication.update({
-      where: { id },
+    await tx.paymentApplication.updateMany({
+      where: { id, tenantId, deletedAt: null },
       data: { status },
+    });
+
+    const updated = await tx.paymentApplication.findFirst({
+      where: { id, tenantId, deletedAt: null },
       include: { lineItems: true, subcontractor: true },
     });
+
+    if (!updated) {
+      throw new Error("NOT_FOUND");
+    }
 
     if (status === "approved" && existing.status !== "approved") {
       // 1. Auto-create RetainageRecord if retainage amount > 0
@@ -285,7 +301,7 @@ export const updatePaymentApplicationStatus = async (
           },
         });
 
-        await reportsQueue.add("generate-lien-waiver", {
+        jobsToEnqueue.push({
           tenantId,
           projectId: updated.projectId,
           waiverId: waiver.id,
@@ -312,6 +328,12 @@ export const updatePaymentApplicationStatus = async (
 
     return updated;
   });
+
+  if (jobsToEnqueue.length > 0) {
+    await Promise.all(
+      jobsToEnqueue.map((job) => reportsQueue.add("generate-lien-waiver", job)),
+    );
+  }
 
   return { data: formatPayAppResponse(result) };
 };
