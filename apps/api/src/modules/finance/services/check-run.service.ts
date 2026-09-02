@@ -5,10 +5,16 @@ import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 
 export const getCheckRuns = async (tenantId: string) => {
   const runs = await prisma.checkRun.findMany({
-    where: { tenantId },
+    where: { tenantId, deletedAt: null },
     orderBy: { createdAt: "desc" },
     include: {
-      _count: { select: { items: true } },
+      _count: {
+        select: {
+          items: {
+            where: { deletedAt: null },
+          },
+        },
+      },
     },
     take: 50,
   });
@@ -17,8 +23,8 @@ export const getCheckRuns = async (tenantId: string) => {
 };
 
 export const getCheckRunById = async (id: string, tenantId: string) => {
-  const run = await prisma.checkRun.findUnique({
-    where: { id, tenantId },
+  const run = await prisma.checkRun.findFirst({
+    where: { id, tenantId, deletedAt: null },
     include: { items: { where: { deletedAt: null } } },
   });
 
@@ -113,8 +119,8 @@ export const addCheckRunItem = async (
   tenantId: string,
   data: Record<string, unknown>,
 ) => {
-  const run = await prisma.checkRun.findUnique({
-    where: { id: checkRunId, tenantId },
+  const run = await prisma.checkRun.findFirst({
+    where: { id: checkRunId, tenantId, deletedAt: null },
   });
   if (!run) {
     return { error: "NOT_FOUND" };
@@ -140,14 +146,13 @@ export const addCheckRunItem = async (
       },
     });
 
-    const items = await tx.checkRunItem.findMany({ where: { checkRunId } });
-    const totalAmount = items.reduce(
-      (sum, item) => sum + Number(item.amount),
-      0,
-    );
+    const items = await tx.checkRunItem.findMany({
+      where: { checkRunId, tenantId, deletedAt: null },
+    });
+    const totalAmount = items.reduce((sum, it) => sum + Number(it.amount), 0);
 
-    await tx.checkRun.update({
-      where: { id: checkRunId },
+    await tx.checkRun.updateMany({
+      where: { id: checkRunId, tenantId, deletedAt: null },
       data: { totalItems: items.length, totalAmount },
     });
 
@@ -163,7 +168,9 @@ export const approveCheckRun = async (
   userId: string,
 ) => {
   const result = await runInTransaction(async (tx) => {
-    const run = await tx.checkRun.findFirst({ where: { id, tenantId } });
+    const run = await tx.checkRun.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
     if (!run) {
       return { error: "NOT_FOUND" };
     }
@@ -172,13 +179,17 @@ export const approveCheckRun = async (
       return { error: "INVALID_STATE" };
     }
 
-    const updatedRun = await tx.checkRun.update({
-      where: { id },
+    await tx.checkRun.updateMany({
+      where: { id, tenantId, deletedAt: null },
       data: {
         status: "approved",
         approvedBy: userId,
         approvedAt: new Date(),
       },
+    });
+
+    const updatedRun = await tx.checkRun.findFirst({
+      where: { id, tenantId, deletedAt: null },
     });
 
     return { data: updatedRun };
@@ -198,7 +209,9 @@ export const processCheckRun = async (id: string, tenantId: string) => {
   }> = [];
 
   const result = await runInTransaction(async (tx) => {
-    const run = await tx.checkRun.findFirst({ where: { id, tenantId } });
+    const run = await tx.checkRun.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
     if (!run) {
       return { error: "NOT_FOUND" as const };
     }
@@ -207,24 +220,30 @@ export const processCheckRun = async (id: string, tenantId: string) => {
       return { error: "INVALID_STATE" as const };
     }
 
-    const updatedRun = await tx.checkRun.update({
-      where: { id },
+    await tx.checkRun.updateMany({
+      where: { id, tenantId, deletedAt: null },
       data: {
         status: "processing",
         processedAt: new Date(),
       },
     });
 
-    const items = await tx.checkRunItem.findMany({ where: { checkRunId: id } });
+    const updatedRun = await tx.checkRun.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+
+    const items = await tx.checkRunItem.findMany({
+      where: { checkRunId: id, tenantId, deletedAt: null },
+    });
 
     await tx.checkRunItem.updateMany({
-      where: { checkRunId: id },
+      where: { checkRunId: id, tenantId, deletedAt: null },
       data: {
-        status: updatedRun.paymentMethod === "check" ? "printed" : "cleared",
+        status: updatedRun?.paymentMethod === "check" ? "printed" : "cleared",
       },
     });
 
-    if (updatedRun.paymentMethod !== "check" && items.length > 0) {
+    if (updatedRun?.paymentMethod !== "check" && items.length > 0) {
       // 1. Group all source IDs by sourceType to eliminate N+1 queries
       const poIds = new Set<string>();
       const expenseIds = new Set<string>();
@@ -437,29 +456,36 @@ export const deleteCheckRunItem = async (
   itemId: string,
   tenantId: string,
 ) => {
-  const run = await prisma.checkRun.findFirst({ where: { id, tenantId } });
+  const run = await prisma.checkRun.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
   if (!run) {
     return { error: "NOT_FOUND" as const };
   }
 
   const existingItem = await prisma.checkRunItem.findFirst({
-    where: { id: itemId, checkRunId: id, tenantId },
+    where: { id: itemId, checkRunId: id, tenantId, deletedAt: null },
   });
   if (!existingItem) {
     return { error: "NOT_FOUND" as const };
   }
 
   await runInTransaction(async (tx) => {
-    await tx.checkRunItem.delete({ where: { id: itemId } });
+    await tx.checkRunItem.updateMany({
+      where: { id: itemId, tenantId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
 
-    const items = await tx.checkRunItem.findMany({ where: { checkRunId: id } });
+    const items = await tx.checkRunItem.findMany({
+      where: { checkRunId: id, tenantId, deletedAt: null },
+    });
     const totalAmount = items.reduce(
       (sum, item) => sum + Number(item.amount),
       0,
     );
 
-    await tx.checkRun.update({
-      where: { id },
+    await tx.checkRun.updateMany({
+      where: { id, tenantId, deletedAt: null },
       data: { totalItems: items.length, totalAmount },
     });
   });
@@ -473,6 +499,7 @@ export const getPendingPayables = async (tenantId: string) => {
       tenantId,
       status: "approved",
       checkRunItemId: null,
+      deletedAt: null,
     },
     include: {
       project: true,
@@ -495,7 +522,8 @@ export const getPendingPayables = async (tenantId: string) => {
   const pendingRetainage = await prisma.retainageRelease.findMany({
     where: {
       status: "approved",
-      retainageRecord: { tenantId },
+      deletedAt: null,
+      retainageRecord: { tenantId, deletedAt: null },
     },
     include: { retainageRecord: true },
   });

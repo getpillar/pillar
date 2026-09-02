@@ -50,6 +50,7 @@
       "undici@>=7.0.0 <7.29.0": "7.29.0",
       "nanoid": ">=3.3.18",
       "pdfjs-dist": ">=6.2.108",
+      "browserslist": ">=4.28.7",
       "@types/react": "^18.2.48",
       "@types/react-dom": "^18.2.18",
       "@types/node": "^20.11.0"

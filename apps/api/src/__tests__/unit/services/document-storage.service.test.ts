@@ -153,28 +153,24 @@ describe("Document Storage Service", () => {
   });
 
   describe("deleteDocument", () => {
-    it("should cleanup physical files from storage when deleting document", async () => {
+    it("should soft delete document and invalidate cache", async () => {
       vi.mocked(prisma.document.findFirst).mockResolvedValue({
         id: "doc-1",
         tenantId,
         storagePath: "path/v1.pdf",
-        versions: [
-          { storagePath: "path/v1.pdf" },
-          { storagePath: "path/v2.pdf" },
-        ],
+        deletedAt: null,
       } as any);
 
-      vi.mocked(prisma.document.deleteMany).mockResolvedValue({
+      vi.mocked(prisma.document.updateMany).mockResolvedValue({
         count: 1,
       } as any);
 
       const result = await DocumentService.deleteDocument("doc-1", tenantId);
 
       expect(result.data).toBe(true);
-      expect(storageService.deleteFile).toHaveBeenCalledWith("path/v1.pdf");
-      expect(storageService.deleteFile).toHaveBeenCalledWith("path/v2.pdf");
-      expect(prisma.document.deleteMany).toHaveBeenCalledWith({
-        where: { id: "doc-1", tenantId },
+      expect(prisma.document.updateMany).toHaveBeenCalledWith({
+        where: { id: "doc-1", tenantId, deletedAt: null },
+        data: { deletedAt: expect.any(Date) },
       });
     });
   });
