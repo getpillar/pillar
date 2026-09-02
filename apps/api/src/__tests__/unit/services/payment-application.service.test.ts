@@ -25,6 +25,7 @@ vi.mock("@pillar/database", () => {
         findUnique: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn(),
         aggregate: vi.fn(),
       },
       budgetItem: {
@@ -201,14 +202,17 @@ describe("Payment Application Service", () => {
       vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
         mockExisting as any,
       );
+      vi.mocked(prisma.paymentApplication.findFirst).mockResolvedValue(
+        mockApproved as any,
+      );
       vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue({
         id: "sub-1",
         tenantId,
         insuranceExpiry: new Date(Date.now() + 86400000 * 30), // future date
       } as any);
-      vi.mocked(prisma.paymentApplication.update).mockResolvedValue(
-        mockApproved as any,
-      );
+      vi.mocked(prisma.paymentApplication.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
       vi.mocked(prisma.lienWaiver.create).mockResolvedValue({
         id: "waiver-1",
       } as any);
@@ -254,9 +258,12 @@ describe("Payment Application Service", () => {
       vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
         mockExisting as any,
       );
-      vi.mocked(prisma.paymentApplication.update).mockResolvedValue(
+      vi.mocked(prisma.paymentApplication.findFirst).mockResolvedValue(
         mockSubmitted as any,
       );
+      vi.mocked(prisma.paymentApplication.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
 
       const result =
         await PaymentApplicationService.updatePaymentApplicationStatus(

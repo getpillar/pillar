@@ -154,9 +154,13 @@ export const updateExpense = async (
   }
 
   const expense = await runInTransaction(async (tx) => {
-    const updatedExp = await tx.expense.update({
-      where: { id },
+    await tx.expense.updateMany({
+      where: { id, tenantId, deletedAt: null },
       data: updateData,
+    });
+
+    const updatedExp = await tx.expense.findFirst({
+      where: { id, tenantId, deletedAt: null },
     });
 
     if (existing.budgetItemId) {
@@ -219,7 +223,7 @@ export const approveExpense = async (
 
     if (updated.count > 0) {
       const exp = await tx.expense.findFirst({
-        where: { id, deletedAt: null },
+        where: { id, tenantId, deletedAt: null },
       });
       if (exp?.budgetItemId) {
         await recalculateBudgetItemActualCost(tx, exp.budgetItemId, tenantId);
@@ -233,7 +237,7 @@ export const approveExpense = async (
   }
 
   const updated = await prisma.expense.findFirst({
-    where: { id, deletedAt: null },
+    where: { id, tenantId, deletedAt: null },
   });
   return { data: updated };
 };
@@ -247,7 +251,7 @@ export const rejectExpense = async (id: string, tenantId: string) => {
 
     if (updated.count > 0) {
       const exp = await tx.expense.findFirst({
-        where: { id, deletedAt: null },
+        where: { id, tenantId, deletedAt: null },
       });
       if (exp?.budgetItemId) {
         await recalculateBudgetItemActualCost(tx, exp.budgetItemId, tenantId);
@@ -261,7 +265,7 @@ export const rejectExpense = async (id: string, tenantId: string) => {
   }
 
   const updated = await prisma.expense.findFirst({
-    where: { id, deletedAt: null },
+    where: { id, tenantId, deletedAt: null },
   });
   return { data: updated };
 };

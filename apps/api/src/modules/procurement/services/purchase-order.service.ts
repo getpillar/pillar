@@ -382,11 +382,27 @@ export const changePurchaseOrderStatus = async (
     updateData.orderDate = new Date();
   }
 
+  const jobsToEnqueue: Array<{
+    tenantId: string;
+    projectId: string;
+    waiverId: string;
+    type: "CONDITIONAL";
+    amount: number;
+  }> = [];
+
   const updated = await runInTransaction(async (tx) => {
-    const result = await tx.purchaseOrder.update({
-      where: { id },
+    await tx.purchaseOrder.updateMany({
+      where: { id, tenantId, deletedAt: null },
       data: updateData,
     });
+
+    const result = await tx.purchaseOrder.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+
+    if (!result) {
+      throw new Error("NOT_FOUND");
+    }
 
     await tx.purchaseOrderStatusHistory.create({
       data: {
@@ -438,30 +454,34 @@ export const changePurchaseOrderStatus = async (
           },
         });
       }
+
+      const waiver = await tx.lienWaiver.create({
+        data: {
+          tenantId,
+          projectId: po.projectId,
+          vendorId: po.vendorId,
+          type: "CONDITIONAL",
+          amount: Number(result.totalAmount),
+          status: "DRAFT",
+        },
+      });
+
+      jobsToEnqueue.push({
+        tenantId,
+        projectId: po.projectId,
+        waiverId: waiver.id,
+        type: "CONDITIONAL",
+        amount: Number(result.totalAmount),
+      });
     }
 
     return result;
   });
 
-  if (status === "approved" && po.status !== "approved") {
-    const waiver = await prisma.lienWaiver.create({
-      data: {
-        tenantId,
-        projectId: po.projectId,
-        vendorId: po.vendorId,
-        type: "CONDITIONAL",
-        amount: updated.totalAmount,
-        status: "DRAFT",
-      },
-    });
-
-    await reportsQueue.add("generate-lien-waiver", {
-      tenantId,
-      projectId: po.projectId,
-      waiverId: waiver.id,
-      type: "CONDITIONAL",
-      amount: updated.totalAmount,
-    });
+  if (jobsToEnqueue.length > 0) {
+    await Promise.all(
+      jobsToEnqueue.map((job) => reportsQueue.add("generate-lien-waiver", job)),
+    );
   }
 
   return { data: updated };

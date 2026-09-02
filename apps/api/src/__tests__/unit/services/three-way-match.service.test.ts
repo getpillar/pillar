@@ -14,12 +14,14 @@ vi.mock("@pillar/database", () => {
         findMany: vi.fn(),
         findFirst: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn(),
       },
       receivingDiscrepancy: {
         createMany: vi.fn(),
         findMany: vi.fn(),
         findFirst: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn(),
         count: vi.fn(),
       },
       vendorPerformanceLog: {
@@ -142,17 +144,25 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
 
   describe("resolveDiscrepancy", () => {
     it("should update discrepancy status to RESOLVED and update invoice match status when 0 open remain", async () => {
-      vi.mocked(prisma.receivingDiscrepancy.findFirst).mockResolvedValue({
-        id: "disc-1",
-        vendorInvoiceId: "inv-1",
-      } as any);
+      vi.mocked(prisma.receivingDiscrepancy.findFirst)
+        .mockResolvedValueOnce({
+          id: "disc-1",
+          vendorInvoiceId: "inv-1",
+        } as any)
+        .mockResolvedValueOnce({
+          id: "disc-1",
+          vendorInvoiceId: "inv-1",
+          status: "RESOLVED",
+        } as any);
 
-      vi.mocked(prisma.receivingDiscrepancy.update).mockResolvedValue({
-        id: "disc-1",
-        status: "RESOLVED",
+      vi.mocked(prisma.receivingDiscrepancy.updateMany).mockResolvedValue({
+        count: 1,
       } as any);
 
       vi.mocked(prisma.receivingDiscrepancy.count).mockResolvedValue(0);
+      vi.mocked(prisma.vendorInvoice.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
 
       const result = await ThreeWayMatchService.resolveDiscrepancy(
         "disc-1",
@@ -165,8 +175,13 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
       );
 
       expect(result.data?.status).toBe("RESOLVED");
-      expect(prisma.vendorInvoice.update).toHaveBeenCalledWith({
-        where: { id: "inv-1" },
+      expect(prisma.receivingDiscrepancy.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "disc-1", tenantId, deletedAt: null },
+        }),
+      );
+      expect(prisma.vendorInvoice.updateMany).toHaveBeenCalledWith({
+        where: { id: "inv-1", tenantId, deletedAt: null },
         data: { matchStatus: "APPROVED_WITH_VARIANCE" },
       });
     });

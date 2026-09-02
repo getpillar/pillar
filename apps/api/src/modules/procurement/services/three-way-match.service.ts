@@ -337,40 +337,53 @@ export const resolveDiscrepancy = async (
   resolution: { status: "RESOLVED" | "WAIVED"; notes?: string },
 ) => {
   const discrepancy = await prisma.receivingDiscrepancy.findFirst({
-    where: { id: discrepancyId, tenantId },
+    where: { id: discrepancyId, tenantId, deletedAt: null },
   });
 
   if (!discrepancy) {
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.receivingDiscrepancy.update({
-    where: { id: discrepancyId },
-    data: {
-      status: resolution.status,
-      resolutionNotes: resolution.notes || null,
-      resolvedBy: userId,
-      resolvedAt: new Date(),
-    },
-  });
-
-  // Check if all discrepancies for the invoice are resolved
-  if (discrepancy.vendorInvoiceId) {
-    const openRemaining = await prisma.receivingDiscrepancy.count({
-      where: {
-        vendorInvoiceId: discrepancy.vendorInvoiceId,
-        tenantId,
-        status: { in: ["OPEN", "UNDER_REVIEW"] },
+  const updated = await runInTransaction(async (tx) => {
+    await tx.receivingDiscrepancy.updateMany({
+      where: { id: discrepancyId, tenantId, deletedAt: null },
+      data: {
+        status: resolution.status,
+        resolutionNotes: resolution.notes || null,
+        resolvedBy: userId,
+        resolvedAt: new Date(),
       },
     });
 
-    if (openRemaining === 0) {
-      await prisma.vendorInvoice.update({
-        where: { id: discrepancy.vendorInvoiceId },
-        data: { matchStatus: "APPROVED_WITH_VARIANCE" },
+    const updatedRecord = await tx.receivingDiscrepancy.findFirst({
+      where: { id: discrepancyId, tenantId, deletedAt: null },
+    });
+
+    // Check if all discrepancies for the invoice are resolved
+    if (discrepancy.vendorInvoiceId) {
+      const openRemaining = await tx.receivingDiscrepancy.count({
+        where: {
+          vendorInvoiceId: discrepancy.vendorInvoiceId,
+          tenantId,
+          deletedAt: null,
+          status: { in: ["OPEN", "UNDER_REVIEW"] },
+        },
       });
+
+      if (openRemaining === 0) {
+        await tx.vendorInvoice.updateMany({
+          where: {
+            id: discrepancy.vendorInvoiceId,
+            tenantId,
+            deletedAt: null,
+          },
+          data: { matchStatus: "APPROVED_WITH_VARIANCE" },
+        });
+      }
     }
-  }
+
+    return updatedRecord;
+  });
 
   return { data: updated };
 };

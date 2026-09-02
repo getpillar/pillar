@@ -287,9 +287,13 @@ export const updateChangeOrder = async (
       : { disconnect: true };
   }
 
-  const updated = await prisma.changeOrder.update({
-    where: { id },
+  await prisma.changeOrder.updateMany({
+    where: { id, tenantId, deletedAt: null },
     data: updatePayload,
+  });
+
+  const updated = await prisma.changeOrder.findFirst({
+    where: { id, tenantId, deletedAt: null },
     include: {
       requester: { select: { id: true, name: true } },
       approvedBy: { select: { id: true, name: true } },
@@ -498,7 +502,12 @@ export const addChangeOrderItem = async (
   },
 ) => {
   const co = await prisma.changeOrder.findFirst({
-    where: { id, tenantId, status: { in: ["draft", "submitted"] } },
+    where: {
+      id,
+      tenantId,
+      status: { in: ["draft", "submitted"] },
+      deletedAt: null,
+    },
   });
 
   if (!co) {
@@ -519,33 +528,39 @@ export const addChangeOrderItem = async (
 
   const quantity = data.quantity ? Number(data.quantity) : 1;
   const unitCost = Number(data.unitCost);
-  const item = await prisma.changeOrderItem.create({
-    data: {
-      changeOrderId: id,
-      tenantId,
-      category: data.category,
-      description: data.description,
-      quantity,
-      unitCost,
-      totalCost: quantity * unitCost,
-      budgetItemId: data.budgetItemId,
-      notes: data.notes ? String(data.notes) : undefined,
-    },
-    include: {
-      budgetItem: { select: { id: true, category: true, description: true } },
-    },
-  });
+  const totalCost = quantity * unitCost;
 
-  const allItems = await prisma.changeOrderItem.findMany({
-    where: { changeOrderId: id, tenantId, deletedAt: null },
-  });
-  const totalEstimated = allItems.reduce(
-    (sum: number, i: { totalCost: unknown }) => sum + Number(i.totalCost),
-    0,
-  );
-  await prisma.changeOrder.updateMany({
-    where: { id, tenantId },
-    data: { estimatedCost: totalEstimated },
+  const item = await runInTransaction(async (tx) => {
+    const newItem = await tx.changeOrderItem.create({
+      data: {
+        changeOrderId: id,
+        tenantId,
+        category: data.category,
+        description: data.description,
+        quantity,
+        unitCost,
+        totalCost,
+        budgetItemId: data.budgetItemId,
+        notes: data.notes ? String(data.notes) : undefined,
+      },
+      include: {
+        budgetItem: { select: { id: true, category: true, description: true } },
+      },
+    });
+
+    const allItems = await tx.changeOrderItem.findMany({
+      where: { changeOrderId: id, tenantId, deletedAt: null },
+    });
+    const totalEstimated = allItems.reduce(
+      (sum: number, i: { totalCost: unknown }) => sum + Number(i.totalCost),
+      0,
+    );
+    await tx.changeOrder.updateMany({
+      where: { id, tenantId, deletedAt: null },
+      data: { estimatedCost: totalEstimated },
+    });
+
+    return newItem;
   });
 
   return { data: item };
@@ -569,28 +584,32 @@ export const removeChangeOrderItem = async (
     return { error: "INVALID_STATE" };
   }
 
-  const deleted = await prisma.changeOrderItem.updateMany({
-    where: { id: itemId, changeOrderId: id, tenantId, deletedAt: null },
-    data: { deletedAt: new Date() },
+  const result = await runInTransaction(async (tx) => {
+    const deleted = await tx.changeOrderItem.updateMany({
+      where: { id: itemId, changeOrderId: id, tenantId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+
+    if (deleted.count === 0) {
+      return { error: "NOT_FOUND" as const };
+    }
+
+    const remaining = await tx.changeOrderItem.findMany({
+      where: { changeOrderId: id, tenantId, deletedAt: null },
+    });
+    const totalEstimated = remaining.reduce(
+      (sum, i) => sum + Number(i.totalCost),
+      0,
+    );
+    await tx.changeOrder.updateMany({
+      where: { id, tenantId, deletedAt: null },
+      data: { estimatedCost: totalEstimated },
+    });
+
+    return { data: true };
   });
 
-  if (deleted.count === 0) {
-    return { error: "NOT_FOUND" };
-  }
-
-  const remaining = await prisma.changeOrderItem.findMany({
-    where: { changeOrderId: id, tenantId, deletedAt: null },
-  });
-  const totalEstimated = remaining.reduce(
-    (sum, i) => sum + Number(i.totalCost),
-    0,
-  );
-  await prisma.changeOrder.updateMany({
-    where: { id, tenantId },
-    data: { estimatedCost: totalEstimated },
-  });
-
-  return { data: true };
+  return result;
 };
 
 export const deleteChangeOrder = async (id: string, tenantId: string) => {
