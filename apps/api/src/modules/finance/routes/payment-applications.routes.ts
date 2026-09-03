@@ -86,6 +86,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {

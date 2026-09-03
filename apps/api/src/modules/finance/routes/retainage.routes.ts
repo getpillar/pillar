@@ -97,6 +97,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {
@@ -122,6 +123,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {

@@ -65,7 +65,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/",
-    { preHandler: [requireTenant, requireUser] },
+    { preHandler: [requireTenant, requireUser, fastify.requireIdempotency] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -292,7 +292,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
   // 3-Way Match & Invoicing Routes
   fastify.post(
     "/invoices",
-    { preHandler: [requireTenant, requireUser] },
+    { preHandler: [requireTenant, requireUser, fastify.requireIdempotency] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 

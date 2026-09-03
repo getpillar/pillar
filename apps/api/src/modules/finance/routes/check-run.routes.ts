@@ -53,6 +53,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {

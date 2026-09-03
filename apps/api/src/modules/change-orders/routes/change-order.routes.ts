@@ -146,7 +146,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/",
-    { preHandler: [requireTenant, requireUser] },
+    { preHandler: [requireTenant, requireUser, fastify.requireIdempotency] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);

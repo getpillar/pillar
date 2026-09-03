@@ -30,37 +30,51 @@ export const idempotencyPlugin = fp(async (fastify) => {
 
       const redisKey = `idempotency:${tenantId}:${idempotencyKey}`;
 
-      // Check if key exists
-      const existing = await redis.get(redisKey);
+      try {
+        // Check if key exists
+        const existing = await redis.get(redisKey);
 
-      if (existing) {
-        const parsed = JSON.parse(existing);
+        if (existing) {
+          try {
+            const parsed = JSON.parse(existing);
 
-        if (parsed.status === "IN_PROGRESS") {
-          return sendConflict(
-            reply,
-            "IN_PROGRESS",
-            "A request with this Idempotency-Key is already in progress.",
-          );
-        }
+            if (parsed.status === "IN_PROGRESS") {
+              return sendConflict(
+                reply,
+                "IN_PROGRESS",
+                "A request with this Idempotency-Key is already in progress.",
+              );
+            }
 
-        if (parsed.status === "DONE") {
-          // Replay the cached response
-          reply.status(parsed.statusCode);
-          for (const [key, value] of Object.entries(parsed.headers)) {
-            reply.header(key, value as string);
+            if (parsed.status === "DONE") {
+              // Replay the cached response
+              reply.status(parsed.statusCode);
+              for (const [key, value] of Object.entries(parsed.headers || {})) {
+                if (value !== undefined) {
+                  reply.header(key, value as string);
+                }
+              }
+              return reply.send(parsed.body);
+            }
+          } catch {
+            // Malformed entry in Redis; proceed with setting IN_PROGRESS
           }
-          return reply.send(parsed.body);
         }
-      }
 
-      // Mark as in-progress
-      await redis.set(
-        redisKey,
-        JSON.stringify({ status: "IN_PROGRESS" }),
-        "EX",
-        86400, // Expire in 24 hours
-      );
+        // Mark as in-progress
+        await redis.set(
+          redisKey,
+          JSON.stringify({ status: "IN_PROGRESS" }),
+          "EX",
+          86400, // Expire in 24 hours
+        );
+      } catch (err) {
+        // Fail-open if Redis encounters connection or operational issues
+        request.log.warn(
+          { err },
+          "[Idempotency] Redis error during key check, proceeding without idempotency lock",
+        );
+      }
     },
   );
 
@@ -71,31 +85,44 @@ export const idempotencyPlugin = fp(async (fastify) => {
       | undefined;
     const tenantId = request.tenantId;
 
-    // Only cache if the requireIdempotency guard allowed it through and set IN_PROGRESS
-    if (idempotencyKey && tenantId && reply.statusCode < 500) {
+    if (idempotencyKey && tenantId) {
       const redisKey = `idempotency:${tenantId}:${idempotencyKey}`;
 
-      // Parse payload if it's string (JSON)
-      let parsedBody = payload;
-      if (typeof payload === "string") {
-        try {
-          parsedBody = JSON.parse(payload);
-        } catch {
-          // keep as string
+      try {
+        // If the request failed with a 5xx server error, remove the in-progress lock
+        // so the client can safely retry the operation.
+        if (reply.statusCode >= 500) {
+          await redis.del(redisKey);
+          return payload;
         }
-      }
 
-      await redis.set(
-        redisKey,
-        JSON.stringify({
-          status: "DONE",
-          statusCode: reply.statusCode,
-          headers: reply.getHeaders(),
-          body: parsedBody,
-        }),
-        "EX",
-        86400, // 24 hours
-      );
+        // Parse payload if it's string (JSON)
+        let parsedBody = payload;
+        if (typeof payload === "string") {
+          try {
+            parsedBody = JSON.parse(payload);
+          } catch {
+            // keep as string
+          }
+        }
+
+        await redis.set(
+          redisKey,
+          JSON.stringify({
+            status: "DONE",
+            statusCode: reply.statusCode,
+            headers: reply.getHeaders(),
+            body: parsedBody,
+          }),
+          "EX",
+          86400, // 24 hours
+        );
+      } catch (err) {
+        request.log.warn(
+          { err },
+          "[Idempotency] Redis error during onSend caching",
+        );
+      }
     }
 
     return payload;
