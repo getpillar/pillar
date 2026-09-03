@@ -231,13 +231,21 @@ export function ExpensesPage() {
                       {formatCurrency(Number(expense.amount))}
                     </td>
                     <td className="px-6 py-4 space-y-1">
-                      <div className="flex justify-center">
+                      <div className="flex flex-col items-center">
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium uppercase tracking-wide rounded-full ${STATUS_COLORS[expense.status]}`}
                         >
                           {STATUS_ICONS[expense.status]}
                           {expense.status}
                         </span>
+                        {expense.status === "approved" &&
+                          expense.approvedAt && (
+                            <span className="text-[10px] text-[#718096] mt-0.5">
+                              {new Date(
+                                expense.approvedAt,
+                              ).toLocaleDateString()}
+                            </span>
+                          )}
                       </div>
                     </td>
                     <td className="px-6 py-4 text-right">
