@@ -27,9 +27,17 @@ export enum Permission {
   WRITE_PROJECTS = "WRITE_PROJECTS",
   DELETE_PROJECTS = "DELETE_PROJECTS",
 
-  // Financial Permissions
+  // Financial & Budget Permissions
   MANAGE_BILLING = "MANAGE_BILLING",
   VIEW_FINANCIALS = "VIEW_FINANCIALS",
+  MANAGE_BUDGET = "MANAGE_BUDGET",
+  MANAGE_CHANGE_ORDERS = "MANAGE_CHANGE_ORDERS",
+  MANAGE_PAYMENTS = "MANAGE_PAYMENTS",
+
+  // Field & Operational Permissions
+  MANAGE_RFIS = "MANAGE_RFIS",
+  MANAGE_SUBMITTALS = "MANAGE_SUBMITTALS",
+  MANAGE_TASKS = "MANAGE_TASKS",
 
   // User/Tenant Permissions
   MANAGE_USERS = "MANAGE_USERS",
@@ -39,6 +47,37 @@ export enum Permission {
   READ_DOCUMENTS = "READ_DOCUMENTS",
   WRITE_DOCUMENTS = "WRITE_DOCUMENTS",
 }
+
+export const ALL_PERMISSIONS = Object.values(Permission);
+
+export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
+  [Role.Owner]: ALL_PERMISSIONS,
+  [Role.Admin]: ALL_PERMISSIONS,
+  [Role.Manager]: [
+    Permission.READ_PROJECTS,
+    Permission.WRITE_PROJECTS,
+    Permission.VIEW_FINANCIALS,
+    Permission.MANAGE_BUDGET,
+    Permission.MANAGE_CHANGE_ORDERS,
+    Permission.MANAGE_PAYMENTS,
+    Permission.MANAGE_RFIS,
+    Permission.MANAGE_SUBMITTALS,
+    Permission.MANAGE_TASKS,
+    Permission.READ_DOCUMENTS,
+    Permission.WRITE_DOCUMENTS,
+  ],
+  [Role.Member]: [
+    Permission.READ_PROJECTS,
+    Permission.MANAGE_TASKS,
+    Permission.MANAGE_RFIS,
+    Permission.MANAGE_SUBMITTALS,
+    Permission.READ_DOCUMENTS,
+    Permission.WRITE_DOCUMENTS,
+  ],
+  [Role.Viewer]: [Permission.READ_PROJECTS, Permission.READ_DOCUMENTS],
+  [Role.Client]: [Permission.READ_PROJECTS, Permission.READ_DOCUMENTS],
+};
+
 export interface TenantMembership {
   id: string;
   tenantId: string;

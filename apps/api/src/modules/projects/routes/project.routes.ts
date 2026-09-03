@@ -1,11 +1,11 @@
-import { Role } from "@pillar/shared";
+import { Permission } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
   listQuerySchema,
   idParamSchema,
 } from "@/common/schemas/common.schema.js";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requirePermissions } from "@/plugins/rbac.plugin.js";
 import * as ProjectService from "@/modules/projects/services/project.service.js";
 import * as ProjectHealthService from "@/modules/projects/services/project-health.service.js";
 import * as ScopeCreepService from "@/modules/projects/services/scope-creep.service.js";
@@ -92,7 +92,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Admin, Role.Owner, Role.Manager]),
+        requirePermissions([Permission.WRITE_PROJECTS]),
       ],
     },
     async (request, reply) => {
@@ -114,7 +114,13 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Create project
   fastify.post(
     "/",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requirePermissions([Permission.WRITE_PROJECTS]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -138,7 +144,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requirePermissions([Permission.WRITE_PROJECTS]),
       ],
     },
     async (request, reply) => {
@@ -160,7 +166,12 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Delete project
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requirePermissions([Permission.DELETE_PROJECTS]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
