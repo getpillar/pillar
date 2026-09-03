@@ -8,7 +8,7 @@ import {
   sendUnauthorized,
   sendForbidden,
 } from "@/common/utils/response.util.js";
-import { Role, Permission } from "@pillar/shared";
+import { Role, Permission, DEFAULT_ROLE_PERMISSIONS } from "@pillar/shared";
 
 const PUBLIC_PATHS = [
   "/health",
@@ -107,9 +107,29 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
             ? parsedPermissions.data
             : [];
 
+          const role = membership.role as Role;
+          // If membership has custom permissions configured, use them.
+          // Otherwise, inherit default permissions for the assigned role.
+          const defaultPerms =
+            role === Role.Owner
+              ? DEFAULT_ROLE_PERMISSIONS[Role.Owner]
+              : role === Role.Admin
+                ? DEFAULT_ROLE_PERMISSIONS[Role.Admin]
+                : role === Role.Manager
+                  ? DEFAULT_ROLE_PERMISSIONS[Role.Manager]
+                  : role === Role.Member
+                    ? DEFAULT_ROLE_PERMISSIONS[Role.Member]
+                    : role === Role.Viewer
+                      ? DEFAULT_ROLE_PERMISSIONS[Role.Viewer]
+                      : role === Role.Client
+                        ? DEFAULT_ROLE_PERMISSIONS[Role.Client]
+                        : [];
+          const effectivePermissions =
+            validPermissions.length > 0 ? validPermissions : defaultPerms;
+
           membershipData = {
-            role: membership.role as Role,
-            permissions: validPermissions,
+            role,
+            permissions: effectivePermissions,
           };
 
           // Only cache if it's the primary tenant to prevent cache poisoning/staleness
