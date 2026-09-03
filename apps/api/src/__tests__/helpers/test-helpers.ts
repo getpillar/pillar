@@ -100,8 +100,17 @@ export function injectAuthenticated(
 ) {
   const options: InjectOptions =
     typeof opts === "string" ? { url: opts } : opts;
+  const isPost = options.method?.toUpperCase() === "POST";
+  const existingHeaders = (options.headers || {}) as Record<string, string>;
+  const hasIdempotencyKey = Boolean(
+    existingHeaders["Idempotency-Key"] || existingHeaders["idempotency-key"],
+  );
+
   const headers = {
-    ...(options.headers || {}),
+    ...(isPost && !hasIdempotencyKey
+      ? { "Idempotency-Key": `test-key-${Math.random().toString(36).slice(2)}` }
+      : {}),
+    ...existingHeaders,
     Authorization: `Bearer ${token}`,
   };
 
