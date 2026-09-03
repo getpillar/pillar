@@ -2,9 +2,12 @@ import { runInTransaction, prisma } from "@pillar/database";
 import crypto from "node:crypto";
 import { serverConfig, authConfig } from "@pillar/config";
 import { hashToken, issueRefreshToken } from "@/common/utils/token.util.js";
+import { Role, DEFAULT_ROLE_PERMISSIONS } from "@pillar/shared";
+import { invalidateMembershipCache } from "@/plugins/tenant.plugin.js";
 import type {
   CreateInvitationDTO,
   AcceptInvitationDTO,
+  UpdateMemberDTO,
 } from "@/modules/invitations/schemas/invitation.schema.js";
 
 export const getPendingInvitations = async (tenantId: string) => {
@@ -239,4 +242,161 @@ export const resendInvitation = async (id: string, tenantId: string) => {
       inviteUrl,
     },
   };
+};
+
+export const getTenantMembers = async (tenantId: string) => {
+  const memberships = await prisma.tenantMembership.findMany({
+    where: { tenantId },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          avatarUrl: true,
+          phone: true,
+          createdAt: true,
+        },
+      },
+    },
+    orderBy: { joinedAt: "asc" },
+  });
+
+  const members = memberships.map((m) => {
+    let parsedPermissions: string[] = [];
+    if (typeof m.permissions === "string") {
+      try {
+        parsedPermissions = JSON.parse(m.permissions);
+      } catch {
+        parsedPermissions = [];
+      }
+    } else if (Array.isArray(m.permissions)) {
+      parsedPermissions = m.permissions as string[];
+    }
+
+    const role = m.role as Role;
+    const defaultPerms =
+      role === Role.Owner
+        ? DEFAULT_ROLE_PERMISSIONS[Role.Owner]
+        : role === Role.Admin
+          ? DEFAULT_ROLE_PERMISSIONS[Role.Admin]
+          : role === Role.Manager
+            ? DEFAULT_ROLE_PERMISSIONS[Role.Manager]
+            : role === Role.Member
+              ? DEFAULT_ROLE_PERMISSIONS[Role.Member]
+              : role === Role.Viewer
+                ? DEFAULT_ROLE_PERMISSIONS[Role.Viewer]
+                : role === Role.Client
+                  ? DEFAULT_ROLE_PERMISSIONS[Role.Client]
+                  : [];
+    const effectivePermissions =
+      parsedPermissions.length > 0 ? parsedPermissions : defaultPerms;
+
+    return {
+      id: m.id,
+      tenantId: m.tenantId,
+      userId: m.userId,
+      role: m.role,
+      permissions: parsedPermissions,
+      effectivePermissions,
+      joinedAt: m.joinedAt,
+      user: m.user,
+    };
+  });
+
+  return { data: members };
+};
+
+export const updateMemberPermissions = async (
+  tenantId: string,
+  memberId: string,
+  data: UpdateMemberDTO,
+  requestingRole?: Role,
+) => {
+  const membership = await prisma.tenantMembership.findFirst({
+    where: { id: memberId, tenantId },
+  });
+
+  if (!membership) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  // Prevent demoting or modifying the organization owner
+  if (membership.role === "owner" && data.role) {
+    return { error: "CANNOT_DEMOTE_OWNER" as const };
+  }
+
+  // Non-owner cannot modify an owner's record
+  if (requestingRole && requestingRole !== Role.Owner) {
+    if (membership.role === "owner") {
+      return { error: "FORBIDDEN" as const };
+    }
+  }
+
+  const updateData: Record<string, unknown> = {};
+  if (data.role) {
+    updateData.role = data.role;
+  }
+  if (data.permissions !== undefined) {
+    updateData.permissions = JSON.stringify(data.permissions);
+  }
+
+  const updated = await prisma.tenantMembership.update({
+    where: { id: memberId },
+    data: updateData,
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          avatarUrl: true,
+        },
+      },
+    },
+  });
+
+  // Invalidate cache so changes take effect immediately
+  invalidateMembershipCache(membership.userId, tenantId);
+
+  return { data: updated };
+};
+
+export const removeTenantMember = async (
+  tenantId: string,
+  memberId: string,
+  requestingUserId: string,
+  requestingRole?: Role,
+) => {
+  const membership = await prisma.tenantMembership.findFirst({
+    where: { id: memberId, tenantId },
+  });
+
+  if (!membership) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (membership.role === "owner") {
+    return { error: "CANNOT_REMOVE_OWNER" as const };
+  }
+
+  if (membership.userId === requestingUserId) {
+    return { error: "CANNOT_REMOVE_SELF" as const };
+  }
+
+  if (
+    requestingRole &&
+    requestingRole !== Role.Owner &&
+    membership.role === "admin"
+  ) {
+    return { error: "FORBIDDEN" as const };
+  }
+
+  await prisma.tenantMembership.delete({
+    where: { id: memberId },
+  });
+
+  invalidateMembershipCache(membership.userId, tenantId);
+
+  return { success: true };
 };

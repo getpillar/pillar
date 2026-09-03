@@ -53,7 +53,7 @@ import {
   retainageRoutes,
 } from "@/modules/finance/index.js";
 import { materialRoutes } from "@/modules/inventory/index.js";
-import { invitationRoutes } from "@/modules/invitations/index.js";
+import { invitationRoutes, memberRoutes } from "@/modules/invitations/index.js";
 import {
   capacityRoutes,
   shiftRoutes,
@@ -123,6 +123,7 @@ export async function registerV1Routes(app: FastifyInstance) {
       await instance.register(authGuardPlugin);
 
       // Core
+      await instance.register(memberRoutes, { prefix: "/members" });
       await instance.register(projectRoutes, { prefix: "/projects" });
       await instance.register(propertyRoutes);
       await instance.register(crmRoutes, { prefix: "/crm" });
