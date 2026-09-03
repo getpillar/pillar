@@ -299,6 +299,7 @@ export const rfiKeys = {
 export const settingKeys = {
   all: ["settings"] as const,
   invitations: () => [...settingKeys.all, "invitations"] as const,
+  members: () => [...settingKeys.all, "members"] as const,
   erpConnections: () => [...settingKeys.all, "erp-connections"] as const,
 };
 export const subcontractorKeys = {
