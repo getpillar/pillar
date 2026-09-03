@@ -1,0 +1,265 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import {
+  getTenantMembers,
+  updateMemberPermissions,
+  removeTenantMember,
+} from "@/modules/invitations/services/invitation.service.js";
+import { Role, Permission, DEFAULT_ROLE_PERMISSIONS } from "@pillar/shared";
+
+vi.mock("@pillar/database", () => ({
+  prisma: {
+    tenantMembership: {
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+  },
+  runInTransaction: vi.fn((fn) => fn({})),
+}));
+
+vi.mock("@/plugins/tenant.plugin.js", () => ({
+  invalidateMembershipCache: vi.fn(),
+}));
+
+import { prisma } from "@pillar/database";
+import { invalidateMembershipCache } from "@/plugins/tenant.plugin.js";
+
+type MemberFindManyResult = Awaited<
+  ReturnType<typeof prisma.tenantMembership.findMany>
+>;
+type MemberFindFirstResult = Awaited<
+  ReturnType<typeof prisma.tenantMembership.findFirst>
+>;
+type MemberUpdateResult = Awaited<
+  ReturnType<typeof prisma.tenantMembership.update>
+>;
+
+describe("Membership Permissions Service", () => {
+  const tenantId = "tenant-123";
+  const memberId = "membership-456";
+  const userId = "user-789";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("getTenantMembers", () => {
+    it("returns members with inherited default permissions when custom permissions are empty", async () => {
+      vi.mocked(prisma.tenantMembership.findMany).mockResolvedValue([
+        {
+          id: memberId,
+          tenantId,
+          userId,
+          role: "member",
+          permissions: "[]",
+          joinedAt: new Date("2026-01-01"),
+          user: {
+            id: userId,
+            name: "John Doe",
+            email: "john@example.com",
+            avatarUrl: null,
+            phone: null,
+            createdAt: new Date("2026-01-01"),
+          },
+        } as unknown as MemberFindManyResult[number],
+      ]);
+
+      const result = await getTenantMembers(tenantId);
+
+      expect(result.data).toHaveLength(1);
+      const member = result.data[0]!;
+      expect(member).toBeDefined();
+      expect(member.role).toBe("member");
+      expect(member.permissions).toEqual([]);
+      expect(member.effectivePermissions).toEqual(
+        DEFAULT_ROLE_PERMISSIONS[Role.Member],
+      );
+    });
+
+    it("returns explicit custom permissions when configured", async () => {
+      vi.mocked(prisma.tenantMembership.findMany).mockResolvedValue([
+        {
+          id: memberId,
+          tenantId,
+          userId,
+          role: "member",
+          permissions: JSON.stringify([Permission.MANAGE_BUDGET]),
+          joinedAt: new Date("2026-01-01"),
+          user: {
+            id: userId,
+            name: "Jane Doe",
+            email: "jane@example.com",
+            avatarUrl: null,
+            phone: null,
+            createdAt: new Date("2026-01-01"),
+          },
+        } as unknown as MemberFindManyResult[number],
+      ]);
+
+      const result = await getTenantMembers(tenantId);
+
+      expect(result.data).toHaveLength(1);
+      const member = result.data[0]!;
+      expect(member).toBeDefined();
+      expect(member.permissions).toEqual([Permission.MANAGE_BUDGET]);
+      expect(member.effectivePermissions).toEqual([Permission.MANAGE_BUDGET]);
+    });
+  });
+
+  describe("updateMemberPermissions", () => {
+    it("returns NOT_FOUND if membership does not exist", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue(null);
+
+      const result = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: "manager" },
+        Role.Admin,
+      );
+
+      expect(result.error).toBe("NOT_FOUND");
+    });
+
+    it("prevents demoting an owner", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId,
+        role: "owner",
+      } as unknown as MemberFindFirstResult);
+
+      const result = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: "member" },
+        Role.Owner,
+      );
+
+      expect(result.error).toBe("CANNOT_DEMOTE_OWNER");
+    });
+
+    it("prevents a non-owner from modifying an owner", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId,
+        role: "owner",
+      } as unknown as MemberFindFirstResult);
+
+      const result = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { permissions: [Permission.READ_PROJECTS] },
+        Role.Admin,
+      );
+
+      expect(result.error).toBe("FORBIDDEN");
+    });
+
+    it("successfully updates role and permissions and invalidates cache", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId,
+        role: "member",
+      } as unknown as MemberFindFirstResult);
+
+      vi.mocked(prisma.tenantMembership.update).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId,
+        role: "manager",
+        permissions: JSON.stringify([
+          Permission.READ_PROJECTS,
+          Permission.MANAGE_BUDGET,
+        ]),
+        user: { id: userId, name: "John", email: "john@example.com" },
+      } as unknown as MemberUpdateResult);
+
+      const result = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        {
+          role: "manager",
+          permissions: [Permission.READ_PROJECTS, Permission.MANAGE_BUDGET],
+        },
+        Role.Admin,
+      );
+
+      expect(result.data).toBeDefined();
+      expect(prisma.tenantMembership.update).toHaveBeenCalledWith({
+        where: { id: memberId },
+        data: {
+          role: "manager",
+          permissions: JSON.stringify([
+            Permission.READ_PROJECTS,
+            Permission.MANAGE_BUDGET,
+          ]),
+        },
+        include: expect.any(Object),
+      });
+      expect(invalidateMembershipCache).toHaveBeenCalledWith(userId, tenantId);
+    });
+  });
+
+  describe("removeTenantMember", () => {
+    it("prevents removing the organization owner", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId,
+        role: "owner",
+      } as unknown as MemberFindFirstResult);
+
+      const result = await removeTenantMember(
+        tenantId,
+        memberId,
+        "other-user",
+        Role.Admin,
+      );
+
+      expect(result.error).toBe("CANNOT_REMOVE_OWNER");
+    });
+
+    it("prevents removing oneself", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId,
+        role: "member",
+      } as unknown as MemberFindFirstResult);
+
+      const result = await removeTenantMember(
+        tenantId,
+        memberId,
+        userId,
+        Role.Admin,
+      );
+
+      expect(result.error).toBe("CANNOT_REMOVE_SELF");
+    });
+
+    it("successfully deletes member and invalidates cache", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId,
+        role: "member",
+      } as unknown as MemberFindFirstResult);
+
+      const result = await removeTenantMember(
+        tenantId,
+        memberId,
+        "caller-user-id",
+        Role.Admin,
+      );
+
+      expect(result.success).toBe(true);
+      expect(prisma.tenantMembership.delete).toHaveBeenCalledWith({
+        where: { id: memberId },
+      });
+      expect(invalidateMembershipCache).toHaveBeenCalledWith(userId, tenantId);
+    });
+  });
+});
