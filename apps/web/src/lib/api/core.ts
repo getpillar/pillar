@@ -12,6 +12,20 @@ api.interceptors.request.use((config) => {
   const { accessToken, currentTenantId } = useAuthStore.getState();
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
   if (currentTenantId) config.headers["X-Tenant-ID"] = currentTenantId;
+
+  // Auto-generate Idempotency-Key for POST mutations if not explicitly provided
+  if (
+    config.method?.toUpperCase() === "POST" &&
+    !config.headers["Idempotency-Key"] &&
+    !config.headers["idempotency-key"]
+  ) {
+    const key =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
+    config.headers["Idempotency-Key"] = key;
+  }
+
   return config;
 });
 
