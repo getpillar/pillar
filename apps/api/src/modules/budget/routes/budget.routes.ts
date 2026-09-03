@@ -1,5 +1,6 @@
 import {
   Role,
+  Permission,
   createCostCodeSchema,
   createBudgetTransferSchema,
   rejectBudgetTransferSchema,
@@ -10,7 +11,7 @@ import {
   idParamSchema,
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireRoles, requirePermissions } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -125,7 +126,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requirePermissions([Permission.MANAGE_BUDGET]),
         fastify.requireIdempotency,
       ],
     },
@@ -170,7 +171,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requirePermissions([Permission.MANAGE_BUDGET]),
       ],
     },
     async (request, reply) => {
@@ -206,7 +207,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requirePermissions([Permission.MANAGE_BUDGET]),
       ],
     },
     async (request, reply) => {
@@ -287,7 +288,13 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
   );
   fastify.post(
     "/bulk-import",
-    { preHandler: [requireTenant, fastify.requireIdempotency] },
+    {
+      preHandler: [
+        requireTenant,
+        requirePermissions([Permission.MANAGE_BUDGET]),
+        fastify.requireIdempotency,
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
@@ -322,7 +329,13 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/",
-    { preHandler: [requireTenant, fastify.requireIdempotency] },
+    {
+      preHandler: [
+        requireTenant,
+        requirePermissions([Permission.MANAGE_BUDGET]),
+        fastify.requireIdempotency,
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
@@ -343,7 +356,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requirePermissions([Permission.MANAGE_BUDGET]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -364,7 +382,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [
         requireTenant,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requirePermissions([Permission.MANAGE_BUDGET]),
       ],
     },
     async (request, reply) => {

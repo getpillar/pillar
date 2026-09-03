@@ -1,4 +1,4 @@
-import { Role } from "@pillar/shared";
+import { Role, Permission } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -6,7 +6,7 @@ import {
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
 import * as ChangeOrderService from "@/modules/change-orders/services/change-order.service.js";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireRoles, requirePermissions } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -146,7 +146,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/",
-    { preHandler: [requireTenant, requireUser, fastify.requireIdempotency] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
+        fastify.requireIdempotency,
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -177,7 +184,12 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -207,7 +219,12 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/submit",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -228,7 +245,13 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/approve",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -257,7 +280,13 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/reject",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -286,7 +315,12 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/items",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

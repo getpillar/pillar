@@ -1,11 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import {
-  Role,
+  Permission,
   CreatePaymentApplicationSchema,
   UpdatePaymentApplicationStatusSchema,
 } from "@pillar/shared";
 import PdfPrinter from "pdfmake";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requirePermissions } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -85,7 +85,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        requirePermissions([Permission.MANAGE_PAYMENTS]),
         fastify.requireIdempotency,
       ],
     },
@@ -113,7 +113,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requirePermissions([Permission.MANAGE_PAYMENTS]),
       ],
     },
     async (request, reply) => {
