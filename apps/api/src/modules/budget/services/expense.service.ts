@@ -1,8 +1,12 @@
 import { runInTransaction, prisma } from "@pillar/database";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
+import {
+  validateExpenseTransition,
+  isExpenseEditable,
+} from "@/modules/budget/domain/expense.rules.js";
 
 export const getExpenses = async (
-  projectId: string,
+  projectId: string | undefined,
   tenantId: string,
   query: {
     category?: string;
@@ -16,9 +20,9 @@ export const getExpenses = async (
   const { category, status, startDate, endDate, page, limit } = query;
 
   const where = {
-    projectId,
     tenantId,
     deletedAt: null,
+    ...(projectId && { projectId }),
     ...(category && { category }),
     ...(status && { status }),
     ...(startDate &&
@@ -34,15 +38,20 @@ export const getExpenses = async (
       take: limit,
       orderBy: { expenseDate: "desc" },
       include: {
+        project: { select: { id: true, name: true } },
         budgetItem: { select: { category: true, description: true } },
-        creator: { select: { name: true } },
+        creator: { select: { id: true, name: true } },
       },
     }),
     prisma.expense.count({ where }),
   ]);
 
   const totals = await prisma.expense.aggregate({
-    where: { projectId, tenantId, deletedAt: null },
+    where: {
+      tenantId,
+      deletedAt: null,
+      ...(projectId && { projectId }),
+    },
     _sum: { amount: true },
     _count: true,
   });
@@ -64,6 +73,23 @@ export const getExpenses = async (
   };
 };
 
+export const getExpenseById = async (id: string, tenantId: string) => {
+  const expense = await prisma.expense.findFirst({
+    where: { id, tenantId, deletedAt: null },
+    include: {
+      project: { select: { id: true, name: true } },
+      budgetItem: { select: { id: true, category: true, description: true } },
+      creator: { select: { id: true, name: true, email: true } },
+    },
+  });
+
+  if (!expense) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  return { data: expense };
+};
+
 export const createExpense = async (params: {
   tenantId: string;
   userId: string;
@@ -81,7 +107,7 @@ export const createExpense = async (params: {
     where: { id: projectId, tenantId },
   });
   if (!project) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   if (budgetItemId) {
@@ -94,7 +120,7 @@ export const createExpense = async (params: {
     });
 
     if (!budgetItem) {
-      return { error: "INVALID_BUDGET_ITEM" };
+      return { error: "INVALID_BUDGET_ITEM" as const };
     }
   }
 
@@ -110,6 +136,7 @@ export const createExpense = async (params: {
         currency: project.currency,
         tenantId,
         createdBy: userId,
+        status: "pending",
         expenseDate: new Date(params.expenseDate),
       },
     });
@@ -133,7 +160,29 @@ export const updateExpense = async (
     where: { id, tenantId, deletedAt: null },
   });
   if (!existing) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
+  }
+
+  // Financial integrity check: Cannot modify approved or rejected expenses
+  if (!isExpenseEditable(existing.status)) {
+    return {
+      error: "IMMUTABLE_EXPENSE" as const,
+      message: `Cannot modify an expense with status '${existing.status}'. Only pending expenses may be edited.`,
+    };
+  }
+
+  if (data.budgetItemId && data.budgetItemId !== existing.budgetItemId) {
+    const budgetItem = await prisma.budgetItem.findFirst({
+      where: {
+        id: data.budgetItemId as string,
+        tenantId,
+        projectId: existing.projectId,
+      },
+    });
+
+    if (!budgetItem) {
+      return { error: "INVALID_BUDGET_ITEM" as const };
+    }
   }
 
   const rawData = data as Record<string, unknown>;
@@ -190,7 +239,7 @@ export const deleteExpense = async (id: string, tenantId: string) => {
     where: { id, tenantId, deletedAt: null },
   });
   if (!existing) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   await runInTransaction(async (tx) => {
@@ -221,7 +270,7 @@ export const approveExpense = async (
       data: { status: "approved", approvedBy: userId, approvedAt: new Date() },
     });
 
-    if (updated.count > 0) {
+    if (updated && updated.count > 0) {
       const exp = await tx.expense.findFirst({
         where: { id, tenantId, deletedAt: null },
       });
@@ -232,24 +281,46 @@ export const approveExpense = async (
     return updated;
   });
 
-  if (expense.count === 0) {
-    return { error: "NOT_FOUND" };
+  if (!expense || expense.count === 0) {
+    const existing = await prisma.expense.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+    if (!existing) {
+      return { error: "NOT_FOUND" as const };
+    }
+    const transitionCheck = validateExpenseTransition(
+      existing.status,
+      "approved",
+    );
+    return {
+      error: "INVALID_TRANSITION" as const,
+      message: transitionCheck.error || `Expense is already ${existing.status}`,
+    };
   }
 
   const updated = await prisma.expense.findFirst({
     where: { id, tenantId, deletedAt: null },
+    include: {
+      project: { select: { id: true, name: true } },
+      budgetItem: { select: { id: true, category: true, description: true } },
+      creator: { select: { id: true, name: true } },
+    },
   });
   return { data: updated };
 };
 
-export const rejectExpense = async (id: string, tenantId: string) => {
+export const rejectExpense = async (
+  id: string,
+  tenantId: string,
+  _userId?: string,
+) => {
   const expense = await runInTransaction(async (tx) => {
     const updated = await tx.expense.updateMany({
       where: { id, tenantId, status: "pending", deletedAt: null },
       data: { status: "rejected" },
     });
 
-    if (updated.count > 0) {
+    if (updated && updated.count > 0) {
       const exp = await tx.expense.findFirst({
         where: { id, tenantId, deletedAt: null },
       });
@@ -260,12 +331,91 @@ export const rejectExpense = async (id: string, tenantId: string) => {
     return updated;
   });
 
-  if (expense.count === 0) {
-    return { error: "NOT_FOUND" };
+  if (!expense || expense.count === 0) {
+    const existing = await prisma.expense.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+    if (!existing) {
+      return { error: "NOT_FOUND" as const };
+    }
+    const transitionCheck = validateExpenseTransition(
+      existing.status,
+      "rejected",
+    );
+    return {
+      error: "INVALID_TRANSITION" as const,
+      message: transitionCheck.error || `Expense is already ${existing.status}`,
+    };
   }
 
   const updated = await prisma.expense.findFirst({
     where: { id, tenantId, deletedAt: null },
+    include: {
+      project: { select: { id: true, name: true } },
+      budgetItem: { select: { id: true, category: true, description: true } },
+      creator: { select: { id: true, name: true } },
+    },
   });
   return { data: updated };
+};
+
+export const transitionExpenseStatus = async (
+  id: string,
+  tenantId: string,
+  targetStatus: "approved" | "rejected" | "pending",
+  userId: string,
+) => {
+  if (targetStatus === "approved") {
+    return approveExpense(id, tenantId, userId);
+  }
+  if (targetStatus === "rejected") {
+    return rejectExpense(id, tenantId, userId);
+  }
+  if (targetStatus === "pending") {
+    const existing = await prisma.expense.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+    if (!existing) {
+      return { error: "NOT_FOUND" as const };
+    }
+    const transitionCheck = validateExpenseTransition(
+      existing.status,
+      "pending",
+    );
+    if (!transitionCheck.valid) {
+      return {
+        error: "INVALID_TRANSITION" as const,
+        message: transitionCheck.error,
+      };
+    }
+
+    await runInTransaction(async (tx) => {
+      await tx.expense.updateMany({
+        where: { id, tenantId, status: "rejected", deletedAt: null },
+        data: { status: "pending", approvedBy: null, approvedAt: null },
+      });
+      if (existing.budgetItemId) {
+        await recalculateBudgetItemActualCost(
+          tx,
+          existing.budgetItemId,
+          tenantId,
+        );
+      }
+    });
+
+    const updated = await prisma.expense.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      include: {
+        project: { select: { id: true, name: true } },
+        budgetItem: { select: { id: true, category: true, description: true } },
+        creator: { select: { id: true, name: true } },
+      },
+    });
+    return { data: updated };
+  }
+
+  return {
+    error: "INVALID_TRANSITION" as const,
+    message: `Unsupported target status '${targetStatus}'`,
+  };
 };

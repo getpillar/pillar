@@ -52,7 +52,51 @@ const updateExpenseSchema = z.object({
   expenseDate: z.string().optional(),
 });
 
+const transitionStatusSchema = z.object({
+  status: z.enum(["approved", "rejected", "pending"]),
+});
+
 export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
+  // 1. List expenses across tenant (with optional projectId filter)
+  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
+    const tenantId = requireTenantId(request);
+    const {
+      projectId,
+      category,
+      status,
+      startDate,
+      endDate,
+      page: rawPage = "1",
+      limit: rawLimit = "20",
+    } = request.query as Record<string, string>;
+
+    const parsedPage = Number(rawPage);
+    const parsedLimit = Number(rawLimit);
+
+    if (!Number.isFinite(parsedPage) || !Number.isFinite(parsedLimit)) {
+      return sendBadRequest(
+        reply,
+        "INVALID_PARAMS",
+        "page and limit must be valid numbers",
+      );
+    }
+
+    const page = Math.max(Math.floor(parsedPage), 1);
+    const limit = Math.min(Math.max(Math.floor(parsedLimit), 1), 100);
+
+    const result = await ExpenseService.getExpenses(projectId, tenantId, {
+      category,
+      status,
+      startDate,
+      endDate,
+      page,
+      limit,
+    });
+
+    return sendSuccess(reply, result.data);
+  });
+
+  // 1b. List expenses specifically for a project
   fastify.get(
     "/projects/:projectId",
     { preHandler: [requireTenant] },
@@ -91,10 +135,29 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         limit,
       });
 
-      return sendSuccess(reply, result);
+      return sendSuccess(reply, result.data);
     },
   );
 
+  // 2. Get single expense
+  fastify.get(
+    "/:id",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await ExpenseService.getExpenseById(id, tenantId);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Expense");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // 3. Create an expense (defaults to 'pending' status)
   fastify.post(
     "/",
     { preHandler: [requireTenant, requireUser, fastify.requireIdempotency] },
@@ -126,9 +189,16 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 4. Update an expense (only allowed if status is 'pending')
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -140,13 +210,37 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Expense");
       }
 
+      if (result.error === "IMMUTABLE_EXPENSE") {
+        return sendBadRequest(
+          reply,
+          "IMMUTABLE_EXPENSE",
+          result.message ||
+            "Cannot modify an expense that has already been approved or rejected",
+        );
+      }
+
+      if (result.error === "INVALID_BUDGET_ITEM") {
+        return sendBadRequest(
+          reply,
+          "INVALID_BUDGET_ITEM",
+          "Budget item does not belong to this project",
+        );
+      }
+
       return sendSuccess(reply, result.data);
     },
   );
 
+  // 5. Delete an expense
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -161,6 +255,7 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 6. Approve an expense (pending -> approved with audit trail)
   fastify.post(
     "/:id/approve",
     {
@@ -178,29 +273,87 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await ExpenseService.approveExpense(id, tenantId, userId);
 
       if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Expense or already processed");
+        return sendNotFound(reply, "Expense");
+      }
+
+      if (result.error === "INVALID_TRANSITION") {
+        return sendBadRequest(
+          reply,
+          "INVALID_TRANSITION",
+          result.message || "Invalid status transition for expense",
+        );
       }
 
       return sendSuccess(reply, result.data);
     },
   );
 
+  // 7. Reject an expense (pending -> rejected)
   fastify.post(
     "/:id/reject",
     {
       preHandler: [
         requireTenant,
+        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
-      const result = await ExpenseService.rejectExpense(id, tenantId);
+      const result = await ExpenseService.rejectExpense(id, tenantId, userId);
 
       if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Expense or already processed");
+        return sendNotFound(reply, "Expense");
+      }
+
+      if (result.error === "INVALID_TRANSITION") {
+        return sendBadRequest(
+          reply,
+          "INVALID_TRANSITION",
+          result.message || "Invalid status transition for expense",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // 8. General status transition endpoint
+  fastify.post(
+    "/:id/status",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+      const { status } = transitionStatusSchema.parse(request.body);
+
+      const result = await ExpenseService.transitionExpenseStatus(
+        id,
+        tenantId,
+        status,
+        userId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Expense");
+      }
+
+      if (result.error === "INVALID_TRANSITION") {
+        return sendBadRequest(
+          reply,
+          "INVALID_TRANSITION",
+          result.message || "Invalid status transition",
+        );
       }
 
       return sendSuccess(reply, result.data);
