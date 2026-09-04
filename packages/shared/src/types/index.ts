@@ -14,6 +14,7 @@ export * from "./api.types";
 export * from "./inspection.types";
 export * from "./safety.types";
 export * from "./meeting.types";
+export * from "./notification.types";
 
 export * from "./submittal.types";
 export * from "./document-version.types";
