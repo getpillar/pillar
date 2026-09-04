@@ -7,14 +7,16 @@ export const getProjects = async (params: {
   tenantId: string;
   status?: string;
   search?: string;
+  includeArchived?: boolean;
   page: number;
   limit: number;
 }) => {
-  const { tenantId, status, search, page, limit } = params;
+  const { tenantId, status, search, includeArchived, page, limit } = params;
 
   const cacheKey = cacheService.generateListCacheKey("projects", tenantId, {
     status,
     search,
+    includeArchived,
     page,
     limit,
   });
@@ -25,7 +27,12 @@ export const getProjects = async (params: {
 
   const where: Prisma.ProjectWhereInput = {
     tenantId,
-    ...(status && { status }),
+    deletedAt: null,
+    ...(status
+      ? { status }
+      : !includeArchived
+        ? { status: { not: "archived" } }
+        : {}),
     ...(search && {
       name: { contains: search, mode: "insensitive" },
     }),
@@ -252,6 +259,74 @@ export const deleteProject = async (id: string, tenantId: string) => {
   );
 
   return { data: true };
+};
+
+export const archiveProject = async (id: string, tenantId: string) => {
+  const existing = await prisma.project.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (existing.status === "archived") {
+    return { data: existing };
+  }
+
+  const project = await prisma.project.update({
+    where: { id },
+    data: { status: "archived" },
+  });
+
+  await cacheService.del(`project:${tenantId}:${id}`);
+  await cacheService.del(`tenant:${tenantId}:project:${id}:dashboard`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `projects:${tenantId}:*`,
+  );
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `dashboard:*:${tenantId}:*`,
+  );
+
+  return { data: project };
+};
+
+export const unarchiveProject = async (
+  id: string,
+  tenantId: string,
+  targetStatus: string = "active",
+) => {
+  const existing = await prisma.project.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (existing.status !== "archived") {
+    return { data: existing };
+  }
+
+  const project = await prisma.project.update({
+    where: { id },
+    data: { status: targetStatus },
+  });
+
+  await cacheService.del(`project:${tenantId}:${id}`);
+  await cacheService.del(`tenant:${tenantId}:project:${id}:dashboard`);
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `projects:${tenantId}:*`,
+  );
+  await cacheService.invalidateByTenantAndPattern(
+    tenantId,
+    `dashboard:*:${tenantId}:*`,
+  );
+
+  return { data: project };
 };
 
 export const getProjectDashboard = async (id: string, tenantId: string) => {
