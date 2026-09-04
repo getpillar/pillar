@@ -5,7 +5,7 @@ export const getResourceBookings = async (
   tenantId: string,
 ) => {
   const bookings = await prisma.resourceBooking.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     include: {
       requestedBy: { select: { id: true, name: true } },
       subcontractor: { select: { id: true, companyName: true } },
@@ -75,7 +75,7 @@ export const updateResourceBooking = async (
     updateData.endTime = new Date(data.endTime as string);
 
   const result = await prisma.resourceBooking.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -84,7 +84,7 @@ export const updateResourceBooking = async (
   }
 
   const updated = await prisma.resourceBooking.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       requestedBy: { select: { id: true, name: true } },
       subcontractor: { select: { id: true, companyName: true } },

@@ -362,7 +362,7 @@ describe("Check Run Service (Task H-4: Batch Item Processing & Single Active Dra
 
       // Verify batch queries were executed with `id: { in: [...] }`
       expect(mockTx.purchaseOrder.findMany).toHaveBeenCalledWith({
-        where: { id: { in: ["po-101"] }, tenantId },
+        where: { id: { in: ["po-101"] }, tenantId, deletedAt: null },
         select: { id: true, projectId: true, vendorId: true },
       });
       expect(mockTx.expense.findMany).toHaveBeenCalledWith({
@@ -374,7 +374,11 @@ describe("Check Run Service (Task H-4: Batch Item Processing & Single Active Dra
         select: { id: true, projectId: true, subcontractorId: true },
       });
       expect(mockTx.retainageRelease.findMany).toHaveBeenCalledWith({
-        where: { id: { in: ["rr-404"] }, retainageRecord: { tenantId } },
+        where: {
+          id: { in: ["rr-404"] },
+          deletedAt: null,
+          retainageRecord: { tenantId, deletedAt: null },
+        },
         select: {
           id: true,
           retainageRecord: {

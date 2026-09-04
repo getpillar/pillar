@@ -11,6 +11,7 @@ export const getWeatherDelays = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       ...(weatherType && { weatherType }),
       ...((startDate || endDate) && {
         delayDate: {
@@ -35,7 +36,7 @@ export const getWeatherDelaySummary = async (
   tenantId: string,
 ) => {
   const delays = await prisma.weatherDelay.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     select: {
       weatherType: true,
       hoursLost: true,
@@ -73,7 +74,7 @@ export const getWeatherDelaySummary = async (
 
 export const getWeatherDelayById = async (id: string, tenantId: string) => {
   const delay = await prisma.weatherDelay.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       documenter: { select: { id: true, name: true } },
@@ -135,7 +136,7 @@ export const updateWeatherDelay = async (
     updateData.delayDate = new Date(data.delayDate);
 
   const result = await prisma.weatherDelay.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -144,7 +145,7 @@ export const updateWeatherDelay = async (
   }
 
   const updated = await prisma.weatherDelay.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       documenter: { select: { id: true, name: true } },
       dailyReport: { select: { id: true, reportDate: true } },

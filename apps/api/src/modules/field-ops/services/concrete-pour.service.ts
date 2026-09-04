@@ -23,14 +23,14 @@ export interface UpdateConcretePourData extends Partial<CreateConcretePourData> 
 export const concretePourService = {
   async getPours(tenantId: string, projectId: string) {
     return prisma.concretePour.findMany({
-      where: { tenantId, projectId },
+      where: { tenantId, projectId, deletedAt: null },
       orderBy: { createdAt: "desc" },
     });
   },
 
   async getPourById(id: string, tenantId: string) {
-    return prisma.concretePour.findUnique({
-      where: { id, tenantId },
+    return prisma.concretePour.findFirst({
+      where: { id, tenantId, deletedAt: null },
     });
   },
 
@@ -42,8 +42,8 @@ export const concretePourService = {
   ) {
     // If tied to a budget item, we must enforce that the total poured volume does not exceed estimatedQuantity
     if (data.budgetItemId) {
-      const budgetItem = await prisma.budgetItem.findUnique({
-        where: { id: data.budgetItemId, tenantId },
+      const budgetItem = await prisma.budgetItem.findFirst({
+        where: { id: data.budgetItemId, tenantId, deletedAt: null },
       });
 
       if (!budgetItem) {
@@ -52,7 +52,7 @@ export const concretePourService = {
 
       if (budgetItem.estimatedQuantity) {
         const existingPours = await prisma.concretePour.aggregate({
-          where: { budgetItemId: data.budgetItemId, tenantId },
+          where: { budgetItemId: data.budgetItemId, tenantId, deletedAt: null },
           _sum: { volume: true },
         });
 
@@ -93,8 +93,8 @@ export const concretePourService = {
   },
 
   async updatePour(id: string, tenantId: string, data: UpdateConcretePourData) {
-    const existing = await prisma.concretePour.findUnique({
-      where: { id, tenantId },
+    const existing = await prisma.concretePour.findFirst({
+      where: { id, tenantId, deletedAt: null },
     });
 
     if (!existing) {
@@ -112,13 +112,13 @@ export const concretePourService = {
       data.volume !== undefined &&
       data.volume !== existing.volume.toNumber()
     ) {
-      const budgetItem = await prisma.budgetItem.findUnique({
-        where: { id: budgetItemId, tenantId },
+      const budgetItem = await prisma.budgetItem.findFirst({
+        where: { id: budgetItemId, tenantId, deletedAt: null },
       });
 
       if (budgetItem && budgetItem.estimatedQuantity) {
         const otherPours = await prisma.concretePour.aggregate({
-          where: { budgetItemId, tenantId, id: { not: id } },
+          where: { budgetItemId, tenantId, id: { not: id }, deletedAt: null },
           _sum: { volume: true },
         });
 

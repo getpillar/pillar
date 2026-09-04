@@ -12,6 +12,7 @@ export const getInspections = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       ...(status && { status }),
       ...(type && { inspectionType: type }),
     },
@@ -28,7 +29,7 @@ export const getInspections = async (
 
 export const getInspectionById = async (id: string, tenantId: string) => {
   const inspection = await prisma.inspection.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       inspector: { select: { id: true, name: true } },
@@ -101,7 +102,7 @@ export const updateInspection = async (
   }
 
   const result = await prisma.inspection.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -110,7 +111,7 @@ export const updateInspection = async (
   }
 
   const updated = await prisma.inspection.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       inspector: { select: { id: true, name: true } },
       creator: { select: { id: true, name: true } },
@@ -137,7 +138,7 @@ export const completeInspection = async (
   },
 ) => {
   const existing = await prisma.inspection.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {

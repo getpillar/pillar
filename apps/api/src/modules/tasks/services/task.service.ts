@@ -53,7 +53,7 @@ export const createTask = async (params: {
 
     // Fetch available subcontractors for this tenant
     const availableSubs = await prisma.subcontractor.findMany({
-      where: { tenantId },
+      where: { tenantId, deletedAt: null, isActive: true },
       select: { id: true, trade: true, rating: true, onTimePercent: true },
     });
 
@@ -129,7 +129,7 @@ export const updateTask = async (
   data: Record<string, unknown>,
 ) => {
   const existing = await prisma.task.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {
@@ -202,7 +202,7 @@ export const deleteTask = async (id: string, tenantId: string) => {
 
 export const completeTask = async (id: string, tenantId: string) => {
   const result = await prisma.task.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: {
       status: "completed",
       progressPercent: 100,
@@ -215,7 +215,7 @@ export const completeTask = async (id: string, tenantId: string) => {
   }
 
   const task = await prisma.task.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   return { data: task };

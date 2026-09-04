@@ -7,12 +7,17 @@ export const calculateSubcontractorGenome = async (
 ) => {
   // 1. On-Time Score (Tasks)
   const tasks = await prisma.task.findMany({
-    where: { tenantId, subcontractorId, completedAt: { not: null } },
+    where: {
+      tenantId,
+      subcontractorId,
+      completedAt: { not: null },
+      deletedAt: null,
+    },
   });
 
   // 2. Quality Score (Inspections & Punch List Items)
   const allInspections = await prisma.inspection.findMany({
-    where: { tenantId, subcontractorId },
+    where: { tenantId, subcontractorId, deletedAt: null },
   });
 
   const inspections = allInspections
@@ -20,22 +25,22 @@ export const calculateSubcontractorGenome = async (
     .map((i) => ({ ...i, result: i.result as string }));
 
   const punchListItems = await prisma.punchListItem.findMany({
-    where: { tenantId, subcontractorId },
+    where: { tenantId, subcontractorId, deletedAt: null },
   });
 
   // 3. Safety Score
   const incidents = await prisma.safetyIncident.findMany({
-    where: { tenantId, subcontractorId },
+    where: { tenantId, subcontractorId, deletedAt: null },
   });
 
   // 4. Compliance Score
   const certs = await prisma.insuranceCertificate.findMany({
-    where: { tenantId, subcontractorId },
+    where: { tenantId, subcontractorId, deletedAt: null },
   });
 
   // 5. Financial Score
   const changeOrders = await prisma.changeOrder.findMany({
-    where: { tenantId, subcontractorId },
+    where: { tenantId, subcontractorId, deletedAt: null },
   });
 
   const result = calculateSubcontractorGenomeRules({

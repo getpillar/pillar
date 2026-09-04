@@ -12,6 +12,7 @@ export const getFipChecklists = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       ...(status && { status }),
       ...(trade && { trade }),
     },
@@ -61,6 +62,7 @@ export const getFipChecklistSummary = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
     },
     select: {
       status: true,
@@ -85,6 +87,7 @@ export const getFipChecklistById = async (id: string, tenantId: string) => {
     where: {
       id,
       tenantId,
+      deletedAt: null,
     },
     include: {
       creator: { select: { name: true } },
@@ -187,6 +190,7 @@ export const updateFipChecklistItem = async (
     where: {
       id,
       tenantId,
+      deletedAt: null,
     },
   });
 
@@ -232,6 +236,7 @@ export const completeFipChecklist = async (
     where: {
       id,
       tenantId,
+      deletedAt: null,
     },
     include: {
       items: { where: { deletedAt: null } },

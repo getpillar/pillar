@@ -8,6 +8,7 @@ export const getUtilityLocates = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
     },
     include: {
       requestedBy: { select: { id: true, name: true } },
@@ -21,7 +22,7 @@ export const getUtilityLocates = async (
 
 export const getUtilityLocateById = async (id: string, tenantId: string) => {
   const locate = await prisma.utilityLocate.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       requestedBy: { select: { id: true, name: true } },
     },
@@ -87,7 +88,7 @@ export const updateUtilityLocate = async (
   }
 
   const result = await prisma.utilityLocate.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -96,7 +97,7 @@ export const updateUtilityLocate = async (
   }
 
   const updated = await prisma.utilityLocate.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       requestedBy: { select: { id: true, name: true } },
     },

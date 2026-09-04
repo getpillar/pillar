@@ -22,6 +22,7 @@ export const getDailyReports = async (params: {
   const where = {
     projectId,
     tenantId,
+    deletedAt: null,
     ...(startDate &&
       endDate && {
         reportDate: { gte: new Date(startDate), lte: new Date(endDate) },
@@ -60,7 +61,7 @@ export const getDailyReports = async (params: {
 
 export const getDailyReportById = async (id: string, tenantId: string) => {
   const report = await prisma.dailyReport.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       author: { select: { id: true, name: true, avatarUrl: true } },
       photos: { where: { deletedAt: null } },
@@ -182,7 +183,7 @@ export const signOffDailyReport = async (
   }
 
   const result = await prisma.dailyReport.updateMany({
-    where: { id, tenantId, supervisorSignOff: false },
+    where: { id, tenantId, supervisorSignOff: false, deletedAt: null },
     data: {
       supervisorSignOff: true,
       signedOffBy: userId,
@@ -195,7 +196,7 @@ export const signOffDailyReport = async (
   }
 
   const updated = await prisma.dailyReport.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
   return { data: updated };
 };
@@ -239,6 +240,7 @@ export const getDailyReportCalendar = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       reportDate: { gte: startDate, lte: endDate },
     },
     select: {

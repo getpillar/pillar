@@ -30,6 +30,7 @@ export const getSubcontractors = async (
 
   const where = {
     tenantId,
+    deletedAt: null,
     ...(trade && { trade }),
     ...(active !== undefined && { isActive: active === "true" }),
     ...(search && {
@@ -85,7 +86,7 @@ export const getSubcontractors = async (
 
 export const getSubcontractorById = async (id: string, tenantId: string) => {
   const subcontractor = await prisma.subcontractor.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       tasks: {
         select: {
@@ -233,6 +234,7 @@ export const getExpiringCompliance = async (tenantId: string) => {
     prisma.subcontractor.findMany({
       where: {
         tenantId,
+        deletedAt: null,
         isActive: true,
         insuranceExpiry: { lte: thirtyDaysFromNow },
       },
@@ -242,6 +244,7 @@ export const getExpiringCompliance = async (tenantId: string) => {
     prisma.subcontractor.findMany({
       where: {
         tenantId,
+        deletedAt: null,
         isActive: true,
         licenseExpiry: { lte: thirtyDaysFromNow },
       },
@@ -271,7 +274,7 @@ export const getExpiringCompliance = async (tenantId: string) => {
 
 export const enablePortalAccess = async (subId: string, tenantId: string) => {
   const subcontractor = await prisma.subcontractor.findFirst({
-    where: { id: subId, tenantId },
+    where: { id: subId, tenantId, deletedAt: null },
   });
 
   if (!subcontractor) {
@@ -388,7 +391,7 @@ export const savePrequalificationData = async (
   },
 ) => {
   const sub = await prisma.subcontractor.findFirst({
-    where: { id: subId, tenantId },
+    where: { id: subId, tenantId, deletedAt: null },
   });
 
   if (!sub) {
@@ -417,7 +420,7 @@ export const getPrequalificationStatus = async (
   tenantId: string,
 ) => {
   const sub = await prisma.subcontractor.findFirst({
-    where: { id: subId, tenantId },
+    where: { id: subId, tenantId, deletedAt: null },
   });
 
   if (!sub) {
@@ -442,11 +445,11 @@ export const getPrequalificationStatus = async (
 
 export const getVendorScorecard = async (subId: string, tenantId: string) => {
   const sub = await prisma.subcontractor.findFirst({
-    where: { id: subId, tenantId },
+    where: { id: subId, tenantId, deletedAt: null },
     include: {
-      tasks: { select: { status: true } },
-      inspections: { select: { status: true } },
-      safetyIncidents: { select: { status: true } },
+      tasks: { select: { status: true }, where: { deletedAt: null } },
+      inspections: { select: { status: true }, where: { deletedAt: null } },
+      safetyIncidents: { select: { status: true }, where: { deletedAt: null } },
     },
   });
 
