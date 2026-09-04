@@ -1,8 +1,35 @@
 import { prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 import { runComplianceScan } from "@/modules/compliance/domain/compliance-scanner.rules.js";
 import { logger } from "@/common/logger.js";
 
-export const getComplianceOverview = async (tenantId: string) => {
+export interface ComplianceDashboardSummaryData {
+  alertsBySeverity: {
+    expired: number;
+    critical: number;
+    warning: number;
+    info: number;
+  };
+  alertsByType: Record<string, number>;
+  totalActiveAlerts: number;
+}
+
+export interface ComplianceOverviewData extends ComplianceDashboardSummaryData {
+  totalCertificates: number;
+  activeCount: number;
+  expiredCount: number;
+  expiringSoonCount: number;
+}
+
+export const getComplianceOverview = async (
+  tenantId: string,
+): Promise<{ data: ComplianceOverviewData }> => {
+  const cacheKey = `analytics:${tenantId}:compliance:overview`;
+  const cached = await cacheService.get<ComplianceOverviewData>(cacheKey);
+  if (cached) {
+    return { data: cached };
+  }
+
   const [totalCertificates, activeCount, expiredCount, expiringSoonCount] =
     await Promise.all([
       prisma.insuranceCertificate.count({
@@ -21,18 +48,31 @@ export const getComplianceOverview = async (tenantId: string) => {
 
   const dashboardSummary = await getDashboardSummary(tenantId);
 
+  const resultData: ComplianceOverviewData = {
+    totalCertificates,
+    activeCount,
+    expiredCount,
+    expiringSoonCount,
+    ...dashboardSummary.data,
+  };
+
+  await cacheService.set(cacheKey, resultData, 300);
+
   return {
-    data: {
-      totalCertificates,
-      activeCount,
-      expiredCount,
-      expiringSoonCount,
-      ...dashboardSummary.data,
-    },
+    data: resultData,
   };
 };
 
-export const getDashboardSummary = async (tenantId: string) => {
+export const getDashboardSummary = async (
+  tenantId: string,
+): Promise<{ data: ComplianceDashboardSummaryData }> => {
+  const cacheKey = `analytics:${tenantId}:compliance:dashboard`;
+  const cached =
+    await cacheService.get<ComplianceDashboardSummaryData>(cacheKey);
+  if (cached) {
+    return { data: cached };
+  }
+
   const alerts = await prisma.complianceAlert.findMany({
     where: { tenantId, status: { in: ["active", "acknowledged"] } },
   });
@@ -57,6 +97,8 @@ export const getDashboardSummary = async (tenantId: string) => {
     summary.alertsByType[alert.entityType] =
       (summary.alertsByType[alert.entityType] || 0) + 1;
   }
+
+  await cacheService.set(cacheKey, summary, 300);
 
   return { data: summary };
 };
@@ -105,6 +147,10 @@ export const acknowledgeAlert = async (
   const updated = await prisma.complianceAlert.findFirst({
     where: { id, tenantId },
   });
+
+  await cacheService.del(`analytics:${tenantId}:compliance:overview`);
+  await cacheService.del(`analytics:${tenantId}:compliance:dashboard`);
+
   return { data: updated };
 };
 
@@ -120,12 +166,17 @@ export const dismissAlert = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
+  await cacheService.del(`analytics:${tenantId}:compliance:overview`);
+  await cacheService.del(`analytics:${tenantId}:compliance:dashboard`);
+
   return { data: true };
 };
 
 export const triggerScan = async (tenantId: string) => {
   try {
     const stats = await runComplianceScan(prisma, tenantId);
+    await cacheService.del(`analytics:${tenantId}:compliance:overview`);
+    await cacheService.del(`analytics:${tenantId}:compliance:dashboard`);
     return { data: stats };
   } catch (error: unknown) {
     logger.error(error, "Compliance scan failed");

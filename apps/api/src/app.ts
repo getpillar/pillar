@@ -200,6 +200,13 @@ export async function buildApp() {
         .catch((e) => {
           app.log.warn(`[Cache] Error invalidating analytics cache: ${e}`);
         });
+
+      // Always invalidate dashboard caches on tenant mutations
+      app.cache
+        .invalidateByTenantAndPattern(tenantId, `*:${tenantId}:*dashboard*`)
+        .catch((e) => {
+          app.log.warn(`[Cache] Error invalidating dashboard cache: ${e}`);
+        });
     },
   );
 

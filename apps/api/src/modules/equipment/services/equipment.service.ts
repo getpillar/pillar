@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 import { calculateEquipmentStatus } from "@/modules/equipment/domain/equipment.rules.js";
 import { notifyUsers } from "@/common/integrations/notifications.js";
 import type {
@@ -569,11 +570,40 @@ export const getDueMaintenance = async (tenantId: string, days: number) => {
   return { data: enriched };
 };
 
+export interface EquipmentAnalyticsData {
+  summary: {
+    totalEquipment: number;
+    checkedOutNow: number;
+    utilizationRate: number;
+    totalPurchaseValue: number;
+    totalCurrentValue: number;
+    assignmentsInPeriod: number;
+  };
+  byStatus: Record<string, number>;
+  byCategory: Record<string, number>;
+  maintenance: {
+    completedCount: number;
+    totalCost: number;
+  };
+  period: { startDate: Date; endDate: Date };
+}
+
 export const getEquipmentAnalytics = async (
   tenantId: string,
   startDate: Date,
   endDate: Date,
-) => {
+): Promise<{ data: EquipmentAnalyticsData }> => {
+  const cacheKey = cacheService.generateListCacheKey("analytics", tenantId, {
+    type: "equipment",
+    startDate: startDate.toISOString().slice(0, 10),
+    endDate: endDate.toISOString().slice(0, 10),
+  });
+
+  const cached = await cacheService.get<EquipmentAnalyticsData>(cacheKey);
+  if (cached) {
+    return { data: cached };
+  }
+
   const byStatus = await prisma.equipment.groupBy({
     by: ["status"],
     where: { tenantId, isActive: true },
@@ -624,25 +654,29 @@ export const getEquipmentAnalytics = async (
     _count: true,
   });
 
-  return {
-    data: {
-      summary: {
-        totalEquipment,
-        checkedOutNow,
-        utilizationRate: Math.round(utilizationRate * 100) / 100,
-        totalPurchaseValue: valueResult._sum.purchasePrice?.toNumber() || 0,
-        totalCurrentValue: valueResult._sum.currentValue?.toNumber() || 0,
-        assignmentsInPeriod: assignmentStats.length,
-      },
-      byStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count])),
-      byCategory: Object.fromEntries(
-        byCategory.map((c) => [c.category, c._count]),
-      ),
-      maintenance: {
-        completedCount: maintenanceCosts._count,
-        totalCost: maintenanceCosts._sum.totalCost?.toNumber() || 0,
-      },
-      period: { startDate, endDate },
+  const resultData = {
+    summary: {
+      totalEquipment,
+      checkedOutNow,
+      utilizationRate: Math.round(utilizationRate * 100) / 100,
+      totalPurchaseValue: valueResult._sum.purchasePrice?.toNumber() || 0,
+      totalCurrentValue: valueResult._sum.currentValue?.toNumber() || 0,
+      assignmentsInPeriod: assignmentStats.length,
     },
+    byStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count])),
+    byCategory: Object.fromEntries(
+      byCategory.map((c) => [c.category, c._count]),
+    ),
+    maintenance: {
+      completedCount: maintenanceCosts._count,
+      totalCost: maintenanceCosts._sum.totalCost?.toNumber() || 0,
+    },
+    period: { startDate, endDate },
+  };
+
+  await cacheService.set(cacheKey, resultData, 300);
+
+  return {
+    data: resultData,
   };
 };
