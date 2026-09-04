@@ -1,4 +1,5 @@
 import { prisma, Prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 import { calculateRiskRadar } from "@/modules/analytics/domain/risk-radar.rules.js";
 
 export const generateRiskRadar = async (
@@ -88,6 +89,12 @@ export const generateRiskRadar = async (
     },
   });
 
+  await cacheService.set(
+    `analytics:${tenantId}:${projectId}:risk-radar`,
+    riskScore,
+    300,
+  );
+
   return riskScore;
 };
 
@@ -95,8 +102,20 @@ export const getLatestRiskRadar = async (
   projectId: string,
   tenantId: string,
 ) => {
-  return prisma.projectRiskScore.findFirst({
+  const cacheKey = `analytics:${tenantId}:${projectId}:risk-radar`;
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const riskScore = await prisma.projectRiskScore.findFirst({
     where: { projectId, tenantId },
     orderBy: { snapshotDate: "desc" },
   });
+
+  if (riskScore) {
+    await cacheService.set(cacheKey, riskScore, 300);
+  }
+
+  return riskScore;
 };

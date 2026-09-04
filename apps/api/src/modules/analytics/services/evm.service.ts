@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 import type {
   ProjectEVMResponse,
   PortfolioEVMResponse,
@@ -137,6 +138,12 @@ export const getProjectEVMMetrics = async (
   tenantId: string,
   projectId: string,
 ): Promise<{ data: ProjectEVMResponse }> => {
+  const cacheKey = `analytics:${tenantId}:${projectId}:evm`;
+  const cached = await cacheService.get<ProjectEVMResponse>(cacheKey);
+  if (cached) {
+    return { data: cached };
+  }
+
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId, deletedAt: null },
     select: {
@@ -174,12 +181,21 @@ export const getProjectEVMMetrics = async (
     project.budget ? Number(project.budget) : null,
   );
 
-  return { data: { metrics } };
+  const resultData: ProjectEVMResponse = { metrics };
+  await cacheService.set(cacheKey, resultData, 300);
+
+  return { data: resultData };
 };
 
 export const getPortfolioEVMMetrics = async (
   tenantId: string,
 ): Promise<{ data: PortfolioEVMResponse }> => {
+  const cacheKey = `analytics:${tenantId}:evm:portfolio`;
+  const cached = await cacheService.get<PortfolioEVMResponse>(cacheKey);
+  if (cached) {
+    return { data: cached };
+  }
+
   const projects = await prisma.project.findMany({
     where: { tenantId, deletedAt: null },
     select: {
@@ -272,5 +288,8 @@ export const getPortfolioEVMMetrics = async (
     projects: projectMetricsList,
   };
 
-  return { data: { summary } };
+  const resultData: PortfolioEVMResponse = { summary };
+  await cacheService.set(cacheKey, resultData, 300);
+
+  return { data: resultData };
 };

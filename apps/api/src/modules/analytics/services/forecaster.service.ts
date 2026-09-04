@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 import { calculateProjectForecast } from "@/modules/analytics/domain/forecaster.rules.js";
 
 export const generateProjectForecast = async (
@@ -93,6 +94,12 @@ export const generateProjectForecast = async (
     },
   });
 
+  await cacheService.set(
+    `analytics:${tenantId}:${projectId}:forecast`,
+    forecast,
+    300,
+  );
+
   return forecast;
 };
 
@@ -100,8 +107,20 @@ export const getLatestProjectForecast = async (
   projectId: string,
   tenantId: string,
 ) => {
-  return prisma.projectForecast.findFirst({
+  const cacheKey = `analytics:${tenantId}:${projectId}:forecast`;
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const forecast = await prisma.projectForecast.findFirst({
     where: { projectId, tenantId },
     orderBy: { snapshotDate: "desc" },
   });
+
+  if (forecast) {
+    await cacheService.set(cacheKey, forecast, 300);
+  }
+
+  return forecast;
 };

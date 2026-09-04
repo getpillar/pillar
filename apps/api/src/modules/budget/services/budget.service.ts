@@ -1,10 +1,45 @@
 import { runInTransaction, prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 import { calculateBudgetBurndown } from "@/modules/budget/domain/burndown.rules.js";
+
+export interface BudgetAnalyticsData {
+  currency: string;
+  summary: {
+    totalBudget: number;
+    totalEstimated: number;
+    totalActual: number;
+    totalVariance: number;
+    variancePercent: number;
+    isOverBudget: boolean;
+    percentSpent: string | number;
+  };
+  byCategory: Record<
+    string,
+    { estimated: number; actual: number; variance: number; count: number }
+  >;
+  byStatus: { pending: number; approved: number; paid: number };
+  overBudgetItems: Array<{
+    id: string;
+    category: string;
+    description: string;
+    estimated: number;
+    actual: number;
+    overBy: number;
+  }>;
+  spendingTrend: Array<{ date: string; amount: number }>;
+  itemCount: number;
+}
 
 export const getBudgetAnalytics = async (
   projectId: string,
   tenantId: string,
-) => {
+): Promise<{ data?: BudgetAnalyticsData; error?: string }> => {
+  const cacheKey = `analytics:${tenantId}:${projectId}:budget`;
+  const cached = await cacheService.get<BudgetAnalyticsData>(cacheKey);
+  if (cached) {
+    return { data: cached };
+  }
+
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId },
     include: { budgetItems: { where: { deletedAt: null } } },
@@ -75,37 +110,41 @@ export const getBudgetAnalytics = async (
     dailySpending[dateKey] = (dailySpending[dateKey] || 0) + Number(exp.amount);
   });
 
-  return {
-    data: {
-      currency: project.currency,
-      summary: {
-        totalBudget: Number(project.budget) || totalEstimated,
-        totalEstimated,
-        totalActual,
-        totalVariance,
-        variancePercent: Number(variancePercent),
-        isOverBudget: totalActual > totalEstimated,
-        percentSpent:
-          totalEstimated > 0
-            ? ((totalActual / totalEstimated) * 100).toFixed(1)
-            : 0,
-      },
-      byCategory,
-      byStatus,
-      overBudgetItems: overBudgetItems.map((i) => ({
-        id: i.id,
-        category: i.category,
-        description: i.description,
-        estimated: Number(i.estimatedCost),
-        actual: Number(i.actualCost),
-        overBy: Number(i.actualCost) - Number(i.estimatedCost),
-      })),
-      spendingTrend: Object.entries(dailySpending).map(([date, amount]) => ({
-        date,
-        amount,
-      })),
-      itemCount: budgetItems.length,
+  const resultData = {
+    currency: project.currency,
+    summary: {
+      totalBudget: Number(project.budget) || totalEstimated,
+      totalEstimated,
+      totalActual,
+      totalVariance,
+      variancePercent: Number(variancePercent),
+      isOverBudget: totalActual > totalEstimated,
+      percentSpent:
+        totalEstimated > 0
+          ? ((totalActual / totalEstimated) * 100).toFixed(1)
+          : 0,
     },
+    byCategory,
+    byStatus,
+    overBudgetItems: overBudgetItems.map((i) => ({
+      id: i.id,
+      category: i.category,
+      description: i.description,
+      estimated: Number(i.estimatedCost),
+      actual: Number(i.actualCost),
+      overBy: Number(i.actualCost) - Number(i.estimatedCost),
+    })),
+    spendingTrend: Object.entries(dailySpending).map(([date, amount]) => ({
+      date,
+      amount,
+    })),
+    itemCount: budgetItems.length,
+  };
+
+  await cacheService.set(cacheKey, resultData, 300);
+
+  return {
+    data: resultData,
   };
 };
 
@@ -113,6 +152,12 @@ export const getBudgetBurndown = async (
   projectId: string,
   tenantId: string,
 ) => {
+  const cacheKey = `analytics:${tenantId}:${projectId}:burndown`;
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return { data: cached };
+  }
+
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId, deletedAt: null },
   });
@@ -146,6 +191,8 @@ export const getBudgetBurndown = async (
   };
 
   const data = calculateBudgetBurndown(inputs);
+
+  await cacheService.set(cacheKey, data, 300);
 
   return { data };
 };
@@ -203,6 +250,9 @@ export const createBudgetItem = async (params: {
     },
   });
 
+  await cacheService.del(`analytics:${tenantId}:${projectId}:budget`);
+  await cacheService.del(`analytics:${tenantId}:${projectId}:burndown`);
+
   return { data: budgetItem };
 };
 
@@ -250,6 +300,11 @@ export const updateBudgetItem = async (
     });
   });
 
+  await cacheService.del(`analytics:${tenantId}:${existing.projectId}:budget`);
+  await cacheService.del(
+    `analytics:${tenantId}:${existing.projectId}:burndown`,
+  );
+
   return { data: updated };
 };
 
@@ -282,10 +337,20 @@ export const updateBudgetThreshold = async (
     });
   });
 
+  await cacheService.del(`analytics:${tenantId}:${existing.projectId}:budget`);
+
   return { data: updated };
 };
 
 export const deleteBudgetItem = async (id: string, tenantId: string) => {
+  const existing = await prisma.budgetItem.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
   const result = await prisma.budgetItem.updateMany({
     where: { id, tenantId, deletedAt: null },
     data: { deletedAt: new Date() },
@@ -294,6 +359,11 @@ export const deleteBudgetItem = async (id: string, tenantId: string) => {
   if (result.count === 0) {
     return { error: "NOT_FOUND" };
   }
+
+  await cacheService.del(`analytics:${tenantId}:${existing.projectId}:budget`);
+  await cacheService.del(
+    `analytics:${tenantId}:${existing.projectId}:burndown`,
+  );
 
   return { data: true };
 };
