@@ -1,5 +1,8 @@
 import { useState } from "react";
-import type { UpdateNotificationPreferenceInput } from "@pillar/shared";
+import type {
+  UpdateNotificationPreferenceInput,
+  NotificationDigestFrequency,
+} from "@pillar/shared";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { notificationsApi } from "@/lib/api";
@@ -192,9 +195,17 @@ export function NotificationsPage() {
         </div>
 
         <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-6 h-fit">
-          <h2 className="text-sm font-medium text-white mb-6 tracking-wide uppercase">
-            Notification Settings
-          </h2>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-sm font-medium text-white tracking-wide uppercase">
+              Notification Settings
+            </h2>
+            <Link
+              to="/settings/notifications"
+              className="text-xs text-[#A68B5B] hover:underline"
+            >
+              Full Page &rarr;
+            </Link>
+          </div>
           {preferencesQuery.isError ? (
             <div className="text-sm text-[#D4796E] bg-[#9E534F]/10 border border-[#9E534F]/20 p-4">
               <p className="font-medium">Failed to load preferences</p>
@@ -221,6 +232,43 @@ export function NotificationsPage() {
                   }
                 />
               </label>
+              <div className="w-full h-px bg-[#1A1A1A]" />
+              <label className="flex items-center justify-between group cursor-pointer">
+                <span className="group-hover:text-white transition-colors">
+                  Email notifications
+                </span>
+                <input
+                  type="checkbox"
+                  checked={preferences.emailEnabled}
+                  className="accent-[#A68B5B] w-4 h-4 bg-[#111111] border-[#2A2A2A]"
+                  onChange={(e) =>
+                    updatePreferencesMutation.mutate({
+                      emailEnabled: e.target.checked,
+                    })
+                  }
+                />
+              </label>
+              <div className="w-full h-px bg-[#1A1A1A]" />
+              <div className="space-y-1.5">
+                <label className="text-xs text-[#718096] uppercase tracking-wider block">
+                  Digest Frequency
+                </label>
+                <select
+                  value={preferences.digestFrequency}
+                  onChange={(e) =>
+                    updatePreferencesMutation.mutate({
+                      digestFrequency: e.target
+                        .value as NotificationDigestFrequency,
+                    })
+                  }
+                  className="w-full bg-[#111111] border border-[#2A2A2A] text-white text-xs px-3 py-2 rounded focus:outline-none focus:border-[#A68B5B]"
+                >
+                  <option value="immediate">Immediate (Real-Time)</option>
+                  <option value="daily">Daily Summary</option>
+                  <option value="weekly">Weekly Summary</option>
+                  <option value="none">None (Off)</option>
+                </select>
+              </div>
               <div className="w-full h-px bg-[#1A1A1A]" />
               <label className="flex items-center justify-between group cursor-pointer">
                 <span className="group-hover:text-white transition-colors">

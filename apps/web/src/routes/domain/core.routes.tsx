@@ -61,6 +61,11 @@ const ErpIntegrationPage = lazy(() =>
     default: m.ErpIntegrationPage,
   })),
 );
+const NotificationSettingsPage = lazy(() =>
+  import("@/features/settings/pages/NotificationSettingsPage").then((m) => ({
+    default: m.NotificationSettingsPage,
+  })),
+);
 
 const DocumentBottlenecksPage = lazy(() =>
   import("@/features/documents/pages/DocumentBottlenecksPage").then((m) => ({
@@ -112,6 +117,11 @@ export const CoreRoutes = (
       element={<ActivityTimelinePage />}
     />
     <Route path="/notifications" element={<NotificationsPage />} />
+    <Route path="/settings" element={<NotificationSettingsPage />} />
+    <Route
+      path="/settings/notifications"
+      element={<NotificationSettingsPage />}
+    />
     <Route path="/settings/team" element={<TeamSettingsPage />} />
     <Route path="/settings/erp" element={<ErpIntegrationPage />} />
   </>

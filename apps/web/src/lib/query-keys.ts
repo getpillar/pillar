@@ -206,7 +206,8 @@ export const notificationKeys = {
   list: (filter?: string) =>
     [...notificationKeys.all, "list", filter ?? "all"] as const,
   count: () => [...notificationKeys.all, "count"] as const,
-  preferences: () => [...notificationKeys.all, "preferences"] as const,
+  preferences: (userId?: string) =>
+    [...notificationKeys.all, "preferences", userId ?? "me"] as const,
 };
 
 export const permitKeys = {

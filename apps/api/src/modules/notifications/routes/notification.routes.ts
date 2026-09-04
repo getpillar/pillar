@@ -1,8 +1,10 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { serverConfig } from "@pillar/config";
 import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import * as NotificationService from "@/modules/notifications/services/notification.service.js";
+import { Permission, Role } from "@pillar/shared";
+import { prisma } from "@pillar/database";
 import {
   requireTenant,
   requireUser,
@@ -13,6 +15,7 @@ import {
   sendSuccess,
   sendNotFound,
   sendUnauthorized,
+  sendForbidden,
 } from "@/common/utils/response.util.js";
 
 const listQuerySchema = z.object({
@@ -213,6 +216,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Current user preference routes
   fastify.get(
     "/preferences",
     { preHandler: [requireTenant, requireUser] },
@@ -239,6 +243,182 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
         userId,
         updates,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.patch(
+    "/preferences",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const updates = preferenceSchema.parse(request.body);
+
+      const result = await NotificationService.updatePreferences(
+        tenantId,
+        userId,
+        updates,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.delete(
+    "/preferences",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const result = await NotificationService.resetPreferences(
+        tenantId,
+        userId,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // User-scoped preference routes (self or Permission.MANAGE_USERS)
+  const userIdParam = z.object({
+    userId: z.string().min(1),
+  });
+
+  const checkUserAccess = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    targetUserId: string,
+    tenantId: string,
+  ) => {
+    const currentUserId = requireUserId(request);
+    const hasPermission =
+      currentUserId === targetUserId ||
+      request.userPermissions?.includes(Permission.MANAGE_USERS) ||
+      request.userRole === Role.Admin ||
+      request.userRole === Role.Owner;
+
+    if (!hasPermission) {
+      sendForbidden(
+        reply,
+        "FORBIDDEN",
+        "You do not have permission to manage this user's notification preferences",
+      );
+      return false;
+    }
+
+    const membership = await prisma.tenantMembership.findFirst({
+      where: { tenantId, userId: targetUserId },
+    });
+
+    if (!membership) {
+      sendNotFound(reply, "User");
+      return false;
+    }
+
+    return true;
+  };
+
+  fastify.get(
+    "/preferences/:userId",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { userId: targetUserId } = userIdParam.parse(request.params);
+
+      const allowed = await checkUserAccess(
+        request,
+        reply,
+        targetUserId,
+        tenantId,
+      );
+      if (!allowed) return;
+
+      const result = await NotificationService.getPreferences(
+        tenantId,
+        targetUserId,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.put(
+    "/preferences/:userId",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { userId: targetUserId } = userIdParam.parse(request.params);
+
+      const allowed = await checkUserAccess(
+        request,
+        reply,
+        targetUserId,
+        tenantId,
+      );
+      if (!allowed) return;
+
+      const updates = preferenceSchema.parse(request.body);
+
+      const result = await NotificationService.updatePreferences(
+        tenantId,
+        targetUserId,
+        updates,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.patch(
+    "/preferences/:userId",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { userId: targetUserId } = userIdParam.parse(request.params);
+
+      const allowed = await checkUserAccess(
+        request,
+        reply,
+        targetUserId,
+        tenantId,
+      );
+      if (!allowed) return;
+
+      const updates = preferenceSchema.parse(request.body);
+
+      const result = await NotificationService.updatePreferences(
+        tenantId,
+        targetUserId,
+        updates,
+      );
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.delete(
+    "/preferences/:userId",
+    { preHandler: [requireTenant, requireUser] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { userId: targetUserId } = userIdParam.parse(request.params);
+
+      const allowed = await checkUserAccess(
+        request,
+        reply,
+        targetUserId,
+        tenantId,
+      );
+      if (!allowed) return;
+
+      const result = await NotificationService.resetPreferences(
+        tenantId,
+        targetUserId,
       );
 
       return sendSuccess(reply, result.data);

@@ -8,9 +8,28 @@ export const notificationsApi = {
   unreadCount: () => api.get("/notifications/unread-count"),
   markRead: (id: string) => api.post(`/notifications/${id}/read`),
   markAllRead: () => api.post("/notifications/read-all"),
-  preferences: () => api.get("/notifications/preferences"),
-  updatePreferences: (data: UpdateNotificationPreferenceInput) =>
-    api.put("/notifications/preferences", data),
+  preferences: (userId?: string) =>
+    api.get(
+      userId
+        ? `/notifications/preferences/${userId}`
+        : "/notifications/preferences",
+    ),
+  updatePreferences: (
+    data: UpdateNotificationPreferenceInput,
+    userId?: string,
+  ) =>
+    api.put(
+      userId
+        ? `/notifications/preferences/${userId}`
+        : "/notifications/preferences",
+      data,
+    ),
+  resetPreferences: (userId?: string) =>
+    api.delete(
+      userId
+        ? `/notifications/preferences/${userId}`
+        : "/notifications/preferences",
+    ),
   getStreamUrl: async (lastEventId?: string) => {
     const res = await api.post("/notifications/stream/ticket");
     const ticket = res.data.data.ticket;

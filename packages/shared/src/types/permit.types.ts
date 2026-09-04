@@ -55,33 +55,11 @@ export interface Notification {
   createdAt: Date;
 }
 
-export type NotificationDigestFrequency =
-  | "immediate"
-  | "daily"
-  | "weekly"
-  | "none";
-
-export interface NotificationPreference {
-  id: string;
-  tenantId: string;
-  userId: string;
-  inAppEnabled: boolean;
-  emailEnabled: boolean;
-  digestFrequency: NotificationDigestFrequency;
-  notifyTaskAssigned: boolean;
-  notifyRfiAssigned: boolean;
-  notifyRfiResponse: boolean;
-  notifyProjectUpdates: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export type UpdateNotificationPreferenceInput = Partial<
-  Omit<
-    NotificationPreference,
-    "id" | "tenantId" | "userId" | "createdAt" | "updatedAt"
-  >
->;
+export type {
+  NotificationDigestFrequency,
+  NotificationPreference,
+  UpdateNotificationPreferenceInput,
+} from "./notification.types.js";
 
 export type ProjectUpdateAudience = "internal" | "client";
 
