@@ -4,7 +4,7 @@ import { logger } from "@/common/logger.js";
 
 export const getToolCribItems = async (projectId: string, tenantId: string) => {
   const items = await prisma.toolCribItem.findMany({
-    where: { projectId, tenantId, isActive: true },
+    where: { projectId, tenantId, isActive: true, deletedAt: null },
     include: {
       creator: { select: { id: true, name: true } },
       checkouts: {
@@ -24,7 +24,7 @@ export const getToolCribItems = async (projectId: string, tenantId: string) => {
 
 export const getToolCribItemById = async (id: string, tenantId: string) => {
   const item = await prisma.toolCribItem.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       creator: { select: { id: true, name: true } },
       project: { select: { id: true, name: true } },
@@ -122,7 +122,7 @@ export const updateToolCribItem = async (
   }
 
   const result = await prisma.toolCribItem.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -131,7 +131,7 @@ export const updateToolCribItem = async (
   }
 
   const updated = await prisma.toolCribItem.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       creator: { select: { id: true, name: true } },
     },
@@ -174,7 +174,7 @@ export const checkoutToolCribItem = async (
   try {
     const checkout = await runInTransaction(async (tx) => {
       const item = await tx.toolCribItem.findFirst({
-        where: { id, tenantId, isActive: true },
+        where: { id, tenantId, isActive: true, deletedAt: null },
       });
 
       if (!item) {
@@ -259,6 +259,7 @@ export const returnToolCribItem = async (
           toolCribItemId: id,
           tenantId,
           returnedAt: null,
+          deletedAt: null,
         },
       });
 

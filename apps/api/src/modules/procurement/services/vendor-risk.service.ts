@@ -9,7 +9,7 @@ export const computeVendorScore = async (
   tenantId: string,
 ) => {
   const logs = await prisma.vendorPerformanceLog.findMany({
-    where: { vendorId, tenantId },
+    where: { vendorId, tenantId, deletedAt: null },
     orderBy: { loggedAt: "desc" },
   });
 
@@ -25,7 +25,7 @@ export const computeVendorScore = async (
 
 export const getLeaderboard = async (tenantId: string) => {
   const vendors = await prisma.vendor.findMany({
-    where: { tenantId, isActive: true },
+    where: { tenantId, isActive: true, deletedAt: null },
     select: {
       id: true,
       companyName: true,
@@ -60,7 +60,7 @@ export const getLeaderboard = async (tenantId: string) => {
 
 export const getVendorProfile = async (vendorId: string, tenantId: string) => {
   const vendor = await prisma.vendor.findFirst({
-    where: { id: vendorId, tenantId },
+    where: { id: vendorId, tenantId, deletedAt: null },
     select: { id: true, companyName: true, category: true },
   });
 
@@ -90,6 +90,7 @@ export const getVendorLogs = async (
   const where = {
     vendorId,
     tenantId,
+    deletedAt: null,
     ...(category ? { category } : {}),
   };
 
@@ -118,7 +119,7 @@ export const createVendorLog = async (params: {
   const { tenantId, vendorId, userId, ...body } = params;
 
   const vendor = await prisma.vendor.findFirst({
-    where: { id: vendorId, tenantId },
+    where: { id: vendorId, tenantId, deletedAt: null },
   });
   if (!vendor) {
     return { error: "NOT_FOUND" };
@@ -149,7 +150,7 @@ export const recalculateVendorScore = async (
   tenantId: string,
 ) => {
   const vendor = await prisma.vendor.findFirst({
-    where: { id: vendorId, tenantId },
+    where: { id: vendorId, tenantId, deletedAt: null },
   });
   if (!vendor) {
     return { error: "NOT_FOUND" };
@@ -179,7 +180,12 @@ export const getProjectConcentrationRisk = async (
   tenantId: string,
 ) => {
   const pos = await prisma.purchaseOrder.findMany({
-    where: { projectId, tenantId, status: { notIn: ["void", "draft"] } },
+    where: {
+      projectId,
+      tenantId,
+      status: { notIn: ["void", "draft"] },
+      deletedAt: null,
+    },
     select: { vendorId: true, vendorName: true, totalAmount: true },
   });
 

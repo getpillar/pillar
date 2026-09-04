@@ -14,6 +14,7 @@ export const getPurchaseOrders = async (
   const where: Record<string, unknown> = {
     tenantId,
     projectId,
+    deletedAt: null,
   };
 
   if (status) {
@@ -38,10 +39,11 @@ export const getPurchaseOrders = async (
 };
 
 export const getPurchaseOrderById = async (id: string, tenantId: string) => {
-  const purchaseOrder = await prisma.purchaseOrder.findUnique({
+  const purchaseOrder = await prisma.purchaseOrder.findFirst({
     where: {
       id,
       tenantId,
+      deletedAt: null,
     },
     include: {
       items: {
@@ -583,7 +585,7 @@ export const receivePurchaseOrderItems = async (
     }
 
     return tx.purchaseOrder.findFirst({
-      where: { id, tenantId },
+      where: { id, tenantId, deletedAt: null },
       include: {
         items: { where: { deletedAt: null } },
         statusHistory: {

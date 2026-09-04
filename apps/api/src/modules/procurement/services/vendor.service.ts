@@ -5,6 +5,7 @@ export const getVendors = async (tenantId: string) => {
     where: {
       tenantId,
       isActive: true,
+      deletedAt: null,
     },
     orderBy: { companyName: "asc" },
     take: 50,
@@ -14,10 +15,11 @@ export const getVendors = async (tenantId: string) => {
 };
 
 export const getVendorById = async (id: string, tenantId: string) => {
-  const vendor = await prisma.vendor.findUnique({
+  const vendor = await prisma.vendor.findFirst({
     where: {
       id,
       tenantId,
+      deletedAt: null,
     },
   });
 
@@ -67,10 +69,11 @@ export const updateVendor = async (
   tenantId: string,
   data: Record<string, unknown>,
 ) => {
-  const vendor = await prisma.vendor.findUnique({
+  const vendor = await prisma.vendor.findFirst({
     where: {
       id,
       tenantId,
+      deletedAt: null,
     },
   });
 
@@ -88,8 +91,8 @@ export const updateVendor = async (
 
 export const deleteVendor = async (id: string, tenantId: string) => {
   const result = await prisma.vendor.updateMany({
-    where: { id, tenantId },
-    data: { isActive: false },
+    where: { id, tenantId, deletedAt: null },
+    data: { isActive: false, deletedAt: new Date() },
   });
 
   if (result.count === 0) {

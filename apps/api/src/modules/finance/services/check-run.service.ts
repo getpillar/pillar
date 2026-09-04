@@ -264,7 +264,11 @@ export const processCheckRun = async (id: string, tenantId: string) => {
       const [pos, expenses, payApps, retainageReleases] = await Promise.all([
         poIds.size > 0
           ? tx.purchaseOrder.findMany({
-              where: { id: { in: Array.from(poIds) }, tenantId },
+              where: {
+                id: { in: Array.from(poIds) },
+                tenantId,
+                deletedAt: null,
+              },
               select: { id: true, projectId: true, vendorId: true },
             })
           : [],
@@ -292,7 +296,8 @@ export const processCheckRun = async (id: string, tenantId: string) => {
           ? tx.retainageRelease.findMany({
               where: {
                 id: { in: Array.from(retainageReleaseIds) },
-                retainageRecord: { tenantId },
+                deletedAt: null,
+                retainageRecord: { tenantId, deletedAt: null },
               },
               select: {
                 id: true,

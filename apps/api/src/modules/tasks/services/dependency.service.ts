@@ -17,7 +17,7 @@ export const dependencyService = {
     dependsOnTaskId: string,
   ): Promise<boolean> {
     const tasks = await prisma.task.findMany({
-      where: { tenantId, projectId },
+      where: { tenantId, projectId, deletedAt: null },
       select: { id: true, dependsOn: true },
     });
 
@@ -32,7 +32,7 @@ export const dependencyService = {
     projectId: string,
   ): Promise<void> {
     const tasks = await prisma.task.findMany({
-      where: { tenantId, projectId },
+      where: { tenantId, projectId, deletedAt: null },
     });
 
     // Extract relevant fields for the domain rule

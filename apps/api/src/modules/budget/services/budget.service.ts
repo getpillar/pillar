@@ -161,6 +161,7 @@ export const getBudgetItems = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       ...(category && { category }),
       ...(status && { status }),
     },
@@ -245,7 +246,7 @@ export const updateBudgetItem = async (
     }
 
     return tx.budgetItem.findFirst({
-      where: { id, tenantId },
+      where: { id, tenantId, deletedAt: null },
     });
   });
 
@@ -258,7 +259,7 @@ export const updateBudgetThreshold = async (
   alertThreshold: number,
 ) => {
   const existing = await prisma.budgetItem.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {
@@ -267,7 +268,7 @@ export const updateBudgetThreshold = async (
 
   const updated = await runInTransaction(async (tx) => {
     await tx.budgetItem.updateMany({
-      where: { id, tenantId },
+      where: { id, tenantId, deletedAt: null },
       data: { alertThreshold, alertSent: false },
     });
 
@@ -276,7 +277,9 @@ export const updateBudgetThreshold = async (
       await import("@/modules/budget/services/budget-recalc.service.js");
     await recalculateBudgetItemActualCost(tx, id, tenantId);
 
-    return tx.budgetItem.findFirst({ where: { id, tenantId } });
+    return tx.budgetItem.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
   });
 
   return { data: updated };

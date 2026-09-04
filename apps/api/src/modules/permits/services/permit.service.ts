@@ -9,7 +9,12 @@ export const getProjectPermits = async (
   const { status } = query;
 
   const permits = await prisma.permit.findMany({
-    where: { projectId, tenantId, ...(status && { status }) },
+    where: {
+      projectId,
+      tenantId,
+      deletedAt: null,
+      ...(status && { status }),
+    },
     orderBy: [{ status: "asc" }, { expiresAt: "asc" }],
     take: 50,
   });
@@ -35,7 +40,7 @@ export const getProjectPermits = async (
 
 export const getPermitById = async (id: string, tenantId: string) => {
   const permit = await prisma.permit.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: { project: { select: { id: true, name: true } } },
   });
 
@@ -97,7 +102,7 @@ export const updatePermit = async (
   }
 
   const result = await prisma.permit.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -105,13 +110,15 @@ export const updatePermit = async (
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.permit.findFirst({ where: { id, tenantId } });
+  const updated = await prisma.permit.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
   return { data: updated };
 };
 
 export const submitPermit = async (id: string, tenantId: string) => {
   const result = await prisma.permit.updateMany({
-    where: { id, tenantId, status: "pending" },
+    where: { id, tenantId, status: "pending", deletedAt: null },
     data: { status: "submitted", submittedAt: new Date() },
   });
 
@@ -119,7 +126,9 @@ export const submitPermit = async (id: string, tenantId: string) => {
     return { error: "INVALID_STATE" };
   }
 
-  const updated = await prisma.permit.findFirst({ where: { id, tenantId } });
+  const updated = await prisma.permit.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
   return { data: updated };
 };
 
@@ -129,7 +138,12 @@ export const approvePermit = async (
   body: { permitNumber?: string; expiresAt?: string },
 ) => {
   const result = await prisma.permit.updateMany({
-    where: { id, tenantId, status: { in: ["submitted", "under_review"] } },
+    where: {
+      id,
+      tenantId,
+      status: { in: ["submitted", "under_review"] },
+      deletedAt: null,
+    },
     data: {
       status: "approved",
       approvedAt: new Date(),
@@ -142,7 +156,9 @@ export const approvePermit = async (
     return { error: "INVALID_STATE" };
   }
 
-  const updated = await prisma.permit.findFirst({ where: { id, tenantId } });
+  const updated = await prisma.permit.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
   return { data: updated };
 };
 
@@ -168,6 +184,7 @@ export const getExpiringPermits = async (tenantId: string) => {
       tenantId,
       status: "approved",
       expiresAt: { lte: sixtyDaysFromNow },
+      deletedAt: null,
     },
     include: { project: { select: { id: true, name: true } } },
     orderBy: { expiresAt: "asc" },

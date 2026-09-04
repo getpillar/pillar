@@ -3,7 +3,7 @@ import { generateSequence } from "@/common/utils/sequence.util.js";
 
 export const getDumpsterSwaps = async (projectId: string, tenantId: string) => {
   const swaps = await prisma.dumpsterSwap.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     include: {
       logger: { select: { id: true, name: true } },
     },
@@ -19,7 +19,7 @@ export const getDumpsterSwapSummary = async (
   tenantId: string,
 ) => {
   const swaps = await prisma.dumpsterSwap.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     select: {
       disposalMethod: true,
       actualTons: true,
@@ -78,7 +78,7 @@ export const getDumpsterSwapSummary = async (
 
 export const getDumpsterSwapById = async (id: string, tenantId: string) => {
   const swap = await prisma.dumpsterSwap.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       logger: { select: { id: true, name: true } },
       project: { select: { id: true, name: true } },
@@ -161,7 +161,7 @@ export const updateDumpsterSwap = async (
   }
 
   const result = await prisma.dumpsterSwap.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -170,7 +170,7 @@ export const updateDumpsterSwap = async (
   }
 
   const updated = await prisma.dumpsterSwap.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       logger: { select: { id: true, name: true } },
     },

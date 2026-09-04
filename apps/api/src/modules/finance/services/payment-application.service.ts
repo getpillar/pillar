@@ -60,7 +60,10 @@ export const getPaymentApplications = async (
   const apps = await prisma.paymentApplication.findMany({
     where: { tenantId, projectId, deletedAt: null },
     orderBy: { applicationNumber: "desc" },
-    include: { lineItems: true, subcontractor: true },
+    include: {
+      lineItems: { where: { deletedAt: null } },
+      subcontractor: true,
+    },
   });
 
   return { data: apps.map(formatPayAppResponse) };
@@ -72,7 +75,11 @@ export const getPaymentApplicationById = async (
 ) => {
   const payApp = await prisma.paymentApplication.findUnique({
     where: { id, tenantId },
-    include: { lineItems: true, project: true, subcontractor: true },
+    include: {
+      lineItems: { where: { deletedAt: null } },
+      project: true,
+      subcontractor: true,
+    },
   });
 
   if (!payApp || payApp.deletedAt) {

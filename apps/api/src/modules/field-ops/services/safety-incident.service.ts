@@ -11,6 +11,7 @@ export const getSafetyIncidents = async (
   const incidents = await prisma.safetyIncident.findMany({
     where: {
       tenantId,
+      deletedAt: null,
       ...(status && { status }),
       ...(severity && { severity }),
       ...(type && { incidentType: type }),
@@ -37,6 +38,7 @@ export const getSafetyIncidentsByProject = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       ...(status && { status }),
       ...(severity && { severity }),
     },
@@ -52,7 +54,7 @@ export const getSafetyIncidentsByProject = async (
 
 export const getSafetyIncidentById = async (id: string, tenantId: string) => {
   const incident = await prisma.safetyIncident.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       reporter: { select: { id: true, name: true } },
@@ -152,7 +154,7 @@ export const updateSafetyIncident = async (
   }
 
   const result = await prisma.safetyIncident.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -161,7 +163,7 @@ export const updateSafetyIncident = async (
   }
 
   const updated = await prisma.safetyIncident.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       reporter: { select: { id: true, name: true } },
@@ -180,6 +182,7 @@ export const investigateSafetyIncident = async (
       id,
       tenantId,
       status: "reported",
+      deletedAt: null,
     },
     data: {
       status: "investigating",
@@ -192,7 +195,7 @@ export const investigateSafetyIncident = async (
   }
 
   const updated = await prisma.safetyIncident.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       reporter: { select: { id: true, name: true } },
@@ -216,6 +219,7 @@ export const resolveSafetyIncident = async (
       id,
       tenantId,
       status: { in: ["reported", "investigating"] },
+      deletedAt: null,
     },
     data: {
       status: "resolved",
@@ -231,7 +235,7 @@ export const resolveSafetyIncident = async (
   }
 
   const updated = await prisma.safetyIncident.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       reporter: { select: { id: true, name: true } },

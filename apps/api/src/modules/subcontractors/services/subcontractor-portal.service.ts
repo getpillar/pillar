@@ -28,7 +28,7 @@ export const loginSubcontractor = async (
   ) => string,
 ) => {
   const subcontractor = await prisma.subcontractor.findFirst({
-    where: { tenantId, email },
+    where: { tenantId, email, deletedAt: null },
   });
 
   if (!subcontractor || !subcontractor.isActive) {
@@ -62,7 +62,7 @@ export const getSubcontractorProfile = async (
   tenantId: string,
 ) => {
   const sub = await prisma.subcontractor.findFirst({
-    where: { id: subId, tenantId },
+    where: { id: subId, tenantId, deletedAt: null },
     select: {
       id: true,
       companyName: true,
@@ -91,6 +91,7 @@ export const getSubcontractorTasks = async (
     where: {
       subcontractorId: subId,
       tenantId,
+      deletedAt: null,
     },
     include: {
       project: { select: { id: true, name: true } },
@@ -109,7 +110,7 @@ export const updateTaskProgress = async (
   data: { progressPercent: number },
 ) => {
   const task = await prisma.task.findFirst({
-    where: { id: taskId, subcontractorId: subId, tenantId },
+    where: { id: taskId, subcontractorId: subId, tenantId, deletedAt: null },
   });
 
   if (!task) {

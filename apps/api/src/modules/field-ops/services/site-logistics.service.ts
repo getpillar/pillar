@@ -5,7 +5,7 @@ export const getSiteLogisticsPlans = async (
   tenantId: string,
 ) => {
   const plans = await prisma.siteLogisticsPlan.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     orderBy: [{ createdAt: "asc" }],
     take: 50,
   });
@@ -18,7 +18,7 @@ export const getSiteLogisticsPlanById = async (
   tenantId: string,
 ) => {
   const plan = await prisma.siteLogisticsPlan.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!plan) {
@@ -64,7 +64,7 @@ export const updateSiteLogisticsPlan = async (
   if (data.markers !== undefined) updateData.markers = data.markers;
 
   const result = await prisma.siteLogisticsPlan.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -73,7 +73,7 @@ export const updateSiteLogisticsPlan = async (
   }
 
   const updated = await prisma.siteLogisticsPlan.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
   });
 
   return { data: updated };

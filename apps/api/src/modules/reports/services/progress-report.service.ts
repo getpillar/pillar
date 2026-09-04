@@ -27,6 +27,7 @@ export async function generateReport(
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       reportDate: { gte: start, lte: end },
     },
     orderBy: { reportDate: "asc" },
@@ -54,7 +55,7 @@ export async function generateReport(
   }
 
   const tasks = await prisma.task.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     select: { status: true, progressPercent: true },
   });
 
@@ -82,7 +83,7 @@ export async function generateReport(
   };
 
   const budgetItems = await prisma.budgetItem.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     select: { estimatedCost: true, actualCost: true, category: true },
   });
 
@@ -129,12 +130,13 @@ export async function generateReport(
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       incidentDate: { gte: start, lte: end },
     },
   });
 
   const changeOrders = await prisma.changeOrder.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     select: { status: true, estimatedCost: true, approvedCost: true },
   });
 

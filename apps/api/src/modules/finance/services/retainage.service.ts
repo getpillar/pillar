@@ -6,7 +6,7 @@ export const getProjectRetainageRecords = async (
   tenantId: string,
 ) => {
   const records = await prisma.retainageRecord.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     include: {
       releases: { where: { deletedAt: null } },
     },
@@ -28,7 +28,7 @@ export const getProjectRetainageSummary = async (
   }
 
   const result = await prisma.retainageRecord.aggregate({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     _sum: {
       retainedAmount: true,
       releasedAmount: true,
@@ -48,8 +48,8 @@ export const getProjectRetainageSummary = async (
 };
 
 export const getRetainageRecordById = async (id: string, tenantId: string) => {
-  const record = await prisma.retainageRecord.findUnique({
-    where: { id, tenantId },
+  const record = await prisma.retainageRecord.findFirst({
+    where: { id, tenantId, deletedAt: null },
     include: {
       releases: {
         orderBy: { createdAt: "desc" },

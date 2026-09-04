@@ -21,6 +21,7 @@ export const validateBudgetItemIds = async (
       id: { in: uniqueIds },
       tenantId,
       projectId,
+      deletedAt: null,
     },
     select: { id: true },
   });
@@ -39,6 +40,7 @@ export const getProjectChangeOrders = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       ...(status && { status }),
       ...(changeOrderType && { changeOrderType }),
     },
@@ -114,7 +116,7 @@ export const getProjectBudgetVariance = async (
 
 export const getChangeOrderById = async (id: string, tenantId: string) => {
   const changeOrder = await prisma.changeOrder.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       requester: { select: { id: true, name: true } },
@@ -220,7 +222,7 @@ export const createChangeOrder = async (
     }
 
     return tx.changeOrder.findFirst({
-      where: { id: co.id, tenantId },
+      where: { id: co.id, tenantId, deletedAt: null },
       include: {
         requester: { select: { id: true, name: true } },
         items: { where: { deletedAt: null } },
@@ -306,7 +308,7 @@ export const updateChangeOrder = async (
 
 export const submitChangeOrder = async (id: string, tenantId: string) => {
   const result = await prisma.changeOrder.updateMany({
-    where: { id, tenantId, status: "draft" },
+    where: { id, tenantId, status: "draft", deletedAt: null },
     data: { status: "submitted", submittedAt: new Date() },
   });
 
@@ -315,7 +317,7 @@ export const submitChangeOrder = async (id: string, tenantId: string) => {
   }
 
   const updated = await prisma.changeOrder.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       requester: { select: { id: true, name: true } },
       items: { where: { deletedAt: null } },
@@ -353,7 +355,12 @@ export const approveChangeOrder = async (
   data: { approvedCost?: number },
 ) => {
   const existing = await prisma.changeOrder.findFirst({
-    where: { id, tenantId, status: { in: ["submitted", "under_review"] } },
+    where: {
+      id,
+      tenantId,
+      status: { in: ["submitted", "under_review"] },
+      deletedAt: null,
+    },
     include: { items: { where: { deletedAt: null } } },
   });
 
@@ -419,7 +426,7 @@ export const approveChangeOrder = async (
   });
 
   const updated = await prisma.changeOrder.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       requester: { select: { id: true, name: true } },
       approvedBy: { select: { id: true, name: true } },
@@ -450,7 +457,12 @@ export const rejectChangeOrder = async (
   data: { reason: string },
 ) => {
   const result = await prisma.changeOrder.updateMany({
-    where: { id, tenantId, status: { in: ["submitted", "under_review"] } },
+    where: {
+      id,
+      tenantId,
+      status: { in: ["submitted", "under_review"] },
+      deletedAt: null,
+    },
     data: {
       status: "rejected",
       rejectionReason: data.reason,
@@ -465,7 +477,7 @@ export const rejectChangeOrder = async (
   }
 
   const updated = await prisma.changeOrder.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       requester: { select: { id: true, name: true } },
       approvedBy: { select: { id: true, name: true } },

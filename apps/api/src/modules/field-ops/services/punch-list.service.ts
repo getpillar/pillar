@@ -12,6 +12,7 @@ export const getPunchListItems = async (
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       ...(status && { status }),
       ...(priority && { priority }),
     },
@@ -38,7 +39,7 @@ export const getPunchListItems = async (
 
 export const getPunchListItemById = async (id: string, tenantId: string) => {
   const item = await prisma.punchListItem.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       assignedTo: { select: { id: true, name: true } },
@@ -108,7 +109,7 @@ export const updatePunchListItem = async (
   if (data.dueDate) updateData.dueDate = new Date(data.dueDate as string);
 
   const result = await prisma.punchListItem.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -117,7 +118,7 @@ export const updatePunchListItem = async (
   }
 
   const updated = await prisma.punchListItem.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       assignedTo: { select: { id: true, name: true } },
       verifiedBy: { select: { id: true, name: true } },
@@ -138,6 +139,7 @@ export const resolvePunchListItem = async (
       id,
       tenantId,
       status: { in: ["open", "in_progress"] },
+      deletedAt: null,
     },
     data: {
       status: "resolved",
@@ -151,7 +153,7 @@ export const resolvePunchListItem = async (
   }
 
   const updated = await prisma.punchListItem.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       assignedTo: { select: { id: true, name: true } },
       creator: { select: { id: true, name: true } },
@@ -210,6 +212,7 @@ export const verifyPunchListItem = async (
       id,
       tenantId,
       status: "resolved",
+      deletedAt: null,
     },
     data: {
       status: "verified",
