@@ -18,6 +18,9 @@ export const projectsApi = {
   update: (id: string, data: UpdateProjectInput) =>
     api.patch(`/projects/${id}`, data),
   delete: (id: string) => api.delete(`/projects/${id}`),
+  archive: (id: string) => api.post(`/projects/${id}/archive`),
+  unarchive: (id: string, data?: { status?: string }) =>
+    api.post(`/projects/${id}/unarchive`, data),
   getDashboard: (id: string) =>
     api.get<{ data: ProjectSummary }>(`/projects/${id}/dashboard`),
   getHealth: (id: string) =>
