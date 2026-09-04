@@ -128,6 +128,10 @@ export function ProjectDetailPage() {
       badge: "bg-[#9E534F]/10 text-[#9E534F] border border-[#9E534F]/20",
       border: "border-t-[#9E534F]",
     },
+    archived: {
+      badge: "bg-zinc-800/40 text-zinc-400 border border-zinc-700/30",
+      border: "border-t-zinc-600",
+    },
   };
 
   const style = STATUS_STYLES[project.status] || STATUS_STYLES.planning;

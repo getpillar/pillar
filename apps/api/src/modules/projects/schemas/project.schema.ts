@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { listQuerySchema } from "@/common/schemas/common.schema.js";
+
 export const createProjectSchema = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
@@ -25,9 +27,32 @@ export const createProjectSchema = z.object({
 
 export const updateProjectSchema = createProjectSchema.partial().extend({
   status: z
-    .enum(["planning", "active", "on_hold", "completed", "cancelled"])
+    .enum([
+      "planning",
+      "active",
+      "on_hold",
+      "completed",
+      "cancelled",
+      "archived",
+    ])
     .optional(),
+});
+
+export const projectListQuerySchema = listQuerySchema.extend({
+  includeArchived: z
+    .preprocess((val) => {
+      if (val === "true" || val === true) return true;
+      if (val === "false" || val === false) return false;
+      return undefined;
+    }, z.boolean().optional())
+    .optional(),
+});
+
+export const unarchiveProjectSchema = z.object({
+  status: z.enum(["planning", "active", "on_hold"]).optional(),
 });
 
 export type CreateProjectDTO = z.infer<typeof createProjectSchema>;
 export type UpdateProjectDTO = z.infer<typeof updateProjectSchema>;
+export type ProjectListQueryDTO = z.infer<typeof projectListQuerySchema>;
+export type UnarchiveProjectDTO = z.infer<typeof unarchiveProjectSchema>;

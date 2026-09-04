@@ -1,10 +1,7 @@
 import { Permission } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import {
-  listQuerySchema,
-  idParamSchema,
-} from "@/common/schemas/common.schema.js";
+import { idParamSchema } from "@/common/schemas/common.schema.js";
 import { requirePermissions } from "@/plugins/rbac.plugin.js";
 import * as ProjectService from "@/modules/projects/services/project.service.js";
 import * as ProjectHealthService from "@/modules/projects/services/project-health.service.js";
@@ -25,6 +22,8 @@ import {
 import {
   createProjectSchema,
   updateProjectSchema,
+  projectListQuerySchema,
+  unarchiveProjectSchema,
 } from "@/modules/projects/schemas/project.schema.js";
 
 export const projectRoutes: FastifyPluginAsync = async (fastify) => {
@@ -32,14 +31,14 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
 
-    const { status, search, page, limit } = listQuerySchema.parse(
-      request.query,
-    );
+    const { status, search, page, limit, includeArchived } =
+      projectListQuerySchema.parse(request.query);
 
     const result = await ProjectService.getProjects({
       tenantId,
       status,
       search,
+      includeArchived,
       page,
       limit,
     });
@@ -192,6 +191,61 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendNoContent(reply);
+    },
+  );
+
+  // Archive project
+  fastify.post(
+    "/:id/archive",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requirePermissions([Permission.WRITE_PROJECTS]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await ProjectService.archiveProject(id, tenantId!);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // Unarchive project
+  fastify.post(
+    "/:id/unarchive",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requirePermissions([Permission.WRITE_PROJECTS]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const body = unarchiveProjectSchema.safeParse(request.body);
+      const targetStatus =
+        body.success && body.data.status ? body.data.status : "active";
+
+      const result = await ProjectService.unarchiveProject(
+        id,
+        tenantId!,
+        targetStatus,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 

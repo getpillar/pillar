@@ -87,6 +87,13 @@ const STATUS_STYLES = new Map<string, { badge: string; border: string }>([
       border: "border-t-[#9E534F]",
     },
   ],
+  [
+    "archived",
+    {
+      badge: "bg-zinc-800/40 text-zinc-400 border border-zinc-700/30",
+      border: "border-t-zinc-600",
+    },
+  ],
 ]);
 
 function getStatusStyles(status: string) {
