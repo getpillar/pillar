@@ -112,6 +112,26 @@ export const updatePreferences = async (
   return { data: preference };
 };
 
+export const resetPreferences = async (tenantId: string, userId: string) => {
+  const defaults = {
+    inAppEnabled: true,
+    emailEnabled: false,
+    digestFrequency: "immediate",
+    notifyTaskAssigned: true,
+    notifyRfiAssigned: true,
+    notifyRfiResponse: true,
+    notifyProjectUpdates: true,
+  };
+
+  const preference = await prisma.notificationPreference.upsert({
+    where: { tenantId_userId: { tenantId, userId } },
+    create: { tenantId, userId, ...defaults },
+    update: defaults,
+  });
+
+  return { data: preference };
+};
+
 export const getMissedNotifications = async (
   tenantId: string,
   userId: string,
