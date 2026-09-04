@@ -1,22 +1,19 @@
 services:
-  api:
-    image: ${API_IMAGE:-pillar-api:latest}
-    container_name: pillar-api-prod
+  postgres:
+    image: postgres:16-alpine
+    container_name: pillar-db-prod
     restart: always
     environment:
-      NODE_ENV: production
-      PORT: 4000
-      HOST: 0.0.0.0
-      DATABASE_URL: ${DATABASE_URL}
-      JWT_SECRET: ${JWT_SECRET:?JWT secret is required}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
-      REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN:-7d}
-      CORS_ORIGIN: ${CORS_ORIGIN:?CORS origin is required}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Database password required}
+      POSTGRES_DB: ${POSTGRES_DB:-pillar}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-pillar}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
       start_period: 10s
     networks:
       - pillar-network
@@ -26,10 +23,79 @@ services:
           cpus: "1"
           memory: 512M
         reservations:
-          cpus: "0.25"
-          memory: 256M
+          cpus: "0.2"
+          memory: 128M
+
+  redis:
+    image: redis:7-alpine
+    container_name: pillar-redis-prod
+    restart: always
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pillar-network
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+        reservations:
+          cpus: "0.1"
+          memory: 64M
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runner
+    image: ${API_IMAGE:-pillar-api:latest}
+    container_name: pillar-api-prod
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      HOST: 0.0.0.0
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pillar}?schema=public}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      JWT_SECRET: ${JWT_SECRET:?JWT secret is required}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN:-7d}
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://pillar.divyanshusoni.com}
+      FRONTEND_URL: ${FRONTEND_URL:-https://pillar.divyanshusoni.com}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pillar-network
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.2"
+          memory: 192M
 
   web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: runner
     image: ${WEB_IMAGE:-pillar-web:latest}
     container_name: pillar-web-prod
     restart: always
@@ -50,9 +116,13 @@ services:
           memory: 128M
         reservations:
           cpus: "0.1"
-          memory: 64M
+          memory: 32M
 
   ai:
+    build:
+      context: .
+      dockerfile: apps/ai/Dockerfile
+      target: runner
     image: ${AI_IMAGE:-pillar-ai:latest}
     container_name: pillar-ai-prod
     restart: always
@@ -60,9 +130,9 @@ services:
       NODE_ENV: production
       PORT: 4100
       HOST: 0.0.0.0
-      DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL}
-      PILLAR_AI_ENABLED: ${PILLAR_AI_ENABLED:-true}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pillar}?schema=public}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      PILLAR_AI_ENABLED: ${PILLAR_AI_ENABLED:-false}
       PILLAR_AI_API_KEY: ${PILLAR_AI_API_KEY:-}
       GOOGLE_API_KEY: ${PILLAR_AI_API_KEY:-}
     healthcheck:
@@ -70,17 +140,22 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 10s
+      start_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - pillar-network
     deploy:
       resources:
         limits:
-          cpus: "1"
-          memory: 512M
+          cpus: "0.8"
+          memory: 384M
         reservations:
-          cpus: "0.25"
-          memory: 256M
+          cpus: "0.1"
+          memory: 128M
 
   caddy:
     image: caddy:2-alpine
@@ -98,10 +173,12 @@ services:
     depends_on:
       - web
       - api
-      - ai
-
 
 volumes:
+  postgres_data:
+    name: pillar-postgres-data-prod
+  redis_data:
+    name: pillar-redis-data-prod
   caddy_data:
     name: pillar-caddy-data-prod
   caddy_config:
