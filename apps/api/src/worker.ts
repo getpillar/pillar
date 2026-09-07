@@ -255,8 +255,44 @@ const workers = queueNames.map((queueName) => {
   return worker;
 });
 
+// Publish worker heartbeat to Redis every 10 seconds for health check tracking
+const HEARTBEAT_INTERVAL_MS = 10000;
+const HEARTBEAT_TTL_SECONDS = 25;
+
+const sendHeartbeat = async () => {
+  try {
+    const payload = JSON.stringify({
+      timestamp: new Date().toISOString(),
+      pid: process.pid,
+      uptime: process.uptime(),
+      queues: queueNames,
+      status: "active",
+    });
+    await connection.set(
+      "worker:heartbeat",
+      payload,
+      "EX",
+      HEARTBEAT_TTL_SECONDS,
+    );
+  } catch (err) {
+    logger.warn({ err }, "[Worker] Failed to publish heartbeat to Redis");
+  }
+};
+
+void sendHeartbeat();
+const heartbeatInterval = setInterval(() => {
+  void sendHeartbeat();
+}, HEARTBEAT_INTERVAL_MS);
+heartbeatInterval.unref();
+
 const shutdown = async (signal: string) => {
   logger.info(`${signal} received, shutting down workers gracefully...`);
+  clearInterval(heartbeatInterval);
+  try {
+    await connection.del("worker:heartbeat");
+  } catch (err) {
+    logger.warn({ err }, "[Worker] Failed to remove heartbeat on shutdown");
+  }
   await Promise.all(workers.map((w) => w.close()));
   connection.disconnect();
   process.exit(0);
