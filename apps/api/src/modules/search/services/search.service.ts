@@ -5,11 +5,45 @@ import type {
   SearchGroupedResultsDTO,
   SearchResponseDTO,
 } from "@pillar/shared";
+import { cacheService } from "@/plugins/cache.plugin.js";
+import { logger } from "@/common/logger.js";
+
+export const SEARCH_CACHE_TTL_SECONDS = 60;
+export const SEARCH_DEFAULT_TIMEOUT_MS = 3500;
+export const SEARCH_MAX_CONCURRENCY = 6;
+
+/**
+ * Execute tasks with bounded concurrency to prevent connection pool exhaustion.
+ */
+async function mapConcurrent<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let index = 0;
+  const workers = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (index < items.length) {
+        const i = index++;
+        // eslint-disable-next-line security/detect-object-injection
+        const item = items[i];
+        if (item !== undefined) {
+          // eslint-disable-next-line security/detect-object-injection
+          results[i] = await fn(item);
+        }
+      }
+    },
+  );
+  await Promise.all(workers);
+  return results;
+}
 
 export const searchService = {
   /**
-   * Universal Global Search across all 12 platform entity types with strict tenantId scoping.
-   * Uses case-insensitive substring matching for optimal accuracy across text and code fields.
+   * Universal Global Search across platform entity types with strict tenantId scoping,
+   * multi-tenant Redis caching, aggregate query timeout, and bounded concurrency.
    */
   globalSearch: async (
     query: string,
@@ -17,6 +51,8 @@ export const searchService = {
     options?: {
       type?: SearchEntityType | "all";
       limit?: number;
+      timeoutMs?: number;
+      skipCache?: boolean;
     },
   ): Promise<SearchResponseDTO> => {
     const rawQuery = (query || "").trim();
@@ -43,320 +79,688 @@ export const searchService = {
 
     const type = options?.type || "all";
     const limit = options?.limit && options.limit > 0 ? options.limit : 8;
+    const timeoutMs = options?.timeoutMs || SEARCH_DEFAULT_TIMEOUT_MS;
+
+    // 1. Redis Cache Lookup (tenant-isolated cache key)
+    const cacheKey = cacheService.generateListCacheKey("search", tenantId, {
+      q: rawQuery.toLowerCase(),
+      type,
+      limit,
+    });
+
+    if (!options?.skipCache) {
+      const cached = await cacheService.get<SearchResponseDTO>(cacheKey);
+      if (cached) {
+        return cached;
+      }
+    }
 
     const shouldQuery = (entityType: SearchEntityType) =>
       type === "all" || type === entityType;
 
-    // Parallel entity queries with strict tenantId scoping and schema-accurate filters
-    const [
-      projects,
-      tasks,
-      users,
-      rfis,
-      submittals,
-      documents,
-      changeOrders,
-      purchaseOrders,
-      vendors,
-      subcontractors,
-      equipment,
-      dailyReports,
-    ] = await Promise.all([
-      // 1. Projects (model: Project, has deletedAt)
-      shouldQuery("project")
-        ? prisma.project.findMany({
-            where: {
-              tenantId,
-              deletedAt: null,
-              OR: [
-                { name: { contains: rawQuery, mode: "insensitive" } },
-                { description: { contains: rawQuery, mode: "insensitive" } },
-                { city: { contains: rawQuery, mode: "insensitive" } },
-                { state: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              name: true,
-              description: true,
-              status: true,
-              city: true,
-              state: true,
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    // Timeout signal for aggregate query bounding
+    let isTimedOut = false;
+    let timer: NodeJS.Timeout | undefined;
+    const timeoutPromise = new Promise<{ isTimeout: true }>((resolve) => {
+      timer = setTimeout(() => {
+        isTimedOut = true;
+        resolve({ isTimeout: true });
+      }, timeoutMs);
+    });
 
-      // 2. Tasks (model: Task, has deletedAt)
-      shouldQuery("task")
-        ? prisma.task.findMany({
-            where: {
-              tenantId,
-              deletedAt: null,
-              OR: [
-                { title: { contains: rawQuery, mode: "insensitive" } },
-                { description: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              title: true,
-              status: true,
-              projectId: true,
-              project: { select: { name: true } },
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    const executeSafeQuery = async <T>(
+      fn: () => Promise<T>,
+      entityName: string,
+    ): Promise<T | []> => {
+      if (isTimedOut) {
+        return [] as unknown as T;
+      }
+      try {
+        const result = await Promise.race([fn(), timeoutPromise]);
+        if (result && typeof result === "object" && "isTimeout" in result) {
+          logger.warn(
+            { tenantId, entity: entityName, timeoutMs },
+            `Search query for entity '${entityName}' exceeded aggregate timeout (${timeoutMs}ms)`,
+          );
+          return [] as unknown as T;
+        }
+        return result as T;
+      } catch (err) {
+        logger.warn(
+          { tenantId, entity: entityName, err },
+          `Search query for entity '${entityName}' encountered an error`,
+        );
+        return [] as unknown as T;
+      }
+    };
 
-      // 3. Users / Members (model: User, scoped via memberships)
-      shouldQuery("user")
-        ? prisma.user.findMany({
-            where: {
-              memberships: { some: { tenantId } },
-              OR: [
-                { name: { contains: rawQuery, mode: "insensitive" } },
-                { email: { contains: rawQuery, mode: "insensitive" } },
-                { phone: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    // Define individual queries
+    const queryDefinitions: Array<{
+      type: SearchEntityType;
+      run: () => Promise<unknown[]>;
+    }> = [
+      {
+        type: "project",
+        run: () =>
+          shouldQuery("project")
+            ? executeSafeQuery(
+                () =>
+                  prisma.project.findMany({
+                    where: {
+                      tenantId,
+                      deletedAt: null,
+                      OR: [
+                        { name: { contains: rawQuery, mode: "insensitive" } },
+                        {
+                          description: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        { city: { contains: rawQuery, mode: "insensitive" } },
+                        { state: { contains: rawQuery, mode: "insensitive" } },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      name: true,
+                      description: true,
+                      status: true,
+                      city: true,
+                      state: true,
+                    },
+                    take: limit,
+                  }),
+                "project",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "task",
+        run: () =>
+          shouldQuery("task")
+            ? executeSafeQuery(
+                () =>
+                  prisma.task.findMany({
+                    where: {
+                      tenantId,
+                      deletedAt: null,
+                      OR: [
+                        { title: { contains: rawQuery, mode: "insensitive" } },
+                        {
+                          description: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      title: true,
+                      status: true,
+                      projectId: true,
+                      project: { select: { name: true } },
+                    },
+                    take: limit,
+                  }),
+                "task",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "user",
+        run: () =>
+          shouldQuery("user")
+            ? executeSafeQuery(
+                () =>
+                  prisma.user.findMany({
+                    where: {
+                      memberships: { some: { tenantId } },
+                      OR: [
+                        { name: { contains: rawQuery, mode: "insensitive" } },
+                        { email: { contains: rawQuery, mode: "insensitive" } },
+                        { phone: { contains: rawQuery, mode: "insensitive" } },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      name: true,
+                      email: true,
+                    },
+                    take: limit,
+                  }),
+                "user",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "rfi",
+        run: () =>
+          shouldQuery("rfi")
+            ? executeSafeQuery(
+                () =>
+                  prisma.rFI.findMany({
+                    where: {
+                      tenantId,
+                      deletedAt: null,
+                      OR: [
+                        {
+                          subject: { contains: rawQuery, mode: "insensitive" },
+                        },
+                        {
+                          question: { contains: rawQuery, mode: "insensitive" },
+                        },
+                        {
+                          rfiNumber: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          location: { contains: rawQuery, mode: "insensitive" },
+                        },
+                        {
+                          specSection: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      rfiNumber: true,
+                      subject: true,
+                      status: true,
+                      priority: true,
+                      projectId: true,
+                      project: { select: { name: true } },
+                    },
+                    take: limit,
+                  }),
+                "rfi",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "submittal",
+        run: () =>
+          shouldQuery("submittal")
+            ? executeSafeQuery(
+                () =>
+                  prisma.submittal.findMany({
+                    where: {
+                      tenantId,
+                      OR: [
+                        { title: { contains: rawQuery, mode: "insensitive" } },
+                        {
+                          description: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          submittalNumber: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          specSection: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      submittalNumber: true,
+                      title: true,
+                      status: true,
+                      projectId: true,
+                      project: { select: { name: true } },
+                    },
+                    take: limit,
+                  }),
+                "submittal",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "document",
+        run: () =>
+          shouldQuery("document")
+            ? executeSafeQuery(
+                () =>
+                  prisma.document.findMany({
+                    where: {
+                      tenantId,
+                      deletedAt: null,
+                      OR: [
+                        { name: { contains: rawQuery, mode: "insensitive" } },
+                        { type: { contains: rawQuery, mode: "insensitive" } },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      name: true,
+                      type: true,
+                      projectId: true,
+                      project: { select: { name: true } },
+                    },
+                    take: limit,
+                  }),
+                "document",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "change_order",
+        run: () =>
+          shouldQuery("change_order")
+            ? executeSafeQuery(
+                () =>
+                  prisma.changeOrder.findMany({
+                    where: {
+                      tenantId,
+                      deletedAt: null,
+                      OR: [
+                        { title: { contains: rawQuery, mode: "insensitive" } },
+                        {
+                          description: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        { reason: { contains: rawQuery, mode: "insensitive" } },
+                        {
+                          coNumber: { contains: rawQuery, mode: "insensitive" },
+                        },
+                        {
+                          specSection: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      coNumber: true,
+                      title: true,
+                      status: true,
+                      projectId: true,
+                      project: { select: { name: true } },
+                    },
+                    take: limit,
+                  }),
+                "change_order",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "purchase_order",
+        run: () =>
+          shouldQuery("purchase_order")
+            ? executeSafeQuery(
+                () =>
+                  prisma.purchaseOrder.findMany({
+                    where: {
+                      tenantId,
+                      deletedAt: null,
+                      OR: [
+                        { title: { contains: rawQuery, mode: "insensitive" } },
+                        {
+                          description: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          poNumber: { contains: rawQuery, mode: "insensitive" },
+                        },
+                        {
+                          vendorName: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      poNumber: true,
+                      title: true,
+                      vendorName: true,
+                      status: true,
+                      projectId: true,
+                      project: { select: { name: true } },
+                    },
+                    take: limit,
+                  }),
+                "purchase_order",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "vendor",
+        run: () =>
+          shouldQuery("vendor")
+            ? executeSafeQuery(
+                () =>
+                  prisma.vendor.findMany({
+                    where: {
+                      tenantId,
+                      deletedAt: null,
+                      OR: [
+                        {
+                          companyName: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          contactName: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        { email: { contains: rawQuery, mode: "insensitive" } },
+                        {
+                          category: { contains: rawQuery, mode: "insensitive" },
+                        },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      companyName: true,
+                      contactName: true,
+                      category: true,
+                      riskCategory: true,
+                    },
+                    take: limit,
+                  }),
+                "vendor",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "subcontractor",
+        run: () =>
+          shouldQuery("subcontractor")
+            ? executeSafeQuery(
+                () =>
+                  prisma.subcontractor.findMany({
+                    where: {
+                      tenantId,
+                      deletedAt: null,
+                      OR: [
+                        {
+                          companyName: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          contactName: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        { email: { contains: rawQuery, mode: "insensitive" } },
+                        { trade: { contains: rawQuery, mode: "insensitive" } },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      companyName: true,
+                      contactName: true,
+                      trade: true,
+                      isActive: true,
+                    },
+                    take: limit,
+                  }),
+                "subcontractor",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "equipment",
+        run: () =>
+          shouldQuery("equipment")
+            ? executeSafeQuery(
+                () =>
+                  prisma.equipment.findMany({
+                    where: {
+                      tenantId,
+                      OR: [
+                        { name: { contains: rawQuery, mode: "insensitive" } },
+                        {
+                          description: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          assetTag: { contains: rawQuery, mode: "insensitive" },
+                        },
+                        {
+                          serialNumber: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          category: { contains: rawQuery, mode: "insensitive" },
+                        },
+                        {
+                          manufacturer: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        { model: { contains: rawQuery, mode: "insensitive" } },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      name: true,
+                      assetTag: true,
+                      category: true,
+                      status: true,
+                      currentProjectId: true,
+                    },
+                    take: limit,
+                  }),
+                "equipment",
+              )
+            : Promise.resolve([]),
+      },
+      {
+        type: "daily_report",
+        run: () =>
+          shouldQuery("daily_report")
+            ? executeSafeQuery(
+                () =>
+                  prisma.dailyReport.findMany({
+                    where: {
+                      tenantId,
+                      deletedAt: null,
+                      OR: [
+                        {
+                          workSummary: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          weather: { contains: rawQuery, mode: "insensitive" },
+                        },
+                        { issues: { contains: rawQuery, mode: "insensitive" } },
+                        {
+                          equipmentUsed: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          materialsUsed: {
+                            contains: rawQuery,
+                            mode: "insensitive",
+                          },
+                        },
+                      ],
+                    },
+                    select: {
+                      id: true,
+                      reportDate: true,
+                      workSummary: true,
+                      weather: true,
+                      projectId: true,
+                      project: { select: { name: true } },
+                    },
+                    take: limit,
+                  }),
+                "daily_report",
+              )
+            : Promise.resolve([]),
+      },
+    ];
 
-      // 4. RFIs (model: RFI, has deletedAt)
-      shouldQuery("rfi")
-        ? prisma.rFI.findMany({
-            where: {
-              tenantId,
-              deletedAt: null,
-              OR: [
-                { subject: { contains: rawQuery, mode: "insensitive" } },
-                { question: { contains: rawQuery, mode: "insensitive" } },
-                { rfiNumber: { contains: rawQuery, mode: "insensitive" } },
-                { location: { contains: rawQuery, mode: "insensitive" } },
-                { specSection: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              rfiNumber: true,
-              subject: true,
-              status: true,
-              priority: true,
-              projectId: true,
-              project: { select: { name: true } },
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    let executedResults: unknown[][];
+    try {
+      if (type !== "all") {
+        // Run only the single targeted query
+        const target = queryDefinitions.find((q) => q.type === type);
+        executedResults = target ? [await target.run()] : [[]];
+      } else {
+        // Run all queries with bounded concurrency to protect connection pool
+        executedResults = await mapConcurrent(
+          queryDefinitions,
+          SEARCH_MAX_CONCURRENCY,
+          (def) => def.run(),
+        );
+      }
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    }
 
-      // 5. Submittals (model: Submittal, NO deletedAt in schema)
-      shouldQuery("submittal")
-        ? prisma.submittal.findMany({
-            where: {
-              tenantId,
-              OR: [
-                { title: { contains: rawQuery, mode: "insensitive" } },
-                { description: { contains: rawQuery, mode: "insensitive" } },
-                {
-                  submittalNumber: { contains: rawQuery, mode: "insensitive" },
-                },
-                { specSection: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              submittalNumber: true,
-              title: true,
-              status: true,
-              projectId: true,
-              project: { select: { name: true } },
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    // Extract typed arrays based on query execution mode
+    const getResultForType = (entityType: SearchEntityType): unknown[] => {
+      if (type !== "all") {
+        return type === entityType ? executedResults[0] || [] : [];
+      }
+      const idx = queryDefinitions.findIndex((q) => q.type === entityType);
+      // eslint-disable-next-line security/detect-object-injection
+      return idx >= 0 ? executedResults[idx] || [] : [];
+    };
 
-      // 6. Documents (model: Document, has deletedAt)
-      shouldQuery("document")
-        ? prisma.document.findMany({
-            where: {
-              tenantId,
-              deletedAt: null,
-              OR: [
-                { name: { contains: rawQuery, mode: "insensitive" } },
-                { type: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              name: true,
-              type: true,
-              projectId: true,
-              project: { select: { name: true } },
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    const projects = getResultForType("project") as Array<{
+      id: string;
+      name: string;
+      description: string | null;
+      status: string;
+      city: string | null;
+      state: string | null;
+    }>;
 
-      // 7. Change Orders (model: ChangeOrder, has deletedAt)
-      shouldQuery("change_order")
-        ? prisma.changeOrder.findMany({
-            where: {
-              tenantId,
-              deletedAt: null,
-              OR: [
-                { title: { contains: rawQuery, mode: "insensitive" } },
-                { description: { contains: rawQuery, mode: "insensitive" } },
-                { reason: { contains: rawQuery, mode: "insensitive" } },
-                { coNumber: { contains: rawQuery, mode: "insensitive" } },
-                { specSection: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              coNumber: true,
-              title: true,
-              status: true,
-              projectId: true,
-              project: { select: { name: true } },
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    const tasks = getResultForType("task") as Array<{
+      id: string;
+      title: string;
+      status: string;
+      projectId: string;
+      project: { name: string } | null;
+    }>;
 
-      // 8. Purchase Orders (model: PurchaseOrder, has deletedAt)
-      shouldQuery("purchase_order")
-        ? prisma.purchaseOrder.findMany({
-            where: {
-              tenantId,
-              deletedAt: null,
-              OR: [
-                { title: { contains: rawQuery, mode: "insensitive" } },
-                { description: { contains: rawQuery, mode: "insensitive" } },
-                { poNumber: { contains: rawQuery, mode: "insensitive" } },
-                { vendorName: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              poNumber: true,
-              title: true,
-              vendorName: true,
-              status: true,
-              projectId: true,
-              project: { select: { name: true } },
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    const users = getResultForType("user") as Array<{
+      id: string;
+      name: string | null;
+      email: string;
+    }>;
 
-      // 9. Vendors (model: Vendor, has deletedAt)
-      shouldQuery("vendor")
-        ? prisma.vendor.findMany({
-            where: {
-              tenantId,
-              deletedAt: null,
-              OR: [
-                { companyName: { contains: rawQuery, mode: "insensitive" } },
-                { contactName: { contains: rawQuery, mode: "insensitive" } },
-                { email: { contains: rawQuery, mode: "insensitive" } },
-                { category: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              companyName: true,
-              contactName: true,
-              category: true,
-              riskCategory: true,
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    const rfis = getResultForType("rfi") as Array<{
+      id: string;
+      rfiNumber: string;
+      subject: string;
+      status: string;
+      priority: string;
+      projectId: string;
+      project: { name: string } | null;
+    }>;
 
-      // 10. Subcontractors (model: Subcontractor, has deletedAt)
-      shouldQuery("subcontractor")
-        ? prisma.subcontractor.findMany({
-            where: {
-              tenantId,
-              deletedAt: null,
-              OR: [
-                { companyName: { contains: rawQuery, mode: "insensitive" } },
-                { contactName: { contains: rawQuery, mode: "insensitive" } },
-                { email: { contains: rawQuery, mode: "insensitive" } },
-                { trade: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              companyName: true,
-              contactName: true,
-              trade: true,
-              isActive: true,
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    const submittals = getResultForType("submittal") as Array<{
+      id: string;
+      submittalNumber: string;
+      title: string;
+      status: string;
+      projectId: string;
+      project: { name: string } | null;
+    }>;
 
-      // 11. Equipment (model: Equipment, NO deletedAt in schema)
-      shouldQuery("equipment")
-        ? prisma.equipment.findMany({
-            where: {
-              tenantId,
-              OR: [
-                { name: { contains: rawQuery, mode: "insensitive" } },
-                { description: { contains: rawQuery, mode: "insensitive" } },
-                { assetTag: { contains: rawQuery, mode: "insensitive" } },
-                { serialNumber: { contains: rawQuery, mode: "insensitive" } },
-                { category: { contains: rawQuery, mode: "insensitive" } },
-                { manufacturer: { contains: rawQuery, mode: "insensitive" } },
-                { model: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              name: true,
-              assetTag: true,
-              category: true,
-              status: true,
-              currentProjectId: true,
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
+    const documents = getResultForType("document") as Array<{
+      id: string;
+      name: string;
+      type: string;
+      projectId: string | null;
+      project: { name: string } | null;
+    }>;
 
-      // 12. Daily Reports (model: DailyReport, has deletedAt)
-      shouldQuery("daily_report")
-        ? prisma.dailyReport.findMany({
-            where: {
-              tenantId,
-              deletedAt: null,
-              OR: [
-                { workSummary: { contains: rawQuery, mode: "insensitive" } },
-                { weather: { contains: rawQuery, mode: "insensitive" } },
-                { issues: { contains: rawQuery, mode: "insensitive" } },
-                { equipmentUsed: { contains: rawQuery, mode: "insensitive" } },
-                { materialsUsed: { contains: rawQuery, mode: "insensitive" } },
-              ],
-            },
-            select: {
-              id: true,
-              reportDate: true,
-              workSummary: true,
-              weather: true,
-              projectId: true,
-              project: { select: { name: true } },
-            },
-            take: limit,
-          })
-        : Promise.resolve([]),
-    ]);
+    const changeOrders = getResultForType("change_order") as Array<{
+      id: string;
+      coNumber: string;
+      title: string;
+      status: string;
+      projectId: string;
+      project: { name: string } | null;
+    }>;
+
+    const purchaseOrders = getResultForType("purchase_order") as Array<{
+      id: string;
+      poNumber: string;
+      title: string;
+      vendorName: string | null;
+      status: string;
+      projectId: string;
+      project: { name: string } | null;
+    }>;
+
+    const vendors = getResultForType("vendor") as Array<{
+      id: string;
+      companyName: string;
+      contactName: string | null;
+      category: string | null;
+      riskCategory: string | null;
+    }>;
+
+    const subcontractors = getResultForType("subcontractor") as Array<{
+      id: string;
+      companyName: string;
+      contactName: string | null;
+      trade: string | null;
+      isActive: boolean;
+    }>;
+
+    const equipment = getResultForType("equipment") as Array<{
+      id: string;
+      name: string;
+      assetTag: string | null;
+      category: string;
+      status: string;
+      currentProjectId: string | null;
+    }>;
+
+    const dailyReports = getResultForType("daily_report") as Array<{
+      id: string;
+      reportDate: Date | null;
+      workSummary: string | null;
+      weather: string | null;
+      projectId: string | null;
+      project: { name: string } | null;
+    }>;
 
     // Format results to a standardized DTO schema for the Command Palette and Global Search
     const formattedProjects: SearchResultDTO[] = projects.map((p) => ({
@@ -506,7 +910,7 @@ export const searchService = {
         href: dr.projectId
           ? `/daily-reports?project=${dr.projectId}`
           : "/daily-reports",
-        projectId: dr.projectId,
+        projectId: dr.projectId || undefined,
         projectName: dr.project?.name,
       };
     });
@@ -541,10 +945,28 @@ export const searchService = {
       ...formattedUsers,
     ];
 
-    return {
+    const responsePayload: SearchResponseDTO = {
       results,
       flatResults,
       total: flatResults.length,
     };
+
+    // Store in Redis cache if not skipping cache
+    if (!options?.skipCache) {
+      await cacheService.set(
+        cacheKey,
+        responsePayload,
+        SEARCH_CACHE_TTL_SECONDS,
+      );
+    }
+
+    return responsePayload;
+  },
+
+  /**
+   * Invalidate all cached searches for a tenant.
+   */
+  invalidateSearchCache: async (tenantId: string): Promise<void> => {
+    await cacheService.invalidateByTenantAndPattern(tenantId, "*search*");
   },
 };
