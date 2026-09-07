@@ -18,6 +18,7 @@ import { serverConfig, authConfig, pillarAIConfig } from "@pillar/config";
 import { pillarAIPublisher } from "@/modules/pillar-ai/index.js";
 
 import { registerV1Routes } from "@/routes/v1/index.js";
+import { healthRoutes } from "@/modules/health/index.js";
 import {
   tenantPlugin,
   errorHandler,
@@ -223,11 +224,8 @@ export async function buildApp() {
       });
   });
 
-  // Health check
-  app.get("/health", async () => ({
-    status: "ok",
-    timestamp: new Date().toISOString(),
-  }));
+  // Comprehensive health check & probes (/health, /health/live, /health/ready)
+  await app.register(healthRoutes, { prefix: "/health" });
 
   await app.register(registerV1Routes, { prefix: "/api/v1" });
   // Graceful shutdown
