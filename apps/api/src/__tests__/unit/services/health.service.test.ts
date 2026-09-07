@@ -68,7 +68,7 @@ describe("Comprehensive Health Check Service (Rank 19)", () => {
     });
   });
 
-  describe("Critical Dependency Failures (PostgreSQL / Redis)", () => {
+  describe("Critical Dependency Failures (PostgreSQL)", () => {
     it("returns HTTP 503 and status 'unhealthy' when database fails", async () => {
       (prisma.$queryRaw as any).mockRejectedValueOnce(
         new Error("Connection refused to PostgreSQL on port 5432"),
@@ -80,15 +80,19 @@ describe("Comprehensive Health Check Service (Rank 19)", () => {
 
       expect(statusCode).toBe(503);
       expect(response.status).toBe("unhealthy");
+      expect(response.db).toBe("error");
       expect(response.services.database.status).toBe("unhealthy");
       expect(response.services.database.message).toContain(
         "Connection refused to PostgreSQL",
       );
       // Redis is still healthy
       expect(response.services.redis.status).toBe("healthy");
+      expect(response.redis).toBe("ok");
     });
+  });
 
-    it("returns HTTP 503 and status 'unhealthy' when Redis ping fails", async () => {
+  describe("Redis & Non-Critical Failures with Graceful Degradation", () => {
+    it("returns HTTP 200 and status 'ok' in standard mode when Redis ping fails", async () => {
       (redis.ping as any).mockRejectedValueOnce(
         new Error("Redis connection timed out"),
       );
@@ -97,36 +101,56 @@ describe("Comprehensive Health Check Service (Rank 19)", () => {
         skipCache: true,
       });
 
-      expect(statusCode).toBe(503);
-      expect(response.status).toBe("unhealthy");
-      expect(response.services.redis.status).toBe("unhealthy");
+      expect(statusCode).toBe(200);
+      expect(response.status).toBe("ok");
+      expect(response.redis).toBe("error");
+      expect(response.services.redis.status).toBe("degraded");
       expect(response.services.redis.message).toContain(
         "Redis connection timed out",
       );
     });
 
-    it("returns HTTP 503 if Redis returns unexpected ping response", async () => {
+    it("returns HTTP 200 and status 'degraded' in strict mode when Redis ping fails", async () => {
+      (redis.ping as any).mockRejectedValueOnce(
+        new Error("Redis connection timed out"),
+      );
+
+      const { response, statusCode } = await healthService.checkHealth({
+        skipCache: true,
+        strict: true,
+      });
+
+      expect(statusCode).toBe(200);
+      expect(response.status).toBe("degraded");
+      expect(response.redis).toBe("error");
+      expect(response.services.redis.status).toBe("degraded");
+      expect(response.services.redis.message).toContain(
+        "Redis connection timed out",
+      );
+    });
+
+    it("returns HTTP 200 and marks Redis degraded if unexpected ping response", async () => {
       (redis.ping as any).mockResolvedValueOnce("NOAUTH");
 
       const { response, statusCode } = await healthService.checkHealth({
         skipCache: true,
       });
 
-      expect(statusCode).toBe(503);
-      expect(response.status).toBe("unhealthy");
-      expect(response.services.redis.status).toBe("unhealthy");
+      expect(statusCode).toBe(200);
+      expect(response.status).toBe("ok");
+      expect(response.redis).toBe("error");
+      expect(response.services.redis.status).toBe("degraded");
       expect(response.services.redis.message).toContain(
         "Unexpected Redis ping response",
       );
     });
-  });
 
-  describe("Non-Critical Failures & Graceful Degradation", () => {
-    it("returns HTTP 200 and status 'degraded' when background worker heartbeat is missing", async () => {
+    it("returns HTTP 200 and status 'degraded' in strict mode when background worker heartbeat is missing", async () => {
       (redis.get as any).mockResolvedValueOnce(null);
 
       const { response, statusCode } = await healthService.checkHealth({
         skipCache: true,
+        strict: true,
       });
 
       expect(statusCode).toBe(200);
@@ -139,11 +163,12 @@ describe("Comprehensive Health Check Service (Rank 19)", () => {
       );
     });
 
-    it("returns HTTP 200 and status 'degraded' when queues are not connected", async () => {
+    it("returns HTTP 200 and status 'degraded' in strict mode when queues are not connected", async () => {
       (systemQueue as any).client = Promise.resolve(null);
 
       const { response, statusCode } = await healthService.checkHealth({
         skipCache: true,
+        strict: true,
       });
 
       expect(statusCode).toBe(200);

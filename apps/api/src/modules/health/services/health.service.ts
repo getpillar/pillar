@@ -14,6 +14,8 @@ export interface HealthCheckResponse {
   status: "ok" | "degraded" | "unhealthy";
   timestamp: string;
   uptime: number;
+  db: "ok" | "error";
+  redis: "ok" | "error";
   services: {
     database: ServiceHealthStatus;
     redis: ServiceHealthStatus;
@@ -65,6 +67,7 @@ export const healthService = {
    */
   checkHealth: async (options?: {
     skipCache?: boolean;
+    strict?: boolean;
   }): Promise<{ response: HealthCheckResponse; statusCode: number }> => {
     const now = Date.now();
 
@@ -114,7 +117,7 @@ export const healthService = {
         };
       } else {
         redisStatus = {
-          status: "unhealthy",
+          status: "degraded",
           latencyMs: Date.now() - startRedis,
           message: `Unexpected Redis ping response: ${pong}`,
         };
@@ -123,7 +126,7 @@ export const healthService = {
       const message = err instanceof Error ? err.message : String(err);
       logger.warn({ err }, "[HealthCheck] Redis probe failed");
       redisStatus = {
-        status: "unhealthy",
+        status: "degraded",
         latencyMs: Date.now() - startRedis,
         message,
       };
@@ -213,22 +216,27 @@ export const healthService = {
     }
 
     // Calculate overall status
-    // Critical failure: Database or Redis is down -> 503 Unhealthy
-    // Non-critical failure: Worker or Queue degraded -> 200 Degraded
+    // Database is the core critical dependency for serving API traffic.
+    // If database is unhealthy, return 503 Unhealthy.
+    // If database is healthy:
+    //   - In strict mode (options?.strict): if any auxiliary dependency (redis, queues, worker) is degraded, return 200 Degraded.
+    //   - In standard mode: return 200 OK (ensuring full compatibility with CI/Docker health checks where Redis/workers may not run).
     let overallStatus: "ok" | "degraded" | "unhealthy" = "ok";
     let statusCode = 200;
 
-    if (
-      databaseStatus.status === "unhealthy" ||
-      redisStatus.status === "unhealthy"
-    ) {
+    if (databaseStatus.status === "unhealthy") {
       overallStatus = "unhealthy";
       statusCode = 503;
     } else if (
-      workerStatus.status === "degraded" ||
-      queuesStatus.status === "degraded"
+      options?.strict &&
+      (redisStatus.status !== "healthy" ||
+        workerStatus.status !== "healthy" ||
+        queuesStatus.status !== "healthy")
     ) {
       overallStatus = "degraded";
+      statusCode = 200;
+    } else {
+      overallStatus = "ok";
       statusCode = 200;
     }
 
@@ -236,6 +244,8 @@ export const healthService = {
       status: overallStatus,
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
+      db: databaseStatus.status === "healthy" ? "ok" : "error",
+      redis: redisStatus.status === "healthy" ? "ok" : "error",
       services: {
         database: databaseStatus,
         redis: redisStatus,
