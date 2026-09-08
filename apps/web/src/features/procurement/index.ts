@@ -8,3 +8,4 @@ export * from "@/features/procurement/pages/VendorsPage";
 export * from "@/features/procurement/components/ConcentrationDonut";
 export * from "@/features/procurement/components/PerformanceLogForm";
 export * from "@/features/procurement/components/RiskRadarChart";
+export * from "@/features/procurement/components/CreateBidPackageModal";
