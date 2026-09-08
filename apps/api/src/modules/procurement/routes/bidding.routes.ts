@@ -8,6 +8,8 @@ import {
   bidLevelingService,
   type AddAdjustmentData,
 } from "@/modules/procurement/services/bid-leveling.service.js";
+import { Role } from "@pillar/shared";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -24,6 +26,7 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/bid-packages",
     {
+      preHandler: [requireTenant],
       schema: {
         tags: ["Procurement", "Bidding"],
         summary: "Get Bid Packages for a Project",
@@ -47,7 +50,11 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/projects/:projectId/bid-packages",
     {
-      preHandler: [requireTenant, requireUser],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
       schema: {
         tags: ["Procurement", "Bidding"],
         summary: "Create Bid Package",
@@ -112,7 +119,11 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/bids/:bidId/adjustments",
     {
-      preHandler: [requireTenant, requireUser],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
       schema: {
         tags: ["Procurement", "Bidding"],
         summary: "Add Bid Leveling Adjustment (Plug)",

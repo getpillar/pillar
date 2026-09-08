@@ -160,7 +160,14 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
   // 3. Create an expense (defaults to 'pending' status)
   fastify.post(
     "/",
-    { preHandler: [requireTenant, requireUser, fastify.requireIdempotency] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);

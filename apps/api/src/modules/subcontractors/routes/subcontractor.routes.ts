@@ -6,7 +6,11 @@ import * as SubcontractorService from "@/modules/subcontractors/services/subcont
 import * as GenomeService from "@/modules/subcontractors/services/genome.service.js";
 import { prisma } from "@pillar/database";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -125,22 +129,38 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
+  fastify.post(
+    "/",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
 
-    const body = createSubcontractorSchema.parse(request.body);
+      const body = createSubcontractorSchema.parse(request.body);
 
-    const result = await SubcontractorService.createSubcontractor({
-      ...body,
-      tenantId,
-    });
+      const result = await SubcontractorService.createSubcontractor({
+        ...body,
+        tenantId,
+      });
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -162,7 +182,13 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -182,7 +208,13 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/portal-access",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -202,7 +234,13 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/portal-access",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -242,7 +280,13 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/genome/recalculate",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -266,7 +310,13 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/prequalify",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

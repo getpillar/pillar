@@ -75,7 +75,13 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/baselines",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -135,7 +141,7 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Member]),
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
     async (request, reply) => {
@@ -168,7 +174,7 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Member]),
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
     async (request, reply) => {
@@ -193,7 +199,13 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -213,7 +225,13 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/:id/progress",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -237,7 +255,13 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -254,7 +278,13 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/complete",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

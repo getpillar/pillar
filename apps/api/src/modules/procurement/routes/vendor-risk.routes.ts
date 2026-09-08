@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { createVendorPerformanceLogSchema } from "@pillar/shared";
+import { createVendorPerformanceLogSchema, Role } from "@pillar/shared";
 import * as VendorRiskService from "@/modules/procurement/services/vendor-risk.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -74,7 +75,13 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/vendors/:vendorId/logs",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { vendorId } = request.params as { vendorId: string };
       const tenantId = requireTenantId(request);
@@ -99,7 +106,13 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/vendors/:vendorId/recalculate",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { vendorId } = request.params as { vendorId: string };
       const tenantId = requireTenantId(request);

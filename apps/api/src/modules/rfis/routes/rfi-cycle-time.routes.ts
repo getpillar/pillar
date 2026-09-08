@@ -1,5 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { Role } from "@pillar/shared";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import {
   getCycleTimeIntelligence,
   checkOverdueAndEscalate,
@@ -21,7 +27,13 @@ export const rfiCycleTimeRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/cycle-time/escalate",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 

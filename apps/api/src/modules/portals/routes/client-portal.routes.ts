@@ -1,30 +1,30 @@
-import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
+import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as ClientPortalService from "@/modules/portals/services/client-portal.service.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { Role } from "@pillar/shared";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
-  sendSuccess,
-  sendNotFound,
-  sendUnauthorized,
-} from "@/common/utils/response.util.js";
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
+import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
 
 const tokenParamSchema = z.object({
   token: z.string().min(1, "Token is required"),
 });
 
 export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
-  const authHook = async (request: FastifyRequest, reply: FastifyReply) => {
-    try {
-      await request.jwtVerify();
-    } catch {
-      return sendUnauthorized(reply, "UNAUTHORIZED", "Authentication required");
-    }
-  };
-
   fastify.post(
     "/projects/:projectId/enable",
-    { preHandler: [authHook, requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -44,7 +44,13 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/disable",
-    { preHandler: [authHook, requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -57,7 +63,13 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/regenerate",
-    { preHandler: [authHook, requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

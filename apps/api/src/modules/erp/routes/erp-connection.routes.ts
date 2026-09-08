@@ -31,7 +31,13 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -75,7 +81,13 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { id } = idParamSchema.parse(request.params);
@@ -92,7 +104,13 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/sync",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { id } = idParamSchema.parse(request.params);
@@ -146,7 +164,13 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/sync-logs/:logId/retry",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { logId } = request.params as { logId: string };

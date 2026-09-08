@@ -2,7 +2,13 @@ import type { FastifyPluginAsync } from "fastify";
 import * as AnalyticsService from "@/modules/analytics/services/analytics.service.js";
 import { getLatestProjectForecast } from "@/modules/analytics/services/forecaster.service.js";
 import { getLatestRiskRadar } from "@/modules/analytics/services/risk-radar.service.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { Role } from "@pillar/shared";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
 
 export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
@@ -46,7 +52,13 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/forecast/generate",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };
@@ -77,7 +89,13 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/risk-radar/generate",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { projectId } = request.params as { projectId: string };

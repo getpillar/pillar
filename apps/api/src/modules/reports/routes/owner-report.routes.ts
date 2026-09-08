@@ -1,7 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { reportsQueue } from "@/common/queues.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { Role } from "@pillar/shared";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendAccepted,
@@ -23,7 +29,11 @@ export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/projects/:projectId/owner-reports",
     {
-      preHandler: [requireTenant],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
       schema: {
         params: projectIdParamSchema,
         body: z.object({
