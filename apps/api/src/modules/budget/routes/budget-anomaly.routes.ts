@@ -1,6 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { Role } from "@pillar/shared";
 import {
   analyzeBudgetAnomalies,
   detectAndAlertBudgetAnomalies,
@@ -22,7 +28,13 @@ export const budgetAnomalyRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/anomalies/detect",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

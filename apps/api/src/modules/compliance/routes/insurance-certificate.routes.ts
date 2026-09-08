@@ -7,7 +7,12 @@ import {
 } from "@/common/schemas/common.schema.js";
 import * as InsuranceCertificateService from "@/modules/compliance/services/insurance-certificate.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -169,29 +174,44 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     },
   );
 
-  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
+  fastify.post(
+    "/",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
 
-    const body = createCertificateSchema.parse(request.body);
+      const body = createCertificateSchema.parse(request.body);
 
-    const result = await InsuranceCertificateService.createInsuranceCertificate(
-      {
-        ...body,
-        tenantId,
-        userId: request.userId,
-      },
-    );
+      const result =
+        await InsuranceCertificateService.createInsuranceCertificate({
+          ...body,
+          tenantId,
+          userId: requireUserId(request),
+        });
 
-    if (result.error === "NOT_FOUND") {
-      return sendNotFound(reply, "Insurance certificate");
-    }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Insurance certificate");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -214,7 +234,13 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -235,7 +261,13 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
 
   fastify.post(
     "/:id/request-renewal",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

@@ -1,8 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
-import { clockInSchema, clockOutSchema } from "@pillar/shared";
+import { clockInSchema, clockOutSchema, Role } from "@pillar/shared";
 import * as TimecardService from "@/modules/labor/services/timecard.service.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -13,7 +18,13 @@ import {
 export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/clock-in",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
@@ -38,7 +49,13 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/clock-out/:entryId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { entryId } = request.params as { entryId: string };
       const body = clockOutSchema.parse(request.body);

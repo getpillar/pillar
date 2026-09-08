@@ -7,6 +7,8 @@ import {
   requireTenantId,
   requireUserId,
 } from "@/plugins/tenant.plugin.js";
+import { Role } from "@pillar/shared";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   sendSuccess,
   sendNotFound,
@@ -61,7 +63,13 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
 
   fastify.post(
     "/alerts/:id/acknowledge",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -82,7 +90,13 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
 
   fastify.post(
     "/alerts/:id/dismiss",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -102,7 +116,13 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
 
   fastify.post(
     "/scan",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 

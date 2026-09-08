@@ -68,7 +68,13 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/pins",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -87,7 +93,13 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/pins/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { id } = pinIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -105,7 +117,13 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/pins/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const { id } = pinIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

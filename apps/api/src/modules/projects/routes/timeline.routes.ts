@@ -1,8 +1,14 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { Role } from "@pillar/shared";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as TimelineService from "@/modules/projects/services/timeline.service.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendNotFound,
@@ -56,7 +62,13 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/tasks/:taskId/dates",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -87,7 +99,13 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/tasks/:taskId/dependencies",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -133,7 +151,13 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/tasks/:taskId/progress",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

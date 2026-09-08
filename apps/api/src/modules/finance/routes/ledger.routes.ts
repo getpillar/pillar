@@ -2,7 +2,14 @@ import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { Prisma } from "@pillar/database";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+  requireUserId,
+} from "@/plugins/tenant.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { Role } from "@pillar/shared";
 import { sendCreated, sendSuccess } from "@/common/utils/response.util.js";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 
@@ -79,7 +86,11 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/projects/:projectId/ledger",
     {
-      preHandler: [requireTenant],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
       schema: {
         tags: ["Finance"],
         summary: "Record Manual Ledger Entry",
@@ -91,7 +102,7 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const body = createLedgerEntrySchema.parse(request.body);
       const tenantId = requireTenantId(request);
-      const userId = (request.user as { id?: string } | undefined)?.id;
+      const userId = requireUserId(request);
 
       const record = await ledgerService.recordEntry({
         tenantId,

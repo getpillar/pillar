@@ -1,5 +1,11 @@
 import { FastifyInstance } from "fastify";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { Role } from "@pillar/shared";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import {
   getRoutingRules,
   createRoutingRule,
@@ -43,7 +49,11 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
   fastify.post(
     "/:projectId/rfis/routing-rules",
     {
-      preHandler: [requireTenant],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
       schema: {
         tags: ["rfis"],
         summary: "Create or Update Routing Rule",
@@ -95,7 +105,11 @@ export default async function rfiRoutingRoutes(fastify: FastifyInstance) {
   fastify.delete(
     "/:projectId/rfis/routing-rules/:id",
     {
-      preHandler: [requireTenant],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
       schema: {
         tags: ["rfis"],
         summary: "Delete Routing Rule",

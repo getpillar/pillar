@@ -1,5 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import { CreateBimModelSchema, CreateBimClashSchema } from "@pillar/shared";
+import {
+  CreateBimModelSchema,
+  CreateBimClashSchema,
+  Role,
+} from "@pillar/shared";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as BimService from "@/modules/bim/services/bim.service.js";
 import {
   requireTenant,
@@ -67,7 +72,11 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/projects/:projectId/bim-models",
     {
-      preHandler: [requireTenant, requireUser],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
       schema: {
         tags: ["BIM"],
         params: {
@@ -101,7 +110,11 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/bim-models/:id/clashes",
     {
-      preHandler: [requireTenant, requireUser],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
       schema: {
         tags: ["BIM"],
         params: {

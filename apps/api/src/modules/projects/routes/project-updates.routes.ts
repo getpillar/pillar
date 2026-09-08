@@ -1,7 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { Role } from "@pillar/shared";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as ProjectUpdatesService from "@/modules/projects/services/project-updates.service.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -53,7 +55,13 @@ export const projectUpdateRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/updates",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

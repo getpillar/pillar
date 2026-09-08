@@ -1,13 +1,25 @@
 import type { FastifyPluginAsync } from "fastify";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as SafetyIntelligenceService from "@/modules/compliance/services/safety-intelligence.service.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { Role } from "@pillar/shared";
 import { sendSuccess } from "@/common/utils/response.util.js";
 
 export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/project/:projectId/snapshot",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

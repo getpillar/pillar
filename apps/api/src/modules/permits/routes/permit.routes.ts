@@ -7,7 +7,11 @@ import {
 } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as PermitService from "@/modules/permits/services/permit.service.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -83,26 +87,42 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
+  fastify.post(
+    "/",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
 
-    const body = createPermitSchema.parse(request.body);
+      const body = createPermitSchema.parse(request.body);
 
-    const result = await PermitService.createPermit({
-      ...body,
-      tenantId,
-    });
+      const result = await PermitService.createPermit({
+        ...body,
+        tenantId,
+      });
 
-    if (result.error === "PROJECT_NOT_FOUND") {
-      return sendNotFound(reply, "Project");
-    }
+      if (result.error === "PROJECT_NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -120,7 +140,13 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/submit",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -141,7 +167,13 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/approve",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -166,7 +198,13 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

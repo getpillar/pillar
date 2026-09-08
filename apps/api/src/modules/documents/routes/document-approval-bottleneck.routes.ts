@@ -1,5 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { Role } from "@pillar/shared";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import {
   getDocumentApprovalBottleneckSummary,
   remindPendingApprovals,
@@ -26,7 +32,13 @@ export const documentApprovalBottleneckRoutes: FastifyPluginAsync = async (
 
   fastify.post(
     "/approvals/remind",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const query = request.query as { projectId?: string };

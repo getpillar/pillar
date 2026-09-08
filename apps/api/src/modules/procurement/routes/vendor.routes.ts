@@ -2,7 +2,11 @@ import type { FastifyPluginAsync } from "fastify";
 import { Role, createVendorSchema, updateVendorSchema } from "@pillar/shared";
 import * as VendorService from "@/modules/procurement/services/vendor.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -37,31 +41,47 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.post("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
+  fastify.post(
+    "/",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
 
-    const body = createVendorSchema.parse(request.body);
+      const body = createVendorSchema.parse(request.body);
 
-    const result = await VendorService.createVendor({
-      ...body,
-      tenantId,
-      email: body.email === null ? undefined : body.email,
-    });
+      const result = await VendorService.createVendor({
+        ...body,
+        tenantId,
+        email: body.email === null ? undefined : body.email,
+      });
 
-    if (result.error === "BAD_REQUEST") {
-      return sendBadRequest(
-        reply,
-        "BAD_REQUEST",
-        "Vendor with this email already exists",
-      );
-    }
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(
+          reply,
+          "BAD_REQUEST",
+          "Vendor with this email already exists",
+        );
+      }
 
-    return sendCreated(reply, result.data);
-  });
+      return sendCreated(reply, result.data);
+    },
+  );
 
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -79,7 +99,13 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);

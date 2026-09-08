@@ -65,7 +65,14 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/",
-    { preHandler: [requireTenant, requireUser, fastify.requireIdempotency] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -84,7 +91,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -106,7 +119,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -134,7 +153,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/items",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -156,7 +181,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/:id/items/:itemId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id, itemId } = request.params as { id: string; itemId: string };
       const tenantId = requireTenantId(request);
@@ -183,7 +214,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/items/:itemId",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
     async (request, reply) => {
       const { id, itemId } = request.params as { id: string; itemId: string };
       const tenantId = requireTenantId(request);
@@ -208,7 +245,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/status",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -248,7 +291,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/receive",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -292,7 +341,14 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
   // 3-Way Match & Invoicing Routes
   fastify.post(
     "/invoices",
-    { preHandler: [requireTenant, requireUser, fastify.requireIdempotency] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
@@ -364,7 +420,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/invoices/:id/match",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
@@ -403,7 +465,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/discrepancies/:id/resolve",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);

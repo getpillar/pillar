@@ -1,11 +1,13 @@
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { Role } from "@pillar/shared";
 import {
   requireTenant,
   requireUser,
   requireTenantId,
   requireUserId,
 } from "@/plugins/tenant.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -42,7 +44,11 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/projects/:projectId/concrete-pours",
     {
-      preHandler: [requireTenant, requireUser],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
       schema: {
         tags: ["Field Operations", "Concrete Pours"],
         summary: "Log a New Concrete Pour",
@@ -90,7 +96,11 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.put(
     "/concrete-pours/:id",
     {
-      preHandler: [requireTenant],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
       schema: {
         tags: ["Field Operations", "Concrete Pours"],
         summary: "Update a Concrete Pour",
