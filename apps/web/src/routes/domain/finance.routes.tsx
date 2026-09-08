@@ -46,6 +46,11 @@ const LedgerPage = lazy(() =>
     default: m.LedgerPage,
   })),
 );
+const CashFlowPage = lazy(() =>
+  import("@/features/finance/pages/CashFlowPage").then((m) => ({
+    default: m.CashFlowPage,
+  })),
+);
 
 export const FinanceRoutes = (
   <>
@@ -62,6 +67,7 @@ export const FinanceRoutes = (
     <Route path="finance/retainage" element={<RetainagePage />} />
     <Route path="finance/per-diem" element={<PerDiemPage />} />
     <Route path="finance/ledger" element={<LedgerPage />} />
+    <Route path="finance/cash-flow" element={<CashFlowPage />} />
     <Route
       path="projects/:projectId/payment-applications"
       element={<PaymentApplicationsPage />}
@@ -73,5 +79,6 @@ export const FinanceRoutes = (
     <Route path="projects/:projectId/per-diem" element={<PerDiemPage />} />
     <Route path="projects/:projectId/retainage" element={<RetainagePage />} />
     <Route path="projects/:projectId/ledger" element={<LedgerPage />} />
+    <Route path="projects/:projectId/cash-flow" element={<CashFlowPage />} />
   </>
 );

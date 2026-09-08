@@ -22,6 +22,7 @@ import {
   BookOpen,
   TrendingUp,
   Building2,
+  DollarSign,
 } from "lucide-react";
 
 export const navGroups = [
@@ -69,6 +70,7 @@ export const navGroups = [
       { to: "/budget-analytics", icon: BarChart3, label: "Budget Analytics" },
       { to: "/analytics/evm", icon: TrendingUp, label: "Earned Value (EVM)" },
       { to: "/finance/ledger", icon: BookOpen, label: "Financial Ledger" },
+      { to: "/finance/cash-flow", icon: DollarSign, label: "Cash Flow" },
       { to: "/equipment", icon: HardHat, label: "Equipment" },
       { to: "/documents", icon: FolderOpen, label: "Documents" },
       {
@@ -78,6 +80,7 @@ export const navGroups = [
       },
     ],
   },
+
   {
     label: "System",
     id: "system",
