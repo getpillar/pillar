@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { AxiosInstance } from "axios";
 
 // In-memory store for idb-keyval
 const inMemoryIdb = new Map<string, unknown>();
@@ -114,9 +115,8 @@ describe("Offline Sync Queue Conflict Resolution Suite (Rank 18)", () => {
           },
         },
       }),
-    };
+    } as unknown as AxiosInstance;
 
-    // @ts-expect-error - Mock AxiosInstance
     await processSyncQueue(mockApiClient);
 
     // Operation must be removed from queue to prevent infinite retries
@@ -141,8 +141,7 @@ describe("Offline Sync Queue Conflict Resolution Suite (Rank 18)", () => {
       serverData: { title: "Server Title" },
     });
 
-    const mockApiClient = { request: vi.fn() };
-    // @ts-expect-error - Mock AxiosInstance
+    const mockApiClient = { request: vi.fn() } as unknown as AxiosInstance;
     await resolveSyncConflict(
       conflict.id,
       "server_wins",
@@ -171,9 +170,8 @@ describe("Offline Sync Queue Conflict Resolution Suite (Rank 18)", () => {
 
     const mockApiClient = {
       request: vi.fn().mockResolvedValueOnce({ data: { success: true } }),
-    };
+    } as unknown as AxiosInstance;
 
-    // @ts-expect-error - Mock AxiosInstance
     await resolveSyncConflict(
       conflict.id,
       "client_wins",
