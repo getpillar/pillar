@@ -56,10 +56,11 @@ export const sendConflict = (
   reply: FastifyReply,
   code: string,
   message: string,
+  details?: unknown,
 ) => {
   return reply.status(409).send({
     success: false,
-    error: { code, message },
+    error: { code, message, ...(details ? { details } : {}) },
   });
 };
 
