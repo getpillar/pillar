@@ -95,3 +95,39 @@ export const useAddLevelingAdjustment = () => {
     },
   });
 };
+
+export interface CreateBidPackageItemInput {
+  description: string;
+  estimatedQuantity?: number;
+  unit?: string;
+}
+
+export interface CreateBidPackageInput {
+  projectId: string;
+  title: string;
+  scopeOfWork?: string;
+  dueDate?: string;
+  items: CreateBidPackageItemInput[];
+}
+
+export const useCreateBidPackage = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      projectId,
+      ...payload
+    }: CreateBidPackageInput): Promise<BidPackage> => {
+      const { data } = await api.post<{ data: BidPackage }>(
+        `/bidding/projects/${projectId}/bid-packages`,
+        payload,
+      );
+      return data.data;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: ["bid-packages", variables.projectId],
+      });
+    },
+  });
+};
