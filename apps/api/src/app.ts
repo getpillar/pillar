@@ -27,6 +27,7 @@ import {
   xssSanitizerPlugin,
   idempotencyPlugin,
   swaggerPlugin,
+  conflictPlugin,
 } from "@/plugins/index.js";
 import {
   serializerCompiler,
@@ -162,6 +163,7 @@ export async function buildApp() {
 
   // Decorate with prisma
   app.decorate("prisma", prisma);
+  await app.register(conflictPlugin);
 
   // Listen for database mutations to automatically invalidate caches & trigger PillarAI domain events
   dbEventEmitter.on(

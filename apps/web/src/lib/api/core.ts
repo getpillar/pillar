@@ -94,17 +94,54 @@ api.interceptors.response.use(
           }
         }
 
+        const optimisticUpdatedAt = new Date().toISOString();
+        const headers = sanitizeHeaders(config.headers);
+
+        // Derive base snapshot updatedAt from payload or existing conditional headers
+        const payloadUpdatedAt =
+          config.data &&
+          typeof config.data === "object" &&
+          "updatedAt" in config.data
+            ? String((config.data as Record<string, unknown>).updatedAt)
+            : undefined;
+
+        const baseUpdatedAt =
+          payloadUpdatedAt ||
+          headers["if-unmodified-since"] ||
+          headers["If-Unmodified-Since"] ||
+          headers["x-base-updated-at"] ||
+          headers["X-Base-Updated-At"] ||
+          optimisticUpdatedAt;
+
+        // Attach conditional headers for conflict detection upon reconnect
+        if (
+          !headers["If-Unmodified-Since"] &&
+          !headers["if-unmodified-since"]
+        ) {
+          headers["If-Unmodified-Since"] = baseUpdatedAt;
+        }
+        if (!headers["X-Base-Updated-At"] && !headers["x-base-updated-at"]) {
+          headers["X-Base-Updated-At"] = baseUpdatedAt;
+        }
+
         await enqueueSyncOperation({
           url: config.url || "",
           method: method as "POST" | "PUT" | "PATCH" | "DELETE",
-          headers: sanitizeHeaders(config.headers),
+          headers,
           data: config.data instanceof FormData ? undefined : config.data,
           fileData,
+          clientUpdatedAt: optimisticUpdatedAt,
+          baseUpdatedAt,
         });
 
-        // Resolve optimistically to prevent UI from throwing an error
+        // Resolve optimistically with updatedAt timestamp to prevent UI errors
         return Promise.resolve({
-          data: { success: true, offline: true, _optimistic: true },
+          data: {
+            success: true,
+            offline: true,
+            _optimistic: true,
+            updatedAt: optimisticUpdatedAt,
+          },
         });
       }
     }
