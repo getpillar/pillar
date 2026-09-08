@@ -54,6 +54,7 @@ export const getProjectChangeOrders = async (
           },
         },
         where: { deletedAt: null },
+        take: 50,
       },
     },
     orderBy: { createdAt: "desc" },
@@ -114,7 +115,15 @@ export const getProjectBudgetVariance = async (
   };
 };
 
-export const getChangeOrderById = async (id: string, tenantId: string) => {
+export const getChangeOrderById = async (
+  id: string,
+  tenantId: string,
+  options?: { itemPage?: number; itemLimit?: number },
+) => {
+  const itemLimit = Math.min(100, Math.max(1, options?.itemLimit ?? 50));
+  const itemPage = Math.max(1, options?.itemPage ?? 1);
+  const skip = (itemPage - 1) * itemLimit;
+
   const changeOrder = await prisma.changeOrder.findFirst({
     where: { id, tenantId, deletedAt: null },
     include: {
@@ -129,6 +138,13 @@ export const getChangeOrderById = async (id: string, tenantId: string) => {
         },
         orderBy: { createdAt: "asc" },
         where: { deletedAt: null },
+        skip,
+        take: itemLimit,
+      },
+      _count: {
+        select: {
+          items: { where: { deletedAt: null } },
+        },
       },
     },
   });
@@ -138,6 +154,58 @@ export const getChangeOrderById = async (id: string, tenantId: string) => {
   }
 
   return { data: changeOrder };
+};
+
+export const getChangeOrderItems = async (
+  changeOrderId: string,
+  tenantId: string,
+  options?: { page?: number; limit?: number },
+) => {
+  const changeOrder = await prisma.changeOrder.findFirst({
+    where: { id: changeOrderId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!changeOrder) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const page = Math.max(1, options?.page ?? 1);
+  const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
+  const skip = (page - 1) * limit;
+
+  const where = {
+    changeOrderId,
+    tenantId,
+    deletedAt: null,
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.changeOrderItem.findMany({
+      where,
+      include: {
+        budgetItem: {
+          select: { id: true, category: true, description: true },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.changeOrderItem.count({ where }),
+  ]);
+
+  return {
+    data: {
+      items,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    },
+  };
 };
 
 export const createChangeOrder = async (

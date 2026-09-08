@@ -56,10 +56,47 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = z
+        .object({
+          page: z.coerce.number().int().min(1).optional(),
+          limit: z.coerce.number().int().min(1).max(100).optional(),
+          type: z
+            .enum(["all", "project_contact", "subcontractor", "team_member"])
+            .optional(),
+        })
+        .parse(request.query || {});
 
       const result = await DirectoryService.getProjectDirectory(
         projectId,
         tenantId,
+        query,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
+      return sendSuccess(reply, result);
+    },
+  );
+
+  fastify.get(
+    "/projects/:projectId/members",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const query = z
+        .object({
+          page: z.coerce.number().int().min(1).default(1),
+          limit: z.coerce.number().int().min(1).max(100).default(50),
+        })
+        .parse(request.query || {});
+
+      const result = await DirectoryService.getProjectMembers(
+        projectId,
+        tenantId,
+        query,
       );
 
       if (result.error === "NOT_FOUND") {

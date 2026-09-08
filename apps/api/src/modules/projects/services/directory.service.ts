@@ -4,6 +4,11 @@ import { logger } from "@/common/logger.js";
 export const getProjectDirectory = async (
   projectId: string,
   tenantId: string,
+  options?: {
+    page?: number;
+    limit?: number;
+    type?: "all" | "project_contact" | "subcontractor" | "team_member";
+  },
 ) => {
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId },
@@ -17,28 +22,44 @@ export const getProjectDirectory = async (
     return { error: "NOT_FOUND" };
   }
 
-  const projectContacts = await prisma.projectContact.findMany({
-    where: { projectId, tenantId },
-    orderBy: { name: "asc" },
-    take: 50,
-  });
+  const page = Math.max(1, options?.page ?? 1);
+  const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
+  const type = options?.type ?? "all";
 
-  const subcontractors = await prisma.subcontractor.findMany({
-    where: { tenantId, isActive: true },
-    orderBy: { companyName: "asc" },
-    take: 50,
-  });
+  const fetchContacts = type === "all" || type === "project_contact";
+  const fetchSubcontractors = type === "all" || type === "subcontractor";
+  const fetchMembers = type === "all" || type === "team_member";
 
-  const members = await prisma.tenantMembership.findMany({
-    where: { tenantId },
-    include: {
-      user: { select: { id: true, name: true, email: true, phone: true } },
-    },
-    orderBy: { user: { name: "asc" } },
-    take: 50,
-  });
+  const [projectContacts, subcontractors, members] = await Promise.all([
+    fetchContacts
+      ? prisma.projectContact.findMany({
+          where: { projectId, tenantId, deletedAt: null },
+          orderBy: { name: "asc" },
+          take: 100,
+        })
+      : Promise.resolve([]),
+    fetchSubcontractors
+      ? prisma.subcontractor.findMany({
+          where: { tenantId, isActive: true },
+          orderBy: { companyName: "asc" },
+          take: 100,
+        })
+      : Promise.resolve([]),
+    fetchMembers
+      ? prisma.tenantMembership.findMany({
+          where: { tenantId },
+          include: {
+            user: {
+              select: { id: true, name: true, email: true, phone: true },
+            },
+          },
+          orderBy: { user: { name: "asc" } },
+          take: 100,
+        })
+      : Promise.resolve([]),
+  ]);
 
-  const directory = [
+  const allDirectory = [
     ...projectContacts.map((c) => ({
       id: c.id,
       type: "project_contact",
@@ -77,7 +98,83 @@ export const getProjectDirectory = async (
     })),
   ];
 
-  return { data: directory };
+  const total = allDirectory.length;
+  const skip = (page - 1) * limit;
+  const paginatedDirectory = allDirectory.slice(skip, skip + limit);
+
+  return {
+    data: paginatedDirectory,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+};
+
+export const getProjectMembers = async (
+  projectId: string,
+  tenantId: string,
+  options?: { page?: number; limit?: number },
+) => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId },
+    select: { id: true },
+  });
+
+  if (!project) {
+    logger.warn(
+      { projectId, tenantId },
+      "Project not found when fetching members",
+    );
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const page = Math.max(1, options?.page ?? 1);
+  const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
+  const skip = (page - 1) * limit;
+
+  const where = { tenantId };
+
+  const [members, total] = await Promise.all([
+    prisma.tenantMembership.findMany({
+      where,
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            avatarUrl: true,
+          },
+        },
+      },
+      orderBy: { user: { name: "asc" } },
+      skip,
+      take: limit,
+    }),
+    prisma.tenantMembership.count({ where }),
+  ]);
+
+  return {
+    data: {
+      items: members.map((m) => ({
+        id: m.id,
+        userId: m.userId,
+        role: m.role,
+        joinedAt: m.joinedAt,
+        user: m.user,
+      })),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    },
+  };
 };
 
 export const createProjectContact = async (params: {

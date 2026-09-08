@@ -133,8 +133,45 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = z
+        .object({
+          itemPage: z.coerce.number().int().min(1).optional(),
+          itemLimit: z.coerce.number().int().min(1).max(100).optional(),
+        })
+        .parse(request.query || {});
 
-      const result = await ChangeOrderService.getChangeOrderById(id, tenantId);
+      const result = await ChangeOrderService.getChangeOrderById(
+        id,
+        tenantId,
+        query,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Change order");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/:id/items",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const query = z
+        .object({
+          page: z.coerce.number().int().min(1).default(1),
+          limit: z.coerce.number().int().min(1).max(100).default(50),
+        })
+        .parse(request.query || {});
+
+      const result = await ChangeOrderService.getChangeOrderItems(
+        id,
+        tenantId,
+        query,
+      );
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Change order");

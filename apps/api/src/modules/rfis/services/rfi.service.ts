@@ -77,7 +77,18 @@ export const getRFIs = async (params: {
   return { data: enriched };
 };
 
-export const getRFIById = async (id: string, tenantId: string) => {
+export const getRFIById = async (
+  id: string,
+  tenantId: string,
+  options?: { responsePage?: number; responseLimit?: number },
+) => {
+  const responseLimit = Math.min(
+    100,
+    Math.max(1, options?.responseLimit ?? 50),
+  );
+  const responsePage = Math.max(1, options?.responsePage ?? 1);
+  const skip = (responsePage - 1) * responseLimit;
+
   const rfi = await prisma.rFI.findFirst({
     where: { id, tenantId, deletedAt: null },
     include: {
@@ -89,15 +100,26 @@ export const getRFIById = async (id: string, tenantId: string) => {
         include: { responder: { select: { id: true, name: true } } },
         orderBy: { createdAt: "asc" },
         where: { deletedAt: null },
+        skip,
+        take: responseLimit,
       },
       attachments: {
         include: { uploader: { select: { id: true, name: true } } },
         orderBy: { createdAt: "desc" },
         where: { deletedAt: null },
+        take: 50,
       },
       distributions: {
         include: { user: { select: { id: true, name: true, email: true } } },
         where: { deletedAt: null },
+        take: 50,
+      },
+      _count: {
+        select: {
+          responses: { where: { deletedAt: null } },
+          attachments: { where: { deletedAt: null } },
+          distributions: { where: { deletedAt: null } },
+        },
       },
     },
   });
@@ -116,9 +138,56 @@ export const getRFIById = async (id: string, tenantId: string) => {
     data: {
       ...rfi,
       daysUntilDue,
-      isOverdue:
-        daysUntilDue < 0 &&
-        !["closed", "void", "answered"].includes(rfi.status),
+      isOverdue: daysUntilDue < 0 && !["closed", "void"].includes(rfi.status),
+    },
+  };
+};
+
+export const getRFIResponses = async (
+  rfiId: string,
+  tenantId: string,
+  options?: { page?: number; limit?: number },
+) => {
+  const rfi = await prisma.rFI.findFirst({
+    where: { id: rfiId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!rfi) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const page = Math.max(1, options?.page ?? 1);
+  const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
+  const skip = (page - 1) * limit;
+
+  const where = {
+    rfiId,
+    deletedAt: null,
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.rFIResponse.findMany({
+      where,
+      include: {
+        responder: { select: { id: true, name: true } },
+      },
+      orderBy: { createdAt: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.rFIResponse.count({ where }),
+  ]);
+
+  return {
+    data: {
+      items,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
     },
   };
 };
