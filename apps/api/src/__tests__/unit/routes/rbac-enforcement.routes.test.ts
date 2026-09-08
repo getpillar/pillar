@@ -1,0 +1,303 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import Fastify from "fastify";
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
+import { Role } from "@pillar/shared";
+import { expenseRoutes } from "@/modules/budget/routes/expense.routes.js";
+import { punchListRoutes } from "@/modules/field-ops/routes/punch-list.routes.js";
+import { concretePourRoutes } from "@/modules/field-ops/routes/concrete-pour.routes.js";
+import { permitRoutes } from "@/modules/permits/routes/permit.routes.js";
+
+// Mock services
+vi.mock("@/modules/budget/services/expense.service.js", () => ({
+  createExpense: vi.fn().mockResolvedValue({ data: { id: "mock-expense-id" } }),
+  getExpensesByProject: vi.fn().mockResolvedValue({ data: [] }),
+  getExpenseById: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-expense-id" } }),
+  approveExpense: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-expense-id", status: "approved" } }),
+  deleteExpense: vi.fn().mockResolvedValue({ data: null }),
+}));
+
+vi.mock("@/modules/field-ops/services/punch-list.service.js", () => ({
+  getPunchListItems: vi.fn().mockResolvedValue({ data: [] }),
+  getPunchListItemById: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-punch-id" } }),
+  createPunchListItem: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-punch-id" } }),
+  updatePunchListItem: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-punch-id" } }),
+  resolvePunchListItem: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-punch-id", status: "resolved" } }),
+  verifyPunchListItem: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-punch-id", status: "verified" } }),
+  deletePunchListItem: vi.fn().mockResolvedValue({ data: null }),
+}));
+
+vi.mock("@/modules/field-ops/services/concrete-pour.service.js", () => ({
+  concretePourService: {
+    getPours: vi.fn().mockResolvedValue([]),
+    createPour: vi.fn().mockResolvedValue({ id: "mock-pour-id" }),
+    updatePour: vi.fn().mockResolvedValue({ id: "mock-pour-id" }),
+  },
+}));
+
+vi.mock("@/modules/permits/services/permit.service.js", () => ({
+  getProjectPermits: vi.fn().mockResolvedValue({ data: [] }),
+  getPermitById: vi.fn().mockResolvedValue({ data: { id: "mock-permit-id" } }),
+  createPermit: vi.fn().mockResolvedValue({ data: { id: "mock-permit-id" } }),
+  updatePermit: vi.fn().mockResolvedValue({ data: { id: "mock-permit-id" } }),
+  submitPermit: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-permit-id", status: "submitted" } }),
+  approvePermit: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-permit-id", status: "approved" } }),
+  deletePermit: vi.fn().mockResolvedValue({ data: null }),
+  getExpiringPermits: vi.fn().mockResolvedValue({ data: [] }),
+}));
+
+describe("Route-Level RBAC Enforcement Suite", () => {
+  let app: any;
+  let currentRole: Role | undefined;
+
+  const mockTenantId = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d";
+  const mockUserId = "f1e2d3c4-b5a6-9876-5432-1a2b3c4d5e6f";
+  const mockProjectId = "11111111-2222-3333-4444-555555555555";
+  const mockItemId = "99999999-8888-7777-6666-555555555555";
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    currentRole = undefined;
+
+    app = Fastify();
+    app.setValidatorCompiler(validatorCompiler);
+    app.setSerializerCompiler(serializerCompiler);
+    app.decorate("requireIdempotency", async () => {});
+    app.decorateRequest("tenantId", undefined);
+    app.decorateRequest("userId", undefined);
+    app.decorateRequest("userRole", undefined);
+    app.decorateRequest("userPermissions", undefined);
+
+    // Middleware simulating JWT authentication and tenant identification
+    app.addHook("onRequest", async (req: any) => {
+      req.tenantId = mockTenantId;
+      req.userId = mockUserId;
+      req.userRole = currentRole;
+      req.userPermissions = [];
+    });
+
+    await app.register(expenseRoutes, { prefix: "/expenses" });
+    await app.register(punchListRoutes, { prefix: "/punch-lists" });
+    await app.register(concretePourRoutes, { prefix: "/concrete" });
+    await app.register(permitRoutes, { prefix: "/permits" });
+    await app.ready();
+  });
+
+  describe("Punch List Routes", () => {
+    it("rejects Viewer from creating a punch list item with 403 Forbidden", async () => {
+      currentRole = Role.Viewer;
+      const res = await app.inject({
+        method: "POST",
+        url: "/punch-lists",
+        payload: {
+          projectId: mockProjectId,
+          title: "Fix outlet",
+        },
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe("FORBIDDEN");
+    });
+
+    it("allows Member to create a punch list item", async () => {
+      currentRole = Role.Member;
+      const res = await app.inject({
+        method: "POST",
+        url: "/punch-lists",
+        payload: {
+          projectId: mockProjectId,
+          title: "Fix outlet",
+        },
+      });
+
+      expect(res.statusCode).toBe(201);
+    });
+
+    it("rejects Member from verifying a punch list item (requires Owner, Admin, Manager)", async () => {
+      currentRole = Role.Member;
+      const res = await app.inject({
+        method: "POST",
+        url: `/punch-lists/${mockItemId}/verify`,
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe("FORBIDDEN");
+    });
+
+    it("allows Manager to verify a punch list item", async () => {
+      currentRole = Role.Manager;
+      const res = await app.inject({
+        method: "POST",
+        url: `/punch-lists/${mockItemId}/verify`,
+      });
+
+      expect(res.statusCode).toBe(200);
+    });
+
+    it("rejects Member and Manager from deleting a punch list item (requires Owner, Admin)", async () => {
+      currentRole = Role.Manager;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/punch-lists/${mockItemId}`,
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("allows Admin to delete a punch list item", async () => {
+      currentRole = Role.Admin;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/punch-lists/${mockItemId}`,
+      });
+
+      expect(res.statusCode).toBe(204);
+    });
+  });
+
+  describe("Expense Routes", () => {
+    it("rejects Viewer from creating an expense with 403 Forbidden", async () => {
+      currentRole = Role.Viewer;
+      const res = await app.inject({
+        method: "POST",
+        url: "/expenses",
+        payload: {
+          projectId: mockProjectId,
+          budgetItemId: mockItemId,
+          amount: 500,
+          description: "Safety gear",
+          expenseDate: "2026-09-08",
+        },
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe("FORBIDDEN");
+    });
+
+    it("rejects Member from approving an expense (requires Owner, Admin, Manager)", async () => {
+      currentRole = Role.Member;
+      const res = await app.inject({
+        method: "POST",
+        url: `/expenses/${mockItemId}/approve`,
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe("FORBIDDEN");
+    });
+
+    it("allows Manager to approve an expense", async () => {
+      currentRole = Role.Manager;
+      const res = await app.inject({
+        method: "POST",
+        url: `/expenses/${mockItemId}/approve`,
+      });
+
+      expect(res.statusCode).toBe(200);
+    });
+
+    it("rejects Manager from deleting an expense (requires Owner, Admin)", async () => {
+      currentRole = Role.Manager;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/expenses/${mockItemId}`,
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("allows Owner to delete an expense", async () => {
+      currentRole = Role.Owner;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/expenses/${mockItemId}`,
+      });
+
+      expect(res.statusCode).toBe(204);
+    });
+  });
+
+  describe("Concrete Pour Routes", () => {
+    it("rejects Viewer from logging a concrete pour with 403 Forbidden", async () => {
+      currentRole = Role.Viewer;
+      const res = await app.inject({
+        method: "POST",
+        url: `/concrete/projects/${mockProjectId}/concrete-pours`,
+        payload: {
+          ticketNumber: "T-101",
+          supplier: "Cemex",
+          mixDesign: "C30/37",
+          volume: 25,
+        },
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("allows Member to log a concrete pour", async () => {
+      currentRole = Role.Member;
+      const res = await app.inject({
+        method: "POST",
+        url: `/concrete/projects/${mockProjectId}/concrete-pours`,
+        payload: {
+          ticketNumber: "T-101",
+          supplier: "Cemex",
+          mixDesign: "C30/37",
+          volume: 25,
+        },
+      });
+
+      expect(res.statusCode).toBe(201);
+    });
+  });
+
+  describe("Permit Routes", () => {
+    it("rejects Member from creating a permit (requires Owner, Admin, Manager)", async () => {
+      currentRole = Role.Member;
+      const res = await app.inject({
+        method: "POST",
+        url: "/permits",
+        payload: {
+          projectId: mockProjectId,
+          permitType: "Building",
+        },
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("allows Manager to create a permit", async () => {
+      currentRole = Role.Manager;
+      const res = await app.inject({
+        method: "POST",
+        url: "/permits",
+        payload: {
+          projectId: mockProjectId,
+          permitType: "Building",
+        },
+      });
+
+      expect(res.statusCode).toBe(201);
+    });
+  });
+});
