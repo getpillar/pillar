@@ -42,8 +42,30 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/leads/:id", async (request, reply) => {
     const tenantId = requireTenantId(request);
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
-    const lead = await crmService.getLeadById(tenantId, id);
+    const query = z
+      .object({
+        activityPage: z.coerce.number().int().min(1).optional(),
+        activityLimit: z.coerce.number().int().min(1).max(100).optional(),
+      })
+      .parse(request.query || {});
+
+    const lead = await crmService.getLeadById(tenantId, id, query);
     return sendSuccess(reply, lead);
+  });
+
+  // GET /crm/leads/:id/activities
+  fastify.get("/leads/:id/activities", async (request, reply) => {
+    const tenantId = requireTenantId(request);
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
+    const query = z
+      .object({
+        page: z.coerce.number().int().min(1).default(1),
+        limit: z.coerce.number().int().min(1).max(100).default(50),
+      })
+      .parse(request.query || {});
+
+    const activities = await crmService.getLeadActivities(tenantId, id, query);
+    return sendSuccess(reply, activities);
   });
 
   // POST /crm/leads

@@ -91,8 +91,37 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = z
+        .object({
+          responsePage: z.coerce.number().int().min(1).optional(),
+          responseLimit: z.coerce.number().int().min(1).max(100).optional(),
+        })
+        .parse(request.query || {});
 
-      const result = await RFIService.getRFIById(id, tenantId);
+      const result = await RFIService.getRFIById(id, tenantId, query);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/:id/responses",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const query = z
+        .object({
+          page: z.coerce.number().int().min(1).default(1),
+          limit: z.coerce.number().int().min(1).max(100).default(50),
+        })
+        .parse(request.query || {});
+
+      const result = await RFIService.getRFIResponses(id, tenantId, query);
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "RFI");

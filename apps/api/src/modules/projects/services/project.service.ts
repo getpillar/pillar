@@ -76,6 +76,7 @@ export const getProjectById = async (id: string, tenantId: string) => {
       tasks: {
         where: { parentId: null, deletedAt: null },
         orderBy: { sortOrder: "asc" },
+        take: 50,
       },
       _count: { select: { tasks: true, documents: true, permits: true } },
     },

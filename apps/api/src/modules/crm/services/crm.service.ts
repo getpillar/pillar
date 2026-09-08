@@ -90,7 +90,18 @@ export class CrmService {
     };
   }
 
-  async getLeadById(tenantId: string, leadId: string) {
+  async getLeadById(
+    tenantId: string,
+    leadId: string,
+    options?: { activityPage?: number; activityLimit?: number },
+  ) {
+    const activityLimit = Math.min(
+      100,
+      Math.max(1, options?.activityLimit ?? 50),
+    );
+    const activityPage = Math.max(1, options?.activityPage ?? 1);
+    const skip = (activityPage - 1) * activityLimit;
+
     const lead = await this.prisma.lead.findFirst({
       where: { id: leadId, tenantId, deletedAt: null },
       include: {
@@ -101,10 +112,15 @@ export class CrmService {
             },
           },
           orderBy: { createdAt: "desc" },
+          skip,
+          take: activityLimit,
         },
-        siteVisits: true,
+        siteVisits: {
+          take: 50,
+        },
         bookings: {
           include: { unit: true },
+          take: 50,
         },
         assignedTo: {
           select: {
@@ -113,6 +129,13 @@ export class CrmService {
             email: true,
             phone: true,
             avatarUrl: true,
+          },
+        },
+        _count: {
+          select: {
+            activities: true,
+            siteVisits: true,
+            bookings: true,
           },
         },
       },
@@ -127,6 +150,59 @@ export class CrmService {
     }
 
     return lead;
+  }
+
+  async getLeadActivities(
+    tenantId: string,
+    leadId: string,
+    options?: { page?: number; limit?: number },
+  ) {
+    const lead = await this.prisma.lead.findFirst({
+      where: { id: leadId, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (!lead) {
+      const err = new Error("Lead not found");
+      (err as unknown as { statusCode: number; code: string }).statusCode = 404;
+      (err as unknown as { statusCode: number; code: string }).code =
+        "NOT_FOUND";
+      throw err;
+    }
+
+    const page = Math.max(1, options?.page ?? 1);
+    const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.LeadActivityWhereInput = {
+      leadId,
+      tenantId,
+    };
+
+    const [items, total] = await Promise.all([
+      this.prisma.leadActivity.findMany({
+        where,
+        include: {
+          createdBy: {
+            select: { id: true, name: true, avatarUrl: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+      }),
+      this.prisma.leadActivity.count({ where }),
+    ]);
+
+    return {
+      items,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async updateLead(tenantId: string, leadId: string, data: UpdateLeadInput) {
