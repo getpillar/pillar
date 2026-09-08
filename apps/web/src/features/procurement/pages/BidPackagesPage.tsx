@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useBidPackages, type BidPackage } from "@/lib/api/bidding.api";
-import { FileText, ChevronRight } from "lucide-react";
+import { FileText, ChevronRight, Plus } from "lucide-react";
+import { CreateBidPackageModal } from "@/features/procurement/components/CreateBidPackageModal";
 
 export function BidPackagesPage() {
   const { projectId } = useParams();
   const { data: packages, isLoading } = useBidPackages(projectId!);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -18,7 +21,12 @@ export function BidPackagesPage() {
     <div className="space-y-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-white">Bid Packages</h1>
-        <button className="bg-[#A68B5B] text-[#0A0A0A] font-semibold px-4 py-2 rounded hover:bg-[#A68B5B]/90 transition-all duration-200">
+        <button
+          type="button"
+          onClick={() => setIsCreateModalOpen(true)}
+          className="flex items-center gap-2 bg-[#A68B5B] text-[#0A0A0A] font-semibold px-4 py-2 rounded hover:bg-[#A68B5B]/90 transition-all duration-200"
+        >
+          <Plus className="w-4 h-4" />
           Create Package
         </button>
       </div>
@@ -79,9 +87,23 @@ export function BidPackagesPage() {
             <p className="text-[#718096] mb-4">
               Create your first bid package to start collecting bids.
             </p>
+            <button
+              type="button"
+              onClick={() => setIsCreateModalOpen(true)}
+              className="inline-flex items-center gap-2 bg-[#A68B5B] text-[#0A0A0A] font-semibold px-4 py-2 rounded hover:bg-[#A68B5B]/90 transition-all duration-200"
+            >
+              <Plus className="w-4 h-4" />
+              Create Bid Package
+            </button>
           </div>
         )}
       </div>
+
+      <CreateBidPackageModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        projectId={projectId!}
+      />
     </div>
   );
 }
