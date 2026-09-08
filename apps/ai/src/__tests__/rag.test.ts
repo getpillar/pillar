@@ -2,12 +2,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   chunkDocumentText,
   generateEmbedding,
+  generateEmbeddings,
   cosineSimilarity,
   searchDocumentVectors,
+  DEFAULT_VECTOR_DIMENSION,
 } from "../domain/embedding.service.js";
 import { prisma } from "@pillar/database";
 
-describe("Document RAG & Vector Search Unit Tests (Phase 3 Task 1)", () => {
+describe("Document RAG & Vector Search Unit Tests (Phase 1 Task 1.1)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -22,12 +24,13 @@ describe("Document RAG & Vector Search Unit Tests (Phase 3 Task 1)", () => {
     expect(chunks[0] && chunks[0].length).toBeLessThanOrEqual(250);
   });
 
-  it("should generate a 128-dimensional normalized vector embedding", () => {
+  it("should generate a 768-dimensional normalized vector embedding", async () => {
     const sampleText =
       "Section 03300 Cast-in-Place Concrete specification terms and submittal rules";
-    const vec = generateEmbedding(sampleText);
+    const vec = await generateEmbedding(sampleText);
 
-    expect(vec).toHaveLength(128);
+    expect(vec).toHaveLength(DEFAULT_VECTOR_DIMENSION);
+    expect(vec).toHaveLength(768);
 
     // Verify L2 norm is ~1.0
     let sumSq = 0;
@@ -37,10 +40,16 @@ describe("Document RAG & Vector Search Unit Tests (Phase 3 Task 1)", () => {
     expect(Math.sqrt(sumSq)).toBeCloseTo(1.0, 3);
   });
 
-  it("should compute high cosine similarity for matching content vectors", () => {
-    const vecA = generateEmbedding("Structural steel fabrication tolerance");
-    const vecB = generateEmbedding("Structural steel fabrication tolerance");
-    const vecC = generateEmbedding("Unrelated accounting audit payroll log");
+  it("should compute high cosine similarity for matching content vectors", async () => {
+    const vecA = await generateEmbedding(
+      "Structural steel fabrication tolerance",
+    );
+    const vecB = await generateEmbedding(
+      "Structural steel fabrication tolerance",
+    );
+    const vecC = await generateEmbedding(
+      "Unrelated accounting audit payroll log",
+    );
 
     const similarityIdentical = cosineSimilarity(vecA, vecB);
     const similarityDifferent = cosineSimilarity(vecA, vecC);
@@ -49,8 +58,92 @@ describe("Document RAG & Vector Search Unit Tests (Phase 3 Task 1)", () => {
     expect(similarityDifferent).toBeLessThan(similarityIdentical);
   });
 
+  it("should batch generate embeddings for multiple chunks", async () => {
+    const chunks = [
+      "Concrete compressive strength specifications",
+      "Steel beam fabrication tolerances",
+      "HVAC ductwork installation standards",
+    ];
+
+    const vectors = await generateEmbeddings(chunks);
+
+    expect(vectors).toHaveLength(3);
+    expect(vectors[0]).toHaveLength(768);
+    expect(vectors[1]).toHaveLength(768);
+    expect(vectors[2]).toHaveLength(768);
+  });
+
+  it("should call Google Embedding API when fetch is invoked", async () => {
+    const mockVector = new Array(768).fill(0.05);
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        embedding: {
+          values: mockVector,
+        },
+      }),
+    } as unknown as Response);
+
+    const vec = await generateEmbedding("Test structural specification query");
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, requestInit] = fetchSpy.mock.calls[0]!;
+    expect(String(url)).toContain("generativelanguage.googleapis.com");
+    expect(String(url)).toContain("text-embedding-004:embedContent");
+    expect(requestInit?.method).toBe("POST");
+    expect(vec).toEqual(mockVector);
+  });
+
+  it("should call Google Batch Embedding API for multi-chunk batches", async () => {
+    const mockVectorA = new Array(768).fill(0.01);
+    const mockVectorB = new Array(768).fill(0.02);
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        embeddings: [{ values: mockVectorA }, { values: mockVectorB }],
+      }),
+    } as unknown as Response);
+
+    const vecs = await generateEmbeddings(["Chunk 1", "Chunk 2"]);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, requestInit] = fetchSpy.mock.calls[0]!;
+    expect(String(url)).toContain("batchEmbedContents");
+    expect(JSON.parse(requestInit?.body as string).requests).toHaveLength(2);
+    expect(vecs).toEqual([mockVectorA, mockVectorB]);
+  });
+
+  it("should retry on transient 500 error and succeed on second attempt", async () => {
+    const mockVector = new Array(768).fill(0.03);
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        statusText: "Service Unavailable",
+        text: async () => "Temporary overload",
+      } as unknown as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          embedding: { values: mockVector },
+        }),
+      } as unknown as Response);
+
+    const vec = await generateEmbedding("Retried text chunk");
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(vec).toEqual(mockVector);
+  });
+
   it("should search document vectors with tenant isolation", async () => {
-    const sampleVector = generateEmbedding(
+    const sampleVector = await generateEmbedding(
       "Concrete submittal requires 28-day cylinder compressive strength test report",
     );
 
