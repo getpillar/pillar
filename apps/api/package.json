@@ -37,7 +37,7 @@
     "@types/node": "catalog:",
     "@types/pdfmake": "^0.3.3",
     "@types/pino": "^7.0.5",
-    "@vitest/coverage-v8": "^4.1.9",
+    "@vitest/coverage-v8": "^4.1.11",
     "oxlint": "catalog:",
     "tsup": "catalog:",
     "tsx": "catalog:",

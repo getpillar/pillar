@@ -1,21 +1,60 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+const { mockPrisma } = vi.hoisted(() => {
+  const mock: Record<string, unknown> = {
+    intelligenceCard: {
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn(),
+    },
+    task: {
+      create: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    purchaseOrder: {
+      updateMany: vi.fn(),
+    },
+    rFI: {
+      updateMany: vi.fn(),
+    },
+    budgetItem: {
+      findFirst: vi.fn(),
+      update: vi.fn(),
+    },
+    budgetTransfer: {
+      create: vi.fn(),
+    },
+    financialLedgerRecord: {
+      create: vi.fn(),
+    },
+    inspection: {
+      create: vi.fn(),
+    },
+    tenantMembership: {
+      findFirst: vi.fn(),
+    },
+  };
+  mock.$transaction = vi.fn(async (cb: unknown) => {
+    if (typeof cb === "function") {
+      return (cb as (tx: typeof mock) => unknown)(mock);
+    }
+    return Promise.all(cb as Promise<unknown>[]);
+  });
+  return { mockPrisma: mock };
+});
+
 vi.mock("@pillar/database", () => {
   return {
-    prisma: {
-      intelligenceCard: {
-        create: vi.fn(),
-        findFirst: vi.fn(),
-        update: vi.fn(),
-      },
-      task: {
-        updateMany: vi.fn(),
-      },
-      purchaseOrder: {
-        updateMany: vi.fn(),
-      },
-      rFI: {
-        updateMany: vi.fn(),
+    prisma: mockPrisma,
+    Prisma: {
+      Decimal: class {
+        val: number;
+        constructor(v: number | string) {
+          this.val = Number(v);
+        }
+        toString() {
+          return String(this.val);
+        }
       },
     },
   };
@@ -34,10 +73,11 @@ import {
   shouldRequireHumanApproval,
   evaluateAndProcessAutonomousAction,
   processHumanApproval,
+  executeApprovedAction,
 } from "../domain/autonomous-approval.service.js";
 import { evaluateAutonomousActionTool } from "../mastra/tools/evaluate-autonomous-action.tool.js";
 
-describe("Autonomous Agent Approval Workflows Unit Tests (Phase 4 Task 5)", () => {
+describe("Autonomous Agent Approval Workflows Unit Tests (Phase 1 Task 1.2)", () => {
   const tenantId = "11111111-1111-1111-1111-111111111111";
   const projectId = "22222222-2222-2222-2222-222222222222";
   const userId = "user-pm-999";
@@ -160,6 +200,164 @@ describe("Autonomous Agent Approval Workflows Unit Tests (Phase 4 Task 5)", () =
       where: { id: "po-88", tenantId, projectId, deletedAt: null },
       data: { status: "submitted" },
     });
+  });
+
+  it("should execute REALLOCATE_BUDGET creating BudgetTransfer and Ledger entries upon PM approval", async () => {
+    vi.mocked(prisma.intelligenceCard.findFirst).mockResolvedValue({
+      id: "card-reallocate-55",
+      tenantId,
+      projectId,
+      cardType: "AUTONOMOUS_ACTION_APPROVAL",
+      title: "[Approval Required] Reallocate $15,000 from Contingency",
+      severity: "high",
+      summary: "Budget reallocation needed",
+      analysis: {},
+      recommendedActions: [
+        {
+          actionId: "act-realloc-1",
+          label: "Reallocate $15,000 from Contingency",
+          type: "REALLOCATE_BUDGET",
+          estimatedCost: 15000,
+          payload: {
+            fromBudgetItemId: "item-contingency-1",
+            toBudgetItemId: "item-concrete-2",
+            amount: 15000,
+            reason: "Concrete cost escalation",
+          },
+        },
+      ] as unknown as never,
+      sourceEventId: null,
+      status: "pending_review",
+      reviewedById: null,
+      reviewedAt: null,
+      expiresAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    vi.mocked(prisma.intelligenceCard.update).mockResolvedValue({
+      id: "card-reallocate-55",
+      status: "approved",
+      reviewedById: userId,
+      reviewedAt: new Date(),
+    } as unknown as never);
+
+    vi.mocked(prisma.budgetItem.findFirst)
+      .mockResolvedValueOnce({
+        id: "item-contingency-1",
+        estimatedCost: 50000,
+      } as unknown as never)
+      .mockResolvedValueOnce({
+        id: "item-concrete-2",
+        estimatedCost: 80000,
+      } as unknown as never);
+
+    vi.mocked(prisma.budgetTransfer.create).mockResolvedValue({
+      id: "bt-new-123",
+      transferNumber: "BT-TEST-01",
+    } as unknown as never);
+
+    const result = await processHumanApproval({
+      tenantId,
+      userId,
+      cardId: "card-reallocate-55",
+      decision: "approve",
+      notes: "Approved budget transfer",
+    });
+
+    expect(result.status).toBe("approved");
+    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(prisma.budgetItem.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "item-contingency-1" },
+        data: { estimatedCost: { decrement: 15000 } },
+      }),
+    );
+    expect(prisma.budgetItem.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "item-concrete-2" },
+        data: { estimatedCost: { increment: 15000 } },
+      }),
+    );
+    expect(prisma.budgetTransfer.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          tenantId,
+          projectId,
+          fromBudgetItemId: "item-contingency-1",
+          toBudgetItemId: "item-concrete-2",
+          status: "approved",
+          requestedById: userId,
+          approvedById: userId,
+        }),
+      }),
+    );
+    expect(prisma.financialLedgerRecord.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          tenantId,
+          projectId,
+          entryType: "DEBIT",
+          sourceCategory: "AI_HITL_ACTION",
+          recordedBy: userId,
+        }),
+      }),
+    );
+  });
+
+  it("should execute SCHEDULE_SAFETY_INSPECTION creating schedule Task and Inspection record", async () => {
+    vi.mocked(prisma.task.create).mockResolvedValue({
+      id: "task-safety-77",
+      title: "[Safety Inspection] Tower Crane Rigging Audit",
+      status: "pending",
+    } as unknown as never);
+
+    vi.mocked(prisma.inspection.create).mockResolvedValue({
+      id: "insp-safety-88",
+      inspectionNumber: "INS-TEST-01",
+      status: "scheduled",
+    } as unknown as never);
+
+    await executeApprovedAction(
+      tenantId,
+      projectId,
+      {
+        label: "Tower Crane Rigging Audit",
+        type: "SCHEDULE_SAFETY_INSPECTION",
+        riskLevel: "critical",
+        payload: {
+          title: "Tower Crane Rigging Audit",
+          inspectionType: "safety",
+          scheduledDate: "2026-10-15T09:00:00Z",
+          location: "Sector 4 Tower Crane",
+        },
+      },
+      userId,
+    );
+
+    expect(prisma.task.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          tenantId,
+          projectId,
+          title: "[Safety Inspection] Tower Crane Rigging Audit",
+          status: "pending",
+          priority: "urgent",
+        }),
+      }),
+    );
+
+    expect(prisma.inspection.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          tenantId,
+          projectId,
+          inspectionType: "safety",
+          status: "scheduled",
+          createdBy: userId,
+        }),
+      }),
+    );
   });
 
   it("should evaluate autonomous action tool correctly via Mastra tool interface", async () => {

@@ -27,6 +27,7 @@ export interface EvaluateAutonomousActionParams {
   projectId: string;
   action: RecommendedActionPayload;
   autoExecuteIfLowRisk?: boolean;
+  userId?: string;
 }
 
 export interface ProcessHumanApprovalParams {
@@ -60,7 +61,13 @@ export function shouldRequireHumanApproval(
 export async function evaluateAndProcessAutonomousAction(
   params: EvaluateAutonomousActionParams,
 ) {
-  const { tenantId, projectId, action, autoExecuteIfLowRisk = true } = params;
+  const {
+    tenantId,
+    projectId,
+    action,
+    autoExecuteIfLowRisk = true,
+    userId,
+  } = params;
 
   if (!enforceActionPolicy(action.type)) {
     throw new Error(
@@ -126,7 +133,7 @@ export async function evaluateAndProcessAutonomousAction(
   }
 
   // Low risk -> Auto-execute directly
-  await executeApprovedAction(tenantId, projectId, action);
+  await executeApprovedAction(tenantId, projectId, action, userId);
 
   return {
     requiresApproval: false,
@@ -139,10 +146,11 @@ export async function evaluateAndProcessAutonomousAction(
 /**
  * Internal executor applying approved mutations in the database.
  */
-async function executeApprovedAction(
+export async function executeApprovedAction(
   tenantId: string,
   projectId: string,
   action: RecommendedActionPayload,
+  userId?: string,
 ) {
   const p = action.payload || {};
 
@@ -177,6 +185,231 @@ async function executeApprovedAction(
           data: { priority: "urgent" },
         });
       }
+      break;
+    }
+    case "REALLOCATE_BUDGET": {
+      const transferAmount = Number(
+        p.amount ?? p.transferAmount ?? action.estimatedCost ?? 0,
+      );
+
+      let fromId =
+        (p.fromBudgetItemId as string) || (p.sourceBudgetItemId as string);
+      let toId =
+        (p.toBudgetItemId as string) || (p.targetBudgetItemId as string);
+
+      // If budget item IDs were not directly provided in payload, attempt resolution by category / role
+      if (!fromId) {
+        const contingencyItem = await prisma.budgetItem.findFirst({
+          where: {
+            tenantId,
+            projectId,
+            deletedAt: null,
+            OR: [
+              { category: { contains: "contingency", mode: "insensitive" } },
+              { description: { contains: "contingency", mode: "insensitive" } },
+              { category: { contains: "reserve", mode: "insensitive" } },
+            ],
+          },
+          select: { id: true },
+        });
+        if (contingencyItem) {
+          fromId = contingencyItem.id;
+        }
+      }
+
+      if (!toId) {
+        const targetItem = await prisma.budgetItem.findFirst({
+          where: {
+            tenantId,
+            projectId,
+            deletedAt: null,
+            id: fromId ? { not: fromId } : undefined,
+          },
+          orderBy: { actualCost: "desc" },
+          select: { id: true },
+        });
+        if (targetItem) {
+          toId = targetItem.id;
+        }
+      }
+
+      // If both source and target budget items exist, execute atomic transfer & budget adjustment
+      if (fromId && toId && transferAmount > 0) {
+        const transferNumber = `BT-${Date.now().toString(36).toUpperCase()}`;
+
+        await prisma.$transaction(async (tx) => {
+          const srcItem = await tx.budgetItem.findFirst({
+            where: { id: fromId, tenantId, projectId, deletedAt: null },
+          });
+
+          if (srcItem) {
+            await tx.budgetItem.update({
+              where: { id: fromId },
+              data: {
+                estimatedCost: { decrement: transferAmount },
+              },
+            });
+          }
+
+          const destItem = await tx.budgetItem.findFirst({
+            where: { id: toId, tenantId, projectId, deletedAt: null },
+          });
+
+          if (destItem) {
+            await tx.budgetItem.update({
+              where: { id: toId },
+              data: {
+                estimatedCost: { increment: transferAmount },
+              },
+            });
+          }
+
+          await tx.budgetTransfer.create({
+            data: {
+              tenantId,
+              projectId,
+              transferNumber,
+              fromBudgetItemId: fromId,
+              toBudgetItemId: toId,
+              amount: new Prisma.Decimal(transferAmount),
+              reason:
+                (p.reason as string) ||
+                action.label ||
+                "AI Autonomous Budget Reallocation",
+              status: "approved",
+              requestedById: userId || (p.userId as string) || "pillar-ai",
+              approvedById: userId || (p.userId as string) || "pillar-ai",
+              approvedAt: new Date(),
+            },
+          });
+
+          // Record in financial ledger for complete accounting audit trail
+          await tx.financialLedgerRecord.create({
+            data: {
+              tenantId,
+              projectId,
+              entryType: "DEBIT",
+              sourceCategory: "AI_HITL_ACTION",
+              sourceId: action.actionId || transferNumber,
+              amount: new Prisma.Decimal(transferAmount),
+              description: `AI Reallocated Budget: ${action.label} (From ${fromId} to ${toId})`,
+              recordedBy: userId || null,
+            },
+          });
+        });
+
+        logger.info(
+          {
+            tenantId,
+            projectId,
+            actionType: action.type,
+            fromBudgetItemId: fromId,
+            toBudgetItemId: toId,
+            amount: transferAmount,
+          },
+          "[Autonomous Executor] Successfully executed budget reallocation",
+        );
+      } else if (transferAmount > 0) {
+        // Fallback if specific line items aren't mapped yet: audit in financial ledger
+        await prisma.financialLedgerRecord.create({
+          data: {
+            tenantId,
+            projectId,
+            entryType: "DEBIT",
+            sourceCategory: "AI_HITL_ACTION",
+            sourceId: action.actionId || `reallocate-${Date.now()}`,
+            amount: new Prisma.Decimal(transferAmount),
+            description: `Executed AI Action: ${action.label}`,
+            recordedBy: userId || null,
+          },
+        });
+
+        logger.info(
+          {
+            tenantId,
+            projectId,
+            actionType: action.type,
+            amount: transferAmount,
+          },
+          "[Autonomous Executor] Budget reallocation recorded in financial ledger",
+        );
+      }
+      break;
+    }
+    case "SCHEDULE_SAFETY_INSPECTION": {
+      const scheduledDate = p.scheduledDate
+        ? new Date(p.scheduledDate as string)
+        : new Date(Date.now() + 86400000); // default to tomorrow
+
+      const rawTitle = (p.title as string) || action.label;
+      const inspectionTitle = rawTitle.startsWith("[Safety Inspection]")
+        ? rawTitle
+        : `[Safety Inspection] ${rawTitle}`;
+      const priority =
+        action.riskLevel === "critical" || action.riskLevel === "high"
+          ? "urgent"
+          : "high";
+
+      // 1. Create a schedule task for the project timeline / Gantt
+      const task = await prisma.task.create({
+        data: {
+          tenantId,
+          projectId,
+          title: inspectionTitle,
+          description:
+            (p.description as string) ||
+            `Safety inspection scheduled via AI autonomous action: ${action.label}`,
+          status: "pending",
+          priority,
+          startDate: scheduledDate,
+          dueDate: scheduledDate,
+          assignedTo:
+            (p.assignedTo as string) || (p.inspectorId as string) || undefined,
+        },
+      });
+
+      // 2. If a valid user creator exists or can be resolved, also record a formal Compliance Inspection
+      let creatorId: string | undefined =
+        userId || (p.userId as string | undefined);
+      if (!creatorId) {
+        const ownerMember = await prisma.tenantMembership.findFirst({
+          where: { tenantId, role: { in: ["owner", "admin"] } },
+          select: { userId: true },
+        });
+        creatorId = ownerMember?.userId;
+      }
+
+      if (creatorId) {
+        const inspectionNumber = `INS-${Date.now().toString(36).toUpperCase()}`;
+        await prisma.inspection.create({
+          data: {
+            tenantId,
+            projectId,
+            inspectionNumber,
+            inspectionType: (p.inspectionType as string) || "safety",
+            title: (p.title as string) || action.label,
+            description:
+              (p.description as string) ||
+              `Safety inspection created via AI autonomous action '${action.label}'. Linked schedule task ID: ${task.id}`,
+            status: "scheduled",
+            scheduledDate,
+            createdBy: creatorId,
+            inspectorId: (p.inspectorId as string) || undefined,
+            location: (p.location as string) || undefined,
+          },
+        });
+      }
+
+      logger.info(
+        {
+          tenantId,
+          projectId,
+          actionType: action.type,
+          taskId: task.id,
+          scheduledDate,
+        },
+        "[Autonomous Executor] Successfully scheduled safety inspection task and inspection record",
+      );
       break;
     }
     default: {
@@ -215,7 +448,7 @@ export async function processHumanApproval(params: ProcessHumanApprovalParams) {
     const actions =
       (card.recommendedActions as unknown as RecommendedActionPayload[]) || [];
     for (const action of actions) {
-      await executeApprovedAction(tenantId, card.projectId, action);
+      await executeApprovedAction(tenantId, card.projectId, action, userId);
     }
   }
 
