@@ -27,8 +27,8 @@ model IntelligenceCard {
   title              String    @db.VarChar(255)
   severity           String    @db.VarChar(20) // critical | high | medium | low | info
   summary            String    @db.Text
-  analysis           Json      // scheduleImpactDays, financialImpactAmount, ldExposureAmount, etc.
-  recommendedActions Json      // RecommendedAction[] array
+  analysis           Json // scheduleImpactDays, financialImpactAmount, ldExposureAmount, etc.
+  recommendedActions Json // RecommendedAction[] array
   sourceEventId      String?   @db.VarChar(100)
   status             String    @default("pending_review") @db.VarChar(50) // pending_review | approved | rejected | expired | auto_resolved
   reviewedById       String?
@@ -37,8 +37,8 @@ model IntelligenceCard {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  project            Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  reviewedBy         User?     @relation("IntelligenceCardReviewer", fields: [reviewedById], references: [id])
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reviewedBy User?   @relation("IntelligenceCardReviewer", fields: [reviewedById], references: [id])
 
   @@index([tenantId])
   @@index([projectId])
@@ -89,3 +89,38 @@ model DocumentEmbedding {
   @@map("document_embeddings")
 }
 
+model ProjectMemory {
+  id              String   @id @default(uuid())
+  tenantId        String
+  projectId       String
+  category        String   @db.VarChar(50) // decision | directive | risk | preference | general
+  key             String   @db.VarChar(255)
+  value           String   @db.Text
+  sourceSessionId String?  @db.VarChar(100)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([tenantId, projectId])
+  @@index([tenantId, projectId, category])
+  @@map("project_memories")
+}
+
+model OrgLearningPattern {
+  id                    String   @id @default(uuid())
+  tenantId              String
+  category              String   @db.VarChar(50) // subcontractor_performance | weather_sensitivity | change_order_risk | submittal_delay | general_pattern
+  patternKey            String   @db.VarChar(255)
+  insight               String   @db.Text
+  confidenceScore       Float    @default(0.8)
+  observedCount         Int      @default(1)
+  affectedProjectsCount Int      @default(1)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([tenantId, patternKey])
+  @@index([tenantId])
+  @@index([tenantId, category])
+  @@map("org_learning_patterns")
+}

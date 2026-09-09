@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { prisma } from "@pillar/database";
 import { redis } from "../common/redis.js";
 import { logger } from "../common/logger.js";
 
@@ -33,6 +34,13 @@ function getFallbackOrgMap(tenantId: string): Map<string, OrgPatternItem> {
   return tenantMap;
 }
 
+/**
+ * Resets in-memory fallback store (primarily for unit test isolation).
+ */
+export function clearOrgLearningFallbackStore(): void {
+  fallbackOrgStore.clear();
+}
+
 export async function recordOrgPattern(params: {
   tenantId: string;
   category: OrgPatternCategory;
@@ -56,10 +64,46 @@ export async function recordOrgPattern(params: {
   const nowStr = new Date().toISOString();
 
   // Check if pattern with same patternKey exists to update or merge
-  const existingPatterns = await getOrgPatterns(tenantId, category);
-  const existing = existingPatterns.find(
-    (p) => p.patternKey.toLowerCase() === patternKey.toLowerCase(),
-  );
+  let existing: OrgPatternItem | undefined;
+
+  // 1. Try checking database first for authoritative existing record
+  try {
+    const dbRecord = await prisma.orgLearningPattern.findUnique({
+      where: {
+        tenantId_patternKey: {
+          tenantId,
+          patternKey,
+        },
+      },
+    });
+    if (dbRecord) {
+      existing = {
+        id: dbRecord.id,
+        tenantId: dbRecord.tenantId,
+        category: dbRecord.category as OrgPatternCategory,
+        patternKey: dbRecord.patternKey,
+        insight: dbRecord.insight,
+        confidenceScore: dbRecord.confidenceScore,
+        observedCount: dbRecord.observedCount,
+        affectedProjectsCount: dbRecord.affectedProjectsCount,
+        createdAt: dbRecord.createdAt.toISOString(),
+        updatedAt: dbRecord.updatedAt.toISOString(),
+      };
+    }
+  } catch (dbErr) {
+    logger.warn(
+      { err: dbErr, tenantId },
+      "[OrgLearning] Database lookup failed, checking cache",
+    );
+  }
+
+  // 2. Fall back to cache/in-memory if DB did not return an existing pattern
+  if (!existing) {
+    const existingPatterns = await getOrgPatterns(tenantId, category);
+    existing = existingPatterns.find(
+      (p) => p.patternKey.toLowerCase() === patternKey.toLowerCase(),
+    );
+  }
 
   const item: OrgPatternItem = {
     id: existing ? existing.id : randomUUID(),
@@ -80,6 +124,44 @@ export async function recordOrgPattern(params: {
     updatedAt: nowStr,
   };
 
+  // 1. Primary persistence: PostgreSQL (Source of Truth)
+  try {
+    await prisma.orgLearningPattern.upsert({
+      where: {
+        tenantId_patternKey: {
+          tenantId: item.tenantId,
+          patternKey: item.patternKey,
+        },
+      },
+      create: {
+        id: item.id,
+        tenantId: item.tenantId,
+        category: item.category,
+        patternKey: item.patternKey,
+        insight: item.insight,
+        confidenceScore: item.confidenceScore,
+        observedCount: item.observedCount,
+        affectedProjectsCount: item.affectedProjectsCount,
+        createdAt: new Date(item.createdAt),
+        updatedAt: new Date(item.updatedAt),
+      },
+      update: {
+        category: item.category,
+        insight: item.insight,
+        confidenceScore: item.confidenceScore,
+        observedCount: item.observedCount,
+        affectedProjectsCount: item.affectedProjectsCount,
+        updatedAt: new Date(item.updatedAt),
+      },
+    });
+  } catch (dbErr) {
+    logger.warn(
+      { err: dbErr, tenantId },
+      "[OrgLearning] Database persistence failed, continuing with cache fallback",
+    );
+  }
+
+  // 2. Cache layer: Redis hash
   try {
     await redis.hset(redisKey, item.id, JSON.stringify(item));
   } catch (err) {
@@ -89,6 +171,7 @@ export async function recordOrgPattern(params: {
     );
   }
 
+  // 3. Transient process fallback
   const fallback = getFallbackOrgMap(tenantId);
   fallback.set(item.id, item);
 
@@ -102,6 +185,7 @@ export async function getOrgPatterns(
   const redisKey = `pillar-ai:org-learning:${tenantId}`;
   const patterns: OrgPatternItem[] = [];
 
+  // 1. Fast path: Read from Redis cache
   try {
     const rawItems = await redis.hgetall(redisKey);
     if (rawItems && Object.keys(rawItems).length > 0) {
@@ -119,10 +203,52 @@ export async function getOrgPatterns(
   } catch (err) {
     logger.warn(
       { err, tenantId },
-      "[OrgLearning] Redis error during fetch, reading from in-memory fallback",
+      "[OrgLearning] Redis error during fetch, reading from database",
     );
   }
 
+  // If found in cache, return sorted patterns
+  if (patterns.length > 0) {
+    return patterns.sort((a, b) => b.confidenceScore - a.confidenceScore);
+  }
+
+  // 2. Cache miss or cold start: Read from PostgreSQL (Source of Truth)
+  try {
+    const dbRecords = await prisma.orgLearningPattern.findMany({
+      where: {
+        tenantId,
+        ...(category ? { category } : {}),
+      },
+      orderBy: { confidenceScore: "desc" },
+    });
+
+    if (dbRecords && dbRecords.length > 0) {
+      for (const record of dbRecords) {
+        const item: OrgPatternItem = {
+          id: record.id,
+          tenantId: record.tenantId,
+          category: record.category as OrgPatternCategory,
+          patternKey: record.patternKey,
+          insight: record.insight,
+          confidenceScore: record.confidenceScore,
+          observedCount: record.observedCount,
+          affectedProjectsCount: record.affectedProjectsCount,
+          createdAt: record.createdAt.toISOString(),
+          updatedAt: record.updatedAt.toISOString(),
+        };
+        patterns.push(item);
+        // Hydrate Redis cache asynchronously
+        redis.hset(redisKey, item.id, JSON.stringify(item)).catch(() => {});
+      }
+    }
+  } catch (dbErr) {
+    logger.warn(
+      { err: dbErr, tenantId },
+      "[OrgLearning] Database fetch failed, reading from in-memory fallback",
+    );
+  }
+
+  // 3. Fallback: Process in-memory store
   if (patterns.length === 0) {
     const fallback = getFallbackOrgMap(tenantId);
     for (const item of fallback.values()) {
@@ -142,9 +268,30 @@ export async function deleteOrgPattern(
   const redisKey = `pillar-ai:org-learning:${tenantId}`;
   let deleted = false;
 
+  // 1. Delete from PostgreSQL
+  try {
+    const dbResult = await prisma.orgLearningPattern.deleteMany({
+      where: {
+        id: patternId,
+        tenantId,
+      },
+    });
+    if (dbResult.count > 0) {
+      deleted = true;
+    }
+  } catch (dbErr) {
+    logger.warn(
+      { err: dbErr, tenantId, patternId },
+      "[OrgLearning] Database delete failed",
+    );
+  }
+
+  // 2. Delete from Redis
   try {
     const result = await redis.hdel(redisKey, patternId);
-    deleted = result > 0;
+    if (result > 0) {
+      deleted = true;
+    }
   } catch (err) {
     logger.warn(
       { err, tenantId, patternId },
@@ -152,6 +299,7 @@ export async function deleteOrgPattern(
     );
   }
 
+  // 3. Delete from in-memory fallback
   const fallback = getFallbackOrgMap(tenantId);
   if (fallback.has(patternId)) {
     fallback.delete(patternId);
