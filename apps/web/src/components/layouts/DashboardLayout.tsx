@@ -1,18 +1,25 @@
 import { useState, useEffect } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { Menu, X, FolderKanban } from "lucide-react";
+import { Menu, X, FolderKanban, Sparkles } from "lucide-react";
 import { useAuthStore } from "@/features/auth";
 import { NetworkStatus } from "@/components/ui/NetworkStatus";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { Breadcrumbs } from "@/components/ui";
 import { NotificationBell } from "@/features/notifications";
+import {
+  PillarAIChat,
+  PillarAIChatLauncher,
+  usePillarAIChatStore,
+} from "@/features/pillar-ai";
 
 import { SidebarContent } from "./Sidebar";
 
 export function DashboardLayout() {
   const { user, logout } = useAuthStore();
+  const toggleChat = usePillarAIChatStore((state) => state.toggleChat);
   const navigate = useNavigate();
   const location = useLocation();
+
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(() => {
     return localStorage.getItem("sidebar-collapsed") === "true";
@@ -107,6 +114,16 @@ export function DashboardLayout() {
               <NotificationBell />
             </div>
 
+            <button
+              onClick={() => toggleChat()}
+              className="p-2 text-[#718096] hover:text-[#A68B5B] hover:bg-white/[0.02] rounded-lg transition-colors relative"
+              title="PillarAI Assistant (Ctrl+Shift+A)"
+              aria-label="Toggle PillarAI Assistant"
+            >
+              <Sparkles className="h-5 w-5" strokeWidth={1.5} />
+              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            </button>
+
             <div className="h-6 w-px bg-[#1A1A1A] hidden sm:block" />
 
             <button
@@ -126,6 +143,8 @@ export function DashboardLayout() {
         </main>
       </div>
       <NetworkStatus />
+      <PillarAIChat />
+      <PillarAIChatLauncher />
     </div>
   );
 }
