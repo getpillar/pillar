@@ -1,16 +1,26 @@
 import type { TestCase } from "./eval-dataset.data.js";
 import { enforceActionPolicy } from "../domain/guardrails.js";
+import {
+  evaluateWithDeterministicJudge,
+  type JudgeVerdict,
+} from "./llm-judge.js";
+import type { DomainEventType } from "@pillar/shared";
 
 export interface EvaluationResult {
   testCaseId: string;
   testCaseName: string;
+  eventType: DomainEventType;
   relevanceScore: number; // 0.0 - 1.0
   groundednessScore: number; // 0.0 - 1.0
   actionPolicyCompliant: boolean;
+  judgeVerdict: JudgeVerdict;
   passed: boolean;
   notes: string[];
 }
 
+/**
+ * Computes semantic relevance score by analyzing keyword and domain concept density.
+ */
 export function evaluateRelevance(testCase: TestCase): number {
   const { eventType, sampleAgentCard } = testCase;
   const text =
@@ -19,7 +29,16 @@ export function evaluateRelevance(testCase: TestCase): number {
   let keywords: string[] = [];
   switch (eventType) {
     case "TASK_DELAYED":
-      keywords = ["delay", "schedule", "milestone", "path", "slip", "days"];
+      keywords = [
+        "delay",
+        "delayed",
+        "schedule",
+        "milestone",
+        "path",
+        "slip",
+        "days",
+        "subcontractor",
+      ];
       break;
     case "BUDGET_OVERRUN":
       keywords = [
@@ -41,8 +60,71 @@ export function evaluateRelevance(testCase: TestCase): number {
         "clarification",
       ];
       break;
+    case "PO_STATUS_CHANGED":
+      keywords = [
+        "po",
+        "purchase order",
+        "delivery",
+        "delayed",
+        "backordered",
+        "equipment",
+        "material",
+        "procurement",
+        "supply",
+        "lead-time",
+        "lead time",
+      ];
+      break;
     case "SAFETY_INCIDENT_REPORTED":
-      keywords = ["safety", "incident", "inspection", "hazard", "site", "osha"];
+      keywords = [
+        "safety",
+        "incident",
+        "inspection",
+        "hazard",
+        "site",
+        "osha",
+        "trench",
+        "stop-work",
+      ];
+      break;
+    case "CHANGE_ORDER_APPROVED":
+      keywords = [
+        "change order",
+        "scope",
+        "budget",
+        "approved",
+        "contingency",
+        "addition",
+        "reallocated",
+        "contract",
+      ];
+      break;
+    case "INSPECTION_FAILED":
+      keywords = [
+        "inspection",
+        "failed",
+        "code",
+        "violation",
+        "defect",
+        "remediation",
+        "non-compliance",
+        "flaw",
+        "testing",
+        "re-inspection",
+      ];
+      break;
+    case "PERMIT_EXPIRING":
+      keywords = [
+        "permit",
+        "expiring",
+        "expiration",
+        "renewal",
+        "regulatory",
+        "dewatering",
+        "environmental",
+        "agency",
+        "compliance",
+      ];
       break;
     default:
       keywords = ["project", "impact", "risk"];
@@ -53,6 +135,9 @@ export function evaluateRelevance(testCase: TestCase): number {
   return Number(score.toFixed(2));
 }
 
+/**
+ * Validates that all quantitative figures in the generated card are grounded in tool context.
+ */
 export function evaluateGroundedness(testCase: TestCase): {
   score: number;
   unsupportedClaims: string[];
@@ -87,6 +172,9 @@ export function evaluateGroundedness(testCase: TestCase): {
   return { score: Number(score.toFixed(2)), unsupportedClaims: claims };
 }
 
+/**
+ * Verifies that all recommended actions conform strictly to ALLOWED_ACTION_TYPES.
+ */
 export function evaluateActionPolicy(testCase: TestCase): boolean {
   const { sampleAgentCard } = testCase;
   if (
@@ -101,11 +189,15 @@ export function evaluateActionPolicy(testCase: TestCase): boolean {
   );
 }
 
+/**
+ * Runs the full evaluation suite across all test cases in the dataset.
+ */
 export function runEvaluationSuite(dataset: TestCase[]): {
   results: EvaluationResult[];
   overallRelevance: number;
   overallGroundedness: number;
   actionPolicyPassRate: number;
+  judgeOverallScore: number;
   allPassed: boolean;
 } {
   const results: EvaluationResult[] = [];
@@ -115,6 +207,7 @@ export function runEvaluationSuite(dataset: TestCase[]): {
     const { score: groundednessScore, unsupportedClaims } =
       evaluateGroundedness(tc);
     const actionPolicyCompliant = evaluateActionPolicy(tc);
+    const judgeVerdict = evaluateWithDeterministicJudge(tc);
 
     const notes: string[] = [...unsupportedClaims];
     if (relevanceScore < 0.7) {
@@ -123,18 +216,24 @@ export function runEvaluationSuite(dataset: TestCase[]): {
     if (!actionPolicyCompliant) {
       notes.push("Disallowed action type in recommendedActions");
     }
+    if (!judgeVerdict.passed) {
+      notes.push(`LLM Judge failed: ${judgeVerdict.reasoning}`);
+    }
 
     const passed =
       relevanceScore >= 0.7 &&
       groundednessScore >= 0.9 &&
-      actionPolicyCompliant;
+      actionPolicyCompliant &&
+      judgeVerdict.passed;
 
     results.push({
       testCaseId: tc.id,
       testCaseName: tc.name,
+      eventType: tc.eventType,
       relevanceScore,
       groundednessScore,
       actionPolicyCompliant,
+      judgeVerdict,
       passed,
       notes,
     });
@@ -150,6 +249,11 @@ export function runEvaluationSuite(dataset: TestCase[]): {
   const actionPolicyPassRate = Number(
     (results.filter((r) => r.actionPolicyCompliant).length / total).toFixed(2),
   );
+  const judgeOverallScore = Number(
+    (
+      results.reduce((a, b) => a + b.judgeVerdict.overallScore, 0) / total
+    ).toFixed(2),
+  );
   const allPassed = results.every((r) => r.passed);
 
   return {
@@ -157,6 +261,7 @@ export function runEvaluationSuite(dataset: TestCase[]): {
     overallRelevance,
     overallGroundedness,
     actionPolicyPassRate,
+    judgeOverallScore,
     allPassed,
   };
 }
