@@ -2,6 +2,7 @@ import type { Readable } from "node:stream";
 import { prisma } from "@pillar/database";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import { storageService } from "@/common/services/storage.service.js";
+import { triggerDocumentEmbedding } from "@/modules/pillar-ai/services/document-embedding-trigger.service.js";
 
 export const getDocuments = async (params: {
   projectId: string;
@@ -230,6 +231,20 @@ export const uploadDocumentFile = async (params: {
     `documents:${tenantId}:list:*`,
   );
 
+  // Trigger automated background vector embedding for RAG (non-blocking)
+  triggerDocumentEmbedding({
+    tenantId,
+    projectId,
+    documentId: document.id,
+    documentName: document.name,
+    documentType: document.type,
+    storagePath,
+    mimeType: mimetype,
+    tags,
+    versionNumber: 1,
+    userId,
+  }).catch(() => {});
+
   return {
     data: {
       ...refreshedDoc,
@@ -314,6 +329,20 @@ export const uploadDocumentVersion = async (params: {
     tenantId,
     `documents:${tenantId}:list:*`,
   );
+
+  // Trigger automated background vector embedding for RAG with new version (non-blocking)
+  triggerDocumentEmbedding({
+    tenantId,
+    projectId: existing.projectId,
+    documentId: existing.id,
+    documentName: existing.name,
+    documentType: existing.type,
+    storagePath,
+    mimeType: mimetype,
+    tags: existing.tags,
+    versionNumber: nextVersion,
+    userId,
+  }).catch(() => {});
 
   return {
     data: {
