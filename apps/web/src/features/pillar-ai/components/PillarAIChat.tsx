@@ -16,6 +16,8 @@ import {
   Clock,
   Coins,
   ChevronDown,
+  Plus,
+  MessageSquare,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { projectsApi } from "@/lib/api/projects.api";
@@ -27,11 +29,30 @@ interface PillarAIChatProps {
   defaultOpen?: boolean;
 }
 
+function formatRelativeTime(dateInput: string | Date | undefined): string {
+  if (!dateInput) return "";
+  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  const now = new Date();
+  const diffMs = Math.max(0, now.getTime() - date.getTime());
+  const diffMins = Math.floor(diffMs / (1000 * 60));
+  if (diffMins < 1) return "just now";
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 export function PillarAIChat({ projectId: propProjectId }: PillarAIChatProps) {
   const {
     isOpen,
     isExpanded,
     projectId,
+    activeConversationId,
+    conversations,
+    isLoadingConversations,
+    isLoadingHistory,
     messages,
     isThinking,
     thinkingStep,
@@ -39,6 +60,9 @@ export function PillarAIChat({ projectId: propProjectId }: PillarAIChatProps) {
     closeChat,
     toggleExpand,
     setActiveProjectId,
+    switchConversation,
+    newChat,
+    deleteConversation,
     sendMessage,
     retryLastMessage,
     clearChat,
@@ -47,6 +71,7 @@ export function PillarAIChat({ projectId: propProjectId }: PillarAIChatProps) {
   const [inputPrompt, setInputPrompt] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showProjectPicker, setShowProjectPicker] = useState(false);
+  const [showConversationPicker, setShowConversationPicker] = useState(false);
   const [userHasScrolledUp, setUserHasScrolledUp] = useState(false);
 
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -68,6 +93,10 @@ export function PillarAIChat({ projectId: propProjectId }: PillarAIChatProps) {
     [];
 
   const currentProject = projects.find((p) => p.id === projectId);
+  const activeConversation = conversations.find(
+    (c) => c.id === activeConversationId,
+  );
+  const activeChatTitle = activeConversation?.title || "New Chat";
 
   // Auto-scroll to bottom unless user scrolled up
   useEffect(() => {
@@ -155,59 +184,164 @@ export function PillarAIChat({ projectId: propProjectId }: PillarAIChatProps) {
               </span>
             </div>
 
-            {/* Project Context selector pill */}
-            <div className="relative">
-              <button
-                onClick={() => setShowProjectPicker(!showProjectPicker)}
-                className="flex items-center gap-1.5 text-[11px] text-zinc-400 hover:text-white transition-colors truncate max-w-[220px]"
-                title={currentProject?.name || "Select project context"}
-              >
-                <Building2 className="h-3 w-3 text-[#A68B5B] shrink-0" />
-                <span className="truncate">
-                  {currentProject?.name ||
-                    (projectId
-                      ? `Project: ${projectId.slice(0, 8)}...`
-                      : "Select Project")}
-                </span>
-                <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
-              </button>
+            {/* Scope selectors row: Project and Conversation */}
+            <div className="flex items-center gap-2">
+              {/* Project Context selector pill */}
+              <div className="relative">
+                <button
+                  onClick={() => {
+                    setShowProjectPicker(!showProjectPicker);
+                    setShowConversationPicker(false);
+                  }}
+                  className="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-white transition-colors truncate max-w-[130px] sm:max-w-[160px]"
+                  title={currentProject?.name || "Select project context"}
+                >
+                  <Building2 className="h-3 w-3 text-[#A68B5B] shrink-0" />
+                  <span className="truncate">
+                    {currentProject?.name ||
+                      (projectId
+                        ? `Project: ${projectId.slice(0, 8)}...`
+                        : "Select Project")}
+                  </span>
+                  <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
+                </button>
 
-              {showProjectPicker && (
-                <div className="absolute top-full left-0 mt-1 w-64 max-h-56 overflow-y-auto bg-[#161616] border border-[#2A2A2A] rounded-lg shadow-xl z-50 p-1 space-y-0.5">
-                  <div className="px-2 py-1 text-[10px] uppercase font-bold text-zinc-500 tracking-wider">
-                    Select Project Scope
-                  </div>
-                  {projects.length === 0 ? (
-                    <div className="p-2 text-xs text-zinc-500 italic">
-                      No projects found
+                {showProjectPicker && (
+                  <div className="absolute top-full left-0 mt-1 w-64 max-h-56 overflow-y-auto bg-[#161616] border border-[#2A2A2A] rounded-lg shadow-xl z-50 p-1 space-y-0.5">
+                    <div className="px-2 py-1 text-[10px] uppercase font-bold text-zinc-500 tracking-wider">
+                      Select Project Scope
                     </div>
-                  ) : (
-                    projects.map((p) => (
-                      <button
-                        key={p.id}
-                        onClick={() => {
-                          setActiveProjectId(p.id);
-                          setShowProjectPicker(false);
-                        }}
-                        className={`w-full text-left px-2 py-1.5 rounded text-xs truncate transition-colors flex items-center gap-2 ${
-                          projectId === p.id
-                            ? "bg-[#A68B5B]/20 text-white font-medium"
-                            : "text-zinc-300 hover:bg-zinc-800"
-                        }`}
-                      >
-                        <Building2 className="h-3 w-3 text-[#A68B5B] shrink-0" />
-                        <span className="truncate">{p.name}</span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
+                    {projects.length === 0 ? (
+                      <div className="p-2 text-xs text-zinc-500 italic">
+                        No projects found
+                      </div>
+                    ) : (
+                      projects.map((p) => (
+                        <button
+                          key={p.id}
+                          onClick={() => {
+                            setActiveProjectId(p.id);
+                            setShowProjectPicker(false);
+                          }}
+                          className={`w-full text-left px-2 py-1.5 rounded text-xs truncate transition-colors flex items-center gap-2 ${
+                            projectId === p.id
+                              ? "bg-[#A68B5B]/20 text-white font-medium"
+                              : "text-zinc-300 hover:bg-zinc-800"
+                          }`}
+                        >
+                          <Building2 className="h-3 w-3 text-[#A68B5B] shrink-0" />
+                          <span className="truncate">{p.name}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <span className="text-zinc-600 text-xs">•</span>
+
+              {/* Conversation history picker pill */}
+              <div className="relative">
+                <button
+                  onClick={() => {
+                    setShowConversationPicker(!showConversationPicker);
+                    setShowProjectPicker(false);
+                  }}
+                  className="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-white transition-colors truncate max-w-[130px] sm:max-w-[160px]"
+                  title={activeChatTitle}
+                  aria-label="Previous chats"
+                >
+                  <MessageSquare className="h-3 w-3 text-[#A68B5B] shrink-0" />
+                  <span className="truncate">{activeChatTitle}</span>
+                  <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
+                </button>
+
+                {showConversationPicker && (
+                  <div className="absolute top-full left-0 mt-1 w-72 max-h-64 overflow-y-auto bg-[#161616] border border-[#2A2A2A] rounded-lg shadow-xl z-50 p-1 space-y-1">
+                    <button
+                      onClick={() => {
+                        newChat();
+                        setShowConversationPicker(false);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded text-xs text-[#A68B5B] hover:bg-[#A68B5B]/15 transition-colors flex items-center gap-2 font-medium"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>New Chat</span>
+                    </button>
+
+                    <div className="border-t border-zinc-800/80 my-1" />
+
+                    <div className="px-2 py-0.5 text-[10px] uppercase font-bold text-zinc-500 tracking-wider">
+                      Recent Chats
+                    </div>
+
+                    {isLoadingConversations ? (
+                      <div className="p-3 text-center text-xs text-zinc-500 flex items-center justify-center gap-2">
+                        <RefreshCw className="h-3 w-3 animate-spin text-[#A68B5B]" />
+                        <span>Loading chats...</span>
+                      </div>
+                    ) : conversations.length === 0 ? (
+                      <div className="p-2 text-xs text-zinc-500 italic">
+                        No past conversations
+                      </div>
+                    ) : (
+                      conversations.map((c) => (
+                        <div
+                          key={c.id}
+                          className={`group flex items-center justify-between px-2 py-1.5 rounded text-xs transition-colors cursor-pointer ${
+                            activeConversationId === c.id
+                              ? "bg-[#A68B5B]/20 text-white font-medium"
+                              : "text-zinc-300 hover:bg-zinc-800"
+                          }`}
+                          onClick={() => {
+                            switchConversation(c.id);
+                            setShowConversationPicker(false);
+                          }}
+                        >
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <MessageSquare className="h-3 w-3 text-[#A68B5B] shrink-0" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs leading-tight">
+                                {c.title || "Conversation"}
+                              </p>
+                              <p className="text-[10px] text-zinc-500">
+                                {formatRelativeTime(c.updatedAt)}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteConversation(c.id);
+                            }}
+                            className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 text-zinc-500 transition-opacity"
+                            title="Delete conversation"
+                            aria-label={`Delete conversation ${c.title || c.id}`}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
 
         {/* Header Action Buttons */}
         <div className="flex items-center gap-1 text-zinc-400">
+          <button
+            onClick={newChat}
+            className="px-2 py-1 flex items-center gap-1 bg-[#A68B5B]/10 hover:bg-[#A68B5B]/20 text-[#A68B5B] border border-[#A68B5B]/30 rounded-lg text-xs font-medium transition-colors"
+            title="Start new chat"
+            aria-label="New chat"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">New Chat</span>
+          </button>
+
           {messages.length > 0 && (
             <button
               onClick={clearChat}
@@ -249,7 +383,14 @@ export function PillarAIChat({ projectId: propProjectId }: PillarAIChatProps) {
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto p-4 space-y-4 scroll-smooth scrollbar-thin scrollbar-thumb-zinc-800"
       >
-        {messages.length === 0 ? (
+        {isLoadingHistory ? (
+          <div className="h-full flex flex-col justify-center items-center text-center px-4 py-8 space-y-3">
+            <RefreshCw className="h-6 w-6 text-[#A68B5B] animate-spin" />
+            <span className="text-xs text-zinc-400">
+              Loading conversation history...
+            </span>
+          </div>
+        ) : messages.length === 0 ? (
           /* Empty State */
           <div className="h-full flex flex-col justify-center items-center text-center px-4 py-8 space-y-6">
             <div className="relative">

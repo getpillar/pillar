@@ -10,6 +10,12 @@ import { pillarAIApi } from "@/lib/api/pillar-ai.api";
 vi.mock("@/lib/api/pillar-ai.api", () => ({
   pillarAIApi: {
     chat: vi.fn(),
+    getConversations: vi.fn().mockResolvedValue({ conversations: [] }),
+    getConversation: vi.fn().mockResolvedValue({ id: "conv-1", messages: [] }),
+    createConversation: vi.fn(),
+    deleteConversation: vi
+      .fn()
+      .mockResolvedValue({ success: true, conversationId: "conv-1" }),
   },
 }));
 
@@ -38,6 +44,10 @@ describe("PillarAIChat Component", () => {
       isOpen: true,
       isExpanded: false,
       activeProjectId: "proj-101",
+      activeConversationId: null,
+      conversations: [],
+      isLoadingConversations: false,
+      isLoadingHistory: false,
       messages: [],
       isThinking: false,
       thinkingStep: "Analyzing project data...",
@@ -216,5 +226,135 @@ describe("PillarAIChat Component", () => {
     await user.click(closeButton);
 
     expect(usePillarAIChatStore.getState().isOpen).toBe(false);
+  });
+
+  it("allows switching to a previous conversation and loads its messages", async () => {
+    vi.mocked(pillarAIApi.getConversations).mockResolvedValueOnce({
+      conversations: [
+        {
+          id: "conv-101",
+          tenantId: "tenant-1",
+          projectId: "proj-101",
+          userId: "user-1",
+          title: "CPM Delay Inspection",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    vi.mocked(pillarAIApi.getConversation).mockResolvedValueOnce({
+      id: "conv-101",
+      tenantId: "tenant-1",
+      projectId: "proj-101",
+      userId: "user-1",
+      title: "CPM Delay Inspection",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      messages: [
+        {
+          id: "m-10",
+          conversationId: "conv-101",
+          tenantId: "tenant-1",
+          role: "user",
+          content: "What are the delays?",
+          createdAt: new Date().toISOString(),
+        },
+        {
+          id: "m-11",
+          conversationId: "conv-101",
+          tenantId: "tenant-1",
+          role: "assistant",
+          content: "Critical path delayed by 5 days.",
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    const user = userEvent.setup();
+    renderComponent();
+
+    // Open conversation selector dropdown
+    const convPickerBtn = screen.getByRole("button", {
+      name: /previous chats/i,
+    });
+    await user.click(convPickerBtn);
+
+    // Click on the conversation item
+    const convOption = await screen.findByText("CPM Delay Inspection");
+    await user.click(convOption);
+
+    // Verify getConversation was called with the selected ID
+    await waitFor(() => {
+      expect(pillarAIApi.getConversation).toHaveBeenCalledWith("conv-101");
+    });
+
+    // Verify messages loaded
+    await waitFor(() => {
+      expect(screen.getByText("What are the delays?")).toBeInTheDocument();
+      expect(
+        screen.getByText("Critical path delayed by 5 days."),
+      ).toBeInTheDocument();
+    });
+    expect(usePillarAIChatStore.getState().activeConversationId).toBe(
+      "conv-101",
+    );
+  });
+
+  it("resets active conversation and clears messages when '+ New Chat' is clicked", async () => {
+    usePillarAIChatStore.setState({
+      activeConversationId: "conv-101",
+      messages: [
+        {
+          id: "m-1",
+          role: "user",
+          content: "Existing chat message",
+          timestamp: new Date().toISOString(),
+          status: "complete",
+        },
+      ],
+    });
+
+    const user = userEvent.setup();
+    renderComponent();
+
+    expect(screen.getByText("Existing chat message")).toBeInTheDocument();
+
+    const newChatBtn = screen.getByRole("button", { name: /new chat/i });
+    await user.click(newChatBtn);
+
+    expect(screen.queryByText("Existing chat message")).not.toBeInTheDocument();
+    expect(usePillarAIChatStore.getState().activeConversationId).toBeNull();
+    expect(
+      screen.getByText("How can PillarAI assist your project?"),
+    ).toBeInTheDocument();
+  });
+
+  it("passes active conversationId when sending chat message", async () => {
+    usePillarAIChatStore.setState({
+      activeConversationId: "conv-active-777",
+    });
+
+    vi.mocked(pillarAIApi.chat).mockResolvedValueOnce({
+      response: "Grounded response",
+      conversationId: "conv-active-777",
+      timestamp: new Date().toISOString(),
+    });
+
+    const user = userEvent.setup();
+    renderComponent();
+
+    const textarea = screen.getByPlaceholderText(/Ask about CPM schedules/i);
+    await user.type(textarea, "Status update");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+
+    await waitFor(() => {
+      expect(pillarAIApi.chat).toHaveBeenCalledWith({
+        projectId: "proj-101",
+        message: "Status update",
+        conversationId: "conv-active-777",
+        history: [],
+      });
+    });
   });
 });

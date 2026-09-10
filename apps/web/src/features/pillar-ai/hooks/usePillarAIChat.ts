@@ -38,6 +38,10 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
     isOpen,
     isExpanded,
     activeProjectId,
+    activeConversationId,
+    conversations,
+    isLoadingConversations,
+    isLoadingHistory,
     messages,
     isThinking,
     thinkingStep,
@@ -46,9 +50,15 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
     toggleChat,
     toggleExpand,
     setActiveProjectId,
+    setActiveConversationId,
+    setConversations,
+    setIsLoadingConversations,
+    setIsLoadingHistory,
+    setMessages,
     addMessage,
     updateLastMessage,
     setIsThinking,
+    newConversation,
     clearMessages,
   } = usePillarAIChatStore();
 
@@ -61,6 +71,115 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
       setActiveProjectId(effectiveProjectId);
     }
   }, [effectiveProjectId, activeProjectId, setActiveProjectId]);
+
+  // Load conversations list for current project or tenant
+  const loadConversations = useCallback(
+    async (projId?: string | null) => {
+      setIsLoadingConversations(true);
+      try {
+        const res = await pillarAIApi.getConversations({
+          projectId: projId || undefined,
+          limit: 30,
+        });
+        setConversations(res.conversations || []);
+      } catch {
+        // Non-blocking fallback
+      } finally {
+        setIsLoadingConversations(false);
+      }
+    },
+    [setIsLoadingConversations, setConversations],
+  );
+
+  // Load conversations whenever the drawer opens or active project changes
+  useEffect(() => {
+    if (isOpen) {
+      loadConversations(effectiveProjectId || activeProjectId);
+    }
+  }, [isOpen, effectiveProjectId, activeProjectId, loadConversations]);
+
+  // Switch active conversation and hydrate messages from server
+  const switchConversation = useCallback(
+    async (conversationId: string) => {
+      if (conversationId === activeConversationId) return;
+      setActiveConversationId(conversationId);
+      setIsLoadingHistory(true);
+      try {
+        const conv = await pillarAIApi.getConversation(conversationId);
+        if (conv.projectId && conv.projectId !== activeProjectId) {
+          setActiveProjectId(conv.projectId);
+        }
+        const mappedMessages: PillarChatMessage[] = (conv.messages || []).map(
+          (msg) => ({
+            id: msg.id,
+            role: msg.role as "user" | "assistant" | "system",
+            content: msg.content,
+            timestamp:
+              typeof msg.createdAt === "string"
+                ? msg.createdAt
+                : new Date(msg.createdAt).toISOString(),
+            status: "complete" as const,
+            metadata: (msg.metadata as PillarChatMessage["metadata"]) || {
+              usage: {
+                inputTokens: msg.inputTokens ?? undefined,
+                outputTokens: msg.outputTokens ?? undefined,
+              },
+              estimatedCostUsd: msg.estimatedCostUsd ?? undefined,
+              durationMs: msg.durationMs ?? undefined,
+              runId: msg.runId ?? undefined,
+            },
+          }),
+        );
+        setMessages(mappedMessages);
+      } catch (err: unknown) {
+        const errMsg =
+          err instanceof Error
+            ? err.message
+            : "Failed to load conversation history";
+        setMessages([
+          {
+            id: "err-" + Date.now(),
+            role: "assistant",
+            content: `⚠️ Unable to load conversation: ${errMsg}`,
+            timestamp: new Date().toISOString(),
+            status: "error",
+            error: errMsg,
+          },
+        ]);
+      } finally {
+        setIsLoadingHistory(false);
+      }
+    },
+    [
+      activeConversationId,
+      activeProjectId,
+      setActiveConversationId,
+      setActiveProjectId,
+      setIsLoadingHistory,
+      setMessages,
+    ],
+  );
+
+  // Start a fresh conversation
+  const newChat = useCallback(() => {
+    newConversation(effectiveProjectId || activeProjectId || undefined);
+  }, [newConversation, effectiveProjectId, activeProjectId]);
+
+  // Delete a conversation
+  const deleteConversation = useCallback(
+    async (conversationId: string) => {
+      try {
+        await pillarAIApi.deleteConversation(conversationId);
+        setConversations(conversations.filter((c) => c.id !== conversationId));
+        if (activeConversationId === conversationId) {
+          newChat();
+        }
+      } catch {
+        // Ignore deletion errors
+      }
+    },
+    [conversations, setConversations, activeConversationId, newChat],
+  );
 
   // Clean up any ongoing animations on unmount
   useEffect(() => {
@@ -210,6 +329,7 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
         const result = await pillarAIApi.chat({
           projectId: targetProjectId,
           message: trimmed,
+          conversationId: activeConversationId || undefined,
           history,
         });
 
@@ -217,6 +337,15 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
           clearInterval(thinkingIntervalRef.current);
           thinkingIntervalRef.current = null;
         }
+
+        if (
+          result.conversationId &&
+          result.conversationId !== activeConversationId
+        ) {
+          setActiveConversationId(result.conversationId);
+        }
+        // Refresh conversations list asynchronously
+        loadConversations(targetProjectId);
 
         const durationMs = Date.now() - startTime;
         streamTextProgressively(result.response, result, durationMs);
@@ -246,10 +375,13 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
     [
       effectiveProjectId,
       activeProjectId,
+      activeConversationId,
       isThinking,
       messages,
       addMessage,
       setIsThinking,
+      setActiveConversationId,
+      loadConversations,
       updateLastMessage,
       streamTextProgressively,
     ],
@@ -270,6 +402,10 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
     isOpen,
     isExpanded,
     projectId: effectiveProjectId || activeProjectId,
+    activeConversationId,
+    conversations,
+    isLoadingConversations,
+    isLoadingHistory,
     messages,
     isThinking,
     thinkingStep,
@@ -279,6 +415,9 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
     toggleChat,
     toggleExpand,
     setActiveProjectId,
+    switchConversation,
+    newChat,
+    deleteConversation,
     sendMessage,
     retryLastMessage,
     clearChat: clearMessages,
