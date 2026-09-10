@@ -32,6 +32,19 @@ const { mockPrisma } = vi.hoisted(() => {
     },
     tenantMembership: {
       findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([{ userId: "user-pm-1" }]),
+    },
+    project: {
+      findFirst: vi
+        .fn()
+        .mockResolvedValue({ id: "proj-1", createdBy: "user-owner-1" }),
+    },
+    notificationPreference: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    notification: {
+      create: vi.fn(),
+      createMany: vi.fn(),
     },
   };
   mock.$transaction = vi.fn(async (cb: unknown) => {
@@ -65,6 +78,15 @@ vi.mock("../common/redis.js", () => {
     redis: {
       publish: vi.fn().mockResolvedValue(1),
     },
+    createRedisConnection: vi.fn().mockReturnValue({}),
+  };
+});
+
+vi.mock("../common/queues.js", () => {
+  return {
+    notificationsQueue: {
+      add: vi.fn().mockResolvedValue({ id: "job-1" }),
+    },
   };
 });
 
@@ -84,6 +106,14 @@ describe("Autonomous Agent Approval Workflows Unit Tests (Phase 1 Task 1.2)", ()
 
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(prisma.tenantMembership.findMany).mockResolvedValue([
+      { userId: "user-pm-1" },
+    ] as never);
+    vi.mocked(prisma.project.findFirst).mockResolvedValue({
+      id: projectId,
+      name: "Commercial Tower A",
+      createdBy: "user-owner-1",
+    } as never);
   });
 
   it("should enforce safety limits on high cost/schedule impact actions", () => {

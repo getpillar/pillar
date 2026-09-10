@@ -3,6 +3,7 @@ import { redis } from "../common/redis.js";
 import { logger } from "../common/logger.js";
 import { enforceActionPolicy } from "./guardrails.js";
 import { calculateCardExpiration } from "./card-expiration.service.js";
+import { dispatchIntelligenceCardNotification } from "./intelligence-card-notification.service.js";
 
 export const COST_APPROVAL_THRESHOLD_USD = 5000;
 export const SCHEDULE_APPROVAL_THRESHOLD_DAYS = 3;
@@ -123,6 +124,19 @@ export async function evaluateAndProcessAutonomousAction(
         "[Autonomous Approval] Failed to publish Redis approval notification",
       );
     }
+
+    // Proactive enterprise notification dispatch (in-app and email)
+    await dispatchIntelligenceCardNotification({
+      tenantId,
+      projectId,
+      cardId: card.id,
+      title: cardTitle,
+      summary: card.summary,
+      severity,
+      cardType: "AUTONOMOUS_ACTION_APPROVAL",
+      actionType: action.type,
+      isApprovalRequired: true,
+    });
 
     return {
       requiresApproval: true,
