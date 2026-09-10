@@ -128,6 +128,36 @@ export interface PillarAIRunLog {
   createdAt: Date | string;
 }
 
+export interface AIConversation {
+  id: string;
+  tenantId: string;
+  projectId?: string | null;
+  userId: string;
+  title: string;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  messages?: AIMessage[];
+  _count?: {
+    messages: number;
+  };
+}
+
+export interface AIMessage {
+  id: string;
+  conversationId: string;
+  tenantId: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  modelUsed?: string | null;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  estimatedCostUsd?: number | null;
+  durationMs?: number | null;
+  runId?: string | null;
+  metadata?: Record<string, unknown> | null;
+  createdAt: Date | string;
+}
+
 export interface ChatMessage {
   role: "user" | "assistant" | "system";
   content: string;
@@ -136,17 +166,21 @@ export interface ChatMessage {
 export interface AIChatInput {
   projectId: string;
   message: string;
+  conversationId?: string;
   history?: ChatMessage[];
 }
 
 export interface AIChatResponse {
   response: string;
+  conversationId?: string;
+  messageId?: string;
   usage?: {
     inputTokens?: number;
     outputTokens?: number;
     estimatedCostUsd?: number;
   };
   runId?: string;
+  durationMs?: number;
   timestamp: string;
 }
 

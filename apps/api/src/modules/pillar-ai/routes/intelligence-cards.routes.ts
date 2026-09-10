@@ -207,17 +207,20 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
     }
   });
 
-  // POST /pillar-ai/chat — Conversational AI with project-scoped context
+  // POST /pillar-ai/chat — Conversational AI with project-scoped context & persistence
   fastify.post<{
     Body: {
       projectId: string;
       message: string;
+      conversationId?: string;
+      title?: string;
       history?: ChatMessage[];
     };
   }>("/chat", async (request, reply) => {
     const tenantId = request.tenantId;
     const userId = getUserId(request.user);
-    const { projectId, message, history } = request.body || {};
+    const { projectId, message, conversationId, title, history } =
+      request.body || {};
 
     if (!projectId || !message) {
       return reply.badRequest("projectId and message are required");
@@ -236,9 +239,58 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.notFound("Project not found or access denied");
     }
 
+    // Resolve existing conversation or create new one
+    let conversation;
+    if (conversationId) {
+      conversation = await prisma.aIConversation.findFirst({
+        where: { id: conversationId, tenantId },
+      });
+      if (!conversation) {
+        return reply.notFound("Conversation not found or access denied");
+      }
+    } else {
+      const convTitle =
+        title || (message.length > 50 ? `${message.slice(0, 47)}...` : message);
+      conversation = await prisma.aIConversation.create({
+        data: {
+          tenantId,
+          projectId,
+          userId: userId || "anonymous",
+          title: convTitle,
+        },
+      });
+    }
+
+    // Persist user message
+    await prisma.aIMessage.create({
+      data: {
+        conversationId: conversation.id,
+        tenantId,
+        role: "user",
+        content: message,
+      },
+    });
+
+    // If client did not provide history, load recent messages from DB
+    let effectiveHistory = history;
+    if (!effectiveHistory || effectiveHistory.length === 0) {
+      const previousMessages = await prisma.aIMessage.findMany({
+        where: { conversationId: conversation.id, tenantId },
+        orderBy: { createdAt: "asc" },
+        take: 20,
+      });
+
+      // Filter out the message we just created so we don't duplicate it in the prompt
+      effectiveHistory = previousMessages.slice(0, -1).map((m) => ({
+        role: m.role as "user" | "assistant" | "system",
+        content: m.content,
+      }));
+    }
+
     const aiPort = pillarAIConfig.port || 4100;
     const aiUrl = `http://127.0.0.1:${aiPort}/chat`;
 
+    const startTime = Date.now();
     try {
       const response = await fetch(aiUrl, {
         method: "POST",
@@ -248,9 +300,11 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
           userId,
           projectId,
           message,
-          history,
+          history: effectiveHistory,
         }),
       });
+
+      const durationMs = Date.now() - startTime;
 
       if (!response.ok) {
         const errorText = await response.text();
@@ -261,7 +315,34 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const data = (await response.json()) as AIChatResponse;
-      return data;
+
+      // Persist assistant message
+      const assistantMessage = await prisma.aIMessage.create({
+        data: {
+          conversationId: conversation.id,
+          tenantId,
+          role: "assistant",
+          content: data.response,
+          inputTokens: data.usage?.inputTokens ?? null,
+          outputTokens: data.usage?.outputTokens ?? null,
+          estimatedCostUsd: data.usage?.estimatedCostUsd ?? null,
+          durationMs: data.durationMs ?? durationMs,
+          runId: data.runId ?? null,
+        },
+      });
+
+      // Update conversation updatedAt timestamp
+      await prisma.aIConversation.update({
+        where: { id: conversation.id },
+        data: { updatedAt: new Date() },
+      });
+
+      return {
+        ...data,
+        conversationId: conversation.id,
+        messageId: assistantMessage.id,
+        durationMs: data.durationMs ?? durationMs,
+      };
     } catch (err: unknown) {
       request.log.error(
         { err, projectId, tenantId },
@@ -271,6 +352,154 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
         "Failed to communicate with PillarAI engine",
       );
     }
+  });
+
+  // GET /pillar-ai/conversations — List chat conversations
+  fastify.get<{
+    Querystring: {
+      projectId?: string;
+      limit?: number;
+      page?: number;
+    };
+  }>("/conversations", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const userId = getUserId(request.user);
+    const { projectId, limit = 20, page = 1 } = request.query;
+
+    if (!tenantId) {
+      return reply.badRequest("tenantId context is required");
+    }
+
+    const take = Math.min(Math.max(Number(limit), 1), 50);
+    const skip = (Math.max(Number(page), 1) - 1) * take;
+
+    const where: Record<string, unknown> = {
+      tenantId,
+      ...(projectId ? { projectId } : {}),
+      ...(userId ? { userId } : {}),
+    };
+
+    const [conversations, total] = await Promise.all([
+      prisma.aIConversation.findMany({
+        where,
+        orderBy: { updatedAt: "desc" },
+        take,
+        skip,
+        include: {
+          _count: {
+            select: { messages: true },
+          },
+          messages: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
+      }),
+      prisma.aIConversation.count({ where }),
+    ]);
+
+    return {
+      conversations,
+      pagination: {
+        page: Number(page),
+        limit: take,
+        total,
+        totalPages: Math.ceil(total / take),
+      },
+    };
+  });
+
+  // GET /pillar-ai/conversations/:conversationId — Get conversation with messages
+  fastify.get<{
+    Params: { conversationId: string };
+  }>("/conversations/:conversationId", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const { conversationId } = request.params;
+
+    if (!tenantId) {
+      return reply.badRequest("tenantId context is required");
+    }
+
+    const conversation = await prisma.aIConversation.findFirst({
+      where: { id: conversationId, tenantId },
+      include: {
+        messages: {
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    });
+
+    if (!conversation) {
+      return reply.notFound("Conversation not found or access denied");
+    }
+
+    return conversation;
+  });
+
+  // POST /pillar-ai/conversations — Create a new conversation thread
+  fastify.post<{
+    Body: {
+      projectId?: string;
+      title?: string;
+    };
+  }>("/conversations", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const userId = getUserId(request.user);
+    const { projectId, title } = request.body || {};
+
+    if (!tenantId) {
+      return reply.badRequest("tenantId context is required");
+    }
+
+    if (projectId) {
+      const project = await prisma.project.findFirst({
+        where: { id: projectId, tenantId },
+      });
+      if (!project) {
+        return reply.notFound("Project not found or access denied");
+      }
+    }
+
+    const conversation = await prisma.aIConversation.create({
+      data: {
+        tenantId,
+        projectId: projectId || null,
+        userId: userId || "anonymous",
+        title: title || "New Conversation",
+      },
+    });
+
+    return reply.status(201).send(conversation);
+  });
+
+  // DELETE /pillar-ai/conversations/:conversationId — Delete conversation thread
+  fastify.delete<{
+    Params: { conversationId: string };
+  }>("/conversations/:conversationId", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const { conversationId } = request.params;
+
+    if (!tenantId) {
+      return reply.badRequest("tenantId context is required");
+    }
+
+    const conversation = await prisma.aIConversation.findFirst({
+      where: { id: conversationId, tenantId },
+    });
+
+    if (!conversation) {
+      return reply.notFound("Conversation not found or access denied");
+    }
+
+    await prisma.aIMessage.deleteMany({
+      where: { conversationId, tenantId },
+    });
+
+    await prisma.aIConversation.delete({
+      where: { id: conversationId },
+    });
+
+    return { success: true, conversationId };
   });
 
   // GET /pillar-ai/cards — List intelligence cards

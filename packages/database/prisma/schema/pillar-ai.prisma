@@ -124,3 +124,46 @@ model OrgLearningPattern {
   @@index([tenantId, category])
   @@map("org_learning_patterns")
 }
+
+model AIConversation {
+  id        String   @id @default(uuid())
+  tenantId  String
+  projectId String?
+  userId    String
+  title     String   @default("New Conversation") @db.VarChar(255)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages AIMessage[]
+
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([userId])
+  @@index([tenantId, projectId])
+  @@index([tenantId, userId])
+  @@map("ai_conversations")
+}
+
+model AIMessage {
+  id               String   @id @default(uuid())
+  conversationId   String
+  tenantId         String
+  role             String   @db.VarChar(20) // user | assistant | system
+  content          String   @db.Text
+  modelUsed        String?  @db.VarChar(100)
+  inputTokens      Int?
+  outputTokens     Int?
+  estimatedCostUsd Decimal? @db.Decimal(10, 6)
+  durationMs       Int?
+  runId            String?  @db.VarChar(100)
+  metadata         Json?
+  createdAt        DateTime @default(now())
+
+  conversation AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([tenantId])
+  @@index([createdAt])
+  @@map("ai_messages")
+}
+

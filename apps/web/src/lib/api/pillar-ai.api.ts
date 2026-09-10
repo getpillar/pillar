@@ -2,6 +2,8 @@ import { api } from "@/lib/api/core";
 import type {
   AIChatInput,
   AIChatResponse,
+  AIConversation,
+  AIMessage,
   EmbedDocumentInput,
   EmbedDocumentResponse,
   AICostAggregationParams,
@@ -129,6 +131,46 @@ export const pillarAIApi = {
 
   getStreamTicket: async (): Promise<{ ticket: string }> => {
     const res = await api.post<{ ticket: string }>("/pillar-ai/stream/ticket");
+    return res.data;
+  },
+
+  getConversations: async (params?: {
+    projectId?: string;
+    limit?: number;
+  }): Promise<{ conversations: AIConversation[] }> => {
+    const res = await api.get<{ conversations: AIConversation[] }>(
+      "/pillar-ai/conversations",
+      { params },
+    );
+    return res.data;
+  },
+
+  getConversation: async (
+    conversationId: string,
+  ): Promise<AIConversation & { messages: AIMessage[] }> => {
+    const res = await api.get<AIConversation & { messages: AIMessage[] }>(
+      `/pillar-ai/conversations/${conversationId}`,
+    );
+    return res.data;
+  },
+
+  createConversation: async (data?: {
+    projectId?: string;
+    title?: string;
+  }): Promise<AIConversation> => {
+    const res = await api.post<AIConversation>(
+      "/pillar-ai/conversations",
+      data || {},
+    );
+    return res.data;
+  },
+
+  deleteConversation: async (
+    conversationId: string,
+  ): Promise<{ success: boolean; conversationId: string }> => {
+    const res = await api.delete<{ success: boolean; conversationId: string }>(
+      `/pillar-ai/conversations/${conversationId}`,
+    );
     return res.data;
   },
 };
