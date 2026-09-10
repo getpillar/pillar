@@ -1,11 +1,12 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { prisma, Prisma } from "@pillar/database";
-import { redis } from "@/common/redis.js";
+import { redis } from "../../common/redis.js";
 import { enforceActionPolicy } from "../../domain/guardrails.js";
 import { calculateCardExpiration } from "../../domain/card-expiration.service.js";
-import { logger } from "@/common/logger.js";
-import { traceAsync } from "@/common/tracer.js";
+import { dispatchIntelligenceCardNotification } from "../../domain/intelligence-card-notification.service.js";
+import { logger } from "../../common/logger.js";
+import { traceAsync } from "../../common/tracer.js";
 
 const RecommendedActionSchema = z.object({
   actionId: z.string(),
@@ -123,6 +124,18 @@ export const createIntelligenceCardTool = createTool({
             "[PillarAI] Redis publish failed for intelligence card notification",
           );
         }
+
+        // Proactive enterprise notification dispatch (in-app and email)
+        await dispatchIntelligenceCardNotification({
+          tenantId,
+          projectId,
+          cardId: card.id,
+          title,
+          summary,
+          severity,
+          cardType,
+          isApprovalRequired: false,
+        });
 
         return {
           cardId: card.id,
