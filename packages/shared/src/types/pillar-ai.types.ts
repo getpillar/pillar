@@ -206,6 +206,19 @@ export interface EmbedDocumentResponse {
   message: string;
 }
 
+export interface EmbedDocumentJobData {
+  tenantId: string;
+  projectId?: string;
+  documentId: string;
+  documentName: string;
+  documentType?: string;
+  storagePath?: string | null;
+  mimeType?: string | null;
+  tags?: string[];
+  versionNumber?: number;
+  userId?: string | null;
+}
+
 export interface DocumentSearchResult {
   documentId: string;
   documentName: string;
