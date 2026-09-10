@@ -93,6 +93,60 @@ const jobProcessor = async (job: Job) => {
           );
           await analyzeDomainEventWorkflow.execute(job.data);
           break;
+        case "embed-document": {
+          const {
+            documentId,
+            documentName,
+            documentType = "general",
+            projectId,
+            storagePath,
+            mimeType,
+            tags,
+            versionNumber,
+            changeNotes,
+          } = job.data;
+
+          logger.info(
+            { documentId, documentName, documentType, tenantId, projectId },
+            "[PillarAI Worker] Processing automated document embedding",
+          );
+
+          const { extractDocumentContent } =
+            await import("./domain/document-extractor.service.js");
+          const { ingestDocumentChunks } =
+            await import("./domain/embedding.service.js");
+
+          const content = await extractDocumentContent({
+            documentName,
+            documentType,
+            projectId,
+            storagePath,
+            mimeType,
+            tags,
+            versionNumber,
+            changeNotes,
+          });
+
+          const result = await ingestDocumentChunks({
+            tenantId,
+            projectId,
+            documentId,
+            documentName,
+            documentType,
+            content,
+          });
+
+          logger.info(
+            {
+              documentId,
+              documentName,
+              tenantId,
+              chunksIngested: result.chunksIngested,
+            },
+            "[PillarAI Worker] Automated document embedding completed successfully",
+          );
+          break;
+        }
         default:
           logger.warn(
             { jobName: job.name, jobId: job.id },
