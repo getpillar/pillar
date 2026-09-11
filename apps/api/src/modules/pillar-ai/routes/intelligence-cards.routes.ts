@@ -215,11 +215,12 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
       conversationId?: string;
       title?: string;
       history?: ChatMessage[];
+      stream?: boolean;
     };
   }>("/chat", async (request, reply) => {
     const tenantId = request.tenantId;
     const userId = getUserId(request.user);
-    const { projectId, message, conversationId, title, history } =
+    const { projectId, message, conversationId, title, history, stream } =
       request.body || {};
 
     if (!projectId || !message) {
@@ -291,6 +292,220 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
     const aiUrl = `http://127.0.0.1:${aiPort}/chat`;
 
     const startTime = Date.now();
+    const isStreaming =
+      Boolean(stream) ||
+      (request.headers.accept?.includes("text/event-stream") ?? false);
+
+    if (isStreaming) {
+      reply.raw.setHeader("Content-Type", "text/event-stream");
+      reply.raw.setHeader("Cache-Control", "no-cache, no-transform");
+      reply.raw.setHeader("Connection", "keep-alive");
+      reply.raw.setHeader(
+        "Access-Control-Allow-Origin",
+        serverConfig.corsOrigin[0] ?? "*",
+      );
+      reply.raw.flushHeaders();
+
+      // Send initial start event with conversation ID
+      reply.raw.write(
+        `data: ${JSON.stringify({ type: "start", conversationId: conversation.id })}\n\n`,
+      );
+
+      const controller = new AbortController();
+      request.raw.on("close", () => {
+        if (!controller.signal.aborted) {
+          controller.abort();
+        }
+      });
+
+      try {
+        const response = await fetch(aiUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream",
+          },
+          body: JSON.stringify({
+            tenantId,
+            userId,
+            projectId,
+            message,
+            history: effectiveHistory,
+            stream: true,
+          }),
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          reply.raw.write(
+            `data: ${JSON.stringify({
+              type: "error",
+              error: `PillarAI microservice returned an error (${response.status}): ${errorText}`,
+            })}\n\n`,
+          );
+          reply.raw.end();
+          return;
+        }
+
+        let accumulatedText = "";
+        let donePayload: {
+          type: "done";
+          response?: string;
+          usage?: {
+            inputTokens?: number;
+            outputTokens?: number;
+            estimatedCostUsd?: number;
+          };
+          runId?: string;
+          durationMs?: number;
+          timestamp?: string;
+        } | null = null;
+        let buffer = "";
+
+        if (response.body) {
+          if (
+            typeof (response.body as unknown as { getReader: unknown })
+              .getReader === "function"
+          ) {
+            const reader = (
+              response.body as unknown as {
+                getReader: () => ReadableStreamDefaultReader<Uint8Array>;
+              }
+            ).getReader();
+            const decoder = new TextDecoder();
+            let isDone = false;
+            try {
+              while (!isDone) {
+                const { done, value } = await reader.read();
+                if (done) {
+                  isDone = true;
+                  break;
+                }
+                buffer += decoder.decode(value, { stream: true });
+                const parts = buffer.split("\n\n");
+                buffer = parts.pop() ?? "";
+
+                for (const part of parts) {
+                  const trimmed = part.trim();
+                  if (!trimmed) continue;
+                  if (trimmed === "data: [DONE]") continue;
+                  if (trimmed.startsWith("data: ")) {
+                    try {
+                      const parsed = JSON.parse(trimmed.slice(6));
+                      if (parsed.type === "token" && parsed.token) {
+                        accumulatedText += parsed.token;
+                        reply.raw.write(`data: ${JSON.stringify(parsed)}\n\n`);
+                      } else if (parsed.type === "done") {
+                        donePayload = parsed;
+                      } else if (parsed.type === "error") {
+                        reply.raw.write(`data: ${JSON.stringify(parsed)}\n\n`);
+                      }
+                    } catch {
+                      // skip non-json
+                    }
+                  }
+                }
+              }
+            } finally {
+              reader.releaseLock();
+            }
+          } else if (Symbol.asyncIterator in (response.body as object)) {
+            const decoder = new TextDecoder();
+            for await (const chunk of response.body as AsyncIterable<
+              Uint8Array | string
+            >) {
+              buffer +=
+                typeof chunk === "string"
+                  ? chunk
+                  : decoder.decode(chunk, { stream: true });
+              const parts = buffer.split("\n\n");
+              buffer = parts.pop() ?? "";
+
+              for (const part of parts) {
+                const trimmed = part.trim();
+                if (!trimmed) continue;
+                if (trimmed === "data: [DONE]") continue;
+                if (trimmed.startsWith("data: ")) {
+                  try {
+                    const parsed = JSON.parse(trimmed.slice(6));
+                    if (parsed.type === "token" && parsed.token) {
+                      accumulatedText += parsed.token;
+                      reply.raw.write(`data: ${JSON.stringify(parsed)}\n\n`);
+                    } else if (parsed.type === "done") {
+                      donePayload = parsed;
+                    } else if (parsed.type === "error") {
+                      reply.raw.write(`data: ${JSON.stringify(parsed)}\n\n`);
+                    }
+                  } catch {
+                    // skip non-json
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        const durationMs = Date.now() - startTime;
+        const finalResponseText =
+          donePayload?.response || accumulatedText || "";
+
+        // Persist assistant message
+        const assistantMessage = await prisma.aIMessage.create({
+          data: {
+            conversationId: conversation.id,
+            tenantId,
+            role: "assistant",
+            content: finalResponseText,
+            inputTokens: donePayload?.usage?.inputTokens ?? null,
+            outputTokens: donePayload?.usage?.outputTokens ?? null,
+            estimatedCostUsd: donePayload?.usage?.estimatedCostUsd ?? null,
+            durationMs: donePayload?.durationMs ?? durationMs,
+            runId: donePayload?.runId ?? null,
+          },
+        });
+
+        // Update conversation updatedAt timestamp
+        await prisma.aIConversation.update({
+          where: { id: conversation.id },
+          data: { updatedAt: new Date() },
+        });
+
+        // Send enriched final done event
+        reply.raw.write(
+          `data: ${JSON.stringify({
+            type: "done",
+            response: finalResponseText,
+            conversationId: conversation.id,
+            messageId: assistantMessage.id,
+            usage: donePayload?.usage,
+            runId: donePayload?.runId,
+            durationMs: donePayload?.durationMs ?? durationMs,
+            timestamp: new Date().toISOString(),
+          })}\n\n`,
+        );
+
+        reply.raw.write("data: [DONE]\n\n");
+        reply.raw.end();
+        return;
+      } catch (err: unknown) {
+        request.log.error(
+          { err, projectId, tenantId },
+          "Failed during PillarAI streaming chat",
+        );
+        const errMsg =
+          err instanceof Error
+            ? err.message
+            : "Failed to communicate with PillarAI engine";
+        reply.raw.write(
+          `data: ${JSON.stringify({ type: "error", error: errMsg })}\n\n`,
+        );
+        reply.raw.end();
+        return;
+      }
+    }
+
+    // Standard Non-streaming request flow
     try {
       const response = await fetch(aiUrl, {
         method: "POST",

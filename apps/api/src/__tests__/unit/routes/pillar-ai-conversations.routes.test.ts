@@ -397,5 +397,161 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
         globalThis.fetch = originalFetch;
       }
     });
+
+    it("streams response via SSE when stream: true, piping tokens and persisting upon completion", async () => {
+      const originalFetch = globalThis.fetch;
+
+      const sseChunks = [
+        'data: {"type":"token","token":"Critical "}\n\n',
+        'data: {"type":"token","token":"path delay "}\n\n',
+        'data: {"type":"token","token":"detected."}\n\n',
+        `data: ${JSON.stringify({
+          type: "done",
+          response: "Critical path delay detected.",
+          usage: {
+            inputTokens: 180,
+            outputTokens: 30,
+            estimatedCostUsd: 0.0001,
+          },
+          runId: "run-stream-777",
+          durationMs: 450,
+          timestamp: new Date().toISOString(),
+        })}\n\n`,
+        "data: [DONE]\n\n",
+      ];
+
+      const encoder = new TextEncoder();
+      const mockStream = new ReadableStream({
+        start(controller) {
+          for (const chunk of sseChunks) {
+            controller.enqueue(encoder.encode(chunk));
+          }
+          controller.close();
+        },
+      });
+
+      globalThis.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: mockStream,
+      });
+
+      try {
+        vi.mocked(prisma.aIConversation.findFirst).mockResolvedValueOnce({
+          id: "conv-stream-1",
+          tenantId: mockTenantId,
+        } as any);
+
+        vi.mocked(prisma.aIMessage.create)
+          .mockResolvedValueOnce({
+            id: "msg-user-stream",
+            conversationId: "conv-stream-1",
+            tenantId: mockTenantId,
+            role: "user",
+            content: "Check delays",
+          } as any)
+          .mockResolvedValueOnce({
+            id: "msg-asst-stream",
+            conversationId: "conv-stream-1",
+            tenantId: mockTenantId,
+            role: "assistant",
+            content: "Critical path delay detected.",
+          } as any);
+
+        vi.mocked(prisma.aIMessage.findMany).mockResolvedValueOnce([]);
+        vi.mocked(prisma.aIConversation.update).mockResolvedValueOnce(
+          {} as any,
+        );
+
+        const res = await app.inject({
+          method: "POST",
+          url: "/pillar-ai/chat",
+          payload: {
+            projectId: mockProjectId,
+            conversationId: "conv-stream-1",
+            message: "Check delays",
+            stream: true,
+          },
+        });
+
+        expect(res.statusCode).toBe(200);
+        expect(res.headers["content-type"]).toContain("text/event-stream");
+        expect(res.body).toContain('data: {"type":"start"');
+        expect(res.body).toContain(
+          'data: {"type":"token","token":"Critical "}',
+        );
+        expect(res.body).toContain(
+          'data: {"type":"token","token":"path delay "}',
+        );
+        expect(res.body).toContain(
+          'data: {"type":"token","token":"detected."}',
+        );
+        expect(res.body).toContain('data: {"type":"done"');
+        expect(res.body).toContain("data: [DONE]");
+
+        // Verify assistant message was persisted with full accumulated text and token metrics
+        expect(prisma.aIMessage.create).toHaveBeenCalledWith({
+          data: {
+            conversationId: "conv-stream-1",
+            tenantId: mockTenantId,
+            role: "assistant",
+            content: "Critical path delay detected.",
+            inputTokens: 180,
+            outputTokens: 30,
+            estimatedCostUsd: 0.0001,
+            durationMs: 450,
+            runId: "run-stream-777",
+          },
+        });
+
+        // Verify conversation was updated
+        expect(prisma.aIConversation.update).toHaveBeenCalledWith({
+          where: { id: "conv-stream-1" },
+          data: { updatedAt: expect.any(Date) },
+        });
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it("handles microservice errors gracefully during streaming", async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = vi.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        text: async () => "PillarAI service unavailable",
+      });
+
+      try {
+        vi.mocked(prisma.aIConversation.findFirst).mockResolvedValueOnce({
+          id: "conv-stream-err",
+          tenantId: mockTenantId,
+        } as any);
+        vi.mocked(prisma.aIMessage.create).mockResolvedValueOnce({
+          id: "msg-user-err",
+        } as any);
+        vi.mocked(prisma.aIMessage.findMany).mockResolvedValueOnce([]);
+
+        const res = await app.inject({
+          method: "POST",
+          url: "/pillar-ai/chat",
+          payload: {
+            projectId: mockProjectId,
+            conversationId: "conv-stream-err",
+            message: "Check delays",
+            stream: true,
+          },
+        });
+
+        expect(res.statusCode).toBe(200);
+        expect(res.headers["content-type"]).toContain("text/event-stream");
+        expect(res.body).toContain('data: {"type":"error"');
+        expect(res.body).toContain(
+          "PillarAI microservice returned an error (503)",
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
   });
 });
