@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { pillarAIApi } from "@/lib/api/pillar-ai.api";
 import type { ChatMessage, AIChatResponse } from "@pillar/shared";
@@ -6,6 +6,7 @@ import {
   usePillarAIChatStore,
   type PillarChatMessage,
 } from "../stores/usePillarAIChatStore";
+import { usePillarAIServiceStatus } from "./usePillarAIServiceStatus";
 
 export const DEFAULT_SUGGESTED_PROMPTS = [
   "What are the top schedule risks and CPM delays on this project?",
@@ -61,6 +62,15 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
     newConversation,
     clearMessages,
   } = usePillarAIChatStore();
+
+  const [localDegradedError, setLocalDegradedError] = useState<string | null>(
+    null,
+  );
+  const serviceStatus = usePillarAIServiceStatus();
+
+  const isServiceDegraded =
+    serviceStatus.isDegraded || Boolean(localDegradedError);
+  const retryAfterSeconds = serviceStatus.retryAfterSeconds;
 
   const thinkingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const streamTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -382,6 +392,7 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
                 ) {
                   setActiveConversationId(doneEvent.conversationId);
                 }
+                setLocalDegradedError(null);
                 loadConversations(targetProjectId);
               },
             },
@@ -409,7 +420,9 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
           loadConversations(targetProjectId);
 
           const durationMs = Date.now() - startTime;
+          setLocalDegradedError(null);
           streamTextProgressively(result.response, result, durationMs);
+          return { success: true };
         }
       } catch (err: unknown) {
         if (thinkingIntervalRef.current) {
@@ -423,15 +436,45 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
             ? err.message
             : "An error occurred while communicating with PillarAI.";
 
+        interface AxiosLikeError {
+          response?: {
+            status?: number;
+            data?: {
+              code?: string;
+              message?: string;
+            };
+          };
+        }
+
+        const axiosErr = err as AxiosLikeError;
+        const errorData = axiosErr?.response?.data;
+        const statusCode = axiosErr?.response?.status;
+
+        const isCircuitOpen =
+          statusCode === 503 ||
+          errorData?.code === "LLM_CIRCUIT_OPEN" ||
+          errorMessage.includes("LLM_CIRCUIT_OPEN") ||
+          errorMessage.includes("Circuit Breaker") ||
+          errorMessage.includes("503") ||
+          errorMessage.includes("Service Unavailable") ||
+          errorMessage.includes("outage");
+
+        if (isCircuitOpen) {
+          setLocalDegradedError(errorMessage);
+        }
+
         updateLastMessage({
-          content:
-            "⚠️ **PillarAI Error**: Unable to complete reasoning. " +
-            (errorMessage.includes("Guardrail")
-              ? "The prompt violated security or safety guardrails."
-              : errorMessage),
+          content: isCircuitOpen
+            ? "⚡ **AI Reasoning Temporarily Paused**: Upstream AI intelligence providers are experiencing an outage or maintenance window. Your project schedules, tasks, and budgets remain fully intact and operational. The system will automatically resume once the circuit recovers."
+            : "⚠️ **PillarAI Error**: Unable to complete reasoning. " +
+              (errorMessage.includes("Guardrail")
+                ? "The prompt violated security or safety guardrails."
+                : errorMessage),
           status: "error",
           error: errorMessage,
         });
+
+        return { success: false, isCircuitOpen, error: errorMessage };
       }
     },
     [
@@ -473,6 +516,14 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
     isThinking,
     thinkingStep,
     suggestedPrompts,
+    isServiceDegraded,
+    degradationReason: localDegradedError || serviceStatus.errorMessage,
+    circuitBreakerState: serviceStatus.circuitBreakerState,
+    retryAfterSeconds,
+    checkServiceStatus: () => {
+      setLocalDegradedError(null);
+      serviceStatus.checkNow();
+    },
     openChat,
     closeChat,
     toggleChat,

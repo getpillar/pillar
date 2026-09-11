@@ -12,6 +12,7 @@ import {
   Check,
   Building2,
   AlertCircle,
+  AlertTriangle,
   RefreshCw,
   Clock,
   Coins,
@@ -57,6 +58,9 @@ export function PillarAIChat({ projectId: propProjectId }: PillarAIChatProps) {
     isThinking,
     thinkingStep,
     suggestedPrompts,
+    isServiceDegraded,
+    retryAfterSeconds,
+    checkServiceStatus,
     closeChat,
     toggleExpand,
     setActiveProjectId,
@@ -133,11 +137,21 @@ export function PillarAIChat({ projectId: propProjectId }: PillarAIChatProps) {
     setUserHasScrolledUp(!isAtBottom);
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!inputPrompt.trim() || isThinking) return;
-    sendMessage(inputPrompt);
+    const textToSend = inputPrompt;
+    if (isServiceDegraded) {
+      await sendMessage(textToSend);
+      return;
+    }
     setInputPrompt("");
     setUserHasScrolledUp(false);
+    const result = (await sendMessage(textToSend)) as
+      | { success: boolean; isCircuitOpen?: boolean }
+      | undefined;
+    if (result && !result.success && result.isCircuitOpen) {
+      setInputPrompt(textToSend);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -376,6 +390,43 @@ export function PillarAIChat({ projectId: propProjectId }: PillarAIChatProps) {
           </button>
         </div>
       </header>
+
+      {/* Graceful Degradation / Outage Notice */}
+      {isServiceDegraded && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-4 mt-3 p-3 rounded-xl bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent border border-amber-500/30 text-xs text-amber-200 flex items-start gap-2.5 animate-in fade-in duration-300 shrink-0"
+        >
+          <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="flex-1 space-y-1 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-amber-300">
+                AI Reasoning Paused (Graceful Degradation)
+              </span>
+              {retryAfterSeconds ? (
+                <span className="text-[10px] font-mono text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded shrink-0">
+                  Recovery probe in ~{retryAfterSeconds}s
+                </span>
+              ) : null}
+            </div>
+            <p className="text-[11px] text-zinc-300 leading-relaxed">
+              Upstream AI models are currently experiencing an outage or
+              maintenance. Core project operations, tasks, budgets, and change
+              orders remain 100% operational.
+            </p>
+            <div className="pt-1 flex items-center gap-3">
+              <button
+                onClick={checkServiceStatus}
+                className="text-[11px] text-amber-300 hover:text-amber-200 font-medium underline flex items-center gap-1 transition-colors"
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span>Check AI Recovery Status</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Messages Viewport */}
       <div
@@ -640,9 +691,11 @@ export function PillarAIChat({ projectId: propProjectId }: PillarAIChatProps) {
             onChange={(e) => setInputPrompt(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={
-              projectId
-                ? "Ask about CPM schedules, budget variance, RFIs, EVM..."
-                : "Select project above to query project data..."
+              isServiceDegraded
+                ? "AI reasoning is temporarily paused — you can still draft and save your query..."
+                : projectId
+                  ? "Ask about CPM schedules, budget variance, RFIs, EVM..."
+                  : "Select project above to query project data..."
             }
             rows={1}
             className="flex-1 bg-transparent text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 resize-none outline-none max-h-28 scrollbar-thin"
