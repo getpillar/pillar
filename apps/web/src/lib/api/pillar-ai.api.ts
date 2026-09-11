@@ -38,6 +38,23 @@ export interface ExecuteActionResponse {
   executedAt: string;
 }
 
+export interface PillarAIServiceHealth {
+  status: "healthy" | "degraded" | "unavailable";
+  available: boolean;
+  circuitBreaker?: {
+    state?: "CLOSED" | "OPEN" | "HALF_OPEN";
+    failureCount?: number;
+    successCount?: number;
+    nextAttemptTime?: number | null;
+  };
+  service?: string;
+  version?: string;
+  uptimeSeconds?: number;
+  enabled?: boolean;
+  error?: string;
+  timestamp: string;
+}
+
 export interface TriggerAnalysisResponse {
   success: boolean;
   message: string;
@@ -277,5 +294,23 @@ export const pillarAIApi = {
       `/pillar-ai/conversations/${conversationId}`,
     );
     return res.data;
+  },
+
+  getHealth: async (): Promise<PillarAIServiceHealth> => {
+    try {
+      const res = await api.get<PillarAIServiceHealth>("/pillar-ai/health");
+      return res.data;
+    } catch (err: unknown) {
+      return {
+        status: "unavailable",
+        available: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to connect to PillarAI service",
+        circuitBreaker: { state: "OPEN" },
+        timestamp: new Date().toISOString(),
+      };
+    }
   },
 };

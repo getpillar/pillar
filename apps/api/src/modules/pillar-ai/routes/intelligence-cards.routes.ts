@@ -29,6 +29,57 @@ function getUserId(requestUser: unknown): string | undefined {
 }
 
 export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
+  // GET /pillar-ai/health — Resilient PillarAI microservice and circuit breaker health check
+  fastify.get("/health", async (_request, reply) => {
+    const aiPort = pillarAIConfig.port || 4100;
+    const aiUrl = `http://127.0.0.1:${aiPort}/health`;
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3_000);
+
+      const response = await fetch(aiUrl, {
+        method: "GET",
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeoutId));
+
+      if (response.ok) {
+        const data = (await response.json()) as Record<string, unknown>;
+        const circuitBreaker =
+          (data.circuitBreaker as Record<string, unknown>) || {};
+        const isBreakerOpen = circuitBreaker.state === "OPEN";
+
+        return reply.send({
+          status: isBreakerOpen ? "degraded" : "healthy",
+          available: !isBreakerOpen,
+          circuitBreaker,
+          service: data.service || "pillar-ai",
+          enabled: data.enabled ?? true,
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      const errorText = await response.text().catch(() => "");
+      return reply.send({
+        status: "degraded",
+        available: false,
+        error: `AI microservice returned status ${response.status}`,
+        details: errorText,
+        circuitBreaker: { state: "OPEN" },
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err: unknown) {
+      return reply.send({
+        status: "unavailable",
+        available: false,
+        error:
+          err instanceof Error ? err.message : "AI microservice unreachable",
+        circuitBreaker: { state: "OPEN" },
+        timestamp: new Date().toISOString(),
+      });
+    }
+  });
+
   // GET /pillar-ai/costs — AI cost, token usage, and model performance aggregation
   fastify.get<{
     Querystring: { projectId?: string; startDate?: string; endDate?: string };

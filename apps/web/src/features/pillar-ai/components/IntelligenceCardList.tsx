@@ -11,7 +11,7 @@ import {
   ChevronRight,
   Clock,
   Loader2,
-  AlertOctagon,
+  AlertTriangle,
   RefreshCw,
 } from "lucide-react";
 
@@ -116,11 +116,27 @@ export function IntelligenceCardList({ projectId }: IntelligenceCardListProps) {
           <p className="text-xs">Fetching intelligence cards...</p>
         </div>
       ) : isError ? (
-        <div className="flex flex-col items-center justify-center p-12 bg-[#0A0A0A] border border-red-500/20 rounded-xl text-red-400 space-y-2">
-          <AlertOctagon className="h-6 w-6" />
-          <p className="text-sm font-medium">
-            Failed to load Intelligence Cards
-          </p>
+        <div className="flex flex-col items-center justify-center p-10 bg-amber-500/5 border border-amber-500/20 rounded-xl text-center space-y-3">
+          <div className="p-3 bg-amber-500/10 rounded-full text-amber-400">
+            <AlertTriangle className="h-6 w-6" />
+          </div>
+          <div className="space-y-1 max-w-md">
+            <h4 className="text-sm font-semibold text-white">
+              Intelligence Telemetry Offline
+            </h4>
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Real-time card generation and risk analyses are temporarily paused
+              while our AI services recover. All project schedules, financial
+              records, and field logs are 100% operational and safe.
+            </p>
+          </div>
+          <button
+            onClick={() => refetch()}
+            className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141414] border border-[#222] hover:border-[#A68B5B]/50 text-xs font-medium text-zinc-200 hover:text-white transition-colors"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-[#A68B5B]" />
+            <span>Retry Connection</span>
+          </button>
         </div>
       ) : filteredCards.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-12 bg-[#0A0A0A] border border-[#1A1A1A] rounded-xl text-zinc-500 space-y-2">

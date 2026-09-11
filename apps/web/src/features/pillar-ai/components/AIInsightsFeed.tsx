@@ -5,7 +5,14 @@ import { pillarAIApi } from "@/lib/api/pillar-ai.api";
 import { pillarAIKeys } from "@/lib/query-keys";
 import { CardSeverityBadge } from "./CardSeverityBadge";
 import { IntelligenceCardDetail } from "./IntelligenceCardDetail";
-import { Sparkles, ChevronRight, Loader2, ArrowRight } from "lucide-react";
+import {
+  Sparkles,
+  ChevronRight,
+  Loader2,
+  ArrowRight,
+  AlertCircle,
+  RefreshCw,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 
 interface AIInsightsFeedProps {
@@ -17,7 +24,7 @@ export function AIInsightsFeed({ projectId }: AIInsightsFeedProps) {
     null,
   );
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: pillarAIKeys.cardsList({ projectId, limit: 5 }),
     queryFn: () => pillarAIApi.getCards({ projectId, limit: 5 }),
     staleTime: 15_000,
@@ -48,6 +55,22 @@ export function AIInsightsFeed({ projectId }: AIInsightsFeedProps) {
         <div className="flex items-center justify-center p-6 text-zinc-500 space-x-2">
           <Loader2 className="h-4 w-4 animate-spin text-[#A68B5B]" />
           <span className="text-xs">Analyzing project telemetry...</span>
+        </div>
+      ) : isError ? (
+        <div className="p-4 rounded-lg bg-amber-500/5 border border-amber-500/20 text-center space-y-2">
+          <div className="flex items-center justify-center gap-1.5 text-xs text-amber-400 font-medium">
+            <AlertCircle className="h-3.5 w-3.5" />
+            <span>AI telemetry feed temporarily offline</span>
+          </div>
+          <p className="text-[11px] text-zinc-500">
+            Core project schedules and field logs are unaffected.
+          </p>
+          <button
+            onClick={() => refetch()}
+            className="text-[11px] text-[#A68B5B] hover:underline inline-flex items-center gap-1 transition-colors"
+          >
+            <RefreshCw className="h-2.5 w-2.5" /> Retry
+          </button>
         </div>
       ) : cards.length === 0 ? (
         <p className="text-xs text-zinc-500 italic p-4 text-center">
