@@ -1,6 +1,7 @@
 import { prisma } from "@pillar/database";
 import { pillarAIConfig } from "@pillar/config";
 import { logger } from "../common/logger.js";
+import { llmCircuitBreaker } from "../common/circuit-breaker.js";
 import type { DocumentSearchResult } from "@pillar/shared";
 
 /**
@@ -424,22 +425,13 @@ export async function generateEmbeddings(
   const allVectors: number[][] = [];
 
   for (const batch of batches) {
-    let batchVectors: number[][];
-    if (provider === "openai" || model.startsWith("text-embedding-3")) {
-      batchVectors = await callOpenAiEmbeddingApi(
-        batch,
-        model,
-        dimension,
-        effectiveApiKey,
-      );
-    } else {
-      batchVectors = await callGoogleEmbeddingApi(
-        batch,
-        model,
-        dimension,
-        effectiveApiKey,
-      );
-    }
+    const batchVectors = await llmCircuitBreaker.execute(async () => {
+      if (provider === "openai" || model.startsWith("text-embedding-3")) {
+        return callOpenAiEmbeddingApi(batch, model, dimension, effectiveApiKey);
+      } else {
+        return callGoogleEmbeddingApi(batch, model, dimension, effectiveApiKey);
+      }
+    });
     allVectors.push(...batchVectors);
   }
 

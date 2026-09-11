@@ -5,7 +5,11 @@ import helmet from "@fastify/helmet";
 import sensible from "@fastify/sensible";
 import { pillarAIConfig, serverConfig } from "@pillar/config";
 import { prisma, setDbLogger } from "@pillar/database";
-import { logger } from "@/common/logger.js";
+import { logger } from "./common/logger.js";
+import {
+  llmCircuitBreaker,
+  isProviderOutageError,
+} from "./common/circuit-breaker.js";
 
 setDbLogger(logger);
 
@@ -52,6 +56,7 @@ export async function buildApp() {
       service: "pillar-ai",
       enabled: pillarAIConfig.enabled,
       database: dbStatus,
+      circuitBreaker: llmCircuitBreaker.getStats(),
       timestamp: new Date().toISOString(),
     };
   });
@@ -80,6 +85,70 @@ export async function buildApp() {
     const isStreaming =
       Boolean(stream) ||
       (request.headers.accept?.includes("text/event-stream") ?? false);
+
+    // Fast-fail if upstream LLM provider circuit breaker is OPEN
+    if (!llmCircuitBreaker.isAvailable()) {
+      const stats = llmCircuitBreaker.getStats();
+      const remainingCooldownMs = Math.max(
+        0,
+        (stats.nextAttemptTime ?? 0) - Date.now(),
+      );
+      const remainingSeconds = Math.ceil(remainingCooldownMs / 1000);
+      const errorMsg = `LLM Provider Circuit Breaker is OPEN. Upstream AI provider is experiencing an outage. Try again in ${remainingSeconds}s.`;
+
+      request.log.warn(
+        { tenantId, projectId, stats },
+        "[CircuitBreaker] Fast-failing chat request because LLM circuit breaker is OPEN",
+      );
+
+      try {
+        await prisma.pillarAIRunLog.create({
+          data: {
+            tenantId,
+            projectId,
+            triggerEventId: null,
+            status: "circuit_breaker_open",
+            durationMs: 0,
+            modelUsed: "google/gemini-2.5-flash",
+            promptHash: null,
+            inputTokens: null,
+            outputTokens: null,
+            estimatedCostUsd: null,
+            error: errorMsg,
+          },
+        });
+      } catch (dbErr) {
+        request.log.error(
+          { dbErr },
+          "Failed to persist circuit_breaker_open run log",
+        );
+      }
+
+      if (isStreaming) {
+        reply.raw.setHeader("Content-Type", "text/event-stream");
+        reply.raw.setHeader("Cache-Control", "no-cache, no-transform");
+        reply.raw.setHeader("Connection", "keep-alive");
+        reply.raw.flushHeaders();
+        reply.raw.write(
+          `data: ${JSON.stringify({
+            type: "error",
+            error: errorMsg,
+            code: "LLM_CIRCUIT_OPEN",
+            circuitOpen: true,
+          })}\n\n`,
+        );
+        reply.raw.write("data: [DONE]\n\n");
+        reply.raw.end();
+        return;
+      }
+
+      return reply.status(503).send({
+        code: "LLM_CIRCUIT_OPEN",
+        error: "Service Unavailable",
+        message: errorMsg,
+        circuitBreaker: stats,
+      });
+    }
 
     const { traceAsync, formatTraceparent } =
       await import("./common/tracer.js");
@@ -183,6 +252,8 @@ export async function buildApp() {
                 z.string().min(1, "LLM agent output text cannot be empty"),
               );
 
+              llmCircuitBreaker.recordSuccess();
+
               try {
                 const usage = await streamResult.usage;
                 if (usage) {
@@ -208,6 +279,9 @@ export async function buildApp() {
             status = errorMsg.includes("Guardrail")
               ? "guardrail_rejected"
               : "failed";
+            if (isProviderOutageError(err)) {
+              llmCircuitBreaker.recordFailure(err);
+            }
             app.log.error(
               { err, tenantId, projectId },
               "Error during conversational AI streaming chat reasoning",
@@ -275,6 +349,8 @@ export async function buildApp() {
               z.string().min(1, "LLM agent output text cannot be empty"),
             );
 
+            llmCircuitBreaker.recordSuccess();
+
             if (response && response.usage) {
               const usageObj = response.usage as Record<
                 string,
@@ -297,10 +373,21 @@ export async function buildApp() {
           status = errorMsg.includes("Guardrail")
             ? "guardrail_rejected"
             : "failed";
+          if (isProviderOutageError(err)) {
+            llmCircuitBreaker.recordFailure(err);
+          }
           app.log.error(
             { err, tenantId, projectId },
             "Error during conversational AI chat reasoning",
           );
+          if (isProviderOutageError(err) && !llmCircuitBreaker.isAvailable()) {
+            return reply.status(503).send({
+              code: "LLM_CIRCUIT_OPEN",
+              error: "Service Unavailable",
+              message: errorMsg,
+              circuitBreaker: llmCircuitBreaker.getStats(),
+            });
+          }
           return reply.internalServerError(errorMsg);
         } finally {
           clearTimeout(timeoutId);
