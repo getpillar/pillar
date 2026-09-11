@@ -1,7 +1,9 @@
 import { api } from "@/lib/api/core";
+import { useAuthStore } from "@/features/auth";
 import type {
   AIChatInput,
   AIChatResponse,
+  AIChatStreamEvent,
   AIConversation,
   AIMessage,
   EmbedDocumentInput,
@@ -97,8 +99,111 @@ export const pillarAIApi = {
   },
 
   chat: async (data: AIChatInput): Promise<AIChatResponse> => {
-    const res = await api.post<AIChatResponse>("/pillar-ai/chat", data);
+    const res = await api.post<AIChatResponse>("/pillar-ai/chat", {
+      ...data,
+      stream: false,
+    });
     return res.data;
+  },
+
+  chatStream: async (
+    data: AIChatInput,
+    callbacks?: {
+      onStart?: (conversationId: string) => void;
+      onToken?: (token: string) => void;
+      onDone?: (event: AIChatResponse) => void;
+      onError?: (error: Error) => void;
+    },
+    signal?: AbortSignal,
+  ): Promise<AIChatResponse> => {
+    const { accessToken, currentTenantId } = useAuthStore.getState();
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+    };
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    if (currentTenantId) headers["X-Tenant-ID"] = currentTenantId;
+
+    const baseURL = api.defaults.baseURL || "/api/v1";
+    const res = await fetch(`${baseURL}/pillar-ai/chat`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ ...data, stream: true }),
+      signal,
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      const err = new Error(
+        `PillarAI chat failed (${res.status}): ${errorText}`,
+      );
+      callbacks?.onError?.(err);
+      throw err;
+    }
+
+    let accumulatedText = "";
+    let finalPayload: AIChatResponse | null = null;
+
+    if (res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      let isDone = false;
+      try {
+        while (!isDone) {
+          const { done, value } = await reader.read();
+          if (done) {
+            isDone = true;
+            break;
+          }
+
+          buffer += decoder.decode(value, { stream: true });
+          const blocks = buffer.split("\n\n");
+          buffer = blocks.pop() ?? "";
+
+          for (const block of blocks) {
+            const trimmed = block.trim();
+            if (!trimmed || trimmed === "data: [DONE]") continue;
+
+            if (trimmed.startsWith("data: ")) {
+              try {
+                const event = JSON.parse(trimmed.slice(6)) as AIChatStreamEvent;
+                if (event.type === "start" && event.conversationId) {
+                  callbacks?.onStart?.(event.conversationId);
+                } else if (event.type === "token" && event.token) {
+                  accumulatedText += event.token;
+                  callbacks?.onToken?.(event.token);
+                } else if (event.type === "done") {
+                  finalPayload = event as unknown as AIChatResponse;
+                  callbacks?.onDone?.(event as unknown as AIChatResponse);
+                } else if (event.type === "error") {
+                  const err = new Error(event.error || "Streaming error");
+                  callbacks?.onError?.(err);
+                  throw err;
+                }
+              } catch (parseErr) {
+                if (
+                  parseErr instanceof Error &&
+                  parseErr.message.includes("Streaming error")
+                ) {
+                  throw parseErr;
+                }
+              }
+            }
+          }
+        }
+      } finally {
+        reader.releaseLock();
+      }
+    }
+
+    return (
+      finalPayload || {
+        response: accumulatedText,
+        timestamp: new Date().toISOString(),
+      }
+    );
   },
 
   embedDocument: async (

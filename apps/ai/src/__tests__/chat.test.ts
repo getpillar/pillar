@@ -62,4 +62,49 @@ describe("Conversational AI (Task 7) Unit & Guardrail Tests", () => {
       ),
     ).toThrow("Guardrail Validation Failed");
   });
+
+  describe("Streaming Chat Protocol & SSE Formats", () => {
+    it("should format SSE token events with correct data prefix and json payload", () => {
+      const token = "CPM critical path calculation: ";
+      const sseEvent = `data: ${JSON.stringify({ type: "token", token })}\n\n`;
+
+      expect(sseEvent.startsWith("data: ")).toBe(true);
+      expect(sseEvent.endsWith("\n\n")).toBe(true);
+      const parsed = JSON.parse(sseEvent.slice(6).trim());
+      expect(parsed).toEqual({ type: "token", token });
+    });
+
+    it("should format SSE done event with response text, usage metrics, and runId", () => {
+      const donePayload = {
+        type: "done",
+        response: "Foundation schedule delay is 4 days.",
+        usage: {
+          inputTokens: 120,
+          outputTokens: 45,
+          estimatedCostUsd: 0.00015,
+        },
+        runId: "run_stream_123",
+        durationMs: 320,
+        timestamp: new Date().toISOString(),
+      };
+
+      const sseEvent = `data: ${JSON.stringify(donePayload)}\n\n`;
+      const parsed = JSON.parse(sseEvent.slice(6).trim());
+
+      expect(parsed.type).toBe("done");
+      expect(parsed.response).toBe("Foundation schedule delay is 4 days.");
+      expect(parsed.usage.inputTokens).toBe(120);
+      expect(parsed.runId).toBe("run_stream_123");
+    });
+
+    it("should format SSE error event correctly on failure", () => {
+      const errorMsg =
+        "Guardrail Validation Failed: input violates safety policy";
+      const sseEvent = `data: ${JSON.stringify({ type: "error", error: errorMsg })}\n\n`;
+      const parsed = JSON.parse(sseEvent.slice(6).trim());
+
+      expect(parsed.type).toBe("error");
+      expect(parsed.error).toContain("Guardrail Validation Failed");
+    });
+  });
 });

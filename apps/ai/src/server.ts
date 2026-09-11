@@ -63,18 +63,23 @@ export async function buildApp() {
       userId?: string;
       projectId: string;
       message: string;
+      stream?: boolean;
       history?: Array<{
         role: "user" | "assistant" | "system";
         content: string;
       }>;
     };
   }>("/chat", async (request, reply) => {
-    const { tenantId, userId, projectId, message, history } =
+    const { tenantId, userId, projectId, message, history, stream } =
       request.body || {};
 
     if (!tenantId || !projectId || !message) {
       return reply.badRequest("tenantId, projectId, and message are required");
     }
+
+    const isStreaming =
+      Boolean(stream) ||
+      (request.headers.accept?.includes("text/event-stream") ?? false);
 
     const { traceAsync, formatTraceparent } =
       await import("./common/tracer.js");
@@ -82,12 +87,13 @@ export async function buildApp() {
 
     return traceAsync(
       {
-        name: "http-post-chat",
+        name: isStreaming ? "http-post-chat-stream" : "http-post-chat",
         traceparent: traceparentHeader,
         attributes: {
           tenantId,
           projectId,
           userId: userId || "anonymous",
+          isStreaming: String(isStreaming),
         },
       },
       async (span) => {
@@ -145,6 +151,117 @@ export async function buildApp() {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 30_000);
 
+        if (isStreaming) {
+          reply.raw.setHeader("Content-Type", "text/event-stream");
+          reply.raw.setHeader("Cache-Control", "no-cache, no-transform");
+          reply.raw.setHeader("Connection", "keep-alive");
+          reply.raw.flushHeaders();
+
+          request.raw.on("close", () => {
+            if (!controller.signal.aborted) {
+              controller.abort();
+            }
+          });
+
+          try {
+            await tenantContext.run({ tenantId, userId }, async () => {
+              const streamResult = await constructionPMAgent.stream(prompt, {
+                abortSignal: controller.signal,
+              });
+
+              for await (const chunk of streamResult.textStream) {
+                if (chunk) {
+                  responseText += chunk;
+                  reply.raw.write(
+                    `data: ${JSON.stringify({ type: "token", token: chunk })}\n\n`,
+                  );
+                }
+              }
+
+              validateOutput(
+                responseText,
+                z.string().min(1, "LLM agent output text cannot be empty"),
+              );
+
+              try {
+                const usage = await streamResult.usage;
+                if (usage) {
+                  const usageObj = usage as Record<string, number | undefined>;
+                  inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
+                  outputTokens =
+                    usageObj.completionTokens ?? usageObj.outputTokens;
+                  if (inputTokens !== undefined && outputTokens !== undefined) {
+                    estimatedCostUsd = Number(
+                      (
+                        inputTokens * 0.00000015 +
+                        outputTokens * 0.0000006
+                      ).toFixed(6),
+                    );
+                  }
+                }
+              } catch {
+                // Usage may be unavailable if stream was aborted
+              }
+            });
+          } catch (err: unknown) {
+            errorMsg = (err as Error).message || String(err);
+            status = errorMsg.includes("Guardrail")
+              ? "guardrail_rejected"
+              : "failed";
+            app.log.error(
+              { err, tenantId, projectId },
+              "Error during conversational AI streaming chat reasoning",
+            );
+            reply.raw.write(
+              `data: ${JSON.stringify({ type: "error", error: errorMsg })}\n\n`,
+            );
+          } finally {
+            clearTimeout(timeoutId);
+          }
+
+          const durationMs = Date.now() - startTime;
+
+          const runLog = await prisma.pillarAIRunLog.create({
+            data: {
+              tenantId,
+              projectId,
+              triggerEventId: null,
+              status,
+              durationMs,
+              modelUsed:
+                (constructionPMAgent.model as string) ||
+                "google/gemini-2.5-flash",
+              promptHash,
+              inputTokens: inputTokens ?? null,
+              outputTokens: outputTokens ?? null,
+              estimatedCostUsd: estimatedCostUsd ?? null,
+              error: errorMsg || null,
+            },
+          });
+
+          if (status === "success") {
+            reply.raw.write(
+              `data: ${JSON.stringify({
+                type: "done",
+                response: responseText,
+                usage: {
+                  inputTokens,
+                  outputTokens,
+                  estimatedCostUsd,
+                },
+                runId: runLog.id,
+                durationMs,
+                timestamp: new Date().toISOString(),
+              })}\n\n`,
+            );
+          }
+
+          reply.raw.write("data: [DONE]\n\n");
+          reply.raw.end();
+          return;
+        }
+
+        // Non-streaming fallback
         try {
           await tenantContext.run({ tenantId, userId }, async () => {
             const response = await constructionPMAgent.generate(prompt, {

@@ -168,7 +168,27 @@ export interface AIChatInput {
   message: string;
   conversationId?: string;
   history?: ChatMessage[];
+  stream?: boolean;
 }
+
+export type AIChatStreamEvent =
+  | { type: "start"; conversationId: string }
+  | { type: "token"; token: string }
+  | {
+      type: "done";
+      response: string;
+      conversationId: string;
+      messageId?: string;
+      usage?: {
+        inputTokens?: number;
+        outputTokens?: number;
+        estimatedCostUsd?: number;
+      };
+      runId?: string;
+      durationMs?: number;
+      timestamp: string;
+    }
+  | { type: "error"; error: string };
 
 export interface AIChatResponse {
   response: string;

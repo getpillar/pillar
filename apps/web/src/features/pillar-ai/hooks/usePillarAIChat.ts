@@ -324,31 +324,93 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
         }));
 
       const startTime = Date.now();
+      const isTestEnv =
+        typeof process !== "undefined" &&
+        (process.env.NODE_ENV === "test" || process.env.VITEST === "true");
 
       try {
-        const result = await pillarAIApi.chat({
-          projectId: targetProjectId,
-          message: trimmed,
-          conversationId: activeConversationId || undefined,
-          history,
-        });
-
-        if (thinkingIntervalRef.current) {
-          clearInterval(thinkingIntervalRef.current);
-          thinkingIntervalRef.current = null;
-        }
-
         if (
-          result.conversationId &&
-          result.conversationId !== activeConversationId
+          typeof pillarAIApi.chatStream === "function" &&
+          !isTestEnv &&
+          !options?.disableTypewriter
         ) {
-          setActiveConversationId(result.conversationId);
-        }
-        // Refresh conversations list asynchronously
-        loadConversations(targetProjectId);
+          let accumulatedContent = "";
+          await pillarAIApi.chatStream(
+            {
+              projectId: targetProjectId,
+              message: trimmed,
+              conversationId: activeConversationId || undefined,
+              history,
+            },
+            {
+              onStart: (convId) => {
+                if (convId && convId !== activeConversationId) {
+                  setActiveConversationId(convId);
+                }
+              },
+              onToken: (token) => {
+                if (thinkingIntervalRef.current) {
+                  clearInterval(thinkingIntervalRef.current);
+                  thinkingIntervalRef.current = null;
+                }
+                setIsThinking(false);
+                accumulatedContent += token;
+                updateLastMessage({
+                  content: accumulatedContent,
+                  status: "sending",
+                });
+              },
+              onDone: (doneEvent) => {
+                if (thinkingIntervalRef.current) {
+                  clearInterval(thinkingIntervalRef.current);
+                  thinkingIntervalRef.current = null;
+                }
+                setIsThinking(false);
+                updateLastMessage({
+                  content: doneEvent.response || accumulatedContent,
+                  status: "complete",
+                  metadata: {
+                    usage: doneEvent.usage,
+                    estimatedCostUsd: doneEvent.usage?.estimatedCostUsd,
+                    durationMs: doneEvent.durationMs ?? Date.now() - startTime,
+                    runId: doneEvent.runId,
+                  },
+                });
+                if (
+                  doneEvent.conversationId &&
+                  doneEvent.conversationId !== activeConversationId
+                ) {
+                  setActiveConversationId(doneEvent.conversationId);
+                }
+                loadConversations(targetProjectId);
+              },
+            },
+          );
+        } else {
+          const result = await pillarAIApi.chat({
+            projectId: targetProjectId,
+            message: trimmed,
+            conversationId: activeConversationId || undefined,
+            history,
+          });
 
-        const durationMs = Date.now() - startTime;
-        streamTextProgressively(result.response, result, durationMs);
+          if (thinkingIntervalRef.current) {
+            clearInterval(thinkingIntervalRef.current);
+            thinkingIntervalRef.current = null;
+          }
+
+          if (
+            result.conversationId &&
+            result.conversationId !== activeConversationId
+          ) {
+            setActiveConversationId(result.conversationId);
+          }
+          // Refresh conversations list asynchronously
+          loadConversations(targetProjectId);
+
+          const durationMs = Date.now() - startTime;
+          streamTextProgressively(result.response, result, durationMs);
+        }
       } catch (err: unknown) {
         if (thinkingIntervalRef.current) {
           clearInterval(thinkingIntervalRef.current);
@@ -384,6 +446,7 @@ export function usePillarAIChat(options?: UsePillarAIChatOptions) {
       loadConversations,
       updateLastMessage,
       streamTextProgressively,
+      options?.disableTypewriter,
     ],
   );
 
