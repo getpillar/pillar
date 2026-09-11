@@ -6,8 +6,12 @@ import { sanitizePayload, validateOutput } from "../../domain/guardrails.js";
 import { buildAnalysisPrompt } from "../../domain/prompt-templates.js";
 import { computePromptHash } from "../../domain/prompt-hash.js";
 import { constructionPMAgent } from "../agents/construction-pm.agent.js";
-import { logger } from "@/common/logger.js";
-import { traceAsync } from "@/common/tracer.js";
+import { logger } from "../../common/logger.js";
+import { traceAsync } from "../../common/tracer.js";
+import {
+  llmCircuitBreaker,
+  isProviderOutageError,
+} from "../../common/circuit-breaker.js";
 import type { DomainEventType } from "@pillar/shared";
 
 const EventPayloadSchema = z.object({
@@ -173,6 +177,53 @@ export const stepInvokeAgent = createStep({
           };
         }
 
+        if (!llmCircuitBreaker.isAvailable()) {
+          const stats = llmCircuitBreaker.getStats();
+          logger.warn(
+            { eventId, tenantId, stats },
+            "[Workflow] Circuit breaker is OPEN. Fast-failing LLM invocation to prevent cascading failure.",
+          );
+          const durationMs = Date.now() - startTime;
+          const outageErrorMsg =
+            "LLM Circuit Breaker is OPEN: upstream AI provider outage detected";
+
+          await prisma.pillarAIRunLog.create({
+            data: {
+              tenantId,
+              projectId: projectId || null,
+              triggerEventId: eventId,
+              status: "circuit_breaker_open",
+              durationMs,
+              modelUsed:
+                (constructionPMAgent.model as string) ||
+                "google/gemini-2.5-flash",
+              promptHash: null,
+              inputTokens: null,
+              outputTokens: null,
+              estimatedCostUsd: null,
+              resultCardId: null,
+              error: outageErrorMsg,
+            },
+          });
+
+          await prisma.domainEventOutbox.updateMany({
+            where: { eventId, tenantId },
+            data: {
+              status: "failed",
+              processedAt: new Date(),
+              error: outageErrorMsg,
+            },
+          });
+
+          return {
+            status: "circuit_breaker_open",
+            durationMs,
+            eventId,
+            tenantId,
+            projectId,
+          };
+        }
+
         const prompt = buildAnalysisPrompt(
           eventType,
           eventId,
@@ -207,6 +258,8 @@ export const stepInvokeAgent = createStep({
               response?.text || "",
               z.string().min(1, "LLM agent output text cannot be empty"),
             );
+
+            llmCircuitBreaker.recordSuccess();
 
             if (response && response.usage) {
               inputTokens =
@@ -244,6 +297,9 @@ export const stepInvokeAgent = createStep({
           status = errorMsg.includes("Guardrail")
             ? "guardrail_rejected"
             : "failed";
+          if (isProviderOutageError(e)) {
+            llmCircuitBreaker.recordFailure(e);
+          }
           logger.error(
             { eventId, tenantId, errorMsg, status, err: e },
             "[Workflow] Agent reasoning or guardrail validation failed for event",
