@@ -9,7 +9,9 @@ import { NotificationBell } from "@/features/notifications";
 import {
   PillarAIChat,
   PillarAIChatLauncher,
+  AIErrorBoundary,
   usePillarAIChatStore,
+  usePillarAIServiceStatus,
 } from "@/features/pillar-ai";
 
 import { SidebarContent } from "./Sidebar";
@@ -17,6 +19,7 @@ import { SidebarContent } from "./Sidebar";
 export function DashboardLayout() {
   const { user, logout } = useAuthStore();
   const toggleChat = usePillarAIChatStore((state) => state.toggleChat);
+  const aiStatus = usePillarAIServiceStatus();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -117,11 +120,19 @@ export function DashboardLayout() {
             <button
               onClick={() => toggleChat()}
               className="p-2 text-[#718096] hover:text-[#A68B5B] hover:bg-white/[0.02] rounded-lg transition-colors relative"
-              title="PillarAI Assistant (Ctrl+Shift+A)"
-              aria-label="Toggle PillarAI Assistant"
+              title={`PillarAI Assistant (${aiStatus.statusLabel}) - Ctrl+Shift+A`}
+              aria-label={`Toggle PillarAI Assistant (${aiStatus.statusLabel})`}
             >
               <Sparkles className="h-5 w-5" strokeWidth={1.5} />
-              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span
+                className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full transition-colors ${
+                  aiStatus.isUnavailable
+                    ? "bg-zinc-500"
+                    : aiStatus.isDegraded
+                      ? "bg-amber-500 animate-pulse"
+                      : "bg-emerald-500"
+                }`}
+              />
             </button>
 
             <div className="h-6 w-px bg-[#1A1A1A] hidden sm:block" />
@@ -143,8 +154,10 @@ export function DashboardLayout() {
         </main>
       </div>
       <NetworkStatus />
-      <PillarAIChat />
-      <PillarAIChatLauncher />
+      <AIErrorBoundary compact={true}>
+        <PillarAIChat />
+        <PillarAIChatLauncher />
+      </AIErrorBoundary>
     </div>
   );
 }
