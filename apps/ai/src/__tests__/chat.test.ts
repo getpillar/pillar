@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { buildChatPrompt } from "../domain/prompt-templates.js";
-import { sanitizeInputText, validateOutput } from "../domain/guardrails.js";
+import {
+  sanitizeInputText,
+  validateOutput,
+  filterOutputContent,
+} from "../domain/guardrails.js";
 import { z } from "zod";
 import type { ChatMessage } from "@pillar/shared";
 
@@ -52,6 +56,18 @@ describe("Conversational AI (Task 7) Unit & Guardrail Tests", () => {
     );
 
     expect(validated).toBe(llmOutput);
+  });
+
+  it("should sanitize PII and credentials in agent chat responses", () => {
+    const rawAgentResponse =
+      "Superintendent contact: 555-432-8765, SSN: 219-45-7890, API token: sk-proj-1234567890abcdef1234567890.";
+    const filtered = filterOutputContent(rawAgentResponse);
+
+    expect(filtered.hasPii).toBe(true);
+    expect(filtered.hasSecrets).toBe(true);
+    expect(filtered.filteredText).toBe(
+      "Superintendent contact: [REDACTED_PHONE], SSN: [REDACTED_SSN], API token: [REDACTED_API_KEY].",
+    );
   });
 
   it("should throw guardrail error when LLM output is empty or invalid", () => {

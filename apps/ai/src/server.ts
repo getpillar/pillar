@@ -171,7 +171,7 @@ export async function buildApp() {
           formatTraceparent(span.traceId, span.spanId),
         );
 
-        const { sanitizeInputText, validateOutput } =
+        const { sanitizeInputText, validateOutput, filterOutputContent } =
           await import("./domain/guardrails.js");
         const { buildChatPrompt } =
           await import("./domain/prompt-templates.js");
@@ -251,6 +251,20 @@ export async function buildApp() {
                 responseText,
                 z.string().min(1, "LLM agent output text cannot be empty"),
               );
+
+              const filterResult = filterOutputContent(responseText);
+              if (filterResult.hasPii || filterResult.hasSecrets) {
+                app.log.warn(
+                  {
+                    tenantId,
+                    projectId,
+                    detectedTypes: filterResult.detectedTypes,
+                    matchCount: filterResult.matchCount,
+                  },
+                  "[Guardrail Warning] Sensitive PII or secrets detected and sanitized in streaming chat response",
+                );
+                responseText = filterResult.filteredText;
+              }
 
               llmCircuitBreaker.recordSuccess();
 
@@ -348,6 +362,20 @@ export async function buildApp() {
               responseText,
               z.string().min(1, "LLM agent output text cannot be empty"),
             );
+
+            const filterResult = filterOutputContent(responseText);
+            if (filterResult.hasPii || filterResult.hasSecrets) {
+              app.log.warn(
+                {
+                  tenantId,
+                  projectId,
+                  detectedTypes: filterResult.detectedTypes,
+                  matchCount: filterResult.matchCount,
+                },
+                "[Guardrail Warning] Sensitive PII or secrets detected and sanitized in chat response",
+              );
+              responseText = filterResult.filteredText;
+            }
 
             llmCircuitBreaker.recordSuccess();
 

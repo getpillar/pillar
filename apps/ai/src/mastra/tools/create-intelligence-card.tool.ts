@@ -2,7 +2,11 @@ import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { prisma, Prisma } from "@pillar/database";
 import { redis } from "../../common/redis.js";
-import { enforceActionPolicy } from "../../domain/guardrails.js";
+import {
+  enforceActionPolicy,
+  filterOutputContent,
+  filterObjectContent,
+} from "../../domain/guardrails.js";
 import { calculateCardExpiration } from "../../domain/card-expiration.service.js";
 import { dispatchIntelligenceCardNotification } from "../../domain/intelligence-card-notification.service.js";
 import { logger } from "../../common/logger.js";
@@ -81,6 +85,40 @@ export const createIntelligenceCardTool = createTool({
           }
         }
 
+        // Guardrail Output Content Filtering: Prevent PII & secrets leakage in cards
+        const filteredTitleResult = filterOutputContent(title);
+        const filteredSummaryResult = filterOutputContent(summary);
+        const filteredAnalysisResult = filterObjectContent(analysis);
+
+        const sanitizedTitle = filteredTitleResult.filteredText;
+        const sanitizedSummary = filteredSummaryResult.filteredText;
+        const sanitizedAnalysis = filteredAnalysisResult.filteredObj;
+
+        if (
+          filteredTitleResult.hasPii ||
+          filteredTitleResult.hasSecrets ||
+          filteredSummaryResult.hasPii ||
+          filteredSummaryResult.hasSecrets ||
+          filteredAnalysisResult.hasPii ||
+          filteredAnalysisResult.hasSecrets
+        ) {
+          logger.warn(
+            {
+              tenantId,
+              projectId,
+              cardType,
+              detectedTypes: Array.from(
+                new Set([
+                  ...filteredTitleResult.detectedTypes,
+                  ...filteredSummaryResult.detectedTypes,
+                  ...filteredAnalysisResult.detectedTypes,
+                ]),
+              ),
+            },
+            "[Guardrail Warning] PII or secrets detected in generated Intelligence Card. Content was redacted before storage and dispatch.",
+          );
+        }
+
         const expiresAt = calculateCardExpiration(severity, expiresInDays);
 
         const card = await prisma.intelligenceCard.create({
@@ -88,11 +126,11 @@ export const createIntelligenceCardTool = createTool({
             tenantId,
             projectId,
             cardType,
-            title,
+            title: sanitizedTitle,
             severity,
-            summary,
+            summary: sanitizedSummary,
             // TYPE-CAST-REASON: Prisma Json field cast
-            analysis: analysis as unknown as Prisma.InputJsonValue,
+            analysis: sanitizedAnalysis as unknown as Prisma.InputJsonValue,
             // TYPE-CAST-REASON: Prisma Json field cast
             recommendedActions:
               recommendedActions as unknown as Prisma.InputJsonValue,

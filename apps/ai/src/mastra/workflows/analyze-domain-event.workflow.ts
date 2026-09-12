@@ -2,7 +2,11 @@ import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
 import { prisma } from "@pillar/database";
 import { assessEventSeverity } from "../../domain/event-classifier.rules.js";
-import { sanitizePayload, validateOutput } from "../../domain/guardrails.js";
+import {
+  sanitizePayload,
+  validateOutput,
+  filterOutputContent,
+} from "../../domain/guardrails.js";
 import { buildAnalysisPrompt } from "../../domain/prompt-templates.js";
 import { computePromptHash } from "../../domain/prompt-hash.js";
 import { constructionPMAgent } from "../agents/construction-pm.agent.js";
@@ -254,10 +258,25 @@ export const stepInvokeAgent = createStep({
               abortSignal: controller.signal,
             });
 
+            const rawText = response?.text || "";
             validateOutput(
-              response?.text || "",
+              rawText,
               z.string().min(1, "LLM agent output text cannot be empty"),
             );
+
+            const filterResult = filterOutputContent(rawText);
+            if (filterResult.hasPii || filterResult.hasSecrets) {
+              logger.warn(
+                {
+                  eventId,
+                  tenantId,
+                  projectId,
+                  detectedTypes: filterResult.detectedTypes,
+                  matchCount: filterResult.matchCount,
+                },
+                "[Guardrail Warning] PII or secrets detected and sanitized in agent reasoning text",
+              );
+            }
 
             llmCircuitBreaker.recordSuccess();
 
