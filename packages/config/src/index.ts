@@ -1,5 +1,7 @@
 export {
   env,
+  envSchema,
+  validateEnv,
   serverConfig,
   authConfig,
   dbConfig,
