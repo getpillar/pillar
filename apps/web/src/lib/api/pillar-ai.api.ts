@@ -12,6 +12,7 @@ import type {
   AICostAggregationResponse,
   IntelligenceCard,
   PillarAIRunLog,
+  ProjectAIHealthAssessment,
 } from "@pillar/shared";
 
 export interface GetCardsParams {
@@ -312,5 +313,36 @@ export const pillarAIApi = {
         timestamp: new Date().toISOString(),
       };
     }
+  },
+
+  getProjectAIHealth: async (
+    projectId: string,
+    forceFresh = false,
+  ): Promise<ProjectAIHealthAssessment> => {
+    const res = await api.get<
+      | { success: boolean; data: ProjectAIHealthAssessment }
+      | ProjectAIHealthAssessment
+    >(`/pillar-ai/projects/${projectId}/health-assessment`, {
+      params: { forceFresh: forceFresh ? "true" : undefined },
+    });
+    const data =
+      (res.data as { data?: ProjectAIHealthAssessment }).data ||
+      (res.data as ProjectAIHealthAssessment);
+    return data;
+  },
+
+  evaluateProjectAIHealth: async (
+    projectId: string,
+  ): Promise<ProjectAIHealthAssessment> => {
+    const res = await api.post<
+      | { success: boolean; data: ProjectAIHealthAssessment }
+      | ProjectAIHealthAssessment
+    >(`/pillar-ai/projects/${projectId}/health-assessment`, {
+      forceFresh: true,
+    });
+    const data =
+      (res.data as { data?: ProjectAIHealthAssessment }).data ||
+      (res.data as ProjectAIHealthAssessment);
+    return data;
   },
 };

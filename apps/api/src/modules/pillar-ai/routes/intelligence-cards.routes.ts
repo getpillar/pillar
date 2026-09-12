@@ -12,7 +12,9 @@ import type {
   AICostAggregationResponse,
   ModelCostBreakdown,
   DailyCostBreakdown,
+  ProjectAIHealthAssessment,
 } from "@pillar/shared";
+import { cacheService } from "@/plugins/cache.plugin.js";
 
 function getUserId(requestUser: unknown): string | undefined {
   if (
@@ -1038,6 +1040,91 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     return { runs };
+  });
+
+  // GET & POST /pillar-ai/projects/:projectId/health-assessment — Comprehensive Project AI Health Score & Assessment
+  fastify.route<{
+    Params: { projectId: string };
+    Querystring: { forceFresh?: string };
+    Body: { forceFresh?: boolean };
+  }>({
+    method: ["GET", "POST"],
+    url: "/projects/:projectId/health-assessment",
+    handler: async (request, reply) => {
+      const tenantId = request.tenantId;
+      const { projectId } = request.params;
+      const forceFresh =
+        request.body?.forceFresh ?? request.query?.forceFresh === "true";
+
+      if (!tenantId) {
+        return reply.badRequest("Tenant context is required");
+      }
+
+      const project = await prisma.project.findFirst({
+        where: { id: projectId, tenantId },
+        select: { id: true, name: true },
+      });
+
+      if (!project) {
+        return reply.notFound("Project not found or access denied");
+      }
+
+      const cacheKey = `tenant:${tenantId}:project:${projectId}:ai-health`;
+      if (!forceFresh) {
+        const cached = await cacheService.get(cacheKey);
+        if (cached) {
+          return reply.send({ success: true, data: cached });
+        }
+      }
+
+      const aiPort = pillarAIConfig.port || 4100;
+      const aiUrl = `http://127.0.0.1:${aiPort}/projects/${projectId}/health-assessment`;
+
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10_000);
+
+        const response = await fetch(aiUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-tenant-id": tenantId,
+          },
+          body: JSON.stringify({
+            tenantId,
+            projectId,
+            forceFreshAi: forceFresh,
+          }),
+          signal: controller.signal,
+        }).finally(() => clearTimeout(timeoutId));
+
+        if (response.ok) {
+          const assessment =
+            (await response.json()) as ProjectAIHealthAssessment;
+          await cacheService.set(cacheKey, assessment, 120); // 2 min cache
+          return reply.send({ success: true, data: assessment });
+        }
+
+        const errorText = await response.text().catch(() => "");
+        request.log.error(
+          { status: response.status, errorText, projectId },
+          "PillarAI health assessment evaluation returned an error",
+        );
+        return reply.status(response.status).send({
+          error: "Failed to evaluate project AI health",
+          details: errorText,
+        });
+      } catch (err: unknown) {
+        request.log.error(
+          { err, projectId },
+          "PillarAI microservice unreachable for health assessment",
+        );
+        return reply.status(503).send({
+          error: "AI Health Assessment Service Unavailable",
+          details: err instanceof Error ? err.message : "Service unreachable",
+        });
+      }
+    },
   });
 
   // POST /pillar-ai/stream/ticket — Generate short-lived SSE stream ticket
