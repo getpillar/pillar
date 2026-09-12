@@ -2,63 +2,105 @@ import { z } from "zod";
 
 // Zod Schema (single source of truth)
 
-const envSchema = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
-  PORT: z.coerce.number().default(4000),
-  HOST: z.string().default("0.0.0.0"),
-  CORS_ORIGIN: z
-    .string()
-    .default("http://localhost:3000")
-    .transform((val) => val.split(",").map((s) => s.trim())),
-  JWT_SECRET: z.string().min(1, "JWT_SECRET is required"),
-  JWT_EXPIRES_IN: z.string().default("15m"),
-  REFRESH_TOKEN_EXPIRES_IN: z.string().default("7d"),
-  MAX_BODY_SIZE: z.coerce.number().default(5242880), // 5MB
-  DATABASE_URL: z
-    .string()
-    .url()
-    .refine(
-      (val) => val !== undefined || process.env.NODE_ENV !== "production",
-      "DATABASE_URL is required in production",
-    )
-    .optional(),
-  REDIS_URL: z
-    .string()
-    .refine(
-      (val) => val !== undefined || process.env.NODE_ENV !== "production",
-      "REDIS_URL is required in production",
-    )
-    .default("redis://localhost:6379"),
-  FRONTEND_URL: z.string().default("http://localhost:3000"),
-  SENTRY_DSN: z.string().optional(),
-  ENCRYPTION_KEY: z.string().optional(),
-  ERP_WEBHOOK_SECRET: z.string().optional(),
+export const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
+    PORT: z.coerce.number().default(4000),
+    HOST: z.string().default("0.0.0.0"),
+    CORS_ORIGIN: z
+      .string()
+      .default("http://localhost:3000")
+      .transform((val) => val.split(",").map((s) => s.trim())),
+    JWT_SECRET: z.string().min(1, "JWT_SECRET is required"),
+    JWT_EXPIRES_IN: z.string().default("15m"),
+    REFRESH_TOKEN_EXPIRES_IN: z.string().default("7d"),
+    MAX_BODY_SIZE: z.coerce.number().default(5242880), // 5MB
+    DATABASE_URL: z.string().url().optional(),
+    REDIS_URL: z.string().default("redis://localhost:6379"),
+    FRONTEND_URL: z.string().default("http://localhost:3000"),
+    SENTRY_DSN: z.string().optional(),
+    ENCRYPTION_KEY: z
+      .string()
+      .regex(
+        /^[0-9a-fA-F]{64}$/,
+        "ENCRYPTION_KEY must be exactly 64 hex characters (32 bytes)",
+      )
+      .optional(),
+    ERP_WEBHOOK_SECRET: z.string().optional(),
 
-  // Email Configuration (SMTP / Transporter)
-  SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z.coerce.number().default(587),
-  SMTP_USER: z.string().optional(),
-  SMTP_PASS: z.string().optional(),
-  SMTP_SECURE: z.coerce.boolean().default(false),
-  EMAIL_FROM: z.string().default("notifications@pillar.build"),
+    // Email Configuration (SMTP / Transporter)
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.coerce.number().default(587),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+    SMTP_SECURE: z.coerce.boolean().default(false),
+    EMAIL_FROM: z.string().default("notifications@pillar.build"),
 
-  // PillarAI Configuration
-  PILLAR_AI_ENABLED: z.coerce.boolean().default(false),
-  PILLAR_AI_LLM_PROVIDER: z
-    .enum(["google", "openai", "anthropic"])
-    .default("google"),
-  PILLAR_AI_API_KEY: z.string().optional(),
-  PILLAR_AI_MODEL: z.string().default("gemini-2.5-flash"),
-  PILLAR_AI_EMBEDDING_MODEL: z.string().default("text-embedding-004"),
-  PILLAR_AI_EMBEDDING_DIMENSION: z.coerce.number().default(768),
-  PILLAR_AI_MAX_TOKENS: z.coerce.number().default(4096),
-  PILLAR_AI_TEMPERATURE: z.coerce.number().default(0.1),
-  PILLAR_AI_WORKER_CONCURRENCY: z.coerce.number().default(3),
-  PILLAR_AI_PORT: z.coerce.number().default(4100),
-  PILLAR_AI_MAX_CONCURRENT_PER_TENANT: z.coerce.number().default(5),
-});
+    // PillarAI Configuration
+    PILLAR_AI_ENABLED: z.coerce.boolean().default(false),
+    PILLAR_AI_LLM_PROVIDER: z
+      .enum(["google", "openai", "anthropic"])
+      .default("google"),
+    PILLAR_AI_API_KEY: z.string().optional(),
+    PILLAR_AI_MODEL: z.string().default("gemini-2.5-flash"),
+    PILLAR_AI_EMBEDDING_MODEL: z.string().default("text-embedding-004"),
+    PILLAR_AI_EMBEDDING_DIMENSION: z.coerce.number().default(768),
+    PILLAR_AI_MAX_TOKENS: z.coerce.number().default(4096),
+    PILLAR_AI_TEMPERATURE: z.coerce.number().default(0.1),
+    PILLAR_AI_WORKER_CONCURRENCY: z.coerce.number().default(3),
+    PILLAR_AI_PORT: z.coerce.number().default(4100),
+    PILLAR_AI_MAX_CONCURRENT_PER_TENANT: z.coerce.number().default(5),
+  })
+  .superRefine((data, ctx) => {
+    if (data.NODE_ENV === "production") {
+      if (!data.DATABASE_URL) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["DATABASE_URL"],
+          message: "DATABASE_URL is required in production",
+        });
+      }
+      if (!data.REDIS_URL) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["REDIS_URL"],
+          message: "REDIS_URL is required in production",
+        });
+      }
+      if (!data.ENCRYPTION_KEY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ENCRYPTION_KEY"],
+          message: "ENCRYPTION_KEY is required in production",
+        });
+      } else if (
+        data.ENCRYPTION_KEY ===
+          "0000000000000000000000000000000000000000000000000000000000000000" ||
+        /^([0-9a-fA-F])\1{63}$/.test(data.ENCRYPTION_KEY)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ENCRYPTION_KEY"],
+          message:
+            "ENCRYPTION_KEY must be a cryptographically secure key and cannot be an all-zeros or repeating placeholder in production",
+        });
+      }
+    }
+  });
+
+/**
+ * Validates a dictionary against the environment schema.
+ */
+export function validateEnv(rawEnv: Record<string, unknown> = process.env) {
+  const result = envSchema.safeParse(rawEnv);
+  if (!result.success) {
+    console.error("Invalid environment variables:", result.error.format());
+    throw new Error("Invalid environment variables");
+  }
+  return result.data;
+}
 
 // Parse & Validate
 
