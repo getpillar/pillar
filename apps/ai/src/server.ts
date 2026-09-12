@@ -618,6 +618,81 @@ export async function buildApp() {
     );
   });
 
+  // Project AI Health Assessment Endpoint (GET & POST /projects/:projectId/health-assessment)
+  app.route<{
+    Params: { projectId: string };
+    Querystring: { tenantId?: string; forceFreshAi?: string };
+    Body: { tenantId?: string; forceFreshAi?: boolean };
+  }>({
+    method: ["GET", "POST"],
+    url: "/projects/:projectId/health-assessment",
+    handler: async (request, reply) => {
+      const { projectId } = request.params;
+      const tenantId =
+        request.body?.tenantId ||
+        request.query?.tenantId ||
+        (request.headers["x-tenant-id"] as string);
+      const forceFreshAi =
+        request.body?.forceFreshAi ?? request.query?.forceFreshAi === "true";
+
+      if (!tenantId) {
+        return reply.badRequest("tenantId is required");
+      }
+      if (!projectId) {
+        return reply.badRequest("projectId is required");
+      }
+
+      const { traceAsync, formatTraceparent } =
+        await import("./common/tracer.js");
+      const traceparentHeader = request.headers.traceparent as
+        | string
+        | undefined;
+
+      return traceAsync(
+        {
+          name: "http-project-health-assessment",
+          traceparent: traceparentHeader,
+          attributes: { tenantId, projectId },
+        },
+        async (span) => {
+          reply.header(
+            "traceparent",
+            formatTraceparent(span.traceId, span.spanId),
+          );
+
+          const { evaluateProjectAIHealth } =
+            await import("./domain/project-health-evaluator.service.js");
+
+          try {
+            const assessment = await evaluateProjectAIHealth({
+              tenantId,
+              projectId,
+              forceFreshAi,
+            });
+
+            span.attributes.compositeScore = assessment.compositeScore;
+            span.attributes.status = assessment.status;
+
+            return reply.send(assessment);
+          } catch (err: unknown) {
+            const errorMsg = (err as Error).message || String(err);
+            app.log.error(
+              { err, tenantId, projectId },
+              "Failed to evaluate project AI health assessment",
+            );
+
+            if (errorMsg.includes("not found")) {
+              return reply.notFound(errorMsg);
+            }
+            return reply.internalServerError(
+              "Failed to evaluate project health assessment",
+            );
+          }
+        },
+      );
+    },
+  });
+
   app.addHook("onClose", async () => {
     await prisma.$disconnect();
   });

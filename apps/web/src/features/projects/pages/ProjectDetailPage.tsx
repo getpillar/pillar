@@ -27,6 +27,10 @@ import { ProjectForecastCard } from "@/features/projects/components/ProjectForec
 import { CashFlowProjectionCard } from "@/features/projects/components/CashFlowProjectionCard";
 import { RiskRadarCard } from "@/features/projects/components/RiskRadarCard";
 import { TaskVelocityCard } from "@/features/projects/components/TaskVelocityCard";
+import {
+  ProjectHealthScoreDashboard,
+  AIErrorBoundary,
+} from "@/features/pillar-ai";
 
 interface TaskItem {
   id: string;
@@ -358,6 +362,11 @@ export function ProjectDetailPage() {
           value={`${tasksCompleted}/${tasksTotal}`}
         />
       </div>
+
+      {/* AI-Powered Project Health & EVM Intelligence Dashboard */}
+      <AIErrorBoundary compact={false}>
+        <ProjectHealthScoreDashboard projectId={id!} />
+      </AIErrorBoundary>
 
       {/* Visual Analytics */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

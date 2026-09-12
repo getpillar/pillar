@@ -280,3 +280,79 @@ export interface AICostAggregationResponse {
   breakdownByModel: ModelCostBreakdown[];
   dailyCosts: DailyCostBreakdown[];
 }
+
+// Project Health Score Assessment Types (EVM + Risk Radar + AI Synthesis)
+
+export type AIHealthStatus = "HEALTHY" | "AT_RISK" | "CRITICAL" | "OFF_TRACK";
+export type AIHealthTrend = "improving" | "stable" | "deteriorating";
+
+export interface AIHealthRiskDriver {
+  id: string;
+  title: string;
+  severity: "critical" | "high" | "medium" | "low";
+  category: "schedule" | "cost" | "safety" | "compliance" | "operational";
+  description: string;
+  metricImpact?: string;
+}
+
+export interface AIHealthActionRecommendation {
+  id: string;
+  title: string;
+  priority: "urgent" | "high" | "medium" | "low";
+  category: string;
+  rationale: string;
+  estimatedScheduleImpactDays?: number;
+  estimatedCostImpact?: number;
+}
+
+export interface ProjectAIHealthAssessment {
+  projectId: string;
+  projectName: string;
+  compositeScore: number; // 0-100
+  status: AIHealthStatus;
+  trend: AIHealthTrend;
+  confidenceScore: number; // 0-100
+  generatedAt: string;
+  isAiGenerated: boolean;
+  evm: {
+    budgetAtCompletion: number;
+    plannedValue: number;
+    earnedValue: number;
+    actualCost: number;
+    costVariance: number;
+    scheduleVariance: number;
+    costPerformanceIndex: number;
+    schedulePerformanceIndex: number;
+    estimateAtCompletion: number;
+    varianceAtCompletion: number;
+    toCompletePerformanceIndex: number;
+    healthStatus: "HEALTHY" | "COST_OVERRUN" | "SCHEDULE_DELAY" | "CRITICAL";
+    plannedProgressPercentage: number;
+    actualProgressPercentage: number;
+    forecastSummary: string;
+  };
+  riskRadar: {
+    overallScore: number;
+    trendDirection: string;
+    scheduleRiskScore: number;
+    financialRiskScore: number;
+    safetyRiskScore: number;
+    complianceRiskScore: number;
+    snapshotDate: string | null;
+  };
+  operationalFactors: {
+    scheduleScore: number;
+    budgetScore: number;
+    rfiScore: number;
+    safetyScore: number;
+    activeTasks: number;
+    overdueTasks: number;
+    openRfis: number;
+    overdueRfis: number;
+    openSafetyIncidents: number;
+    highCriticalIncidents: number;
+  };
+  executiveSummary: string;
+  keyRiskDrivers: AIHealthRiskDriver[];
+  recommendedActions: AIHealthActionRecommendation[];
+}
