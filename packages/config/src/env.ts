@@ -14,6 +14,10 @@ export const envSchema = z
       .default("http://localhost:3000")
       .transform((val) => val.split(",").map((s) => s.trim())),
     JWT_SECRET: z.string().min(1, "JWT_SECRET is required"),
+    COOKIE_SECRET: z
+      .string()
+      .min(1, "COOKIE_SECRET cannot be empty")
+      .optional(),
     JWT_EXPIRES_IN: z.string().default("15m"),
     REFRESH_TOKEN_EXPIRES_IN: z.string().default("7d"),
     MAX_BODY_SIZE: z.coerce.number().default(5242880), // 5MB
@@ -87,6 +91,25 @@ export const envSchema = z
             "ENCRYPTION_KEY must be a cryptographically secure key and cannot be an all-zeros or repeating placeholder in production",
         });
       }
+      if (!data.COOKIE_SECRET) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["COOKIE_SECRET"],
+          message: "COOKIE_SECRET is required in production",
+        });
+      } else if (data.COOKIE_SECRET === data.JWT_SECRET) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["COOKIE_SECRET"],
+          message: "COOKIE_SECRET must not reuse JWT_SECRET",
+        });
+      } else if (data.COOKIE_SECRET.length < 32) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["COOKIE_SECRET"],
+          message: "COOKIE_SECRET must be at least 32 characters in production",
+        });
+      }
     }
   });
 
@@ -131,6 +154,7 @@ export const serverConfig = Object.freeze({
 /** Auth & JWT settings */
 export const authConfig = Object.freeze({
   jwtSecret: parsed.JWT_SECRET,
+  cookieSecret: parsed.COOKIE_SECRET || parsed.JWT_SECRET,
   jwtExpiresIn: parsed.JWT_EXPIRES_IN,
   refreshTokenExpiresIn: parsed.REFRESH_TOKEN_EXPIRES_IN,
 });
@@ -150,10 +174,11 @@ export const monitoringConfig = Object.freeze({
   sentryDsn: parsed.SENTRY_DSN,
 });
 
-/** Security: encryption, webhook verification */
+/** Security: encryption, webhook verification, cookie secret */
 export const securityConfig = Object.freeze({
   encryptionKey: parsed.ENCRYPTION_KEY,
   erpWebhookSecret: parsed.ERP_WEBHOOK_SECRET,
+  cookieSecret: parsed.COOKIE_SECRET || parsed.JWT_SECRET,
 });
 
 /** Email & SMTP settings */
