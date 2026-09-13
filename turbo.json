@@ -32,6 +32,7 @@
         "PORT",
         "HOST",
         "ENCRYPTION_KEY",
+        "COOKIE_SECRET",
         "ERP_WEBHOOK_SECRET",
         "SENTRY_DSN",
         "MAX_BODY_SIZE"

@@ -71,6 +71,7 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
       FRONTEND_URL: http://localhost:3000
       JWT_SECRET: development-secret-change-in-production
+      COOKIE_SECRET: ${COOKIE_SECRET:-dev-cookie-secret-change-in-production-min-32-chars}
       JWT_EXPIRES_IN: 15m
       REFRESH_TOKEN_EXPIRES_IN: 7d
       CORS_ORIGIN: http://localhost:3000
