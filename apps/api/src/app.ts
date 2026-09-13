@@ -166,55 +166,78 @@ export async function buildApp() {
   await app.register(conflictPlugin);
 
   // Listen for database mutations to automatically invalidate caches & trigger PillarAI domain events
-  dbEventEmitter.on(
-    "mutation",
-    ({ model, operation, tenantId, userId, newData }) => {
-      app.log.debug(
-        `[Cache] Event-driven invalidation for ${model} (${operation}) in tenant ${tenantId}`,
-      );
+  const onMutation = ({
+    model,
+    operation,
+    tenantId,
+    userId,
+    newData,
+  }: {
+    model: string;
+    operation: string;
+    tenantId: string;
+    userId?: string;
+    newData?: unknown;
+  }) => {
+    app.log.debug(
+      `[Cache] Event-driven invalidation for ${model} (${operation}) in tenant ${tenantId}`,
+    );
 
-      if (pillarAIConfig.enabled) {
-        pillarAIPublisher
-          .classifyAndPublish(
-            model,
-            operation,
-            (newData as Record<string, unknown>) || null,
-            tenantId,
-            userId,
-          )
-          .catch((e) =>
-            app.log.warn(`[PillarAI] Error publishing domain event: ${e}`),
-          );
-      }
-
-      // Invalidate lists associated with this model
-      app.cache
-        .invalidateByTenantAndPattern(
+    if (pillarAIConfig.enabled) {
+      pillarAIPublisher
+        .classifyAndPublish(
+          model,
+          operation,
+          (newData as Record<string, unknown>) || null,
           tenantId,
-          `*${model.toLowerCase()}*:${tenantId}:list:*`,
+          userId,
         )
-        .catch((e) => {
-          app.log.warn(`[Cache] Error invalidating model cache: ${e}`);
-        });
+        .catch((e) =>
+          app.log.error(
+            { err: e, tenantId, userId, model, operation },
+            "[PillarAI] Error publishing domain event",
+          ),
+        );
+    }
 
-      // Always invalidate analytics/summary caches as they aggregate across many models
-      app.cache
-        .invalidateByTenantAndPattern(tenantId, `*analytics*:${tenantId}:*`)
-        .catch((e) => {
-          app.log.warn(`[Cache] Error invalidating analytics cache: ${e}`);
-        });
+    // Invalidate lists associated with this model
+    const modelPattern = `*${model.toLowerCase()}*:${tenantId}:list:*`;
+    app.cache
+      .invalidateByTenantAndPattern(tenantId, modelPattern)
+      .catch((e) => {
+        app.log.error(
+          { err: e, tenantId, model, operation, pattern: modelPattern },
+          "[Cache] Error invalidating model cache",
+        );
+      });
 
-      // Always invalidate dashboard caches on tenant mutations
-      app.cache
-        .invalidateByTenantAndPattern(tenantId, `*:${tenantId}:*dashboard*`)
-        .catch((e) => {
-          app.log.warn(`[Cache] Error invalidating dashboard cache: ${e}`);
-        });
-    },
-  );
+    // Always invalidate analytics/summary caches as they aggregate across many models
+    const analyticsPattern = `*analytics*:${tenantId}:*`;
+    app.cache
+      .invalidateByTenantAndPattern(tenantId, analyticsPattern)
+      .catch((e) => {
+        app.log.error(
+          { err: e, tenantId, model, operation, pattern: analyticsPattern },
+          "[Cache] Error invalidating analytics cache",
+        );
+      });
+
+    // Always invalidate dashboard caches on tenant mutations
+    const dashboardPattern = `*:${tenantId}:*dashboard*`;
+    app.cache
+      .invalidateByTenantAndPattern(tenantId, dashboardPattern)
+      .catch((e) => {
+        app.log.error(
+          { err: e, tenantId, model, operation, pattern: dashboardPattern },
+          "[Cache] Error invalidating dashboard cache",
+        );
+      });
+  };
+
+  dbEventEmitter.on("mutation", onMutation);
 
   // Bridge audit logs to BullMQ for asynchronous, resilient persistence
-  dbEventEmitter.on("audit:log", (payload) => {
+  const onAuditLog = (payload: unknown) => {
     systemQueue
       .add("write-audit-log", payload, {
         attempts: 3,
@@ -222,9 +245,11 @@ export async function buildApp() {
         removeOnComplete: true,
       })
       .catch((e) => {
-        app.log.error(`[Audit] Failed to queue audit log: ${e}`);
+        app.log.error({ err: e, payload }, "[Audit] Failed to queue audit log");
       });
-  });
+  };
+
+  dbEventEmitter.on("audit:log", onAuditLog);
 
   // Comprehensive health check & probes (/health, /health/live, /health/ready)
   await app.register(healthRoutes, { prefix: "/health" });
@@ -232,6 +257,8 @@ export async function buildApp() {
   await app.register(registerV1Routes, { prefix: "/api/v1" });
   // Graceful shutdown
   app.addHook("onClose", async () => {
+    dbEventEmitter.off("mutation", onMutation);
+    dbEventEmitter.off("audit:log", onAuditLog);
     await prisma.$disconnect();
   });
 
