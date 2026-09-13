@@ -13,6 +13,7 @@ describe("PROD-001: Encryption Key & Config Validation", () => {
   const BASE_PROD_ENV = {
     NODE_ENV: "production",
     JWT_SECRET: "super-secure-production-jwt-secret-key-12345",
+    COOKIE_SECRET: "distinct-cookie-secret-for-production-min-32-chars",
     DATABASE_URL: "postgresql://user:pass@localhost:5432/pillar_prod",
     REDIS_URL: "redis://localhost:6379",
   };
@@ -154,9 +155,9 @@ describe("PROD-001: Encryption Key & Config Validation", () => {
     it("should fail gracefully or throw on tampered ciphertext", () => {
       const encrypted = encryptField("tamper-proof-value");
       const parts = encrypted.split(":");
-      // Modify the ciphertext part (parts[3] because parts[0] is 'aes256gcm')
-      if (parts[3]) {
-        parts[3] = parts[3].slice(0, -2) + "ff";
+      // Tamper the auth tag so GCM verification fails
+      if (parts[2]) {
+        parts[2] = (parts[2][0] === "a" ? "b" : "a") + parts[2].slice(1);
       }
       const tampered = parts.join(":");
 

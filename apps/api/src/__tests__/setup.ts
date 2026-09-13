@@ -4,6 +4,9 @@ import { vi } from "vitest";
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET =
   process.env.JWT_SECRET || "test-jwt-secret-do-not-use-in-production";
+process.env.COOKIE_SECRET =
+  process.env.COOKIE_SECRET ||
+  "test-cookie-secret-do-not-use-in-production-min-32-chars";
 process.env.ENCRYPTION_KEY =
   process.env.ENCRYPTION_KEY ||
   "0000000000000000000000000000000000000000000000000000000000000000";
