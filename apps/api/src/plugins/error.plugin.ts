@@ -110,8 +110,15 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
     const statusCode = err.statusCode || 500;
 
     let message = err.message;
-    // Obscure 500 errors in production
-    if (statusCode >= 500 && serverConfig.isProd) {
+    // Obscure 500+ errors in all non-development environments (production, staging, test, etc.)
+    const isDevelopment =
+      (process.env.NODE_ENV === "development" || serverConfig.isDev) &&
+      !serverConfig.isProd &&
+      !serverConfig.isStaging &&
+      process.env.NODE_ENV !== "production" &&
+      process.env.NODE_ENV !== "staging";
+
+    if (statusCode >= 500 && !isDevelopment) {
       message = "Internal server error";
     } else if (!message && statusCode >= 500) {
       message = "Internal server error";

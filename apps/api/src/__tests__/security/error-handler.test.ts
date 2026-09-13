@@ -121,7 +121,7 @@ describe("Error Handler", () => {
     expect(response.statusCode).toBe(413);
   });
 
-  it.skip("should handle unhandled 500 errors and obscure details in production mode", async () => {
+  it("should handle unhandled 500 errors and obscure details in production mode", async () => {
     const originalEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = "production";
 
@@ -135,6 +135,41 @@ describe("Error Handler", () => {
     expect(error.code).toBe("INTERNAL_SERVER_ERROR");
     expect(error.message).toBe("Internal server error");
     expect(error).not.toHaveProperty("stack");
+
+    process.env.NODE_ENV = originalEnv;
+  });
+
+  it("should handle unhandled 500 errors and obscure details in staging mode (PROD-018)", async () => {
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "staging";
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/generic",
+    });
+
+    expect(response.statusCode).toBe(500);
+    const error = response.json().error;
+    expect(error.code).toBe("INTERNAL_SERVER_ERROR");
+    expect(error.message).toBe("Internal server error");
+    expect(error).not.toHaveProperty("stack");
+
+    process.env.NODE_ENV = originalEnv;
+  });
+
+  it("should preserve error details in development mode for developer debugging", async () => {
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "development";
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/generic",
+    });
+
+    expect(response.statusCode).toBe(500);
+    const error = response.json().error;
+    expect(error.code).toBe("INTERNAL_SERVER_ERROR");
+    expect(error.message).toBe("Something went horribly wrong");
 
     process.env.NODE_ENV = originalEnv;
   });
