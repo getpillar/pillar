@@ -5,7 +5,7 @@ import { z } from "zod";
 export const envSchema = z
   .object({
     NODE_ENV: z
-      .enum(["development", "test", "production"])
+      .enum(["development", "test", "staging", "production"])
       .default("development"),
     PORT: z.coerce.number().default(4000),
     HOST: z.string().default("0.0.0.0"),
@@ -58,26 +58,26 @@ export const envSchema = z
     PILLAR_AI_MAX_CONCURRENT_PER_TENANT: z.coerce.number().default(5),
   })
   .superRefine((data, ctx) => {
-    if (data.NODE_ENV === "production") {
+    if (data.NODE_ENV === "production" || data.NODE_ENV === "staging") {
       if (!data.DATABASE_URL) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["DATABASE_URL"],
-          message: "DATABASE_URL is required in production",
+          message: "DATABASE_URL is required in production and staging",
         });
       }
       if (!data.REDIS_URL) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["REDIS_URL"],
-          message: "REDIS_URL is required in production",
+          message: "REDIS_URL is required in production and staging",
         });
       }
       if (!data.ENCRYPTION_KEY) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["ENCRYPTION_KEY"],
-          message: "ENCRYPTION_KEY is required in production",
+          message: "ENCRYPTION_KEY is required in production and staging",
         });
       } else if (
         data.ENCRYPTION_KEY ===
@@ -88,14 +88,14 @@ export const envSchema = z
           code: z.ZodIssueCode.custom,
           path: ["ENCRYPTION_KEY"],
           message:
-            "ENCRYPTION_KEY must be a cryptographically secure key and cannot be an all-zeros or repeating placeholder in production",
+            "ENCRYPTION_KEY must be a cryptographically secure key and cannot be an all-zeros or repeating placeholder in production and staging",
         });
       }
       if (!data.COOKIE_SECRET) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["COOKIE_SECRET"],
-          message: "COOKIE_SECRET is required in production",
+          message: "COOKIE_SECRET is required in production and staging",
         });
       } else if (data.COOKIE_SECRET === data.JWT_SECRET) {
         ctx.addIssue({
@@ -107,7 +107,8 @@ export const envSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["COOKIE_SECRET"],
-          message: "COOKIE_SECRET must be at least 32 characters in production",
+          message:
+            "COOKIE_SECRET must be at least 32 characters in production and staging",
         });
       }
     }
@@ -148,6 +149,7 @@ export const serverConfig = Object.freeze({
   frontendUrl: parsed.FRONTEND_URL,
   isDev: parsed.NODE_ENV === "development",
   isProd: parsed.NODE_ENV === "production",
+  isStaging: parsed.NODE_ENV === "staging",
   isTest: parsed.NODE_ENV === "test",
 });
 
