@@ -119,7 +119,7 @@ export async function buildApp() {
     verify: { algorithms: ["HS256"] },
   });
   await app.register(fastifyCookie, {
-    secret: authConfig.jwtSecret,
+    secret: authConfig.cookieSecret,
   });
 
   await app.register(fastifyRawBody, {
