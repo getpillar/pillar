@@ -280,12 +280,15 @@ export const getProjectCOReadiness = async (
     [
       prisma.permit.findMany({
         where: { projectId, tenantId, deletedAt: null },
+        take: 500,
       }),
       prisma.inspection.findMany({
         where: { projectId, tenantId, deletedAt: null },
+        take: 500,
       }),
       prisma.punchListItem.findMany({
         where: { projectId, tenantId, deletedAt: null },
+        take: 500,
       }),
       prisma.inspection.findFirst({
         where: {
@@ -527,6 +530,7 @@ export const getThirdPartyInspectorSummary = async (
       deletedAt: null,
     },
     orderBy: { createdAt: "desc" },
+    take: 500,
   });
 
   const inspectorMap = new Map<

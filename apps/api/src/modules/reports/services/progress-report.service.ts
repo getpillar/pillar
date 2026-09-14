@@ -34,6 +34,7 @@ export async function generateReport(
     include: {
       author: { select: { id: true, name: true } },
     },
+    take: 500,
   });
 
   const expenses = await prisma.expense.findMany({
@@ -43,6 +44,7 @@ export async function generateReport(
       deletedAt: null,
       expenseDate: { gte: start, lte: end },
     },
+    take: 500,
   });
 
   const expenseByCategory: Record<string, number> = {};
@@ -57,6 +59,7 @@ export async function generateReport(
   const tasks = await prisma.task.findMany({
     where: { projectId, tenantId, deletedAt: null },
     select: { status: true, progressPercent: true },
+    take: 500,
   });
 
   const taskStats = {
@@ -85,6 +88,7 @@ export async function generateReport(
   const budgetItems = await prisma.budgetItem.findMany({
     where: { projectId, tenantId, deletedAt: null },
     select: { estimatedCost: true, actualCost: true, category: true },
+    take: 500,
   });
 
   const budgetHealth = {
@@ -138,6 +142,7 @@ export async function generateReport(
   const changeOrders = await prisma.changeOrder.findMany({
     where: { projectId, tenantId, deletedAt: null },
     select: { status: true, estimatedCost: true, approvedCost: true },
+    take: 500,
   });
 
   const changeOrderSummary = {

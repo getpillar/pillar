@@ -1,11 +1,18 @@
 export { PrismaClient } from "@prisma/client";
 export * from "@prisma/client";
 export * from "./crypto.js";
+export * from "./middlewares/pagination-safety.middleware.js";
+export type {
+  PrismaMiddlewareParams,
+  PrismaMiddleware,
+  MiddlewareContext,
+} from "./middlewares/middleware.types.js";
 
 import { PrismaClient, Prisma } from "@prisma/client";
 
 import { tenantMiddleware } from "./middlewares/tenant.middleware.js";
 import { softDeleteMiddleware } from "./middlewares/soft-delete.middleware.js";
+import { paginationSafetyMiddleware } from "./middlewares/pagination-safety.middleware.js";
 import { auditMiddleware } from "./middlewares/audit.middleware.js";
 import { encryptionMiddleware } from "./middlewares/encryption.middleware.js";
 import { telemetryMiddleware } from "./middlewares/telemetry.middleware.js";
@@ -75,6 +82,7 @@ const middlewares = [
   cacheMiddleware,
   tenantMiddleware,
   softDeleteMiddleware,
+  paginationSafetyMiddleware,
   auditMiddleware,
   encryptionMiddleware,
   telemetryMiddleware,

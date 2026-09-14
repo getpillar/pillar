@@ -75,6 +75,7 @@ export const getDashboardSummary = async (
 
   const alerts = await prisma.complianceAlert.findMany({
     where: { tenantId, status: { in: ["active", "acknowledged"] } },
+    take: 500,
   });
 
   const summary = {

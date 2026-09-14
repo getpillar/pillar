@@ -38,6 +38,7 @@ export const generateCashFlowForecast = async (
       deletedAt: null,
       status: { in: ["approved", "submitted"] },
     },
+    take: 500,
     select: {
       currentPaymentDue: true,
       dateOfApplication: true,
@@ -56,6 +57,7 @@ export const generateCashFlowForecast = async (
       status: "approved",
       requiredByDate: { not: null, lte: ninetyDaysFromNow },
     },
+    take: 500,
     select: {
       totalAmount: true,
       requiredByDate: true,
@@ -77,6 +79,7 @@ export const generateCashFlowForecast = async (
         deletedAt: null,
       },
     },
+    take: 500,
     select: {
       releaseAmount: true,
       releaseDate: true,

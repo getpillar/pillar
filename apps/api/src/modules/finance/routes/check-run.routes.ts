@@ -23,8 +23,9 @@ import {
 export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
+    const query = (request.query as { page?: number; limit?: number }) || {};
 
-    const result = await CheckRunService.getCheckRuns(tenantId);
+    const result = await CheckRunService.getCheckRuns(tenantId, query);
 
     return sendSuccess(reply, result.data);
   });

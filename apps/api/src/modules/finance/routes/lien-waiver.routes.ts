@@ -31,6 +31,8 @@ const filterQuerySchema = z.object({
   status: z.string().optional(),
   type: z.string().optional(),
   vendorId: z.string().uuid().optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {

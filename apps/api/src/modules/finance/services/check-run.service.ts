@@ -3,7 +3,17 @@ import { generateSequence } from "@/common/utils/sequence.util.js";
 import { reportsQueue } from "@/common/queues.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 
-export const getCheckRuns = async (tenantId: string) => {
+export const getCheckRuns = async (
+  tenantId: string,
+  options?: { page?: number; limit?: number },
+) => {
+  const page = Math.max(1, options?.page ?? 1);
+  const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
+  const skip =
+    options?.page !== undefined || options?.limit !== undefined
+      ? (page - 1) * limit
+      : undefined;
+
   const runs = await prisma.checkRun.findMany({
     where: { tenantId, deletedAt: null },
     orderBy: { createdAt: "desc" },
@@ -16,7 +26,8 @@ export const getCheckRuns = async (tenantId: string) => {
         },
       },
     },
-    take: 50,
+    take: limit,
+    ...(skip !== undefined && { skip }),
   });
 
   return { data: runs };
