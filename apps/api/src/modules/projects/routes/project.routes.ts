@@ -2,7 +2,10 @@ import { Permission } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
-import { requirePermissions } from "@/plugins/rbac.plugin.js";
+import {
+  requirePermissions,
+  requireProjectAccess,
+} from "@/plugins/rbac.plugin.js";
 import * as ProjectService from "@/modules/projects/services/project.service.js";
 import * as ProjectHealthService from "@/modules/projects/services/project-health.service.js";
 import * as ScopeCreepService from "@/modules/projects/services/scope-creep.service.js";
@@ -49,7 +52,13 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Get single project
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireProjectAccess({ paramName: "id" }),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -67,7 +76,13 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Get project scope creep
   fastify.get(
     "/:id/scope-creep",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireProjectAccess({ paramName: "id" }),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -144,6 +159,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requirePermissions([Permission.WRITE_PROJECTS]),
+        requireProjectAccess({ paramName: "id" }),
       ],
     },
     async (request, reply) => {
@@ -168,7 +184,9 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [
         requireTenant,
+        requireUser,
         requirePermissions([Permission.DELETE_PROJECTS]),
+        requireProjectAccess({ paramName: "id" }),
       ],
     },
     async (request, reply) => {
@@ -202,6 +220,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requirePermissions([Permission.WRITE_PROJECTS]),
+        requireProjectAccess({ paramName: "id" }),
       ],
     },
     async (request, reply) => {
@@ -226,6 +245,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requirePermissions([Permission.WRITE_PROJECTS]),
+        requireProjectAccess({ paramName: "id" }),
       ],
     },
     async (request, reply) => {
@@ -252,7 +272,13 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Get project dashboard/summary
   fastify.get(
     "/:id/dashboard",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireProjectAccess({ paramName: "id" }),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -270,7 +296,13 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // Get project health score
   fastify.get(
     "/:id/health",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireProjectAccess({ paramName: "id" }),
+      ],
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

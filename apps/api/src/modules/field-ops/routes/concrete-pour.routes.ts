@@ -7,7 +7,7 @@ import {
   requireTenantId,
   requireUserId,
 } from "@/plugins/tenant.plugin.js";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireRoles, requireProjectAccess } from "@/plugins/rbac.plugin.js";
 import {
   sendSuccess,
   sendCreated,
@@ -23,7 +23,7 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/concrete-pours",
     {
-      preHandler: [requireTenant],
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
       schema: {
         tags: ["Field Operations", "Concrete Pours"],
         summary: "Get Concrete Pours for a Project",
@@ -48,6 +48,7 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        requireProjectAccess(),
       ],
       schema: {
         tags: ["Field Operations", "Concrete Pours"],
