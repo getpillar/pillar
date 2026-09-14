@@ -4,14 +4,20 @@ import { cacheService } from "@/plugins/cache.plugin.js";
 export const getProjectRetainageRecords = async (
   projectId: string,
   tenantId: string,
+  options?: { page?: number; limit?: number },
 ) => {
+  const page = Math.max(1, options?.page ?? 1);
+  const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
+  const skip = (page - 1) * limit;
+
   const records = await prisma.retainageRecord.findMany({
     where: { projectId, tenantId, deletedAt: null },
     include: {
       releases: { where: { deletedAt: null } },
     },
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take: limit,
+    skip,
   });
 
   return { data: records };
@@ -351,6 +357,7 @@ export const getRetainageAgingReport = async (
   const records = await prisma.retainageRecord.findMany({
     where,
     orderBy: { createdAt: "asc" },
+    take: 500,
   });
 
   // Extract unique subcontractor and vendor IDs to batch-fetch real names

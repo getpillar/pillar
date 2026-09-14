@@ -21,10 +21,20 @@ export interface CreateConcretePourData {
 export interface UpdateConcretePourData extends Partial<CreateConcretePourData> {}
 
 export const concretePourService = {
-  async getPours(tenantId: string, projectId: string) {
+  async getPours(
+    tenantId: string,
+    projectId: string,
+    options?: { page?: number; limit?: number },
+  ) {
+    const page = options?.page && options.page > 0 ? options.page : 1;
+    const limit = options?.limit && options.limit > 0 ? options.limit : 50;
+    const skip = (page - 1) * limit;
+
     return prisma.concretePour.findMany({
       where: { tenantId, projectId, deletedAt: null },
       orderBy: { createdAt: "desc" },
+      take: limit,
+      skip,
     });
   },
 

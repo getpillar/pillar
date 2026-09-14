@@ -11,8 +11,18 @@ import { notifyUsers } from "@/common/integrations/notifications.js";
 export const getProjectLienWaivers = async (
   projectId: string,
   tenantId: string,
-  query: { status?: string; type?: string; vendorId?: string } = {},
+  query: {
+    status?: string;
+    type?: string;
+    vendorId?: string;
+    page?: number;
+    limit?: number;
+  } = {},
 ) => {
+  const page = Math.max(1, query.page ?? 1);
+  const limit = Math.min(100, Math.max(1, query.limit ?? 50));
+  const skip = (page - 1) * limit;
+
   const waivers = await prisma.lienWaiver.findMany({
     where: {
       tenantId,
@@ -26,6 +36,8 @@ export const getProjectLienWaivers = async (
     include: {
       project: { select: { id: true, name: true } },
     },
+    take: limit,
+    skip,
   });
 
   const vendorIds = Array.from(

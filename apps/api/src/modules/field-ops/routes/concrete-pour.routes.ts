@@ -30,13 +30,26 @@ export const concretePourRoutes: FastifyPluginAsync = async (fastify) => {
         params: z.object({
           projectId: z.string().uuid(),
         }),
+        querystring: z
+          .object({
+            page: z.coerce.number().int().positive().optional(),
+            limit: z.coerce.number().int().positive().max(100).optional(),
+          })
+          .optional(),
       },
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
+      const query = request.query as
+        | { page?: number; limit?: number }
+        | undefined;
 
-      const pours = await concretePourService.getPours(tenantId, projectId);
+      const pours = await concretePourService.getPours(
+        tenantId,
+        projectId,
+        query,
+      );
       return sendSuccess(reply, pours);
     },
   );

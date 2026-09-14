@@ -44,10 +44,12 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
+      const query = (request.query as { page?: number; limit?: number }) || {};
 
       const result = await RetainageService.getProjectRetainageRecords(
         projectId,
         tenantId,
+        query,
       );
 
       return sendSuccess(reply, result.data);

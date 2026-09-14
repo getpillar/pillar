@@ -419,6 +419,7 @@ describe("Retainage Service Unit Tests", () => {
           status: { in: ["held", "partially_released"] },
         },
         orderBy: { createdAt: "asc" },
+        take: 500,
       });
 
       expect(prisma.subcontractor.findMany).toHaveBeenCalledWith({
@@ -508,6 +509,7 @@ describe("Retainage Service Unit Tests", () => {
           status: { in: ["held", "partially_released"] },
         },
         orderBy: { createdAt: "asc" },
+        take: 500,
       });
 
       expect(page1.data.overallBuckets.totalHeld).toBe(6000);

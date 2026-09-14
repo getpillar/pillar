@@ -49,10 +49,16 @@ export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
+      const query = request.query as
+        | { page?: string; limit?: string }
+        | undefined;
+      const page = query?.page ? Number(query.page) : undefined;
+      const limit = query?.limit ? Number(query.limit) : undefined;
 
       const result = await PerDiemService.getProjectPerDiemRecords(
         projectId,
         tenantId,
+        { page, limit },
       );
 
       return sendSuccess(reply, result.data);

@@ -67,6 +67,7 @@ export const getFipChecklistSummary = async (
     select: {
       status: true,
     },
+    take: 500,
   });
 
   const summary = {

@@ -49,11 +49,17 @@ export const calculatePerDiem = async (data: Record<string, unknown>) => {
 export const getProjectPerDiemRecords = async (
   projectId: string,
   tenantId: string,
+  options?: { page?: number; limit?: number },
 ) => {
+  const page = options?.page && options.page > 0 ? options.page : 1;
+  const limit = options?.limit && options.limit > 0 ? options.limit : 50;
+  const skip = (page - 1) * limit;
+
   const records = await prisma.perDiemRecord.findMany({
     where: { tenantId, projectId },
     orderBy: { startDate: "desc" },
-    take: 50,
+    take: limit,
+    skip,
   });
 
   return { data: records };
