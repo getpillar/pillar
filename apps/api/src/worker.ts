@@ -15,12 +15,19 @@ import { bulkCreateBudgetItems } from "@/modules/budget/services/budget.service.
 import { runComplianceScan } from "@/modules/compliance/domain/compliance-scanner.rules.js";
 import { prisma, tenantContext } from "@pillar/database";
 import { logger } from "@/common/logger.js";
+import { registerRecurringJobs, SCHEDULED_JOBS } from "@/common/schedulers.js";
 
 const connection = createRedisConnection();
 
 logger.info("Starting BullMQ Background Worker...");
 
-const GLOBAL_JOB_TYPES = new Set(["run-compliance-scan"]);
+const GLOBAL_JOB_TYPES = new Set([
+  "run-compliance-scan",
+  SCHEDULED_JOBS.CLEANUP_EXPIRED_TOKENS,
+]);
+
+// Initialize recurring background schedules (daily maintenance, cleanup)
+void registerRecurringJobs();
 
 const jobProcessor = async (job: Job) => {
   logger.info(
@@ -220,6 +227,16 @@ const jobProcessor = async (job: Job) => {
             newData: job.data.newData,
           },
         });
+        break;
+      }
+      case SCHEDULED_JOBS.CLEANUP_EXPIRED_TOKENS: {
+        logger.info("[Worker] Running expired & revoked refresh token cleanup");
+        const { cleanupExpiredRefreshTokens } =
+          await import("@/modules/auth/services/auth.service.js");
+        const { count } = await cleanupExpiredRefreshTokens(prisma);
+        logger.info(
+          `[Worker] Expired token cleanup complete. Pruned ${count} tokens.`,
+        );
         break;
       }
       default:

@@ -1,5 +1,5 @@
 import * as argon2 from "argon2";
-import { runInTransaction, prisma } from "@pillar/database";
+import { runInTransaction, prisma, type PrismaClient } from "@pillar/database";
 import { logger } from "@/common/logger.js";
 import type { Prisma } from "@pillar/database";
 import { authConfig } from "@pillar/config";
@@ -376,4 +376,59 @@ export const switchTenant = async (
       tokens: { accessToken, expiresIn: 900 },
     },
   };
+};
+
+export interface TokenCleanupOptions {
+  expiredBufferMs?: number; // default 7 days = 7 * 24 * 60 * 60 * 1000
+  revokedBufferMs?: number; // default 1 day = 24 * 60 * 60 * 1000
+}
+
+/**
+ * Prunes expired and revoked refresh tokens from the database.
+ * Uses parameterized SQL execution ($executeRaw) to bypass softDeleteMiddleware
+ * and perform a true physical row purge (hard delete) to keep table size bounded.
+ */
+export const cleanupExpiredRefreshTokens = async (
+  db: PrismaClient = prisma,
+  options?: TokenCleanupOptions,
+): Promise<{ count: number }> => {
+  const now = new Date();
+  const expiredThreshold = new Date(
+    now.getTime() - (options?.expiredBufferMs ?? 7 * 24 * 60 * 60 * 1000),
+  );
+  const revokedThreshold = new Date(
+    now.getTime() - (options?.revokedBufferMs ?? 24 * 60 * 60 * 1000),
+  );
+
+  if (typeof db.$executeRaw === "function") {
+    const affectedRows = await db.$executeRaw`
+      DELETE FROM "refresh_tokens"
+      WHERE "expiresAt" < ${expiredThreshold}
+         OR ("revokedAt" IS NOT NULL AND "revokedAt" < ${revokedThreshold})
+         OR ("deletedAt" IS NOT NULL AND "deletedAt" < ${revokedThreshold});
+    `;
+    const count = Number(affectedRows);
+    logger.info(
+      { count, expiredThreshold, revokedThreshold },
+      "[Auth] Cleaned up expired/revoked refresh tokens",
+    );
+    return { count };
+  }
+
+  // Fallback for mock db in test environments lacking $executeRaw
+  const result = await db.refreshToken.deleteMany({
+    where: {
+      OR: [
+        { expiresAt: { lt: expiredThreshold } },
+        { revokedAt: { not: null, lt: revokedThreshold } },
+        { deletedAt: { not: null, lt: revokedThreshold } },
+      ],
+    },
+  });
+
+  logger.info(
+    { count: result.count, expiredThreshold, revokedThreshold },
+    "[Auth] Cleaned up expired/revoked refresh tokens (deleteMany fallback)",
+  );
+  return { count: result.count };
 };
