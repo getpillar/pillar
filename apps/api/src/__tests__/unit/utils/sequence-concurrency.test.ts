@@ -142,4 +142,101 @@ describe("Sequence Concurrency & Anti-Collision Suite (Rank 12)", () => {
     );
     expect(new Set([results[3], results[7]])).toEqual(new Set([1, 2]));
   });
+
+  it("handles high-volume burst of 50 concurrent requests with zero duplicate sequence numbers", async () => {
+    const store = new Map<string, number>();
+
+    const mockDb = {
+      $queryRaw: vi.fn(async (_query: unknown, ...values: unknown[]) => {
+        const scopeId = String(values[1]);
+        const entityType = String(values[2]);
+        const key = `${scopeId}:${entityType}`;
+
+        await new Promise((resolve) => setTimeout(resolve, Math.random() * 2));
+
+        const current = store.get(key) || 0;
+        const next = current + 1;
+        store.set(key, next);
+
+        return [{ seq: next }];
+      }),
+    };
+
+    const requests = Array.from({ length: 50 }, () =>
+      generateSequenceInt(
+        mockDb as unknown as PrismaClient,
+        "proj-burst-test",
+        "PAYMENT_APP",
+      ),
+    );
+
+    const results = await Promise.all(requests);
+    expect(results).toHaveLength(50);
+
+    const uniqueSet = new Set(results);
+    expect(uniqueSet.size).toBe(50);
+
+    // Verify all sequence numbers from 1 to 50 are allocated exactly once
+    for (let i = 1; i <= 50; i++) {
+      expect(uniqueSet.has(i)).toBe(true);
+    }
+  });
+
+  it("handles fallback autoSequence.upsert concurrency without collision", async () => {
+    const store = new Map<string, number>();
+
+    const mockDb = {
+      autoSequence: {
+        upsert: vi.fn(
+          async ({
+            where,
+          }: {
+            where: {
+              scopeId_entityType: { scopeId: string; entityType: string };
+            };
+          }) => {
+            const key = `${where.scopeId_entityType.scopeId}:${where.scopeId_entityType.entityType}`;
+
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.random() * 2),
+            );
+
+            const current = store.get(key) || 0;
+            const next = current + 1;
+            store.set(key, next);
+
+            return {
+              id: `seq-${next}`,
+              scopeId: where.scopeId_entityType.scopeId,
+              entityType: where.scopeId_entityType.entityType,
+              seq: next,
+              deletedAt: null,
+            };
+          },
+        ),
+      },
+    };
+
+    const requests = Array.from({ length: 25 }, () =>
+      generateSequence(
+        mockDb as unknown as PrismaClient,
+        "proj-fallback-concurrency",
+        "SUBMITTAL",
+        "SUB",
+        3,
+      ),
+    );
+
+    const results = await Promise.all(requests);
+    expect(results).toHaveLength(25);
+
+    const uniqueResults = new Set(results);
+    expect(uniqueResults.size).toBe(25);
+
+    for (let i = 1; i <= 25; i++) {
+      expect(uniqueResults.has(`SUB-${i.toString().padStart(3, "0")}`)).toBe(
+        true,
+      );
+    }
+  });
 });
