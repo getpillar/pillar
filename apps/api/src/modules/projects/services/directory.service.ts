@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { logger } from "@/common/logger.js";
+import { invalidateProjectAccessCache } from "@/plugins/rbac.plugin.js";
 
 export const getProjectDirectory = async (
   projectId: string,
@@ -46,8 +47,8 @@ export const getProjectDirectory = async (
         })
       : Promise.resolve([]),
     fetchMembers
-      ? prisma.tenantMembership.findMany({
-          where: { tenantId },
+      ? prisma.projectMember.findMany({
+          where: { projectId, tenantId, deletedAt: null },
           include: {
             user: {
               select: { id: true, name: true, email: true, phone: true },
@@ -120,7 +121,7 @@ export const getProjectMembers = async (
 ) => {
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId },
-    select: { id: true },
+    select: { id: true, createdBy: true },
   });
 
   if (!project) {
@@ -135,10 +136,10 @@ export const getProjectMembers = async (
   const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
   const skip = (page - 1) * limit;
 
-  const where = { tenantId };
+  const where = { projectId, tenantId, deletedAt: null };
 
-  const [members, total] = await Promise.all([
-    prisma.tenantMembership.findMany({
+  let [members, total] = await Promise.all([
+    prisma.projectMember.findMany({
       where,
       include: {
         user: {
@@ -155,8 +156,52 @@ export const getProjectMembers = async (
       skip,
       take: limit,
     }),
-    prisma.tenantMembership.count({ where }),
+    prisma.projectMember.count({ where }),
   ]);
+
+  if (total === 0 && project.createdBy) {
+    const creatorUser = await prisma.user.findUnique({
+      where: { id: project.createdBy },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        avatarUrl: true,
+      },
+    });
+
+    if (creatorUser) {
+      const creatorMember = await prisma.projectMember.upsert({
+        where: {
+          projectId_userId: {
+            projectId,
+            userId: project.createdBy,
+          },
+        },
+        create: {
+          tenantId,
+          projectId,
+          userId: project.createdBy,
+          role: "lead",
+        },
+        update: { deletedAt: null },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              phone: true,
+              avatarUrl: true,
+            },
+          },
+        },
+      });
+      members = [creatorMember];
+      total = 1;
+    }
+  }
 
   return {
     data: {
@@ -164,7 +209,7 @@ export const getProjectMembers = async (
         id: m.id,
         userId: m.userId,
         role: m.role,
-        joinedAt: m.joinedAt,
+        joinedAt: m.createdAt,
         user: m.user,
       })),
       pagination: {
@@ -175,6 +220,102 @@ export const getProjectMembers = async (
       },
     },
   };
+};
+
+export const addProjectMember = async (params: {
+  tenantId: string;
+  projectId: string;
+  userId: string;
+  role?: string;
+}) => {
+  const { tenantId, projectId, userId, role = "member" } = params;
+
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" as const, message: "Project not found" };
+  }
+
+  // Ensure user is in the tenant
+  const tenantMembership = await prisma.tenantMembership.findUnique({
+    where: {
+      tenantId_userId: {
+        tenantId,
+        userId,
+      },
+    },
+  });
+
+  if (!tenantMembership) {
+    return {
+      error: "BAD_REQUEST" as const,
+      message: "User must be a member of the tenant to join a project",
+    };
+  }
+
+  const member = await prisma.projectMember.upsert({
+    where: {
+      projectId_userId: {
+        projectId,
+        userId,
+      },
+    },
+    create: {
+      tenantId,
+      projectId,
+      userId,
+      role,
+    },
+    update: {
+      role,
+      deletedAt: null,
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          avatarUrl: true,
+        },
+      },
+    },
+  });
+
+  // Invalidate project access cache
+  await invalidateProjectAccessCache(tenantId, projectId, userId);
+
+  return { data: member };
+};
+
+export const removeProjectMember = async (params: {
+  tenantId: string;
+  projectId: string;
+  userId: string;
+}) => {
+  const { tenantId, projectId, userId } = params;
+
+  const existing = await prisma.projectMember.findFirst({
+    where: { projectId, tenantId, userId, deletedAt: null },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" as const, message: "Project member not found" };
+  }
+
+  await prisma.projectMember.update({
+    where: { id: existing.id },
+    data: { deletedAt: new Date() },
+  });
+
+  // Invalidate project access cache
+  await invalidateProjectAccessCache(tenantId, projectId, userId);
+
+  return { data: true };
 };
 
 export const createProjectContact = async (params: {
