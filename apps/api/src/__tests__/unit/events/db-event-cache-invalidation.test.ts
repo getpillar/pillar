@@ -7,7 +7,6 @@ import {
   afterAll,
   beforeEach,
 } from "vitest";
-import { FastifyInstance } from "fastify";
 import { dbEventEmitter } from "@pillar/database";
 import { pillarAIPublisher } from "@/modules/pillar-ai/index.js";
 import { systemQueue } from "@/common/queues.js";
@@ -26,7 +25,7 @@ vi.mock("@pillar/config", async (importOriginal) => {
 import { buildApp } from "@/app.js";
 
 describe("dbEventEmitter Cache Invalidation & Event Logging (PROD-019)", () => {
-  let app: FastifyInstance;
+  let app: Awaited<ReturnType<typeof buildApp>>;
 
   beforeAll(async () => {
     app = await buildApp();
