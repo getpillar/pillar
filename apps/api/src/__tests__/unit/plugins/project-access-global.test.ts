@@ -55,16 +55,10 @@ describe("projectAccessPlugin global enforcement", () => {
       projectId: req.projectId,
     }));
 
-    // 3. Route with body projectId (e.g. task creation)
-    app.post("/api/v1/tasks", async (req) => ({
+    // 3. Tenant-level mutation route with body projectId
+    app.post("/api/v1/tasks", async () => ({
       success: true,
-      projectId: req.projectId,
-    }));
-
-    // 4. Route with bulk body [{ projectId }]
-    app.post("/api/v1/tasks/bulk-import", async (req) => ({
-      success: true,
-      projectId: req.projectId,
+      created: true,
     }));
 
     // 5. Route for project entity by :id
@@ -225,18 +219,14 @@ describe("projectAccessPlugin global enforcement", () => {
     });
   });
 
-  describe("body parameter { projectId } enforcement", () => {
-    it("blocks non-member creating a task with { projectId }", async () => {
+  describe("tenant-level mutation endpoint independence", () => {
+    it("does not block tenant-level mutations with body { projectId }", async () => {
       const app = await buildTestApp();
       app.addHook("onRequest", async (req) => {
         req.tenantId = tenantId;
         req.userId = userId;
         req.userRole = Role.Member;
       });
-
-      vi.mocked(cacheService.get).mockResolvedValue(null);
-      vi.mocked(prisma.projectMember.findFirst).mockResolvedValue(null);
-      vi.mocked(prisma.project.findFirst).mockResolvedValue(null);
 
       const res = await app.inject({
         method: "POST",
@@ -244,30 +234,9 @@ describe("projectAccessPlugin global enforcement", () => {
         payload: { projectId, title: "Pour Foundation" },
       });
 
-      expect(res.statusCode).toBe(403);
-      expect(res.json().error.code).toBe("FORBIDDEN");
-    });
-
-    it("blocks non-member bulk importing tasks with [{ projectId }]", async () => {
-      const app = await buildTestApp();
-      app.addHook("onRequest", async (req) => {
-        req.tenantId = tenantId;
-        req.userId = userId;
-        req.userRole = Role.Member;
-      });
-
-      vi.mocked(cacheService.get).mockResolvedValue(null);
-      vi.mocked(prisma.projectMember.findFirst).mockResolvedValue(null);
-      vi.mocked(prisma.project.findFirst).mockResolvedValue(null);
-
-      const res = await app.inject({
-        method: "POST",
-        url: "/api/v1/tasks/bulk-import",
-        payload: [{ projectId, title: "Task 1" }],
-      });
-
-      expect(res.statusCode).toBe(403);
-      expect(res.json().error.code).toBe("FORBIDDEN");
+      expect(res.statusCode).toBe(200);
+      expect(res.json().created).toBe(true);
+      expect(prisma.projectMember.findFirst).not.toHaveBeenCalled();
     });
   });
 

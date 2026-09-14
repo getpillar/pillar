@@ -66,22 +66,6 @@ const projectAccessPluginAsync: FastifyPluginAsync = async (fastify) => {
         projectId = params.id;
       }
     }
-    // D. Request body: { projectId: "..." }
-    else if (
-      request.body &&
-      typeof request.body === "object" &&
-      !Array.isArray(request.body) &&
-      typeof (request.body as Record<string, unknown>).projectId === "string"
-    ) {
-      projectId = (request.body as Record<string, unknown>).projectId as string;
-    }
-    // E. Array request body: [{ projectId: "..." }]
-    else if (Array.isArray(request.body) && request.body.length > 0) {
-      const first = request.body[0] as Record<string, unknown> | undefined;
-      if (first && typeof first.projectId === "string") {
-        projectId = first.projectId;
-      }
-    }
 
     // If no projectId or not a valid UUID format, let request proceed to route validator
     if (!projectId || !uuidSchema.safeParse(projectId).success) {
