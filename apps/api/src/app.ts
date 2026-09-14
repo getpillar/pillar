@@ -19,6 +19,7 @@ import { pillarAIPublisher } from "@/modules/pillar-ai/index.js";
 
 import { registerV1Routes } from "@/routes/v1/index.js";
 import { healthRoutes } from "@/modules/health/index.js";
+import { registerRecurringJobs } from "@/common/schedulers.js";
 import {
   tenantPlugin,
   errorHandler,
@@ -255,12 +256,18 @@ export async function buildApp() {
   await app.register(healthRoutes, { prefix: "/health" });
 
   await app.register(registerV1Routes, { prefix: "/api/v1" });
+
   // Graceful shutdown
   app.addHook("onClose", async () => {
     dbEventEmitter.off("mutation", onMutation);
     dbEventEmitter.off("audit:log", onAuditLog);
     await prisma.$disconnect();
   });
+
+  // Register recurring background maintenance jobs (token cleanup, etc.) when running in non-test mode
+  if (!serverConfig.isTest) {
+    void registerRecurringJobs();
+  }
 
   return app;
 }
