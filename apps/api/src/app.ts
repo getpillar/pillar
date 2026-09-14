@@ -22,6 +22,7 @@ import { healthRoutes } from "@/modules/health/index.js";
 import { registerRecurringJobs } from "@/common/schedulers.js";
 import {
   tenantPlugin,
+  projectAccessPlugin,
   errorHandler,
   cachePlugin,
   queuePlugin,
@@ -138,6 +139,7 @@ export async function buildApp() {
 
   // Custom plugins
   await app.register(tenantPlugin);
+  await app.register(projectAccessPlugin);
 
   await app.register(rateLimit, {
     ...(!serverConfig.isTest ? { redis } : {}),
@@ -282,5 +284,6 @@ declare module "fastify" {
     userId?: string;
     userRole?: Role;
     userPermissions?: Permission[];
+    projectId?: string;
   }
 }

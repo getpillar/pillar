@@ -97,6 +97,86 @@ export const invalidateProjectAccessCache = async (
   );
 };
 
+export async function verifyUserProjectAccess(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  projectId: string,
+): Promise<boolean> {
+  // Owner and Admin roles have full administrative bypass across the tenant
+  if (request.userRole === Role.Owner || request.userRole === Role.Admin) {
+    return true;
+  }
+
+  const tenantId = request.tenantId;
+  const userId = request.userId;
+
+  if (!tenantId || !userId) {
+    sendForbidden(
+      reply,
+      "FORBIDDEN",
+      "Authentication and tenant context required",
+    );
+    return false;
+  }
+
+  const cacheKey = generateProjectAccessCacheKey(tenantId, projectId, userId);
+  const cached = await cacheService.get<boolean>(cacheKey);
+
+  if (cached === true) {
+    return true;
+  }
+  if (cached === false) {
+    sendForbidden(reply, "FORBIDDEN", "You do not have access to this project");
+    return false;
+  }
+
+  try {
+    // 1. Check ProjectMember membership
+    const membership = await prisma.projectMember.findFirst({
+      where: {
+        projectId,
+        tenantId,
+        userId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    if (membership) {
+      await cacheService.set(cacheKey, true, PROJECT_ACCESS_CACHE_TTL_SECONDS);
+      return true;
+    }
+
+    // 2. Creator fallback: Creator always has access to their project
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        tenantId,
+        createdBy: userId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    if (project) {
+      await cacheService.set(cacheKey, true, PROJECT_ACCESS_CACHE_TTL_SECONDS);
+      return true;
+    }
+
+    // Denied: Cache negative result for 15s to prevent hammering
+    await cacheService.set(cacheKey, false, 15);
+    sendForbidden(reply, "FORBIDDEN", "You do not have access to this project");
+    return false;
+  } catch (error) {
+    logger.error(
+      { error, tenantId, projectId, userId },
+      "Error evaluating project-level access",
+    );
+    sendForbidden(reply, "FORBIDDEN", "Unable to verify project access");
+    return false;
+  }
+}
+
 export const requireProjectAccess = (options?: ProjectAccessOptions) => {
   const paramName = options?.paramName ?? "projectId";
 
@@ -130,80 +210,16 @@ export const requireProjectAccess = (options?: ProjectAccessOptions) => {
       return sendForbidden(reply, "FORBIDDEN", "Project context required");
     }
 
-    const cacheKey = generateProjectAccessCacheKey(tenantId, projectId, userId);
-    const cached = await cacheService.get<boolean>(cacheKey);
-
-    if (cached === true) {
-      return;
-    }
-    if (cached === false) {
-      return sendForbidden(
-        reply,
-        "FORBIDDEN",
-        "You do not have access to this project",
-      );
-    }
-
-    try {
-      const dbClient = request.server?.prisma ?? prisma;
-
-      // 1. Check ProjectMember membership
-      const membership = await dbClient.projectMember.findFirst({
-        where: {
-          projectId,
-          tenantId,
-          userId,
-          deletedAt: null,
-        },
-        select: { id: true },
-      });
-
-      if (membership) {
-        await cacheService.set(
-          cacheKey,
-          true,
-          PROJECT_ACCESS_CACHE_TTL_SECONDS,
-        );
-        return;
-      }
-
-      // 2. Creator fallback: Creator always has access to their project
-      const project = await dbClient.project.findFirst({
-        where: {
-          id: projectId,
-          tenantId,
-          createdBy: userId,
-          deletedAt: null,
-        },
-        select: { id: true },
-      });
-
-      if (project) {
-        await cacheService.set(
-          cacheKey,
-          true,
-          PROJECT_ACCESS_CACHE_TTL_SECONDS,
-        );
-        return;
-      }
-
-      // Denied: Cache negative result for 15s to prevent hammering
-      await cacheService.set(cacheKey, false, 15);
-      return sendForbidden(
-        reply,
-        "FORBIDDEN",
-        "You do not have access to this project",
-      );
-    } catch (error) {
-      logger.error(
-        { error, tenantId, projectId, userId },
-        "Error evaluating project-level access",
-      );
-      return sendForbidden(
-        reply,
-        "FORBIDDEN",
-        "Unable to verify project access",
-      );
-    }
+    await verifyUserProjectAccess(request, reply, projectId);
   };
 };
+
+declare module "fastify" {
+  interface FastifyRequest {
+    tenantId?: string;
+    userId?: string;
+    userRole?: Role;
+    userPermissions?: Permission[];
+    projectId?: string;
+  }
+}

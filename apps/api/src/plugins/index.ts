@@ -8,3 +8,4 @@ export * from "@/plugins/tenant.plugin.js";
 export * from "@/plugins/xss.plugin.js";
 export * from "@/plugins/swagger.plugin.js";
 export * from "@/plugins/conflict.plugin.js";
+export * from "@/plugins/project-access.plugin.js";
