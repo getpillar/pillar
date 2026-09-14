@@ -42,6 +42,7 @@ model Tenant {
   customerTickets        CustomerTicket[]
   warrantyClaims         WarrantyClaim[]
   constructionMilestones ConstructionMilestone[]
+  projectMembers         ProjectMember[]
 
   @@map("tenants")
 }
@@ -163,6 +164,7 @@ model User {
   assignedSiteVisits    SiteVisit[]    @relation("SiteVisitAssignee")
 
   assignedCustomerTickets CustomerTicket[]
+  projectMemberships      ProjectMember[]
 
   @@map("users")
 }

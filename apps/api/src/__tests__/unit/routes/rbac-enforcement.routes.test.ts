@@ -11,6 +11,26 @@ import { punchListRoutes } from "@/modules/field-ops/routes/punch-list.routes.js
 import { concretePourRoutes } from "@/modules/field-ops/routes/concrete-pour.routes.js";
 import { permitRoutes } from "@/modules/permits/routes/permit.routes.js";
 
+// Mock database and cache for project access guards
+vi.mock("@pillar/database", () => ({
+  prisma: {
+    projectMember: {
+      findFirst: vi.fn().mockResolvedValue({ id: "mock-member-id" }),
+    },
+    project: {
+      findFirst: vi.fn().mockResolvedValue({ id: "mock-project-id" }),
+    },
+  },
+}));
+
+vi.mock("@/plugins/cache.plugin.js", () => ({
+  cacheService: {
+    get: vi.fn().mockResolvedValue(null),
+    set: vi.fn().mockResolvedValue(undefined),
+    del: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
 // Mock services
 vi.mock("@/modules/budget/services/expense.service.js", () => ({
   createExpense: vi.fn().mockResolvedValue({ data: { id: "mock-expense-id" } }),

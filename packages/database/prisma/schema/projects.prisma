@@ -98,6 +98,7 @@ model Project {
   towers                 Tower[]
   leads                  Lead[]
   constructionMilestones ConstructionMilestone[]
+  members                ProjectMember[]
 
   @@unique([id, tenantId])
   @@index([tenantId])
@@ -202,4 +203,28 @@ model WeatherDelay {
   @@index([delayDate])
   @@index([weatherType])
   @@map("weather_delays")
+}
+
+// PROJECT MEMBERS (Project-Level Access Control)
+
+model ProjectMember {
+  id        String    @id @default(uuid())
+  tenantId  String
+  projectId String
+  userId    String
+  role      String    @default("member") @db.VarChar(50) // lead, manager, member, viewer
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  project Project @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([tenantId])
+  @@index([projectId])
+  @@index([userId])
+  @@index([projectId, tenantId])
+  @@map("project_members")
 }

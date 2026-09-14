@@ -1,6 +1,9 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
+import { prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 import { sendForbidden } from "@/common/utils/response.util.js";
 import { Role, type Permission } from "@pillar/shared";
+import { logger } from "@/common/logger.js";
 
 export const requireRoles = (allowedRoles: Role[]) => {
   return async (request: FastifyRequest, reply: FastifyReply) => {
@@ -71,3 +74,152 @@ export const requireAnyPermission = (permissions: Permission[]) => {
     }
   };
 };
+
+export interface ProjectAccessOptions {
+  paramName?: string;
+}
+
+export const PROJECT_ACCESS_CACHE_TTL_SECONDS = 30;
+
+export const generateProjectAccessCacheKey = (
+  tenantId: string,
+  projectId: string,
+  userId: string,
+): string => `project-access:${tenantId}:${projectId}:${userId}`;
+
+export const invalidateProjectAccessCache = async (
+  tenantId: string,
+  projectId: string,
+  userId: string,
+): Promise<void> => {
+  await cacheService.del(
+    generateProjectAccessCacheKey(tenantId, projectId, userId),
+  );
+};
+
+export async function verifyUserProjectAccess(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  projectId: string,
+): Promise<boolean> {
+  // Owner and Admin roles have full administrative bypass across the tenant
+  if (request.userRole === Role.Owner || request.userRole === Role.Admin) {
+    return true;
+  }
+
+  const tenantId = request.tenantId;
+  const userId = request.userId;
+
+  if (!tenantId || !userId) {
+    sendForbidden(
+      reply,
+      "FORBIDDEN",
+      "Authentication and tenant context required",
+    );
+    return false;
+  }
+
+  const cacheKey = generateProjectAccessCacheKey(tenantId, projectId, userId);
+  const cached = await cacheService.get<boolean>(cacheKey);
+
+  if (cached === true) {
+    return true;
+  }
+  if (cached === false) {
+    sendForbidden(reply, "FORBIDDEN", "You do not have access to this project");
+    return false;
+  }
+
+  try {
+    // 1. Check ProjectMember membership
+    const membership = await prisma.projectMember.findFirst({
+      where: {
+        projectId,
+        tenantId,
+        userId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    if (membership) {
+      await cacheService.set(cacheKey, true, PROJECT_ACCESS_CACHE_TTL_SECONDS);
+      return true;
+    }
+
+    // 2. Creator fallback: Creator always has access to their project
+    const project = await prisma.project.findFirst({
+      where: {
+        id: projectId,
+        tenantId,
+        createdBy: userId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    if (project) {
+      await cacheService.set(cacheKey, true, PROJECT_ACCESS_CACHE_TTL_SECONDS);
+      return true;
+    }
+
+    // Denied: Cache negative result for 15s to prevent hammering
+    await cacheService.set(cacheKey, false, 15);
+    sendForbidden(reply, "FORBIDDEN", "You do not have access to this project");
+    return false;
+  } catch (error) {
+    logger.error(
+      { error, tenantId, projectId, userId },
+      "Error evaluating project-level access",
+    );
+    sendForbidden(reply, "FORBIDDEN", "Unable to verify project access");
+    return false;
+  }
+}
+
+export const requireProjectAccess = (options?: ProjectAccessOptions) => {
+  const paramName = options?.paramName ?? "projectId";
+
+  return async (request: FastifyRequest, reply: FastifyReply) => {
+    // Owner and Admin roles have full administrative bypass across the tenant
+    if (request.userRole === Role.Owner || request.userRole === Role.Admin) {
+      return;
+    }
+
+    const tenantId = request.tenantId;
+    const userId = request.userId;
+
+    if (!tenantId || !userId) {
+      return sendForbidden(
+        reply,
+        "FORBIDDEN",
+        "Authentication and tenant context required",
+      );
+    }
+
+    const params = (request.params ?? {}) as Record<string, unknown>;
+    const query = (request.query ?? {}) as Record<string, unknown>;
+
+    // eslint-disable-next-line security/detect-object-injection
+    const projectId = (params[paramName] ??
+      params["projectId"] ??
+      params["id"] ??
+      query["projectId"]) as string | undefined;
+
+    if (!projectId || typeof projectId !== "string") {
+      return sendForbidden(reply, "FORBIDDEN", "Project context required");
+    }
+
+    await verifyUserProjectAccess(request, reply, projectId);
+  };
+};
+
+declare module "fastify" {
+  interface FastifyRequest {
+    tenantId?: string;
+    userId?: string;
+    userRole?: Role;
+    userPermissions?: Permission[];
+    projectId?: string;
+  }
+}

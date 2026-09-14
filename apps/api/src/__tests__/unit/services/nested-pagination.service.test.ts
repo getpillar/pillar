@@ -46,6 +46,11 @@ vi.mock("@pillar/database", () => ({
       findMany: vi.fn(),
       count: vi.fn(),
     },
+    projectMember: {
+      findMany: vi.fn(),
+      count: vi.fn(),
+      upsert: vi.fn(),
+    },
     activityLog: {
       create: vi.fn(),
     },
@@ -352,7 +357,7 @@ describe("Nested Includes Pagination & Child Collection Endpoints", () => {
         },
       ]);
       (prisma.subcontractor.findMany as any).mockResolvedValue([]);
-      (prisma.tenantMembership.findMany as any).mockResolvedValue([
+      (prisma.projectMember.findMany as any).mockResolvedValue([
         {
           userId: "u-1",
           role: "manager",
@@ -381,16 +386,16 @@ describe("Nested Includes Pagination & Child Collection Endpoints", () => {
 
     it("getProjectMembers returns paginated team members", async () => {
       (prisma.project.findFirst as any).mockResolvedValue({ id: "proj-1" });
-      (prisma.tenantMembership.findMany as any).mockResolvedValue([
+      (prisma.projectMember.findMany as any).mockResolvedValue([
         {
           id: "m-1",
           userId: "u-1",
           role: "manager",
-          joinedAt: new Date(),
+          createdAt: new Date(),
           user: { id: "u-1", name: "Alice", email: "a@example.com" },
         },
       ]);
-      (prisma.tenantMembership.count as any).mockResolvedValue(22);
+      (prisma.projectMember.count as any).mockResolvedValue(22);
 
       const result = await DirectoryService.getProjectMembers(
         "proj-1",
@@ -412,9 +417,9 @@ describe("Nested Includes Pagination & Child Collection Endpoints", () => {
           totalPages: 3,
         },
       });
-      expect(prisma.tenantMembership.findMany).toHaveBeenCalledWith(
+      expect(prisma.projectMember.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { tenantId: "tenant-1" },
+          where: { projectId: "proj-1", tenantId: "tenant-1", deletedAt: null },
           skip: 10,
           take: 10,
         }),

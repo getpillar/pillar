@@ -6,7 +6,7 @@ import {
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
 import * as DirectoryService from "@/modules/projects/services/directory.service.js";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireRoles, requireProjectAccess } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -17,6 +17,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendBadRequest,
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
@@ -52,7 +53,7 @@ const updateContactSchema = z.object({
 export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant, requireUser, requireProjectAccess()] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -82,7 +83,7 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/projects/:projectId/members",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant, requireUser, requireProjectAccess()] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -104,6 +105,75 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/projects/:projectId/members",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requireProjectAccess(),
+      ],
+    },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const body = z
+        .object({
+          userId: z.string().uuid(),
+          role: z.string().min(1).default("member"),
+        })
+        .parse(request.body);
+
+      const result = await DirectoryService.addProjectMember({
+        tenantId,
+        projectId,
+        userId: body.userId,
+        role: body.role,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, result.message ?? "Project");
+      }
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(reply, "BAD_REQUEST", result.message);
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.delete(
+    "/projects/:projectId/members/:userId",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requireProjectAccess(),
+      ],
+    },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const { userId } = z
+        .object({ userId: z.string().uuid() })
+        .parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await DirectoryService.removeProjectMember({
+        tenantId,
+        projectId,
+        userId,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, result.message ?? "Project Member");
+      }
+
+      return sendNoContent(reply);
     },
   );
 

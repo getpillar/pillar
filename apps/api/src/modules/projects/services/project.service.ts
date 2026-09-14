@@ -114,6 +114,14 @@ export const createProject = async (params: {
       createdBy: userId,
       startDate: startDate ? new Date(startDate) : undefined,
       estimatedEnd: estimatedEnd ? new Date(estimatedEnd) : undefined,
+      ...(userId && {
+        members: {
+          create: {
+            userId,
+            role: "lead",
+          },
+        },
+      }),
     },
   });
 
