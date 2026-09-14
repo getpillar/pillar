@@ -117,7 +117,6 @@ export const createProject = async (params: {
       ...(userId && {
         members: {
           create: {
-            tenantId,
             userId,
             role: "lead",
           },
