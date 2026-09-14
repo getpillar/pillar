@@ -121,6 +121,90 @@ describe("Sequence Utility (Auto-Generated Numbers - Rank 12)", () => {
       expect(typeof result).toBe("number");
       expect(mockDb.$queryRaw).toHaveBeenCalled();
     });
+
+    it("correctly parses BigInt returned by $queryRaw without dropping to fallback", async () => {
+      mockDb.$queryRaw.mockResolvedValueOnce([{ seq: BigInt(42) }]);
+
+      const result = await generateSequence(
+        mockDb as unknown as PrismaClient,
+        "proj-123",
+        "PURCHASE_ORDER",
+        "PO",
+        3,
+      );
+
+      expect(result).toBe("PO-042");
+      expect(mockDb.$queryRaw).toHaveBeenCalledTimes(1);
+    });
+
+    it("correctly parses numeric string returned by $queryRaw", async () => {
+      mockDb.$queryRaw.mockResolvedValueOnce([{ seq: "99" }]);
+
+      const result = await generateSequenceInt(
+        mockDb as unknown as PrismaClient,
+        "proj-123",
+        "PAYMENT_APP",
+      );
+
+      expect(result).toBe(99);
+      expect(typeof result).toBe("number");
+    });
+
+    it("retries on transient PostgreSQL deadlock (40P01) and succeeds on subsequent attempt", async () => {
+      const deadlockError = new Error("deadlock detected");
+      (deadlockError as unknown as { code: string }).code = "40P01";
+
+      mockDb.$queryRaw
+        .mockRejectedValueOnce(deadlockError)
+        .mockResolvedValueOnce([{ seq: 15 }]);
+
+      const result = await generateSequence(
+        mockDb as unknown as PrismaClient,
+        "proj-deadlock",
+        "CHANGE_ORDER",
+        "CO",
+        3,
+      );
+
+      expect(result).toBe("CO-015");
+      expect(mockDb.$queryRaw).toHaveBeenCalledTimes(2);
+    });
+
+    it("retries on transient PostgreSQL serialization failure (40001) and succeeds", async () => {
+      const serializationError = new Error("could not serialize access");
+      (serializationError as unknown as { code: string }).code = "40001";
+
+      mockDb.$queryRaw
+        .mockRejectedValueOnce(serializationError)
+        .mockResolvedValueOnce([{ seq: 20 }]);
+
+      const result = await generateSequenceInt(
+        mockDb as unknown as PrismaClient,
+        "proj-serial",
+        "PAYMENT_APP",
+      );
+
+      expect(result).toBe(20);
+      expect(mockDb.$queryRaw).toHaveBeenCalledTimes(2);
+    });
+
+    it("throws when non-transient error occurs", async () => {
+      const syntaxError = new Error("syntax error at or near 'INVALID'");
+      (syntaxError as unknown as { code: string }).code = "42601";
+
+      mockDb.$queryRaw.mockRejectedValueOnce(syntaxError);
+
+      await expect(
+        generateSequence(
+          mockDb as unknown as PrismaClient,
+          "proj-error",
+          "RFI",
+          "RFI",
+          3,
+        ),
+      ).rejects.toThrow("syntax error at or near 'INVALID'");
+      expect(mockDb.$queryRaw).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("Fallback autoSequence.upsert Compatibility Path", () => {
@@ -164,6 +248,7 @@ describe("Sequence Utility (Auto-Generated Numbers - Rank 12)", () => {
         },
         update: {
           seq: { increment: 1 },
+          deletedAt: null,
         },
         create: {
           scopeId: "proj-123",
