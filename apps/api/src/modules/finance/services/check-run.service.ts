@@ -209,15 +209,240 @@ export const approveCheckRun = async (
   return result;
 };
 
-export const processCheckRun = async (id: string, tenantId: string) => {
-  // Track BullMQ jobs to enqueue after the transaction commits successfully
-  const jobsToEnqueue: Array<{
+interface ClearanceQueueJob {
+  tenantId: string;
+  projectId: string;
+  waiverId: string;
+  type: "UNCONDITIONAL";
+  amount: number;
+}
+
+interface ClearanceItem {
+  id: string;
+  tenantId: string;
+  payeeType: string;
+  payeeId: string;
+  amount: import("@pillar/database").Prisma.Decimal | number;
+  sourceType?: string | null;
+  sourceId?: string | null;
+}
+
+/**
+ * Shared clearance execution helper:
+ * - Resolves sources (POs, Expenses, PayApps, RetainageReleases)
+ * - Generates unconditional lien waivers for vendors and subcontractors
+ * - Bulk-records DEBIT entries to the financial ledger
+ * - Returns background jobs to enqueue post-commit
+ */
+async function executeItemsClearance(
+  tx: import("@pillar/database").Prisma.TransactionClient,
+  tenantId: string,
+  items: ClearanceItem[],
+): Promise<{ jobs: ClearanceQueueJob[] }> {
+  const jobs: ClearanceQueueJob[] = [];
+  if (items.length === 0) return { jobs };
+
+  // 1. Group all source IDs by sourceType to eliminate N+1 queries
+  const poIds = new Set<string>();
+  const expenseIds = new Set<string>();
+  const payAppIds = new Set<string>();
+  const retainageReleaseIds = new Set<string>();
+
+  for (const item of items) {
+    if (!item.sourceId) continue;
+    if (item.sourceType === "purchase_order") poIds.add(item.sourceId);
+    else if (item.sourceType === "expense") expenseIds.add(item.sourceId);
+    else if (item.sourceType === "payment_application")
+      payAppIds.add(item.sourceId);
+    else if (item.sourceType === "retainage_release")
+      retainageReleaseIds.add(item.sourceId);
+  }
+
+  // 2. Fetch all sources in parallel batches
+  const [pos, expenses, payApps, retainageReleases] = await Promise.all([
+    poIds.size > 0
+      ? tx.purchaseOrder.findMany({
+          where: {
+            id: { in: Array.from(poIds) },
+            tenantId,
+            deletedAt: null,
+          },
+          select: { id: true, projectId: true, vendorId: true },
+        })
+      : [],
+    expenseIds.size > 0
+      ? tx.expense.findMany({
+          where: {
+            id: { in: Array.from(expenseIds) },
+            tenantId,
+            deletedAt: null,
+          },
+          select: { id: true, projectId: true },
+        })
+      : [],
+    payAppIds.size > 0
+      ? tx.paymentApplication.findMany({
+          where: {
+            id: { in: Array.from(payAppIds) },
+            tenantId,
+            deletedAt: null,
+          },
+          select: { id: true, projectId: true, subcontractorId: true },
+        })
+      : [],
+    retainageReleaseIds.size > 0
+      ? tx.retainageRelease.findMany({
+          where: {
+            id: { in: Array.from(retainageReleaseIds) },
+            deletedAt: null,
+            retainageRecord: { tenantId, deletedAt: null },
+          },
+          select: {
+            id: true,
+            retainageRecord: {
+              select: { projectId: true, subcontractorId: true },
+            },
+          },
+        })
+      : [],
+  ]);
+
+  // 3. Build fast O(1) in-memory resolution lookup maps
+  const poMap = new Map(
+    pos.map((p) => [p.id, { projectId: p.projectId, vendorId: p.vendorId }]),
+  );
+  const expenseMap = new Map(
+    expenses.map((e) => [e.id, { projectId: e.projectId, vendorId: null }]),
+  );
+  const payAppMap = new Map(
+    payApps.map((pa) => [
+      pa.id,
+      { projectId: pa.projectId, vendorId: pa.subcontractorId },
+    ]),
+  );
+  const retainageMap = new Map(
+    retainageReleases.map((rr) => [
+      rr.id,
+      {
+        projectId: rr.retainageRecord.projectId,
+        vendorId: rr.retainageRecord.subcontractorId,
+      },
+    ]),
+  );
+
+  // 4. Resolve items in-memory and prepare batch operations
+  const ledgerEntries: Array<{
     tenantId: string;
     projectId: string;
-    waiverId: string;
-    type: "UNCONDITIONAL";
-    amount: number;
+    amount: import("@pillar/database").Prisma.Decimal | number;
+    currency: string;
+    entryType: "DEBIT";
+    sourceCategory:
+      | "EXPENSE"
+      | "PAYMENT_APPLICATION"
+      | "PURCHASE_ORDER"
+      | "CHECK_RUN"
+      | "CHANGE_ORDER"
+      | "RETAINAGE";
+    sourceId: string;
+    description: string;
   }> = [];
+
+  for (const item of items) {
+    let projectId: string | null = null;
+    let vendorId: string | null = null;
+
+    if (item.sourceType === "purchase_order" && item.sourceId) {
+      const resolved = poMap.get(item.sourceId);
+      if (resolved) {
+        projectId = resolved.projectId;
+        vendorId = resolved.vendorId;
+      }
+    } else if (item.sourceType === "expense" && item.sourceId) {
+      const resolved = expenseMap.get(item.sourceId);
+      if (resolved) {
+        projectId = resolved.projectId;
+      }
+    } else if (item.sourceType === "payment_application" && item.sourceId) {
+      const resolved = payAppMap.get(item.sourceId);
+      if (resolved) {
+        projectId = resolved.projectId;
+        vendorId = resolved.vendorId;
+      }
+    } else if (item.sourceType === "retainage_release" && item.sourceId) {
+      const resolved = retainageMap.get(item.sourceId);
+      if (resolved) {
+        projectId = resolved.projectId;
+        vendorId = resolved.vendorId;
+      }
+    }
+
+    if (
+      projectId &&
+      (item.payeeType === "vendor" || item.payeeType === "subcontractor")
+    ) {
+      const finalVendorId = vendorId || item.payeeId;
+
+      const waiver = await tx.lienWaiver.create({
+        data: {
+          tenantId,
+          projectId,
+          vendorId: finalVendorId,
+          type: "UNCONDITIONAL",
+          amount: item.amount,
+          status: "DRAFT",
+        },
+      });
+
+      jobs.push({
+        tenantId,
+        projectId,
+        waiverId: waiver.id,
+        type: "UNCONDITIONAL",
+        amount: Number(item.amount),
+      });
+    }
+
+    if (projectId) {
+      let sourceCategory:
+        | "EXPENSE"
+        | "PAYMENT_APPLICATION"
+        | "PURCHASE_ORDER"
+        | "CHECK_RUN"
+        | "CHANGE_ORDER"
+        | "RETAINAGE" = "CHECK_RUN";
+      if (item.sourceType === "expense") sourceCategory = "EXPENSE";
+      else if (item.sourceType === "payment_application")
+        sourceCategory = "PAYMENT_APPLICATION";
+      else if (item.sourceType === "purchase_order")
+        sourceCategory = "PURCHASE_ORDER";
+      else if (item.sourceType === "retainage_release")
+        sourceCategory = "RETAINAGE";
+
+      ledgerEntries.push({
+        tenantId,
+        projectId,
+        amount: item.amount,
+        currency: "USD",
+        entryType: "DEBIT",
+        sourceCategory,
+        sourceId: item.sourceId || item.id,
+        description: `Payment cleared for ${item.sourceType || "item"} via Check Run`,
+      });
+    }
+  }
+
+  // 5. Bulk insert ledger records
+  if (ledgerEntries.length > 0) {
+    await ledgerService.recordEntries(ledgerEntries, tx);
+  }
+
+  return { jobs };
+}
+
+export const processCheckRun = async (id: string, tenantId: string) => {
+  // Track BullMQ jobs to enqueue after the transaction commits successfully
+  const jobsToEnqueue: ClearanceQueueJob[] = [];
 
   const result = await runInTransaction(async (tx) => {
     const run = await tx.checkRun.findFirst({
@@ -231,16 +456,16 @@ export const processCheckRun = async (id: string, tenantId: string) => {
       return { error: "INVALID_STATE" as const };
     }
 
+    const isCheck = run.paymentMethod === "check";
+    const nextStatus = isCheck ? "processing" : "completed";
+
     await tx.checkRun.updateMany({
       where: { id, tenantId, deletedAt: null },
       data: {
-        status: "processing",
+        status: nextStatus,
         processedAt: new Date(),
+        ...(isCheck ? {} : { completedAt: new Date() }),
       },
-    });
-
-    const updatedRun = await tx.checkRun.findFirst({
-      where: { id, tenantId, deletedAt: null },
     });
 
     const items = await tx.checkRunItem.findMany({
@@ -250,214 +475,184 @@ export const processCheckRun = async (id: string, tenantId: string) => {
     await tx.checkRunItem.updateMany({
       where: { checkRunId: id, tenantId, deletedAt: null },
       data: {
-        status: updatedRun?.paymentMethod === "check" ? "printed" : "cleared",
+        status: isCheck ? "printed" : "cleared",
       },
     });
 
-    if (updatedRun?.paymentMethod !== "check" && items.length > 0) {
-      // 1. Group all source IDs by sourceType to eliminate N+1 queries
-      const poIds = new Set<string>();
-      const expenseIds = new Set<string>();
-      const payAppIds = new Set<string>();
-      const retainageReleaseIds = new Set<string>();
-
-      for (const item of items) {
-        if (!item.sourceId) continue;
-        if (item.sourceType === "purchase_order") poIds.add(item.sourceId);
-        else if (item.sourceType === "expense") expenseIds.add(item.sourceId);
-        else if (item.sourceType === "payment_application")
-          payAppIds.add(item.sourceId);
-        else if (item.sourceType === "retainage_release")
-          retainageReleaseIds.add(item.sourceId);
-      }
-
-      // 2. Fetch all sources in parallel batches (max 4 queries total instead of N queries)
-      const [pos, expenses, payApps, retainageReleases] = await Promise.all([
-        poIds.size > 0
-          ? tx.purchaseOrder.findMany({
-              where: {
-                id: { in: Array.from(poIds) },
-                tenantId,
-                deletedAt: null,
-              },
-              select: { id: true, projectId: true, vendorId: true },
-            })
-          : [],
-        expenseIds.size > 0
-          ? tx.expense.findMany({
-              where: {
-                id: { in: Array.from(expenseIds) },
-                tenantId,
-                deletedAt: null,
-              },
-              select: { id: true, projectId: true },
-            })
-          : [],
-        payAppIds.size > 0
-          ? tx.paymentApplication.findMany({
-              where: {
-                id: { in: Array.from(payAppIds) },
-                tenantId,
-                deletedAt: null,
-              },
-              select: { id: true, projectId: true, subcontractorId: true },
-            })
-          : [],
-        retainageReleaseIds.size > 0
-          ? tx.retainageRelease.findMany({
-              where: {
-                id: { in: Array.from(retainageReleaseIds) },
-                deletedAt: null,
-                retainageRecord: { tenantId, deletedAt: null },
-              },
-              select: {
-                id: true,
-                retainageRecord: {
-                  select: { projectId: true, subcontractorId: true },
-                },
-              },
-            })
-          : [],
-      ]);
-
-      // 3. Build fast O(1) in-memory resolution lookup maps
-      const poMap = new Map(
-        pos.map((p) => [
-          p.id,
-          { projectId: p.projectId, vendorId: p.vendorId },
-        ]),
-      );
-      const expenseMap = new Map(
-        expenses.map((e) => [e.id, { projectId: e.projectId, vendorId: null }]),
-      );
-      const payAppMap = new Map(
-        payApps.map((pa) => [
-          pa.id,
-          { projectId: pa.projectId, vendorId: pa.subcontractorId },
-        ]),
-      );
-      const retainageMap = new Map(
-        retainageReleases.map((rr) => [
-          rr.id,
-          {
-            projectId: rr.retainageRecord.projectId,
-            vendorId: rr.retainageRecord.subcontractorId,
-          },
-        ]),
-      );
-
-      // 4. Resolve items in-memory and prepare batch operations
-      const ledgerEntries: Array<{
-        tenantId: string;
-        projectId: string;
-        amount: import("@pillar/database").Prisma.Decimal | number;
-        currency: string;
-        entryType: "DEBIT";
-        sourceCategory:
-          | "EXPENSE"
-          | "PAYMENT_APPLICATION"
-          | "PURCHASE_ORDER"
-          | "CHECK_RUN"
-          | "CHANGE_ORDER"
-          | "RETAINAGE";
-        sourceId: string;
-        description: string;
-      }> = [];
-
-      for (const item of items) {
-        let projectId: string | null = null;
-        let vendorId: string | null = null;
-
-        if (item.sourceType === "purchase_order" && item.sourceId) {
-          const resolved = poMap.get(item.sourceId);
-          if (resolved) {
-            projectId = resolved.projectId;
-            vendorId = resolved.vendorId;
-          }
-        } else if (item.sourceType === "expense" && item.sourceId) {
-          const resolved = expenseMap.get(item.sourceId);
-          if (resolved) {
-            projectId = resolved.projectId;
-          }
-        } else if (item.sourceType === "payment_application" && item.sourceId) {
-          const resolved = payAppMap.get(item.sourceId);
-          if (resolved) {
-            projectId = resolved.projectId;
-            vendorId = resolved.vendorId;
-          }
-        } else if (item.sourceType === "retainage_release" && item.sourceId) {
-          const resolved = retainageMap.get(item.sourceId);
-          if (resolved) {
-            projectId = resolved.projectId;
-            vendorId = resolved.vendorId;
-          }
-        }
-
-        if (
-          projectId &&
-          (item.payeeType === "vendor" || item.payeeType === "subcontractor")
-        ) {
-          const finalVendorId = vendorId || item.payeeId;
-
-          const waiver = await tx.lienWaiver.create({
-            data: {
-              tenantId,
-              projectId,
-              vendorId: finalVendorId,
-              type: "UNCONDITIONAL",
-              amount: item.amount,
-              status: "DRAFT",
-            },
-          });
-
-          jobsToEnqueue.push({
-            tenantId,
-            projectId,
-            waiverId: waiver.id,
-            type: "UNCONDITIONAL",
-            amount: Number(item.amount),
-          });
-        }
-
-        if (projectId) {
-          let sourceCategory:
-            | "EXPENSE"
-            | "PAYMENT_APPLICATION"
-            | "PURCHASE_ORDER"
-            | "CHECK_RUN"
-            | "CHANGE_ORDER"
-            | "RETAINAGE" = "CHECK_RUN";
-          if (item.sourceType === "expense") sourceCategory = "EXPENSE";
-          else if (item.sourceType === "payment_application")
-            sourceCategory = "PAYMENT_APPLICATION";
-          else if (item.sourceType === "purchase_order")
-            sourceCategory = "PURCHASE_ORDER";
-          else if (item.sourceType === "retainage_release")
-            sourceCategory = "RETAINAGE";
-
-          ledgerEntries.push({
-            tenantId,
-            projectId,
-            amount: item.amount,
-            currency: "USD",
-            entryType: "DEBIT",
-            sourceCategory,
-            sourceId: item.sourceId || item.id,
-            description: `Payment cleared for ${item.sourceType || "item"} via Check Run`,
-          });
-        }
-      }
-
-      // 5. Bulk insert ledger records (1 bulk query instead of N individual inserts)
-      if (ledgerEntries.length > 0) {
-        await ledgerService.recordEntries(ledgerEntries, tx);
-      }
+    // If electronic payment (ACH/Wire), immediately clear items, debit ledger, and issue waivers
+    if (!isCheck && items.length > 0) {
+      const { jobs } = await executeItemsClearance(tx, tenantId, items);
+      jobsToEnqueue.push(...jobs);
     }
+
+    const updatedRun = await tx.checkRun.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
 
     return { data: updatedRun };
   });
 
-  // 6. Safe Post-Commit Queue Dispatch: Only enqueue BullMQ jobs once the DB transaction is committed
+  // Safe Post-Commit Queue Dispatch
+  if ("data" in result && jobsToEnqueue.length > 0) {
+    await Promise.all(
+      jobsToEnqueue.map((job) => reportsQueue.add("generate-lien-waiver", job)),
+    );
+  }
+
+  return result;
+};
+
+/**
+ * Clears an individual check run item (e.g., printed physical check has cleared the bank account).
+ * Debits the financial ledger and issues unconditional lien waiver.
+ */
+export const clearCheckRunItem = async (
+  checkRunId: string,
+  itemId: string,
+  tenantId: string,
+) => {
+  const checkRun = await prisma.checkRun.findFirst({
+    where: { id: checkRunId, tenantId, deletedAt: null },
+  });
+  if (!checkRun) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const item = await prisma.checkRunItem.findFirst({
+    where: { id: itemId, checkRunId, tenantId, deletedAt: null },
+  });
+  if (!item) {
+    return { error: "ITEM_NOT_FOUND" as const };
+  }
+
+  if (item.status === "cleared") {
+    return {
+      error: "ALREADY_CLEARED" as const,
+      message: "Check item is already cleared.",
+    };
+  }
+
+  const jobsToEnqueue: ClearanceQueueJob[] = [];
+
+  const result = await runInTransaction(async (tx) => {
+    await tx.checkRunItem.updateMany({
+      where: { id: itemId, checkRunId, tenantId, deletedAt: null },
+      data: {
+        status: "cleared",
+        clearedAt: new Date(),
+      },
+    });
+
+    const clearedItem = await tx.checkRunItem.findFirst({
+      where: { id: itemId, checkRunId, tenantId, deletedAt: null },
+    });
+
+    if (clearedItem) {
+      const { jobs } = await executeItemsClearance(tx, tenantId, [clearedItem]);
+      jobsToEnqueue.push(...jobs);
+    }
+
+    // If all items are now cleared, mark the check run as completed
+    const remainingUncleared = await tx.checkRunItem.count({
+      where: {
+        checkRunId,
+        tenantId,
+        deletedAt: null,
+        status: { not: "cleared" },
+      },
+    });
+
+    if (remainingUncleared === 0) {
+      await tx.checkRun.updateMany({
+        where: { id: checkRunId, tenantId, deletedAt: null },
+        data: {
+          status: "completed",
+          completedAt: new Date(),
+        },
+      });
+    }
+
+    return { data: clearedItem };
+  });
+
+  if ("data" in result && jobsToEnqueue.length > 0) {
+    await Promise.all(
+      jobsToEnqueue.map((job) => reportsQueue.add("generate-lien-waiver", job)),
+    );
+  }
+
+  return result;
+};
+
+/**
+ * Clears all pending/printed check run items in bulk.
+ * Debits the financial ledger and issues unconditional lien waivers for all cleared items.
+ */
+export const clearAllCheckRunItems = async (
+  checkRunId: string,
+  tenantId: string,
+) => {
+  const checkRun = await prisma.checkRun.findFirst({
+    where: { id: checkRunId, tenantId, deletedAt: null },
+  });
+  if (!checkRun) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const jobsToEnqueue: ClearanceQueueJob[] = [];
+
+  const result = await runInTransaction(async (tx) => {
+    const itemsToClear = await tx.checkRunItem.findMany({
+      where: {
+        checkRunId,
+        tenantId,
+        deletedAt: null,
+        status: { not: "cleared" },
+      },
+    });
+
+    if (itemsToClear.length === 0) {
+      const current = await tx.checkRun.findFirst({
+        where: { id: checkRunId, tenantId, deletedAt: null },
+        include: { items: { where: { deletedAt: null } } },
+      });
+      return { data: current };
+    }
+
+    await tx.checkRunItem.updateMany({
+      where: {
+        checkRunId,
+        tenantId,
+        deletedAt: null,
+        status: { not: "cleared" },
+      },
+      data: {
+        status: "cleared",
+        clearedAt: new Date(),
+      },
+    });
+
+    const { jobs } = await executeItemsClearance(tx, tenantId, itemsToClear);
+    jobsToEnqueue.push(...jobs);
+
+    await tx.checkRun.updateMany({
+      where: { id: checkRunId, tenantId, deletedAt: null },
+      data: {
+        status: "completed",
+        completedAt: new Date(),
+      },
+    });
+
+    const updated = await tx.checkRun.findFirst({
+      where: { id: checkRunId, tenantId, deletedAt: null },
+      include: {
+        items: { where: { deletedAt: null } },
+      },
+    });
+
+    return { data: updated };
+  });
+
   if ("data" in result && jobsToEnqueue.length > 0) {
     await Promise.all(
       jobsToEnqueue.map((job) => reportsQueue.add("generate-lien-waiver", job)),

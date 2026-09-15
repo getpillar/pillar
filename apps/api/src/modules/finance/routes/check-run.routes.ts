@@ -165,6 +165,66 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  fastify.post(
+    "/:id/items/:itemId/clear",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const { id, itemId } = request.params as { id: string; itemId: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await CheckRunService.clearCheckRunItem(
+        id,
+        itemId,
+        tenantId,
+      );
+
+      if ("error" in result) {
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, "Check run");
+        }
+        if (result.error === "ITEM_NOT_FOUND") {
+          return sendNotFound(reply, "Check run item");
+        }
+        return sendBadRequest(
+          reply,
+          "ALREADY_CLEARED",
+          result.message || "Check item is already cleared.",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/:id/clear-all",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await CheckRunService.clearAllCheckRunItems(id, tenantId);
+
+      if ("error" in result) {
+        return sendNotFound(reply, "Check run");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
   fastify.delete(
     "/:id/items/:itemId",
     { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
