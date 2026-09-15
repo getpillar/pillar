@@ -10,6 +10,7 @@ import { expenseRoutes } from "@/modules/budget/routes/expense.routes.js";
 import { punchListRoutes } from "@/modules/field-ops/routes/punch-list.routes.js";
 import { concretePourRoutes } from "@/modules/field-ops/routes/concrete-pour.routes.js";
 import { permitRoutes } from "@/modules/permits/routes/permit.routes.js";
+import { checkRunRoutes } from "@/modules/finance/routes/check-run.routes.js";
 
 // Mock database and cache for project access guards
 vi.mock("@pillar/database", () => ({
@@ -87,6 +88,15 @@ vi.mock("@/modules/permits/services/permit.service.js", () => ({
   getExpiringPermits: vi.fn().mockResolvedValue({ data: [] }),
 }));
 
+vi.mock("@/modules/finance/services/check-run.service.js", () => ({
+  clearCheckRunItem: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-item-id", status: "cleared" } }),
+  clearAllCheckRunItems: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-cr-id", status: "completed" } }),
+}));
+
 describe("Route-Level RBAC Enforcement Suite", () => {
   let app: any;
   let currentRole: Role | undefined;
@@ -121,6 +131,7 @@ describe("Route-Level RBAC Enforcement Suite", () => {
     await app.register(punchListRoutes, { prefix: "/punch-lists" });
     await app.register(concretePourRoutes, { prefix: "/concrete" });
     await app.register(permitRoutes, { prefix: "/permits" });
+    await app.register(checkRunRoutes, { prefix: "/check-runs" });
     await app.ready();
   });
 
@@ -318,6 +329,50 @@ describe("Route-Level RBAC Enforcement Suite", () => {
       });
 
       expect(res.statusCode).toBe(201);
+    });
+  });
+
+  describe("Check Run Clearance Routes", () => {
+    it("rejects Viewer from clearing an individual check run item with 403", async () => {
+      currentRole = Role.Viewer;
+      const res = await app.inject({
+        method: "POST",
+        url: "/check-runs/mock-cr-id/items/mock-item-id/clear",
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("allows Manager to clear an individual check run item with 200", async () => {
+      currentRole = Role.Manager;
+      const res = await app.inject({
+        method: "POST",
+        url: "/check-runs/mock-cr-id/items/mock-item-id/clear",
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data.status).toBe("cleared");
+    });
+
+    it("rejects Viewer from clearing all check run items with 403", async () => {
+      currentRole = Role.Viewer;
+      const res = await app.inject({
+        method: "POST",
+        url: "/check-runs/mock-cr-id/clear-all",
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("allows Admin to clear all check run items with 200", async () => {
+      currentRole = Role.Admin;
+      const res = await app.inject({
+        method: "POST",
+        url: "/check-runs/mock-cr-id/clear-all",
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data.status).toBe("completed");
     });
   });
 });
