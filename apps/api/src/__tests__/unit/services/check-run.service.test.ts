@@ -6,6 +6,8 @@ import {
   getCheckRunById,
   approveCheckRun,
   processCheckRun,
+  clearCheckRunItem,
+  clearAllCheckRunItems,
   deleteCheckRunItem,
 } from "@/modules/finance/services/check-run.service.js";
 import { prisma, runInTransaction } from "@pillar/database";
@@ -24,9 +26,11 @@ const { mockTx } = vi.hoisted(() => {
       },
       checkRunItem: {
         create: vi.fn(),
+        findFirst: vi.fn(),
         findMany: vi.fn(),
         updateMany: vi.fn(),
         delete: vi.fn(),
+        count: vi.fn(),
       },
       purchaseOrder: {
         findMany: vi.fn(),
@@ -500,6 +504,193 @@ describe("Check Run Service (Task H-4: Batch Item Processing & Single Active Dra
 
       const result = await getCheckRunById("nonexistent", tenantId);
       expect(result).toEqual({ error: "NOT_FOUND" });
+    });
+  });
+
+  describe("clearCheckRunItem", () => {
+    it("returns NOT_FOUND when check run does not exist", async () => {
+      vi.mocked(prisma.checkRun.findFirst).mockResolvedValue(null);
+
+      const result = await clearCheckRunItem("cr-none", "item-1", tenantId);
+      expect(result).toEqual({ error: "NOT_FOUND" });
+    });
+
+    it("returns ITEM_NOT_FOUND when check run item does not exist", async () => {
+      vi.mocked(prisma.checkRun.findFirst).mockResolvedValue({
+        id: "cr-1",
+        tenantId,
+      } as any);
+      vi.mocked(prisma.checkRunItem.findFirst).mockResolvedValue(null);
+
+      const result = await clearCheckRunItem("cr-1", "item-none", tenantId);
+      expect(result).toEqual({ error: "ITEM_NOT_FOUND" });
+    });
+
+    it("returns ALREADY_CLEARED when item is already cleared", async () => {
+      vi.mocked(prisma.checkRun.findFirst).mockResolvedValue({
+        id: "cr-1",
+        tenantId,
+      } as any);
+      vi.mocked(prisma.checkRunItem.findFirst).mockResolvedValue({
+        id: "item-1",
+        status: "cleared",
+        tenantId,
+      } as any);
+
+      const result = await clearCheckRunItem("cr-1", "item-1", tenantId);
+      expect(result).toEqual({
+        error: "ALREADY_CLEARED",
+        message: "Check item is already cleared.",
+      });
+    });
+
+    it("clears item, records ledger debit, generates lien waiver, and completes run when last item clears", async () => {
+      vi.mocked(prisma.checkRun.findFirst).mockResolvedValue({
+        id: "cr-1",
+        tenantId,
+        paymentMethod: "check",
+      } as any);
+      vi.mocked(prisma.checkRunItem.findFirst).mockResolvedValue({
+        id: "item-1",
+        status: "printed",
+        tenantId,
+      } as any);
+
+      mockTx.checkRunItem.findFirst.mockResolvedValue({
+        id: "item-1",
+        tenantId,
+        amount: 2500,
+        payeeType: "vendor",
+        payeeId: "v-1",
+        sourceType: "purchase_order",
+        sourceId: "po-1",
+        status: "cleared",
+      });
+      mockTx.purchaseOrder.findMany.mockResolvedValue([
+        { id: "po-1", projectId: "p-1", vendorId: "v-1" },
+      ]);
+      mockTx.expense.findMany.mockResolvedValue([]);
+      mockTx.paymentApplication.findMany.mockResolvedValue([]);
+      mockTx.retainageRelease.findMany.mockResolvedValue([]);
+      mockTx.lienWaiver.create.mockResolvedValue({ id: "waiver-10" });
+      mockTx.checkRunItem.count.mockResolvedValue(0); // 0 uncleared remaining
+      mockTx.checkRun.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await clearCheckRunItem("cr-1", "item-1", tenantId);
+
+      expect(mockTx.checkRunItem.updateMany).toHaveBeenCalledWith({
+        where: { id: "item-1", checkRunId: "cr-1", tenantId, deletedAt: null },
+        data: { status: "cleared", clearedAt: expect.any(Date) },
+      });
+      expect(ledgerService.recordEntries).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            tenantId,
+            projectId: "p-1",
+            amount: 2500,
+            entryType: "DEBIT",
+            sourceCategory: "PURCHASE_ORDER",
+            sourceId: "po-1",
+          }),
+        ],
+        mockTx,
+      );
+      expect(mockTx.checkRun.updateMany).toHaveBeenCalledWith({
+        where: { id: "cr-1", tenantId, deletedAt: null },
+        data: { status: "completed", completedAt: expect.any(Date) },
+      });
+      expect(reportsQueue.add).toHaveBeenCalledWith("generate-lien-waiver", {
+        tenantId,
+        projectId: "p-1",
+        waiverId: "waiver-10",
+        type: "UNCONDITIONAL",
+        amount: 2500,
+      });
+      expect((result as any).data.status).toBe("cleared");
+    });
+  });
+
+  describe("clearAllCheckRunItems", () => {
+    it("returns NOT_FOUND when check run does not exist", async () => {
+      vi.mocked(prisma.checkRun.findFirst).mockResolvedValue(null);
+
+      const result = await clearAllCheckRunItems("cr-none", tenantId);
+      expect(result).toEqual({ error: "NOT_FOUND" });
+    });
+
+    it("clears all uncleared items in bulk and marks run completed", async () => {
+      vi.mocked(prisma.checkRun.findFirst).mockResolvedValue({
+        id: "cr-1",
+        tenantId,
+      } as any);
+
+      const itemsToClear = [
+        {
+          id: "item-1",
+          tenantId,
+          amount: 1000,
+          payeeType: "vendor",
+          payeeId: "v-1",
+          sourceType: "expense",
+          sourceId: "exp-1",
+        },
+        {
+          id: "item-2",
+          tenantId,
+          amount: 3000,
+          payeeType: "subcontractor",
+          payeeId: "sub-1",
+          sourceType: "payment_application",
+          sourceId: "pa-1",
+        },
+      ];
+
+      mockTx.checkRunItem.findMany.mockResolvedValue(itemsToClear);
+      mockTx.purchaseOrder.findMany.mockResolvedValue([]);
+      mockTx.expense.findMany.mockResolvedValue([
+        { id: "exp-1", projectId: "p-1" },
+      ]);
+      mockTx.paymentApplication.findMany.mockResolvedValue([
+        { id: "pa-1", projectId: "p-1", subcontractorId: "sub-1" },
+      ]);
+      mockTx.retainageRelease.findMany.mockResolvedValue([]);
+      mockTx.lienWaiver.create.mockResolvedValue({ id: "waiver-multi" });
+      mockTx.checkRun.updateMany.mockResolvedValue({ count: 1 });
+      mockTx.checkRun.findFirst.mockResolvedValue({
+        id: "cr-1",
+        status: "completed",
+        items: itemsToClear,
+      });
+
+      const result = await clearAllCheckRunItems("cr-1", tenantId);
+
+      expect(mockTx.checkRunItem.updateMany).toHaveBeenCalledWith({
+        where: {
+          checkRunId: "cr-1",
+          tenantId,
+          deletedAt: null,
+          status: { not: "cleared" },
+        },
+        data: { status: "cleared", clearedAt: expect.any(Date) },
+      });
+      expect(ledgerService.recordEntries).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            sourceCategory: "EXPENSE",
+            amount: 1000,
+          }),
+          expect.objectContaining({
+            sourceCategory: "PAYMENT_APPLICATION",
+            amount: 3000,
+          }),
+        ]),
+        mockTx,
+      );
+      expect(mockTx.checkRun.updateMany).toHaveBeenCalledWith({
+        where: { id: "cr-1", tenantId, deletedAt: null },
+        data: { status: "completed", completedAt: expect.any(Date) },
+      });
+      expect((result as any).data.status).toBe("completed");
     });
   });
 });
