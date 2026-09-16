@@ -140,6 +140,8 @@ export function TasksPage() {
             onClick={() => setIsCreateModalOpen(true)}
             disabled={!activeProjectId}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#A68B5B] hover:bg-[#8F7448] text-[#0A0A0A] text-xs font-bold tracking-wider uppercase rounded transition-colors shadow disabled:opacity-50"
+            aria-label="Create Task"
+            data-testid="create-task-button"
           >
             <Plus className="h-4 w-4" />
             Create Task
@@ -299,13 +301,17 @@ export function TasksPage() {
                 TASK_PRIORITY_CONFIG[task.priority] ||
                 TASK_PRIORITY_CONFIG.medium;
               const isCritical = criticalPathSet.has(task.id);
+              const isCompleted = task.status === "completed";
 
               return (
                 <div
                   key={task.id}
+                  data-testid={
+                    isCompleted ? "completed-task-item" : "task-item"
+                  }
                   className={`p-4 transition-colors hover:bg-[#141414] flex flex-col md:flex-row md:items-center justify-between gap-4 ${
                     isCritical ? "border-l-2 border-l-amber-400" : ""
-                  }`}
+                  } ${isCompleted ? "completed-task-list" : ""}`}
                 >
                   {/* Task info */}
                   <div className="flex-1 min-w-0">
@@ -400,6 +406,8 @@ export function TasksPage() {
                         onClick={() => completeTaskMutation.mutate(task.id)}
                         className="px-2.5 py-1.5 text-xs text-emerald-400 hover:bg-emerald-500/10 border border-emerald-500/30 rounded transition-colors flex items-center gap-1 font-medium"
                         title="Mark Complete"
+                        aria-label="Mark task complete"
+                        data-testid="mark-task-complete-btn"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Complete

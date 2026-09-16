@@ -115,11 +115,16 @@ export function CreateTaskModal({
 
           {/* Title */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#A3A3A3] uppercase tracking-wider">
+            <label
+              htmlFor="task-title"
+              className="block text-xs font-semibold text-[#A3A3A3] uppercase tracking-wider"
+            >
               Task Title <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
+              id="task-title"
+              name="title"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}

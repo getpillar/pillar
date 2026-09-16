@@ -1,8 +1,7 @@
 import { test, expect } from "./fixtures/auth.fixture.js";
 
 test.describe("Task Management", () => {
-  // TODO: Un-skip this test when the frontend Task Creation UI is implemented.
-  test.skip("user can create and complete a task", async ({
+  test("user can create and complete a task", async ({
     authenticatedPage: page,
     request,
   }) => {
@@ -25,14 +24,16 @@ test.describe("Task Management", () => {
     await page.goto(`/projects/${projectId}/tasks`);
 
     // Create task via UI
-    await page.click("text=Add Task");
+    await page.click(
+      '[data-testid="create-task-button"], button:has-text("Create Task")',
+    );
     await page.fill('input[name="title"]', "Install drywall");
-    await page.click('button:has-text("Create Task")');
+    await page.click('form button[type="submit"]:has-text("Create Task")');
 
     await expect(page.locator("text=Install drywall")).toBeVisible();
 
     // Mark as complete
-    await page.click('button[aria-label="Mark task complete"]'); // Assuming this exists
+    await page.click('button[aria-label="Mark task complete"]');
 
     // Verify it moved to completed state
     await expect(
