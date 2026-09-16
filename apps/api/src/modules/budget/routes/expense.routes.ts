@@ -291,6 +291,15 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      if (result.error === "BUDGET_ITEM_DELETED") {
+        return sendBadRequest(
+          reply,
+          "BUDGET_ITEM_DELETED",
+          result.message ||
+            "Cannot approve expense: assigned budget item was deleted",
+        );
+      }
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -360,6 +369,15 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
           reply,
           "INVALID_TRANSITION",
           result.message || "Invalid status transition",
+        );
+      }
+
+      if (result.error === "BUDGET_ITEM_DELETED") {
+        return sendBadRequest(
+          reply,
+          "BUDGET_ITEM_DELETED",
+          result.message ||
+            "Cannot approve expense: assigned budget item was deleted",
         );
       }
 

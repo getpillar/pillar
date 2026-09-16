@@ -264,37 +264,68 @@ export const approveExpense = async (
   tenantId: string,
   userId: string,
 ) => {
+  const existing = await prisma.expense.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const transitionCheck = validateExpenseTransition(
+    existing.status,
+    "approved",
+  );
+  if (transitionCheck.error) {
+    return {
+      error: "INVALID_TRANSITION" as const,
+      message: transitionCheck.error || `Expense is already ${existing.status}`,
+    };
+  }
+
+  if (existing.budgetItemId) {
+    const budgetItem = await prisma.budgetItem.findFirst({
+      where: {
+        id: existing.budgetItemId,
+        tenantId,
+        deletedAt: null,
+      },
+    });
+
+    if (!budgetItem) {
+      return {
+        error: "BUDGET_ITEM_DELETED" as const,
+        message: "Cannot approve expense: assigned budget item was deleted",
+      };
+    }
+  }
+
   const expense = await runInTransaction(async (tx) => {
     const updated = await tx.expense.updateMany({
       where: { id, tenantId, status: "pending", deletedAt: null },
       data: { status: "approved", approvedBy: userId, approvedAt: new Date() },
     });
 
-    if (updated && updated.count > 0) {
-      const exp = await tx.expense.findFirst({
-        where: { id, tenantId, deletedAt: null },
-      });
-      if (exp?.budgetItemId) {
-        await recalculateBudgetItemActualCost(tx, exp.budgetItemId, tenantId);
-      }
+    if (updated && updated.count > 0 && existing.budgetItemId) {
+      await recalculateBudgetItemActualCost(
+        tx,
+        existing.budgetItemId,
+        tenantId,
+      );
     }
     return updated;
   });
 
   if (!expense || expense.count === 0) {
-    const existing = await prisma.expense.findFirst({
+    const current = await prisma.expense.findFirst({
       where: { id, tenantId, deletedAt: null },
     });
-    if (!existing) {
+    if (!current) {
       return { error: "NOT_FOUND" as const };
     }
-    const transitionCheck = validateExpenseTransition(
-      existing.status,
-      "approved",
-    );
     return {
       error: "INVALID_TRANSITION" as const,
-      message: transitionCheck.error || `Expense is already ${existing.status}`,
+      message: `Expense is already ${current.status}`,
     };
   }
 
