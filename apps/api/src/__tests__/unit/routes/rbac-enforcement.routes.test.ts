@@ -42,6 +42,12 @@ vi.mock("@/modules/budget/services/expense.service.js", () => ({
   approveExpense: vi
     .fn()
     .mockResolvedValue({ data: { id: "mock-expense-id", status: "approved" } }),
+  rejectExpense: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-expense-id", status: "rejected" } }),
+  transitionExpenseStatus: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-expense-id", status: "approved" } }),
   deleteExpense: vi.fn().mockResolvedValue({ data: null }),
 }));
 
@@ -245,6 +251,43 @@ describe("Route-Level RBAC Enforcement Suite", () => {
       });
 
       expect(res.statusCode).toBe(200);
+    });
+
+    it("returns 400 with BUDGET_ITEM_DELETED when approving expense against a deleted budget item", async () => {
+      currentRole = Role.Manager;
+      const { approveExpense } =
+        await import("@/modules/budget/services/expense.service.js");
+      vi.mocked(approveExpense).mockResolvedValueOnce({
+        error: "BUDGET_ITEM_DELETED",
+        message: "Cannot approve expense: assigned budget item was deleted",
+      } as any);
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/expenses/${mockItemId}/approve`,
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("BUDGET_ITEM_DELETED");
+    });
+
+    it("returns 400 with BUDGET_ITEM_DELETED when transition status to approved against a deleted budget item", async () => {
+      currentRole = Role.Manager;
+      const { transitionExpenseStatus } =
+        await import("@/modules/budget/services/expense.service.js");
+      vi.mocked(transitionExpenseStatus).mockResolvedValueOnce({
+        error: "BUDGET_ITEM_DELETED",
+        message: "Cannot approve expense: assigned budget item was deleted",
+      } as any);
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/expenses/${mockItemId}/status`,
+        payload: { status: "approved" },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("BUDGET_ITEM_DELETED");
     });
 
     it("rejects Manager from deleting an expense (requires Owner, Admin)", async () => {

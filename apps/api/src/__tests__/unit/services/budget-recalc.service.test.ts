@@ -403,7 +403,7 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
       (prisma.expense.findFirst as any).mockResolvedValue({
         id: "exp-1",
         budgetItemId,
-        status: "approved",
+        status: "pending",
         deletedAt: null,
       });
       (prisma.expense.aggregate as any).mockResolvedValue({
@@ -417,6 +417,11 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         estimatedCost: 10000,
         alertThreshold: 90,
         alertSent: false,
+      });
+      (prisma.budgetItem.findFirst as any).mockResolvedValue({
+        id: budgetItemId,
+        tenantId,
+        deletedAt: null,
       });
 
       const result = await approveExpense("exp-1", tenantId, "approver-1");

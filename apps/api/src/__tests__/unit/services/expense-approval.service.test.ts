@@ -48,6 +48,9 @@ import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budge
 type ExpenseFindFirstResult = Awaited<
   ReturnType<typeof prisma.expense.findFirst>
 >;
+type BudgetItemFindFirstResult = Awaited<
+  ReturnType<typeof prisma.budgetItem.findFirst>
+>;
 type TxClient = Parameters<Parameters<typeof runInTransaction>[0]>[0];
 
 describe("Expense Approval & State Machine Service", () => {
@@ -119,6 +122,12 @@ describe("Expense Approval & State Machine Service", () => {
     });
 
     it("successfully approves a pending expense and recalculates budget", async () => {
+      vi.mocked(prisma.budgetItem.findFirst).mockResolvedValue({
+        id: budgetItemId,
+        tenantId,
+        deletedAt: null,
+      } as unknown as BudgetItemFindFirstResult);
+
       vi.mocked(prisma.expense.findFirst)
         .mockResolvedValueOnce({
           id: expenseId,
@@ -167,6 +176,65 @@ describe("Expense Approval & State Machine Service", () => {
         budgetItemId,
         tenantId,
       );
+    });
+
+    it("returns BUDGET_ITEM_DELETED when assigned budget item was soft-deleted", async () => {
+      vi.mocked(prisma.expense.findFirst).mockResolvedValue({
+        id: expenseId,
+        tenantId,
+        status: "pending",
+        budgetItemId,
+        deletedAt: null,
+      } as unknown as ExpenseFindFirstResult);
+
+      vi.mocked(prisma.budgetItem.findFirst).mockResolvedValue(null);
+
+      const result = await approveExpense(expenseId, tenantId, approverId);
+
+      expect(result.error).toBe("BUDGET_ITEM_DELETED");
+      expect(result.message).toMatch(/assigned budget item was deleted/i);
+      expect(runInTransaction).not.toHaveBeenCalled();
+    });
+
+    it("successfully approves a pending expense without budgetItemId", async () => {
+      vi.mocked(prisma.expense.findFirst)
+        .mockResolvedValueOnce({
+          id: expenseId,
+          tenantId,
+          status: "pending",
+          budgetItemId: null,
+          deletedAt: null,
+        } as unknown as ExpenseFindFirstResult)
+        .mockResolvedValueOnce({
+          id: expenseId,
+          tenantId,
+          status: "approved",
+          approvedBy: approverId,
+          approvedAt: new Date("2026-09-03"),
+          budgetItemId: null,
+          deletedAt: null,
+        } as unknown as ExpenseFindFirstResult);
+
+      vi.mocked(runInTransaction).mockImplementation(async (callback) => {
+        const txMock = {
+          expense: {
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+            findFirst: vi.fn().mockResolvedValue({
+              id: expenseId,
+              tenantId,
+              status: "approved",
+              budgetItemId: null,
+            }),
+          },
+        };
+        return callback(txMock as unknown as TxClient);
+      });
+
+      const result = await approveExpense(expenseId, tenantId, approverId);
+
+      expect(result.data).toBeDefined();
+      expect(prisma.budgetItem.findFirst).not.toHaveBeenCalled();
+      expect(recalculateBudgetItemActualCost).not.toHaveBeenCalled();
     });
   });
 
