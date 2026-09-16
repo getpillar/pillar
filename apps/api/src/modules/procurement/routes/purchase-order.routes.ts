@@ -339,6 +339,101 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   // 3-Way Match & Invoicing Routes
+  fastify.get(
+    "/:id/invoices",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await ThreeWayMatchService.getVendorInvoicesByPO(
+        id,
+        tenantId,
+      );
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Purchase Order");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/:id/invoices",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
+      ],
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+
+      const createInvoiceSchema = z.object({
+        projectId: z.string().uuid(),
+        vendorId: z.string().uuid().optional(),
+        invoiceNumber: z.string().min(1),
+        invoiceDate: z.string(),
+        dueDate: z.string().optional(),
+        taxAmount: z.number().optional(),
+        lineItems: z.array(
+          z.object({
+            poItemId: z.string().uuid().optional(),
+            description: z.string().min(1),
+            quantityInvoiced: z.number().positive(),
+            unitCostInvoiced: z.number().min(0),
+          }),
+        ),
+      });
+
+      const data = createInvoiceSchema.parse(request.body);
+      const result = await ThreeWayMatchService.createVendorInvoice(tenantId, {
+        ...data,
+        purchaseOrderId: id,
+      });
+
+      if (result.error === "PO_NOT_FOUND") {
+        return sendNotFound(reply, "Purchase Order");
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/:id/invoices/:invoiceId/match",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
+    async (request, reply) => {
+      const { invoiceId } = request.params as {
+        id: string;
+        invoiceId: string;
+      };
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const result = await ThreeWayMatchService.performThreeWayMatch(
+        invoiceId,
+        tenantId,
+        userId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Vendor Invoice");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
   fastify.post(
     "/invoices",
     {
@@ -389,11 +484,15 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
+      const { purchaseOrderId } = request.query as {
+        purchaseOrderId?: string;
+      };
       const tenantId = requireTenantId(request);
 
       const result = await ThreeWayMatchService.getVendorInvoices(
         projectId,
         tenantId,
+        { purchaseOrderId },
       );
       return sendSuccess(reply, result.data);
     },

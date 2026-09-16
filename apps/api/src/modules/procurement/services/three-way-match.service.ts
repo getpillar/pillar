@@ -83,9 +83,44 @@ export const createVendorInvoice = async (
 export const getVendorInvoices = async (
   projectId: string,
   tenantId: string,
+  query?: { purchaseOrderId?: string },
 ) => {
   const invoices = await prisma.vendorInvoice.findMany({
-    where: { projectId, tenantId, deletedAt: null },
+    where: {
+      projectId,
+      tenantId,
+      deletedAt: null,
+      ...(query?.purchaseOrderId
+        ? { purchaseOrderId: query.purchaseOrderId }
+        : {}),
+    },
+    include: {
+      lineItems: true,
+      purchaseOrder: { select: { id: true, poNumber: true, title: true } },
+      vendor: { select: { id: true, companyName: true } },
+      discrepancies: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return { data: invoices };
+};
+
+export const getVendorInvoicesByPO = async (
+  purchaseOrderId: string,
+  tenantId: string,
+) => {
+  const po = await prisma.purchaseOrder.findFirst({
+    where: { id: purchaseOrderId, tenantId, deletedAt: null },
+    select: { id: true, projectId: true },
+  });
+
+  if (!po) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const invoices = await prisma.vendorInvoice.findMany({
+    where: { purchaseOrderId, tenantId, deletedAt: null },
     include: {
       lineItems: true,
       purchaseOrder: { select: { id: true, poNumber: true, title: true } },
