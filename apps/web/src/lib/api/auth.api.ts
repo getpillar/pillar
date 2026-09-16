@@ -11,4 +11,13 @@ export const authApi = {
     tenantName?: string;
   }) => api.post("/auth/register", data),
   me: () => api.get("/auth/me"),
+  switchTenant: (tenantId: string) =>
+    api.post<{
+      success: boolean;
+      data: {
+        tenantId: string;
+        membership: unknown;
+        tokens: { accessToken: string; expiresIn: number };
+      };
+    }>("/auth/switch-tenant", { tenantId }),
 };

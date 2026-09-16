@@ -2,11 +2,29 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import * as Sentry from "@sentry/react";
 
+export interface TenantMembershipInfo {
+  tenantId: string;
+  tenantName: string;
+  tenantSlug?: string;
+  role: string;
+}
+
 interface User {
   id: string;
   email: string;
   name: string;
   avatarUrl?: string | null;
+  memberships?: Array<{
+    tenantId: string;
+    role?: string;
+    tenant?: {
+      id?: string;
+      name?: string;
+      slug?: string;
+    };
+    tenantName?: string;
+    tenantSlug?: string;
+  }>;
 }
 
 interface AuthState {
@@ -15,13 +33,17 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   currentTenantId: string | null;
+  memberships: TenantMembershipInfo[];
   setAuth: (
     user: User,
     tokens: { accessToken: string },
     tenantId?: string,
+    memberships?: TenantMembershipInfo[],
   ) => void;
   restoreAuth: (user: User, tenantId?: string | null) => void;
   updateTokens: (tokens: { accessToken: string }) => void;
+  setMemberships: (memberships: TenantMembershipInfo[]) => void;
+  switchTenant: (tenantId: string) => Promise<void>;
   setLoading: (loading: boolean) => void;
   logout: () => void;
 }
@@ -36,6 +58,25 @@ function isTokenExpired(token: string): boolean {
   }
 }
 
+/** Extract normalized memberships from user profile or explicit list */
+function extractMemberships(
+  user: User | null,
+  explicitMemberships?: TenantMembershipInfo[],
+): TenantMembershipInfo[] {
+  if (explicitMemberships && explicitMemberships.length > 0) {
+    return explicitMemberships;
+  }
+  if (!user || !user.memberships) {
+    return [];
+  }
+  return user.memberships.map((m) => ({
+    tenantId: m.tenantId,
+    tenantName: m.tenant?.name || m.tenantName || "Organization",
+    tenantSlug: m.tenant?.slug || m.tenantSlug || "",
+    role: m.role || "member",
+  }));
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
@@ -44,19 +85,22 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isLoading: false,
       currentTenantId: null,
-      setAuth: (user, tokens, tenantId) => {
+      memberships: [],
+      setAuth: (user, tokens, tenantId, memberships) => {
         if (user) {
           Sentry.setUser({ id: user.id, email: user.email });
         }
         if (tenantId) {
           Sentry.setTag("tenantId", tenantId);
         }
+        const resolvedMemberships = extractMemberships(user, memberships);
         set({
           user,
           accessToken: tokens.accessToken,
           isAuthenticated: true,
           isLoading: false,
           currentTenantId: tenantId || null,
+          memberships: resolvedMemberships,
         });
       },
       restoreAuth: (user, tenantId) => {
@@ -70,12 +114,17 @@ export const useAuthStore = create<AuthState>()(
           if (tenantId === undefined && state.currentTenantId) {
             Sentry.setTag("tenantId", state.currentTenantId);
           }
+          const resolvedMemberships =
+            user?.memberships && user.memberships.length > 0
+              ? extractMemberships(user)
+              : state.memberships;
           return {
             user,
             isAuthenticated: !!state.accessToken,
             isLoading: false,
             currentTenantId:
               tenantId !== undefined ? tenantId : state.currentTenantId,
+            memberships: resolvedMemberships,
           };
         });
       },
@@ -84,6 +133,34 @@ export const useAuthStore = create<AuthState>()(
           accessToken: tokens.accessToken,
           isAuthenticated: true,
         }),
+      setMemberships: (memberships) => set({ memberships }),
+      switchTenant: async (tenantId: string) => {
+        try {
+          const { authApi } = await import("@/lib/api/auth.api");
+          const response = await authApi.switchTenant(tenantId);
+          const data = response.data?.data;
+
+          if (data?.tokens?.accessToken && data?.tenantId) {
+            Sentry.setTag("tenantId", data.tenantId);
+            set({
+              accessToken: data.tokens.accessToken,
+              currentTenantId: data.tenantId,
+            });
+
+            // Clean navigation to dashboard to avoid cross-tenant stale project views
+            if (typeof window !== "undefined" && window.location) {
+              try {
+                window.location.href = "/dashboard";
+              } catch {
+                // In headless / jsdom environments where navigation is not implemented
+              }
+            }
+          }
+        } catch (error) {
+          console.error("Failed to switch tenant:", error);
+          throw error;
+        }
+      },
       setLoading: (isLoading) => set({ isLoading }),
       logout: () => {
         Sentry.setUser(null);
@@ -94,18 +171,19 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: false,
           isLoading: false,
           currentTenantId: null,
+          memberships: [],
         });
       },
     }),
     {
       name: "pillar-auth",
       storage: createJSONStorage(() => sessionStorage),
-      // accessToken (short-lived JWT) and currentTenantId are persisted to
-      // sessionStorage so sessions survive reloads in the active tab without
-      // leaving tokens behind across browser restarts. User PII is NOT persisted.
+      // accessToken, currentTenantId, and memberships are persisted to
+      // sessionStorage so sessions survive reloads without cross-tenant pollution.
       partialize: (state) => ({
         accessToken: state.accessToken,
         currentTenantId: state.currentTenantId,
+        memberships: state.memberships,
       }),
       // On hydration, validate the token is not expired
       onRehydrateStorage: () => (state) => {

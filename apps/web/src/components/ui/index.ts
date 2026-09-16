@@ -9,3 +9,4 @@ export { TableSkeleton } from "@/components/ui/TableSkeleton";
 export { CardSkeleton, CardGridSkeleton } from "@/components/ui/CardSkeleton";
 export { ConflictResolutionModal } from "@/components/ui/ConflictResolutionModal";
 export { NetworkStatus } from "@/components/ui/NetworkStatus";
+export { TenantSwitcher } from "@/components/ui/TenantSwitcher";
