@@ -4,7 +4,7 @@ import { Menu, X, FolderKanban, Sparkles } from "lucide-react";
 import { useAuthStore } from "@/features/auth";
 import { NetworkStatus } from "@/components/ui/NetworkStatus";
 import { CommandPalette } from "@/components/ui/CommandPalette";
-import { Breadcrumbs } from "@/components/ui";
+import { Breadcrumbs, TenantSwitcher } from "@/components/ui";
 import { NotificationBell } from "@/features/notifications";
 import {
   PillarAIChat,
@@ -92,7 +92,7 @@ export function DashboardLayout() {
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Top Header - Responsive & Glassmorphic */}
         <header className="h-16 bg-[#0A0A0A]/90 backdrop-blur-md border-b border-[#1A1A1A] flex items-center justify-between px-6 shrink-0 sticky top-0 z-40">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 md:gap-4">
             {/* Hamburger Menu Toggle */}
             <button
               onClick={() => setIsMobileMenuOpen(true)}
@@ -100,6 +100,9 @@ export function DashboardLayout() {
             >
               <Menu className="h-6 w-6" strokeWidth={1.5} />
             </button>
+
+            {/* Tenant Switcher */}
+            <TenantSwitcher />
 
             {/* Search */}
             <div className="relative w-48 md:w-80 hidden sm:block">
