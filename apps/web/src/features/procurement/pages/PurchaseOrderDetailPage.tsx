@@ -106,8 +106,8 @@ export function PurchaseOrderDetailPage() {
 
   const { data: invoices = [] } = useQuery({
     queryKey: ["vendor-invoices", projectId, poId],
-    queryFn: () => threeWayMatchApi.getInvoices(projectId!),
-    enabled: !!projectId,
+    queryFn: () => threeWayMatchApi.getPOInvoices(projectId!, poId!),
+    enabled: !!projectId && !!poId,
   });
 
   const createInvoiceMutation = useMutation({
