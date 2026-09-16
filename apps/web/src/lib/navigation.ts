@@ -23,6 +23,7 @@ import {
   TrendingUp,
   Building2,
   DollarSign,
+  Box,
 } from "lucide-react";
 
 export const navGroups = [
@@ -33,6 +34,8 @@ export const navGroups = [
       { to: "/dashboard", icon: LayoutDashboard, label: "Overview" },
       { to: "/projects", icon: FolderKanban, label: "Projects" },
       { to: "/tasks", icon: Layers, label: "Tasks & WBS" },
+      { to: "/properties", icon: Building2, label: "Properties" },
+      { to: "/bim", icon: Box, label: "BIM Viewer" },
       { to: "/pillar-ai/cards", icon: Sparkles, label: "PillarAI Feed" },
       { to: "/daily-reports", icon: FileText, label: "Daily Reports" },
       { to: "/owner-reports", icon: Building2, label: "Owner Reports" },

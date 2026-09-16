@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Box,
@@ -9,26 +9,41 @@ import {
   Settings,
   CheckCircle,
   Eye,
+  ChevronRight,
 } from "lucide-react";
 import { bimApi } from "@/lib/api/bim.api";
 import { bimKeys } from "@/lib/query-keys";
 import { BimModel, BimClash } from "@pillar/shared";
+import { useProjectsList } from "@/features/projects/hooks/useProjects";
 
 type BimModelWithRelations = BimModel & { clashes?: BimClash[] };
 
 export const BimViewerPage = () => {
-  const { id } = useParams<{ id: string }>();
+  const params = useParams<{ id?: string; projectId?: string }>();
+  const { projects, isLoading: isLoadingProjects } = useProjectsList();
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+
+  const activeProjectId =
+    params.projectId ||
+    params.id ||
+    selectedProjectId ||
+    (projects[0] as { id: string; name: string } | undefined)?.id ||
+    "";
+
+  const activeProject = (projects as Array<{ id: string; name: string }>).find(
+    (p) => p.id === activeProjectId,
+  );
 
   // Fetch models for the project
-  const { data: models = [], isLoading } = useQuery({
-    queryKey: bimKeys.model(id!),
-    queryFn: () => bimApi.getBimModels(id!),
-    enabled: !!id,
+  const { data: models = [], isLoading: isLoadingModels } = useQuery({
+    queryKey: bimKeys.model(activeProjectId),
+    queryFn: () => bimApi.getBimModels(activeProjectId),
+    enabled: !!activeProjectId,
   });
 
   const [activeModel, setActiveModel] = useState<string | null>(null);
 
-  if (isLoading) {
+  if (isLoadingProjects || (activeProjectId && isLoadingModels)) {
     return (
       <div className="flex-1 flex items-center justify-center min-h-[500px]">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#A68B5B]"></div>
@@ -42,8 +57,27 @@ export const BimViewerPage = () => {
   return (
     <div className="flex-1 flex flex-col h-full bg-[#0F0F0F]">
       {/* Header */}
-      <div className="flex items-center justify-between px-8 py-6 border-b border-[#1A1A1A]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between px-8 py-6 border-b border-[#1A1A1A] gap-4">
         <div>
+          <div className="flex items-center gap-2 mb-1">
+            <Link
+              to="/projects"
+              className="text-xs font-semibold tracking-[0.2em] text-[#A68B5B] uppercase hover:underline"
+            >
+              Projects
+            </Link>
+            {activeProject && (
+              <>
+                <ChevronRight className="h-3 w-3 text-[#525252]" />
+                <Link
+                  to={`/projects/${activeProjectId}`}
+                  className="text-xs text-[#8A8A8A] hover:text-white truncate max-w-[200px]"
+                >
+                  {activeProject.name}
+                </Link>
+              </>
+            )}
+          </div>
           <h1 className="text-2xl font-light text-white tracking-wide">
             BIM <span className="font-semibold text-[#A68B5B]">Viewer</span>
           </h1>
@@ -52,6 +86,20 @@ export const BimViewerPage = () => {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {!params.projectId && !params.id && projects.length > 1 && (
+            <select
+              value={activeProjectId}
+              onChange={(e) => setSelectedProjectId(e.target.value)}
+              className="px-3 py-2 bg-[#141414] border border-[#2E2E2E] text-white text-xs rounded focus:outline-none focus:border-[#A68B5B]"
+              aria-label="Select Project"
+            >
+              {(projects as Array<{ id: string; name: string }>).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
           <button className="flex items-center gap-2 px-4 py-2 bg-[#1A1A1A] hover:bg-[#2A2A2A] text-white text-sm transition-colors">
             <Upload className="h-4 w-4" />
             Upload IFC Model

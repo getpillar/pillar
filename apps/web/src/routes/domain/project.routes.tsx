@@ -84,10 +84,12 @@ export const ProjectRoutes = (
       element={<MeetingDetailPage />}
     />
     <Route path="/projects/:projectId/bim" element={<BimViewerPage />} />
+    <Route path="/bim" element={<BimViewerPage />} />
     <Route
       path="/projects/:projectId/properties"
       element={<PropertyHierarchyPage />}
     />
+    <Route path="/properties" element={<PropertyHierarchyPage />} />
     <Route
       path="/projects/:projectId/availability"
       element={<AvailabilityMatrixPage />}
