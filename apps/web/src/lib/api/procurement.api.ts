@@ -182,15 +182,47 @@ export const threeWayMatchApi = {
     }[];
   }) => {
     const res = await api.post<{ data: VendorInvoice }>(
-      "/purchase-orders/invoices",
+      `/purchase-orders/${data.purchaseOrderId}/invoices`,
       data,
     );
     return res.data.data;
   },
 
-  getInvoices: async (projectId: string) => {
+  createVendorInvoice: async (
+    projectId: string,
+    purchaseOrderId: string,
+    data: {
+      vendorId?: string;
+      invoiceNumber: string;
+      invoiceDate: string;
+      dueDate?: string;
+      taxAmount?: number;
+      lineItems: {
+        poItemId?: string;
+        description: string;
+        quantityInvoiced: number;
+        unitCostInvoiced: number;
+      }[];
+    },
+  ) => {
+    const res = await api.post<{ data: VendorInvoice }>(
+      `/purchase-orders/${purchaseOrderId}/invoices`,
+      { ...data, projectId, purchaseOrderId },
+    );
+    return res.data.data;
+  },
+
+  getInvoices: async (projectId: string, purchaseOrderId?: string) => {
     const res = await api.get<{ data: VendorInvoice[] }>(
       `/purchase-orders/invoices/projects/${projectId}`,
+      { params: purchaseOrderId ? { purchaseOrderId } : undefined },
+    );
+    return res.data.data;
+  },
+
+  getPOInvoices: async (_projectId: string, poId: string) => {
+    const res = await api.get<{ data: VendorInvoice[] }>(
+      `/purchase-orders/${poId}/invoices`,
     );
     return res.data.data;
   },
@@ -205,6 +237,17 @@ export const threeWayMatchApi = {
   performMatch: async (id: string) => {
     const res = await api.post<{ data: VendorInvoice }>(
       `/purchase-orders/invoices/${id}/match`,
+    );
+    return res.data.data;
+  },
+
+  performThreeWayMatch: async (
+    _projectId: string,
+    poId: string,
+    invoiceId: string,
+  ) => {
+    const res = await api.post<{ data: VendorInvoice }>(
+      `/purchase-orders/${poId}/invoices/${invoiceId}/match`,
     );
     return res.data.data;
   },
