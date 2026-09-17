@@ -56,11 +56,17 @@ const TaskDetailPage = lazy(() =>
     default: m.TaskDetailPage,
   })),
 );
+const RiskRadarPage = lazy(() =>
+  import("@/features/analytics/pages/RiskRadarPage").then((m) => ({
+    default: m.RiskRadarPage,
+  })),
+);
 
 export const ProjectRoutes = (
   <>
     <Route path="/projects" element={<ProjectsPage />} />
     <Route path="/projects/:id" element={<ProjectDetailPage />} />
+    <Route path="/projects/:projectId/risk-radar" element={<RiskRadarPage />} />
     <Route
       path="/projects/:projectId/directory"
       element={<ProjectDirectoryPage />}

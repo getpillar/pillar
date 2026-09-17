@@ -156,6 +156,7 @@ export function ProjectDetailPage() {
       title: "Field & Safety",
       icon: HardHat,
       links: [
+        { to: `/projects/${id}/risk-radar`, label: "Risk Radar Analytics" },
         { to: `/projects/${id}/reports`, label: "Daily Reports" },
         { to: `/projects/${id}/owner-reports`, label: "Owner Weekly Reports" },
         { to: `/projects/${id}/inspections`, label: "Inspections" },
