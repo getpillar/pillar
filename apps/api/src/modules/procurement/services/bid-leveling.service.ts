@@ -61,12 +61,56 @@ export const bidLevelingService = {
     return generateLevelingMatrix(formattedPkg);
   },
 
-  async addAdjustment(bidId: string, userId: string, data: AddAdjustmentData) {
-    // Validate bid exists
-    const bid = await prisma.bid.findUnique({ where: { id: bidId } });
-    if (!bid) throw new Error("Bid not found");
+  async addAdjustment(
+    bidId: string,
+    tenantId: string,
+    userId: string,
+    data: AddAdjustmentData,
+  ) {
+    // Validate bid exists and belongs to this tenant via its parent bidPackage
+    const bid = await prisma.bid.findFirst({
+      where: {
+        id: bidId,
+        bidPackage: {
+          tenantId,
+        },
+      },
+      include: {
+        bidPackage: {
+          select: { id: true, tenantId: true, status: true },
+        },
+      },
+    });
 
-    return prisma.bidLevelingAdjustment.create({
+    if (!bid) {
+      return { error: "NOT_FOUND" as const, message: "Bid not found" };
+    }
+
+    if (bid.status === "REJECTED") {
+      return {
+        error: "BAD_REQUEST" as const,
+        message: "Cannot add leveling adjustments to a rejected bid",
+      };
+    }
+
+    // If a specific line item is targeted, verify it exists and belongs to the same bid package
+    if (data.bidPackageItemId) {
+      const packageItem = await prisma.bidPackageItem.findFirst({
+        where: {
+          id: data.bidPackageItemId,
+          bidPackageId: bid.bidPackageId,
+        },
+      });
+
+      if (!packageItem) {
+        return {
+          error: "ITEM_NOT_FOUND" as const,
+          message: "Bid package item not found for this bid package",
+        };
+      }
+    }
+
+    const adjustment = await prisma.bidLevelingAdjustment.create({
       data: {
         bidId,
         bidPackageItemId: data.bidPackageItemId || null,
@@ -75,5 +119,7 @@ export const bidLevelingService = {
         createdBy: userId,
       },
     });
+
+    return { data: adjustment };
   },
 };
