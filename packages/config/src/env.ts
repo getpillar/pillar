@@ -73,6 +73,38 @@ export const envSchema = z
           message: "REDIS_URL is required in production and staging",
         });
       }
+      if (!data.JWT_SECRET || data.JWT_SECRET.length < 32) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["JWT_SECRET"],
+          message:
+            "JWT_SECRET must be at least 32 characters in production and staging",
+        });
+      } else {
+        const INSECURE_JWT_PATTERNS = [
+          "change-in-production",
+          "development-secret",
+          "your-super-secret",
+          "your-jwt-secret",
+          "changeme",
+          "placeholder",
+          "default-secret",
+        ];
+        const lowerSecret = data.JWT_SECRET.toLowerCase();
+        if (
+          INSECURE_JWT_PATTERNS.some((pattern) =>
+            lowerSecret.includes(pattern),
+          ) ||
+          /^(.)\1+$/.test(data.JWT_SECRET)
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["JWT_SECRET"],
+            message:
+              "JWT_SECRET must be a cryptographically secure key and cannot use placeholder, default, or repeating values in production and staging",
+          });
+        }
+      }
       if (!data.ENCRYPTION_KEY) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
