@@ -43,7 +43,30 @@ export function usePaymentApplications() {
     },
   });
 
-  const applications = appsData?.data || [];
+  const rawData = appsData?.data;
+  const applications = Array.isArray(rawData)
+    ? rawData
+    : Array.isArray(
+          (rawData as { data?: import("@pillar/shared").PaymentApplication[] })
+            ?.data,
+        )
+      ? (rawData as { data: import("@pillar/shared").PaymentApplication[] })
+          .data
+      : [];
+
+  const pagination =
+    rawData && typeof rawData === "object" && "pagination" in rawData
+      ? (
+          rawData as {
+            pagination: {
+              total: number;
+              page: number;
+              limit: number;
+              totalPages: number;
+            };
+          }
+        ).pagination
+      : null;
 
   return {
     projectId,
@@ -51,6 +74,7 @@ export function usePaymentApplications() {
     setIsCreating,
     isLoading,
     applications,
+    pagination,
     createMutation,
     updateStatusMutation,
   };

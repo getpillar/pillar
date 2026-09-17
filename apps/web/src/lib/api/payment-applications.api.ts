@@ -7,10 +7,24 @@ import {
 } from "@pillar/shared";
 
 export const PaymentApplicationAPI = {
-  getForProject: async (projectId: string) => {
-    return api.get<PaymentApplication[]>(
-      `/finance/payment-applications/projects/${projectId}`,
-    );
+  getForProject: async (
+    projectId: string,
+    options?: { page?: number; limit?: number },
+  ) => {
+    const params = new URLSearchParams();
+    if (options?.page) params.set("page", String(options.page));
+    if (options?.limit) params.set("limit", String(options.limit));
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    return api.get<{
+      success: boolean;
+      data: PaymentApplication[];
+      pagination?: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+      };
+    }>(`/finance/payment-applications/projects/${projectId}${qs}`);
   },
 
   seedNext: async (projectId: string, subcontractorId?: string) => {

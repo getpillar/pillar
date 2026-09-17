@@ -53,20 +53,44 @@ function formatPayAppResponse<T extends Record<string, unknown>>(app: T) {
   };
 }
 
+export interface PaymentApplicationPaginationQuery {
+  page?: number;
+  limit?: number;
+}
+
 export const getPaymentApplications = async (
   projectId: string,
   tenantId: string,
+  query: PaymentApplicationPaginationQuery = {},
 ) => {
-  const apps = await prisma.paymentApplication.findMany({
-    where: { tenantId, projectId, deletedAt: null },
-    orderBy: { applicationNumber: "desc" },
-    include: {
-      lineItems: { where: { deletedAt: null } },
-      subcontractor: true,
-    },
-  });
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+  const skip = (page - 1) * limit;
 
-  return { data: apps.map(formatPayAppResponse) };
+  const where = { tenantId, projectId, deletedAt: null };
+  const [apps, total] = await Promise.all([
+    prisma.paymentApplication.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { applicationNumber: "desc" },
+      include: {
+        lineItems: { where: { deletedAt: null } },
+        subcontractor: true,
+      },
+    }),
+    prisma.paymentApplication.count({ where }),
+  ]);
+
+  return {
+    data: apps.map(formatPayAppResponse),
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getPaymentApplicationById = async (
