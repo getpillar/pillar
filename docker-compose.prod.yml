@@ -92,6 +92,41 @@ services:
           cpus: "0.2"
           memory: 192M
 
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runner
+    image: ${API_IMAGE:-pillar-api:latest}
+    container_name: pillar-worker-prod
+    restart: always
+    command: ["node", "apps/api/dist/worker.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pillar}?schema=public}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      JWT_SECRET: ${JWT_SECRET:?JWT secret is required}
+      COOKIE_SECRET: ${COOKIE_SECRET:?COOKIE_SECRET is required in production}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is required in production}
+      FRONTEND_URL: ${FRONTEND_URL:-https://pillar.divyanshusoni.com}
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pillar-network
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.2"
+          memory: 192M
+
   web:
     build:
       context: .
