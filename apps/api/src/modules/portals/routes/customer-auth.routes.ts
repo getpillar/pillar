@@ -1,102 +1,195 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { prisma } from "@pillar/database";
 import * as CustomerService from "@/modules/portals/services/customer.service.js";
 import { CustomerLoginSchema, CustomerRegisterSchema } from "@pillar/shared";
 import {
   sendSuccess,
   sendBadRequest,
   sendUnauthorized,
+  sendNotFound,
+  sendForbidden,
   sendConflict,
   sendTooManyRequests,
 } from "@/common/utils/response.util.js";
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
 const loginBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
+const registerBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
+
+/**
+ * Resolves and validates a tenant by UUID or slug from the request headers.
+ */
+async function resolveAndValidateTenant(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<{
+  id: string;
+  slug: string;
+  settings: Record<string, unknown>;
+} | null> {
+  const rawHeader = request.headers["x-tenant-id"];
+  if (!rawHeader || typeof rawHeader !== "string") {
+    sendBadRequest(reply, "MISSING_TENANT", "Tenant ID required");
+    return null;
+  }
+
+  const identifier = rawHeader.trim();
+  if (!identifier) {
+    sendBadRequest(reply, "MISSING_TENANT", "Tenant ID required");
+    return null;
+  }
+
+  const isUuid = z.string().uuid().safeParse(identifier).success;
+  const isSlug = /^[a-z0-9-]+$/i.test(identifier) && identifier.length <= 100;
+
+  if (!isUuid && !isSlug) {
+    sendBadRequest(
+      reply,
+      "INVALID_TENANT",
+      "Invalid X-Tenant-ID format (must be a valid UUID or tenant slug)",
+    );
+    return null;
+  }
+
+  const tenant = isUuid
+    ? await prisma.tenant.findUnique({
+        where: { id: identifier },
+        select: { id: true, slug: true, settings: true },
+      })
+    : await prisma.tenant.findUnique({
+        where: { slug: identifier.toLowerCase() },
+        select: { id: true, slug: true, settings: true },
+      });
+
+  if (!tenant) {
+    sendNotFound(reply, "Tenant");
+    return null;
+  }
+
+  const settings =
+    typeof tenant.settings === "object" && tenant.settings !== null
+      ? (tenant.settings as Record<string, unknown>)
+      : {};
+
+  return {
+    id: tenant.id,
+    slug: tenant.slug,
+    settings,
+  };
+}
 
 // Public auth endpoints for customers
 export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
-  // POST /api/v1/client/portal/auth/login
-  // Using 'client/portal' in route prefix to bypass internal requireUser middleware
-  fastify.post(
-    "/auth/login",
-    {
-      config: {
-        rateLimit: {
-          max: 5,
-          timeWindow: "1 minute",
-        },
-      },
-    },
-    async (request, reply) => {
-      if (!(await loginBruteForceLimiter.check(request.ip))) {
-        return sendTooManyRequests(
-          reply,
-          "RATE_LIMITED",
-          "Too many login attempts... please try again later",
-        );
-      }
-
-      // Determine tenant from header or body if needed. Usually SaaS apps need a way to know the tenant for login,
-      // or they lookup by email globally. Assuming header for now.
-      const tenantId = request.headers["x-tenant-id"] as string;
-      if (!tenantId) {
-        return sendBadRequest(reply, "MISSING_TENANT", "Tenant ID required");
-      }
-
-      const body = CustomerLoginSchema.parse(request.body);
-      const result = await CustomerService.login(
-        tenantId,
-        body,
-        fastify.jwt.sign.bind(fastify.jwt),
+  const loginHandler = async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!(await loginBruteForceLimiter.check(request.ip))) {
+      return sendTooManyRequests(
+        reply,
+        "RATE_LIMITED",
+        "Too many login attempts... please try again later",
       );
+    }
 
-      if (result.error === "UNAUTHORIZED") {
-        return sendUnauthorized(reply, "UNAUTHORIZED", result.message);
-      }
+    const tenant = await resolveAndValidateTenant(request, reply);
+    if (!tenant) {
+      return;
+    }
 
-      const { customer, token } = result.data!;
+    if (tenant.settings.disableCustomerPortal === true) {
+      return sendForbidden(
+        reply,
+        "FORBIDDEN",
+        "Customer portal access is disabled for this tenant",
+      );
+    }
 
-      await loginBruteForceLimiter.reset(request.ip);
+    const body = CustomerLoginSchema.parse(request.body);
+    const result = await CustomerService.login(
+      tenant.id,
+      body,
+      fastify.jwt.sign.bind(fastify.jwt),
+    );
 
-      return sendSuccess(reply, {
-        token,
-        customer: {
-          id: customer.id,
-          email: customer.email,
-          firstName: customer.firstName,
-          lastName: customer.lastName,
-        },
-      });
-    },
-  );
+    if (result.error === "UNAUTHORIZED") {
+      return sendUnauthorized(reply, "UNAUTHORIZED", result.message);
+    }
 
-  // POST /api/v1/client/portal/auth/register
-  fastify.post(
-    "/auth/register",
-    {
-      config: {
-        rateLimit: {
-          max: 10,
-          timeWindow: "1 minute",
-        },
+    const { customer, token } = result.data!;
+
+    await loginBruteForceLimiter.reset(request.ip);
+
+    return sendSuccess(reply, {
+      token,
+      customer: {
+        id: customer.id,
+        email: customer.email,
+        firstName: customer.firstName,
+        lastName: customer.lastName,
+      },
+    });
+  };
+
+  const registerHandler = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) => {
+    if (!(await registerBruteForceLimiter.check(request.ip))) {
+      return sendTooManyRequests(
+        reply,
+        "RATE_LIMITED",
+        "Too many registration attempts... please try again later",
+      );
+    }
+
+    const tenant = await resolveAndValidateTenant(request, reply);
+    if (!tenant) {
+      return;
+    }
+
+    if (tenant.settings.allowCustomerRegistration === false) {
+      return sendForbidden(
+        reply,
+        "FORBIDDEN",
+        "Customer registration is disabled for this tenant",
+      );
+    }
+
+    const body = CustomerRegisterSchema.parse(request.body);
+    const result = await CustomerService.register(tenant.id, body);
+
+    if (result.error === "CONFLICT") {
+      return sendConflict(reply, "CONFLICT", result.message);
+    }
+
+    return sendSuccess(reply, {
+      id: result.data!.id,
+      email: result.data!.email,
+    });
+  };
+
+  const loginOpts = {
+    config: {
+      rateLimit: {
+        max: 5,
+        timeWindow: "1 minute",
       },
     },
-    async (request, reply) => {
-      const tenantId = request.headers["x-tenant-id"] as string;
-      if (!tenantId) {
-        return sendBadRequest(reply, "MISSING_TENANT", "Tenant ID required");
-      }
+  };
 
-      const body = CustomerRegisterSchema.parse(request.body);
-      const result = await CustomerService.register(tenantId, body);
-
-      if (result.error === "CONFLICT") {
-        return sendConflict(reply, "CONFLICT", result.message);
-      }
-
-      return sendSuccess(reply, {
-        id: result.data!.id,
-        email: result.data!.email,
-      });
+  const registerOpts = {
+    config: {
+      rateLimit: {
+        max: 10,
+        timeWindow: "1 minute",
+      },
     },
-  );
+  };
+
+  // Support both /login and /auth/login under prefix /customer/auth
+  fastify.post("/login", loginOpts, loginHandler);
+  fastify.post("/auth/login", loginOpts, loginHandler);
+
+  // Support both /register and /auth/register under prefix /customer/auth
+  fastify.post("/register", registerOpts, registerHandler);
+  fastify.post("/auth/register", registerOpts, registerHandler);
 };
