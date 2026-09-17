@@ -27,6 +27,7 @@ vi.mock("@pillar/database", () => {
         update: vi.fn(),
         updateMany: vi.fn(),
         aggregate: vi.fn(),
+        count: vi.fn(),
       },
       budgetItem: {
         findMany: vi.fn(),
@@ -68,7 +69,7 @@ describe("Payment Application Service", () => {
   });
 
   describe("getPaymentApplications", () => {
-    it("should list payment applications for a project and format decimal values", async () => {
+    it("should list payment applications for a project with default pagination and format decimal values", async () => {
       const mockDecimal = (val: number) => ({ toNumber: () => val });
       const mockApps = [
         {
@@ -95,15 +96,83 @@ describe("Payment Application Service", () => {
           ReturnType<typeof prisma.paymentApplication.findMany>
         >,
       );
+      vi.mocked(prisma.paymentApplication.count).mockResolvedValue(1);
 
       const result = await PaymentApplicationService.getPaymentApplications(
         projectId,
         tenantId,
       );
 
+      expect(prisma.paymentApplication.findMany).toHaveBeenCalledWith({
+        where: { tenantId, projectId, deletedAt: null },
+        skip: 0,
+        take: 20,
+        orderBy: { applicationNumber: "desc" },
+        include: {
+          lineItems: { where: { deletedAt: null } },
+          subcontractor: true,
+        },
+      });
+      expect(prisma.paymentApplication.count).toHaveBeenCalledWith({
+        where: { tenantId, projectId, deletedAt: null },
+      });
       expect(result.data).toHaveLength(1);
       expect(result.data![0]!.originalContractSum).toBe(10000);
       expect(result.data![0]!.currentPaymentDue).toBe(4500);
+      expect(result.pagination).toEqual({
+        total: 1,
+        page: 1,
+        limit: 20,
+        totalPages: 1,
+      });
+    });
+
+    it("should support custom page and limit pagination", async () => {
+      vi.mocked(prisma.paymentApplication.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.paymentApplication.count).mockResolvedValue(45);
+
+      const result = await PaymentApplicationService.getPaymentApplications(
+        projectId,
+        tenantId,
+        { page: 3, limit: 10 },
+      );
+
+      expect(prisma.paymentApplication.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 20,
+          take: 10,
+        }),
+      );
+      expect(result.pagination).toEqual({
+        total: 45,
+        page: 3,
+        limit: 10,
+        totalPages: 5,
+      });
+    });
+
+    it("should clamp invalid page and limit within bounds (min 1, max limit 100)", async () => {
+      vi.mocked(prisma.paymentApplication.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.paymentApplication.count).mockResolvedValue(150);
+
+      const result = await PaymentApplicationService.getPaymentApplications(
+        projectId,
+        tenantId,
+        { page: -5, limit: 500 },
+      );
+
+      expect(prisma.paymentApplication.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 0,
+          take: 100,
+        }),
+      );
+      expect(result.pagination).toEqual({
+        total: 150,
+        page: 1,
+        limit: 100,
+        totalPages: 2,
+      });
     });
   });
 
