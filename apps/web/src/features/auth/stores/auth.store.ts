@@ -90,16 +90,28 @@ export const useAuthStore = create<AuthState>()(
         if (user) {
           Sentry.setUser({ id: user.id, email: user.email });
         }
-        if (tenantId) {
-          Sentry.setTag("tenantId", tenantId);
-        }
         const resolvedMemberships = extractMemberships(user, memberships);
+        let effectiveTenantId = tenantId;
+        if (!effectiveTenantId && resolvedMemberships.length > 0) {
+          effectiveTenantId = resolvedMemberships[0].tenantId;
+        }
+        if (!effectiveTenantId && tokens?.accessToken) {
+          try {
+            const payload = JSON.parse(atob(tokens.accessToken.split(".")[1]));
+            if (payload.tenantId) effectiveTenantId = payload.tenantId;
+          } catch {
+            // Ignore parse errors in mock/test tokens
+          }
+        }
+        if (effectiveTenantId) {
+          Sentry.setTag("tenantId", effectiveTenantId);
+        }
         set({
           user,
           accessToken: tokens.accessToken,
           isAuthenticated: true,
           isLoading: false,
-          currentTenantId: tenantId || null,
+          currentTenantId: effectiveTenantId || null,
           memberships: resolvedMemberships,
         });
       },
@@ -107,23 +119,25 @@ export const useAuthStore = create<AuthState>()(
         if (user) {
           Sentry.setUser({ id: user.id, email: user.email });
         }
-        if (tenantId !== undefined) {
-          Sentry.setTag("tenantId", tenantId || "");
-        }
         set((state) => {
-          if (tenantId === undefined && state.currentTenantId) {
-            Sentry.setTag("tenantId", state.currentTenantId);
-          }
           const resolvedMemberships =
             user?.memberships && user.memberships.length > 0
               ? extractMemberships(user)
               : state.memberships;
+          const effectiveTenantId =
+            tenantId !== undefined
+              ? tenantId
+              : state.currentTenantId ||
+                resolvedMemberships[0]?.tenantId ||
+                null;
+          if (effectiveTenantId) {
+            Sentry.setTag("tenantId", effectiveTenantId);
+          }
           return {
             user,
             isAuthenticated: !!state.accessToken,
             isLoading: false,
-            currentTenantId:
-              tenantId !== undefined ? tenantId : state.currentTenantId,
+            currentTenantId: effectiveTenantId,
             memberships: resolvedMemberships,
           };
         });
