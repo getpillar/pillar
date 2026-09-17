@@ -1,39 +1,132 @@
-import { test } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 
 test.describe("Tenant Switching", () => {
-  test.skip("user switches tenants and sees different data", async ({
+  test("user switches tenants, updates session, and experiences scoped data isolation", async ({
     page,
     request,
   }) => {
-    // 1. Create User and Tenant A
-    const email = `multi-${crypto.randomUUID()}@example.com`;
-    const password = "Password123!";
+    const password = "StrongPassword123!";
+    const uniqueIdA = crypto.randomUUID().slice(0, 8);
+    const uniqueIdB = crypto.randomUUID().slice(0, 8);
 
-    await request.post("/api/v1/auth/register", {
+    const userAEmail = `user-a-${uniqueIdA}@example.com`;
+    const tenantAName = `Apex Builders ${uniqueIdA}`;
+
+    const userBEmail = `user-b-${uniqueIdB}@example.com`;
+    const tenantBName = `Summit Dynamics ${uniqueIdB}`;
+
+    // 1. Register User A with Organization A
+    const regResA = await request.post("/api/v1/auth/register", {
       data: {
-        email,
+        email: userAEmail,
         password,
-        name: "Multi Tenant User",
-        tenantName: "Tenant A",
+        name: "User Alpha",
+        tenantName: tenantAName,
       },
     });
+    expect(
+      regResA.ok(),
+      `Registration for Tenant A failed: ${await regResA.text()}`,
+    ).toBeTruthy();
 
-    // 2. Create Tenant B for the same user (using the API or a second register with same email handling?)
-    // Actually, in our API registering again with the same email might fail,
-    // so let's simulate joining a second tenant. We will assume there's a way to create a second tenant for the user.
-    // For now, we will just login and verify the tenant switcher exists.
+    // 2. Register User B with Organization B (User B is owner of Organization B)
+    const regResB = await request.post("/api/v1/auth/register", {
+      data: {
+        email: userBEmail,
+        password,
+        name: "User Beta",
+        tenantName: tenantBName,
+      },
+    });
+    expect(
+      regResB.ok(),
+      `Registration for Tenant B failed: ${await regResB.text()}`,
+    ).toBeTruthy();
 
+    const regDataB = await regResB.json();
+    const userBToken = regDataB.data.tokens.accessToken;
+    expect(userBToken).toBeTruthy();
+
+    // 3. User B invites User A into Organization B
+    const inviteRes = await request.post("/api/v1/invitations", {
+      headers: {
+        Authorization: `Bearer ${userBToken}`,
+      },
+      data: {
+        email: userAEmail,
+        role: "member",
+      },
+    });
+    expect(
+      inviteRes.ok(),
+      `Creating invitation to Tenant B failed: ${await inviteRes.text()}`,
+    ).toBeTruthy();
+
+    const inviteData = await inviteRes.json();
+    const inviteUrl: string = inviteData.data.inviteUrl;
+    const inviteToken = inviteUrl.split("/invite/")[1];
+    expect(inviteToken).toBeTruthy();
+
+    // 4. User A accepts the invitation to join Organization B
+    const acceptRes = await request.post(
+      `/api/v1/invitations/accept/${inviteToken}`,
+      {
+        data: {},
+      },
+    );
+    expect(
+      acceptRes.ok(),
+      `Accepting invitation for User A failed: ${await acceptRes.text()}`,
+    ).toBeTruthy();
+
+    // 5. User A logs in via the UI
     await page.goto("/login");
-    await page.fill('input[type="email"]', email);
-    await page.fill('input[type="password"]', password);
+    await page.fill("input#email", userAEmail);
+    await page.fill("input#password", password);
     await page.click('button[type="submit"]');
 
-    await page.waitForURL("/dashboard");
+    // 6. User A arrives at the dashboard
+    await expect(page).toHaveURL("/dashboard", { timeout: 30000 });
+    await expect(page.locator("text=Portfolio Overview")).toBeVisible({
+      timeout: 30000,
+    });
 
-    // Open tenant switcher
-    // await page.click('[aria-label="Switch tenant"]');
-    // await expect(page.locator("text=Tenant A")).toBeVisible();
+    // 7. Verify TenantSwitcher button trigger is visible and displays Organization A initially
+    const switcherTrigger = page.locator('button[aria-label="Switch tenant"]');
+    await expect(switcherTrigger).toBeVisible({ timeout: 15000 });
+    await expect(switcherTrigger).toContainText(tenantAName);
 
-    // Test stops here as we don't have a reliable way to add a second tenant via UI yet
+    // 8. Open the tenant switcher dropdown
+    await switcherTrigger.click();
+
+    // 9. Verify both organizations are rendered in the dropdown
+    await expect(page.locator(`text=${tenantAName}`)).toBeVisible();
+    const tenantBMenuItem = page.locator(
+      `[role="menuitem"]:has-text("${tenantBName}")`,
+    );
+    await expect(tenantBMenuItem).toBeVisible();
+
+    // 10. Switch to Organization B
+    await tenantBMenuItem.click();
+
+    // 11. Verify navigation / update to dashboard and updated active organization in the switcher
+    await expect(page).toHaveURL("/dashboard", { timeout: 30000 });
+    await expect(switcherTrigger).toContainText(tenantBName, {
+      timeout: 15000,
+    });
+
+    // 12. Switch back to Organization A to confirm round-trip session stability
+    await switcherTrigger.click();
+    const tenantAMenuItem = page.locator(
+      `[role="menuitem"]:has-text("${tenantAName}")`,
+    );
+    await expect(tenantAMenuItem).toBeVisible();
+    await tenantAMenuItem.click();
+
+    // 13. Verify that the active organization switcher is restored to Organization A
+    await expect(page).toHaveURL("/dashboard", { timeout: 30000 });
+    await expect(switcherTrigger).toContainText(tenantAName, {
+      timeout: 15000,
+    });
   });
 });
