@@ -18,6 +18,10 @@ import {
   sendNotFound,
   sendBadRequest,
 } from "@/common/utils/response.util.js";
+import {
+  paginationQuerySchema,
+  projectIdParamSchema,
+} from "@/common/schemas/common.schema.js";
 import * as PaymentApplicationService from "@/modules/finance/services/payment-application.service.js";
 
 export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
@@ -26,15 +30,26 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { projectId } = request.params as { projectId: string };
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const query = paginationQuerySchema.parse(request.query || {});
       const tenantId = requireTenantId(request);
 
       const result = await PaymentApplicationService.getPaymentApplications(
         projectId,
         tenantId,
+        query,
       );
 
-      return sendSuccess(reply, result.data);
+      reply.header("X-Total-Count", String(result.pagination.total));
+      reply.header("X-Page", String(result.pagination.page));
+      reply.header("X-Limit", String(result.pagination.limit));
+      reply.header("X-Total-Pages", String(result.pagination.totalPages));
+
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
