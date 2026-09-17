@@ -20,6 +20,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendBadRequest,
 } from "@/common/utils/response.util.js";
 
 export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
@@ -139,14 +140,29 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { bidId } = request.params as { bidId: string };
+      const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const adjustment = await bidLevelingService.addAdjustment(
+      const result = await bidLevelingService.addAdjustment(
         bidId,
+        tenantId,
         userId,
         request.body as AddAdjustmentData,
       );
-      return sendCreated(reply, adjustment);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Bid");
+      }
+
+      if (result.error === "ITEM_NOT_FOUND") {
+        return sendNotFound(reply, "Bid package item");
+      }
+
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(reply, "BAD_REQUEST", result.message);
+      }
+
+      return sendCreated(reply, result.data);
     },
   );
 };
