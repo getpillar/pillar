@@ -1,5 +1,5 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { prisma } from "@pillar/database";
+import { prisma, tenantContext } from "@pillar/database";
 import {
   sendForbidden,
   sendUnauthorized,
@@ -30,21 +30,39 @@ export const requireCustomer = async (
       );
     }
 
-    // Attach to request
-    request.customerId = decoded.sub;
-    request.tenantId = decoded.tenantId;
+    if (!decoded.sub || !decoded.tenantId) {
+      return sendUnauthorized(reply, "UNAUTHORIZED", "Invalid token payload");
+    }
 
-    // We verify the customer exists and is active
-    const customer = await prisma.customerAccount.findUnique({
-      where: { id: decoded.sub },
+    // Explicitly scope the customer account query by both id and tenantId
+    const customer = await prisma.customerAccount.findFirst({
+      where: {
+        id: decoded.sub,
+        tenantId: decoded.tenantId,
+      },
     });
 
-    if (!customer || !customer.isActive) {
+    // Enforce tenant boundary: customer must exist, be active, and belong to the claimed tenantId
+    if (
+      !customer ||
+      !customer.isActive ||
+      customer.tenantId !== decoded.tenantId
+    ) {
       return sendUnauthorized(
         reply,
         "UNAUTHORIZED",
-        "Customer account inactive or not found",
+        "Customer account inactive, not found, or tenant mismatch",
       );
+    }
+
+    // Attach verified customer and tenant context to request
+    request.customerId = customer.id;
+    request.tenantId = customer.tenantId;
+
+    // Synchronize to Prisma AsyncLocalStorage context if available
+    const store = tenantContext.getStore();
+    if (store) {
+      store.tenantId = customer.tenantId;
     }
   } catch {
     return sendUnauthorized(reply, "UNAUTHORIZED", "Invalid or missing token");
