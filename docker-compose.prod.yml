@@ -186,7 +186,9 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - pillar-network
+      pillar-network:
+        aliases:
+          - pillar-ai
     deploy:
       resources:
         limits:
@@ -212,6 +214,7 @@ services:
     depends_on:
       - web
       - api
+      - ai
 
 volumes:
   postgres_data:
