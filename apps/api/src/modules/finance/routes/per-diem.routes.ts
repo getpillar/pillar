@@ -21,27 +21,35 @@ import {
 } from "@/common/utils/response.util.js";
 
 export const perDiemRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/rates/:zipCode", async (request, reply) => {
-    const { zipCode } = request.params as { zipCode: string };
-    const result = await PerDiemService.getGsaRates(zipCode);
-    return sendSuccess(reply, result.data);
-  });
+  fastify.get(
+    "/rates/:zipCode",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { zipCode } = request.params as { zipCode: string };
+      const result = await PerDiemService.getGsaRates(zipCode);
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.post("/calculate", async (request, reply) => {
-    const data = CalculatePerDiemSchema.parse(request.body);
+  fastify.post(
+    "/calculate",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const data = CalculatePerDiemSchema.parse(request.body);
 
-    const result = await PerDiemService.calculatePerDiem(data);
+      const result = await PerDiemService.calculatePerDiem(data);
 
-    if (result.error === "BAD_REQUEST") {
-      return sendBadRequest(
-        reply,
-        "BAD_REQUEST",
-        "End date must be after start date",
-      );
-    }
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(
+          reply,
+          "BAD_REQUEST",
+          "End date must be after start date",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.get(
     "/project/:projectId",
