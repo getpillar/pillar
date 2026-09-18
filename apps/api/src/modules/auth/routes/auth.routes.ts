@@ -20,9 +20,24 @@ import {
   sendTooManyRequests,
 } from "@/common/utils/response.util.js";
 
-const cookieOptions = {
+export const isSecureCookie = (env?: string): boolean => {
+  if (env !== undefined) {
+    return env === "production" || env === "staging";
+  }
+  const currentEnv = process.env.NODE_ENV || serverConfig.nodeEnv;
+  return (
+    serverConfig.isProd ||
+    serverConfig.isStaging ||
+    currentEnv === "production" ||
+    currentEnv === "staging"
+  );
+};
+
+export const cookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
+  get secure(): boolean {
+    return isSecureCookie();
+  },
   sameSite: "strict" as const,
   path: "/api/v1/auth",
 };
