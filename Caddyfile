@@ -1,12 +1,43 @@
 pillar.divyanshusoni.com {
     encode gzip zstd
+
+    # Perimeter request body size limit (50MB aligns with Fastify multipart upload limit)
+    request_body {
+        max_size 50MB
+    }
+
+    # Security headers
+    header {
+        # Prevent clickjacking attacks
+        X-Frame-Options "SAMEORIGIN"
+        # Prevent MIME type sniffing
+        X-Content-Type-Options "nosniff"
+        # Control referrer information sent in requests
+        Referrer-Policy "strict-origin-when-cross-origin"
+        # Restrict access to sensitive browser features
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        # Enforce HTTPS connection via HSTS
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        # Hide server banner to prevent fingerprinting
+        -Server
+    }
+
+    # AI Service Reverse Proxy (must precede general /api/* route)
+    route /api/ai/* {
+        uri strip_prefix /api/ai
+        reverse_proxy pillar-ai:4100
+    }
+
     route /api/* {
         reverse_proxy api:4000
     }
+
     route /health {
         reverse_proxy api:4000
     }
+
     route {
         reverse_proxy web:80
     }
 }
+
