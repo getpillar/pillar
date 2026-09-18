@@ -42,6 +42,36 @@ const uploadPhotoSchema = z.object({
   takenAt: z.string().optional(),
 });
 
+const bulkPhotoItemSchema = z.object({
+  url: z
+    .string()
+    .url("Photo URL must be a valid URL")
+    .max(500, "Photo URL must not exceed 500 characters"),
+  caption: z
+    .string()
+    .max(2000, "Caption must not exceed 2000 characters")
+    .optional(),
+  category: z
+    .enum([
+      "progress",
+      "issue",
+      "safety",
+      "completion",
+      "before",
+      "after",
+      "general",
+    ])
+    .optional(),
+});
+
+const bulkUploadPhotoSchema = z.object({
+  projectId: z.string().uuid("Invalid project ID"),
+  photos: z
+    .array(bulkPhotoItemSchema)
+    .min(1, "Photos array cannot be empty")
+    .max(50, "Maximum 50 photos per request"),
+});
+
 const updatePhotoSchema = z.object({
   caption: z.string().optional(),
   category: z.string().optional(),
@@ -162,15 +192,15 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        body: bulkUploadPhotoSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const { projectId, photos } = request.body as {
-        projectId: string;
-        photos: Array<{ url: string; caption?: string; category?: string }>;
-      };
+      const { projectId, photos } = bulkUploadPhotoSchema.parse(request.body);
 
       const result = await PhotoService.bulkUploadPhotos({
         tenantId,

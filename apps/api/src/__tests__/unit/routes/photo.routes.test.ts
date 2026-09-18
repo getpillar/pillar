@@ -1,0 +1,254 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import Fastify from "fastify";
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
+import { Role } from "@pillar/shared";
+import { errorHandler } from "@/plugins/error.plugin.js";
+import { photoRoutes } from "@/modules/documents/routes/photo.routes.js";
+import * as PhotoService from "@/modules/documents/services/photo.service.js";
+
+vi.mock("@/modules/documents/services/photo.service.js", () => ({
+  uploadPhoto: vi.fn(),
+  bulkUploadPhotos: vi.fn(),
+  getPhotos: vi.fn(),
+  getPhotosByDate: vi.fn(),
+  getPhotoById: vi.fn(),
+  updatePhoto: vi.fn(),
+  deletePhoto: vi.fn(),
+  getPhotoStats: vi.fn(),
+}));
+
+describe("Photo Routes — Bulk Upload Validation (P1-9)", () => {
+  const mockTenantId = "11111111-1111-1111-1111-111111111111";
+  const mockUserId = "22222222-2222-2222-2222-222222222222";
+  const mockProjectId = "33333333-3333-3333-3333-333333333333";
+
+  let app: any;
+  let currentRole: Role | undefined;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    currentRole = Role.Admin;
+
+    app = Fastify();
+    app.setValidatorCompiler(validatorCompiler);
+    app.setSerializerCompiler(serializerCompiler);
+    await app.register(errorHandler);
+
+    app.decorateRequest("tenantId", undefined);
+    app.decorateRequest("userId", undefined);
+    app.decorateRequest("userRole", undefined);
+    app.decorateRequest("userPermissions", undefined);
+
+    app.addHook("onRequest", async (req: any) => {
+      req.tenantId = mockTenantId;
+      req.userId = mockUserId;
+      req.userRole = currentRole;
+      req.userPermissions = [];
+    });
+
+    await app.register(photoRoutes, { prefix: "/photos" });
+    await app.ready();
+  });
+
+  describe("POST /photos/bulk", () => {
+    it("rejects when request body is empty or missing", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/photos/bulk",
+        payload: {},
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(body.error?.code).toBe("VALIDATION_ERROR");
+      expect(PhotoService.bulkUploadPhotos).not.toHaveBeenCalled();
+    });
+
+    it("rejects when projectId is not a valid UUID", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/photos/bulk",
+        payload: {
+          projectId: "invalid-uuid-format",
+          photos: [{ url: "https://storage.pillar.build/photo1.jpg" }],
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(body.error?.code).toBe("VALIDATION_ERROR");
+      expect(JSON.stringify(body.error?.details)).toContain(
+        "Invalid project ID",
+      );
+      expect(PhotoService.bulkUploadPhotos).not.toHaveBeenCalled();
+    });
+
+    it("rejects when photos array is empty", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/photos/bulk",
+        payload: {
+          projectId: mockProjectId,
+          photos: [],
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(body.error?.code).toBe("VALIDATION_ERROR");
+      expect(JSON.stringify(body.error?.details)).toContain(
+        "Photos array cannot be empty",
+      );
+      expect(PhotoService.bulkUploadPhotos).not.toHaveBeenCalled();
+    });
+
+    it("rejects when photos array exceeds 50 items", async () => {
+      const photos = Array.from({ length: 51 }, (_, i) => ({
+        url: `https://storage.pillar.build/photo_${i}.jpg`,
+      }));
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/photos/bulk",
+        payload: {
+          projectId: mockProjectId,
+          photos,
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(body.error?.code).toBe("VALIDATION_ERROR");
+      expect(JSON.stringify(body.error?.details)).toContain(
+        "Maximum 50 photos per request",
+      );
+      expect(PhotoService.bulkUploadPhotos).not.toHaveBeenCalled();
+    });
+
+    it("rejects when a photo item has an invalid url", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/photos/bulk",
+        payload: {
+          projectId: mockProjectId,
+          photos: [{ url: "not-a-valid-url-scheme" }],
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(body.error?.code).toBe("VALIDATION_ERROR");
+      expect(JSON.stringify(body.error?.details)).toContain(
+        "Photo URL must be a valid URL",
+      );
+      expect(PhotoService.bulkUploadPhotos).not.toHaveBeenCalled();
+    });
+
+    it("rejects when a photo item has an invalid category", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/photos/bulk",
+        payload: {
+          projectId: mockProjectId,
+          photos: [
+            {
+              url: "https://storage.pillar.build/photo.jpg",
+              category: "non_existent_category",
+            },
+          ],
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(body.error?.code).toBe("VALIDATION_ERROR");
+      expect(PhotoService.bulkUploadPhotos).not.toHaveBeenCalled();
+    });
+
+    it("rejects when user has insufficient role (e.g. Viewer)", async () => {
+      currentRole = Role.Viewer;
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/photos/bulk",
+        payload: {
+          projectId: mockProjectId,
+          photos: [{ url: "https://storage.pillar.build/photo1.jpg" }],
+        },
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(PhotoService.bulkUploadPhotos).not.toHaveBeenCalled();
+    });
+
+    it("returns 404 when project is not found in tenant", async () => {
+      vi.mocked(PhotoService.bulkUploadPhotos).mockResolvedValue({
+        error: "NOT_FOUND",
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/photos/bulk",
+        payload: {
+          projectId: mockProjectId,
+          photos: [{ url: "https://storage.pillar.build/photo1.jpg" }],
+        },
+      });
+
+      expect(res.statusCode).toBe(404);
+      const body = res.json();
+      expect(body.error?.message).toContain("Project");
+      expect(PhotoService.bulkUploadPhotos).toHaveBeenCalledWith({
+        tenantId: mockTenantId,
+        userId: mockUserId,
+        projectId: mockProjectId,
+        photos: [{ url: "https://storage.pillar.build/photo1.jpg" }],
+      });
+    });
+
+    it("successfully validates and uploads bulk photos", async () => {
+      vi.mocked(PhotoService.bulkUploadPhotos).mockResolvedValue({
+        data: { count: 3 },
+      });
+
+      const validPhotos = [
+        {
+          url: "https://storage.pillar.build/site1.jpg",
+          caption: "Foundation pour complete",
+          category: "progress" as const,
+        },
+        {
+          url: "https://storage.pillar.build/site2.jpg",
+          caption: "Safety guardrail inspection",
+          category: "safety" as const,
+        },
+        {
+          url: "https://storage.pillar.build/site3.jpg",
+        },
+      ];
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/photos/bulk",
+        payload: {
+          projectId: mockProjectId,
+          photos: validPhotos,
+        },
+      });
+
+      expect(res.statusCode).toBe(201);
+      const body = res.json();
+      expect(body.data.count).toBe(3);
+      expect(PhotoService.bulkUploadPhotos).toHaveBeenCalledWith({
+        tenantId: mockTenantId,
+        userId: mockUserId,
+        projectId: mockProjectId,
+        photos: validPhotos,
+      });
+    });
+  });
+});
