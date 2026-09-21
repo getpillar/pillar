@@ -72,14 +72,17 @@ export interface CreateEquipmentInput {
   name: string;
   category: EquipmentCategory;
   model?: string;
+  manufacturer?: string;
   serialNumber?: string;
   status?: EquipmentStatus;
   condition: EquipmentCondition;
   currentProjectId?: string;
+  storageLocation?: string;
   maintenanceIntervalDays?: number;
   nextMaintenanceDate?: string;
   lastMaintenanceDate?: string;
   imageUrl?: string;
+  notes?: string;
   isActive?: boolean;
 }
 
