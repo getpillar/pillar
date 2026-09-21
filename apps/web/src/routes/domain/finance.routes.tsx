@@ -63,22 +63,22 @@ export const FinanceRoutes = (
       path="/projects/:projectId/change-orders"
       element={<ChangeOrdersPage />}
     />
-    <Route path="finance/check-runs" element={<CheckRunsPage />} />
-    <Route path="finance/retainage" element={<RetainagePage />} />
-    <Route path="finance/per-diem" element={<PerDiemPage />} />
-    <Route path="finance/ledger" element={<LedgerPage />} />
-    <Route path="finance/cash-flow" element={<CashFlowPage />} />
+    <Route path="/finance/check-runs" element={<CheckRunsPage />} />
+    <Route path="/finance/retainage" element={<RetainagePage />} />
+    <Route path="/finance/per-diem" element={<PerDiemPage />} />
+    <Route path="/finance/ledger" element={<LedgerPage />} />
+    <Route path="/finance/cash-flow" element={<CashFlowPage />} />
     <Route
-      path="projects/:projectId/payment-applications"
+      path="/projects/:projectId/payment-applications"
       element={<PaymentApplicationsPage />}
     />
     <Route
-      path="projects/:projectId/lien-waivers"
+      path="/projects/:projectId/lien-waivers"
       element={<LienWaiversPage />}
     />
-    <Route path="projects/:projectId/per-diem" element={<PerDiemPage />} />
-    <Route path="projects/:projectId/retainage" element={<RetainagePage />} />
-    <Route path="projects/:projectId/ledger" element={<LedgerPage />} />
-    <Route path="projects/:projectId/cash-flow" element={<CashFlowPage />} />
+    <Route path="/projects/:projectId/per-diem" element={<PerDiemPage />} />
+    <Route path="/projects/:projectId/retainage" element={<RetainagePage />} />
+    <Route path="/projects/:projectId/ledger" element={<LedgerPage />} />
+    <Route path="/projects/:projectId/cash-flow" element={<CashFlowPage />} />
   </>
 );

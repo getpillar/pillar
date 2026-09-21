@@ -15,7 +15,7 @@ import { BudgetBurndownChart } from "@/features/budget/components/BudgetBurndown
 import { CsvImportModal } from "@/components/ui/CsvImportModal";
 import { BudgetTransferModal } from "@/features/budget/components/BudgetTransferModal";
 import { BudgetTransferListModal } from "@/features/budget/components/BudgetTransferListModal";
-import { budgetApi } from "@/lib/api/budget.api";
+import { api, budgetApi } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -83,24 +83,23 @@ export function BudgetAnalyticsPage() {
 
   const { data: budgetItemsData } = useQuery({
     queryKey: ["budget-items", projectId],
-    queryFn: () =>
-      projectId
-        ? fetch(`/api/v1/budget/projects/${projectId}`).then((r) => r.json())
-        : Promise.resolve({ data: [] }),
+    queryFn: async () => {
+      if (!projectId) return [];
+      const response = await api.get(`/budget/projects/${projectId}`);
+      const body = response.data?.data;
+      if (Array.isArray(body)) return body;
+      if (body && Array.isArray(body.data)) return body.data;
+      return [];
+    },
     enabled: !!projectId,
   });
 
-  const rawBudgetItems =
-    (
-      budgetItemsData as {
-        data?: Array<{
-          id: string;
-          description: string;
-          category: string;
-          estimatedCost: number;
-        }>;
-      }
-    )?.data ?? [];
+  const rawBudgetItems: Array<{
+    id: string;
+    description: string;
+    category: string;
+    estimatedCost: number;
+  }> = Array.isArray(budgetItemsData) ? budgetItemsData : [];
 
   const handleImport = async (data: Partial<CreateBudgetItemInput>[]) => {
     const itemsWithProject = data.map((t) => ({

@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 
 import { z } from "zod";
 import rateLimit from "@fastify/rate-limit";
-import { SwitchTenantSchema } from "@pillar/shared";
+import { Role, SwitchTenantSchema } from "@pillar/shared";
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 import { hashToken } from "@/common/utils/token.util.js";
 import { redis } from "@/common/redis.js";
@@ -100,6 +100,13 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         id: user.id,
         email: user.email,
         name: user.name,
+        memberships: [
+          {
+            tenantId: tenant.id,
+            tenantName: tenant.name,
+            role: Role.Owner,
+          },
+        ],
       },
       tenantId: tenant.id,
       tokens: {
