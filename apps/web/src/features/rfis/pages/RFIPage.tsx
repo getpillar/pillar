@@ -13,9 +13,21 @@ import {
 } from "lucide-react";
 
 import { useRfis, getStatusColor } from "@/features/rfis/hooks/useRfis";
+import { CreateRfiModal } from "@/features/rfis/components/CreateRfiModal";
 
 export function RFIPage() {
-  const { projectId, filter, setFilter, isLoading, rfis } = useRfis();
+  const {
+    projectId,
+    filter,
+    setFilter,
+    searchQuery,
+    setSearchQuery,
+    isLoading,
+    rfis,
+    isCreateModalOpen,
+    setIsCreateModalOpen,
+    createMutation,
+  } = useRfis();
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -41,7 +53,10 @@ export function RFIPage() {
             <Settings className="h-4 w-4" />
             Routing Rules
           </Link>
-          <button className="inline-flex items-center gap-2 px-4 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-colors duration-300">
+          <button
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-colors duration-300"
+          >
             <Plus className="h-4 w-4" />
             Create RFI
           </button>
@@ -70,6 +85,8 @@ export function RFIPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#4A5568]" />
           <input
             type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search RFIs..."
             className="w-full pl-9 pr-4 py-2 bg-[#111111] border border-[#2A2A2A] text-white focus:outline-none focus:border-[#A68B5B] transition-colors placeholder-[#4A5568] text-sm"
           />
@@ -171,6 +188,19 @@ export function RFIPage() {
           </div>
         )}
       </div>
+
+      {/* Create RFI Modal */}
+      {projectId && (
+        <CreateRfiModal
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          onSubmit={async (formData) => {
+            await createMutation.mutateAsync(formData);
+          }}
+          projectId={projectId}
+          isSubmitting={createMutation.isPending}
+        />
+      )}
     </div>
   );
 }
