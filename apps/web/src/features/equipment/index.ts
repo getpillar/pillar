@@ -8,3 +8,4 @@ export * from "@/features/equipment/components/ConsumptionTrend";
 export * from "@/features/equipment/components/EmissionsChart";
 export * from "@/features/equipment/components/FuelLogForm";
 export * from "@/features/equipment/components/MileageLogForm";
+export * from "@/features/equipment/components/CreateEquipmentModal";

@@ -56,6 +56,9 @@ export const createEquipmentSchema = z.object({
   meterReading: z.number().optional(),
   meterUnit: z.string().max(20).optional(),
   imageUrl: z.string().url().optional(),
+  status: z.enum(EQUIPMENT_STATUS).optional(),
+  condition: z.enum(EQUIPMENT_CONDITION).optional(),
+  currentProjectId: z.string().uuid().nullable().optional(),
   notes: z.string().optional(),
   customFields: z.record(z.unknown()).optional(),
 });
