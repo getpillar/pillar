@@ -24,6 +24,10 @@ import {
   Building2,
   DollarSign,
   Box,
+  ClipboardCheck,
+  Award,
+  FileSpreadsheet,
+  History,
 } from "lucide-react";
 
 export const navGroups = [
@@ -83,7 +87,33 @@ export const navGroups = [
       },
     ],
   },
-
+  {
+    label: "Compliance & Safety",
+    id: "compliance",
+    items: [
+      {
+        to: "/compliance",
+        icon: ClipboardCheck,
+        label: "Compliance Dashboard",
+      },
+      {
+        to: "/worker-certifications",
+        icon: Award,
+        label: "Worker Certifications",
+      },
+      {
+        to: "/insurance-certificates",
+        icon: FileSpreadsheet,
+        label: "Insurance Certificates",
+      },
+      {
+        to: "/safety-intelligence",
+        icon: ShieldAlert,
+        label: "Safety Intelligence",
+      },
+      { to: "/audit-logs", icon: History, label: "Audit Logs" },
+    ],
+  },
   {
     label: "System",
     id: "system",
