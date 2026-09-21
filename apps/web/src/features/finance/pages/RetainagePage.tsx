@@ -5,11 +5,13 @@ import {
   CheckCircle2,
   Check,
   Plus,
+  Clock,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 import { useRetainage } from "@/features/finance/hooks/useRetainage";
+import { RequestReleaseModal } from "@/features/finance/components/RequestReleaseModal";
 
 export function RetainagePage() {
   const {
@@ -21,6 +23,11 @@ export function RetainagePage() {
     loadingRecords,
     agingReport,
     approveReleaseMutation,
+    requestReleaseMutation,
+    isReleaseModalOpen,
+    setIsReleaseModalOpen,
+    releasingRecord,
+    handleOpenReleaseModal,
   } = useRetainage();
 
   if (loadingSummary || loadingRecords) {
@@ -218,12 +225,26 @@ export function RetainagePage() {
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
+                        <button
+                          className="inline-flex items-center justify-center rounded-md border border-[#2A2A2A] bg-[#171717] px-3 py-1.5 text-xs font-medium text-[#E1E1E1] shadow-sm hover:bg-[#222222] mr-2 transition-colors"
+                          onClick={() =>
+                            setSelectedRecordId(
+                              selectedRecordId === record.id ? null : record.id,
+                            )
+                          }
+                        >
+                          <Clock className="mr-1.5 w-3.5 h-3.5 text-[#737373]" />
+                          {selectedRecordId === record.id
+                            ? "Hide History"
+                            : "History"}
+                        </button>
                         {Number(record.balanceHeld) > 0 && (
                           <button
-                            className="inline-flex items-center justify-center rounded-md border border-[#1A1A1A] bg-[#111111] px-3 py-1.5 text-sm font-medium text-[#E1E1E1] shadow-sm hover:bg-[#0A0A0A] mr-2"
-                            onClick={() => setSelectedRecordId(record.id)}
+                            className="inline-flex items-center justify-center rounded-md border border-transparent bg-[#A68B5B] px-3 py-1.5 text-xs font-semibold text-[#0A0A0A] shadow-sm hover:bg-[#8A7048] transition-colors"
+                            onClick={() => handleOpenReleaseModal(record)}
                           >
-                            <Plus className="mr-1 w-4 h-4" /> Release
+                            <Plus className="mr-1 w-3.5 h-3.5" /> Request
+                            Release
                           </button>
                         )}
                       </td>
@@ -239,76 +260,125 @@ export function RetainagePage() {
       {/* Sub-level releases view (for the selected record) */}
       {selectedRecordId && (
         <div className="rounded-lg border bg-[#111111] shadow-sm mt-6">
-          <div className="border-b px-6 py-4">
-            <h3 className="text-lg font-medium">Release History</h3>
-          </div>
-          <div className="p-6">
-            {(() => {
-              const selectedRecord = records?.data.find(
-                (r) => r.id === selectedRecordId,
-              );
-              if (
-                !selectedRecord ||
-                !selectedRecord.releases ||
-                selectedRecord.releases.length === 0
-              ) {
-                return (
-                  <p className="text-sm text-[#718096]">
-                    No release history for this record.
-                  </p>
-                );
-              }
-              return (
-                <div className="space-y-4">
-                  {selectedRecord.releases.map((release) => (
-                    <div
-                      key={release.id}
-                      className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0"
+          {(() => {
+            const selectedRecord = records?.data.find(
+              (r) => r.id === selectedRecordId,
+            );
+            if (!selectedRecord) return null;
+
+            return (
+              <>
+                <div className="border-b border-[#2A2A2A] px-6 py-4 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-medium text-white">
+                      Release History
+                    </h3>
+                    <p className="text-xs text-[#718096] mt-0.5">
+                      Record:{" "}
+                      {selectedRecord.subcontractorId
+                        ? `Subcontractor ${selectedRecord.subcontractorId.slice(0, 8)}`
+                        : "Unknown Vendor"}{" "}
+                      • Balance Held:{" "}
+                      {formatCurrency(Number(selectedRecord.balanceHeld))}
+                    </p>
+                  </div>
+                  {Number(selectedRecord.balanceHeld) > 0 && (
+                    <button
+                      className="inline-flex items-center justify-center rounded-md border border-transparent bg-[#A68B5B] px-3 py-1.5 text-xs font-semibold text-[#0A0A0A] shadow-sm hover:bg-[#8A7048] transition-colors"
+                      onClick={() => handleOpenReleaseModal(selectedRecord)}
                     >
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          <span className="font-medium text-white">
-                            {formatCurrency(Number(release.releaseAmount))}
-                          </span>
-                          <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                              release.status === "pending"
-                                ? "bg-yellow-100 text-yellow-800"
-                                : release.status === "approved"
-                                  ? "bg-green-950/20 text-green-800"
-                                  : "bg-[#1A1A1A] text-gray-800"
-                            }`}
-                          >
-                            {release.status.toUpperCase()}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm text-[#718096]">
-                          Requested for:{" "}
-                          {release.releaseReason.replace("_", " ")} on{" "}
-                          {new Date(release.releaseDate).toLocaleDateString()}
-                        </p>
-                      </div>
-                      {release.status === "pending" && (
+                      <Plus className="mr-1 w-3.5 h-3.5" /> Request Release
+                    </button>
+                  )}
+                </div>
+                <div className="p-6">
+                  {!selectedRecord.releases ||
+                  selectedRecord.releases.length === 0 ? (
+                    <div className="py-6 text-center">
+                      <p className="text-sm text-[#718096]">
+                        No release history for this record.
+                      </p>
+                      {Number(selectedRecord.balanceHeld) > 0 && (
                         <button
-                          className="inline-flex items-center justify-center rounded-md border border-transparent bg-[#A68B5B] px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-[#A68B5B]/90 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-                          onClick={() =>
-                            approveReleaseMutation.mutate({
-                              releaseId: release.id,
-                            })
-                          }
-                          disabled={approveReleaseMutation.isPending}
+                          className="mt-3 inline-flex items-center justify-center rounded-md border border-transparent bg-[#A68B5B] px-3 py-1.5 text-xs font-semibold text-[#0A0A0A] shadow-sm hover:bg-[#8A7048] transition-colors"
+                          onClick={() => handleOpenReleaseModal(selectedRecord)}
                         >
-                          <Check className="mr-2 h-4 w-4" /> Approve
+                          <Plus className="mr-1 w-3.5 h-3.5" /> Request First
+                          Release
                         </button>
                       )}
                     </div>
-                  ))}
+                  ) : (
+                    <div className="space-y-4">
+                      {selectedRecord.releases.map((release) => (
+                        <div
+                          key={release.id}
+                          className="flex items-center justify-between border-b border-[#1A1A1A] pb-4 last:border-0 last:pb-0"
+                        >
+                          <div>
+                            <div className="flex items-center space-x-2">
+                              <span className="font-medium text-white">
+                                {formatCurrency(Number(release.releaseAmount))}
+                              </span>
+                              <span
+                                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                                  release.status === "pending"
+                                    ? "bg-yellow-100 text-yellow-800"
+                                    : release.status === "approved"
+                                      ? "bg-green-950/20 text-green-800"
+                                      : "bg-[#1A1A1A] text-gray-800"
+                                }`}
+                              >
+                                {release.status.toUpperCase()}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-sm text-[#718096]">
+                              Requested for:{" "}
+                              {release.releaseReason.replace("_", " ")} on{" "}
+                              {new Date(
+                                release.releaseDate,
+                              ).toLocaleDateString()}
+                            </p>
+                          </div>
+                          {release.status === "pending" && (
+                            <button
+                              className="inline-flex items-center justify-center rounded-md border border-transparent bg-[#A68B5B] px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-[#A68B5B]/90 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                              onClick={() =>
+                                approveReleaseMutation.mutate({
+                                  releaseId: release.id,
+                                })
+                              }
+                              disabled={approveReleaseMutation.isPending}
+                            >
+                              <Check className="mr-2 h-4 w-4" /> Approve
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              );
-            })()}
-          </div>
+              </>
+            );
+          })()}
         </div>
       )}
+
+      {/* Release Request Modal */}
+      <RequestReleaseModal
+        isOpen={isReleaseModalOpen}
+        onClose={() => setIsReleaseModalOpen(false)}
+        record={releasingRecord}
+        onSubmit={async (payload) => {
+          if (releasingRecord) {
+            await requestReleaseMutation.mutateAsync({
+              recordId: releasingRecord.id,
+              payload,
+            });
+          }
+        }}
+        isSubmitting={requestReleaseMutation.isPending}
+      />
     </div>
   );
 }
