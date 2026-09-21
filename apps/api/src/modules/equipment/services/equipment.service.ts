@@ -114,7 +114,12 @@ export const createEquipment = async (
       category: String(body.category),
       subcategory: body.subcategory ? String(body.subcategory) : undefined,
       manufacturer: body.manufacturer ? String(body.manufacturer) : undefined,
-      model: String(body.model),
+      model: body.model ? String(body.model) : undefined,
+      status: body.status ? String(body.status) : undefined,
+      condition: body.condition ? String(body.condition) : undefined,
+      currentProjectId: body.currentProjectId
+        ? String(body.currentProjectId)
+        : undefined,
       serialNumber: body.serialNumber ? String(body.serialNumber) : undefined,
       purchaseDate: body.purchaseDate
         ? new Date(body.purchaseDate as string)
