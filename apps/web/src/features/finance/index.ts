@@ -5,6 +5,8 @@ export * from "@/features/finance/pages/RetainagePage";
 export * from "@/features/finance/pages/LedgerPage";
 export * from "@/features/finance/pages/CashFlowPage";
 export * from "@/features/finance/components/RecordLedgerEntryModal";
+export * from "@/features/finance/components/RequestReleaseModal";
+export * from "@/features/finance/components/CreateCheckRunModal";
 export * from "@/features/finance/hooks/useCheckRuns";
 export * from "@/features/finance/hooks/usePaymentApplications";
 export * from "@/features/finance/hooks/usePerDiem";
