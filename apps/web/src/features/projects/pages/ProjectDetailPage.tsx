@@ -198,6 +198,7 @@ export function ProjectDetailPage() {
       icon: FolderOpen,
       links: [
         { to: `/projects/${id}/directory`, label: "Project Directory" },
+        { to: `/projects/${id}/rfis`, label: "RFIs Registry" },
         { to: `/projects/${id}/document-versions`, label: "Document Versions" },
         {
           to: `/projects/${id}/document-bottlenecks`,
