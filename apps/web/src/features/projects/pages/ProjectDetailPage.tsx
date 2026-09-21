@@ -175,6 +175,11 @@ export function ProjectDetailPage() {
         { to: `/projects/${id}/budget`, label: "Budget Analytics" },
         { to: `/projects/${id}/change-orders`, label: "Change Orders" },
         { to: `/projects/${id}/purchase-orders`, label: "Purchase Orders" },
+        {
+          to: `/projects/${id}/payment-applications`,
+          label: "Payment Applications",
+        },
+        { to: `/projects/${id}/retainage`, label: "Retainage & Releases" },
         { to: `/projects/${id}/lien-waivers`, label: "Lien Waivers" },
         { to: `/projects/${id}/timecards`, label: "Worker Timecards" },
       ],
