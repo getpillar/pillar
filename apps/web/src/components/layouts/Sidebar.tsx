@@ -27,8 +27,10 @@ export const SidebarContent = ({
         ? JSON.parse(saved)
         : {
             ops: true,
+            sales: false,
             supply: false,
             assets: false,
+            compliance: false,
             system: false,
           };
     },
@@ -133,7 +135,7 @@ export const SidebarContent = ({
                   <div
                     className={`transition-all duration-300 ease-in-out overflow-hidden space-y-0.5 ${
                       isExpanded
-                        ? "max-h-[320px] opacity-100 mt-2"
+                        ? "max-h-[1000px] opacity-100 mt-2"
                         : "max-h-0 opacity-0 pointer-events-none"
                     }`}
                   >
