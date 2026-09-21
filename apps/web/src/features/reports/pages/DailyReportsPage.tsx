@@ -37,6 +37,9 @@ export function DailyReportsPage() {
     setExecSummary,
     execSummaryMutation,
     createMutation,
+    signOffMutation,
+    signingOffId,
+    canSignOff,
     handleDownloadPdf,
   } = useDailyReports();
 
@@ -284,10 +287,28 @@ export function DailyReportsPage() {
                     Signed Off
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1 px-2.5 py-1 text-xs bg-[#A68B5B]/20 text-[#A68B5B] tracking-wide uppercase">
-                    <AlertTriangle className="h-3 w-3" />
-                    Pending
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="flex items-center gap-1 px-2.5 py-1 text-xs bg-[#A68B5B]/20 text-[#A68B5B] tracking-wide uppercase">
+                      <AlertTriangle className="h-3 w-3" />
+                      Pending
+                    </span>
+                    {canSignOff && (
+                      <button
+                        onClick={() => signOffMutation.mutate(report.id)}
+                        disabled={
+                          signOffMutation.isPending &&
+                          signingOffId === report.id
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#A68B5B] hover:bg-[#8A7048] text-[#0A0A0A] text-xs font-semibold uppercase tracking-wider transition-colors disabled:opacity-50"
+                        title="Sign off on this daily report as supervisor"
+                      >
+                        <CheckCircle className="h-3 w-3" />
+                        {signOffMutation.isPending && signingOffId === report.id
+                          ? "Signing..."
+                          : "Sign Off"}
+                      </button>
+                    )}
+                  </div>
                 )}
 
                 <button

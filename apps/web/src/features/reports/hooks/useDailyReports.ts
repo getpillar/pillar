@@ -10,6 +10,7 @@ import { api, projectsApi } from "@/lib/api";
 import { dailyReportApi } from "@/lib/api/reports.api";
 import { reportKeys, projectKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/features/auth";
+import { toast } from "sonner";
 
 export interface DailyReportItem {
   id: string;
@@ -45,6 +46,7 @@ export function useDailyReports() {
   const { projectId: routeProjectId } = useParams<{ projectId: string }>();
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [showCreate, setShowCreate] = useState(false);
+  const [signingOffId, setSigningOffId] = useState<string | null>(null);
   const [execSummary, setExecSummary] = useState<ExecutiveSummaryReport | null>(
     null,
   );
@@ -91,6 +93,45 @@ export function useDailyReports() {
       setShowCreate(false);
     },
   });
+
+  const signOffMutation = useMutation({
+    mutationFn: (reportId: string) => dailyReportApi.signOff(reportId),
+    onMutate: (reportId: string) => {
+      setSigningOffId(reportId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: reportKeys.all });
+      queryClient.invalidateQueries({
+        queryKey: ["field-intelligence", projectId],
+      });
+      toast.success("Daily report signed off successfully");
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (
+          err as {
+            response?: {
+              data?: { error?: { message?: string }; message?: string };
+            };
+          }
+        )?.response?.data?.error?.message ||
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message ||
+        "Failed to sign off on report";
+      toast.error(msg);
+    },
+    onSettled: () => {
+      setSigningOffId(null);
+    },
+  });
+
+  const { memberships, currentTenantId } = useAuthStore();
+  const currentMembership = memberships.find(
+    (m) => m.tenantId === currentTenantId,
+  );
+  const userRole = currentMembership?.role?.toLowerCase() || "";
+  const canSignOff =
+    !userRole || ["owner", "admin", "manager"].includes(userRole);
 
   const reports: DailyReportItem[] = data?.data?.data?.items || [];
   const fieldIntelligence: FieldIntelligenceRollup | null =
@@ -139,6 +180,9 @@ export function useDailyReports() {
     setExecSummary,
     execSummaryMutation,
     createMutation,
+    signOffMutation,
+    signingOffId,
+    canSignOff,
     handleDownloadPdf,
   };
 }

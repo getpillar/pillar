@@ -41,6 +41,7 @@ export const dailyReportApi = {
     projectId: string,
     data?: { startDate?: string; endDate?: string },
   ) => api.post(`/daily-reports/projects/${projectId}/executive-summary`, data),
+  signOff: (id: string) => api.post(`/daily-reports/${id}/sign-off`),
 };
 
 // Owner Weekly Report API
