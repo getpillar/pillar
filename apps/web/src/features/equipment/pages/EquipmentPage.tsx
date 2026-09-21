@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { useEquipment } from "@/features/equipment/hooks/useEquipment";
+import { CreateEquipmentModal } from "@/features/equipment/components/CreateEquipmentModal";
 
 export function EquipmentPage() {
   const {
@@ -23,6 +24,9 @@ export function EquipmentPage() {
     setCategoryFilter,
     equipmentList,
     isLoading,
+    isCreateOpen,
+    setIsCreateOpen,
+    createMutation,
   } = useEquipment();
 
   const getStatusColor = (status: string) => {
@@ -84,7 +88,11 @@ export function EquipmentPage() {
             Track tools, vehicles, and heavy machinery
           </p>
         </div>
-        <button className="inline-flex items-center gap-2 px-4 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-colors duration-300">
+        <button
+          type="button"
+          onClick={() => setIsCreateOpen(true)}
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[#A68B5B] text-[#0A0A0A] text-xs font-medium tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-colors duration-300"
+        >
           <Plus className="h-4 w-4" />
           Add Asset
         </button>
@@ -218,6 +226,13 @@ export function EquipmentPage() {
           ))}
         </div>
       )}
+
+      <CreateEquipmentModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onSubmit={(data) => createMutation.mutateAsync(data)}
+        isSubmitting={createMutation.isPending}
+      />
     </div>
   );
 }

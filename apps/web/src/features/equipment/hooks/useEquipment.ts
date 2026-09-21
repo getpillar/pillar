@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { equipmentApi } from "@/lib/api";
 import { equipmentKeys } from "@/lib/query-keys";
-import type { Equipment } from "@pillar/shared";
+import { toast } from "sonner";
+import type { Equipment, CreateEquipmentInput } from "@pillar/shared";
 
 export function useEquipment() {
   const [filter, setFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+
+  const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery<{ success: boolean; data: Equipment[] }>(
     {
@@ -20,6 +24,26 @@ export function useEquipment() {
     },
   );
 
+  const createMutation = useMutation({
+    mutationFn: (newEquipment: CreateEquipmentInput) =>
+      equipmentApi.create(newEquipment),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: equipmentKeys.all });
+      toast.success("Equipment asset created successfully");
+      setIsCreateOpen(false);
+    },
+    onError: (err: unknown) => {
+      const error = err as {
+        response?: { data?: { error?: { message?: string } | string } };
+      };
+      const msg =
+        typeof error.response?.data?.error === "object"
+          ? error.response?.data?.error?.message
+          : error.response?.data?.error;
+      toast.error(msg || "Failed to create equipment asset");
+    },
+  });
+
   const equipmentList = data?.data || [];
 
   return {
@@ -29,5 +53,8 @@ export function useEquipment() {
     setCategoryFilter,
     equipmentList,
     isLoading,
+    isCreateOpen,
+    setIsCreateOpen,
+    createMutation,
   };
 }
