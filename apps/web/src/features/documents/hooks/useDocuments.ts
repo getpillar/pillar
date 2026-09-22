@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { documentApi, projectsApi } from "@/lib/api";
 import { documentKeys, projectKeys } from "@/lib/query-keys";
@@ -14,7 +15,11 @@ export function formatFileSize(bytes?: number | null) {
 }
 
 export function useDocuments() {
-  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const { projectId: routeProjectId } = useParams<{ projectId?: string }>();
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    routeProjectId || "",
+  );
+  const prevRouteRef = useRef(routeProjectId);
   const [currentFolder, setCurrentFolder] = useState<{
     id: string;
     name: string;
@@ -24,6 +29,15 @@ export function useDocuments() {
   >([]);
   const [search, setSearch] = useState("");
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (routeProjectId && routeProjectId !== prevRouteRef.current) {
+      prevRouteRef.current = routeProjectId;
+      setSelectedProjectId(routeProjectId);
+      setCurrentFolder(null);
+      setBreadcrumbs([]);
+    }
+  }, [routeProjectId]);
 
   const queryClient = useQueryClient();
 
@@ -105,6 +119,7 @@ export function useDocuments() {
   );
 
   return {
+    routeProjectId,
     selectedProjectId,
     setSelectedProjectId,
     currentFolder,
