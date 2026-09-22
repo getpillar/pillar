@@ -1,4 +1,6 @@
+import { Link } from "react-router-dom";
 import {
+  ArrowLeft,
   FolderOpen,
   Folder,
   File,
@@ -32,6 +34,7 @@ const getFileIcon = (type: string) => {
 
 export function DocumentsPage() {
   const {
+    routeProjectId,
     selectedProjectId,
     setSelectedProjectId,
     currentFolder,
@@ -55,6 +58,16 @@ export function DocumentsPage() {
 
   return (
     <div className="max-w-7xl mx-auto flex flex-col h-[calc(100vh-8rem)]">
+      {routeProjectId && (
+        <Link
+          to={`/projects/${routeProjectId}`}
+          className="inline-flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-[#4A5568] hover:text-white mb-3 transition-colors shrink-0"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Project Overview
+        </Link>
+      )}
+
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6 shrink-0">
         <div>

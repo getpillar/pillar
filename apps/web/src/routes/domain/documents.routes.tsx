@@ -41,6 +41,7 @@ const SubmittalDetailPage = lazy(() =>
 export const DocumentRoutes = (
   <>
     <Route path="/documents" element={<DocumentsPage />} />
+    <Route path="/projects/:projectId/documents" element={<DocumentsPage />} />
     <Route
       path="/documents/bottlenecks"
       element={<DocumentBottlenecksPage />}
