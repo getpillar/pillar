@@ -39,7 +39,7 @@ export const CapacityHeatmap: React.FC<CapacityHeatmapProps> = ({
           Project Allocation
         </h4>
         <div className="space-y-4">
-          {summary.projects.length === 0 ? (
+          {(summary.projects || []).length === 0 ? (
             <p className="text-sm text-gray-500">
               No projects scheduled for this date range.
             </p>
