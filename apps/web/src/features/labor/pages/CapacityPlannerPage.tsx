@@ -15,6 +15,8 @@ export const CapacityPlannerPage: React.FC = () => {
     setEndDate,
     projectId,
     setProjectId,
+    projects,
+    isLoadingProjects,
     summary,
     isLoadingSummary,
     alerts,
@@ -59,17 +61,47 @@ export const CapacityPlannerPage: React.FC = () => {
               Project Focus
             </h3>
             <div className="mb-4">
-              <input
-                type="text"
-                placeholder="Enter Project ID to load shifts..."
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                className="w-full bg-[#1A1A1A] border border-[#333] text-white px-4 py-2 rounded"
-              />
+              <label
+                htmlFor="capacity-project-select"
+                className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2"
+              >
+                Select Project
+              </label>
+              {isLoadingProjects ? (
+                <div className="flex items-center gap-2 text-sm text-gray-400 py-2">
+                  <LoadingSpinner />
+                  <span>Loading projects...</span>
+                </div>
+              ) : projects.length === 0 ? (
+                <div className="p-3 bg-[#1A1A1A] border border-[#333] rounded text-sm text-gray-400">
+                  No active projects found. Create a project to view shifts and
+                  capacity allocations.
+                </div>
+              ) : (
+                <select
+                  id="capacity-project-select"
+                  value={projectId}
+                  onChange={(e) => setProjectId(e.target.value)}
+                  className="w-full bg-[#1A1A1A] border border-[#333] text-white px-3 py-2 rounded focus:outline-none focus:border-[#A68B5B] transition-colors"
+                >
+                  {projects.map(
+                    (proj: {
+                      id: string;
+                      name: string;
+                      code?: string | null;
+                    }) => (
+                      <option key={proj.id} value={proj.id}>
+                        {proj.code ? `[${proj.code}] ` : ""}
+                        {proj.name}
+                      </option>
+                    ),
+                  )}
+                </select>
+              )}
             </div>
 
-            {projectId &&
-              (isLoadingShifts ? (
+            {projectId ? (
+              isLoadingShifts ? (
                 <LoadingSpinner />
               ) : shifts ? (
                 <ShiftCalendar
@@ -77,7 +109,12 @@ export const CapacityPlannerPage: React.FC = () => {
                   startDate={startDate}
                   endDate={endDate}
                 />
-              ) : null)}
+              ) : null
+            ) : !isLoadingProjects && projects.length === 0 ? null : (
+              <div className="py-8 text-center text-sm text-gray-500">
+                Please select a project to display scheduled shifts.
+              </div>
+            )}
           </div>
         </div>
 
