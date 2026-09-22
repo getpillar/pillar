@@ -1,5 +1,9 @@
+import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { useLead } from "@/features/crm/hooks/useCrm";
+import { useLead, useCreateLeadActivity } from "@/features/crm/hooks/useCrm";
+import { LogActivityModal } from "@/features/crm/components/LogActivityModal";
+import { BookingFormDialog } from "@/features/crm/components/BookingFormDialog";
+import type { CreateLeadActivityInput } from "@pillar/shared";
 import {
   ArrowLeft,
   User,
@@ -12,9 +16,20 @@ import {
 export function LeadDetailPage() {
   const { leadId } = useParams<{ leadId: string }>();
   const { data: lead, isLoading } = useLead(leadId!);
+  const [isActivityOpen, setIsActivityOpen] = useState(false);
+  const [isBookingOpen, setIsBookingOpen] = useState(false);
+  const createActivityMutation = useCreateLeadActivity();
 
   if (isLoading) return <div className="p-8">Loading Lead...</div>;
   if (!lead) return <div className="p-8">Lead not found</div>;
+
+  const handleLogActivity = async (data: CreateLeadActivityInput) => {
+    await createActivityMutation.mutateAsync({
+      leadId: lead.id,
+      data,
+    });
+    setIsActivityOpen(false);
+  };
 
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-6">
@@ -40,10 +55,16 @@ export function LeadDetailPage() {
           </div>
         </div>
         <div className="flex gap-3">
-          <button className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50">
+          <button
+            onClick={() => setIsActivityOpen(true)}
+            className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+          >
             Log Activity
           </button>
-          <button className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">
+          <button
+            onClick={() => setIsBookingOpen(true)}
+            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors"
+          >
             Convert to Booking
           </button>
         </div>
@@ -162,6 +183,21 @@ export function LeadDetailPage() {
           </div>
         </div>
       </div>
+
+      <LogActivityModal
+        leadId={lead.id}
+        isOpen={isActivityOpen}
+        onClose={() => setIsActivityOpen(false)}
+        onSubmit={handleLogActivity}
+        isSubmitting={createActivityMutation.isPending}
+      />
+
+      <BookingFormDialog
+        leadId={lead.id}
+        isOpen={isBookingOpen}
+        onClose={() => setIsBookingOpen(false)}
+        initialAgreementValue={lead.budget ?? undefined}
+      />
     </div>
   );
 }

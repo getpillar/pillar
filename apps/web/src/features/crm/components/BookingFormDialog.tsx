@@ -3,20 +3,22 @@ import { X, CheckCircle } from "lucide-react";
 import { useCreateBooking } from "@/features/crm/hooks/useCrm";
 import type { CreateBookingInput } from "@pillar/shared";
 
-interface BookingFormDialogProps {
+export interface BookingFormDialogProps {
   leadId: string;
   isOpen: boolean;
   onClose: () => void;
+  initialAgreementValue?: number;
 }
 
 export function BookingFormDialog({
   leadId,
   isOpen,
   onClose,
+  initialAgreementValue,
 }: BookingFormDialogProps) {
   const [formData, setFormData] = useState<Partial<CreateBookingInput>>({
     leadId,
-    agreementValue: 0,
+    agreementValue: initialAgreementValue || 0,
     bookingAmount: 0,
     unitId: "", // In a real app, this would use a unit selector dropdown fetching from /properties/units
   });
@@ -47,12 +49,16 @@ export function BookingFormDialog({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 space-y-4">
+        <form noValidate onSubmit={handleSubmit} className="p-4 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label
+              htmlFor="booking-unit-id"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
               Unit ID
             </label>
             <input
+              id="booking-unit-id"
               type="text"
               required
               value={formData.unitId}
@@ -65,10 +71,14 @@ export function BookingFormDialog({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label
+              htmlFor="booking-agreement-val"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
               Agreement Value ($)
             </label>
             <input
+              id="booking-agreement-val"
               type="number"
               required
               min={1}
@@ -84,10 +94,14 @@ export function BookingFormDialog({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label
+              htmlFor="booking-amount-rec"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
               Booking Amount Received ($)
             </label>
             <input
+              id="booking-amount-rec"
               type="number"
               required
               min={0}
