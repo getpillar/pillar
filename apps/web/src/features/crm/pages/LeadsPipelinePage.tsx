@@ -6,7 +6,12 @@ import {
   DropResult,
 } from "@hello-pangea/dnd";
 import { Plus, Phone, Mail, MoreVertical, Search } from "lucide-react";
-import { useLeads, useUpdateLead } from "@/features/crm/hooks/useCrm";
+import {
+  useLeads,
+  useUpdateLead,
+  useCreateLead,
+} from "@/features/crm/hooks/useCrm";
+import { CreateLeadModal } from "@/features/crm/components/CreateLeadModal";
 import type { Lead, LeadStatus } from "@pillar/shared";
 import { Link } from "react-router-dom";
 
@@ -46,11 +51,13 @@ const STATUS_COLUMNS: { id: LeadStatus; title: string; color: string }[] = [
 
 export function LeadsPipelinePage() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { data: leadsResponse, isLoading } = useLeads({
     search: searchTerm || undefined,
     limit: 100,
   });
   const updateLead = useUpdateLead();
+  const createLeadMutation = useCreateLead();
   const [columns, setColumns] = useState<Record<string, Lead[]>>({});
 
   useEffect(() => {
@@ -140,7 +147,11 @@ export function LeadsPipelinePage() {
             />
           </div>
 
-          <button className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700">
+          <button
+            type="button"
+            onClick={() => setIsCreateOpen(true)}
+            className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
+          >
             <Plus className="w-4 h-4" />
             New Lead
           </button>
@@ -253,6 +264,16 @@ export function LeadsPipelinePage() {
           </div>
         </DragDropContext>
       </div>
+
+      <CreateLeadModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onSubmit={async (data) => {
+          await createLeadMutation.mutateAsync(data);
+          setIsCreateOpen(false);
+        }}
+        isSubmitting={createLeadMutation.isPending}
+      />
     </div>
   );
 }
