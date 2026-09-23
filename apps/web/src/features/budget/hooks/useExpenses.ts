@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { expenseApi } from "@/lib/api";
 import { budgetKeys } from "@/lib/query-keys";
 import type { Expense } from "@pillar/shared";
+import { toast } from "sonner";
 
 export function useExpenses() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -32,7 +33,7 @@ export function useExpenses() {
 
   const generateReport = () => {
     // Demo function for exporting to CSV/PDF
-    alert("Expense report export started...");
+    toast.info("Expense report export started...");
   };
 
   return {

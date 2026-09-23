@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { materialsApi } from "@/lib/api";
 import { inventoryKeys } from "@/lib/query-keys";
+import { toast } from "sonner";
 
 export function useInventory() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -34,7 +35,7 @@ export function useInventory() {
         navigate(`/projects/${projectId}/inventory/${result.id}`);
       }
     } catch {
-      alert("Material not found for this QR code.");
+      toast.error("Material not found for this QR code.");
     }
   };
 

@@ -20,6 +20,8 @@ import type {
 import { procurementKeys } from "@/lib/query-keys";
 import { StatusBadge, LoadingSpinner } from "@/components/ui";
 import { format } from "date-fns";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 const Card = ({
   children,
@@ -117,7 +119,10 @@ export function PurchaseOrderDetailPage() {
         queryKey: ["vendor-invoices", projectId, poId],
       });
       setIsInvoiceModalOpen(false);
-      alert("Vendor invoice submitted successfully");
+      toast.success("Vendor invoice submitted successfully");
+    },
+    onError: (error: unknown) => {
+      toast.error(getErrorMessage(error, "Failed to submit vendor invoice"));
     },
   });
 
@@ -130,7 +135,12 @@ export function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({
         queryKey: ["receiving-discrepancies", projectId, poId],
       });
-      alert("3-Way Match Audit completed");
+      toast.success("3-Way Match Audit completed");
+    },
+    onError: (error: unknown) => {
+      toast.error(
+        getErrorMessage(error, "Failed to perform 3-way match audit"),
+      );
     },
   });
 
@@ -143,7 +153,10 @@ export function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({
         queryKey: ["vendor-invoices", projectId, poId],
       });
-      alert("Discrepancy status updated");
+      toast.success("Discrepancy status updated");
+    },
+    onError: (error: unknown) => {
+      toast.error(getErrorMessage(error, "Failed to update discrepancy"));
     },
   });
 
@@ -154,13 +167,10 @@ export function PurchaseOrderDetailPage() {
         queryKey: procurementKeys.purchaseOrderDetail(poId!),
       });
       setIsAddItemModalOpen(false);
-      alert("Item added successfully");
+      toast.success("Item added successfully");
     },
     onError: (error: unknown) => {
-      alert(
-        (error as { response?: { data?: { error?: string } } }).response?.data
-          ?.error || "Failed to add item",
-      );
+      toast.error(getErrorMessage(error, "Failed to add item"));
     },
   });
 
@@ -170,13 +180,10 @@ export function PurchaseOrderDetailPage() {
       queryClient.invalidateQueries({
         queryKey: procurementKeys.purchaseOrderDetail(poId!),
       });
-      alert("Status updated");
+      toast.success("Status updated");
     },
     onError: (error: unknown) => {
-      alert(
-        (error as { response?: { data?: { error?: string } } }).response?.data
-          ?.error || "Failed to update status",
-      );
+      toast.error(getErrorMessage(error, "Failed to update status"));
     },
   });
 
@@ -187,13 +194,10 @@ export function PurchaseOrderDetailPage() {
         queryKey: procurementKeys.purchaseOrderDetail(poId!),
       });
       setIsReceiveModalOpen(false);
-      alert("Items received");
+      toast.success("Items received");
     },
     onError: (error: unknown) => {
-      alert(
-        (error as { response?: { data?: { error?: string } } }).response?.data
-          ?.error || "Failed to receive items",
-      );
+      toast.error(getErrorMessage(error, "Failed to receive items"));
     },
   });
 
@@ -250,7 +254,7 @@ export function PurchaseOrderDetailPage() {
     });
 
     if (itemsToReceive.length === 0) {
-      alert("Please enter received quantities");
+      toast.error("Please enter received quantities");
       return;
     }
 

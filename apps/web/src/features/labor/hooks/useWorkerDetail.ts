@@ -7,6 +7,8 @@ import type {
   CreateWorkerSkillInput,
   CreateShiftAssignmentInput,
 } from "@pillar/shared";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 export function useWorkerDetail() {
   const { id } = useParams<{ id: string }>();
@@ -26,12 +28,10 @@ export function useWorkerDetail() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: laborKeys.workerDetail(id!) });
       setIsSkillModalOpen(false);
+      toast.success("Skill added successfully");
     },
     onError: (error: unknown) => {
-      alert(
-        (error as { response?: { data?: { error?: string } } }).response?.data
-          ?.error || "Failed to add skill",
-      );
+      toast.error(getErrorMessage(error, "Failed to add skill"));
     },
   });
 
@@ -40,6 +40,10 @@ export function useWorkerDetail() {
       workerApi.removeSkill({ id: id!, skillId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: laborKeys.workerDetail(id!) });
+      toast.success("Skill removed successfully");
+    },
+    onError: (error: unknown) => {
+      toast.error(getErrorMessage(error, "Failed to remove skill"));
     },
   });
 
@@ -49,12 +53,10 @@ export function useWorkerDetail() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: laborKeys.workerDetail(id!) });
       setIsShiftModalOpen(false);
+      toast.success("Shift assigned successfully");
     },
     onError: (error: unknown) => {
-      alert(
-        (error as { response?: { data?: { error?: string } } }).response?.data
-          ?.error || "Failed to add shift",
-      );
+      toast.error(getErrorMessage(error, "Failed to add shift"));
     },
   });
 

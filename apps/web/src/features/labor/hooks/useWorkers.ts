@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { workerApi } from "@/lib/api";
 import { laborKeys } from "@/lib/query-keys";
 import type { CreateWorkerInput } from "@pillar/shared";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 export function useWorkers() {
   const queryClient = useQueryClient();
@@ -20,12 +22,10 @@ export function useWorkers() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: laborKeys.workersList() });
       setIsCreateModalOpen(false);
+      toast.success("Worker created successfully");
     },
     onError: (error: unknown) => {
-      alert(
-        (error as { response?: { data?: { error?: string } } }).response?.data
-          ?.error || "Failed to create worker",
-      );
+      toast.error(getErrorMessage(error, "Failed to create worker"));
     },
   });
 

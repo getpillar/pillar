@@ -5,6 +5,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { weatherDelayApi } from "@/lib/api";
 import { reportKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/features/auth";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 export interface CreateForm {
   delayDate: string;
@@ -80,6 +82,10 @@ export function useWeatherDelays() {
       });
       setShowCreate(false);
       setForm(defaultForm);
+      toast.success("Weather delay logged successfully");
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to log weather delay"));
     },
   });
 
@@ -92,6 +98,10 @@ export function useWeatherDelays() {
       queryClient.invalidateQueries({
         queryKey: reportKeys.weatherDelaysSummary(projectId!),
       });
+      toast.success("Weather delay deleted successfully");
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to delete weather delay"));
     },
   });
 
@@ -134,9 +144,10 @@ export function useWeatherDelays() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
+      toast.success("Weather delay summary downloaded successfully");
     } catch (error) {
       console.error("Error downloading PDF:", error);
-      alert("Failed to download PDF report");
+      toast.error("Failed to download PDF report");
     }
   };
 

@@ -6,6 +6,8 @@ import type {
   CreateVendorPerformanceLogInput,
   PerformanceCategory,
 } from "@pillar/shared";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 interface PerformanceLogFormProps {
   vendorId: string;
@@ -82,11 +84,11 @@ export const PerformanceLogForm: React.FC<PerformanceLogFormProps> = ({
       queryClient.invalidateQueries({
         queryKey: procurementKeys.vendorLeaderboard(),
       });
+      toast.success("Vendor performance logged successfully");
       if (onSuccess) onSuccess();
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (err: any) => {
-      alert(err?.response?.data?.error?.message || "Failed to log event");
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to log event"));
     },
   });
 

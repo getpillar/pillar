@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { RecordAuditHistoryModal } from "@/components/ui/RecordAuditHistoryModal";
 import type { SystemAuditLogItem, AuditAction } from "@pillar/shared";
+import { toast } from "sonner";
 
 export function AuditLogsPage() {
   const [modelFilter, setModelFilter] = useState("");
@@ -62,8 +63,9 @@ export function AuditLogsPage() {
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      toast.success("Audit log CSV exported successfully");
     } catch {
-      alert("Failed to export audit log CSV");
+      toast.error("Failed to export audit log CSV");
     }
   };
 

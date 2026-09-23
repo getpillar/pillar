@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { materialsApi } from "@/lib/api";
 import { inventoryKeys } from "@/lib/query-keys";
 import type { CreateMaterialTransactionInput } from "@pillar/shared";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 interface TransactionFormProps {
   materialId: string;
@@ -32,13 +34,11 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
       queryClient.invalidateQueries({
         queryKey: inventoryKeys.summary(projectId),
       });
+      toast.success("Material transaction logged successfully");
       if (onSuccess) onSuccess();
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (error: any) => {
-      alert(
-        error.response?.data?.error?.message || "Failed to log transaction",
-      );
+    onError: (error: unknown) => {
+      toast.error(getErrorMessage(error, "Failed to log transaction"));
     },
   });
 
