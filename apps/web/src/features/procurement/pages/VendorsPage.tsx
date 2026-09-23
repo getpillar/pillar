@@ -13,6 +13,8 @@ import { vendorApi } from "@/lib/api/procurement.api";
 import { procurementKeys } from "@/lib/query-keys";
 import { PageHeader, LoadingSpinner } from "@/components/ui";
 import { CreateVendorInput } from "@pillar/shared";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 const Card = ({
   children,
@@ -98,13 +100,10 @@ export function VendorsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: procurementKeys.vendors() });
       setIsCreateModalOpen(false);
-      alert("Vendor created successfully");
+      toast.success("Vendor created successfully");
     },
     onError: (error: unknown) => {
-      alert(
-        (error as { response?: { data?: { error?: string } } }).response?.data
-          ?.error || "Failed to create vendor",
-      );
+      toast.error(getErrorMessage(error, "Failed to create vendor"));
     },
   });
 

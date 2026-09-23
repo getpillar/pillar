@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { reportKeys } from "@/lib/query-keys";
 import { progressReportApi } from "@/lib/api";
 import { useAuthStore } from "@/features/auth";
+import { toast } from "sonner";
 
 export type Period = "weekly" | "monthly";
 
@@ -85,9 +86,10 @@ export function useProgressReports() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
+      toast.success("Progress report PDF downloaded successfully");
     } catch (error) {
       console.error("Error downloading PDF:", error);
-      alert("Failed to download PDF report");
+      toast.error("Failed to download PDF report");
     }
   };
 

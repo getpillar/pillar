@@ -4,6 +4,8 @@ import { fuelMileageApi } from "@/lib/api";
 import { equipmentKeys } from "@/lib/query-keys";
 import type { CreateFuelLogInput } from "@pillar/shared";
 import { EMISSION_FACTORS } from "@pillar/shared";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 interface FuelLogFormProps {
   equipmentId: string;
@@ -44,11 +46,11 @@ export const FuelLogForm: React.FC<FuelLogFormProps> = ({
       queryClient.invalidateQueries({
         queryKey: equipmentKeys.fuelSummary(equipmentId),
       });
+      toast.success("Fuel log saved successfully");
       if (onSuccess) onSuccess();
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (err: any) => {
-      alert(err?.response?.data?.error?.message || "Failed to save fuel log");
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to save fuel log"));
     },
   });
 

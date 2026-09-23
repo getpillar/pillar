@@ -6,6 +6,8 @@ import { laborKeys, projectKeys } from "@/lib/query-keys";
 import { timecardApi } from "@/lib/api/timecards.api";
 import { workerApi } from "@/lib/api/labor.api";
 import { api } from "@/lib/api/core";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 export function useTimecards() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -42,24 +44,28 @@ export function useTimecards() {
 
   const clockInMutation = useMutation({
     mutationFn: timecardApi.clockIn,
-    onSuccess: () =>
+    onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: laborKeys.timecards(projectId!),
-      }),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (err: any) =>
-      alert(err.response?.data?.error?.message || "Failed to clock in"),
+      });
+      toast.success("Clocked in successfully");
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to clock in"));
+    },
   });
 
   const clockOutMutation = useMutation({
     mutationFn: timecardApi.clockOut,
-    onSuccess: () =>
+    onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: laborKeys.timecards(projectId!),
-      }),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (err: any) =>
-      alert(err.response?.data?.error?.message || "Failed to clock out"),
+      });
+      toast.success("Clocked out successfully");
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to clock out"));
+    },
   });
 
   const activeTimecard = timecards?.find(
@@ -74,7 +80,7 @@ export function useTimecards() {
 
   const handleClockEvent = (lat: number, lng: number, accuracy: number) => {
     if (!selectedWorkerId) {
-      alert("Please select a worker first.");
+      toast.error("Please select a worker first.");
       return;
     }
 

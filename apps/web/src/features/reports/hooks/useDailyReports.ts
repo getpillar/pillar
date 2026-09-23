@@ -159,9 +159,10 @@ export function useDailyReports() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
+      toast.success("Daily report PDF downloaded successfully");
     } catch (error) {
       console.error("Error downloading PDF:", error);
-      alert("Failed to download PDF report");
+      toast.error("Failed to download PDF report");
     }
   };
 

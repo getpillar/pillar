@@ -4,6 +4,8 @@ import { fuelMileageApi } from "@/lib/api";
 import { equipmentKeys } from "@/lib/query-keys";
 import type { CreateMileageLogInput } from "@pillar/shared";
 import { DEFAULT_IRS_RATE } from "@pillar/shared";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 interface MileageLogFormProps {
   equipmentId: string;
@@ -51,13 +53,11 @@ export const MileageLogForm: React.FC<MileageLogFormProps> = ({
       queryClient.invalidateQueries({
         queryKey: equipmentKeys.mileageSummary(),
       });
+      toast.success("Mileage log saved successfully");
       if (onSuccess) onSuccess();
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onError: (err: any) => {
-      alert(
-        err?.response?.data?.error?.message || "Failed to save mileage log",
-      );
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to save mileage log"));
     },
   });
 

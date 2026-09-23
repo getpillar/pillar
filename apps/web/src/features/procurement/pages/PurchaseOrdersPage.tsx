@@ -6,6 +6,8 @@ import { purchaseOrderApi, vendorApi } from "@/lib/api/procurement.api";
 import { procurementKeys } from "@/lib/query-keys";
 import { PageHeader, StatusBadge, LoadingSpinner } from "@/components/ui";
 import { format } from "date-fns";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/utils";
 
 const Button = ({
   children,
@@ -89,13 +91,10 @@ export function PurchaseOrdersPage() {
         queryKey: procurementKeys.purchaseOrders(projectId!),
       });
       setIsCreateModalOpen(false);
-      alert("Purchase Order created successfully");
+      toast.success("Purchase Order created successfully");
     },
     onError: (error: unknown) => {
-      alert(
-        (error as { response?: { data?: { error?: string } } }).response?.data
-          ?.error || "Failed to create PO",
-      );
+      toast.error(getErrorMessage(error, "Failed to create PO"));
     },
   });
 
