@@ -31,43 +31,48 @@ export const idempotencyPlugin = fp(async (fastify) => {
       const redisKey = `idempotency:${tenantId}:${idempotencyKey}`;
 
       try {
-        // Check if key exists
-        const existing = await redis.get(redisKey);
-
-        if (existing) {
-          try {
-            const parsed = JSON.parse(existing);
-
-            if (parsed.status === "IN_PROGRESS") {
-              return sendConflict(
-                reply,
-                "IN_PROGRESS",
-                "A request with this Idempotency-Key is already in progress.",
-              );
-            }
-
-            if (parsed.status === "DONE") {
-              // Replay the cached response
-              reply.status(parsed.statusCode);
-              for (const [key, value] of Object.entries(parsed.headers || {})) {
-                if (value !== undefined) {
-                  reply.header(key, value as string);
-                }
-              }
-              return reply.send(parsed.body);
-            }
-          } catch {
-            // Malformed entry in Redis; proceed with setting IN_PROGRESS
-          }
-        }
-
-        // Mark as in-progress
-        await redis.set(
+        // Atomic lock acquisition: Set if Not Exists with 60s TTL for in-progress phase
+        const acquired = await redis.set(
           redisKey,
           JSON.stringify({ status: "IN_PROGRESS" }),
           "EX",
-          86400, // Expire in 24 hours
+          60,
+          "NX",
         );
+
+        if (!acquired) {
+          // Key already exists — check whether it's in-progress or completed
+          const existing = await redis.get(redisKey);
+
+          if (existing) {
+            try {
+              const parsed = JSON.parse(existing);
+
+              if (parsed.status === "IN_PROGRESS") {
+                return sendConflict(
+                  reply,
+                  "IN_PROGRESS",
+                  "A request with this Idempotency-Key is already in progress.",
+                );
+              }
+
+              if (parsed.status === "DONE") {
+                // Replay the cached response
+                reply.status(parsed.statusCode);
+                for (const [key, value] of Object.entries(
+                  parsed.headers || {},
+                )) {
+                  if (value !== undefined) {
+                    reply.header(key, value as string);
+                  }
+                }
+                return reply.send(parsed.body);
+              }
+            } catch {
+              // Malformed entry in Redis; proceed
+            }
+          }
+        }
       } catch (err) {
         // Fail-open if Redis encounters connection or operational issues
         request.log.warn(
@@ -77,6 +82,26 @@ export const idempotencyPlugin = fp(async (fastify) => {
       }
     },
   );
+
+  // If unhandled error occurs during request execution, remove in-progress lock so client can retry
+  fastify.addHook("onError", async (request, _reply, _error) => {
+    const idempotencyKey = request.headers["idempotency-key"] as
+      | string
+      | undefined;
+    const tenantId = request.tenantId;
+
+    if (idempotencyKey && tenantId) {
+      const redisKey = `idempotency:${tenantId}:${idempotencyKey}`;
+      try {
+        await redis.del(redisKey);
+      } catch (err) {
+        request.log.warn(
+          { err },
+          "[Idempotency] Redis error during onError lock cleanup",
+        );
+      }
+    }
+  });
 
   // We use onSend hook globally, but we only intercept if the idempotency-key header is present
   fastify.addHook("onSend", async (request, reply, payload) => {

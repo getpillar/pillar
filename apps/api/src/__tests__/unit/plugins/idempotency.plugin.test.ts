@@ -3,7 +3,7 @@ import Fastify, { FastifyInstance } from "fastify";
 import { idempotencyPlugin } from "@/plugins/idempotency.plugin.js";
 import { redis } from "@/common/redis.js";
 
-describe("Idempotency Plugin Suite (Rank 14)", () => {
+describe("Idempotency Plugin Suite (Plan 1.2: Atomic Lock & TTL)", () => {
   let app: FastifyInstance;
 
   beforeEach(async () => {
@@ -25,6 +25,9 @@ describe("Idempotency Plugin Suite (Rank 14)", () => {
         const body = req.body as { amount: number };
         if (body.amount < 0) {
           return reply.status(400).send({ error: "Invalid amount" });
+        }
+        if (body.amount === 888888) {
+          throw new Error("Unhandled database error");
         }
         if (body.amount === 999999) {
           return reply.status(500).send({ error: "Internal Server Error" });
@@ -74,7 +77,9 @@ describe("Idempotency Plugin Suite (Rank 14)", () => {
     expect(response.json().error.code).toBe("MISSING_TENANT");
   });
 
-  it("returns 409 IN_PROGRESS when a duplicate request is in-flight", async () => {
+  it("returns 409 IN_PROGRESS when atomic acquisition fails and an in-flight request exists", async () => {
+    // Simulate atomic acquisition failure (key already exists in Redis)
+    vi.mocked(redis.set).mockResolvedValueOnce(null as unknown as "OK");
     vi.mocked(redis.get).mockResolvedValueOnce(
       JSON.stringify({ status: "IN_PROGRESS" }),
     );
@@ -90,9 +95,18 @@ describe("Idempotency Plugin Suite (Rank 14)", () => {
     const body = response.json();
     expect(body.error.code).toBe("IN_PROGRESS");
     expect(body.error.message).toContain("already in progress");
+    expect(redis.set).toHaveBeenCalledWith(
+      "idempotency:tenant-test-123:concurrent-key-1",
+      JSON.stringify({ status: "IN_PROGRESS" }),
+      "EX",
+      60,
+      "NX",
+    );
   });
 
-  it("replays cached response when request with DONE status is received", async () => {
+  it("replays cached response when atomic acquisition fails and DONE record exists", async () => {
+    // Simulate atomic acquisition failure (key exists)
+    vi.mocked(redis.set).mockResolvedValueOnce(null as unknown as "OK");
     vi.mocked(redis.get).mockResolvedValueOnce(
       JSON.stringify({
         status: "DONE",
@@ -118,8 +132,8 @@ describe("Idempotency Plugin Suite (Rank 14)", () => {
     });
   });
 
-  it("successfully sets IN_PROGRESS then caches DONE on successful execution", async () => {
-    vi.mocked(redis.get).mockResolvedValueOnce(null);
+  it("successfully acquires lock with atomic SET NX EX 60, then caches DONE on completion", async () => {
+    vi.mocked(redis.set).mockResolvedValue("OK");
 
     const response = await app.inject({
       method: "POST",
@@ -135,15 +149,16 @@ describe("Idempotency Plugin Suite (Rank 14)", () => {
       status: "created",
     });
 
-    // Verify initial IN_PROGRESS set
+    // Verify initial atomic IN_PROGRESS lock acquisition with short 60s TTL
     expect(redis.set).toHaveBeenCalledWith(
       "idempotency:tenant-test-123:new-key-123",
       JSON.stringify({ status: "IN_PROGRESS" }),
       "EX",
-      86400,
+      60,
+      "NX",
     );
 
-    // Verify onSend hook updated key to DONE
+    // Verify onSend hook updated key to DONE with 24h TTL
     expect(redis.set).toHaveBeenCalledWith(
       "idempotency:tenant-test-123:new-key-123",
       expect.stringContaining('"status":"DONE"'),
@@ -152,8 +167,8 @@ describe("Idempotency Plugin Suite (Rank 14)", () => {
     );
   });
 
-  it("clears IN_PROGRESS lock when request returns 5xx so client can retry", async () => {
-    vi.mocked(redis.get).mockResolvedValueOnce(null);
+  it("clears IN_PROGRESS lock when request returns 5xx so client can retry safely", async () => {
+    vi.mocked(redis.set).mockResolvedValue("OK");
 
     const response = await app.inject({
       method: "POST",
@@ -163,14 +178,30 @@ describe("Idempotency Plugin Suite (Rank 14)", () => {
     });
 
     expect(response.statusCode).toBe(500);
-    // Verified lock is removed so client is not blocked for 24h
+    // Verified lock is removed so client is not blocked
     expect(redis.del).toHaveBeenCalledWith(
       "idempotency:tenant-test-123:server-error-key",
     );
   });
 
-  it("fails open and allows execution if Redis get/set throws an unexpected error", async () => {
-    vi.mocked(redis.get).mockRejectedValueOnce(
+  it("clears IN_PROGRESS lock via onError hook when unhandled exception occurs", async () => {
+    vi.mocked(redis.set).mockResolvedValue("OK");
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/financial-resource",
+      headers: { "Idempotency-Key": "unhandled-err-key" },
+      payload: { amount: 888888 },
+    });
+
+    expect(response.statusCode).toBe(500);
+    expect(redis.del).toHaveBeenCalledWith(
+      "idempotency:tenant-test-123:unhandled-err-key",
+    );
+  });
+
+  it("fails open and allows execution if Redis SET encounters connection error", async () => {
+    vi.mocked(redis.set).mockRejectedValueOnce(
       new Error("Redis connection timed out"),
     );
 
