@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import * as argon2 from "argon2";
+import crypto from "node:crypto";
 import { logger } from "@/common/logger.js";
 
 const DUMMY_PORTAL_HASH =
@@ -9,13 +10,41 @@ export const verifyPortalSecret = async (
   plainSecret: string,
   storedHash: string | null,
 ): Promise<boolean> => {
-  const hashToCheck = storedHash ?? DUMMY_PORTAL_HASH;
-  try {
-    return await argon2.verify(hashToCheck, plainSecret);
-  } catch (err) {
-    logger.error(err, "Error verifying subcontractor portal secret");
+  if (!storedHash) {
+    // Run dummy check to resist timing attacks
+    try {
+      await argon2.verify(DUMMY_PORTAL_HASH, plainSecret);
+    } catch {
+      // ignore dummy verify errors
+    }
     return false;
   }
+
+  // Modern Argon2 hash format
+  if (storedHash.startsWith("$argon2")) {
+    try {
+      return await argon2.verify(storedHash, plainSecret);
+    } catch (err) {
+      logger.error(err, "Error verifying subcontractor portal secret");
+      return false;
+    }
+  }
+
+  // Backward-compatibility: Legacy SHA-256 hex hash (64 hex characters)
+  if (/^[a-f0-9]{64}$/i.test(storedHash)) {
+    const computedHash = crypto
+      .createHash("sha256")
+      .update(plainSecret)
+      .digest("hex");
+    const storedBuf = Buffer.from(storedHash, "utf8");
+    const computedBuf = Buffer.from(computedHash, "utf8");
+    if (storedBuf.length === computedBuf.length) {
+      return crypto.timingSafeEqual(storedBuf, computedBuf);
+    }
+    return false;
+  }
+
+  return false;
 };
 
 export const loginSubcontractor = async (

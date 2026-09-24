@@ -1,7 +1,7 @@
 import { prisma } from "@pillar/database";
 import crypto from "node:crypto";
+import * as argon2 from "argon2";
 import { serverConfig } from "@pillar/config";
-import { hashToken } from "@/common/utils/token.util.js";
 import { cacheService } from "@/plugins/cache.plugin.js";
 
 export const getSubcontractors = async (
@@ -282,11 +282,12 @@ export const enablePortalAccess = async (subId: string, tenantId: string) => {
   }
 
   const accessToken = crypto.randomBytes(32).toString("hex");
+  const portalSecretHash = await argon2.hash(accessToken);
 
   await prisma.subcontractor.updateMany({
     where: { id: subId, tenantId },
     data: {
-      portalSecretHash: hashToken(accessToken),
+      portalSecretHash,
     },
   });
 
