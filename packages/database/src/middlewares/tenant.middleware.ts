@@ -63,9 +63,30 @@ function rewriteUniqueQueries(params: PrismaMiddlewareParams): void {
 
 export const tenantMiddleware: PrismaMiddleware = async (params, next) => {
   const { model, operation, args, context } = params;
-  const { tenantId, tenantModels } = context;
+  const { tenantId, tenantModels, userId } = context;
 
-  if (!tenantId || !tenantModels.includes(model)) {
+  if (!tenantModels.includes(model)) {
+    return next();
+  }
+
+  // If a query targets a tenant-scoped model in an authenticated context where tenantId is missing,
+  // fail closed with an explicit error to prevent cross-tenant data leakage.
+  if (!tenantId) {
+    if (userId) {
+      // Allow cross-tenant TenantMembership queries if specifically filtering by userId
+      const isCrossTenantMembershipQuery =
+        model === "TenantMembership" &&
+        args.where &&
+        typeof args.where === "object" &&
+        "userId" in args.where &&
+        !("tenantId" in args.where);
+
+      if (!isCrossTenantMembershipQuery) {
+        throw new Error(
+          `Tenant context violation: Query targeting tenant-scoped model "${model}" executed in an authenticated context without tenantId.`,
+        );
+      }
+    }
     return next();
   }
 
