@@ -2,6 +2,12 @@ export { PrismaClient } from "@prisma/client";
 export * from "@prisma/client";
 export * from "./crypto.js";
 export * from "./middlewares/pagination-safety.middleware.js";
+export * from "./middlewares/soft-delete.middleware.js";
+export * from "./middlewares/tenant.middleware.js";
+export * from "./middlewares/encryption.middleware.js";
+export * from "./middlewares/audit.middleware.js";
+export * from "./middlewares/telemetry.middleware.js";
+export * from "./middlewares/cache.middleware.js";
 export type {
   PrismaMiddlewareParams,
   PrismaMiddleware,
@@ -59,7 +65,7 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-const basePrisma =
+export const basePrisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     log: serverConfig.nodeEnv === "development" ? ["error", "warn"] : ["error"],
@@ -88,7 +94,7 @@ const middlewares = [
   telemetryMiddleware,
 ];
 
-const myExtension = Prisma.defineExtension({
+export const myExtension = Prisma.defineExtension({
   query: {
     $allModels: {
       async $allOperations(params: {
@@ -164,7 +170,16 @@ export async function runInTransaction<T>(
   },
 ): Promise<T> {
   const store = tenantContext.getStore() || {};
-  return prisma.$transaction(async (tx) => {
-    return tenantContext.run({ ...store, tx }, () => fn(tx));
+  if (store.tx) {
+    const extendedTx = (store.tx as unknown as PrismaClient).$extends(
+      myExtension,
+    );
+    return fn(extendedTx as unknown as Prisma.TransactionClient);
+  }
+  return basePrisma.$transaction(async (rawTx) => {
+    const extendedTx = (rawTx as unknown as PrismaClient).$extends(myExtension);
+    return tenantContext.run({ ...store, tx: rawTx }, () =>
+      fn(extendedTx as unknown as Prisma.TransactionClient),
+    );
   }, options);
 }
