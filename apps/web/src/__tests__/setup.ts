@@ -5,18 +5,22 @@ import { vi } from "vitest";
 vi.mock("axios", () => {
   return {
     default: {
-      create: vi.fn(() => ({
-        interceptors: {
-          request: { use: vi.fn(), eject: vi.fn() },
-          response: { use: vi.fn(), eject: vi.fn() },
-        },
-        get: vi.fn(),
-        post: vi.fn(),
-        put: vi.fn(),
-        patch: vi.fn(),
-        delete: vi.fn(),
-        defaults: { baseURL: "http://localhost:4000/api/v1" },
-      })),
+      create: vi.fn(() => {
+        const instance = vi.fn();
+        return Object.assign(instance, {
+          interceptors: {
+            request: { use: vi.fn(), eject: vi.fn() },
+            response: { use: vi.fn(), eject: vi.fn() },
+          },
+          get: vi.fn(),
+          post: vi.fn(),
+          put: vi.fn(),
+          patch: vi.fn(),
+          delete: vi.fn(),
+          request: instance,
+          defaults: { baseURL: "http://localhost:4000/api/v1" },
+        });
+      }),
       post: vi.fn(),
       get: vi.fn(),
     },

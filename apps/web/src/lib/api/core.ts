@@ -61,6 +61,12 @@ const sanitizeHeaders = (headers: unknown): Record<string, string> => {
   return sanitized;
 };
 
+let refreshPromise: Promise<string> | null = null;
+
+export const _resetRefreshPromiseForTesting = () => {
+  refreshPromise = null;
+};
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -146,27 +152,64 @@ api.interceptors.response.use(
       }
     }
 
-    if (error.response?.status === 401) {
-      const { updateTokens, logout } = useAuthStore.getState();
-      if (!error.config._retry) {
-        error.config._retry = true;
+    if (error.response?.status === 401 && error.config) {
+      const config = error.config;
+      const requestUrl = config.url || "";
+
+      // Never attempt refresh for authentication endpoints (prevent loops)
+      if (
+        requestUrl.includes("/auth/login") ||
+        requestUrl.includes("/auth/refresh")
+      ) {
+        return Promise.reject(error);
+      }
+
+      if (!config._retry) {
+        config._retry = true;
+
+        if (!refreshPromise) {
+          refreshPromise = axios
+            .post("/api/v1/auth/refresh", {}, { withCredentials: true })
+            .then((res) => {
+              const newToken: string = res.data.data.accessToken;
+              const { updateTokens } = useAuthStore.getState();
+              updateTokens({
+                accessToken: newToken,
+              });
+              return newToken;
+            })
+            .finally(() => {
+              refreshPromise = null;
+            });
+        }
+
         try {
-          const { data } = await axios.post(
-            "/api/v1/auth/refresh",
-            {},
-            { withCredentials: true },
-          );
-          updateTokens({
-            accessToken: data.data.accessToken,
-          });
-          error.config.headers.Authorization = `Bearer ${data.data.accessToken}`;
-          return api(error.config);
+          const accessToken = await refreshPromise;
+          if (config.headers) {
+            if (typeof config.headers.set === "function") {
+              config.headers.set("Authorization", `Bearer ${accessToken}`);
+            } else {
+              config.headers.Authorization = `Bearer ${accessToken}`;
+            }
+          }
+          return api(config);
         } catch {
+          const { logout } = useAuthStore.getState();
           logout();
-          window.location.href = "/login";
+          try {
+            if (
+              typeof window !== "undefined" &&
+              window.location.pathname !== "/login"
+            ) {
+              window.location.href = "/login";
+            }
+          } catch {
+            // Ignore jsdom navigation restrictions
+          }
         }
       }
     }
+
     return Promise.reject(error);
   },
 );
