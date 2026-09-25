@@ -249,6 +249,36 @@ describe("Global Search Service — Optimization & Resilience (Rank 8)", () => {
         }),
       );
     });
+
+    it("enforces tenantId and soft-delete (deletedAt: null) across applicable entity queries", async () => {
+      // Test submittal
+      await searchService.globalSearch("Concrete", tenantId, {
+        type: "submittal",
+        skipCache: true,
+      });
+      expect(prisma.submittal.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId,
+            deletedAt: null,
+          }),
+        }),
+      );
+
+      // Test equipment
+      await searchService.globalSearch("Excavator", tenantId, {
+        type: "equipment",
+        skipCache: true,
+      });
+      expect(prisma.equipment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId,
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
   });
 
   describe("Cache Invalidation", () => {
