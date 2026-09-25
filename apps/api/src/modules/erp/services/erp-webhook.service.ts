@@ -3,6 +3,8 @@ import { securityConfig } from "@pillar/config";
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
 import type { FastifyBaseLogger } from "fastify";
+import { redis } from "@/common/redis.js";
+import { systemQueue } from "@/common/queues.js";
 
 const ALLOWED_PROVIDERS = new Set([
   "quickbooks_online",
@@ -20,6 +22,7 @@ export interface ProcessWebhookParams {
   provider: string;
   signature?: string | string[];
   timestamp?: string | string[];
+  deliveryId?: string | string[];
   tenantId?: string;
   connectionId?: string;
   body: unknown;
@@ -136,6 +139,7 @@ export const processWebhook = async (params: ProcessWebhookParams) => {
     provider,
     signature,
     timestamp,
+    deliveryId,
     tenantId,
     connectionId,
     body,
@@ -160,7 +164,7 @@ export const processWebhook = async (params: ProcessWebhookParams) => {
     throw new Error("UNAUTHORIZED");
   }
 
-  // 3. Replay attack validation
+  // 3. Replay attack validation & deduplication
   if (timestamp) {
     const rawTimestamp = Array.isArray(timestamp) ? timestamp[0] : timestamp;
     if (rawTimestamp) {
@@ -179,6 +183,22 @@ export const processWebhook = async (params: ProcessWebhookParams) => {
         throw new Error("REPLAY_ATTACK");
       }
     }
+  }
+
+  // Track delivery IDs or signature digest in Redis (24h TTL)
+  const rawDeliveryId = Array.isArray(deliveryId) ? deliveryId[0] : deliveryId;
+  const dedupId =
+    rawDeliveryId ||
+    crypto.createHash("sha256").update(rawSignature).digest("hex");
+  const dedupKey = `webhook:dedup:${normalizedProvider}:${dedupId}`;
+
+  const acquired = await redis.set(dedupKey, "1", "EX", 86400, "NX");
+  if (acquired !== "OK") {
+    logger.warn(
+      { provider: normalizedProvider, dedupId },
+      "Duplicate webhook delivery detected (replay attack guard).",
+    );
+    throw new Error("REPLAY_ATTACK");
   }
 
   // 4. Validate rawBody
@@ -272,6 +292,36 @@ export const processWebhook = async (params: ProcessWebhookParams) => {
       });
     } catch (logErr) {
       logger.error(logErr, "Failed to persist ERP webhook sync log.");
+    }
+  }
+
+  // 8. Dispatch background processing jobs onto BullMQ for invoice and payment reconciliation
+  if (connection || tenantId) {
+    const jobTenantId = connection ? connection.tenantId : tenantId!;
+    try {
+      await systemQueue.add("reconcile-erp-webhook", {
+        tenantId: jobTenantId,
+        erpConnectionId: connection?.id,
+        provider: normalizedProvider,
+        entityType,
+        externalId: externalId ?? null,
+        eventCount: count,
+        payload: body,
+      });
+      logger.info(
+        {
+          provider: normalizedProvider,
+          entityType,
+          connectionId: connection?.id,
+          tenantId: jobTenantId,
+        },
+        "Dispatched ERP webhook reconciliation job onto BullMQ systemQueue.",
+      );
+    } catch (queueErr) {
+      logger.error(
+        queueErr,
+        "Failed to dispatch ERP webhook reconciliation job onto BullMQ.",
+      );
     }
   }
 
