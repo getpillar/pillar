@@ -1,7 +1,89 @@
-import { runInTransaction, prisma } from "@pillar/database";
+import {
+  runInTransaction,
+  prisma,
+  type Prisma,
+  type PrismaClient,
+} from "@pillar/database";
 import type { CreateBudgetTransferInput } from "@pillar/shared";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { notifyUsers } from "@/common/integrations/notifications.js";
+
+export type DbClient = Prisma.TransactionClient | PrismaClient;
+
+export interface AvailableBudgetItemBalance {
+  estimatedCost: number;
+  actualCost: number;
+  committedCost: number;
+  pendingTransfersOut: number;
+  availableBalance: number;
+}
+
+/**
+ * Calculates the true available line-item balance:
+ *   Available = estimatedCost - max(actualCost, committedCost) - pendingTransfersOut
+ *
+ * Accounts for purchase order commitments and pending outgoing budget transfers
+ * to prevent double-spending and budget overrun race conditions (TOCTOU).
+ */
+export const calculateAvailableBudgetItemBalance = async (
+  tx: DbClient,
+  budgetItemId: string,
+  tenantId: string,
+  excludeTransferId?: string,
+): Promise<AvailableBudgetItemBalance | null> => {
+  const item = await tx.budgetItem.findFirst({
+    where: { id: budgetItemId, tenantId, deletedAt: null },
+    select: { estimatedCost: true, actualCost: true },
+  });
+
+  if (!item) {
+    return null;
+  }
+
+  // 1. Sum all active purchase order commitments tied to this line item
+  const poAgg = tx.purchaseOrder?.aggregate
+    ? await tx.purchaseOrder.aggregate({
+        where: {
+          budgetItemId,
+          tenantId,
+          deletedAt: null,
+          status: { notIn: ["draft", "void"] },
+        },
+        _sum: { totalAmount: true },
+      })
+    : { _sum: { totalAmount: null } };
+
+  // 2. Sum all pending outgoing transfers from this line item (excluding specified transfer if approving)
+  const transferAgg = tx.budgetTransfer?.aggregate
+    ? await tx.budgetTransfer.aggregate({
+        where: {
+          fromBudgetItemId: budgetItemId,
+          tenantId,
+          deletedAt: null,
+          status: "pending",
+          ...(excludeTransferId && { id: { not: excludeTransferId } }),
+        },
+        _sum: { amount: true },
+      })
+    : { _sum: { amount: null } };
+
+  const estimatedCost = Number(item.estimatedCost) || 0;
+  const actualCost = Number(item.actualCost) || 0;
+  const committedCost = Number(poAgg._sum.totalAmount) || 0;
+  const pendingTransfersOut = Number(transferAgg._sum.amount) || 0;
+
+  const maxCommittedOrActual = Math.max(actualCost, committedCost);
+  const availableBalance =
+    estimatedCost - maxCommittedOrActual - pendingTransfersOut;
+
+  return {
+    estimatedCost,
+    actualCost,
+    committedCost,
+    pendingTransfersOut,
+    availableBalance,
+  };
+};
 
 export const getProjectBudgetTransfers = async (
   projectId: string,
@@ -79,7 +161,8 @@ export const createBudgetTransfer = async (
     return { error: "SAME_LINE_ITEM" };
   }
 
-  const [fromItem, toItem] = await Promise.all([
+  // Pre-validate line items existence before opening a transaction
+  const [fromItemPre, toItemPre] = await Promise.all([
     prisma.budgetItem.findFirst({
       where: { id: fromBudgetItemId, projectId, tenantId, deletedAt: null },
     }),
@@ -88,72 +171,109 @@ export const createBudgetTransfer = async (
     }),
   ]);
 
-  if (!fromItem || !toItem) {
+  if (!fromItemPre || !toItemPre) {
     return { error: "BUDGET_ITEM_NOT_FOUND" };
   }
 
-  if (Number(fromItem.estimatedCost) < amount) {
+  if (Number(fromItemPre.estimatedCost) < amount) {
     return { error: "INSUFFICIENT_FUNDS" };
   }
 
-  const transfer = await runInTransaction(async (tx) => {
-    const transferNumber = await generateSequence(
-      tx,
-      projectId,
-      "BUDGET_TRANSFER",
-      "BT",
-      4,
-    );
+  try {
+    const transfer = await runInTransaction(async (tx) => {
+      // Re-verify line items inside transaction to protect against concurrent deletion
+      const [fromItem, toItem] = await Promise.all([
+        tx.budgetItem.findFirst({
+          where: { id: fromBudgetItemId, projectId, tenantId, deletedAt: null },
+        }),
+        tx.budgetItem.findFirst({
+          where: { id: toBudgetItemId, projectId, tenantId, deletedAt: null },
+        }),
+      ]);
 
-    return tx.budgetTransfer.create({
-      data: {
-        tenantId,
-        projectId,
-        transferNumber,
+      if (!fromItem || !toItem) {
+        throw new Error("BUDGET_ITEM_NOT_FOUND");
+      }
+
+      // Check available line-item balance atomically inside transaction to prevent TOCTOU races
+      const balance = await calculateAvailableBudgetItemBalance(
+        tx,
         fromBudgetItemId,
-        toBudgetItemId,
-        amount,
-        reason,
-        status: "pending",
-        requestedById: userId,
-      },
-      include: {
-        fromBudgetItem: {
-          select: { id: true, category: true, description: true },
-        },
-        toBudgetItem: {
-          select: { id: true, category: true, description: true },
-        },
-      },
-    });
-  });
+        tenantId,
+      );
 
-  // Notify project managers/admins of pending transfer
-  const tenantMemberships = await prisma.tenantMembership.findMany({
-    where: { tenantId, role: { in: ["owner", "admin"] } },
-    select: { userId: true },
-  });
-  const adminUserIds = tenantMemberships.map((m) => m.userId);
+      if (!balance || balance.availableBalance < amount) {
+        throw new Error("INSUFFICIENT_FUNDS");
+      }
 
-  if (adminUserIds.length > 0) {
-    await notifyUsers(prisma, {
-      tenantId,
-      actorId: userId,
-      userIds: adminUserIds,
-      type: "budget_transfer_requested",
-      title: `Budget Transfer Requested: ${transfer.transferNumber}`,
-      message: `A transfer of $${amount.toLocaleString()} from "${fromItem.description}" to "${toItem.description}" was requested.`,
-      link: `/projects/${projectId}/budget`,
-      preferenceKey: "notifyBudgetAlerts",
+      const transferNumber = await generateSequence(
+        tx,
+        projectId,
+        "BUDGET_TRANSFER",
+        "BT",
+        4,
+      );
+
+      return tx.budgetTransfer.create({
+        data: {
+          tenantId,
+          projectId,
+          transferNumber,
+          fromBudgetItemId,
+          toBudgetItemId,
+          amount,
+          reason,
+          status: "pending",
+          requestedById: userId,
+        },
+        include: {
+          fromBudgetItem: {
+            select: { id: true, category: true, description: true },
+          },
+          toBudgetItem: {
+            select: { id: true, category: true, description: true },
+          },
+        },
+      });
     });
+
+    // Notify project managers/admins of pending transfer
+    const tenantMemberships = await prisma.tenantMembership.findMany({
+      where: { tenantId, role: { in: ["owner", "admin"] } },
+      select: { userId: true },
+    });
+    const adminUserIds = tenantMemberships.map((m) => m.userId);
+
+    if (adminUserIds.length > 0) {
+      await notifyUsers(prisma, {
+        tenantId,
+        actorId: userId,
+        userIds: adminUserIds,
+        type: "budget_transfer_requested",
+        title: `Budget Transfer Requested: ${transfer.transferNumber}`,
+        message: `A transfer of $${amount.toLocaleString()} from "${fromItemPre.description}" to "${toItemPre.description}" was requested.`,
+        link: `/projects/${projectId}/budget`,
+        preferenceKey: "notifyBudgetAlerts",
+      });
+    }
+
+    return {
+      data: {
+        ...transfer,
+        amount: Number(transfer.amount),
+      },
+    };
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === "BUDGET_ITEM_NOT_FOUND") {
+        return { error: "BUDGET_ITEM_NOT_FOUND" };
+      }
+      if (error.message === "INSUFFICIENT_FUNDS") {
+        return { error: "INSUFFICIENT_FUNDS" };
+      }
+    }
+    throw error;
   }
-
-  return {
-    data: {
-      ...transfer,
-      amount: Number(transfer.amount),
-    },
-  };
 };
 
 export const approveBudgetTransfer = async (
@@ -189,11 +309,15 @@ export const approveBudgetTransfer = async (
         throw new Error("NOT_FOUND");
       }
 
-      // Re-check source item inside transaction for race conditions / double spend
-      const srcItem = await tx.budgetItem.findFirst({
-        where: { id: existing.fromBudgetItemId, tenantId, deletedAt: null },
-      });
-      if (!srcItem || Number(srcItem.estimatedCost) < transferAmount) {
+      // Re-check available line-item balance atomically inside transaction to prevent double spend
+      const balance = await calculateAvailableBudgetItemBalance(
+        tx,
+        existing.fromBudgetItemId,
+        tenantId,
+        id, // Exclude this transfer itself from pendingTransfersOut
+      );
+
+      if (!balance || balance.availableBalance < transferAmount) {
         throw new Error("INSUFFICIENT_FUNDS");
       }
 
