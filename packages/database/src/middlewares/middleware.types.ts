@@ -21,6 +21,7 @@ export interface MiddlewareContext {
   tenantModels: string[];
   softDeletableModels: string[];
   dbEventEmitter: import("node:events").EventEmitter;
+  captureOldData?: boolean;
 }
 
 export interface PrismaMiddlewareParams {
