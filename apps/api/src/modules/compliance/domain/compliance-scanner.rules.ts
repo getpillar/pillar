@@ -50,7 +50,8 @@ export async function runComplianceScan(
 
     const existingAlert = await prisma.complianceAlert.findUnique({
       where: {
-        entityType_entityId: {
+        tenantId_entityType_entityId: {
+          tenantId,
           entityType,
           entityId,
         },

@@ -197,7 +197,9 @@ const jobProcessor = async (job: Job) => {
           `[Worker] Running compliance scan for tenant: ${tenantId || "all"}`,
         );
         if (tenantId) {
-          const stats = await runComplianceScan(prisma, tenantId);
+          const stats = await tenantContext.run({ tenantId }, async () => {
+            return runComplianceScan(prisma, tenantId);
+          });
           logger.info(
             `[Worker] Compliance scan completed for ${tenantId}: created ${stats.alertsCreated}, updated ${stats.alertsUpdated}`,
           );
@@ -206,7 +208,9 @@ const jobProcessor = async (job: Job) => {
             select: { id: true },
           });
           for (const tenant of tenants) {
-            await runComplianceScan(prisma, tenant.id);
+            await tenantContext.run({ tenantId: tenant.id }, async () => {
+              await runComplianceScan(prisma, tenant.id);
+            });
           }
           logger.info(
             `[Worker] Global compliance scan completed across ${tenants.length} tenants`,

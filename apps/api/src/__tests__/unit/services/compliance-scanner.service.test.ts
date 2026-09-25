@@ -157,6 +157,16 @@ describe("Compliance Scanner Rules (runComplianceScan)", () => {
 
     const stats = await runComplianceScan(prisma as any, tenantId);
 
+    expect(prisma.complianceAlert.findUnique).toHaveBeenCalledWith({
+      where: {
+        tenantId_entityType_entityId: {
+          tenantId,
+          entityType: "permit",
+          entityId: "permit-1",
+        },
+      },
+    });
+
     expect(stats.alertsUpdated).toBe(1);
     expect(prisma.complianceAlert.update).toHaveBeenCalledWith({
       where: { id: "alert-existing" },
