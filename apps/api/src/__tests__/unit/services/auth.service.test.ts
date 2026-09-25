@@ -294,12 +294,12 @@ describe("Auth Service (Task M-5: Deterministic Default Membership & Tenant Swit
       expect(result).toEqual({ error: "INVALID_TOKEN" });
     });
 
-    it("revokes token family when a revoked token is reused", async () => {
+    it("revokes token family when a revoked token is reused outside the grace period", async () => {
       vi.mocked(prisma.refreshToken.findUnique).mockResolvedValue({
         id: "rt-1",
         familyId: "fam-100",
-        revokedAt: new Date("2026-08-01"),
-        expiresAt: new Date("2026-09-01"),
+        revokedAt: new Date(Date.now() - 15000), // 15 seconds ago (> 10s grace window)
+        expiresAt: new Date(Date.now() + 100000),
       } as any);
 
       const result = await verifyRefreshToken("reused-hash", mockSignJwt);
@@ -309,6 +309,53 @@ describe("Auth Service (Task M-5: Deterministic Default Membership & Tenant Swit
         data: { revokedAt: expect.any(Date) },
       });
       expect(result).toEqual({ error: "INVALID_TOKEN" });
+    });
+
+    it("allows refresh and does not revoke family when token is reused within the 10-second grace period", async () => {
+      vi.mocked(prisma.refreshToken.findUnique).mockResolvedValue({
+        id: "rt-1",
+        userId: "user-1",
+        familyId: "fam-100",
+        revokedAt: new Date(Date.now() - 2000), // 2 seconds ago (within 10s grace window)
+        expiresAt: new Date(Date.now() + 100000),
+      } as any);
+
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: "user-1",
+        memberships: [
+          {
+            id: "mem-1",
+            tenantId: "tenant-primary",
+            role: "owner",
+            joinedAt: new Date("2024-01-01"),
+          },
+        ],
+      } as any);
+
+      const result = await verifyRefreshToken(
+        "reused-within-grace-hash",
+        mockSignJwt,
+      );
+
+      // Family should NOT be revoked
+      expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
+      // Token revokedAt should NOT be overwritten (prevents sliding window)
+      expect(prisma.refreshToken.update).not.toHaveBeenCalled();
+
+      expect(result).toEqual({
+        data: {
+          user: expect.objectContaining({ id: "user-1" }),
+          defaultMembership: expect.objectContaining({
+            tenantId: "tenant-primary",
+          }),
+          familyId: "fam-100",
+          tokens: {
+            accessToken: "signed-jwt-token",
+            refreshToken: "new-refresh-token-xyz",
+            expiresIn: 900,
+          },
+        },
+      });
     });
 
     it("deterministically selects primary membership and rotates refresh token", async () => {

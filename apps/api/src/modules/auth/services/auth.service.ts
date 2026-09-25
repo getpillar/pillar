@@ -224,6 +224,8 @@ export const revokeRefreshTokenFamily = async (hashedToken: string) => {
   return { success: true };
 };
 
+export const REFRESH_TOKEN_GRACE_PERIOD_MS = 10_000; // 10 seconds grace window for concurrent requests
+
 export const verifyRefreshToken = async (
   hashedToken: string,
   signJwt: (
@@ -239,18 +241,31 @@ export const verifyRefreshToken = async (
     return { error: "INVALID_TOKEN" };
   }
 
-  // Token family tracking: if the token is already revoked, it means it's being reused.
-  // This indicates a potential token theft. Revoke all tokens in the family.
+  // Token family tracking: if the token is already revoked, check if it's within the grace period.
+  // Concurrently firing requests (e.g., multiple browser tabs or rapid API calls) may reuse the
+  // previous token within a short window before the new cookie is stored.
   if (storedToken.revokedAt) {
-    logger.warn(
-      { familyId: storedToken.familyId },
-      "Refresh token reuse detected. Revoking token family.",
+    const timeSinceRevocation = Date.now() - storedToken.revokedAt.getTime();
+    const isWithinGrace =
+      timeSinceRevocation >= -1000 &&
+      timeSinceRevocation <= REFRESH_TOKEN_GRACE_PERIOD_MS;
+
+    if (!isWithinGrace) {
+      logger.warn(
+        { familyId: storedToken.familyId, timeSinceRevocation },
+        "Refresh token reuse detected outside grace period. Revoking token family.",
+      );
+      await prisma.refreshToken.updateMany({
+        where: { familyId: storedToken.familyId },
+        data: { revokedAt: new Date() },
+      });
+      return { error: "INVALID_TOKEN" };
+    }
+
+    logger.info(
+      { familyId: storedToken.familyId, timeSinceRevocation },
+      "Refresh token reuse within grace period. Permitting token refresh without family revocation.",
     );
-    await prisma.refreshToken.updateMany({
-      where: { familyId: storedToken.familyId },
-      data: { revokedAt: new Date() },
-    });
-    return { error: "INVALID_TOKEN" };
   }
 
   if (storedToken.expiresAt < new Date()) {
@@ -276,10 +291,13 @@ export const verifyRefreshToken = async (
     return { error: "NO_TENANT" };
   }
 
-  await prisma.refreshToken.update({
-    where: { id: storedToken.id },
-    data: { revokedAt: new Date() },
-  });
+  // Only set revokedAt if not already revoked (preserves original revocation timestamp to prevent sliding window exploits)
+  if (!storedToken.revokedAt) {
+    await prisma.refreshToken.update({
+      where: { id: storedToken.id },
+      data: { revokedAt: new Date() },
+    });
+  }
 
   const accessToken = signJwt(
     { sub: user.id, tenantId: defaultMembership.tenantId },
