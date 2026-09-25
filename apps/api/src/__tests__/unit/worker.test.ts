@@ -212,9 +212,10 @@ describe("Background Job Processors (worker.ts)", () => {
     expect(result).toEqual({ success: true });
   });
 
-  it("should process run-compliance-scan job successfully", async () => {
+  it("should process run-compliance-scan job successfully for single tenant", async () => {
     const { runComplianceScan } =
       await import("../../modules/compliance/domain/compliance-scanner.rules.js");
+    const { tenantContext } = await import("@pillar/database");
 
     const job = {
       id: "job-compliance-1",
@@ -224,7 +225,51 @@ describe("Background Job Processors (worker.ts)", () => {
 
     const result = await processor(job);
 
+    expect(tenantContext.run).toHaveBeenCalledWith(
+      { tenantId: "t1" },
+      expect.any(Function),
+    );
     expect(runComplianceScan).toHaveBeenCalledWith(expect.anything(), "t1");
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should process global run-compliance-scan job across all tenants with tenantContext.run", async () => {
+    const { runComplianceScan } =
+      await import("../../modules/compliance/domain/compliance-scanner.rules.js");
+    const { tenantContext } = await import("@pillar/database");
+
+    vi.mocked(prisma.tenant.findMany).mockResolvedValueOnce([
+      { id: "tenant-a" },
+      { id: "tenant-b" },
+    ] as never);
+
+    const job = {
+      id: "job-compliance-global",
+      name: "run-compliance-scan",
+      data: {},
+    } as Job;
+
+    const result = await processor(job);
+
+    expect(prisma.tenant.findMany).toHaveBeenCalledWith({
+      select: { id: true },
+    });
+    expect(tenantContext.run).toHaveBeenCalledWith(
+      { tenantId: "tenant-a" },
+      expect.any(Function),
+    );
+    expect(tenantContext.run).toHaveBeenCalledWith(
+      { tenantId: "tenant-b" },
+      expect.any(Function),
+    );
+    expect(runComplianceScan).toHaveBeenCalledWith(
+      expect.anything(),
+      "tenant-a",
+    );
+    expect(runComplianceScan).toHaveBeenCalledWith(
+      expect.anything(),
+      "tenant-b",
+    );
     expect(result).toEqual({ success: true });
   });
 

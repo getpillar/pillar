@@ -258,7 +258,7 @@ model ComplianceAlert {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  @@unique([entityType, entityId]) // One alert per entity
+  @@unique([tenantId, entityType, entityId])
   @@index([tenantId])
   @@index([projectId])
   @@index([entityType])
