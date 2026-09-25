@@ -39,6 +39,73 @@ import {
 
 import { logger } from "@/common/logger.js";
 
+/**
+ * Models whose mutations affect portfolio-level or project-level analytics
+ * (e.g. EVM, Forecaster, Risk Radar, Budget Variance, Equipment Analytics, Safety Intelligence).
+ * Normalized to lowercase for robust case-insensitive matching.
+ */
+export const ANALYTICS_RELEVANT_MODELS = new Set<string>([
+  "project",
+  "task",
+  "budgetitem",
+  "expense",
+  "changeorder",
+  "purchaseorder",
+  "paymentapplication",
+  "vendorinvoice",
+  "safetyincident",
+  "safetyrisksnapshot",
+  "inspection",
+  "compliancealert",
+  "insurancecertificate",
+  "rfi",
+  "weatherdelay",
+  "equipment",
+  "equipmentassignment",
+  "equipmentmaintenance",
+  "timecard",
+  "resourcebooking",
+  "schedulebaseline",
+  "projectforecast",
+  "projectriskscore",
+]);
+
+/**
+ * Models whose mutations affect project health or compliance dashboard summaries.
+ * Normalized to lowercase for robust case-insensitive matching.
+ */
+export const DASHBOARD_RELEVANT_MODELS = new Set<string>([
+  "project",
+  "task",
+  "budgetitem",
+  "expense",
+  "changeorder",
+  "purchaseorder",
+  "paymentapplication",
+  "vendorinvoice",
+  "safetyincident",
+  "safetyrisksnapshot",
+  "inspection",
+  "compliancealert",
+  "insurancecertificate",
+  "rfi",
+  "weatherdelay",
+  "equipment",
+  "equipmentassignment",
+  "equipmentmaintenance",
+  "timecard",
+  "resourcebooking",
+  "schedulebaseline",
+  "projectforecast",
+  "projectriskscore",
+]);
+
+export const isAnalyticsRelevantModel = (model: string): boolean =>
+  ANALYTICS_RELEVANT_MODELS.has((model || "").toLowerCase());
+
+export const isDashboardRelevantModel = (model: string): boolean =>
+  DASHBOARD_RELEVANT_MODELS.has((model || "").toLowerCase());
+
 export async function buildApp() {
   const app = Fastify({
     loggerInstance: logger,
@@ -209,27 +276,31 @@ export async function buildApp() {
         );
       });
 
-    // Always invalidate analytics/summary caches as they aggregate across many models
-    const analyticsPattern = `*analytics*:${tenantId}:*`;
-    app.cache
-      .invalidateByTenantAndPattern(tenantId, analyticsPattern)
-      .catch((e) => {
-        app.log.error(
-          { err: e, tenantId, model, operation, pattern: analyticsPattern },
-          "[Cache] Error invalidating analytics cache",
-        );
-      });
+    // Invalidate analytics/summary caches only when the mutated model affects analytics
+    if (isAnalyticsRelevantModel(model)) {
+      const analyticsPattern = `*analytics*:${tenantId}:*`;
+      app.cache
+        .invalidateByTenantAndPattern(tenantId, analyticsPattern)
+        .catch((e) => {
+          app.log.error(
+            { err: e, tenantId, model, operation, pattern: analyticsPattern },
+            "[Cache] Error invalidating analytics cache",
+          );
+        });
+    }
 
-    // Always invalidate dashboard caches on tenant mutations
-    const dashboardPattern = `*:${tenantId}:*dashboard*`;
-    app.cache
-      .invalidateByTenantAndPattern(tenantId, dashboardPattern)
-      .catch((e) => {
-        app.log.error(
-          { err: e, tenantId, model, operation, pattern: dashboardPattern },
-          "[Cache] Error invalidating dashboard cache",
-        );
-      });
+    // Invalidate dashboard caches only when the mutated model affects dashboards
+    if (isDashboardRelevantModel(model)) {
+      const dashboardPattern = `*:${tenantId}:*dashboard*`;
+      app.cache
+        .invalidateByTenantAndPattern(tenantId, dashboardPattern)
+        .catch((e) => {
+          app.log.error(
+            { err: e, tenantId, model, operation, pattern: dashboardPattern },
+            "[Cache] Error invalidating dashboard cache",
+          );
+        });
+    }
   };
 
   dbEventEmitter.on("mutation", onMutation);
