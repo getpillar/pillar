@@ -7,7 +7,6 @@ export * from "./middlewares/tenant.middleware.js";
 export * from "./middlewares/encryption.middleware.js";
 export * from "./middlewares/audit.middleware.js";
 export * from "./middlewares/telemetry.middleware.js";
-export * from "./middlewares/cache.middleware.js";
 export type {
   PrismaMiddlewareParams,
   PrismaMiddleware,
@@ -22,7 +21,6 @@ import { paginationSafetyMiddleware } from "./middlewares/pagination-safety.midd
 import { auditMiddleware } from "./middlewares/audit.middleware.js";
 import { encryptionMiddleware } from "./middlewares/encryption.middleware.js";
 import { telemetryMiddleware } from "./middlewares/telemetry.middleware.js";
-import { cacheMiddleware } from "./middlewares/cache.middleware.js";
 import type {
   PrismaMiddlewareParams,
   MiddlewareContext,
@@ -85,7 +83,6 @@ const tenantModels = Prisma.dmmf.datamodel.models
   .map((m) => m.name);
 
 const middlewares = [
-  cacheMiddleware,
   tenantMiddleware,
   softDeleteMiddleware,
   paginationSafetyMiddleware,
