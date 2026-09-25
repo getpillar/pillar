@@ -22,7 +22,11 @@ vi.mock("@pillar/config", async (importOriginal) => {
   };
 });
 
-import { buildApp } from "@/app.js";
+import {
+  buildApp,
+  isAnalyticsRelevantModel,
+  isDashboardRelevantModel,
+} from "@/app.js";
 
 describe("dbEventEmitter Cache Invalidation & Event Logging (PROD-019)", () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
@@ -174,5 +178,105 @@ describe("dbEventEmitter Cache Invalidation & Event Logging (PROD-019)", () => {
 
     // Handler should have been detached and not invoked
     expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  describe("Model-Aware Cache Invalidation", () => {
+    it("should correctly classify models relevant to analytics and dashboards", () => {
+      // Analytics-relevant models
+      expect(isAnalyticsRelevantModel("Project")).toBe(true);
+      expect(isAnalyticsRelevantModel("Task")).toBe(true);
+      expect(isAnalyticsRelevantModel("BudgetItem")).toBe(true);
+      expect(isAnalyticsRelevantModel("Expense")).toBe(true);
+      expect(isAnalyticsRelevantModel("ChangeOrder")).toBe(true);
+      expect(isAnalyticsRelevantModel("SafetyIncident")).toBe(true);
+      expect(isAnalyticsRelevantModel("RFI")).toBe(true);
+      expect(isAnalyticsRelevantModel("Equipment")).toBe(true);
+
+      // Non-analytics / non-dashboard models
+      expect(isAnalyticsRelevantModel("Document")).toBe(false);
+      expect(isAnalyticsRelevantModel("Photo")).toBe(false);
+      expect(isAnalyticsRelevantModel("Notification")).toBe(false);
+      expect(isAnalyticsRelevantModel("Comment")).toBe(false);
+      expect(isAnalyticsRelevantModel("Permit")).toBe(false);
+      expect(isAnalyticsRelevantModel("User")).toBe(false);
+      expect(isAnalyticsRelevantModel("DailyReport")).toBe(false);
+
+      expect(isDashboardRelevantModel("Project")).toBe(true);
+      expect(isDashboardRelevantModel("Task")).toBe(true);
+      expect(isDashboardRelevantModel("Document")).toBe(false);
+      expect(isDashboardRelevantModel("Notification")).toBe(false);
+    });
+
+    it("should NOT invalidate analytics or dashboard caches when a non-relevant model is mutated", async () => {
+      const invalidateSpy = vi
+        .spyOn(app.cache, "invalidateByTenantAndPattern")
+        .mockResolvedValue(undefined);
+
+      dbEventEmitter.emit("mutation", {
+        model: "Document",
+        operation: "CREATE",
+        tenantId: "tenant-app2-doc",
+        userId: "user-1",
+        newData: { id: "doc-1", title: "Site Plan PDF" },
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      // Should invalidate the model list cache
+      expect(invalidateSpy).toHaveBeenCalledWith(
+        "tenant-app2-doc",
+        "*document*:tenant-app2-doc:list:*",
+      );
+
+      // Should NOT invalidate analytics or dashboard caches
+      expect(invalidateSpy).not.toHaveBeenCalledWith(
+        "tenant-app2-doc",
+        "*analytics*:tenant-app2-doc:*",
+      );
+      expect(invalidateSpy).not.toHaveBeenCalledWith(
+        "tenant-app2-doc",
+        "*:tenant-app2-doc:*dashboard*",
+      );
+
+      // Exactly 1 invalidation call instead of 3
+      expect(invalidateSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it("should invalidate analytics and dashboard caches when an analytics-relevant model is mutated", async () => {
+      const invalidateSpy = vi
+        .spyOn(app.cache, "invalidateByTenantAndPattern")
+        .mockResolvedValue(undefined);
+
+      dbEventEmitter.emit("mutation", {
+        model: "Task",
+        operation: "UPDATE",
+        tenantId: "tenant-app2-task",
+        userId: "user-2",
+        newData: { id: "task-1", progressPercent: 75 },
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      // Should invalidate model list
+      expect(invalidateSpy).toHaveBeenCalledWith(
+        "tenant-app2-task",
+        "*task*:tenant-app2-task:list:*",
+      );
+
+      // Should invalidate analytics
+      expect(invalidateSpy).toHaveBeenCalledWith(
+        "tenant-app2-task",
+        "*analytics*:tenant-app2-task:*",
+      );
+
+      // Should invalidate dashboard
+      expect(invalidateSpy).toHaveBeenCalledWith(
+        "tenant-app2-task",
+        "*:tenant-app2-task:*dashboard*",
+      );
+
+      // 3 invalidation calls for relevant models
+      expect(invalidateSpy).toHaveBeenCalledTimes(3);
+    });
   });
 });
