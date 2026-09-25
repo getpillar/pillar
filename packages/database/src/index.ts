@@ -56,6 +56,7 @@ export const tenantContext = new AsyncLocalStorage<{
   userId?: string;
   telemetry?: RequestTelemetry;
   tx?: Prisma.TransactionClient;
+  captureOldData?: boolean;
 }>();
 
 // TYPE-CAST-REASON: globalThis typing for singleton pattern (prevents multiple Prisma instances in dev)
@@ -113,6 +114,7 @@ export const myExtension = Prisma.defineExtension({
           tenantModels,
           softDeletableModels,
           dbEventEmitter,
+          captureOldData: store?.captureOldData,
         };
 
         const middlewareParams: PrismaMiddlewareParams = {

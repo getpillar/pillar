@@ -9,10 +9,12 @@ import { EventEmitter } from "node:events";
 describe("Mutation Event Emission - Single Source of Truth (APP-1)", () => {
   let mockEventEmitter: EventEmitter;
   let emitSpy: ReturnType<typeof vi.spyOn>;
+  let mockFindFirst: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     mockEventEmitter = new EventEmitter();
     emitSpy = vi.spyOn(mockEventEmitter, "emit");
+    mockFindFirst = vi.fn();
   });
 
   const createMockParams = (
@@ -20,6 +22,7 @@ describe("Mutation Event Emission - Single Source of Truth (APP-1)", () => {
     args: Record<string, unknown> = {},
     tenantId = "tenant-test-123",
     model = "Project",
+    captureOldData?: boolean,
   ): PrismaMiddlewareParams => ({
     model,
     operation,
@@ -31,6 +34,12 @@ describe("Mutation Event Emission - Single Source of Truth (APP-1)", () => {
       dbEventEmitter: mockEventEmitter,
       tenantModels: ["Project"],
       softDeletableModels: ["Project"],
+      captureOldData,
+      basePrisma: {
+        project: {
+          findFirst: mockFindFirst,
+        },
+      } as unknown,
       dbLogger: {
         info: vi.fn(),
         warn: vi.fn(),
@@ -75,7 +84,7 @@ describe("Mutation Event Emission - Single Source of Truth (APP-1)", () => {
       });
     });
 
-    it("should emit 'mutation' event with complete metadata on delete", async () => {
+    it("should emit 'mutation' event with complete metadata on delete and NOT call findFirst", async () => {
       const params = createMockParams("delete", {
         where: { id: "proj-to-delete" },
       });
@@ -85,6 +94,8 @@ describe("Mutation Event Emission - Single Source of Truth (APP-1)", () => {
       await auditMiddleware(params, next);
 
       expect(next).toHaveBeenCalledTimes(1);
+      // Pre-fetch query was NOT executed - captured from delete return value directly
+      expect(mockFindFirst).not.toHaveBeenCalled();
 
       const mutationEmissions = emitSpy.mock.calls.filter(
         (call: [string | symbol, ...unknown[]]) => call[0] === "mutation",
@@ -98,8 +109,82 @@ describe("Mutation Event Emission - Single Source of Truth (APP-1)", () => {
           tenantId: "tenant-test-123",
           userId: "user-456",
           recordId: "proj-to-delete",
+          oldData: deletedRecord,
+          newData: null,
         }),
       );
+    });
+
+    it("should skip findFirst pre-fetch query on update by default (APP-3 optimization)", async () => {
+      const params = createMockParams("update", {
+        where: { id: "proj-upd" },
+        data: { name: "New Name" },
+      });
+      const updatedRecord = { id: "proj-upd", name: "New Name" };
+      const next = vi.fn().mockResolvedValue(updatedRecord);
+
+      await auditMiddleware(params, next);
+
+      expect(next).toHaveBeenCalledTimes(1);
+      // Zero pre-fetch query executed
+      expect(mockFindFirst).not.toHaveBeenCalled();
+
+      const mutationEmissions = emitSpy.mock.calls.filter(
+        (call: [string | symbol, ...unknown[]]) => call[0] === "mutation",
+      );
+
+      expect(mutationEmissions).toHaveLength(1);
+      expect(mutationEmissions[0][1]).toEqual({
+        model: "Project",
+        operation: "update",
+        tenantId: "tenant-test-123",
+        userId: "user-456",
+        recordId: "proj-upd",
+        oldData: null,
+        newData: updatedRecord,
+      });
+    });
+
+    it("should execute findFirst pre-fetch query on update when captureOldData is explicitly true", async () => {
+      const params = createMockParams(
+        "update",
+        { where: { id: "proj-upd" }, data: { name: "New Name" } },
+        "tenant-test-123",
+        "Project",
+        true, // captureOldData
+      );
+      const preExistingRecord = { id: "proj-upd", name: "Original Name" };
+      mockFindFirst.mockResolvedValue(preExistingRecord);
+
+      const updatedRecord = { id: "proj-upd", name: "New Name" };
+      const next = vi.fn().mockResolvedValue(updatedRecord);
+
+      await auditMiddleware(params, next);
+
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(mockFindFirst).toHaveBeenCalledTimes(1);
+      expect(mockFindFirst).toHaveBeenCalledWith({
+        where: {
+          id: "proj-upd",
+          tenantId: "tenant-test-123",
+          deletedAt: null,
+        },
+      });
+
+      const mutationEmissions = emitSpy.mock.calls.filter(
+        (call: [string | symbol, ...unknown[]]) => call[0] === "mutation",
+      );
+
+      expect(mutationEmissions).toHaveLength(1);
+      expect(mutationEmissions[0][1]).toEqual({
+        model: "Project",
+        operation: "update",
+        tenantId: "tenant-test-123",
+        userId: "user-456",
+        recordId: "proj-upd",
+        oldData: preExistingRecord,
+        newData: updatedRecord,
+      });
     });
 
     it("should emit 'mutation' event for batch operations (createMany, updateMany, deleteMany)", async () => {
