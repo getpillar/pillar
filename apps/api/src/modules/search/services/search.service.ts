@@ -292,6 +292,7 @@ export const searchService = {
                   prisma.submittal.findMany({
                     where: {
                       tenantId,
+                      deletedAt: null,
                       OR: [
                         { title: { contains: rawQuery, mode: "insensitive" } },
                         {
@@ -535,6 +536,7 @@ export const searchService = {
                   prisma.equipment.findMany({
                     where: {
                       tenantId,
+                      deletedAt: null,
                       OR: [
                         { name: { contains: rawQuery, mode: "insensitive" } },
                         {
