@@ -7,7 +7,15 @@ import {
   sendNotFound,
   sendUnauthorized,
   sendForbidden,
+  sendTooManyRequests,
 } from "@/common/utils/response.util.js";
+import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
+
+export const portalLoginLimiter = new RateLimiter(
+  5,
+  60 * 1000,
+  "rl:sub-portal:login:",
+);
 
 const loginSchema = z.object({
   tenantId: z.string().uuid(),
@@ -30,6 +38,14 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
   fastify.post("/auth/login", async (request, reply) => {
+    if (!(await portalLoginLimiter.check(request.ip))) {
+      return sendTooManyRequests(
+        reply,
+        "TOO_MANY_REQUESTS",
+        "Too many login attempts — please try again later",
+      );
+    }
+
     const body = loginSchema.parse(request.body);
 
     const result = await SubcontractorPortalService.loginSubcontractor(
@@ -48,6 +64,8 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
     }
 
     const { subcontractor, token } = result.data!;
+
+    await portalLoginLimiter.reset(request.ip);
 
     return sendSuccess(reply, {
       token,
