@@ -58,6 +58,14 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
         request.headers["x-signature-timestamp"] ||
         request.headers["webhook-timestamp"];
 
+      const deliveryId =
+        request.headers["x-delivery-id"] ||
+        request.headers["webhook-id"] ||
+        request.headers["x-webhook-id"] ||
+        request.headers["x-request-id"] ||
+        request.headers["x-procore-event-id"] ||
+        request.headers["intuit-event-id"];
+
       const tenantId =
         (request.headers["x-tenant-id"] as string | undefined) ||
         query.tenantId;
@@ -71,6 +79,7 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
           provider,
           signature,
           timestamp,
+          deliveryId,
           tenantId,
           connectionId,
           body: request.body,

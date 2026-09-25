@@ -80,6 +80,7 @@ vi.mock("@pillar/database", () => ({
     lienWaiver: { updateMany: vi.fn() },
     ownerWeeklyReport: { updateMany: vi.fn() },
     tenant: { findMany: vi.fn().mockResolvedValue([{ id: "t1" }]) },
+    erpConnection: { updateMany: vi.fn() },
   },
   tenantContext: {
     run: vi.fn((_ctx, fn) => fn()),
@@ -270,6 +271,30 @@ describe("Background Job Processors (worker.ts)", () => {
       expect.anything(),
       "tenant-b",
     );
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should process reconcile-erp-webhook job successfully", async () => {
+    const job = {
+      id: "job-erp-1",
+      name: "reconcile-erp-webhook",
+      data: {
+        tenantId: "t1",
+        erpConnectionId: "conn-1",
+        provider: "quickbooks_online",
+        entityType: "invoice",
+        externalId: "inv-100",
+      },
+    } as Job;
+
+    const result = await processor(job);
+
+    expect(prisma.erpConnection.updateMany).toHaveBeenCalledWith({
+      where: { id: "conn-1", tenantId: "t1" },
+      data: expect.objectContaining({
+        lastSyncStatus: "success",
+      }),
+    });
     expect(result).toEqual({ success: true });
   });
 

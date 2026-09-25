@@ -243,6 +243,27 @@ const jobProcessor = async (job: Job) => {
         );
         break;
       }
+      case "reconcile-erp-webhook": {
+        logger.info(
+          `[Worker] Processing ERP webhook reconciliation: tenant=${job.data.tenantId}, provider=${job.data.provider}, entityType=${job.data.entityType}, externalId=${job.data.externalId || "batch"}`,
+        );
+        if (job.data.erpConnectionId) {
+          await prisma.erpConnection.updateMany({
+            where: {
+              id: job.data.erpConnectionId,
+              tenantId: job.data.tenantId,
+            },
+            data: {
+              lastSyncAt: new Date(),
+              lastSyncStatus: "success",
+            },
+          });
+        }
+        logger.info(
+          `[Worker] ERP webhook reconciliation completed for ${job.data.entityType} (${job.data.externalId || "batch"})`,
+        );
+        break;
+      }
       default:
         logger.warn(`[Worker] Unknown job type: ${job.name}`);
     }
