@@ -1,41 +1,34 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { generateRiskRadar } from "@/modules/analytics/services/risk-radar.service";
-import {
-  mockRFI,
-  mockInspection,
-  mockBudgetItem,
-  mockSafetyIncident,
-  mockComplianceAlert,
-  mockProjectRiskScore,
-} from "../test-utils/mock-factories";
-import { prisma, Prisma } from "@pillar/database";
+import { mockProjectRiskScore } from "../test-utils/mock-factories";
+import { prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@pillar/database")>();
   return {
     ...actual,
     prisma: {
-      rFI: { findMany: vi.fn() },
-      inspection: { findMany: vi.fn() },
-      purchaseOrder: { findMany: vi.fn() },
-      budgetItem: { findMany: vi.fn() },
-      safetyIncident: { findMany: vi.fn() },
-      complianceAlert: { findMany: vi.fn() },
-      insuranceCertificate: { findMany: vi.fn() },
+      rFI: { findMany: vi.fn(), count: vi.fn() },
+      inspection: { findMany: vi.fn(), count: vi.fn() },
+      purchaseOrder: { findMany: vi.fn(), count: vi.fn() },
+      budgetItem: { findMany: vi.fn(), count: vi.fn() },
+      safetyIncident: { findMany: vi.fn(), count: vi.fn() },
+      complianceAlert: { findMany: vi.fn(), count: vi.fn() },
+      insuranceCertificate: { findMany: vi.fn(), count: vi.fn() },
       projectRiskScore: { create: vi.fn() },
     },
   };
 });
 
-describe("RiskRadar Service", () => {
+describe("RiskRadar Service (DB-2: count() query optimization)", () => {
   const projectId = "proj-123";
   const tenantId = "tenant-123";
 
   beforeEach(() => {
     vi.clearAllMocks();
 
-    // Default mocks returning empty arrays (no risk)
+    // Default mocks returning 0 (no risk signals)
     vi.mocked(prisma.rFI.findMany).mockResolvedValue([]);
     vi.mocked(prisma.inspection.findMany).mockResolvedValue([]);
     vi.mocked(prisma.purchaseOrder.findMany).mockResolvedValue([]);
@@ -43,6 +36,14 @@ describe("RiskRadar Service", () => {
     vi.mocked(prisma.safetyIncident.findMany).mockResolvedValue([]);
     vi.mocked(prisma.complianceAlert.findMany).mockResolvedValue([]);
     vi.mocked(prisma.insuranceCertificate.findMany).mockResolvedValue([]);
+
+    vi.mocked(prisma.rFI.count).mockResolvedValue(0);
+    vi.mocked(prisma.inspection.count).mockResolvedValue(0);
+    vi.mocked(prisma.purchaseOrder.count).mockResolvedValue(0);
+    vi.mocked(prisma.budgetItem.count).mockResolvedValue(0);
+    vi.mocked(prisma.safetyIncident.count).mockResolvedValue(0);
+    vi.mocked(prisma.complianceAlert.count).mockResolvedValue(0);
+    vi.mocked(prisma.insuranceCertificate.count).mockResolvedValue(0);
 
     (
       vi.mocked(
@@ -77,9 +78,7 @@ describe("RiskRadar Service", () => {
 
   it("should calculate high schedule risk for overdue RFIs", async () => {
     // 6 overdue RFIs -> 6 * 10 = 60 impact. > 5 is critical severity
-    vi.mocked(prisma.rFI.findMany).mockResolvedValue(
-      new Array(6).fill(null).map(() => mockRFI({ id: "rfi" })),
-    );
+    vi.mocked(prisma.rFI.count).mockResolvedValue(6);
 
     const result = await generateRiskRadar(projectId, tenantId);
 
@@ -101,28 +100,7 @@ describe("RiskRadar Service", () => {
 
   it("should calculate financial risk for budget overruns", async () => {
     // 4 items over budget -> 4 * 15 = 60 impact. > 3 is high severity
-    vi.mocked(prisma.budgetItem.findMany).mockResolvedValue([
-      mockBudgetItem({
-        estimatedCost: new Prisma.Decimal(100),
-        actualCost: new Prisma.Decimal(150),
-        status: "over_budget",
-      }),
-      mockBudgetItem({
-        estimatedCost: new Prisma.Decimal(200),
-        actualCost: new Prisma.Decimal(250),
-        status: "over_budget",
-      }),
-      mockBudgetItem({
-        estimatedCost: new Prisma.Decimal(50),
-        actualCost: new Prisma.Decimal(60),
-        status: "over_budget",
-      }),
-      mockBudgetItem({
-        estimatedCost: new Prisma.Decimal(1000),
-        actualCost: new Prisma.Decimal(1100),
-        status: "over_budget",
-      }),
-    ]);
+    vi.mocked(prisma.budgetItem.count).mockResolvedValue(4);
 
     const result = await generateRiskRadar(projectId, tenantId);
 
@@ -144,9 +122,7 @@ describe("RiskRadar Service", () => {
 
   it("should calculate critical safety risk and cap at 100", async () => {
     // 5 incidents -> 5 * 25 = 125 impact. Should cap at 100
-    vi.mocked(prisma.safetyIncident.findMany).mockResolvedValue(
-      new Array(5).fill(null).map(() => mockSafetyIncident({ id: "incident" })),
-    );
+    vi.mocked(prisma.safetyIncident.count).mockResolvedValue(5);
 
     const result = await generateRiskRadar(projectId, tenantId);
 
@@ -168,25 +144,76 @@ describe("RiskRadar Service", () => {
 
   it("should aggregate all risks into a deteriorating trend", async () => {
     // Return items for everything to push overall score > 50
-    vi.mocked(prisma.rFI.findMany).mockResolvedValue(
-      new Array(5).fill(null).map(() => mockRFI()),
-    ); // 50 schedule
-    vi.mocked(prisma.inspection.findMany).mockResolvedValue(
-      new Array(3).fill(null).map(() => mockInspection()),
-    ); // 60 quality
-    vi.mocked(prisma.safetyIncident.findMany).mockResolvedValue(
-      new Array(4).fill(null).map(() => mockSafetyIncident()),
-    ); // 100 safety
-    vi.mocked(prisma.complianceAlert.findMany).mockResolvedValue(
-      new Array(2).fill(null).map(() => mockComplianceAlert()),
-    ); // 60 compliance
-    vi.mocked(prisma.insuranceCertificate.findMany).mockResolvedValue(
-      new Array(2).fill(null).map(() => ({ id: "cert-1" }) as any),
-    );
+    vi.mocked(prisma.rFI.count).mockResolvedValue(5); // 50 schedule
+    vi.mocked(prisma.inspection.count).mockResolvedValue(3); // 60 quality
+    vi.mocked(prisma.safetyIncident.count).mockResolvedValue(4); // 100 safety
+    vi.mocked(prisma.insuranceCertificate.count).mockResolvedValue(2); // 60 compliance
 
     const result = await generateRiskRadar(projectId, tenantId);
 
     expect(result.overallScore).toBeGreaterThan(50);
     expect(result.trendDirection).toBe("deteriorating");
+  });
+
+  it("executes parallel count() queries and avoids findMany() to eliminate row overfetching (DB-2)", async () => {
+    vi.mocked(prisma.rFI.count).mockResolvedValue(2);
+    vi.mocked(prisma.inspection.count).mockResolvedValue(1);
+    vi.mocked(prisma.purchaseOrder.count).mockResolvedValue(1);
+    vi.mocked(prisma.budgetItem.count).mockResolvedValue(1);
+    vi.mocked(prisma.safetyIncident.count).mockResolvedValue(1);
+    vi.mocked(prisma.insuranceCertificate.count).mockResolvedValue(1);
+
+    await generateRiskRadar(projectId, tenantId);
+
+    // Verify findMany was never called for any model
+    expect(prisma.rFI.findMany).not.toHaveBeenCalled();
+    expect(prisma.inspection.findMany).not.toHaveBeenCalled();
+    expect(prisma.purchaseOrder.findMany).not.toHaveBeenCalled();
+    expect(prisma.budgetItem.findMany).not.toHaveBeenCalled();
+    expect(prisma.safetyIncident.findMany).not.toHaveBeenCalled();
+    expect(prisma.insuranceCertificate.findMany).not.toHaveBeenCalled();
+
+    // Verify count() was called with proper tenant and project scoping
+    expect(prisma.rFI.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ projectId, tenantId }),
+      }),
+    );
+    expect(prisma.inspection.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          projectId,
+          tenantId,
+          result: "failed",
+        }),
+      }),
+    );
+    expect(prisma.purchaseOrder.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ projectId, tenantId }),
+      }),
+    );
+    expect(prisma.budgetItem.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          projectId,
+          tenantId,
+          status: "over_budget",
+        }),
+      }),
+    );
+    expect(prisma.safetyIncident.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ projectId, tenantId }),
+      }),
+    );
+    expect(prisma.insuranceCertificate.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId,
+          status: { not: "archived" },
+        }),
+      }),
+    );
   });
 });
