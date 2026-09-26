@@ -29,6 +29,8 @@ model Notification {
   @@index([userId, createdAt(sort: Desc)])
   @@index([isRead])
   @@index([createdAt])
+  @@index([tenantId, userId, isRead])
+  @@index([tenantId, deletedAt])
   @@map("notifications")
 }
 

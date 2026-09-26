@@ -46,6 +46,10 @@ model Task {
   @@index([tenantId, assignedTo])
   @@index([tenantId, deletedAt])
   @@index([tenantId, status])
+  @@index([tenantId, status, deletedAt])
+  @@index([tenantId, projectId, status])
+  @@index([tenantId, dueDate])
+  @@index([tenantId, projectId, deletedAt])
   @@map("tasks")
 }
 
@@ -111,6 +115,10 @@ model PunchListItem {
   @@index([priority])
   @@index([assignedToId])
   @@index([dueDate])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status, deletedAt])
+  @@index([tenantId, projectId, status])
+  @@index([tenantId, dueDate])
   @@map("punch_list_items")
 }
 

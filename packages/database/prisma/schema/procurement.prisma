@@ -168,6 +168,11 @@ model PurchaseOrder {
   @@index([vendorId])
   @@index([requiredByDate])
   @@index([tenantId, status])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status, deletedAt])
+  @@index([tenantId, projectId, status])
+  @@index([tenantId, requiredByDate])
+  @@index([tenantId, expectedDelivery])
   @@map("purchase_orders")
 }
 

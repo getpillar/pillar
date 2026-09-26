@@ -71,6 +71,10 @@ model RFI {
   @@index([assignedToId])
   @@index([tenantId, deletedAt])
   @@index([tenantId, status])
+  @@index([tenantId, status, deletedAt])
+  @@index([tenantId, projectId, status])
+  @@index([tenantId, dateRequired])
+  @@index([tenantId, projectId, deletedAt])
   @@map("rfis")
 }
 
@@ -223,6 +227,10 @@ model Equipment {
   @@index([status])
   @@index([currentProjectId])
   @@index([nextMaintenanceDate])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status, deletedAt])
+  @@index([tenantId, currentProjectId])
+  @@index([tenantId, nextMaintenanceDate])
   @@map("equipment")
 }
 
