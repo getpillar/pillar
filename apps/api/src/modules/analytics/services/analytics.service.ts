@@ -41,6 +41,8 @@ const withTimeout = <T>(
   ]);
 };
 
+export const ANALYTICS_CACHE_TTL_SECONDS = 900; // 15 minutes for executive analytics dashboards
+
 export const getAnalyticsSummary = async (tenantId: string) => {
   const cacheKey = `analytics:${tenantId}:summary`;
   const cached = await cacheService.get(cacheKey);
@@ -53,7 +55,7 @@ export const getAnalyticsSummary = async (tenantId: string) => {
   // 1. Critical Queries (Fail request if they timeout/error)
   const criticalQueries = Promise.all([
     prisma.project.findMany({
-      where: { tenantId },
+      where: { tenantId, deletedAt: null },
       select: {
         id: true,
         name: true,
@@ -66,22 +68,22 @@ export const getAnalyticsSummary = async (tenantId: string) => {
     }),
     prisma.budgetItem.groupBy({
       by: ["projectId"],
-      where: { tenantId },
+      where: { tenantId, deletedAt: null },
       _sum: { estimatedCost: true, actualCost: true },
     }),
     prisma.budgetItem.groupBy({
       by: ["status"],
-      where: { tenantId },
+      where: { tenantId, deletedAt: null },
       _count: true,
     }),
     prisma.task.groupBy({
       by: ["projectId", "status"],
-      where: { tenantId },
+      where: { tenantId, deletedAt: null },
       _count: true,
     }),
     prisma.budgetItem.groupBy({
       by: ["category"],
-      where: { tenantId },
+      where: { tenantId, deletedAt: null },
       _sum: { estimatedCost: true, actualCost: true },
     }),
     prisma.expense.groupBy({
@@ -106,44 +108,34 @@ export const getAnalyticsSummary = async (tenantId: string) => {
     }),
   ]);
 
-  // 2. Non-critical Health Queries (Fallback to 0 if they timeout/error)
+  // 2. Non-critical Health Queries (Consolidated: 3 queries instead of 8, with fallback on timeout/error)
   const healthQueries = Promise.all([
-    prisma.task.count({ where: { tenantId, status: { not: "completed" } } }),
     prisma.task.count({
-      where: { tenantId, status: { not: "completed" }, dueDate: { lt: now } },
+      where: {
+        tenantId,
+        status: { not: "completed" },
+        dueDate: { lt: now },
+        deletedAt: null,
+      },
     }),
-    prisma.rFI.count({
-      where: { tenantId, status: { notIn: ["closed", "void", "answered"] } },
-    }),
-    prisma.rFI.count({
+    prisma.rFI.findMany({
       where: {
         tenantId,
         status: { notIn: ["closed", "void", "answered"] },
-        dateRequired: { lt: now },
+        deletedAt: null,
+      },
+      select: {
+        dateRequired: true,
+        priority: true,
       },
     }),
-    prisma.rFI.count({
-      where: {
-        tenantId,
-        status: { notIn: ["closed", "void", "answered"] },
-        dateRequired: { lt: now },
-        priority: { in: ["high", "urgent"] },
-      },
-    }),
-    prisma.safetyIncident.count({
-      where: { tenantId, status: { notIn: ["resolved", "closed"] } },
-    }),
-    prisma.safetyIncident.count({
+    prisma.safetyIncident.findMany({
       where: {
         tenantId,
         status: { notIn: ["resolved", "closed"] },
-        severity: { in: ["high", "critical"] },
       },
-    }),
-    prisma.safetyIncident.count({
-      where: {
-        tenantId,
-        status: { notIn: ["resolved", "closed"] },
+      select: {
+        severity: true,
         oshaRecordable: true,
       },
     }),
@@ -159,29 +151,45 @@ export const getAnalyticsSummary = async (tenantId: string) => {
       expenses,
       recentExpenses,
     ],
-    [
-      activeTasksCount,
-      overdueTasksCount,
-      openRfisCount,
-      overdueRfisCount,
-      criticalOverdueRfisCount,
-      openIncidentsCount,
-      highCriticalIncidentsCount,
-      oshaRecordableCount,
-    ],
+    [overdueTasksCount, openRfis, openIncidents],
   ] = await Promise.all([
     withTimeout(criticalQueries, 10000), // Fails if > 10s
-    withTimeout(healthQueries, 8000, [0, 0, 0, 0, 0, 0, 0, 0] as [
+    withTimeout(healthQueries, 8000, [
+      0,
+      [] as Array<{ dateRequired: Date | null; priority: string }>,
+      [] as Array<{ severity: string; oshaRecordable: boolean }>,
+    ] as [
       number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ]), // Fallback to 0s if > 8s
+      Array<{ dateRequired: Date | null; priority: string }>,
+      Array<{ severity: string; oshaRecordable: boolean }>,
+    ]), // Fallback to safe defaults if > 8s
   ]);
+
+  // Derive active tasks directly from taskStatusRaw (eliminates redundant task.count query)
+  const activeTasksCount = taskStatusRaw
+    .filter((t) => t.status !== "completed")
+    .reduce((acc, t) => acc + t._count, 0);
+
+  // Derive RFI counts from consolidated findMany query
+  const openRfisCount = openRfis.length;
+  const overdueRfisCount = openRfis.filter(
+    (r) => r.dateRequired && new Date(r.dateRequired) < now,
+  ).length;
+  const criticalOverdueRfisCount = openRfis.filter(
+    (r) =>
+      r.dateRequired &&
+      new Date(r.dateRequired) < now &&
+      (r.priority === "high" || r.priority === "urgent"),
+  ).length;
+
+  // Derive Safety Incident counts from consolidated findMany query
+  const openIncidentsCount = openIncidents.length;
+  const highCriticalIncidentsCount = openIncidents.filter(
+    (i) => i.severity === "high" || i.severity === "critical",
+  ).length;
+  const oshaRecordableCount = openIncidents.filter(
+    (i) => i.oshaRecordable,
+  ).length;
 
   const projectSummaries = projects.map((project) => {
     const stats = projectBudgetStats.find((s) => s.projectId === project.id);
@@ -311,11 +319,17 @@ export const getAnalyticsSummary = async (tenantId: string) => {
     })),
   };
 
-  await cacheService.set(cacheKey, resultData, 300);
+  await cacheService.set(cacheKey, resultData, ANALYTICS_CACHE_TTL_SECONDS);
 
   return {
     data: resultData,
   };
+};
+
+export const invalidateAnalyticsSummary = async (
+  tenantId: string,
+): Promise<void> => {
+  await cacheService.del(`analytics:${tenantId}:summary`);
 };
 
 export const getSubcontractorPerformance = async (tenantId: string) => {
@@ -390,7 +404,7 @@ export const getSubcontractorPerformance = async (tenantId: string) => {
     return b.rating - a.rating;
   });
 
-  await cacheService.set(cacheKey, leaderboard, 300);
+  await cacheService.set(cacheKey, leaderboard, ANALYTICS_CACHE_TTL_SECONDS);
 
   return { data: leaderboard };
 };
@@ -493,7 +507,7 @@ export const getTaskVelocity = async (projectId: string, tenantId: string) => {
     };
   });
 
-  await cacheService.set(cacheKey, formattedData, 300);
+  await cacheService.set(cacheKey, formattedData, ANALYTICS_CACHE_TTL_SECONDS);
 
   return {
     data: formattedData,

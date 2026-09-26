@@ -3,6 +3,7 @@ import { logger } from "./logger.js";
 
 export const SCHEDULED_JOBS = {
   CLEANUP_EXPIRED_TOKENS: "cleanup-expired-tokens",
+  PRECOMPUTE_ANALYTICS: "precompute-analytics",
 } as const;
 
 /**
@@ -23,8 +24,20 @@ export async function registerRecurringJobs(): Promise<void> {
       },
     );
 
+    // Schedule periodic analytics precomputation every 10 minutes to maintain warm cache
+    await systemQueue.add(
+      SCHEDULED_JOBS.PRECOMPUTE_ANALYTICS,
+      {},
+      {
+        repeat: { pattern: "*/10 * * * *" },
+        jobId: "recurring:precompute-analytics",
+        removeOnComplete: true,
+        removeOnFail: 10,
+      },
+    );
+
     logger.info(
-      "[Scheduler] Registered recurring job: cleanup-expired-tokens (cron: 0 3 * * *)",
+      "[Scheduler] Registered recurring jobs: cleanup-expired-tokens (0 3 * * *), precompute-analytics (*/10 * * * *)",
     );
   } catch (error) {
     logger.error(

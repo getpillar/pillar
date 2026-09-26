@@ -24,6 +24,7 @@ logger.info("Starting BullMQ Background Worker...");
 const GLOBAL_JOB_TYPES = new Set([
   "run-compliance-scan",
   SCHEDULED_JOBS.CLEANUP_EXPIRED_TOKENS,
+  SCHEDULED_JOBS.PRECOMPUTE_ANALYTICS,
 ]);
 
 // Initialize recurring background schedules (daily maintenance, cleanup)
@@ -240,6 +241,30 @@ const jobProcessor = async (job: Job) => {
         const { count } = await cleanupExpiredRefreshTokens(prisma);
         logger.info(
           `[Worker] Expired token cleanup complete. Pruned ${count} tokens.`,
+        );
+        break;
+      }
+      case SCHEDULED_JOBS.PRECOMPUTE_ANALYTICS: {
+        logger.info("[Worker] Running scheduled analytics pre-computation");
+        const tenants = await prisma.tenant.findMany({
+          select: { id: true },
+        });
+        const { getAnalyticsSummary } =
+          await import("@/modules/analytics/services/analytics.service.js");
+        for (const tenant of tenants) {
+          try {
+            await tenantContext.run({ tenantId: tenant.id }, async () => {
+              await getAnalyticsSummary(tenant.id);
+            });
+          } catch (err) {
+            logger.warn(
+              { err, tenantId: tenant.id },
+              "[Worker] Failed to precompute analytics for tenant",
+            );
+          }
+        }
+        logger.info(
+          `[Worker] Precomputed analytics summary for ${tenants.length} tenants`,
         );
         break;
       }
