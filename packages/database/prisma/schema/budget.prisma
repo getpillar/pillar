@@ -39,6 +39,10 @@ model BudgetItem {
   @@index([category])
   @@index([costCodeId])
   @@index([tenantId, deletedAt])
+  @@index([tenantId, status, deletedAt])
+  @@index([tenantId, projectId, status])
+  @@index([tenantId, category, deletedAt])
+  @@index([tenantId, projectId, deletedAt])
   @@map("budget_items")
 }
 

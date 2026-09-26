@@ -57,6 +57,8 @@ model InsuranceCertificate {
   @@index([status])
   @@index([certificateType])
   @@index([tenantId, deletedAt])
+  @@index([tenantId, status, expirationDate])
+  @@index([tenantId, expirationDate])
   @@map("insurance_certificates")
 }
 
@@ -128,6 +130,11 @@ model Inspection {
   @@index([status])
   @@index([scheduledDate])
   @@index([inspectionType])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
+  @@index([tenantId, status, deletedAt])
+  @@index([tenantId, projectId, status])
+  @@index([tenantId, scheduledDate])
   @@map("inspections")
 }
 
@@ -268,6 +275,11 @@ model Submittal {
   @@index([dueDate])
   @@index([assignedToId])
   @@index([previousSubmittalId])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status])
+  @@index([tenantId, status, deletedAt])
+  @@index([tenantId, projectId, status])
+  @@index([tenantId, dueDate])
   @@map("submittals")
 }
 

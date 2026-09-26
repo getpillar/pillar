@@ -58,6 +58,10 @@ model Expense {
   @@index([expenseDate])
   @@index([projectId, status])
   @@index([tenantId, deletedAt])
+  @@index([tenantId, status, deletedAt])
+  @@index([tenantId, projectId, status])
+  @@index([tenantId, expenseDate])
+  @@index([tenantId, deletedAt, expenseDate])
   @@map("expenses")
 }
 
@@ -265,6 +269,8 @@ model ComplianceAlert {
   @@index([severity])
   @@index([status])
   @@index([expirationDate])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, status, expirationDate])
   @@map("compliance_alerts")
 }
 

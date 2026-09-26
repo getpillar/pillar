@@ -37,5 +37,7 @@ model DailyReport {
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([reportDate])
+  @@index([tenantId, deletedAt])
+  @@index([tenantId, projectId, reportDate])
   @@map("daily_reports")
 }
