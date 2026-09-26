@@ -26,6 +26,17 @@ describe("Recurring Maintenance Schedulers (PROD-005)", () => {
         removeOnFail: 10,
       }),
     );
+
+    expect(addSpy).toHaveBeenCalledWith(
+      SCHEDULED_JOBS.PRECOMPUTE_ANALYTICS,
+      {},
+      expect.objectContaining({
+        repeat: { pattern: "*/10 * * * *" },
+        jobId: "recurring:precompute-analytics",
+        removeOnComplete: true,
+        removeOnFail: 10,
+      }),
+    );
   });
 
   it("should catch and log errors without throwing unhandled exceptions if queue.add fails", async () => {
