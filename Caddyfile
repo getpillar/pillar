@@ -1,4 +1,23 @@
-pillar.divyanshusoni.com {
+# ==============================================================================
+# AWS ALB Target Group Unencrypted Health Check Listener (:80)
+# Prevents 308 redirect failures on ALB health checks to http://<instance-ip>/health
+# ==============================================================================
+:80 {
+    @health path /health /api/health
+    handle @health {
+        reverse_proxy api:4000
+    }
+
+    handle {
+        redir https://{host}{uri} permanent
+    }
+}
+
+# ==============================================================================
+# HTTPS Primary Perimeter Gateway
+# Serves both primary app domain and backend API origin domain
+# ==============================================================================
+pillar.divyanshusoni.com, api.pillar.divyanshusoni.com {
     encode gzip zstd
 
     # Perimeter request body size limit (50MB aligns with Fastify multipart upload limit)
@@ -22,20 +41,34 @@ pillar.divyanshusoni.com {
         -Server
     }
 
+    # ==========================================================================
+    # Backend API & AI Gateway Routing
+    # In AWS Production, CloudFront routes SPA traffic directly to S3.
+    # Caddy acts as the perimeter gateway for dynamic API and AI service traffic.
+    # flush_interval -1 ensures unbuffered SSE and LLM token streaming.
+    # ==========================================================================
+
     # AI Service Reverse Proxy (must precede general /api/* route)
     route /api/ai/* {
         uri strip_prefix /api/ai
-        reverse_proxy pillar-ai:4100
+        reverse_proxy pillar-ai:4100 {
+            flush_interval -1
+        }
     }
 
+    # REST API Gateway (Fastify API server)
     route /api/* {
-        reverse_proxy api:4000
+        reverse_proxy api:4000 {
+            flush_interval -1
+        }
     }
 
+    # API Health Check Endpoint
     route /health {
         reverse_proxy api:4000
     }
 
+    # Fallback SPA routing (for single-server Docker Compose deployments without S3)
     route {
         reverse_proxy web:80
     }
