@@ -43,16 +43,25 @@ pnpm docker:prod         # Start production stack
 
 Production compose file uses built images instead of development mode. API and web run from production builds.
 
+## Production AWS Architecture (AWS-1)
+
+In production on AWS, Pillar uses a decoupled edge architecture:
+
+- **CloudFront CDN + S3 for React SPA**: Built static assets (`apps/web/dist`) are hosted in a private Amazon S3 bucket via Origin Access Control (OAC). Content-hashed assets (`/assets/*`) are cached for 1 year (`immutable`), while `index.html` has no-cache for instant release propagation. Custom error responses map 403/404 to `/index.html` with HTTP 200 for client-side routing.
+- **CloudFront / ALB for API Routing**: Dynamic requests (`/api/*` and `/health`) bypass edge caching (`CachingDisabled`) and route directly to the ALB / Caddy reverse proxy with all viewer headers and cookies preserved.
+- **Infrastructure as Code**: Terraform module in `infra/terraform/modules/cloudfront_s3_spa` and CloudFormation template in `infra/cloudformation/pillar-spa-cloudfront.yml`.
+- **Frontend S3 Deployment**: `bash scripts/deploy-frontend-s3.sh` or automated via `.github/workflows/deploy-frontend-s3.yml`.
+
 ## Individual Docker Builds
 
 ```bash
 pnpm docker:build:api    # Build API image
-pnpm docker:build:web    # Build Web image
+pnpm docker:build:web    # Build Web image (for containerized fallback)
 ```
 
 ## Caddy Reverse Proxy
 
-A `Caddyfile` is configured for reverse proxying in production. It sits in front of the API and web services.
+A `Caddyfile` is configured for reverse proxying. In production, it sits in front of the Fastify API and PillarAI services, acting as the perimeter API gateway.
 
 ## Running Without Docker
 

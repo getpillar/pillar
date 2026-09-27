@@ -52,7 +52,7 @@ export const PaymentApplicationAPI = {
   downloadPdf: async (id: string) => {
     // Generate URL or fetch blob directly
     const response = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/v1/finance/payment-applications/${id}/pdf`,
+      `${import.meta.env.VITE_API_URL || ""}/api/v1/finance/payment-applications/${id}/pdf`,
       {
         method: "GET",
         headers: {

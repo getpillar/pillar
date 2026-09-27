@@ -66,7 +66,7 @@ export function useProgressReports() {
           ? `weekly/pdf?weekStart=${weekStart}`
           : `monthly/pdf?month=${monthStr}`;
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/v1/reports/projects/${projectId}/${urlParam}`,
+        `${import.meta.env.VITE_API_URL || ""}/api/v1/reports/projects/${projectId}/${urlParam}`,
         {
           method: "GET",
           headers: {

@@ -140,7 +140,7 @@ export function useDailyReports() {
   const handleDownloadPdf = async (id: string) => {
     try {
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/v1/daily-reports/${id}/pdf`,
+        `${import.meta.env.VITE_API_URL || ""}/api/v1/daily-reports/${id}/pdf`,
         {
           method: "GET",
           headers: {

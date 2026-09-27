@@ -1,0 +1,245 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Pillar SaaS - CloudFront + S3 for React SPA with ALB API Routing (AWS-1)"
+
+Parameters:
+  Environment:
+    Type: String
+    Default: prod
+    AllowedValues: [prod, staging, dev]
+    Description: Deployment environment
+  DomainName:
+    Type: String
+    Default: pillar.divyanshusoni.com
+    Description: Custom domain name for CloudFront
+  AcmCertificateArn:
+    Type: String
+    Default: ""
+    Description: ACM Certificate ARN in us-east-1 (leave blank to use default cloudfront cert)
+  AlbOriginDomain:
+    Type: String
+    Default: api.pillar.divyanshusoni.com
+    Description: Origin domain name for API / ALB
+  S3BucketName:
+    Type: String
+    Default: pillar-web-spa-prod
+    Description: Name of S3 bucket for React SPA static assets
+
+Conditions:
+  HasCustomCertificate: !Not [!Equals [!Ref AcmCertificateArn, ""]]
+  HasCustomDomain: !Not [!Equals [!Ref DomainName, ""]]
+
+Resources:
+  # ----------------------------------------------------------------------------
+  # Private S3 Bucket for Vite SPA Build Artifacts
+  # ----------------------------------------------------------------------------
+  SpaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref S3BucketName
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - Key: Project
+          Value: Pillar
+        - Key: Environment
+          Value: !Ref Environment
+
+  # ----------------------------------------------------------------------------
+  # CloudFront Origin Access Control (OAC)
+  # ----------------------------------------------------------------------------
+  SpaOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${S3BucketName}-oac"
+        Description: "Origin Access Control for Pillar React SPA S3 Bucket"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # ----------------------------------------------------------------------------
+  # S3 Bucket Policy (Restricting read access to CloudFront OAC only)
+  # ----------------------------------------------------------------------------
+  SpaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SpaBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontServicePrincipalReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "arn:aws:s3:::${SpaBucket}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${CloudFrontDistribution}"
+
+  # ----------------------------------------------------------------------------
+  # Response Headers Policy (Enterprise Security Headers)
+  # ----------------------------------------------------------------------------
+  SecurityResponseHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "pillar-${Environment}-security-headers"
+        Comment: "Enterprise security headers"
+        SecurityHeadersConfig:
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: SAMEORIGIN
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: true
+            Preload: true
+            Override: true
+          XSSProtection:
+            ModeBlock: true
+            Protection: true
+            Override: true
+        CustomHeadersConfig:
+          Items:
+            - Header: Permissions-Policy
+              Value: "camera=(), microphone=(), geolocation=()"
+              Override: true
+
+  # ----------------------------------------------------------------------------
+  # CloudFront Distribution with Dual Origins (S3 for SPA + ALB for API)
+  # ----------------------------------------------------------------------------
+  CloudFrontDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "Pillar SaaS Edge Distribution (${Environment})"
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_100
+        Aliases: !If [HasCustomDomain, [!Ref DomainName], !Ref "AWS::NoValue"]
+        ViewerCertificate:
+          AcmCertificateArn:
+            !If [
+              HasCustomCertificate,
+              !Ref AcmCertificateArn,
+              !Ref "AWS::NoValue",
+            ]
+          CloudFrontDefaultCertificate: !If [HasCustomCertificate, false, true]
+          SslSupportMethod:
+            !If [HasCustomCertificate, "sni-only", !Ref "AWS::NoValue"]
+          MinimumProtocolVersion:
+            !If [HasCustomCertificate, "TLSv1.2_2021", !Ref "AWS::NoValue"]
+
+        # Custom error responses for SPA client-side routing
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+
+        Origins:
+          # Origin 1: S3 Bucket (SPA)
+          - Id: S3-Pillar-SPA
+            DomainName: !GetAtt SpaBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt SpaOAC.Id
+            S3OriginConfig: {}
+
+          # Origin 2: ALB / Backend API
+          - Id: ALB-Pillar-API
+            DomainName: !Ref AlbOriginDomain
+            CustomOriginConfig:
+              HTTPPort: 80
+              HTTPSPort: 443
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+              OriginKeepaliveTimeout: 60
+              OriginReadTimeout: 60
+
+        # Default Behavior: S3 SPA with Security Headers
+        DefaultCacheBehavior:
+          TargetOriginId: S3-Pillar-SPA
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          # Managed-CachingOptimized
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref SecurityResponseHeadersPolicy
+
+        CacheBehaviors:
+          # Behavior 1: Static Hashed Assets (/assets/*) - 1 Year Immutable Cache
+          - PathPattern: /assets/*
+            TargetOriginId: S3-Pillar-SPA
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            # Managed-CachingOptimized
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref SecurityResponseHeadersPolicy
+
+          # Behavior 2: HTML Entrypoint (/index.html) - No Stale Cache
+          - PathPattern: /index.html
+            TargetOriginId: S3-Pillar-SPA
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            # Managed-CachingDisabled
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            ResponseHeadersPolicyId: !Ref SecurityResponseHeadersPolicy
+
+          # Behavior 3: Dynamic API Routes (/api/*) - Pass-through to ALB
+          - PathPattern: /api/*
+            TargetOriginId: ALB-Pillar-API
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            # Managed-CachingDisabled
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            # Managed-AllViewerExceptHostHeader
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+
+          # Behavior 4: Health Check (/health)
+          - PathPattern: /health
+            TargetOriginId: ALB-Pillar-API
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS]
+            CachedMethods: [GET, HEAD]
+            Compress: false
+            # Managed-CachingDisabled
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            # Managed-AllViewerExceptHostHeader
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+
+Outputs:
+  CloudFrontDistributionId:
+    Description: CloudFront Distribution ID
+    Value: !Ref CloudFrontDistribution
+    Export:
+      Name: !Sub "${AWS::StackName}-DistributionId"
+  CloudFrontDomainName:
+    Description: CloudFront Distribution Domain Name
+    Value: !GetAtt CloudFrontDistribution.DomainName
+  S3BucketName:
+    Description: S3 Bucket Name for React SPA
+    Value: !Ref SpaBucket
