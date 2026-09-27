@@ -19,49 +19,59 @@ export const generateProjectForecast = async (
   }
 
   const now = new Date();
-  // Fetch Signals
-  // Task Velocity
-  const tasks = await prisma.task.aggregate({
-    where: { projectId, tenantId },
-    _count: { _all: true },
-  });
-  const completedTasks = await prisma.task.aggregate({
-    where: { projectId, tenantId, status: "completed" },
-    _count: { _all: true },
-  });
 
-  // Open RFIs
-  const openRfis = await prisma.rFI.count({
-    where: {
-      projectId,
-      tenantId,
-      status: { notIn: ["closed", "void", "answered"] },
-    },
-  });
+  // Fetch Signals concurrently (DB-3: eliminate sequential query round trips)
+  const [
+    tasks,
+    completedTasks,
+    openRfis,
+    weatherDelays,
+    expenses,
+    changeOrders,
+  ] = await Promise.all([
+    // Task total velocity
+    prisma.task.aggregate({
+      where: { projectId, tenantId, deletedAt: null },
+      _count: { _all: true },
+    }),
+    // Task completed velocity
+    prisma.task.aggregate({
+      where: { projectId, tenantId, status: "completed", deletedAt: null },
+      _count: { _all: true },
+    }),
+    // Open RFIs
+    prisma.rFI.count({
+      where: {
+        projectId,
+        tenantId,
+        deletedAt: null,
+        status: { notIn: ["closed", "void", "answered"] },
+      },
+    }),
+    // Weather Delays
+    prisma.weatherDelay.aggregate({
+      where: { projectId, tenantId, deletedAt: null },
+      _sum: { hoursLost: true },
+    }),
+    // Financials: Expenses
+    prisma.expense.aggregate({
+      where: {
+        projectId,
+        tenantId,
+        deletedAt: null,
+        status: { not: "rejected" },
+      },
+      _sum: { amount: true },
+    }),
+    // Financials: Approved Change Orders
+    prisma.changeOrder.aggregate({
+      where: { projectId, tenantId, deletedAt: null, status: "approved" },
+      _sum: { approvedCost: true },
+    }),
+  ]);
 
-  // Weather Delays
-  const weatherDelays = await prisma.weatherDelay.aggregate({
-    where: { projectId, tenantId },
-    _sum: { hoursLost: true },
-  });
   const totalWeatherDelayHours = Number(weatherDelays._sum.hoursLost || 0);
-
-  // Financials
-  const expenses = await prisma.expense.aggregate({
-    where: {
-      projectId,
-      tenantId,
-      deletedAt: null,
-      status: { not: "rejected" },
-    },
-    _sum: { amount: true },
-  });
   const totalExpenses = Number(expenses._sum.amount || 0);
-
-  const changeOrders = await prisma.changeOrder.aggregate({
-    where: { projectId, tenantId, deletedAt: null, status: "approved" },
-    _sum: { approvedCost: true },
-  });
   const totalCOs = Number(changeOrders._sum.approvedCost || 0);
 
   const inputs = {
