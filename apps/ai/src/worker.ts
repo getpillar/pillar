@@ -1,16 +1,27 @@
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
-import { createRedisConnection } from "@/common/redis.js";
-import { logger } from "@/common/logger.js";
+import { createRedisConnection } from "./common/redis.js";
+import { logger } from "./common/logger.js";
 import { pillarAIConfig } from "@pillar/config";
 import { prisma, tenantContext } from "@pillar/database";
 import {
   acquireTenantConcurrency,
   releaseTenantConcurrency,
-} from "@/common/tenant-concurrency.js";
+} from "./common/tenant-concurrency.js";
 import { autoResolveExpiredCards } from "./domain/card-expiration.service.js";
 
-import { analyzeDomainEventWorkflow } from "@/mastra/workflows/analyze-domain-event.workflow.js";
+import { analyzeDomainEventWorkflow } from "./mastra/workflows/analyze-domain-event.workflow.js";
+import { shouldStartPillarAIWorker } from "./common/startup-guard.js";
+export { shouldStartPillarAIWorker };
+
+const isDirectExecution =
+  import.meta.url === `file://${process.argv[1]}` ||
+  Boolean(process.argv[1]?.endsWith("worker.js")) ||
+  Boolean(process.argv[1]?.endsWith("worker.ts"));
+
+if (isDirectExecution && !shouldStartPillarAIWorker()) {
+  process.exit(0);
+}
 
 const connection = createRedisConnection();
 
