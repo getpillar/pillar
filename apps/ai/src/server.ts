@@ -6,6 +6,7 @@ import sensible from "@fastify/sensible";
 import { pillarAIConfig, serverConfig } from "@pillar/config";
 import { prisma, setDbLogger } from "@pillar/database";
 import { logger } from "./common/logger.js";
+import { shouldStartPillarAIServer } from "./common/startup-guard.js";
 import {
   llmCircuitBreaker,
   isProviderOutageError,
@@ -703,7 +704,13 @@ export async function buildApp() {
 const PORT = pillarAIConfig.port || 4100;
 const HOST = serverConfig.host || "0.0.0.0";
 
-async function start() {
+export { shouldStartPillarAIServer };
+
+export async function start() {
+  if (!shouldStartPillarAIServer()) {
+    process.exit(0);
+  }
+
   const app = await buildApp();
 
   const shutdown = async (signal: string) => {
@@ -731,6 +738,11 @@ async function start() {
 }
 
 // Start if run directly
-if (import.meta.url === `file://${process.argv[1]}`) {
+const isDirectExecution =
+  import.meta.url === `file://${process.argv[1]}` ||
+  Boolean(process.argv[1]?.endsWith("server.js")) ||
+  Boolean(process.argv[1]?.endsWith("server.ts"));
+
+if (isDirectExecution) {
   start();
 }
