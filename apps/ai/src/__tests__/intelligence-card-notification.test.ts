@@ -187,6 +187,7 @@ describe("Intelligence Card Notification Service Unit Tests (Phase 2 Task 2.3)",
           removeOnComplete: true,
           attempts: 3,
           backoff: { type: "exponential", delay: 1000 },
+          removeOnFail: { count: 100 },
         },
       );
     });
