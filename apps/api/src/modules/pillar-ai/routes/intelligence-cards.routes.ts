@@ -1006,9 +1006,11 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
         userId: userId || null,
       },
       {
+        jobId: eventId,
         attempts: 3,
         backoff: { type: "exponential", delay: 2000 },
         removeOnComplete: true,
+        removeOnFail: { count: 100 },
       },
     );
 
