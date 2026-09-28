@@ -1,7 +1,7 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { searchDocumentVectors } from "../../domain/embedding.service.js";
-import { traceAsync } from "@/common/tracer.js";
+import { traceAsync } from "../../common/tracer.js";
 
 const DocumentSearchResultSchema = z.object({
   documentId: z.string(),

@@ -3,14 +3,33 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import sensible from "@fastify/sensible";
+import { z } from "zod";
 import { pillarAIConfig, serverConfig } from "@pillar/config";
-import { prisma, setDbLogger } from "@pillar/database";
+import { prisma, setDbLogger, tenantContext } from "@pillar/database";
 import { logger } from "./common/logger.js";
 import { shouldStartPillarAIServer } from "./common/startup-guard.js";
 import {
   llmCircuitBreaker,
   isProviderOutageError,
 } from "./common/circuit-breaker.js";
+import { traceAsync, formatTraceparent } from "./common/tracer.js";
+import {
+  sanitizeInputText,
+  validateOutput,
+  filterOutputContent,
+} from "./domain/guardrails.js";
+import { buildChatPrompt } from "./domain/prompt-templates.js";
+import { formatProjectMemoryContext } from "./domain/project-memory.service.js";
+import { formatOrgLearningContext } from "./domain/org-learning.service.js";
+import { computePromptHash } from "./domain/prompt-hash.js";
+import {
+  getCachedChatResponse,
+  setCachedChatResponse,
+} from "./domain/prompt-cache.service.js";
+import { constructionPMAgent } from "./mastra/agents/construction-pm.agent.js";
+import { ingestDocumentChunks } from "./domain/embedding.service.js";
+import { processHumanApproval } from "./domain/autonomous-approval.service.js";
+import { evaluateProjectAIHealth } from "./domain/project-health-evaluator.service.js";
 
 setDbLogger(logger);
 
@@ -151,8 +170,6 @@ export async function buildApp() {
       });
     }
 
-    const { traceAsync, formatTraceparent } =
-      await import("./common/tracer.js");
     const traceparentHeader = request.headers.traceparent as string | undefined;
 
     return traceAsync(
@@ -171,22 +188,6 @@ export async function buildApp() {
           "traceparent",
           formatTraceparent(span.traceId, span.spanId),
         );
-
-        const { sanitizeInputText, validateOutput, filterOutputContent } =
-          await import("./domain/guardrails.js");
-        const { buildChatPrompt } =
-          await import("./domain/prompt-templates.js");
-        const { formatProjectMemoryContext } =
-          await import("./domain/project-memory.service.js");
-        const { formatOrgLearningContext } =
-          await import("./domain/org-learning.service.js");
-        const { computePromptHash } = await import("./domain/prompt-hash.js");
-        const { getCachedChatResponse, setCachedChatResponse } =
-          await import("./domain/prompt-cache.service.js");
-        const { constructionPMAgent } =
-          await import("./mastra/agents/construction-pm.agent.js");
-        const { tenantContext } = await import("@pillar/database");
-        const { z } = await import("zod");
 
         const sanitizedMessage = sanitizeInputText(message);
         const sanitizedHistory = history
@@ -544,8 +545,6 @@ export async function buildApp() {
       );
     }
 
-    const { traceAsync, formatTraceparent } =
-      await import("./common/tracer.js");
     const traceparentHeader = request.headers.traceparent as string | undefined;
 
     return traceAsync(
@@ -564,9 +563,6 @@ export async function buildApp() {
           "traceparent",
           formatTraceparent(span.traceId, span.spanId),
         );
-
-        const { ingestDocumentChunks } =
-          await import("./domain/embedding.service.js");
 
         try {
           const { chunksIngested } = await ingestDocumentChunks({
@@ -617,8 +613,6 @@ export async function buildApp() {
       );
     }
 
-    const { traceAsync, formatTraceparent } =
-      await import("./common/tracer.js");
     const traceparentHeader = request.headers.traceparent as string | undefined;
 
     return traceAsync(
@@ -637,9 +631,6 @@ export async function buildApp() {
           "traceparent",
           formatTraceparent(span.traceId, span.spanId),
         );
-
-        const { processHumanApproval } =
-          await import("./domain/autonomous-approval.service.js");
 
         try {
           const result = await processHumanApproval({
@@ -705,8 +696,6 @@ export async function buildApp() {
         return reply.badRequest("projectId is required");
       }
 
-      const { traceAsync, formatTraceparent } =
-        await import("./common/tracer.js");
       const traceparentHeader = request.headers.traceparent as
         | string
         | undefined;
@@ -722,9 +711,6 @@ export async function buildApp() {
             "traceparent",
             formatTraceparent(span.traceId, span.spanId),
           );
-
-          const { evaluateProjectAIHealth } =
-            await import("./domain/project-health-evaluator.service.js");
 
           try {
             const assessment = await evaluateProjectAIHealth({

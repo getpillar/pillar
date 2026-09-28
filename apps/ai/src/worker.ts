@@ -11,6 +11,8 @@ import {
 import { autoResolveExpiredCards } from "./domain/card-expiration.service.js";
 
 import { analyzeDomainEventWorkflow } from "./mastra/workflows/analyze-domain-event.workflow.js";
+import { extractDocumentContent } from "./domain/document-extractor.service.js";
+import { ingestDocumentChunks } from "./domain/embedding.service.js";
 import { shouldStartPillarAIWorker } from "./common/startup-guard.js";
 export { shouldStartPillarAIWorker };
 
@@ -121,11 +123,6 @@ const jobProcessor = async (job: Job) => {
             { documentId, documentName, documentType, tenantId, projectId },
             "[PillarAI Worker] Processing automated document embedding",
           );
-
-          const { extractDocumentContent } =
-            await import("./domain/document-extractor.service.js");
-          const { ingestDocumentChunks } =
-            await import("./domain/embedding.service.js");
 
           const content = await extractDocumentContent({
             documentName,
