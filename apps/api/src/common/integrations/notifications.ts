@@ -63,6 +63,7 @@ export async function notifyUsers(
 ) {
   await notificationsQueue.add("process-notifications", input, {
     removeOnComplete: true,
+    removeOnFail: { count: 100 },
     attempts: 3,
     backoff: { type: "exponential", delay: 1000 },
   });
@@ -161,6 +162,7 @@ export async function processNotificationsWork(
           attempts: 3,
           backoff: { type: "exponential", delay: 2000 },
           removeOnComplete: true,
+          removeOnFail: { count: 100 },
         },
       },
     ];

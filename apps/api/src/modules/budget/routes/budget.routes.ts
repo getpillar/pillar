@@ -316,6 +316,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         },
         {
           removeOnComplete: true,
+          removeOnFail: { count: 100 },
         },
       );
 

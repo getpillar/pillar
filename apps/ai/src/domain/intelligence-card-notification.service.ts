@@ -165,6 +165,7 @@ export async function dispatchIntelligenceCardNotification(
       removeOnComplete: true,
       attempts: 3,
       backoff: { type: "exponential", delay: 1000 },
+      removeOnFail: { count: 100 },
     });
 
     logger.info(
