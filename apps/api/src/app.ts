@@ -7,6 +7,7 @@ import jwt from "@fastify/jwt";
 import sensible from "@fastify/sensible";
 import rateLimit from "@fastify/rate-limit";
 import etag from "@fastify/etag";
+import compress from "@fastify/compress";
 import fastifyCookie from "@fastify/cookie";
 import fastifyRawBody from "fastify-raw-body";
 import fastifyMultipart from "@fastify/multipart";
@@ -176,6 +177,11 @@ export async function buildApp() {
     credentials: true,
   });
   await app.register(sensible);
+  await app.register(compress, {
+    global: true,
+    threshold: 1024,
+    encodings: ["gzip", "deflate"],
+  });
   await app.register(etag);
   await app.register(jwt, {
     secret: authConfig.jwtSecret,
