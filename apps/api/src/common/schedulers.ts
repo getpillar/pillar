@@ -4,6 +4,7 @@ import { logger } from "./logger.js";
 export const SCHEDULED_JOBS = {
   CLEANUP_EXPIRED_TOKENS: "cleanup-expired-tokens",
   PRECOMPUTE_ANALYTICS: "precompute-analytics",
+  ARCHIVE_AUDIT_LOGS: "archive-audit-logs",
 } as const;
 
 /**
@@ -24,6 +25,18 @@ export async function registerRecurringJobs(): Promise<void> {
       },
     );
 
+    // Schedule daily audit log archival and pruning (> 90 days) at 4:00 AM UTC (STG-1)
+    await systemQueue.add(
+      SCHEDULED_JOBS.ARCHIVE_AUDIT_LOGS,
+      {},
+      {
+        repeat: { pattern: "0 4 * * *" },
+        jobId: "recurring:archive-audit-logs",
+        removeOnComplete: true,
+        removeOnFail: 10,
+      },
+    );
+
     // Schedule periodic analytics precomputation every 10 minutes to maintain warm cache
     await systemQueue.add(
       SCHEDULED_JOBS.PRECOMPUTE_ANALYTICS,
@@ -37,7 +50,7 @@ export async function registerRecurringJobs(): Promise<void> {
     );
 
     logger.info(
-      "[Scheduler] Registered recurring jobs: cleanup-expired-tokens (0 3 * * *), precompute-analytics (*/10 * * * *)",
+      "[Scheduler] Registered recurring jobs: cleanup-expired-tokens (0 3 * * *), archive-audit-logs (0 4 * * *), precompute-analytics (*/10 * * * *)",
     );
   } catch (error) {
     logger.error(

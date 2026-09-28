@@ -244,6 +244,19 @@ const jobProcessor = async (job: Job) => {
         );
         break;
       }
+      case SCHEDULED_JOBS.ARCHIVE_AUDIT_LOGS: {
+        logger.info(
+          "[Worker] Running scheduled audit log archival and pruning (STG-1)",
+        );
+        const { AuditArchivalService } =
+          await import("@/modules/audit/services/audit-archival.service.js");
+        const summary =
+          await AuditArchivalService.archiveAllTenantsAuditLogs(prisma);
+        logger.info(
+          `[Worker] Audit log archival complete. Tenants: ${summary.processedTenants}/${summary.totalTenants}, Archived: ${summary.totalArchived}, Pruned: ${summary.totalPruned}, Compressed Bytes: ${summary.totalBytesCompressed}`,
+        );
+        break;
+      }
       case SCHEDULED_JOBS.PRECOMPUTE_ANALYTICS: {
         logger.info("[Worker] Running scheduled analytics pre-computation");
         const tenants = await prisma.tenant.findMany({
