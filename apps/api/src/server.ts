@@ -44,6 +44,10 @@ async function start() {
 
   try {
     await app.listen({ port: PORT, host: HOST });
+    // Coordinate Node.js keep-alive timeouts with reverse proxies (Caddy/ALB)
+    // keepAliveTimeout (65s) > proxy keepalive (60s) prevents intermittent 502 race conditions
+    app.server.keepAliveTimeout = 65000;
+    app.server.headersTimeout = 66000;
     app.log.info(`🚀 Server running at http://${HOST}:${PORT}`);
   } catch (err) {
     app.log.error(err);

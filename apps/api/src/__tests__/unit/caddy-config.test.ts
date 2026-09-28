@@ -79,4 +79,42 @@ describe("Caddy Configuration Hardening (P1-14)", () => {
     );
     expect(caddyBlock).toMatch(/depends_on:[^}]*-\s*ai/s);
   });
+
+  describe("HTTP/2 & Keep-Alive Multiplexing (NET-2)", () => {
+    const nginxConfPath = path.join(rootDir, "apps/web/nginx.conf");
+    const serverPath = path.join(rootDir, "apps/api/src/server.ts");
+
+    it("configures Caddy global servers options for h1 and h2c cleartext multiplexing", () => {
+      const content = fs.readFileSync(caddyfilePath, "utf-8");
+      expect(content).toMatch(/servers\s*\{[^}]*protocols\s+h1\s+h2c/s);
+    });
+
+    it("configures persistent HTTP keepalive connection pooling on Caddy reverse_proxy upstreams", () => {
+      const content = fs.readFileSync(caddyfilePath, "utf-8");
+      // All main upstreams must have transport http keepalive configured
+      expect(content).toMatch(
+        /reverse_proxy\s+api:4000\s*\{[^}]*transport\s+http\s*\{[^}]*keepalive\s+90s/s,
+      );
+      expect(content).toMatch(
+        /reverse_proxy\s+pillar-ai:4100\s*\{[^}]*transport\s+http\s*\{[^}]*keepalive\s+90s/s,
+      );
+      expect(content).toMatch(
+        /reverse_proxy\s+web:80\s*\{[^}]*transport\s+http\s*\{[^}]*keepalive\s+90s/s,
+      );
+    });
+
+    it("configures keepalive connection reuse in apps/web/nginx.conf", () => {
+      expect(fs.existsSync(nginxConfPath)).toBe(true);
+      const content = fs.readFileSync(nginxConfPath, "utf-8");
+      expect(content).toMatch(/keepalive_timeout\s+65s;/);
+      expect(content).toMatch(/keepalive_requests\s+1000;/);
+    });
+
+    it("configures synchronized keepAliveTimeout and headersTimeout in apps/api/src/server.ts", () => {
+      expect(fs.existsSync(serverPath)).toBe(true);
+      const content = fs.readFileSync(serverPath, "utf-8");
+      expect(content).toMatch(/app\.server\.keepAliveTimeout\s*=\s*65000;/);
+      expect(content).toMatch(/app\.server\.headersTimeout\s*=\s*66000;/);
+    });
+  });
 });
