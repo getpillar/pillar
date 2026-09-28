@@ -1,6 +1,7 @@
 import { prisma, Prisma } from "@pillar/database";
 import { pillarAIQueue } from "@/common/queues.js";
 import { logger } from "@/common/logger.js";
+import { redis } from "@/common/redis.js";
 import { pillarAIConfig } from "@pillar/config";
 import { randomUUID } from "node:crypto";
 import { classifyMutation } from "@pillar/shared";
@@ -8,6 +9,10 @@ import { classifyMutation } from "@pillar/shared";
 // In-memory sliding window cache to deduplicate event bursts on the same entity
 const recentEvents = new Map<string, number>();
 const DEDUP_WINDOW_MS = 5_000; // 5-second deduplication window
+
+export function clearRecentEventsForTesting() {
+  recentEvents.clear();
+}
 
 function cleanupExpiredDedupKeys(now: number) {
   if (recentEvents.size > 500) {
@@ -25,10 +30,11 @@ export async function classifyAndPublish(
   data: Record<string, unknown> | null,
   tenantId?: string,
   userId?: string | null,
+  oldData?: Record<string, unknown> | null,
 ) {
   if (!pillarAIConfig.enabled || !tenantId || !data) return;
 
-  const eventType = classifyMutation(model, operation, null, data);
+  const eventType = classifyMutation(model, operation, oldData || null, data);
   if (!eventType) return;
 
   const projectId = (data.projectId as string) || undefined;
@@ -42,16 +48,40 @@ export async function classifyAndPublish(
 
   cleanupExpiredDedupKeys(now);
 
+  // Multi-tier deduplication (AI-1):
+  // 1. Distributed Redis SETNX with 5s TTL across all API cluster nodes
+  let isDuplicate = false;
+  try {
+    if (redis.status === "ready" || redis.status === "connect") {
+      const setNxResult = await redis.set(
+        `dedup:ai:event:${dedupKey}`,
+        "1",
+        "EX",
+        5,
+        "NX",
+      );
+      if (!setNxResult) {
+        isDuplicate = true;
+      }
+    }
+  } catch {
+    // Non-fatal: Fail open to local in-memory sliding window on Redis network errors
+  }
+
+  // 2. Local in-memory sliding window check
   const lastSeen = recentEvents.get(dedupKey);
   if (lastSeen && now - lastSeen < DEDUP_WINDOW_MS) {
+    isDuplicate = true;
+  }
+  recentEvents.set(dedupKey, now);
+
+  if (isDuplicate) {
     logger.debug(
       { dedupKey, eventType, tenantId },
-      "[PillarAI Publisher] Skipping duplicate domain event burst within deduplication window",
+      "[PillarAI Publisher] Skipping duplicate domain event burst within deduplication window (AI-1)",
     );
     return;
   }
-
-  recentEvents.set(dedupKey, now);
 
   const eventId = `evt_${randomUUID()}`;
 
@@ -70,7 +100,7 @@ export async function classifyAndPublish(
       },
     });
 
-    // 2. Non-blocking async queue dispatch (Fire-and-forget BullMQ enqueue to unblock API caller)
+    // 2. Non-blocking async queue dispatch with deterministic jobId for queue-level deduplication (AI-1)
     pillarAIQueue
       .add(
         "run-ai-analysis",
@@ -82,9 +112,11 @@ export async function classifyAndPublish(
           userId: userId || null,
         },
         {
+          jobId: eventId,
           attempts: 3,
           backoff: { type: "exponential", delay: 2000 },
           removeOnComplete: true,
+          removeOnFail: { count: 100 },
         },
       )
       .then(() => {

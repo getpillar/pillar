@@ -9,7 +9,7 @@ export function classifyMutation(
   oldData?: Record<string, unknown> | null,
   newData?: Record<string, unknown> | null,
 ): DomainEventType | null {
-  if (!["create", "update"].includes(operation)) {
+  if (!["create", "update"].includes(operation.toLowerCase())) {
     return null;
   }
 

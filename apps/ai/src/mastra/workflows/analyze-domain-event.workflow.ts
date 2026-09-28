@@ -34,6 +34,7 @@ export const stepHydrateEvent = createStep({
     projectId: z.string().optional(),
     eventType: z.string(),
     payload: z.record(z.unknown()),
+    isAlreadyProcessed: z.boolean().default(false),
   }),
   execute: async ({ inputData }) => {
     return traceAsync(
@@ -51,7 +52,10 @@ export const stepHydrateEvent = createStep({
           where: { eventId },
         });
 
-        if (outboxRecord) {
+        // Idempotency guard (AI-1): Check if outbox event was already processed/delivered
+        const isAlreadyProcessed = outboxRecord?.status === "delivered";
+
+        if (outboxRecord && !isAlreadyProcessed) {
           await prisma.domainEventOutbox.update({
             where: { id: outboxRecord.id },
             data: { status: "processing" },
@@ -69,6 +73,7 @@ export const stepHydrateEvent = createStep({
             inputData.projectId || (sanitized.projectId as string) || undefined,
           eventType,
           payload: sanitized,
+          isAlreadyProcessed,
         };
       },
     );
@@ -83,6 +88,7 @@ export const stepAssessSeverity = createStep({
     projectId: z.string().optional(),
     eventType: z.string(),
     payload: z.record(z.unknown()),
+    isAlreadyProcessed: z.boolean().optional(),
   }),
   outputSchema: z.object({
     shouldAnalyze: z.boolean(),
@@ -104,7 +110,21 @@ export const stepAssessSeverity = createStep({
         },
       },
       async () => {
-        const { eventType, payload } = inputData;
+        const { eventType, payload, isAlreadyProcessed } = inputData;
+
+        // Skip LLM reasoning if event was already delivered to prevent duplicate token costs (AI-1)
+        if (isAlreadyProcessed) {
+          logger.info(
+            { eventId: inputData.eventId, tenantId: inputData.tenantId },
+            "[Workflow] Event already delivered. Skipping duplicate LLM reasoning to prevent double AI cost (AI-1).",
+          );
+          return {
+            shouldAnalyze: false,
+            severity: "info",
+            ...inputData,
+          };
+        }
+
         const severity = assessEventSeverity(
           eventType as DomainEventType,
           payload,

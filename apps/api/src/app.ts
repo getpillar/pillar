@@ -237,12 +237,14 @@ export async function buildApp() {
     tenantId,
     userId,
     newData,
+    oldData,
   }: {
     model: string;
     operation: string;
     tenantId: string;
     userId?: string;
     newData?: unknown;
+    oldData?: unknown;
   }) => {
     app.log.debug(
       `[Cache] Event-driven invalidation for ${model} (${operation}) in tenant ${tenantId}`,
@@ -256,6 +258,7 @@ export async function buildApp() {
           (newData as Record<string, unknown>) || null,
           tenantId,
           userId,
+          (oldData as Record<string, unknown>) || null,
         )
         .catch((e) =>
           app.log.error(
