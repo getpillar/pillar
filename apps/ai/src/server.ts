@@ -181,6 +181,8 @@ export async function buildApp() {
         const { formatOrgLearningContext } =
           await import("./domain/org-learning.service.js");
         const { computePromptHash } = await import("./domain/prompt-hash.js");
+        const { getCachedChatResponse, setCachedChatResponse } =
+          await import("./domain/prompt-cache.service.js");
         const { constructionPMAgent } =
           await import("./mastra/agents/construction-pm.agent.js");
         const { tenantContext } = await import("@pillar/database");
@@ -350,7 +352,50 @@ export async function buildApp() {
           return;
         }
 
-        // Non-streaming fallback
+        // Non-streaming: Check prompt-level deduplication cache
+        const cachedResult = await getCachedChatResponse(
+          tenantId,
+          projectId,
+          promptHash,
+        );
+
+        if (cachedResult) {
+          app.log.info(
+            { tenantId, projectId, promptHash },
+            "[PromptCache] Cache hit for promptHash. Returning cached LLM response (AI-2)",
+          );
+
+          const durationMs = Date.now() - startTime;
+          const runLog = await prisma.pillarAIRunLog.create({
+            data: {
+              tenantId,
+              projectId,
+              triggerEventId: null,
+              status: "cache_hit",
+              durationMs,
+              modelUsed: cachedResult.modelUsed || "google/gemini-2.5-flash",
+              promptHash,
+              inputTokens: 0,
+              outputTokens: 0,
+              estimatedCostUsd: 0,
+              error: null,
+            },
+          });
+
+          return {
+            response: cachedResult.response,
+            usage: cachedResult.usage || {
+              inputTokens: 0,
+              outputTokens: 0,
+              estimatedCostUsd: 0,
+            },
+            runId: runLog.id,
+            cached: true,
+            timestamp: new Date().toISOString(),
+          };
+        }
+
+        // Cache miss: Execute agent reasoning
         try {
           await tenantContext.run({ tenantId, userId }, async () => {
             const response = await constructionPMAgent.generate(prompt, {
@@ -442,6 +487,22 @@ export async function buildApp() {
           },
         });
 
+        // Cache valid successful non-streaming responses for 15 minutes (AI-2)
+        if (status === "success" && responseText) {
+          await setCachedChatResponse(tenantId, projectId, promptHash, {
+            response: responseText,
+            usage: {
+              inputTokens,
+              outputTokens,
+              estimatedCostUsd,
+            },
+            modelUsed:
+              (constructionPMAgent.model as string) ||
+              "google/gemini-2.5-flash",
+            cachedAt: new Date().toISOString(),
+          });
+        }
+
         return {
           response: responseText,
           usage: {
@@ -450,6 +511,7 @@ export async function buildApp() {
             estimatedCostUsd,
           },
           runId: runLog.id,
+          cached: false,
           timestamp: new Date().toISOString(),
         };
       },
