@@ -6,12 +6,37 @@ import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import { sendSuccess } from "@/common/utils/response.util.js";
 
+const archiveBodySchema = z.object({
+  retentionDays: z.coerce.number().int().min(30).max(3650).optional(),
+  dryRun: z.boolean().optional(),
+  batchSize: z.coerce.number().int().min(10).max(5000).optional(),
+});
+
 const recordParamSchema = z.object({
   model: z.string(),
   recordId: z.string(),
 });
 
 export const auditRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.post(
+    "/archive",
+    {
+      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const body = archiveBodySchema.parse(request.body || {});
+
+      const { AuditArchivalService } =
+        await import("../services/audit-archival.service.js");
+      const result = await AuditArchivalService.archiveTenantAuditLogs(
+        tenantId,
+        body,
+      );
+      return sendSuccess(reply, result);
+    },
+  );
+
   fastify.get(
     "/",
     {

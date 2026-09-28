@@ -93,6 +93,24 @@ export class StorageService {
     }
     return false;
   }
+
+  /**
+   * Save a buffer (e.g. gzipped audit archive) to cold storage
+   */
+  async saveArchiveBuffer(
+    relativePath: string,
+    buffer: Buffer,
+  ): Promise<{ storagePath: string; sizeBytes: number }> {
+    const fullPath = path.join(this.baseDir, relativePath);
+    const parentDir = path.dirname(fullPath);
+    this.ensureDirectoryExists(parentDir);
+
+    await fs.promises.writeFile(fullPath, buffer);
+    return {
+      storagePath: relativePath,
+      sizeBytes: buffer.length,
+    };
+  }
 }
 
 export const storageService = new StorageService();
