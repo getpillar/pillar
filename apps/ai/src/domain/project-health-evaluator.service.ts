@@ -18,6 +18,7 @@ import {
 import { filterOutputContent, filterObjectContent } from "./guardrails.js";
 import { logger } from "../common/logger.js";
 import { traceAsync } from "../common/tracer.js";
+import { constructionPMAgent } from "../mastra/agents/construction-pm.agent.js";
 
 export interface EvaluateProjectHealthOptions {
   tenantId: string;
@@ -401,9 +402,6 @@ Respond ONLY with the executive assessment paragraph. Do not add headers, bullet
 
           const controller = new AbortController();
           const timeoutId = setTimeout(() => controller.abort(), 6_000);
-
-          const { constructionPMAgent } =
-            await import("../mastra/agents/construction-pm.agent.js");
 
           const response = await constructionPMAgent
             .generate(prompt, {
