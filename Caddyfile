@@ -1,11 +1,21 @@
-# ==============================================================================
+# Allows Caddy listeners to negotiate both HTTP/1.1 and HTTP/2 Cleartext (h2c) 
+{
+    servers {
+        protocols h1 h2c
+    }
+}
+
 # AWS ALB Target Group Unencrypted Health Check Listener (:80)
 # Prevents 308 redirect failures on ALB health checks to http://<instance-ip>/health
-# ==============================================================================
 :80 {
     @health path /health /api/health
     handle @health {
-        reverse_proxy api:4000
+        reverse_proxy api:4000 {
+            transport http {
+                keepalive 90s
+                keepalive_idle_conns 100
+            }
+        }
     }
 
     handle {
@@ -13,10 +23,9 @@
     }
 }
 
-# ==============================================================================
+
 # HTTPS Primary Perimeter Gateway
 # Serves both primary app domain and backend API origin domain
-# ==============================================================================
 pillar.divyanshusoni.com, api.pillar.divyanshusoni.com {
     encode gzip zstd
 
@@ -46,6 +55,7 @@ pillar.divyanshusoni.com, api.pillar.divyanshusoni.com {
     # In AWS Production, CloudFront routes SPA traffic directly to S3.
     # Caddy acts as the perimeter gateway for dynamic API and AI service traffic.
     # flush_interval -1 ensures unbuffered SSE and LLM token streaming.
+    # transport http keepalive ensures persistent connection pooling and multiplexing.
     # ==========================================================================
 
     # AI Service Reverse Proxy (must precede general /api/* route)
@@ -53,6 +63,10 @@ pillar.divyanshusoni.com, api.pillar.divyanshusoni.com {
         uri strip_prefix /api/ai
         reverse_proxy pillar-ai:4100 {
             flush_interval -1
+            transport http {
+                keepalive 90s
+                keepalive_idle_conns 100
+            }
         }
     }
 
@@ -60,17 +74,31 @@ pillar.divyanshusoni.com, api.pillar.divyanshusoni.com {
     route /api/* {
         reverse_proxy api:4000 {
             flush_interval -1
+            transport http {
+                keepalive 90s
+                keepalive_idle_conns 100
+            }
         }
     }
 
     # API Health Check Endpoint
     route /health {
-        reverse_proxy api:4000
+        reverse_proxy api:4000 {
+            transport http {
+                keepalive 90s
+                keepalive_idle_conns 100
+            }
+        }
     }
 
     # Fallback SPA routing (for single-server Docker Compose deployments without S3)
     route {
-        reverse_proxy web:80
+        reverse_proxy web:80 {
+            transport http {
+                keepalive 90s
+                keepalive_idle_conns 100
+            }
+        }
     }
 }
 
