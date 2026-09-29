@@ -35,7 +35,8 @@
         "COOKIE_SECRET",
         "ERP_WEBHOOK_SECRET",
         "SENTRY_DSN",
-        "MAX_BODY_SIZE"
+        "MAX_BODY_SIZE",
+        "LOG_LEVEL"
       ]
     },
     "e2e": {
