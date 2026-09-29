@@ -13,9 +13,12 @@ import { generateRiskRadar } from "@/modules/analytics/services/risk-radar.servi
 import { generateCashFlowForecast } from "@/modules/finance/services/cashflow.service.js";
 import { bulkCreateBudgetItems } from "@/modules/budget/services/budget.service.js";
 import { runComplianceScan } from "@/modules/compliance/domain/compliance-scanner.rules.js";
+import { pLimitMap } from "@/common/utils/async.util.js";
 import { prisma, tenantContext } from "@pillar/database";
 import { logger } from "@/common/logger.js";
 import { registerRecurringJobs, SCHEDULED_JOBS } from "@/common/schedulers.js";
+
+export const DEFAULT_COMPLIANCE_SCAN_CONCURRENCY = 4;
 
 const connection = createRedisConnection();
 
@@ -205,16 +208,57 @@ const jobProcessor = async (job: Job) => {
             `[Worker] Compliance scan completed for ${tenantId}: created ${stats.alertsCreated}, updated ${stats.alertsUpdated}`,
           );
         } else {
+          const startTime = Date.now();
           const tenants = await prisma.tenant.findMany({
             select: { id: true },
           });
-          for (const tenant of tenants) {
+
+          const concurrency = Math.max(
+            1,
+            parseInt(process.env.COMPLIANCE_SCAN_CONCURRENCY || "", 10) ||
+              DEFAULT_COMPLIANCE_SCAN_CONCURRENCY,
+          );
+
+          let totalAlertsCreated = 0;
+          let totalAlertsUpdated = 0;
+          let totalScanned = 0;
+          let totalHighSeverity = 0;
+          let succeededCount = 0;
+          let failedCount = 0;
+
+          await pLimitMap(tenants, concurrency, async (tenant) => {
             await tenantContext.run({ tenantId: tenant.id }, async () => {
-              await runComplianceScan(prisma, tenant.id);
+              try {
+                const stats = await runComplianceScan(prisma, tenant.id);
+                totalAlertsCreated += stats.alertsCreated;
+                totalAlertsUpdated += stats.alertsUpdated;
+                totalScanned += stats.totalScanned;
+                totalHighSeverity += stats.highSeverityCount;
+                succeededCount++;
+              } catch (err) {
+                failedCount++;
+                logger.error(
+                  { err, tenantId: tenant.id },
+                  `[Worker] Compliance scan failed for tenant ${tenant.id}`,
+                );
+              }
             });
-          }
+          });
+
+          const durationMs = Date.now() - startTime;
           logger.info(
-            `[Worker] Global compliance scan completed across ${tenants.length} tenants`,
+            {
+              totalTenants: tenants.length,
+              succeeded: succeededCount,
+              failed: failedCount,
+              alertsCreated: totalAlertsCreated,
+              alertsUpdated: totalAlertsUpdated,
+              totalScanned,
+              highSeverity: totalHighSeverity,
+              concurrency,
+              durationMs,
+            },
+            `[Worker] Global compliance scan completed across ${tenants.length} tenants (${succeededCount} succeeded, ${failedCount} failed) in ${durationMs}ms`,
           );
         }
         break;

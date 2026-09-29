@@ -274,6 +274,82 @@ describe("Background Job Processors (worker.ts)", () => {
     expect(result).toEqual({ success: true });
   });
 
+  it("should isolate tenant failures during global compliance scan and continue processing other tenants", async () => {
+    const { runComplianceScan } =
+      await import("../../modules/compliance/domain/compliance-scanner.rules.js");
+    const { tenantContext } = await import("@pillar/database");
+
+    vi.mocked(prisma.tenant.findMany).mockResolvedValueOnce([
+      { id: "tenant-ok-1" },
+      { id: "tenant-fail" },
+      { id: "tenant-ok-2" },
+    ] as never);
+
+    vi.mocked(runComplianceScan).mockImplementation(
+      async (_prisma, tenantId) => {
+        if (tenantId === "tenant-fail") {
+          throw new Error("Database timeout for tenant-fail");
+        }
+        return {
+          alertsCreated: 2,
+          alertsUpdated: 1,
+          totalScanned: 10,
+          highSeverityCount: 1,
+        };
+      },
+    );
+
+    const job = {
+      id: "job-compliance-isolated",
+      name: "run-compliance-scan",
+      data: {},
+    } as Job;
+
+    const result = await processor(job);
+
+    expect(tenantContext.run).toHaveBeenCalledWith(
+      { tenantId: "tenant-ok-1" },
+      expect.any(Function),
+    );
+    expect(tenantContext.run).toHaveBeenCalledWith(
+      { tenantId: "tenant-fail" },
+      expect.any(Function),
+    );
+    expect(tenantContext.run).toHaveBeenCalledWith(
+      { tenantId: "tenant-ok-2" },
+      expect.any(Function),
+    );
+
+    // Job finishes gracefully with success: true despite single-tenant error
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should process global compliance scan with custom COMPLIANCE_SCAN_CONCURRENCY", async () => {
+    const { runComplianceScan } =
+      await import("../../modules/compliance/domain/compliance-scanner.rules.js");
+
+    process.env.COMPLIANCE_SCAN_CONCURRENCY = "2";
+
+    vi.mocked(prisma.tenant.findMany).mockResolvedValueOnce([
+      { id: "t-1" },
+      { id: "t-2" },
+      { id: "t-3" },
+      { id: "t-4" },
+    ] as never);
+
+    const job = {
+      id: "job-compliance-custom-concurrency",
+      name: "run-compliance-scan",
+      data: {},
+    } as Job;
+
+    const result = await processor(job);
+    expect(result).toEqual({ success: true });
+    expect(runComplianceScan).toHaveBeenCalledTimes(4);
+
+    delete process.env.COMPLIANCE_SCAN_CONCURRENCY;
+  });
+
   it("should process reconcile-erp-webhook job successfully", async () => {
     const job = {
       id: "job-erp-1",
