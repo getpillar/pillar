@@ -335,25 +335,28 @@ const workers = queueNames.map((queueName) => {
   return worker;
 });
 
-// Publish worker heartbeat to Redis every 10 seconds for health check tracking
-const HEARTBEAT_INTERVAL_MS = 10000;
-const HEARTBEAT_TTL_SECONDS = 25;
+// Publish worker heartbeat to Redis for health check tracking
+export const HEARTBEAT_INTERVAL_MS =
+  Number.parseInt(process.env.WORKER_HEARTBEAT_INTERVAL_MS || "", 10) || 30000;
 
-const sendHeartbeat = async () => {
+export const HEARTBEAT_TTL_SECONDS =
+  Number.parseInt(process.env.WORKER_HEARTBEAT_TTL_SECONDS || "", 10) ||
+  Math.ceil((HEARTBEAT_INTERVAL_MS * 2.5) / 1000);
+
+export const sendHeartbeat = async (
+  conn = connection,
+  queues = queueNames,
+  ttlSeconds = HEARTBEAT_TTL_SECONDS,
+) => {
   try {
     const payload = JSON.stringify({
       timestamp: new Date().toISOString(),
       pid: process.pid,
       uptime: process.uptime(),
-      queues: queueNames,
+      queues,
       status: "active",
     });
-    await connection.set(
-      "worker:heartbeat",
-      payload,
-      "EX",
-      HEARTBEAT_TTL_SECONDS,
-    );
+    await conn.set("worker:heartbeat", payload, "EX", ttlSeconds);
   } catch (err) {
     logger.warn({ err }, "[Worker] Failed to publish heartbeat to Redis");
   }
