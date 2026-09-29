@@ -1,25 +1,39 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { cacheService } from "@/plugins/cache.plugin.js";
+import {
+  cacheService,
+  extractNamespaceFromKey,
+  getTenantPartitionSetKey,
+  getTenantNamespacesSetKey,
+  getLegacyTenantSetKey,
+  CACHE_SET_TTL_SECONDS,
+} from "@/plugins/cache.plugin.js";
 import { redis } from "@/common/redis.js";
 import { logger } from "@/common/logger.js";
 
-vi.mock("@/common/redis.js", () => {
-  const mockPipeline = {
-    set: vi.fn().mockReturnThis(),
-    sadd: vi.fn().mockReturnThis(),
-    expire: vi.fn().mockReturnThis(),
-    del: vi.fn().mockReturnThis(),
-    srem: vi.fn().mockReturnThis(),
-    exec: vi.fn().mockResolvedValue([]),
+const { mockPipeline } = vi.hoisted(() => {
+  return {
+    mockPipeline: {
+      set: vi.fn().mockReturnThis(),
+      sadd: vi.fn().mockReturnThis(),
+      expire: vi.fn().mockReturnThis(),
+      del: vi.fn().mockReturnThis(),
+      srem: vi.fn().mockReturnThis(),
+      exec: vi.fn().mockResolvedValue([]),
+    },
   };
+});
 
+vi.mock("@/common/redis.js", () => {
   return {
     redis: {
       get: vi.fn(),
       set: vi.fn(),
       del: vi.fn(),
+      exists: vi.fn().mockResolvedValue(0),
       smembers: vi.fn(),
+      sscan: vi.fn(),
+      scard: vi.fn(),
       pipeline: vi.fn().mockReturnValue(mockPipeline),
     },
   };
@@ -35,9 +49,45 @@ vi.mock("@/common/logger.js", () => {
   };
 });
 
-describe("Cache Plugin (Task L-1: Standardized Logging & Cache Operations)", () => {
+describe("Cache Plugin (MT-1: Model-Partitioned Sets & SSCAN Streaming)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPipeline.exec.mockResolvedValue([]);
+    mockPipeline.set.mockReturnThis();
+    mockPipeline.sadd.mockReturnThis();
+    mockPipeline.expire.mockReturnThis();
+    mockPipeline.del.mockReturnThis();
+    mockPipeline.srem.mockReturnThis();
+    vi.mocked(redis.exists).mockResolvedValue(0);
+  });
+
+  describe("Helper Functions", () => {
+    it("extractNamespaceFromKey correctly extracts namespace across key conventions", () => {
+      expect(extractNamespaceFromKey(["projects", "t1", "list", "abc"])).toBe(
+        "projects",
+      );
+      expect(extractNamespaceFromKey(["Tasks", "t1", "detail", "xyz"])).toBe(
+        "tasks",
+      );
+      expect(
+        extractNamespaceFromKey(["tenant", "t1", "project", "p1", "dashboard"]),
+      ).toBe("project");
+      expect(extractNamespaceFromKey(["analytics", "t1", "summary"])).toBe(
+        "analytics",
+      );
+      expect(extractNamespaceFromKey(["search", "t1", "list", "query"])).toBe(
+        "search",
+      );
+      expect(extractNamespaceFromKey(["single"])).toBe("single");
+    });
+
+    it("generates correct tenant-isolated Redis set keys", () => {
+      expect(getTenantPartitionSetKey("t1", "projects")).toBe(
+        "cache-keys:t1:projects",
+      );
+      expect(getTenantNamespacesSetKey("t1")).toBe("cache-namespaces:t1");
+      expect(getLegacyTenantSetKey("t1")).toBe("cache-keys:t1");
+    });
   });
 
   describe("get", () => {
@@ -78,7 +128,7 @@ describe("Cache Plugin (Task L-1: Standardized Logging & Cache Operations)", () 
   });
 
   describe("set", () => {
-    it("sets key with stringified payload, extracts tenantId, and tracks in set", async () => {
+    it("sets key, extracts tenantId and namespace, and tracks in partitioned sets", async () => {
       const pipeline = redis.pipeline();
       const payload = { id: "task-1", title: "Excavation" };
 
@@ -90,13 +140,23 @@ describe("Cache Plugin (Task L-1: Standardized Logging & Cache Operations)", () 
         "EX",
         600,
       );
+      // Partition set
       expect(pipeline.sadd).toHaveBeenCalledWith(
-        "cache-keys:tenant-123",
+        "cache-keys:tenant-123:tasks",
         "tasks:tenant-123:task-1",
       );
       expect(pipeline.expire).toHaveBeenCalledWith(
-        "cache-keys:tenant-123",
-        86400,
+        "cache-keys:tenant-123:tasks",
+        CACHE_SET_TTL_SECONDS,
+      );
+      // Namespaces tracking set
+      expect(pipeline.sadd).toHaveBeenCalledWith(
+        "cache-namespaces:tenant-123",
+        "tasks",
+      );
+      expect(pipeline.expire).toHaveBeenCalledWith(
+        "cache-namespaces:tenant-123",
+        CACHE_SET_TTL_SECONDS,
       );
       expect(pipeline.exec).toHaveBeenCalled();
     });
@@ -112,12 +172,16 @@ describe("Cache Plugin (Task L-1: Standardized Logging & Cache Operations)", () 
         "EX",
         300,
       );
+      expect(pipeline.sadd).toHaveBeenCalledWith(
+        "cache-keys:tenant-1:keys",
+        "keys:tenant-1:key-1",
+      );
     });
 
     it("logs structured warning when Redis pipeline throws an error", async () => {
       const pipeline = redis.pipeline();
       const pipelineError = new Error("Redis OOM command not allowed");
-      vi.mocked(pipeline.exec).mockRejectedValue(pipelineError);
+      vi.mocked(pipeline.exec).mockRejectedValueOnce(pipelineError);
 
       await cacheService.set("tasks:t1:1", { a: 1 });
 
@@ -149,47 +213,156 @@ describe("Cache Plugin (Task L-1: Standardized Logging & Cache Operations)", () 
   });
 
   describe("invalidateByTenantAndPattern", () => {
-    it("returns early when no keys are tracked for tenant", async () => {
-      vi.mocked(redis.smembers).mockResolvedValue([]);
-
-      await cacheService.invalidateByTenantAndPattern(
-        "tenant-empty",
-        "projects:*",
-      );
-      expect(redis.pipeline).not.toHaveBeenCalled();
-    });
-
-    it("filters keys matching pattern and executes batch del and srem", async () => {
+    it("uses cursor-based SSCAN to stream and delete matching keys from partition", async () => {
       const pipeline = redis.pipeline();
-      vi.mocked(redis.smembers).mockResolvedValue([
-        "projects:tenant-100:list:abc",
-        "projects:tenant-100:detail:123",
-        "budget:tenant-100:list:xyz",
-      ]);
+
+      // Return two pages of SSCAN results: cursor "1" then cursor "0"
+      vi.mocked(redis.sscan)
+        .mockResolvedValueOnce([
+          "1",
+          ["projects:tenant-100:list:abc", "projects:tenant-100:detail:123"],
+        ])
+        .mockResolvedValueOnce(["0", ["projects:tenant-100:list:def"]]);
+      // scard indicates 0 remaining after deletion -> triggers cleanup
+      vi.mocked(redis.scard).mockResolvedValue(0);
 
       await cacheService.invalidateByTenantAndPattern(
         "tenant-100",
         "projects:tenant-100:list:*",
       );
 
+      // Verify SSCAN was called with partition set and MATCH pattern
+      expect(redis.sscan).toHaveBeenCalledWith(
+        "cache-keys:tenant-100:projects",
+        "0",
+        "MATCH",
+        "projects:tenant-100:list:*",
+        "COUNT",
+        250,
+      );
+
+      // Verify batch deletions across iterations
       expect(pipeline.del).toHaveBeenCalledWith("projects:tenant-100:list:abc");
       expect(pipeline.srem).toHaveBeenCalledWith(
-        "cache-keys:tenant-100",
+        "cache-keys:tenant-100:projects",
         "projects:tenant-100:list:abc",
+      );
+      expect(pipeline.del).toHaveBeenCalledWith("projects:tenant-100:list:def");
+      expect(pipeline.srem).toHaveBeenCalledWith(
+        "cache-keys:tenant-100:projects",
+        "projects:tenant-100:list:def",
+      );
+
+      // Verify partition set cleanup when scard returns 0
+      expect(pipeline.del).toHaveBeenCalledWith(
+        "cache-keys:tenant-100:projects",
+      );
+      expect(pipeline.srem).toHaveBeenCalledWith(
+        "cache-namespaces:tenant-100",
+        "projects",
       );
       expect(pipeline.exec).toHaveBeenCalled();
     });
 
-    it("logs structured warning when smembers or pipeline throws", async () => {
-      const smembersError = new Error("CLUSTERDOWN");
-      vi.mocked(redis.smembers).mockRejectedValue(smembersError);
+    it("resolves active namespaces when wildcard pattern is provided", async () => {
+      vi.mocked(redis.smembers).mockResolvedValue([
+        "tasks",
+        "projects",
+        "analytics",
+      ]);
+      vi.mocked(redis.sscan).mockResolvedValue(["0", []]);
+
+      await cacheService.invalidateByTenantAndPattern(
+        "tenant-100",
+        "*task*:tenant-100:list:*",
+      );
+
+      // Should check active namespaces
+      expect(redis.smembers).toHaveBeenCalledWith(
+        "cache-namespaces:tenant-100",
+      );
+      // Should scan tasks partition (matched *task*)
+      expect(redis.sscan).toHaveBeenCalledWith(
+        "cache-keys:tenant-100:tasks",
+        "0",
+        "MATCH",
+        "*task*:tenant-100:list:*",
+        "COUNT",
+        250,
+      );
+      // Should NOT scan projects or analytics partitions
+      expect(redis.sscan).not.toHaveBeenCalledWith(
+        "cache-keys:tenant-100:projects",
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    it("scans legacy set if it exists in Redis for backward compatibility", async () => {
+      const pipeline = redis.pipeline();
+      vi.mocked(redis.exists).mockResolvedValue(1);
+      vi.mocked(redis.sscan)
+        .mockResolvedValueOnce(["0", []]) // partitioned set
+        .mockResolvedValueOnce(["0", ["projects:tenant-100:list:legacy"]]); // legacy set
+
+      await cacheService.invalidateByTenantAndPattern(
+        "tenant-100",
+        "projects:tenant-100:list:*",
+      );
+
+      expect(redis.exists).toHaveBeenCalledWith("cache-keys:tenant-100");
+      expect(redis.sscan).toHaveBeenCalledWith(
+        "cache-keys:tenant-100",
+        "0",
+        "MATCH",
+        "projects:tenant-100:list:*",
+        "COUNT",
+        250,
+      );
+      expect(pipeline.del).toHaveBeenCalledWith(
+        "projects:tenant-100:list:legacy",
+      );
+    });
+
+    it("falls back to smembers if redis.sscan is not available", async () => {
+      const pipeline = redis.pipeline();
+      // Temporarily simulate environment without sscan
+      const originalSscan = redis.sscan;
+      (redis as any).sscan = undefined;
+
+      vi.mocked(redis.smembers).mockResolvedValue([
+        "projects:tenant-200:list:1",
+        "projects:tenant-200:detail:2",
+      ]);
+
+      await cacheService.invalidateByTenantAndPattern(
+        "tenant-200",
+        "projects:tenant-200:list:*",
+      );
+
+      expect(pipeline.del).toHaveBeenCalledWith("projects:tenant-200:list:1");
+      expect(pipeline.srem).toHaveBeenCalledWith(
+        "cache-keys:tenant-200:projects",
+        "projects:tenant-200:list:1",
+      );
+
+      (redis as any).sscan = originalSscan;
+    });
+
+    it("logs structured warning when Redis throws during invalidation", async () => {
+      const scanError = new Error("CLUSTERDOWN Redis is unavailable");
+      vi.mocked(redis.sscan).mockRejectedValue(scanError);
 
       await cacheService.invalidateByTenantAndPattern(
         "tenant-err",
-        "pattern:*",
+        "projects:*",
       );
+
       expect(logger.warn).toHaveBeenCalledWith(
-        { tenantId: "tenant-err", pattern: "pattern:*", err: smembersError },
+        { tenantId: "tenant-err", pattern: "projects:*", err: scanError },
         "Redis invalidateByTenantAndPattern error",
       );
     });
