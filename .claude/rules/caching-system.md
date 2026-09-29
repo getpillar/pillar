@@ -43,7 +43,13 @@ The `generateListCacheKey` function:
 
 ## Tenant-Scoped Cache Sets
 
-Every cached key is also tracked in a Redis Set per tenant (`cache-keys:<tenantId>`). This enables efficient pattern-based invalidation without Redis `SCAN`.
+Cached keys are partitioned by model/namespace per tenant (`cache-keys:<tenantId>:<namespace>`). Active namespaces for each tenant are tracked in `cache-namespaces:<tenantId>`. This structure:
+
+1. Prevents a single monolithic tenant set from growing unbounded.
+2. Isolates invalidations to the specific mutated model partition without scanning or transferring keys from unrelated models.
+3. Uses non-blocking cursor-based `SSCAN` with server-side `MATCH` pattern filtering (in batches of 250) rather than blocking `SMEMBERS`.
+4. Automatically cleans up empty partition sets and deregisters idle namespaces when all keys in a partition are invalidated.
+5. Retains fallback detection for legacy unpartitioned sets (`cache-keys:<tenantId>`) for seamless zero-downtime rolling deployments.
 
 ## Event-Driven Invalidation
 
