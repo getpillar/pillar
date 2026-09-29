@@ -25,6 +25,9 @@ export const envSchema = z
     REDIS_URL: z.string().default("redis://localhost:6379"),
     FRONTEND_URL: z.string().default("http://localhost:3000"),
     SENTRY_DSN: z.string().optional(),
+    LOG_LEVEL: z
+      .enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"])
+      .optional(),
     ENCRYPTION_KEY: z
       .string()
       .regex(
@@ -206,6 +209,7 @@ export const redisConfig = Object.freeze({
 /** Monitoring & observability */
 export const monitoringConfig = Object.freeze({
   sentryDsn: parsed.SENTRY_DSN,
+  logLevel: parsed.LOG_LEVEL,
 });
 
 /** Security: encryption, webhook verification, cookie secret */
