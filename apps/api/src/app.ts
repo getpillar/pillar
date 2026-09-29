@@ -157,9 +157,15 @@ export async function buildApp() {
   app.addHook("onResponse", (request, _reply, done) => {
     const store = tenantContext.getStore();
     if (store?.telemetry && store.telemetry.queryCount > 0) {
-      request.log.info(
-        `[DB Telemetry] ${request.method} ${request.routeOptions.url} - Queries: ${store.telemetry.queryCount}, Slow: ${store.telemetry.slowQueries}`,
-      );
+      if (store.telemetry.slowQueries > 0) {
+        request.log.warn(
+          `[DB Telemetry] ${request.method} ${request.routeOptions.url} - Queries: ${store.telemetry.queryCount}, Slow: ${store.telemetry.slowQueries}`,
+        );
+      } else {
+        request.log.debug(
+          `[DB Telemetry] ${request.method} ${request.routeOptions.url} - Queries: ${store.telemetry.queryCount}, Slow: ${store.telemetry.slowQueries}`,
+        );
+      }
     }
     done();
   });
