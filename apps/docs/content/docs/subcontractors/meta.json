@@ -1,4 +1,9 @@
 {
   "title": "Subcontractors",
-  "pages": ["index", "subcontractor-genome", "subcontractor-portal"]
+  "pages": [
+    "index",
+    "leaderboard",
+    "subcontractor-genome",
+    "subcontractor-portal"
+  ]
 }

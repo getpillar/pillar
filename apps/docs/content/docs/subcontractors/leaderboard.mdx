@@ -1,0 +1,91 @@
+---
+title: Subcontractor Performance Leaderboard
+description: Benchmark trade contractors across projects using quantitative performance scores, on-time delivery rates, defect rates, and safety records in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+The **Subcontractor Leaderboard** (`/subcontractor-analytics`) is a centralized ranking dashboard that evaluates and compares trade partner execution across your entire construction portfolio.
+
+While the [Subcontractor Genome](/docs/subcontractors/subcontractor-genome) provides an in-depth scorecard for an individual contractor, the Leaderboard provides an executive overview that enables procurement managers, estimators, and project executives to identify high-performing trade partners and mitigate risk during bid leveling and contract awards.
+
+---
+
+## Performance Scoring & Metrics
+
+The Leaderboard aggregates real-time operational data from field tasks, punch lists, daily logs, and safety reports into 6 key evaluation metrics:
+
+| Metric | Source Engine | Interpretation | Optimal Benchmark |
+|---|---|---|:---:|
+| **Overall Star Rating** | Composite Genome score | Cumulative reputation rating (1.0 to 5.0 stars) combining historical performance, superintendent ratings, and compliance. | **$\ge 4.5$ Stars** |
+| **Task Completion %** | Task Management (WBS) | Percentage of assigned project tasks successfully completed and signed off. | **$\ge 90\%$** |
+| **On-Time Delivery %** | Schedule Baselines | Proportion of milestones completed on or prior to the baseline schedule due date (`dueDate`). | **$\ge 85\%$** |
+| **Defect / Snag Rate** | Punch Lists | Frequency of punch list defects or rework notices logged against the trade during quality inspections. | **Low ($< 5\%$)** |
+| **Safety Incidents** | Safety & OSHA Module | Cumulative count of near-misses, OSHA recordable injuries, or safety violations involving the contractor's crew. | **0 Incidents** |
+| **Completed Jobs** | Project Directory | Total volume of finalized projects successfully delivered with your organization. | Historical track record |
+
+<Callout type="info">
+  **Continuous Learning**: Leaderboard metrics update continuously as field events occur. Approving a daily report, closing a punch list item, or logging an OSHA safety incident immediately recalibrates that contractor's portfolio ranking.
+</Callout>
+
+---
+
+## Leaderboard Operations & Filtering
+
+### Searching & Trade Segmentation
+The Leaderboard supports instant filtering to assist trade-specific procurement:
+1. Navigate to **Supply Chain** → **Leaderboard** (`/subcontractor-analytics`).
+2. Use the search bar in the header to filter by **Company Name** (e.g., *Apex Mechanical*) or specific **Trade Discipline** (e.g., *Concrete*, *Framing*, *Electrical*, *Roofing*, *Glazing*).
+
+### Multi-Column Sorting
+Click the column headers with the sort toggle (`ArrowUpDown`) to re-order rankings based on your immediate operational priority:
+- **Sort by On-Time %**: Identify the most reliable trade contractors when facing tight schedule constraints or liquidated damages clauses.
+- **Sort by Defect Rate**: Identify high-finish craftsmanship trades for luxury architectural finishes or critical waterproofing.
+- **Sort by Safety Incidents**: Audit high-risk trades (e.g., *Structural Steel*, *Excavation*) to verify safe field operations prior to mobilization.
+
+---
+
+## Step-by-Step Workflow: Utilizing the Leaderboard for Bidding
+
+<Steps>
+  ### Open Performance Leaderboard
+  Navigate to `/subcontractor-analytics` before issuing Request for Proposals (RFPs) for an upcoming project.
+
+  ### Filter by Target Trade
+  Enter the required trade division (e.g., *Mechanical / HVAC*) in the search field.
+
+  ### Evaluate Top-Tier Candidates
+  Identify the top 3 to 5 contractors with the highest Star Rating and On-Time percentages, confirming zero active safety violations.
+
+  ### Drill into Subcontractor Profile
+  Click on the contractor's name in the table to open their comprehensive [Subcontractor Genome](/docs/subcontractors/subcontractor-genome) profile, review past project reviews, and verify active insurance certificates.
+
+  ### Award Bid Package
+  Navigate to [Procurement & Bid Leveling](/docs/procurement/bidding-leveling) and invite the verified top-tier contractors to bid.
+</Steps>
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Performance Leaderboard | `viewer`, `member` | `READ_PROJECTS` |
+| View Detailed Genome Profiles | `member`, `manager` | `READ_PROJECTS` |
+| Manage Subcontractor Profiles | `manager`, `admin` | `MANAGE_USERS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Subcontractor Genome" href="/docs/subcontractors/subcontractor-genome" description="Quantitative 6-dimension evaluation covering On-Time, Quality, and Compliance." />
+  <Card title="Subcontractor Portal" href="/docs/subcontractors/subcontractor-portal" description="Tokenized external portal for progress billing and punch list responses." />
+  <Card title="Bid Leveling & Packages" href="/docs/procurement/bidding-leveling" description="Side-by-side bid comparison and scope leveling matrix." />
+  <Card title="Vendor Risk Scoring" href="/docs/procurement/vendors" description="Assess financial stability, insurance thresholds, and supplier reliability." />
+</Cards>

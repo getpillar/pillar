@@ -1,0 +1,149 @@
+---
+title: Earned Value Management (EVM)
+description: Measure project cost and schedule performance using standard EVM metrics (CPI, SPI, EAC, VAC, TCPI) and S-curve visualizers in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+**Earned Value Management (EVM)** is an objective, industry-standard project control technique that integrates project scope, schedule baseline, and cost actuals into a single diagnostic model.
+
+Pillar provides an interactive **EVM Dashboard** accessible at the organization portfolio level (`/analytics/evm` or `/evm`) and scoped to individual project workspaces (`/projects/:projectId/evm`).
+
+Rather than comparing actual expenditures solely against original budgets, EVM evaluates the **value of work physically performed** to detect cost overruns and schedule slippages weeks before traditional accounting reports.
+
+---
+
+## Core EVM Metrics & Formulas
+
+Pillar calculates 12 standard ANSI/EIA-748 EVM metrics dynamically from project tasks, baseline snapshots, and financial ledger actuals:
+
+### 1. Fundamental Values
+
+| Metric | Code | Description | Calculation |
+|---|---|---|---|
+| **Planned Value** | **PV** (BCWS) | The authorized budget allocated to scheduled work expected to be completed up to the reporting date. | Sum of baseline costs for scheduled tasks. |
+| **Earned Value** | **EV** (BCWP) | The value of work physically completed, expressed in terms of the budget assigned to that work. | $\sum (\text{BAC}_{\text{task}} \times \% \text{Progress})$ |
+| **Actual Cost** | **AC** (ACWP) | The total direct and committed costs incurred in performing the work completed to date. | Certified expenses + approved invoices in ledger. |
+| **Budget at Completion** | **BAC** | The total approved project baseline budget. | Total approved contract value. |
+
+### 2. Variances (Cost & Schedule)
+
+- **Cost Variance (CV)**: Indicates whether the project is over or under budget for the work accomplished.
+  $$CV = EV - AC$$
+  - $CV > 0$: Favorable (**Under Budget**)
+  - $CV = 0$: Exactly On Budget
+  - $CV < 0$: Unfavorable (**Cost Overrun**)
+
+- **Schedule Variance (SV)**: Indicates whether the project is ahead of or behind the baseline timeline in financial terms.
+  $$SV = EV - PV$$
+  - $SV > 0$: Favorable (**Ahead of Schedule**)
+  - $SV = 0$: Exactly On Schedule
+  - $SV < 0$: Unfavorable (**Schedule Delay**)
+
+### 3. Efficiency Indices (CPI & SPI)
+
+- **Cost Performance Index (CPI)**: Measure of financial efficiency; the ratio of earned value to actual cost.
+  $$CPI = \frac{EV}{AC}$$
+  - $CPI \ge 1.0$: Cost efficient (earning $\$1.00$ or more of value for every dollar spent).
+  - $CPI < 1.0$: Cost inefficient (budget bleeding).
+
+- **Schedule Performance Index (SPI)**: Measure of schedule efficiency; the ratio of earned value to planned value.
+  $$SPI = \frac{EV}{PV}$$
+  - $SPI \ge 1.0$: Efficient schedule progression.
+  - $SPI < 1.0$: Schedule slippage; work progressing slower than planned.
+
+### 4. Forecasting & Completion Projections
+
+- **Estimate at Completion (EAC)**: Projected total final cost of the project assuming current cost efficiency continues.
+  $$EAC = \frac{BAC}{CPI}$$
+- **Estimate to Complete (ETC)**: Expected remaining outlay needed to finish all outstanding scope.
+  $$ETC = EAC - AC$$
+- **Variance at Completion (VAC)**: Projected final budget surplus or deficit at substantial completion.
+  $$VAC = BAC - EAC$$
+- **To-Complete Performance Index (TCPI)**: Required cost performance efficiency needed on all remaining work to meet the original budget target (BAC).
+  $$TCPI = \frac{BAC - EV}{BAC - AC}$$
+
+---
+
+## Health Status Quadrants
+
+Pillar categorizes projects and CSI divisions into 4 automated health quadrants based on CPI and SPI thresholds:
+
+```
+                  Schedule Ahead (SPI ≥ 1.0)
+                             │
+            SCHEDULE DELAY   │      HEALTHY
+          (CPI ≥ 1.0, SPI < 1)│ (CPI ≥ 1.0, SPI ≥ 1.0)
+                             │
+   Over Budget (CPI < 1.0)───┼─── Under Budget (CPI ≥ 1.0)
+                             │
+             CRITICAL RISK   │   COST OVERRUN
+          (CPI < 1.0, SPI < 1)│ (CPI < 1.0, SPI ≥ 1.0)
+                             │
+                  Schedule Behind (SPI < 1.0)
+```
+
+| Health Status | Color Code | Criteria | Interpretation & Recommended Action |
+|---|---|---|---|
+| **HEALTHY** | Emerald (`#4A9079`) | $CPI \ge 1.0$, $SPI \ge 1.0$ | On or ahead of schedule, within budget. No intervention required. |
+| **COST OVERRUN** | Orange (`#C4786B`) | $CPI < 1.0$, $SPI \ge 1.0$ | Work progressing on time, but unit labor or material costs exceed estimates. Audit sub trade billing. |
+| **SCHEDULE DELAY** | Blue (`#6B8EC4`) | $CPI \ge 1.0$, $SPI < 1.0$ | Spending within boundaries, but milestone progress is lagging behind baseline. Review labor staffing. |
+| **CRITICAL RISK** | Red (`#9E534F`) | $CPI < 1.0$, $SPI < 1.0$ | Compounding failure: project is both delayed and losing money. Triggers executive and PillarAI alerts. |
+
+---
+
+## Navigating the EVM Dashboard
+
+### Portfolio Level (`/analytics/evm`)
+1. **Summary KPIs**: Aggregate Portfolio BAC, Total Earned Value, Cumulative Actual Cost, and Average Portfolio CPI/SPI.
+2. **Project Comparison Bar Chart**: Side-by-side comparison of Planned vs Earned vs Actual values across top projects.
+3. **Health Distribution Donut**: Visual count of projects grouped into Healthy, Cost Overrun, Schedule Delay, and Critical Risk tiers.
+4. **Project Roster Table**: Filterable table showing every active project, its CPI/SPI gauges, EAC projection, and one-click navigation to the project deep-dive.
+
+### Project Level (`/projects/:projectId/evm`)
+1. **Project S-Curve**: Historical baseline plan curve (PV), actual cumulative spend curve (AC), and physical earned progress curve (EV) plotted over time.
+2. **CSI Division Breakdown**: Table decomposing EVM metrics by 2-digit MasterFormat Division (e.g., *Division 03 Concrete*, *Division 09 Finishes*). Pinpoints exact trade subcontracts causing budget or schedule variance.
+
+---
+
+## Step-by-Step Workflow: Investigating a Variance
+
+<Steps>
+  ### Detect Negative Variance on Dashboard
+  Open **Assets & Finance** → **Earned Value (EVM)** (`/analytics/evm`). Identify projects flagged with **Critical Risk** or **Cost Overrun** badges.
+
+  ### Drill into Project Metrics
+  Click the project name or select it from the project switcher. Review the project CPI gauge. If CPI is `0.84`, the project is spending $\$1.00$ to complete $\$0.84$ worth of work.
+
+  ### Inspect CSI Division Table
+  Scroll to the **Cost Code Breakdown** table. Sort by **Cost Variance (CV)** ascending to find the division with the largest dollar deficit.
+
+  ### Audit Committed Costs & Subcontracts
+  Review linked purchase orders, daily labor headcounts, and change orders under that cost code to identify scope creep or subcontractor productivity issues.
+</Steps>
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Portfolio EVM Dashboard | `viewer`, `member` | `VIEW_FINANCIALS` |
+| View Project EVM Metrics | `viewer`, `member` | `VIEW_FINANCIALS` |
+| Authorize Budget Baseline Updates | `manager`, `admin` | `MANAGE_BUDGET` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Budget Items & CSI Codes" href="/docs/budget-finance/budget-items" description="Configure cost codes, original budgets, and overspend alert thresholds." />
+  <Card title="Schedule Baselines" href="/docs/tasks/schedule-baselines" description="Capture immutable schedule snapshots to establish the Planned Value (PV) baseline." />
+  <Card title="Project Forecasts" href="/docs/analytics/project-forecasts" description="Monte Carlo simulation completion projections (P50, P80, P95)." />
+  <Card title="Financial Ledger" href="/docs/budget-finance/financial-ledger" description="Inspect the underlying double-entry audit records feeding Actual Costs (AC)." />
+</Cards>
