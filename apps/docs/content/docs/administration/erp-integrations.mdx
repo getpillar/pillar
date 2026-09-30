@@ -1,29 +1,143 @@
 ---
 title: ERP & Accounting Integrations
-description: Connect Pillar to ERP systems via webhooks, REST API endpoints, and automated accounting syncs.
+description: Connect Pillar with accounting and ERP platforms via the Financial Integrations settings, webhook outbox subscriptions, and REST APIs.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
 import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
 
 ## Overview
 
-Pillar integrates with enterprise ERP systems (*Sage 300 CRE, QuickBooks Enterprise, Procore, Foundation Software*) via REST API webhooks and automated event subscriptions.
+Pillar bridges construction field operations and enterprise accounting through a centralized **Financial & ERP Integrations** suite.
+
+Located at **System Settings** → **ERP Integrations** (`/settings/erp`), organization administrators can configure accounting connections, monitor sync logs, trigger on-demand data synchronizations, and configure automated Webhook Outbox pipelines for external ERP systems.
+
+---
+
+## Supported Providers in Settings
+
+The Pillar interface provides configuration connectors for the primary construction accounting platforms:
+
+| Provider | Identifier | Sync Capabilities |
+|---|---|---|
+| **QuickBooks Online** | `quickbooks_online` | Two-way synchronization for job costs, expenses, and vendor payment tracking. |
+| **Sage 300 CRE** | `sage_300` | Syncs committed costs, approved purchase orders, and payment applications to Accounts Payable. |
+| **Procore** | `procore` | Project budget line items, commitments, and subcontractor directory synchronization. |
+
+<Callout type="info">
+  **Integration Architecture**: Native direct API sync is supported for configured providers. For enterprise accounting systems hosted on-premises or behind private firewalls, Pillar utilizes the **Webhook Outbox Event Bus** described below.
+</Callout>
+
+---
+
+## Managing Connections
+
+### Connecting an Accounting Provider
+<Steps>
+  ### Navigate to ERP Settings
+  From the primary navigation sidebar, select **System** → **General Settings** → **ERP Integrations** (`/settings/erp`).
+
+  ### Select Accounting Platform
+  Locate the provider card (e.g., *QuickBooks Online*, *Sage 300 CRE*, or *Procore*) and click **Connect**.
+
+  ### Authorize Credentials
+  Enter your organization tenant identifier, API credentials, or complete the OAuth authentication prompt when redirected.
+
+  ### Confirm Connection Status
+  Once verified, the card displays a green **Connected** badge along with the **Last Sync** timestamp and status.
+</Steps>
+
+### Manual On-Demand Synchronization
+While Pillar automatically schedules background data syncs, administrators can trigger immediate synchronization:
+1. Navigate to `/settings/erp`.
+2. On the active provider card, click **Sync Now**.
+3. The sync spinner indicates active data transmission. Upon completion, the status updates to `Success` with the current timestamp.
+
+### Inspecting Sync History & Error Logs
+To review transaction audit trails or troubleshoot rejected records:
+1. Click **View Sync Logs & Retry Errors** on the connected provider card.
+2. The **ERP Sync Log** modal displays:
+   - Batch timestamp and record count
+   - Target entity type (`expense`, `purchase_order`, `payment_application`, `ledger_record`)
+   - HTTP response code and error diagnostics from the external accounting system
+   - **Retry** action button to resubmit failed payloads after correcting cost code or account mapping errors.
 
 ---
 
 ## Webhook Outbox Subscriptions
 
-Pillar emits domain outbox events (`DomainEvent`) when key financial operations execute:
+For custom ERP integrations, data warehouses, and automated middleware (e.g., Zapier, Workato, Boomi), Pillar emits durable **Domain Events** (`DomainEvent`) across the financial lifecycle.
 
-- `payment_application.approved`: Syncs approved pay app to ERP Accounts Payable.
-- `purchase_order.approved`: Syncs PO commitments to ERP General Ledger.
-- `expense.approved`: Syncs operational outlays to AP.
-- `financial_ledger.recorded`: Syncs credit/debit audit transactions.
+### Core Financial Events
+
+| Event Name | Trigger Condition | Target ERP Module |
+|---|---|---|
+| `purchase_order.approved` | Purchase Order transitions to `approved` status. | Commitments & General Ledger |
+| `expense.approved` | Jobsite or operational expense certified by Project Manager. | Accounts Payable (AP) |
+| `payment_application.approved` | Subcontractor AIA G702 progress billing certified. | Accounts Payable / Invoicing |
+| `financial_ledger.recorded` | Double-entry debit or credit journal entry posted. | General Ledger (GL) Audit Trail |
+
+### Event Payload Schema
+
+Every webhook payload delivered from the outbox follows a standardized envelope structure:
+
+```json
+{
+  "id": "evt_01HXYZ7890ABCDEF",
+  "eventType": "payment_application.approved",
+  "tenantId": "ten_9876543210",
+  "timestamp": "2026-09-30T14:30:00.000Z",
+  "data": {
+    "paymentApplicationId": "app_123456",
+    "projectId": "proj_555777",
+    "applicationNumber": 4,
+    "periodStart": "2026-09-01",
+    "periodEnd": "2026-09-30",
+    "grossAmount": "125000.00",
+    "retainageHeld": "12500.00",
+    "netAmountDue": "112500.00",
+    "subcontractorId": "sub_999888",
+    "vendorAccountingId": "VEND-QB-4402"
+  }
+}
+```
+
+### Webhook Security & Signature Verification
+Webhook deliveries include the `x-pillar-signature` HTTP header containing an HMAC-SHA256 signature generated with your organization's webhook secret.
+
+To verify authenticity in your receiving endpoint:
+```typescript
+import { createHmac, timingSafeEqual } from "crypto";
+
+function verifyWebhook(rawBody: string, signature: string, secret: string): boolean {
+  const hmac = createHmac("sha256", secret);
+  const expected = hmac.update(rawBody).digest("hex");
+  return timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+}
+```
 
 ---
 
-## Related Features
+## Required Permissions
 
-- [System Administration](/docs/administration) — admin suite
-- [Financial Ledger](/docs/budget-finance/financial-ledger) — double-entry ledger
+Access to ERP integration settings is restricted to organization executives and administrators:
+
+| Action | Required Role | Required Permission |
+|---|---|---|
+| View Connected Integrations | `owner`, `admin` | `VIEW_FINANCIALS` |
+| Connect / Disconnect Provider | `owner`, `admin` | `MANAGE_BILLING` |
+| Trigger Manual Sync | `owner`, `admin` | `MANAGE_BILLING` |
+| View Logs & Retry Failed Syncs | `owner`, `admin` | `VIEW_FINANCIALS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Financial Ledger" href="/docs/budget-finance/financial-ledger" description="Understand double-entry transaction posting, audit records, and journal balancing." />
+  <Card title="Payment Applications" href="/docs/budget-finance/payment-applications" description="AIA G702/G703 billing workflow, retainage deductions, and approval chains." />
+  <Card title="Purchase Orders" href="/docs/procurement/purchase-orders" description="PO commitments, vendor assignment, and three-way invoice matching." />
+  <Card title="Roles & Permissions Reference" href="/docs/reference/roles-permissions-ref" description="Examine administrative bypass privileges and granular permission codes." />
+</Cards>

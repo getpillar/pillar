@@ -1,0 +1,145 @@
+---
+title: Roles & Permissions Technical Reference
+description: Authoritative technical specification of platform roles, RBAC permission enums, default role-permission mappings, and authorization middleware.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+
+## Overview
+
+Pillar implements an enterprise-grade Role-Based Access Control (RBAC) engine. Permissions are defined at the platform package level (`@pillar/shared`) and enforced across Fastify API route hooks, PostgreSQL database queries via Prisma, and frontend route guards.
+
+Every authenticated request carries an active tenant membership (`TenantMembership`) containing the user's role assignment and assigned permission set.
+
+---
+
+## Platform Role Hierarchy
+
+Pillar provides 6 standard organization roles (`Role` enum):
+
+| Role Identifier | Display Name | Scope | System Level |
+|---|---|---|---|
+| `owner` | Organization Owner | Entire Tenant | Full administrative bypass; tenant deletion, billing, and ownership transfer. |
+| `admin` | Organization Administrator | Entire Tenant | Administrative bypass; user management, roles, ERP integrations, and global settings. |
+| `manager` | Project Manager / Superintendent | Assigned Projects | Operational management: project budgets, RFIs, submittals, change orders, and tasks. |
+| `member` | Field Engineer / Estimator | Assigned Projects | Daily operational execution: logging daily reports, tasks, timecards, and drafting RFIs. |
+| `viewer` | Executive / Auditor | Assigned Projects | Read-only inspection across analytics, project progress, and financial summaries. |
+| `client` | Owner / Real Estate Buyer | Client Portal | Token-gated external access to published milestones, photos, and project updates. |
+
+<Callout type="info">
+  **Administrative Bypass**: Users with the `owner` or `admin` role automatically bypass granular permission checks (`requirePermissions` and `requireAnyPermission`) and have global access across all projects within their tenant.
+</Callout>
+
+---
+
+## Permission Enumeration (`Permission`)
+
+Granular operations in Pillar are governed by 15 canonical permission strings grouped into 5 operational domains:
+
+### 1. Project Management Permissions
+
+| Permission String | Description | Granted By Default To |
+|---|---|---|
+| `READ_PROJECTS` | View project details, directory contacts, timeline, and settings. | `owner`, `admin`, `manager`, `member`, `viewer`, `client` |
+| `WRITE_PROJECTS` | Create projects, modify project settings, and update project status. | `owner`, `admin`, `manager` |
+| `DELETE_PROJECTS` | Archive or permanently delete projects from the organization. | `owner`, `admin` |
+
+### 2. Financial & Budget Permissions
+
+| Permission String | Description | Granted By Default To |
+|---|---|---|
+| `MANAGE_BILLING` | Access organization billing, subscription tiers, and payment methods. | `owner`, `admin` |
+| `VIEW_FINANCIALS` | View budget allocations, financial ledger records, expenses, and EVM metrics. | `owner`, `admin`, `manager` |
+| `MANAGE_BUDGET` | Create and modify CSI budget items, approve budget transfers, and set thresholds. | `owner`, `admin`, `manager` |
+| `MANAGE_CHANGE_ORDERS` | Author, review, approve, and execute contract change orders. | `owner`, `admin`, `manager` |
+| `MANAGE_PAYMENTS` | Approve payment applications (G702/G703), execute check runs, and manage retainage. | `owner`, `admin`, `manager` |
+
+### 3. Field & Operational Permissions
+
+| Permission String | Description | Granted By Default To |
+|---|---|---|
+| `MANAGE_RFIS` | Create, respond to, reassign Ball-in-Court, and close Requests for Information. | `owner`, `admin`, `manager`, `member` |
+| `MANAGE_SUBMITTALS` | Submit submittal packages, review technical specs, and approve workflow steps. | `owner`, `admin`, `manager`, `member` |
+| `MANAGE_TASKS` | Create tasks, update progress percentages, assign trades, and close punch items. | `owner`, `admin`, `manager`, `member` |
+
+### 4. System & User Administration Permissions
+
+| Permission String | Description | Granted By Default To |
+|---|---|---|
+| `MANAGE_USERS` | Send invitations, deactivate user accounts, and update user profiles. | `owner`, `admin` |
+| `MANAGE_ROLES` | Modify role assignments and configure custom permission overrides. | `owner`, `admin` |
+
+### 5. Document Management Permissions
+
+| Permission String | Description | Granted By Default To |
+|---|---|---|
+| `READ_DOCUMENTS` | View and download blueprints, spec sheets, photos, and compliance files. | `owner`, `admin`, `manager`, `member`, `viewer`, `client` |
+| `WRITE_DOCUMENTS` | Upload new drawing revisions, create blueprint pins, and manage approval chains. | `owner`, `admin`, `manager`, `member` |
+
+---
+
+## Default Role Permission Mapping
+
+The table below illustrates the canonical permission matrix assigned to new users upon membership creation:
+
+| Permission Code | Owner | Admin | Manager | Member | Viewer | Client |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| `READ_PROJECTS` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `WRITE_PROJECTS` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `DELETE_PROJECTS` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `MANAGE_BILLING` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `VIEW_FINANCIALS` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `MANAGE_BUDGET` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `MANAGE_CHANGE_ORDERS` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `MANAGE_PAYMENTS` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `MANAGE_RFIS` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `MANAGE_SUBMITTALS` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `MANAGE_TASKS` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `MANAGE_USERS` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `MANAGE_ROLES` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| `READ_DOCUMENTS` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `WRITE_DOCUMENTS` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+
+---
+
+## API Authorization Middleware
+
+Backend Fastify endpoints enforce authorization using four declarative pre-handler middleware hooks:
+
+```typescript
+// 1. Enforce specific role membership
+fastify.get('/admin/audit', {
+  preHandler: [requireRoles([Role.Owner, Role.Admin])]
+}, handler);
+
+// 2. Enforce all specified permissions
+fastify.post('/budget/transfers', {
+  preHandler: [requirePermissions([Permission.MANAGE_BUDGET])]
+}, handler);
+
+// 3. Enforce at least one matching permission
+fastify.get('/reports/overview', {
+  preHandler: [requireAnyPermission([Permission.VIEW_FINANCIALS, Permission.READ_PROJECTS])]
+}, handler);
+
+// 4. Validate project membership and project-level context
+fastify.get('/projects/:projectId/summary', {
+  preHandler: [async (req, reply) => verifyUserProjectAccess(req, reply, req.params.projectId)]
+}, handler);
+```
+
+### Redis Project Access Caching
+To maintain sub-millisecond API response times, project access verifications are cached in Redis with a 30-second TTL:
+- **Cache Key Pattern**: `project-access:{tenantId}:{projectId}:{userId}`
+- **Cache Invalidation**: Automatically triggered upon project member addition, role change, or project removal via `invalidateProjectAccessCache()`.
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Roles & Permissions Guide" href="/docs/administration/roles-permissions" description="Learn how to invite users, assign organization roles, and manage project access." />
+  <Card title="API Authentication" href="/docs/api-reference/authentication" description="Inspect JWT access tokens, claims payloads, and header authorization patterns." />
+  <Card title="Workspace Guide" href="/docs/getting-started/workspace-guide" description="Understand multi-tenant isolation, tenant switching, and membership models." />
+</Cards>
