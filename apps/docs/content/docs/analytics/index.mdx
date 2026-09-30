@@ -1,6 +1,6 @@
 ---
 title: Analytics & Reporting Overview
-description: Predictive schedule forecasting, compound Risk Radar scores, cash flow projections, and automated owner weekly reports in Pillar.
+description: Predictive schedule forecasting, Earned Value Management (EVM), compound Risk Radar scores, subcontractor benchmarking, and automated owner weekly reports in Pillar.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -8,17 +8,40 @@ import { Card, Cards } from 'fumadocs-ui/components/card';
 
 ## Overview
 
-Pillar Analytics combines historical project data with real-time domain events to deliver predictive risk insights across your construction portfolio.
+Pillar Analytics combines historical project execution data with real-time domain events to deliver predictive risk insights and objective financial controls across your construction portfolio.
 
-By evaluating budget actuals, RFI ball-in-court bottlenecks, weather delays, and safety incident rates, Pillar calculates completion date confidence intervals and compound risk scores.
+By analyzing task velocity, baseline variance, CSI budget actuals, RFI cycle bottlenecks, weather delays, and subcontractor defect frequencies, Pillar computes completion date confidence intervals, compound risk scores, and standard Earned Value Management metrics.
 
 ---
 
 ## Analytics Sub-Systems
 
 <Cards>
+  <Card title="Earned Value Management (EVM)" href="/docs/budget-finance/earned-value-management" description="Objective cost and schedule performance monitoring using CPI, SPI, EAC, and S-curve visualizers." />
+  <Card title="Subcontractor Leaderboard" href="/docs/subcontractors/leaderboard" description="Cross-portfolio trade partner rankings evaluating on-time delivery, defect rates, and safety records." />
   <Card title="Project Forecasts" href="/docs/analytics/project-forecasts" description="Monte Carlo simulation completion dates (P50, P80, P95) and predicted cost at completion." />
   <Card title="Compound Risk Radar" href="/docs/analytics/risk-radar" description="Overall 0–100 risk score across Schedule, Financial, Safety, Quality, and Compliance dimensions." />
-  <Card title="Cash Flow Forecasts" href="/docs/analytics/cash-flow" description="Daily cash projection curves and automated cash gap alerts." />
-  <Card title="Owner Weekly Reports" href="/docs/analytics/owner-reports" description="Background PDF report generation summarizing milestone progress, budget health, and risk scorecards." />
+  <Card title="Cash Flow Forecasts" href="/docs/analytics/cash-flow" description="Daily cash projection curves, liquidity simulations, and automated cash gap alerts." />
+  <Card title="Owner Weekly Reports" href="/docs/analytics/owner-reports" description="Background PDF report generation summarizing milestone progress, budget health, and executive scorecards." />
+</Cards>
+
+---
+
+## Key Performance Indicators (KPIs)
+
+| Metric | Business Problem Solved | Target Baseline |
+|---|---|:---:|
+| **Cost Performance Index (CPI)** | Detects whether actual labor and material costs exceed budget allocations. | $\ge 1.0$ |
+| **Schedule Performance Index (SPI)** | Detects whether field activity progress is lagging behind the schedule baseline. | $\ge 1.0$ |
+| **Compound Risk Radar Score** | Evaluates multi-factor portfolio exposure across 5 operational dimensions. | $< 25$ (Low Risk) |
+| **Forecast Completion (P80)** | 80% statistical confidence date for substantial project completion. | Within contract NTP window |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Budget & Finance" href="/docs/budget-finance" description="CSI budget items, expenses, payment applications, and financial ledger." />
+  <Card title="Tasks & Scheduling" href="/docs/tasks" description="Work breakdown structure, task dependencies, and schedule baselines." />
+  <Card title="PillarAI Intelligence Cards" href="/docs/pillar-ai/intelligence-cards" description="Automated AI anomaly alerts and proactive risk recommendations." />
 </Cards>
