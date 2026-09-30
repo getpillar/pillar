@@ -1,0 +1,115 @@
+---
+title: Waste Management & LEED Diversion Tracking
+description: Track roll-off dumpster swaps, certified scale weight tickets, construction waste streams, and automated LEED diversion rates in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+The **Waste Management** module provides general contractors, sustainability coordinators, and field superintendents with an end-to-end ledger for tracking jobsite construction and demolition (C&D) waste removal.
+
+Accessible at `/projects/:projectId/waste-management`, this system replaces paper weight tickets with auditable digital records, calculates real-time **LEED Material Diversion Rates (%)**, and prevents disposal cost overruns.
+
+---
+
+## Key Metrics & LEED Diversion
+
+The Waste Management dashboard summarizes project-wide environmental and financial metrics:
+
+- **Total Tonnage Hauled**: Gross net weight of all jobsite materials removed by licensed waste haulers.
+- **Total Dumpster Swaps**: Count of roll-off container pick-up and swap cycles completed on site.
+- **Total Hauling Outlay ($)**: Cumulative disposal fees, container rental charges, and tonnage surcharges.
+- **LEED Diversion Rate (%)**: Calculated automatically according to USGBC LEED Materials & Resources credit standards:
+
+$$\text{Diversion Rate (\%)} = \frac{\text{Tons Recycled} + \text{Tons Donated} + \text{Tons Composted}}{\text{Total Tons Hauled}} \times 100$$
+
+<Callout type="info">
+  **LEED Construction Waste Management Credit**: Most LEED v4/v4.1 projects require diverting a minimum of **50% to 75%** of non-hazardous construction and demolition waste from municipal landfills across at least 3 distinct material streams.
+</Callout>
+
+---
+
+## Waste Streams & Disposal Methods
+
+### Material Stream Classifications
+
+| Material Stream | Typical Jobsite Debris | Standard Disposal Target |
+|---|---|---|
+| **Concrete (`concrete`)** | Foundation footings, slab washouts, precast spalls, masonry rubble. | Crushing plant for road base aggregate (Recycling). |
+| **Metals (`metal`)** | Copper pipe offcuts, conduit, structural steel drops, rebar ends. | Scrap metal salvage yard (Recycling / 100% Diversion). |
+| **Wood (`wood`)** | Dimensional framing lumber, clean wood pallets, plywood offcuts. | Biomass mulching or chipboard processing (Recycling). |
+| **Drywall (`drywall`)** | Gypsum wallboard cutoffs and joint compound buckets. | Agricultural gypsum or paper-faced recycling. |
+| **Cardboard (`cardboard`)** | Fixture packaging, equipment boxes, paper protective covers. | Corrugated paper pulping facility (Recycling). |
+| **Demolition (`demolition`)** | Mixed interior strip-out, ceiling tiles, non-structural framing. | Mixed recovery sorting plant or Landfill. |
+| **Hazardous (`hazardous`)** | Asbestos siding, lead-based paint chips, uncured epoxy, solvent cans. | Certified EPA hazardous waste incinerator/repository. |
+| **Mixed C&D (`mixed`)** | Daily jobsite sweepings and unsorted trade refuse. | Material Recovery Facility (MRF) or Municipal Landfill. |
+
+### Disposal Destinations
+- **Recycling (`recycling`)**: Materials delivered to a certified recycling facility providing verified weight recovery tickets.
+- **Donation / Salvage (`donation`)**: Reusable fixtures, appliances, or lumber donated to community building exchanges.
+- **Compost (`compost`)**: Clearing brush, organic soil, and landscaping waste.
+- **Landfill (`landfill`)**: Non-divertible waste sent to a licensed municipal solid waste landfill.
+- **Hazardous Facility (`hazardous_facility`)**: Regulated toxic or hazardous disposal requiring manifest documentation.
+
+---
+
+## Step-by-Step Workflows
+
+### Logging a Dumpster Swap & Scale Weight Ticket
+<Steps>
+  ### Open Waste Management
+  Navigate to your project and select **Field Operations** → **Waste Management** (`/projects/:projectId/waste-management`).
+
+  ### Click Record Dumpster Swap
+  Click the **+ Record Swap** button in the header.
+
+  ### Enter Container & Hauler Info
+  - **Dumpster Size**: Select container volume (`10yd`, `15yd`, `20yd`, `30yd`, `40yd`).
+  - **Hauling Vendor**: Select your waste removal contractor (e.g., *Waste Management*, *Republic Services*).
+  - **Driver / Truck Number**: Record delivery vehicle identifier.
+  - **Haul Date**: Date the full container was removed from site.
+
+  ### Record Disposal & Weight Ticket Data
+  - **Waste Stream**: Select primary material type (e.g., *Concrete* or *Drywall*).
+  - **Disposal Method**: Select destination (`recycling` or `landfill`).
+  - **Facility Name**: Certified destination plant name.
+  - **Scale Ticket Number**: Official scale house slip number.
+  - **Net Weight (Tons)**: Weight recorded on the certified scale slip.
+  - **Hauling & Tip Fee ($)**: Total invoice charge for the haul and disposal.
+
+  ### Save Entry
+  Click **Save Record**. The project diversion rate and cumulative tonnage automatically update.
+</Steps>
+
+---
+
+## Auditing & Exporting Waste Logs
+
+For municipal environmental inspections and LEED documentation:
+1. Filter the waste ledger by **Disposal Method** (`Recycling`, `Landfill`, `Hazardous`, etc.) or date range.
+2. Review linked weight slips and verify that certified scale tickets are attached to each haul entry.
+3. Export the certified C&D Waste Management Report for inclusion in Owner closeout manuals and GBCI submission packages.
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Waste Logs & Diversion Rates | `member`, `viewer` | `READ_PROJECTS` |
+| Record Dumpster Swap / Weight Ticket | `member`, `manager` | `MANAGE_TASKS` |
+| Delete or Modify Scale Records | `manager`, `admin` | `WRITE_PROJECTS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Site Logistics" href="/docs/field-operations/site-logistics" description="Plan dumpster pad locations, delivery gates, and turn-around zones." />
+  <Card title="Daily Reports" href="/docs/field-operations/daily-reports" description="Log daily material deliveries, waste cleanups, and site housekeeping notes." />
+  <Card title="Owner Reports" href="/docs/analytics/owner-reports" description="Incorporate sustainability and LEED diversion milestones into monthly owner reports." />
+</Cards>

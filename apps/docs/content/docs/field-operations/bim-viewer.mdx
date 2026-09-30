@@ -1,0 +1,103 @@
+---
+title: BIM 3D Model Viewer & Clash Detection
+description: Visualize Building Information Models (IFC/Revit), inspect 3D building elements, and resolve spatial trade clashes in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+The **BIM Viewer** provides an interactive, web-based 3D environment for inspecting Building Information Modeling (BIM) files without requiring specialized desktop CAD software.
+
+Accessible both at the organization level (`/bim`) and within specific project workspaces (`/projects/:projectId/bim`), project engineers, architects, and trade contractors use the viewer to examine structural, architectural, and MEP (mechanical, electrical, plumbing) models and resolve coordination clashes before physical field installation.
+
+---
+
+## Key Capabilities
+
+### 1. WebGL 3D Navigation
+The viewer runs directly in modern web browsers using hardware-accelerated WebGL:
+- **Orbit & Rotate**: Click and drag with the primary mouse button to rotate the building model in 3D space.
+- **Pan**: Right-click (or hold `Shift` + click) and drag to pan across the job site coordinate space.
+- **Zoom**: Scroll the mouse wheel to zoom smoothly in and out from foundation footings to roof penthouses.
+- **Standard View Presets**: Quick-orient the camera to Front, Back, Left, Right, Top, or Isometric orientations.
+
+### 2. Multi-Model Support & Discipline Layers
+Projects can maintain multiple discipline models (e.g., *Structural Frame*, *Exterior Envelope*, *HVAC Ductwork*, *Fire Sprinkler Piping*). Users can switch active models from the left sidebar or toggle individual system layers on and off to isolate trade conflicts.
+
+### 3. Automated Clash Detection
+The viewer integrates directly with Pillar's clash tracking engine (`BimClash`):
+- **Issue Drawer**: The right-hand panel lists all spatial interferences detected between trade models.
+- **Severity & Status**: Clashes are categorized with `open` (red) or `resolved` (green) badges.
+- **Spatial Focus**: Clicking the **Focus** button on any clash entry automatically repositions the 3D camera to zoom directly onto the collision point.
+
+---
+
+## Step-by-Step Workflows
+
+### Uploading a 3D Building Model
+<Steps>
+  ### Open the BIM Viewer
+  Navigate to your target project and select the **BIM Viewer** tab from the project menu, or open **Operations** → **BIM Viewer** (`/bim`) from the main sidebar.
+
+  ### Initiate Model Upload
+  Click the **Upload IFC Model** button in the top right header.
+
+  ### Select File & Metadata
+  Choose your industry-standard Industry Foundation Classes (`.ifc`) or exported 3D model file, provide a descriptive model name (e.g., *Phase 2 Core & Shell MEP Rev C*), and assign the trade discipline.
+
+  ### Process & Render
+  Once the file upload and parsing complete, the model appears in the left model selector and loads into the 3D viewport.
+</Steps>
+
+### Reviewing and Resolving a Trade Clash
+<Steps>
+  ### Select Active Model
+  Click the target model in the left-hand **Models** list.
+
+  ### Inspect Clash Issues
+  Review the **Clash Detection** panel on the right sidebar. Clashes display the title, trade description, reporter name, and current status.
+
+  ### Focus on Clash Coordinates
+  Click the **Focus** button on the target clash card. The 3D viewport smoothly flies to the exact coordinates of the collision.
+
+  ### Coordinate with Trade Foreman
+  Inspect the geometric overlap (e.g., a 12-inch sanitary drain intersecting a structural steel girder) and create a linked [RFI](/docs/rfis) or coordination task for design resolution.
+</Steps>
+
+---
+
+## Supported File Formats & Technical Limits
+
+| Format | Extension | Recommended Use |
+|---|---|---|
+| **Industry Foundation Classes** | `.ifc` (IFC2x3, IFC4) | Standard interoperability format exported from Revit, ArchiCAD, and Tekla. |
+| **Wavefront Object** | `.obj` | Lightweight geometric mesh files for site context and massing models. |
+
+<Callout type="info">
+  **Performance Optimization**: For large multi-gigabyte models, export segmented models by building phase or trade discipline (e.g., separate Structural from Plumbing) to maintain 60 FPS WebGL rendering on mobile tablets.
+</Callout>
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Models & Clashes | `member`, `viewer` | `READ_PROJECTS` |
+| Upload IFC Models | `manager`, `admin` | `WRITE_PROJECTS` |
+| Create / Resolve Clashes | `manager`, `member` | `WRITE_PROJECTS` |
+| Delete 3D Models | `admin`, `owner` | `DELETE_PROJECTS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Site Logistics Plans" href="/docs/field-operations/site-logistics" description="Coordinate crane swings, staging zones, and gate delivery routes." />
+  <Card title="Blueprint Pins & RFIs" href="/docs/documents/blueprint-pins" description="Drop spatial issue pins directly onto 2D architectural drawings." />
+  <Card title="Requests for Information" href="/docs/rfis" description="Escalate technical design questions and conflicts to the architect." />
+</Cards>

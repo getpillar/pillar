@@ -1,6 +1,6 @@
 ---
 title: Field Operations Overview
-description: Comprehensive overview of daily job site logs, site inspections, FIP checklists, concrete pour ticketing, utility locates, and site logistics plans.
+description: Comprehensive overview of daily job site logs, 3D BIM model inspection, site logistics, quality checklists, waste tracking, tool management, and concrete ticketing in Pillar.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -8,9 +8,9 @@ import { Card, Cards } from 'fumadocs-ui/components/card';
 
 ## Overview
 
-Pillar's Field Operations suite equips field superintendents, project engineers, and quality inspectors with mobile-first digital tools to capture real-time job site events.
+Pillar's **Field Operations** suite equips field superintendents, project engineers, trade foremen, and quality inspectors with mobile-first digital tools to capture real-time job site events.
 
-By replacing paper logs with structured data models, field activities directly feed project scheduling, quality compliance metrics, labor capacity tracking, and owner progress reports.
+By replacing paper clipboards with structured digital records, field activities directly feed project scheduling, quality compliance metrics, labor capacity tracking, and owner progress reports.
 
 ---
 
@@ -18,9 +18,34 @@ By replacing paper logs with structured data models, field activities directly f
 
 <Cards>
   <Card title="Daily Reports" href="/docs/field-operations/daily-reports" description="Weather logs, trade headcounts, equipment hours, site notes, and progress photos." />
+  <Card title="BIM 3D Model Viewer" href="/docs/field-operations/bim-viewer" description="Interactive WebGL 3D model inspection, trade layer toggles, and automated clash detection." />
   <Card title="Site Inspections" href="/docs/field-operations/inspections" description="Structural, MEP, and safety inspection walkthroughs with pass/fail defect logging." />
   <Card title="First-In-Place (FIP) Checklists" href="/docs/field-operations/fip-checklists" description="Quality assurance inspections on initial trade installations to prevent systemic defects." />
+  <Card title="Tool Crib & Checkouts" href="/docs/field-operations/tool-crib" description="Jobsite small tools, keys, radios, PPE custody tracking, and overdue return alerts." />
+  <Card title="Waste Management & LEED" href="/docs/field-operations/waste-management" description="Roll-off dumpster swaps, certified scale weight tickets, and automated LEED diversion rates." />
+  <Card title="Resource Calendar" href="/docs/field-operations/resource-calendar" description="Interactive booking and conflict resolution for shared tower cranes, hoists, and loading bays." />
   <Card title="Concrete Pour Ticketing" href="/docs/field-operations/concrete-pours" description="Concrete delivery tickets, slump/air quality control tests, and pour logs." />
   <Card title="Utility Locates (811)" href="/docs/field-operations/utility-locates" description="Underground utility ticket tracking, markout status, and expiration alerts." />
   <Card title="Site Logistics Plans" href="/docs/field-operations/site-logistics" description="Interactive job site maps, crane radius zones, laydown areas, and gate logistics." />
+</Cards>
+
+---
+
+## Role-Based Field Workflows
+
+| Role | Primary Field Responsibilities | Key Modules Used |
+|---|---|---|
+| **Field Superintendent** | Jobsite oversight, subcontractor headcount, site safety, and schedule execution. | Daily Reports, Site Logistics, Resource Calendar, Concrete Pours |
+| **Project Engineer** | Submittals, RFI drafting, BIM coordination, and inspection verification. | BIM Viewer, Inspections, FIP Checklists, Utility Locates |
+| **Tool / Logistics Coordinator** | Tool checkouts, delivery gates, crane dispatch, and waste removal. | Tool Crib, Resource Calendar, Waste Management, Site Logistics |
+| **Quality Control Inspector** | Initial installation sign-offs, municipal code verification, testing logs. | Inspections, FIP Checklists, Concrete Pours |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Equipment & Assets" href="/docs/equipment" description="Manage heavy fleet equipment, telematics, and maintenance intervals." />
+  <Card title="Labor & Workforce" href="/docs/labor" description="Track field worker certifications, geofenced timecards, and crew rosters." />
+  <Card title="Safety Incidents" href="/docs/compliance-safety/safety-incidents" description="Log near-misses, injuries, and OSHA recordable jobsite events." />
 </Cards>

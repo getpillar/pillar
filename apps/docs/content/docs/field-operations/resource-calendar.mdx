@@ -1,0 +1,103 @@
+---
+title: Resource Calendar & Site Asset Dispatch
+description: Schedule and deconflict shared jobsite cranes, loading docks, material hoists, and staging zones in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+High-density construction jobsites require precise coordination of shared equipment and physical delivery gates. When multiple trade contractors attempt to use tower cranes or access loading bays simultaneously, the result is street congestion, municipal fines, and idle labor.
+
+The **Resource Calendar** (`/projects/:projectId/resource-calendar`) provides an interactive booking engine where superintendents and trade foremen reserve time slots for critical jobsite assets.
+
+---
+
+## Shared Resource Types
+
+Pillar organizes reservations across 4 standard site resource categories:
+
+| Resource Type | Code | Operational Use Cases | Color Code |
+|---|---|---|:---:|
+| **Tower / Mobile Cranes** | `crane` | Precast slab picks, structural steel erection, MEP roof package rigging, rebar bundle hoisting. | **Gold (`#A68B5B`)** |
+| **Loading Docks & Gates** | `loading_dock` | Tractor-trailer flatbed deliveries, concrete mixer truck staging, drywall delivery access. | **Slate (`#4A5568`)** |
+| **Construction Hoists** | `hoist` | Dedicated vertical transportation windows for trade crews, drywall carts, and fixture distribution. | **Gray (`#718096`)** |
+| **Staging & Laydown** | `other` | Concrete pump truck setups, temporary crane pad locations, exterior glass crating zones. | **Dark (`#2A2A2A`)** |
+
+---
+
+## Calendar Interface & Reservation Statuses
+
+### Views & Navigation
+The calendar provides 4 visualization modes powered by standard scheduling views:
+- **Month View**: Macro-level overview of major equipment reservations and scheduled high-demand pick days.
+- **Week View**: Standard operational schedule displaying hourly time slots across Monday through Sunday.
+- **Day View**: High-granularity hour-by-hour dispatch view for site logistics coordinators managing gate deliveries.
+- **Agenda View**: Chronological chronological list of upcoming bookings filtered by trade contractor.
+
+### Reservation Status Lifecycle
+Bookings move through three distinct states reflected visually on the calendar grid:
+- **`pending`** (Dashed Border / 60% Opacity): Reservation submitted by a trade subcontractor or field engineer awaiting superintendent sign-off.
+- **`approved`** (Solid Border / 100% Opacity): Confirmed reservation. The asset is officially booked for that window.
+- **`rejected`**: Conflicting booking or delivery cancelled; removed from the active site schedule.
+
+---
+
+## Step-by-Step Workflows
+
+### Reserving Crane Hook Time or Loading Dock Access
+<Steps>
+  ### Open Resource Calendar
+  Navigate to your active project and select **Field Operations** → **Resource Calendar** (`/projects/:projectId/resource-calendar`).
+
+  ### Click Book Resource
+  Click the **+ Book Resource** button in the header, or click directly on an open time slot in Day or Week view.
+
+  ### Configure Reservation Details
+  - **Resource Type**: Select `Crane`, `Loading Dock`, `Hoist`, or `Other`.
+  - **Booking Title**: Brief summary of delivery or pick (e.g., *Air Handling Unit Roof Pick #2*).
+  - **Subcontractor**: Select the trade contractor responsible (e.g., *Mechanical Systems Inc.*).
+  - **Contact Person & Phone**: On-site foreman responsible for receiving the delivery.
+  - **Start & End Time**: Requested start and completion timestamp window.
+  - **Special Logistics Notes**: Specify rigging requirements, flaggers, lane closure permits, or oversize vehicle escorts.
+
+  ### Submit Reservation
+  Click **Submit Booking**. The reservation appears on the calendar in `pending` status.
+</Steps>
+
+### Reviewing & Approving Reservation Requests
+<Steps>
+  ### Inspect Pending Time Slots
+  Superintendents filter the calendar view to check for physical clashes (e.g., a mobile crane setup that blocks access to Loading Bay 1).
+
+  ### Open Booking Modal
+  Click on the target reservation event block on the calendar.
+
+  ### Approve or Reject
+  - Click **Approve** to lock in the reservation. Trade foremen receive automatic notifications that their delivery window is secured.
+  - Click **Reject** if the delivery conflicts with structural concrete pours or emergency access routes, adding explanatory notes.
+</Steps>
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Resource Calendar | `member`, `viewer`, `client` | `READ_PROJECTS` |
+| Request Resource Booking | `member`, `manager` | `MANAGE_TASKS` |
+| Approve / Reject Bookings | `manager`, `admin` | `WRITE_PROJECTS` |
+| Modify Calendar Configuration | `manager`, `admin` | `WRITE_PROJECTS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Site Logistics Plans" href="/docs/field-operations/site-logistics" description="Coordinate site entrance gates, crane swing radii, and perimeter boundaries." />
+  <Card title="Equipment & Assets" href="/docs/equipment" description="Manage heavy machinery registry, telematics, and maintenance schedules." />
+  <Card title="Subcontractors Directory" href="/docs/subcontractors" description="Manage trade contractor contacts, insurance compliance, and portal access." />
+</Cards>
