@@ -7,6 +7,10 @@
     "fip-checklists",
     "concrete-pours",
     "utility-locates",
-    "site-logistics"
+    "site-logistics",
+    "bim-viewer",
+    "tool-crib",
+    "waste-management",
+    "resource-calendar"
   ]
 }

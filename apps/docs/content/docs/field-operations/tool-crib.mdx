@@ -1,0 +1,122 @@
+---
+title: Jobsite Tool Crib & Equipment Checkouts
+description: Track hand tools, power equipment, jobsite keys, radios, and PPE check-outs, return conditions, and overdue asset alerts in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+The **Tool Crib** module provides field superintendents and tool managers with a centralized custody-tracking system for small tools, job trailer keys, safety instruments, and shared site equipment.
+
+Located at `/projects/:projectId/tool-crib`, the Tool Crib prevents tool loss, ensures specialized testing gear is maintained in safe working order, and creates clear accountability when tools are borrowed by trade subcontractor crews.
+
+---
+
+## Tool Categories & Condition Grading
+
+### Asset Categories
+Each crib item is tagged with a physical identifier (serial number or barcode) and categorized:
+
+| Category | Typical Jobsite Assets |
+|---|---|
+| **Tools (`tool`)** | Rotary hammer drills, powder-actuated fasteners, laser levels, chop saws, torque wrenches. |
+| **Keys (`key`)** | Equipment ignition keys, jobsite gates, electrical rooms, gang boxes, construction hoists. |
+| **Generators (`generator`)** | Portable gas/diesel generators, temporary light plants, inverter battery banks. |
+| **Radios (`radio`)** | Two-way UHF/VHF site radios, crane communication headsets, base station repeaters. |
+| **PPE (`ppe`)** | Fall protection harness kits, self-retracting lifelines (SRLs), gas detection monitors. |
+| **Other (`other`)** | Heavy-duty extension cords, moisture meters, slump test cones, core drill rigs. |
+
+### Condition Grading System
+Upon intake and every subsequent return, items are evaluated across 4 standard condition tiers:
+- **`excellent`** (Green): Brand new or like-new condition, fully functional with all guards and accessories.
+- **`good`** (Green): Normal jobsite wear, clean, fully operational and safe for deployment.
+- **`fair`** (Yellow): Noticeable cosmetic or mechanical wear; scheduled for servicing or blade/bit replacement.
+- **`poor`** (Red): Damaged, missing safety guards, or defective. Item must be tagged out of service for repair.
+
+---
+
+## Tool Crib Operations
+
+### Registering a New Tool or Key
+<Steps>
+  ### Open Tool Crib
+  From your active project, navigate to **Field Operations** → **Tool Crib** (`/projects/:projectId/tool-crib`).
+
+  ### Click Add New Item
+  Click the **+ Add Item** button in the header.
+
+  ### Provide Asset Details
+  Enter the item name (e.g., *Hilti TE 60 Rotary Hammer #4*), select category (`tool`), input serial number or barcode tag, set initial condition (`good`), and record storage location (e.g., *Job Trailer Gang Box 2*).
+
+  ### Save to Inventory
+  Click **Save Item**. The tool is immediately listed as **Available**.
+</Steps>
+
+### Checking Out an Item to a Worker
+<Steps>
+  ### Locate Item in Crib
+  Search the tool registry or filter by category (e.g., *Radios* or *Generators*).
+
+  ### Click Check Out
+  Click the **Check Out** action button on the target item row.
+
+  ### Assign Custody & Due Date
+  - **Worker Name**: Name of the individual technician taking possession.
+  - **Company / Subcontractor**: Employer trade firm (e.g., *Apex Mechanical*).
+  - **Expected Return Date**: Target date/time for return to the crib.
+  - **Checkout Notes**: Note operational location (e.g., *Pouring 4th Floor Deck*).
+
+  ### Confirm Checkout
+  Click **Confirm Checkout**. The item status changes to **Checked Out**, incrementing active checkout KPIs.
+</Steps>
+
+### Processing a Return & Condition Inspection
+<Steps>
+  ### Locate Checked-Out Item
+  Find the item in the Tool Crib list (highlighted with active borrower details).
+
+  ### Click Return Item
+  Click the **Return** action button to open the return inspection modal.
+
+  ### Inspect and Grade Condition
+  Examine the tool for physical damage, frayed cords, or missing safety guards. Select the return condition (`excellent`, `good`, `fair`, `poor`).
+
+  ### Log Return Notes
+  If damaged or malfunctioning, enter details (e.g., *Chuck loose, requires replacement bit holder*).
+
+  ### Complete Intake
+  Click **Confirm Return**. The tool returns to **Available** status (or tagged out if marked `poor`), and the borrower's custody history is logged.
+</Steps>
+
+---
+
+## Overdue Tracking & Alerts
+
+The Tool Crib dashboard surfaces three real-time KPI metrics:
+1. **Total Inventory**: Count of all cataloged tools and site assets.
+2. **Currently Checked Out**: Total assets currently in the possession of trade crews.
+3. **Overdue Returns**: Assets past their scheduled return date. Overdue items are highlighted with red urgency banners, allowing superintendents to contact foremen before shift end.
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Tool Crib Registry | `member`, `viewer` | `READ_PROJECTS` |
+| Check Out / Return Items | `member`, `manager` | `MANAGE_TASKS` |
+| Add or Delete Crib Items | `manager`, `admin` | `WRITE_PROJECTS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Equipment & Assets" href="/docs/equipment" description="Track heavy machinery, maintenance schedules, and telematics." />
+  <Card title="Labor & Workforce" href="/docs/labor" description="Manage trade rosters, worker skills, and shift schedules." />
+  <Card title="Site Logistics" href="/docs/field-operations/site-logistics" description="Manage jobsite trailer placement, laydown areas, and storage yards." />
+</Cards>
