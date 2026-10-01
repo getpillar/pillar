@@ -251,4 +251,116 @@ describe("Photo Routes — Bulk Upload Validation (P1-9)", () => {
       });
     });
   });
+
+  describe("GET /photos/projects/:projectId/stats (GAP-3)", () => {
+    it("successfully returns photo statistics with category breakdown", async () => {
+      vi.mocked(PhotoService.getPhotoStats).mockResolvedValue({
+        data: {
+          total: 12,
+          byCategory: [
+            { category: "progress", count: 7 },
+            { category: "safety", count: 3 },
+            { category: "issue", count: 2 },
+          ],
+        },
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/photos/projects/${mockProjectId}/stats`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.success).toBe(true);
+      expect(body.data.total).toBe(12);
+      expect(body.data.byCategory).toEqual([
+        { category: "progress", count: 7 },
+        { category: "safety", count: 3 },
+        { category: "issue", count: 2 },
+      ]);
+      expect(PhotoService.getPhotoStats).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+      );
+    });
+
+    it("returns zero counts and empty byCategory array when project has no photos", async () => {
+      vi.mocked(PhotoService.getPhotoStats).mockResolvedValue({
+        data: {
+          total: 0,
+          byCategory: [],
+        },
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/photos/projects/${mockProjectId}/stats`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.success).toBe(true);
+      expect(body.data.total).toBe(0);
+      expect(body.data.byCategory).toEqual([]);
+      expect(PhotoService.getPhotoStats).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+      );
+    });
+
+    it("rejects with 400 VALIDATION_ERROR when projectId is not a valid UUID", async () => {
+      const res = await app.inject({
+        method: "GET",
+        url: "/photos/projects/invalid-project-uuid/stats",
+      });
+
+      expect(res.statusCode).toBe(400);
+      const body = res.json();
+      expect(body.error?.code).toBe("VALIDATION_ERROR");
+      expect(JSON.stringify(body.error?.details)).toContain(
+        "Invalid project ID",
+      );
+      expect(PhotoService.getPhotoStats).not.toHaveBeenCalled();
+    });
+
+    it("strictly isolates queries using authenticated request.tenantId", async () => {
+      const alternateTenantId = "99999999-9999-9999-9999-999999999999";
+
+      const customApp = Fastify();
+      customApp.setValidatorCompiler(validatorCompiler);
+      customApp.setSerializerCompiler(serializerCompiler);
+      await customApp.register(errorHandler);
+
+      customApp.decorateRequest("tenantId", undefined);
+      customApp.decorateRequest("userId", undefined);
+      customApp.decorateRequest("userRole", undefined);
+      customApp.decorateRequest("userPermissions", undefined);
+
+      customApp.addHook("onRequest", async (req: any) => {
+        req.tenantId = alternateTenantId;
+        req.userId = mockUserId;
+        req.userRole = Role.Member;
+        req.userPermissions = [];
+      });
+
+      await customApp.register(photoRoutes, { prefix: "/photos" });
+      await customApp.ready();
+
+      vi.mocked(PhotoService.getPhotoStats).mockResolvedValue({
+        data: { total: 5, byCategory: [{ category: "general", count: 5 }] },
+      });
+
+      const res = await customApp.inject({
+        method: "GET",
+        url: `/photos/projects/${mockProjectId}/stats`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(PhotoService.getPhotoStats).toHaveBeenCalledWith(
+        mockProjectId,
+        alternateTenantId,
+      );
+    });
+  });
 });
