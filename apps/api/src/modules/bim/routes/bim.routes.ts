@@ -18,6 +18,10 @@ import {
   sendNotFound,
   sendBadRequest,
 } from "@/common/utils/response.util.js";
+import {
+  idParamSchema,
+  projectIdParamSchema,
+} from "@/common/schemas/common.schema.js";
 
 const bimRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -26,11 +30,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [requireTenant],
       schema: {
         tags: ["BIM"],
-        params: {
-          type: "object",
-          properties: { projectId: { type: "string" } },
-          required: ["projectId"],
-        },
+        params: projectIdParamSchema,
       },
     },
     async (request, reply) => {
@@ -49,11 +49,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [requireTenant],
       schema: {
         tags: ["BIM"],
-        params: {
-          type: "object",
-          properties: { id: { type: "string" } },
-          required: ["id"],
-        },
+        params: idParamSchema,
       },
     },
     async (request, reply) => {
@@ -79,11 +75,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
       ],
       schema: {
         tags: ["BIM"],
-        params: {
-          type: "object",
-          properties: { projectId: { type: "string" } },
-          required: ["projectId"],
-        },
+        params: projectIdParamSchema,
       },
     },
     async (request, reply) => {
@@ -117,11 +109,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
       ],
       schema: {
         tags: ["BIM"],
-        params: {
-          type: "object",
-          properties: { id: { type: "string" } },
-          required: ["id"],
-        },
+        params: idParamSchema,
       },
     },
     async (request, reply) => {
