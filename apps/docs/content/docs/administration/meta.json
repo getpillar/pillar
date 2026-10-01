@@ -6,6 +6,7 @@
     "tenant-configuration",
     "erp-integrations",
     "activity-logs",
+    "security-audit-logs",
     "sso-security"
   ]
 }

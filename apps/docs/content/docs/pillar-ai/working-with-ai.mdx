@@ -31,13 +31,15 @@ Click the **PillarAI** spark icon in the top header bar (or press `Ctrl+K` and t
 
 ---
 
-## Auditing AI Run Logs (`/pillar-ai/runs`)
+## Auditing AI Run Logs & Costs
 
-Organization Admins can audit every AI execution log (`AIRunLog`):
+Organization Admins can audit every AI execution log (`PillarAIRunLog`) and track aggregate token expenses across models:
 
 - **Model Token Usage**: Prompt and completion token counts per query.
-- **Tools Invoked**: List of database query tools called during execution.
 - **Latency & Execution Time**: Response generation time in milliseconds.
+- **Cost Aggregation**: Provider expense tracking at `/pillar-ai/costs`.
+
+For full details on telemetry fields, status codes, and spend breakdown tables, see [AI Run Logs & Cost Monitoring](/docs/pillar-ai/run-logs-costs).
 
 ---
 
@@ -45,3 +47,4 @@ Organization Admins can audit every AI execution log (`AIRunLog`):
 
 - [PillarAI Overview](/docs/pillar-ai) — main AI architecture
 - [Intelligence Cards](/docs/pillar-ai/intelligence-cards) — recommendation feed
+- [AI Run Logs & Cost Monitoring](/docs/pillar-ai/run-logs-costs) — execution logs and cost dashboards

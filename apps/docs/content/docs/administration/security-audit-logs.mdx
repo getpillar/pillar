@@ -1,0 +1,122 @@
+---
+title: System Audit Trail & Compliance Logs
+description: Universal transactional change history, field-level diff inspection, CSV legal compliance exports, and retention archival in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+Enterprise construction contracts, lien waivers, and regulatory frameworks require tamper-evident records of all system state changes. 
+
+While the [Activity Log](/docs/administration/activity-logs) surfaces general user-facing notifications, the **System Audit Trail** (`/audit-logs`) serves as Pillar's universal, immutable ledger for legal discovery, security auditing, and forensic analysis.
+
+Every mutation across production-critical domain models (such as Contracts, Change Orders, Submittals, and Payment Applications) records who initiated the change, the exact network timestamp, and a granular before/after diff of every modified property.
+
+<Callout type="warning" title="Access Restriction">
+System audit trail inspection and compliance exports are restricted strictly to users with the **Owner** or **Admin** organization role.
+</Callout>
+
+---
+
+## Audited Domain Entities
+
+The compliance logging pipeline automatically captures lifecycle events (`create`, `update`, `delete`) for the following entities:
+
+| Domain Model | Scope & Trigger Events |
+| :--- | :--- |
+| **`Project`** | Project creation, status transitions, budget caps, and setting updates. |
+| **`Task`** | Schedule dates, percent complete changes, and assignee modifications. |
+| **`Submittal`** | Spec section revisions, package uploads, and architect approval stamping. |
+| **`RFI`** | Ball-in-court reassignments, schedule/cost impact toggles, and official responses. |
+| **`ChangeOrder`** | Scope adjustments, pricing revisions, and PM / Owner sign-offs. |
+| **`PurchaseOrder`** | Line-item commitments, vendor awards, and unit cost adjustments. |
+| **`PaymentApplication`** | AIA G702/G703 billing amounts, retainage modifications, and architect certifications. |
+| **`Permit`** | Issuance dates, expiration extensions, and jurisdiction sign-offs. |
+
+---
+
+## Log Entry Architecture
+
+Each audit entry captures the following metadata:
+
+- **Timestamp**: High-precision UTC timestamp formatted to the viewer's local timezone.
+- **Action**: State mutation type displayed as a color-coded status badge:
+  - `create` (Green): Entity creation and initial baseline state.
+  - `update` (Blue): Property modification or state transition.
+  - `delete` (Red): Entity deactivation or soft-deletion.
+- **Model**: Target entity type (`ChangeOrder`, `RFI`, `Task`, etc.).
+- **Record ID**: Primary UUID of the target database row.
+- **User / Principal**: Name and email of the authenticated user, or `System/API` if executed by an automated background worker or AI trigger.
+
+---
+
+## Field-Level Diff History Modal
+
+Clicking **Diff History** on any audit log row opens the **Record Audit History** drawer, which fetches the full lifecycle timeline for that specific record (`/audit-logs/records/:model/:recordId`).
+
+> **Screenshot**
+> Record Audit History modal showing chronological mutation cards with side-by-side field diffs highlighting old values in red strike-through and new values in green.
+
+### Visual Diff Breakdown
+
+For every update event, the drawer displays individual property transitions:
+
+```json
+{
+  "field": "approvedAmount",
+  "oldValue": "$125,000.00",
+  "newValue": "$142,500.00"
+}
+```
+
+- **Field Name**: Database column or business attribute modified.
+- **Previous Value**: Strikethrough red text showing the value immediately prior to the transaction.
+- **New Value**: Highlighted green text showing the committed value after transaction commit.
+
+---
+
+## Exporting Compliance Reports
+
+For external audit preparation, lender inquiries, or formal construction dispute resolution, administrators can export the complete audit trail as a standardized CSV file:
+
+<Steps>
+  ### Navigate to Compliance Audit Logs
+  Open the sidebar and navigate to **Platform** → **Compliance** → **Audit Logs** (or go to `/audit-logs`).
+
+  ### Filter the Dataset
+  Select a specific entity type from the **Model** dropdown (e.g., `PaymentApplication`) or filter by **Action** (`create`, `update`, `delete`).
+
+  ### Click Export CSV
+  Click **Export CSV Compliance Report** in the top header. The browser streams down a CSV file named:
+  ```text
+  compliance_audit_logs_<timestamp>.csv
+  ```
+
+  ### Open in Spreadsheet or Forensic Tool
+  The export contains all transaction metadata, user IDs, IP addresses, entity IDs, and full JSON delta payloads.
+</Steps>
+
+---
+
+## Audit Log Archival & Retention
+
+To comply with data residency standards while preserving query performance, Pillar supports retention policies via the automated archival service (`/audit-logs/archive`):
+
+- **Default Retention**: Audit records are retained online in hot storage for **365 days** (configurable from 30 to 3,650 days).
+- **Batch Archival**: Aged logs can be compressed and exported to cold object storage (S3/GCS) in batches of up to 5,000 records.
+- **Dry-Run Mode**: Administrators can simulate archival runs (`dryRun: true`) to preview eligible record counts before purging hot indexes.
+
+---
+
+## Related Features
+
+<Cards>
+  <Card title="Activity Logs" href="/docs/administration/activity-logs" description="Inspect daily team activity streams and user notification events." />
+  <Card title="Roles & Permissions" href="/docs/administration/roles-permissions" description="Review role-based access control policies for Owner and Admin users." />
+  <Card title="AI Run Logs & Cost Monitoring" href="/docs/pillar-ai/run-logs-costs" description="Audit Mastra AI agent invocations, tokens, and model costs." />
+  <Card title="Financial Ledger" href="/docs/budget-finance/financial-ledger" description="Review immutable financial transactions and journal entry logs." />
+</Cards>

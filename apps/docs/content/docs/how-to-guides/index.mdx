@@ -12,32 +12,70 @@ import { Steps } from 'fumadocs-ui/components/steps';
 ### Project & Budget Setup
 <Steps>
   ### How to Create a Project & Geofence
-  Navigate to **Projects** → **+ New Project**. Enter site location, latitude, longitude, and set fence radius (default 150m).
+  Navigate to **Projects** → **+ New Project**. Enter site location, latitude, longitude, and set fence radius (default 150m). See [Project Creation](/docs/projects/create-project) for full details.
   
   ### How to Set Up CSI Budget Line Items
-  Navigate to project **Budget** tab → **+ Add Budget Item**. Select CSI Cost Code (e.g. `03-3100`), enter estimated allocation, and set overspend alert threshold (default 85%).
+  Navigate to project **Budget** tab → **+ Add Budget Item**. Select CSI Cost Code (e.g. `03-3100`), enter estimated allocation, and set overspend alert threshold (default 85%). See [Cost Codes & CSI MasterFormat](/docs/budget-finance/cost-codes).
 
   ### How to Execute a Budget Transfer
-  Navigate to project **Budget** → **Transfers**. Select source and destination line items, enter reallocation amount and justification, and submit for executive approval.
+  Navigate to project **Budget** → **Transfers**. Select source and destination line items, enter reallocation amount and justification, and submit for executive approval. See [Budget Transfers](/docs/budget-finance/budget-transfers).
+
+  ### How to Run an EVM Cost Variance Analysis
+  Navigate to project **Budget** → **Earned Value** (or `/projects/:projectId/budget/evm`). Review the 4-quadrant CPI/SPI matrix, inspect cost/schedule variances, and evaluate the Estimate at Completion (EAC) forecast curve. See [Earned Value Management (EVM)](/docs/budget-finance/earned-value-management).
 </Steps>
 
 ### Procurement & Financials
 <Steps>
   ### How to Issue a Purchase Order
-  Navigate to **Procurement** → **Purchase Orders** → **+ New PO**. Select vendor, add line items, assign target budget line, and submit for PM authorization.
+  Navigate to **Procurement** → **Purchase Orders** → **+ New PO**. Select vendor, add line items, assign target budget line, and submit for PM authorization. See [Purchase Orders](/docs/procurement/purchase-orders).
 
   ### How to Submit an AIA G702 / G703 Payment Application
-  Open **Financials** → **Payment Applications** → **+ New Pay App**. Input work completed and materials stored per Schedule of Values line item. System auto-calculates retainage and net payment due.
+  Open **Financials** → **Payment Applications** → **+ New Pay App**. Input work completed and materials stored per Schedule of Values line item. System auto-calculates retainage and net payment due. See [Payment Applications](/docs/budget-finance/payment-applications).
 
   ### How to Process a Batch AP Check Run
-  Open **Financials** → **Check Runs** → **+ New Check Run**. Select payment method (Check or ACH), pick approved unpaid invoices and pay apps, and execute batch disbursement.
+  Open **Financials** → **Check Runs** → **+ New Check Run**. Select payment method (Check or ACH), pick approved unpaid invoices and pay apps, and execute batch disbursement. See [Check Runs & Disbursements](/docs/budget-finance/check-runs).
 </Steps>
 
-### Field Operations & Safety
+### Field Operations & Asset Management
 <Steps>
+  ### How to Inspect a 3D BIM Model
+  Open project **Field Ops** → **BIM 3D Viewer** (or `/projects/:projectId/bim`). Use the Model Hierarchy tree to isolate structural, mechanical, or electrical disciplines. Click **Add Section Plane** to slice cross-sections, or click **Run Clash Detection** to highlight spatial collisions. See [BIM 3D Model Viewer](/docs/field-operations/bim-viewer).
+
+  ### How to Check Out Equipment from the Tool Crib
+  Navigate to **Field Ops** → **Tool Crib** (or `/projects/:projectId/equipment/tool-crib`). Locate the asset or scan its barcode, click **Check Out**, assign the custodian and target jobsite area, verify the condition tier, and confirm custody transfer. See [Tool Crib & Equipment Checkouts](/docs/field-operations/tool-crib).
+
+  ### How to Log a Dumpster Swap & LEED Scale Ticket
+  Navigate to **Field Ops** → **Waste & LEED** (or `/projects/:projectId/waste`). Click **Request / Log Swap**, select dumpster container ID, enter waste stream category, upload the certified weighmaster scale ticket, and input gross/tare weights to auto-update LEED diversion metrics. See [Waste Management & LEED Tracking](/docs/field-operations/waste-management).
+
+  ### How to Reserve Shared Heavy Equipment
+  Open **Field Ops** → **Resource Calendar** (or `/projects/:projectId/resources`). Select the crane, concrete pump, or loading dock, click the desired calendar time slot, specify operator requirements, and resolve any reservation conflicts. See [Resource Calendar & Equipment Booking](/docs/field-operations/resource-calendar).
+
   ### How to File a Daily Field Report
-  Open mobile app → **Field Ops** → **Daily Reports**. Log weather observations, trade headcounts, equipment hours, site narrative notes, and attach progress photos.
+  Open mobile app or browser → **Field Ops** → **Daily Reports**. Log weather observations, trade headcounts, equipment hours, site narrative notes, and attach progress photos. See [Daily Reporting](/docs/field-operations/daily-reports).
 
   ### How to Conduct an FIP Checklist
-  Navigate to **Field Ops** → **FIP Checklists** → **+ New FIP**. Perform joint inspection on unit #1 installation with subcontractor foreman and sign off on quality acceptance criteria.
+  Navigate to **Field Ops** → **FIP Checklists** → **+ New FIP**. Perform joint inspection on unit installation with subcontractor foreman and sign off on quality acceptance criteria. See [First In Place (FIP) Checklists](/docs/field-operations/fip-checklists).
 </Steps>
+
+### Project Governance & Collaboration
+<Steps>
+  ### How to Record OAC Meeting Minutes & Export PDF
+  Open project **Overview** → **Meeting Minutes** (or `/projects/:projectId/meetings`). Create a new meeting instance, build agenda items, toggle attendee presences, assign action items with due dates, and click **Export PDF Minutes** for instant stakeholder distribution. See [Meeting Minutes (OAC)](/docs/projects/meeting-minutes).
+
+  ### How to Audit PillarAI Invocations & LLM Spend
+  Navigate to **Platform** → **PillarAI** → **Execution Logs** (`/pillar-ai/runs`) to inspect live token counts, model latencies, and prompt hashes. Click **Cost Dashboard** (`/pillar-ai/costs`) for daily spend breakdowns across provider models. See [AI Run Logs & Cost Monitoring](/docs/pillar-ai/run-logs-costs).
+
+  ### How to Inspect Record Diff Histories in the Audit Trail
+  Navigate to **Platform** → **Compliance** → **Audit Logs** (`/audit-logs`). Filter by entity model and mutation action, click **Diff History** on any record to open the side-by-side property transition viewer, or click **Export CSV** for legal discovery. See [System Audit Trail & Compliance Logs](/docs/administration/security-audit-logs).
+</Steps>
+
+---
+
+## Related Feature Categories
+
+<Cards>
+  <Card title="Projects & Operations" href="/docs/projects" description="Lifecycle management, schedules, OAC meetings, and Gantt timelines." />
+  <Card title="Field Operations" href="/docs/field-operations" description="BIM viewer, daily logs, tool crib, waste tracking, and inspections." />
+  <Card title="Budget & Financials" href="/docs/budget-finance" description="CSI codes, EVM analysis, pay apps, ledger, and check runs." />
+  <Card title="System Administration" href="/docs/administration" description="Tenant configuration, compliance audit trails, and ERP integrations." />
+</Cards>

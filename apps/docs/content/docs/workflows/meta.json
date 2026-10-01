@@ -1,4 +1,9 @@
 {
   "title": "Cross-Module Workflows",
-  "pages": ["index", "procurement-to-payment", "rfi-to-change-order"]
+  "pages": [
+    "index",
+    "procurement-to-payment",
+    "rfi-to-change-order",
+    "quality-to-closeout"
+  ]
 }
