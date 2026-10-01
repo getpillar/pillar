@@ -2,16 +2,116 @@ import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { Readable } from "node:stream";
+import {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand,
+  HeadObjectCommand,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const UPLOADS_BASE_DIR =
   process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads");
 
+export interface StorageConfig {
+  driver?: "s3" | "local" | "auto";
+  baseDir?: string;
+  bucket?: string;
+  region?: string;
+  endpoint?: string;
+  forcePathStyle?: boolean;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+}
+
 export class StorageService {
   private baseDir: string;
+  private bucket: string;
+  private region: string;
+  private endpoint?: string;
+  private forcePathStyle: boolean;
+  private driver: "s3" | "local";
+  private s3Client: S3Client | null = null;
 
-  constructor(baseDir = UPLOADS_BASE_DIR) {
-    this.baseDir = baseDir;
-    this.ensureDirectoryExists(this.baseDir);
+  constructor(config?: StorageConfig) {
+    this.baseDir = config?.baseDir || UPLOADS_BASE_DIR;
+    this.bucket =
+      config?.bucket ||
+      process.env.S3_BUCKET ||
+      process.env.AWS_S3_BUCKET ||
+      "pillar-storage";
+    this.region =
+      config?.region ||
+      process.env.S3_REGION ||
+      process.env.AWS_REGION ||
+      "us-east-1";
+    this.endpoint = config?.endpoint || process.env.S3_ENDPOINT || undefined;
+
+    const envForcePathStyle =
+      process.env.S3_FORCE_PATH_STYLE === "true" ||
+      Boolean(process.env.S3_ENDPOINT);
+    this.forcePathStyle = config?.forcePathStyle ?? envForcePathStyle;
+
+    const accessKeyId =
+      config?.accessKeyId ||
+      process.env.AWS_ACCESS_KEY_ID ||
+      process.env.S3_ACCESS_KEY_ID;
+    const secretAccessKey =
+      config?.secretAccessKey ||
+      process.env.AWS_SECRET_ACCESS_KEY ||
+      process.env.S3_SECRET_ACCESS_KEY;
+
+    // Driver selection
+    const requestedDriver =
+      config?.driver ||
+      (process.env.STORAGE_DRIVER as "s3" | "local") ||
+      "auto";
+
+    if (requestedDriver === "s3") {
+      this.driver = "s3";
+    } else if (requestedDriver === "local") {
+      this.driver = "local";
+    } else {
+      // Auto: select S3 if credentials or custom endpoint + bucket are present
+      const hasCredentials = Boolean(accessKeyId && secretAccessKey);
+      const hasEndpoint = Boolean(this.endpoint);
+      const hasBucket = Boolean(
+        process.env.S3_BUCKET || process.env.AWS_S3_BUCKET,
+      );
+
+      this.driver =
+        (hasCredentials || hasEndpoint) && hasBucket ? "s3" : "local";
+    }
+
+    if (this.driver === "s3") {
+      this.s3Client = new S3Client({
+        region: this.region,
+        endpoint: this.endpoint,
+        forcePathStyle: this.forcePathStyle,
+        credentials:
+          accessKeyId && secretAccessKey
+            ? {
+                accessKeyId,
+                secretAccessKey,
+              }
+            : undefined,
+      });
+    } else {
+      this.ensureDirectoryExists(this.baseDir);
+    }
+  }
+
+  getDriver(): "s3" | "local" {
+    return this.driver;
+  }
+
+  getBucket(): string {
+    return this.bucket;
+  }
+
+  getS3Client(): S3Client | null {
+    return this.s3Client;
   }
 
   private ensureDirectoryExists(dirPath: string) {
@@ -21,7 +121,7 @@ export class StorageService {
   }
 
   /**
-   * Save a readable file stream to local storage
+   * Save a readable file stream to S3/MinIO or local storage
    */
   async saveFile(params: {
     tenantId: string;
@@ -30,24 +130,60 @@ export class StorageService {
     versionNumber: number;
     fileName: string;
     stream: Readable;
+    mimeType?: string;
   }): Promise<{ storagePath: string; sizeBytes: number }> {
-    const { tenantId, projectId, documentId, versionNumber, fileName, stream } =
-      params;
+    const {
+      tenantId,
+      projectId,
+      documentId,
+      versionNumber,
+      fileName,
+      stream,
+      mimeType,
+    } = params;
 
     // Sanitize fileName to prevent directory traversal
     const safeFileName = path
       .basename(fileName)
       .replace(/[^a-zA-Z0-9_.-]/g, "_");
-    const subFolder = path.join(this.baseDir, tenantId, projectId, documentId);
-    this.ensureDirectoryExists(subFolder);
 
-    const relativePath = path.join(
-      tenantId,
-      projectId,
-      documentId,
-      `v${versionNumber}_${safeFileName}`,
-    );
+    // Unified storage key format: {tenantId}/{projectId}/{documentId}/v{version}_{fileName}
+    const relativePath = path
+      .join(
+        tenantId,
+        projectId,
+        documentId,
+        `v${versionNumber}_${safeFileName}`,
+      )
+      .replace(/\\/g, "/");
+
+    if (this.driver === "s3" && this.s3Client) {
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const buffer = Buffer.concat(chunks);
+
+      await this.s3Client.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: relativePath,
+          Body: buffer,
+          ContentLength: buffer.length,
+          ContentType: mimeType || "application/octet-stream",
+        }),
+      );
+
+      return {
+        storagePath: relativePath,
+        sizeBytes: buffer.length,
+      };
+    }
+
+    // Local filesystem driver
     const fullPath = path.join(this.baseDir, relativePath);
+    const parentDir = path.dirname(fullPath);
+    this.ensureDirectoryExists(parentDir);
 
     let bytesWritten = 0;
     stream.on("data", (chunk: Buffer) => {
@@ -64,9 +200,39 @@ export class StorageService {
   }
 
   /**
-   * Get a ReadStream for a stored file
+   * Get a readable stream for a stored file
    */
-  getFileStream(relativePath: string): fs.ReadStream {
+  async getFileStream(relativePath: string): Promise<Readable> {
+    const normalizedKey = relativePath.replace(/\\/g, "/");
+
+    if (this.driver === "s3" && this.s3Client) {
+      try {
+        const response = await this.s3Client.send(
+          new GetObjectCommand({
+            Bucket: this.bucket,
+            Key: normalizedKey,
+          }),
+        );
+        if (!response.Body) {
+          throw new Error(`FILE_NOT_FOUND: ${relativePath}`);
+        }
+        return response.Body as Readable;
+      } catch (err: unknown) {
+        const error = err as {
+          name?: string;
+          $metadata?: { httpStatusCode?: number };
+        };
+        if (
+          error.name === "NoSuchKey" ||
+          error.name === "NotFound" ||
+          error.$metadata?.httpStatusCode === 404
+        ) {
+          throw new Error(`FILE_NOT_FOUND: ${relativePath}`);
+        }
+        throw err;
+      }
+    }
+
     const fullPath = path.join(this.baseDir, relativePath);
     if (!fs.existsSync(fullPath)) {
       throw new Error(`FILE_NOT_FOUND: ${relativePath}`);
@@ -75,17 +241,60 @@ export class StorageService {
   }
 
   /**
-   * Check if a physical file exists on disk
+   * Check if a file exists in object storage or on disk
    */
   async fileExists(relativePath: string): Promise<boolean> {
+    const normalizedKey = relativePath.replace(/\\/g, "/");
+
+    if (this.driver === "s3" && this.s3Client) {
+      try {
+        await this.s3Client.send(
+          new HeadObjectCommand({
+            Bucket: this.bucket,
+            Key: normalizedKey,
+          }),
+        );
+        return true;
+      } catch (err: unknown) {
+        const error = err as {
+          name?: string;
+          $metadata?: { httpStatusCode?: number };
+        };
+        if (
+          error.name === "NotFound" ||
+          error.name === "NoSuchKey" ||
+          error.$metadata?.httpStatusCode === 404
+        ) {
+          return false;
+        }
+        throw err;
+      }
+    }
+
     const fullPath = path.join(this.baseDir, relativePath);
     return fs.existsSync(fullPath);
   }
 
   /**
-   * Delete a stored file from disk
+   * Delete a stored file from S3 or disk
    */
   async deleteFile(relativePath: string): Promise<boolean> {
+    const normalizedKey = relativePath.replace(/\\/g, "/");
+
+    if (this.driver === "s3" && this.s3Client) {
+      try {
+        await this.s3Client.send(
+          new DeleteObjectCommand({
+            Bucket: this.bucket,
+            Key: normalizedKey,
+          }),
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     const fullPath = path.join(this.baseDir, relativePath);
     if (fs.existsSync(fullPath)) {
       await fs.promises.unlink(fullPath);
@@ -95,12 +304,42 @@ export class StorageService {
   }
 
   /**
-   * Save a buffer (e.g. gzipped audit archive) to cold storage
+   * Save a buffer (e.g. gzipped audit archive, PDF export) to storage
    */
   async saveArchiveBuffer(
     relativePath: string,
     buffer: Buffer,
+    mimeType = "application/gzip",
   ): Promise<{ storagePath: string; sizeBytes: number }> {
+    return this.saveBuffer(relativePath, buffer, mimeType);
+  }
+
+  /**
+   * General buffer upload method for PDFs, images, and archives
+   */
+  async saveBuffer(
+    relativePath: string,
+    buffer: Buffer,
+    mimeType = "application/octet-stream",
+  ): Promise<{ storagePath: string; sizeBytes: number }> {
+    const normalizedKey = relativePath.replace(/\\/g, "/");
+
+    if (this.driver === "s3" && this.s3Client) {
+      await this.s3Client.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: normalizedKey,
+          Body: buffer,
+          ContentLength: buffer.length,
+          ContentType: mimeType,
+        }),
+      );
+      return {
+        storagePath: normalizedKey,
+        sizeBytes: buffer.length,
+      };
+    }
+
     const fullPath = path.join(this.baseDir, relativePath);
     const parentDir = path.dirname(fullPath);
     this.ensureDirectoryExists(parentDir);
@@ -110,6 +349,57 @@ export class StorageService {
       storagePath: relativePath,
       sizeBytes: buffer.length,
     };
+  }
+
+  /**
+   * Generate a presigned download URL for secure client access
+   */
+  async getPresignedDownloadUrl(
+    relativePath: string,
+    expiresInSeconds = 3600,
+    responseContentDisposition?: string,
+  ): Promise<string> {
+    const normalizedKey = relativePath.replace(/\\/g, "/");
+
+    if (this.driver === "s3" && this.s3Client) {
+      const command = new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: normalizedKey,
+        ...(responseContentDisposition && {
+          ResponseContentDisposition: responseContentDisposition,
+        }),
+      });
+      return getSignedUrl(this.s3Client, command, {
+        expiresIn: expiresInSeconds,
+      });
+    }
+
+    // Local fallback endpoint
+    return `/api/v1/storage/local/${normalizedKey}`;
+  }
+
+  /**
+   * Generate a presigned upload URL for direct-to-S3 uploads
+   */
+  async getPresignedUploadUrl(
+    relativePath: string,
+    contentType = "application/octet-stream",
+    expiresInSeconds = 900,
+  ): Promise<string> {
+    const normalizedKey = relativePath.replace(/\\/g, "/");
+
+    if (this.driver === "s3" && this.s3Client) {
+      const command = new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: normalizedKey,
+        ContentType: contentType,
+      });
+      return getSignedUrl(this.s3Client, command, {
+        expiresIn: expiresInSeconds,
+      });
+    }
+
+    return `/api/v1/storage/upload/${normalizedKey}`;
   }
 }
 
