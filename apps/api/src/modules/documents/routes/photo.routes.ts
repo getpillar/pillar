@@ -99,7 +99,13 @@ const updatePhotoSchema = z.object({
 export const photoRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Photos"],
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -127,7 +133,13 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/projects/:projectId/by-date",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Photos"],
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -139,8 +151,34 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   fastify.get(
+    "/projects/:projectId/stats",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Photos"],
+        summary: "Get photo statistics by category for a project",
+        params: projectIdParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await PhotoService.getPhotoStats(projectId, tenantId);
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Photos"],
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -273,19 +311,6 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendNoContent(reply);
-    },
-  );
-
-  fastify.get(
-    "/projects/:projectId/stats",
-    { preHandler: [requireTenant] },
-    async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = requireTenantId(request);
-
-      const result = await PhotoService.getPhotoStats(projectId, tenantId);
-
-      return sendSuccess(reply, result.data);
     },
   );
 };
