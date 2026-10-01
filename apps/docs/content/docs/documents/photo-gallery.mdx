@@ -1,0 +1,105 @@
+---
+title: Photo Gallery & Markup Documentation
+description: Centralized project photo repository, category filtering, photo markup annotations, and inspection evidence management in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+High-resolution visual records are the most effective protection general contractors have against delay claims, hidden defect disputes, and subcontractor backcharges.
+
+The **Photo Gallery** (`/projects/:projectId/photos`) serves as the centralized visual archive for all project photography. Rather than siloing images inside isolated daily reports or email threads, Pillar indexes every photo uploaded across daily logs, punch lists, safety incident reports, and mobile uploads into a single searchable gallery.
+
+---
+
+## Photo Categories & Color Coding
+
+Photos uploaded to Pillar are tagged with functional operational categories:
+
+| Category | Identifier | Common Visual Records | Tag Badge |
+|---|---|---|:---:|
+| **Progress** | `progress` | Daily site progress, concrete slab curing, structural steel erection, drywall framing. | **Blue** |
+| **Defect / Issue** | `issue` | Defective rough-ins, water intrusion, cracked masonry, misaligned conduit. | **Red / Coral** |
+| **Safety** | `safety` | Missing guardrails, improper scaffolding tie-offs, PPE compliance, trench shoring. | **Amber** |
+| **Before** | `before` | Pre-existing condition surveys, substrate readiness prior to waterproofing. | **Gray** |
+| **After** | `after` | Completed punch snag remediation, final architectural finish handover. | **Green** |
+| **General** | `general` | Site deliveries, visitor walk-throughs, aerial drone overviews, job trailer setups. | **Slate** |
+
+---
+
+## Key Gallery Features
+
+### 1. Grid & List Viewing Modes
+- **Responsive Grid View**: High-density thumbnail cards with category badges and caption overlays, optimized for browsing hundreds of site photos.
+- **Detailed List View**: Tabular view displaying thumbnail, file name, category, upload date/time, author, and linked construction record.
+
+### 2. Built-in Photo Markup Tool
+When documenting defects or safety hazards, users can annotate images directly in the browser using the **Photo Markup Tool**:
+- **Arrows & Callout Pointers**: Direct immediate attention to the exact defect (e.g., pointing to an unsealed pipe penetration).
+- **Bounding Boxes & Circles**: Encircle safety hazards or damaged finishes.
+- **Text Notes**: Embed permanent explanatory annotations directly onto the image canvas before distributing to trade foremen.
+
+### 3. Automated Metadata & EXIF Capture
+Every uploaded image captures immutable contextual metadata:
+- **Timestamp & Date**: Verified capture timestamp.
+- **Uploader Attribution**: Name and organization role of the field technician or superintendent.
+- **Linked Records**: Direct relational links to the originating [Daily Report](/docs/field-operations/daily-reports), [Punch Item](/docs/tasks/punch-lists), or [Inspection](/docs/field-operations/inspections).
+
+---
+
+## Step-by-Step Workflows
+
+### Browsing and Filtering Site Photos
+<Steps>
+  ### Open Photo Gallery
+  From your project workspace, select **Documents** → **Photo Gallery** (`/projects/:projectId/photos`).
+
+  ### Filter by Category
+  Click any category pill in the filter bar (e.g., *Safety* or *Progress*) to isolate specific operational records.
+
+  ### Switch View Mode
+  Click the **Grid** or **List** view toggle icons in the header to suit your review preference.
+</Steps>
+
+### Annotating a Photo with the Markup Tool
+<Steps>
+  ### Select Photo
+  Click on any photo card in the gallery to open the high-resolution lightbox viewer.
+
+  ### Enter Markup Mode
+  Click the **Markup** button (`PenTool` icon) in the image toolbar.
+
+  ### Draw Annotations
+  Select your drawing tool (Arrow, Circle, or Rectangle) and color. Draw directly on the image to highlight the area requiring remediation.
+
+  ### Add Explanatory Text
+  Select the Text tool and type specific instructions (e.g., *Apply firestop sealant around 4" sleeve*).
+
+  ### Save Annotated Version
+  Click **Save Markup**. Pillar preserves the original unedited photo while attaching the marked-up version to the project record.
+</Steps>
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Photo Gallery | `viewer`, `member`, `client` | `READ_DOCUMENTS` |
+| Upload Photos | `member`, `manager` | `WRITE_DOCUMENTS` |
+| Apply Photo Markups | `member`, `manager` | `WRITE_DOCUMENTS` |
+| Delete Photos | `manager`, `admin` | `WRITE_DOCUMENTS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Daily Reports" href="/docs/field-operations/daily-reports" description="Attach daily shift progress photos to field logs." />
+  <Card title="Punch Lists" href="/docs/tasks/punch-lists" description="Attach visual defect evidence and verify contractor repairs." />
+  <Card title="Blueprint Pins" href="/docs/documents/blueprint-pins" description="Pin spatial photos directly to architectural drawing sheets." />
+</Cards>

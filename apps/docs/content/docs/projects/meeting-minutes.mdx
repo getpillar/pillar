@@ -1,0 +1,128 @@
+---
+title: Meeting Minutes & Action Items
+description: Document official Owner-Architect-Contractor (OAC) meetings, track stakeholder attendance, and manage assigned action items in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+Official jobsite meetings are essential for aligning project owners, architects, engineers, general contractors, and trade subcontractors. When discussions and commitments are left unrecorded, misunderstandings lead to change order disputes and schedule delays.
+
+The **Meeting Minutes** module (`/projects/:projectId/meetings`) provides a structured record for documenting meeting agendas, logging stakeholder attendance, and tracking actionable commitments to resolution.
+
+---
+
+## Meeting Types & Lifecycle
+
+### Standard Meeting Categories
+
+Pillar provides 6 standard meeting classifications:
+
+| Category | Identifier | Primary Purpose | Key Attendees |
+|---|---|---|---|
+| **OAC Meeting** | `oac` | Executive alignment between building owners, architects, and the general contractor. | Owner Rep, Principal Architect, Project Executive, Lead PM |
+| **Subcontractor Progress** | `progress` | Weekly field progress review, schedule milestone commitments, and 3-week lookahead planning. | Superintendent, Trade Foremen, Project Engineers |
+| **Safety Committee** | `safety` | Weekly or monthly site safety evaluations, incident reviews, and OSHA compliance briefings. | Safety Director, Field Superintendents, Subcontractor Safety Reps |
+| **Preconstruction** | `preconstruction` | Constructability reviews, site logistics planning, and permit phasing before mobilization. | Estimators, Design Team, Pre-Con Managers, GC Leadership |
+| **BIM & Coordination** | `coordination` | 3D spatial coordination, MEP clash resolution, and fabrication drawing sign-offs. | BIM Coordinator, Mechanical, Electrical, and Fire Trade Leads |
+| **Other** | `other` | Ad-hoc site inspections, municipal authority reviews, or neighbor liaison meetings. | As required |
+
+### Meeting Status Lifecycle
+
+Meetings move through a three-stage lifecycle:
+
+```
+draft ──→ published ──→ archived
+```
+
+- **`draft`**: The meeting organizer records discussion notes and drafts action items during or immediately following the session.
+- **`published`**: Certified official record. All attendees and directory contacts receive email notifications with PDF meeting minutes attached.
+- **`archived`**: Historical reference record preserved for contract closeout and audit retention.
+
+---
+
+## Anatomy of a Meeting Record
+
+Each meeting record captures 4 operational sections:
+
+### 1. General Header & Context
+- **Title**: Official meeting session title (e.g., *OAC Meeting #14 - Core & Shell Review*).
+- **Date & Time**: Meeting start and conclusion timestamps.
+- **Location**: Physical job trailer conference room or virtual conference link.
+
+### 2. Attendees Roll-Call
+Attendees are linked directly to your [Project Directory](/docs/projects/project-directory):
+- Participant Name, Company, and Role.
+- Attendance status toggle: **Present** or **Absent**.
+
+### 3. Discussion Agenda & Notes
+Structured topic entries capturing discussion context, design clarifications, schedule updates, and owner directives.
+
+### 4. Action Items Table
+Action items create direct operational accountability:
+- **Description**: Exact deliverable required (e.g., *Submit revised structural detail for Level 3 slab penetrations*).
+- **Assignee**: Project directory contact or trade foreman responsible for execution.
+- **Due Date**: Explicit target completion date.
+- **Status**: Toggle between `open` and `completed`.
+
+---
+
+## Step-by-Step Workflows
+
+### Creating and Publishing Meeting Minutes
+<Steps>
+  ### Open Meeting Minutes
+  From your project workspace, navigate to the **Coordination** tab or select **Meeting Minutes** (`/projects/:projectId/meetings`).
+
+  ### Click New Meeting
+  Click the **+ New Meeting** button in the header.
+
+  ### Configure Session Details
+  Select the **Meeting Type** (e.g., *OAC*), enter the meeting title, date, start/end time, and location.
+
+  ### Record Attendance & Notes
+  Check off attendees present from the project directory. Enter discussion notes under relevant agenda headings.
+
+  ### Assign Action Items
+  Click **+ Add Action Item**. Enter the task description, select the assigned team member, and specify the due date.
+
+  ### Publish & Distribute
+  Click **Publish Meeting**. Pillar generates a formatted PDF transcript and distributes it to all attendees.
+</Steps>
+
+### Tracking and Closing Action Items
+<Steps>
+  ### Review Open Action Items
+  Open the published meeting detail page. Action items display their due dates and assignee avatars.
+
+  ### Verify Completion
+  Once the assigned trade or consultant fulfills the commitment (e.g., issuing an RFI response or submittal package), open the meeting record.
+
+  ### Mark Complete
+  Click the checkbox next to the action item. The status updates to **Completed** with a timestamp and user attribution.
+</Steps>
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Meeting Minutes | `viewer`, `member`, `client` | `READ_PROJECTS` |
+| Create & Edit Draft Meetings | `member`, `manager` | `WRITE_PROJECTS` |
+| Publish Official Minutes | `manager`, `admin` | `WRITE_PROJECTS` |
+| Complete Assigned Action Items | `member`, `manager` | `MANAGE_TASKS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Project Directory" href="/docs/projects/project-directory" description="Maintain contacts, trade classifications, and organization affiliations." />
+  <Card title="Project Updates" href="/docs/projects/project-updates" description="Publish executive summaries and photos to external project stakeholders." />
+  <Card title="Tasks & WBS" href="/docs/tasks" description="Track broader construction work breakdown structures and task dependencies." />
+</Cards>

@@ -1,0 +1,112 @@
+---
+title: Client Portal (Owner & Stakeholder Experience)
+description: Share project milestones, curated progress updates, photo feeds, and high-level financial health with building owners and investors in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+The **Client Portal** provides a secure, tokenized public dashboard where building owners, project developers, equity partners, and construction lenders can monitor project progress without requiring a paid user account or navigating internal general contractor tooling.
+
+Accessible via a unique project link (`/client/:token`), the Client Portal delivers a professional, branded interface that builds trust and streamlines executive stakeholder reporting.
+
+---
+
+## Client Portal vs. Customer Portal
+
+Pillar provides two distinct external portal interfaces tailored for different real estate business models:
+
+| Feature Dimension | Client Portal (`/client/:token`) | Customer Portal (`/customer`) |
+|---|---|---|
+| **Primary Audience** | Commercial building owners, equity investors, construction lenders. | Residential unit buyers, condo purchasers, single-family homeowners. |
+| **Authentication** | Token-gated public URL (No user login or password required). | Authenticated user account (`CustomerAccount`) with email and password. |
+| **Operational Focus** | Milestone progress, curated updates, budget health, progress photos. | Handover checklists, milestone payments, support tickets, warranty claims. |
+| **Project Visibility** | Commercial construction projects and multi-million-dollar developments. | Unit-level finish selections, floorplans, and post-occupancy defect fixes. |
+
+---
+
+## What External Clients See
+
+The Client Portal interface is organized into 5 curated stakeholder sections:
+
+### 1. Project Overview & Branding
+- **General Contractor Branding**: Your organization name and logo appear prominently in the header.
+- **Project Details**: Project name, location (city/state), start date, target completion date, and cover photo.
+
+### 2. Milestone Progress Tracker
+- **Overall Completion Percentage**: Live roll-up progress gauge calculated from project WBS activities.
+- **Milestone Checklist**: Clear list of upcoming and completed project phases (e.g., *Foundation Pour*, *Structural Top-Out*, *Dry-In*, *MEP Rough-In*).
+- **Task Summary**: Visual breakdown of total, pending, in-progress, and completed construction milestones.
+
+### 3. Curated Project Updates Feed
+Project Managers can publish official client-facing updates directly from the internal workspace:
+- Narrative executive summaries explaining site accomplishments, inspections passed, and upcoming weekly lookaheads.
+- Timestamp and author attribution.
+
+### 4. Site Progress Photos
+- High-resolution gallery displaying the latest progress photos uploaded from the field.
+- Gives remote owners and investors immediate visual verification of physical site advancement.
+
+### 5. High-Level Financial Health
+- **Budget Performance Badge**: Clear indicator showing whether the project is currently **On Budget**.
+- **Financial Progress**: Total contract budget and cumulative percentage disbursed, without exposing internal subcontractor bid markups or sensitive payroll data.
+
+---
+
+## Step-by-Step Workflow: Provisioning Client Access
+
+<Steps>
+  ### Open Project Settings
+  Navigate to your target project and select **Settings** (`/projects/:projectId/settings`).
+
+  ### Scroll to Client Portal Access
+  Locate the **Client Portal Access** card in the settings panel.
+
+  ### Enable Portal Link
+  Click **Enable Client Portal**. Pillar generates a cryptographically secure token and provides the public sharing URL:
+  `https://app.pillar.build/client/tok_a1b2c3d4e5f6...`
+
+  ### Copy & Distribute Link
+  Click **Copy Link** to share the URL with your project owner, bank lender, or equity partner. Stakeholders can bookmark the link on desktop or mobile browsers.
+
+  ### Revoking or Regenerating Access
+  If stakeholder representation changes or you need to invalidate an existing link:
+  - Click **Regenerate Token** to immediately issue a new access URL and invalidate the previous token.
+  - Click **Disable Client Portal** to immediately close all public access to the project.
+</Steps>
+
+---
+
+## Publishing Client-Visible Project Updates
+
+To publish a progress update to the Client Portal:
+1. Navigate to **Projects** → select your project → **Updates** tab (`/projects/:projectId`).
+2. Click **+ New Update**.
+3. Draft your narrative summary and attach milestone photos.
+4. Check the **Visible to Client Portal** toggle.
+5. Click **Post Update**. The update appears on the external Client Portal feed instantly.
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Public Client Portal | Any External Stakeholder | Valid Access Token |
+| Enable / Disable Client Portal | `manager`, `admin` | `WRITE_PROJECTS` |
+| Regenerate Access Token | `manager`, `admin` | `WRITE_PROJECTS` |
+| Publish Client Updates | `member`, `manager` | `WRITE_PROJECTS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Project Settings" href="/docs/projects/project-settings" description="Configure GPS coordinates, geofences, and client portal access." />
+  <Card title="Project Updates" href="/docs/projects/project-updates" description="Publish narrative updates and milestone progress reports." />
+  <Card title="Customer Portal" href="/docs/customer-portal" description="Explore the residential homebuyer portal for warranty claims and support." />
+</Cards>
