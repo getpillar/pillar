@@ -1,0 +1,182 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import Fastify from "fastify";
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
+import { Role } from "@pillar/shared";
+import { errorHandler } from "@/plugins/error.plugin.js";
+import { bimRoutes } from "@/modules/bim/routes/bim.routes.js";
+import * as BimService from "@/modules/bim/services/bim.service.js";
+
+vi.mock("@/modules/bim/services/bim.service.js", () => ({
+  getProjectBimModels: vi.fn(),
+  getBimModelById: vi.fn(),
+  createBimModel: vi.fn(),
+  createBimClash: vi.fn(),
+}));
+
+describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
+  const mockTenantId = "11111111-1111-1111-1111-111111111111";
+  const mockUserId = "22222222-2222-2222-2222-222222222222";
+  const mockProjectId = "33333333-3333-3333-3333-333333333333";
+  const mockModelId = "44444444-4444-4444-4444-444444444444";
+
+  let app: any;
+  let currentRole: Role | undefined;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    currentRole = Role.Admin;
+
+    app = Fastify();
+    app.setValidatorCompiler(validatorCompiler);
+    app.setSerializerCompiler(serializerCompiler);
+    await app.register(errorHandler);
+
+    app.decorateRequest("tenantId", undefined);
+    app.decorateRequest("userId", undefined);
+    app.decorateRequest("userRole", undefined);
+    app.decorateRequest("userPermissions", undefined);
+
+    app.addHook("onRequest", async (req: any) => {
+      req.tenantId = mockTenantId;
+      req.userId = mockUserId;
+      req.userRole = currentRole;
+      req.userPermissions = [];
+    });
+
+    // Mount exactly as registered in routes/v1/index.ts
+    await app.register(bimRoutes, { prefix: "/bim" });
+    await app.ready();
+  });
+
+  describe("GET /bim/projects/:projectId/bim-models", () => {
+    it("returns list of models scoped by projectId and tenantId", async () => {
+      const mockModels = [
+        {
+          id: mockModelId,
+          name: "Building A",
+          fileUrl: "https://example.com/a.ifc",
+          version: 1,
+        },
+      ];
+      vi.mocked(BimService.getProjectBimModels).mockResolvedValueOnce({
+        data: mockModels as any,
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/bim/projects/${mockProjectId}/bim-models`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      const json = response.json();
+      expect(json.success).toBe(true);
+      expect(json.data).toEqual(mockModels);
+      expect(BimService.getProjectBimModels).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+      );
+    });
+  });
+
+  describe("GET /bim/bim-models/:id", () => {
+    it("returns model details when found", async () => {
+      const mockModel = {
+        id: mockModelId,
+        name: "Building A",
+        clashes: [],
+      };
+      vi.mocked(BimService.getBimModelById).mockResolvedValueOnce({
+        data: mockModel as any,
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/bim/bim-models/${mockModelId}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ success: true, data: mockModel });
+    });
+
+    it("returns 404 when model is not found", async () => {
+      vi.mocked(BimService.getBimModelById).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/bim/bim-models/${mockModelId}`,
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().success).toBe(false);
+    });
+  });
+
+  describe("POST /bim/projects/:projectId/bim-models", () => {
+    it("creates bim model for valid input", async () => {
+      const payload = {
+        name: "Building B",
+        fileUrl: "https://example.com/b.ifc",
+        version: 1,
+      };
+      const createdModel = { id: "new-model-id", ...payload };
+      vi.mocked(BimService.createBimModel).mockResolvedValueOnce({
+        data: createdModel as any,
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/bim/projects/${mockProjectId}/bim-models`,
+        payload,
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toEqual({ success: true, data: createdModel });
+      expect(BimService.createBimModel).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+        mockUserId,
+        payload,
+      );
+    });
+  });
+
+  describe("POST /bim/bim-models/:id/clashes", () => {
+    it("creates bim clash for valid input", async () => {
+      const payload = {
+        title: "Duct vs Beam",
+        description: "Clash detected at elevation +12ft",
+        status: "open" as const,
+        x: 10,
+        y: 20,
+        z: 30,
+      };
+      const createdClash = {
+        id: "33333333-3333-3333-3333-333333333333",
+        ...payload,
+      };
+      vi.mocked(BimService.createBimClash).mockResolvedValueOnce({
+        data: createdClash as any,
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/bim/bim-models/${mockModelId}/clashes`,
+        payload,
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toEqual({ success: true, data: createdClash });
+      expect(BimService.createBimClash).toHaveBeenCalledWith(
+        mockModelId,
+        mockUserId,
+        payload,
+      );
+    });
+  });
+});
