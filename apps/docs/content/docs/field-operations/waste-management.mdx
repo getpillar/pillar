@@ -25,7 +25,9 @@ The Waste Management dashboard summarizes project-wide environmental and financi
 - **Total Hauling Outlay ($)**: Cumulative disposal fees, container rental charges, and tonnage surcharges.
 - **LEED Diversion Rate (%)**: Calculated automatically according to USGBC LEED Materials & Resources credit standards:
 
-$$\text{Diversion Rate (\%)} = \frac{\text{Tons Recycled} + \text{Tons Donated} + \text{Tons Composted}}{\text{Total Tons Hauled}} \times 100$$
+```
+Diversion Rate (%) = ((Tons Recycled + Tons Donated + Tons Composted) / Total Tons Hauled) × 100
+```
 
 <Callout type="info">
   **LEED Construction Waste Management Credit**: Most LEED v4/v4.1 projects require diverting a minimum of **50% to 75%** of non-hazardous construction and demolition waste from municipal landfills across at least 3 distinct material streams.
