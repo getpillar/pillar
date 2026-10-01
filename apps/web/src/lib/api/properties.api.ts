@@ -20,7 +20,7 @@ export const propertiesApi = {
     api.get<{ data: Tower[] }>(`/projects/${projectId}/towers`),
   getTower: (towerId: string) => api.get<Tower>(`/towers/${towerId}`),
   createTower: (projectId: string, data: CreateTowerInput) =>
-    api.post<{ data: Tower }>(`/projects/${projectId}/properties/towers`, data),
+    api.post<{ data: Tower }>(`/projects/${projectId}/towers`, data),
   generateTower: (
     projectId: string,
     data: import("@pillar/shared").GenerateTowerInput,
@@ -33,9 +33,9 @@ export const propertiesApi = {
 
   // Floors
   getFloors: (towerId: string) =>
-    api.get<{ data: Floor[] }>(`/properties/towers/${towerId}/floors`),
+    api.get<{ data: Floor[] }>(`/towers/${towerId}/floors`),
   createFloor: (towerId: string, data: CreateFloorInput) =>
-    api.post<{ data: Floor }>(`/properties/towers/${towerId}/floors`, data),
+    api.post<{ data: Floor }>(`/towers/${towerId}/floors`, data),
   bulkCreateFloors: (towerId: string, data: CreateFloorInput[]) =>
     api.post<{ count: number }>(`/towers/${towerId}/floors/bulk`, data),
   updateFloor: (floorId: string, data: UpdateFloorInput) =>
@@ -45,12 +45,12 @@ export const propertiesApi = {
 
   // Units
   getUnits: (floorId: string) =>
-    api.get<{ data: Unit[] }>(`/properties/floors/${floorId}/units`),
+    api.get<{ data: Unit[] }>(`/floors/${floorId}/units`),
   getProjectUnitsAvailability: (projectId: string) =>
-    api.get<{ data: Unit[] }>(`/projects/${projectId}/properties/availability`),
+    api.get<{ data: Unit[] }>(`/projects/${projectId}/units/availability`),
   getUnit: (unitId: string) => api.get<Unit>(`/units/${unitId}`),
   createUnit: (floorId: string, data: CreateUnitInput) =>
-    api.post<{ data: Unit }>(`/properties/floors/${floorId}/units`, data),
+    api.post<{ data: Unit }>(`/floors/${floorId}/units`, data),
   bulkCreateUnits: (floorId: string, data: CreateUnitInput[]) =>
     api.post<{ count: number }>(`/floors/${floorId}/units/bulk`, data),
   updateUnit: (unitId: string, data: UpdateUnitInput) =>
