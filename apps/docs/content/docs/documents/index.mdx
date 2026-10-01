@@ -1,6 +1,6 @@
 ---
 title: Documents Management Overview
-description: Document version control, revision approval workflows, redline annotations, and blueprint pin annotations in Pillar.
+description: Document version control, drawing revision overlays, approval bottleneck analytics, photo gallery, and blueprint pin annotations in Pillar.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -8,19 +8,20 @@ import { Card, Cards } from 'fumadocs-ui/components/card';
 
 ## Overview
 
-Pillar's Documents Management module (`Document`, `DocumentVersion`) serves as the central repository for architectural drawings, engineering specifications, contracts, permits, and inspection reports.
+Pillar's **Documents Management** suite (`Document`, `DocumentVersion`, `BlueprintPin`) serves as the central digital plan room and file repository for architectural drawings, engineering specifications, contracts, and field progress photos.
 
-The module provides version control, redline annotations, reviewer stamps (*Approved for Construction*, *Revise & Resubmit*), and interactive blueprint pin annotations for offline mobile viewing.
+The system replaces fragmented file sharing with auditable version control, visual drawing revision overlays, 5-day reviewer SLA tracking, and interactive spatial blueprint pins accessible offline on mobile devices.
 
 ---
 
 ## Document Architecture
 
 ```
-Document (File Container)
-  ├── DocumentVersion (v1, v2, v3... with JSON redlines)
-  ├── DocumentApproval (Reviewer stamps & sign-offs)
-  └── BlueprintPin (Interactive spatial pins on drawing sheets)
+Document (Plan Sheet or Spec Container)
+  ├── DocumentVersion (v1, v2, v3... with JSON redlines and diff vectors)
+  ├── DocumentApproval (Reviewer action stamps & 5-day SLA cycle tracking)
+  ├── BlueprintPin (Spatial RFI and punch snag pins on 2D drawing sheets)
+  └── PhotoGallery (Indexed jobsite progress and defect photography)
 ```
 
 ---
@@ -29,5 +30,29 @@ Document (File Container)
 
 <Cards>
   <Card title="Version Control & Approvals" href="/docs/documents/version-approvals" description="Managing drawing revisions (v1, v2, v3), redline annotations, and approval stamps." />
+  <Card title="Plan Revision Overlay" href="/docs/documents/revision-overlay" description="Compare architectural drawing revisions using side-by-side or stacked opacity diffs." />
+  <Card title="Approval Bottlenecks & SLAs" href="/docs/documents/approval-bottlenecks" description="Track reviewer cycle times, enforce 5-day SLAs, and resolve engineering backlogs." />
+  <Card title="Photo Gallery & Markup" href="/docs/documents/photo-gallery" description="Centralized jobsite media repository with photo markup tools and category filters." />
   <Card title="Blueprint Pins" href="/docs/documents/blueprint-pins" description="Placing spatial pin annotations on drawing sheets for offline mobile inspection." />
+</Cards>
+
+---
+
+## Document Workflows in Construction
+
+| Workflow Phase | Operational Focus | Key Module Used |
+|---|---|---|
+| **Design Revision Intake** | Uploading new addenda, detecting shifted partitions, and catching scope changes. | Plan Revision Overlay |
+| **Consultant Review** | Submitting structural/MEP drawings to design teams and tracking review turnaround. | Approval Bottlenecks & Version Control |
+| **Field Execution** | Foremen referencing approved-for-construction sheets and dropping issue pins. | Blueprint Pins |
+| **Quality & Handover** | Capturing photographic evidence of completed work and snag remediation. | Photo Gallery & Markup |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Submittals Management" href="/docs/submittals" description="Track product data, shop drawings, and samples through multi-step approval chains." />
+  <Card title="Requests for Information" href="/docs/rfis" description="Clarify ambiguous architectural details and track ball-in-court responsibility." />
+  <Card title="Punch Lists" href="/docs/tasks/punch-lists" description="Document defect locations and link photo evidence to specific trade subcontracts." />
 </Cards>

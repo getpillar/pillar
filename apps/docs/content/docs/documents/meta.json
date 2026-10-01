@@ -1,4 +1,11 @@
 {
   "title": "Documents Management",
-  "pages": ["index", "version-approvals", "blueprint-pins"]
+  "pages": [
+    "index",
+    "version-approvals",
+    "revision-overlay",
+    "blueprint-pins",
+    "approval-bottlenecks",
+    "photo-gallery"
+  ]
 }

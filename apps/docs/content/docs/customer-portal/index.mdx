@@ -1,6 +1,6 @@
 ---
-title: Customer Portal Overview
-description: Property buyer customer accounts, construction milestone tracking, support tickets, and post-handover warranty claims in Pillar.
+title: Customer & Client Portals Overview
+description: External stakeholder portals for commercial building owners, real estate development investors, and residential property buyers in Pillar.
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -8,16 +8,37 @@ import { Card, Cards } from 'fumadocs-ui/components/card';
 
 ## Overview
 
-The **Customer Portal** is a buyer-facing workspace where real estate property buyers, investors, and homeowners track construction progress for their purchased units.
-
-Developers use the Customer Portal to publish client project updates, track buyer payment milestone schedules, manage customer support tickets, and process post-handover warranty claims (`WarrantyClaim`).
+Pillar bridges internal construction operations with external project stakeholders through two dedicated external portal experiences:
+1. **Commercial Client Portal (`/client/:token`)**: A branded, token-gated public portal for project owners, equity partners, and construction lenders to review milestone schedules, executive narrative updates, approved photos, and high-level financial health.
+2. **Residential Customer Portal (`/customer`)**: An authenticated self-service portal for unit buyers and homeowners to track construction progress, submit customization support tickets, and file post-handover warranty claims.
 
 ---
 
-## Sub-Modules in Customer Portal
+## Sub-Modules & Stakeholder Portals
 
 <Cards>
-  <Card title="Customer Accounts" href="/docs/customer-portal/customer-accounts" description="Buyer portal provisioning, client access tokens, and milestone tracking." />
-  <Card title="Support Tickets" href="/docs/customer-portal/support-tickets" description="Pre-handover buyer inquiries, customization requests, and customer support channels." />
-  <Card title="Warranty Claims" href="/docs/customer-portal/warranty-claims" description="Post-handover defect reporting, warranty coverage periods, and contractor repair workflows." />
+  <Card title="Client Portal (Owner & Investor)" href="/docs/customer-portal/client-portal" description="Token-gated external portal for commercial building owners, equity partners, and lenders." />
+  <Card title="Customer Accounts" href="/docs/customer-portal/customer-accounts" description="Residential buyer portal provisioning, user onboarding, and construction milestone tracking." />
+  <Card title="Support Tickets" href="/docs/customer-portal/support-tickets" description="Pre-handover buyer inquiries, change request discussions, and client support messaging." />
+  <Card title="Warranty Claims" href="/docs/customer-portal/warranty-claims" description="Post-handover defect intake, coverage period tracking, and contractor repair workflows." />
+</Cards>
+
+---
+
+## Stakeholder Portal Matrix
+
+| Portal System | Target Audience | Primary Access Method | Key Capabilities |
+|---|---|---|---|
+| **Client Portal** | Commercial Owners, Lenders, REIT Executives | Secure Token URL (`/client/:token`) | Curated PM updates, high-level milestone progress, photo feeds, budget health |
+| **Customer Portal** | Residential Homebuyers, Condo Unit Owners | Authenticated Login (`/customer`) | Unit finish selections, milestone payments, support tickets, warranty claims |
+| **Subcontractor Portal** | Trade Subcontractors, Suppliers | Secure Token Link (`/sub-portal`) | AIA G702 pay applications, submittal uploads, punch snag responses |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Project Settings" href="/docs/projects/project-settings" description="Configure GPS coordinates, geofences, and client portal access tokens." />
+  <Card title="Project Updates" href="/docs/projects/project-updates" description="Publish executive narrative summaries and milestone photos." />
+  <Card title="Subcontractor Portal" href="/docs/subcontractors/subcontractor-portal" description="Explore external trade partner collaboration workflows." />
 </Cards>

@@ -1,0 +1,102 @@
+---
+title: Document Approval Bottlenecks & SLA Tracking
+description: Monitor drawing and submittal review latencies, enforce 5-day reviewer SLAs, and resolve engineering backlogs in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+Delayed design approvals and submittal reviews are among the leading causes of contractor delay claims and field idle time. When an architect or structural engineer takes weeks to certify shop drawings, fabrication and procurement grind to a halt.
+
+The **Document Approval Bottlenecks** dashboard (`/documents/bottlenecks` and `/projects/:projectId/document-bottlenecks`) provides project executives and engineers with operational intelligence on review cycle latencies, enforces contractual 5-day review Service Level Agreements (SLAs), and automates reviewer escalation reminders.
+
+---
+
+## 5-Day Review SLA & Aging Breakdown
+
+Pillar evaluates every pending review step in submittal chains, drawing revision sign-offs, and change order packages against standard contractual turnaround windows:
+
+### Turnaround Aging Brackets
+
+```
+[ 0 to 3 Days: Normal ] ──→ [ 3 to 5 Days: Warning ] ──→ [ > 5 Days: Overdue / SLA Breach ]
+```
+
+| Bracket | Visual Indicator | Status Description | Impact on Workflow |
+|---|---|---|---|
+| **Under 3 Days** | Emerald (`#4A9079`) | **On Track** | Review step is proceeding within normal engineering turnaround limits. |
+| **3 to 5 Days** | Amber (`#C4786B`) | **Approaching Deadline** | Step is nearing the 5-day SLA boundary. System sends automated gentle in-app reminder. |
+| **Over 5 Days** | Red (`#9E534F`) | **SLA Breach / Delayed** | Critical bottleneck. Item is flagged as a project delay risk; enables one-click escalation. |
+
+---
+
+## Key Performance Indicators
+
+The dashboard provides top-level operational health metrics:
+
+- **Total Pending Reviews**: Total volume of active documents, submittals, or revision sets awaiting reviewer sign-off.
+- **Average Turnaround Time**: Mean business days required for reviewers to return action stamps (*Approved*, *Approved as Noted*, *Revise & Resubmit*).
+- **SLA Resolution Rate (%)**: Percentage of reviews successfully completed within the 5-day SLA window. Target benchmark is $\ge 90\%$.
+- **Critical & Overdue Count**: Total items exceeding the 5-day SLA threshold across architecture, MEP, and structural engineering disciplines.
+
+---
+
+## Reviewer Bottleneck Leaderboard
+
+The dashboard decomposes backlogs by individual reviewer profile and consulting firm:
+
+| Reviewer Role | Role Identifier | Common Workflow Responsibilities |
+|---|---|---|
+| **Architect** | `architect` | Architectural finishes, door schedules, exterior cladding submittals. |
+| **Engineer** | `engineer` | Structural rebar shop drawings, HVAC equipment specifications, electrical gear. |
+| **Owner Rep** | `owner` | Major finish selections, scope change order approvals, capital expenditures. |
+| **Project Manager** | `pm` | Internal GC quality compliance review prior to consultant submission. |
+| **Specialist Consultant** | `consultant` | Geotechnical testing reports, acoustic dampening, building envelope waterproofing. |
+
+### Diagnostic Metrics per Reviewer
+For each reviewer, the table tracks:
+- **Active Pending Count**: Total packages currently on their desk.
+- **Delayed Items Count**: Number of items currently past due ($> 5$ days).
+- **Historical Average Latency**: Average business days taken across all historical reviews.
+
+---
+
+## Step-by-Step Workflow: Resolving a Review Bottleneck
+
+<Steps>
+  ### Open Approval Bottlenecks Dashboard
+  Navigate to **Assets & Finance** → **Approval Bottlenecks** (`/documents/bottlenecks`) or open the project-specific tab at `/projects/:projectId/document-bottlenecks`.
+
+  ### Filter by Project & Discipline
+  Select your project from the top dropdown. Filter by reviewer role (e.g., *Structural Engineer*) if investigating specific trade delays.
+
+  ### Identify Delayed Packages
+  Review the **Aging Breakdown** bar. If 8 packages are in the red `$> 5\text{ days}$` bracket, click to inspect the specific submittal numbers and drawing revisions.
+
+  ### Trigger Batch Escalation Reminders
+  Click the **Send Reminders** button (`Bell` icon) in the header. Pillar automatically generates prioritized email notifications and in-app alerts directly to delinquent reviewers with direct links to certify their pending packages.
+</Steps>
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Bottleneck Dashboards | `member`, `viewer` | `READ_DOCUMENTS` |
+| Filter & Export SLA Reports | `member`, `manager` | `READ_DOCUMENTS` |
+| Trigger Batch Reminders & Escalations | `manager`, `admin` | `WRITE_DOCUMENTS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Version Control & Approvals" href="/docs/documents/version-approvals" description="Manage drawing versions, redlines, and formal approval stamps." />
+  <Card title="Submittal Approval Chains" href="/docs/submittals/approval-chains" description="Configure sequential multi-step approval workflows for trade submittals." />
+  <Card title="RFI Ball-in-Court" href="/docs/rfis/ball-in-court" description="Track technical design inquiries and consultant response cycle times." />
+</Cards>

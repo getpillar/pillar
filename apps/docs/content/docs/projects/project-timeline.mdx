@@ -1,0 +1,103 @@
+---
+title: Project Timeline & Interactive Gantt Chart
+description: Visualize construction schedules, track critical path dependencies, manage baseline variances, and update task progress in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+The **Project Timeline** (`/projects/:projectId/timeline`) provides an interactive Gantt chart visualizer for managing construction schedules, analyzing task dependencies, and monitoring critical path activities.
+
+While the [Tasks & WBS](/docs/tasks) view focuses on list management and field assignment, the Timeline provides a continuous temporal model of your project from groundbreaking through substantial completion.
+
+---
+
+## Core Gantt Capabilities
+
+### 1. Hierarchical Work Breakdown Structure (WBS)
+Tasks are displayed in multi-level expandable hierarchies:
+- **Parent Phases & Summary Activities**: Group related milestones (e.g., *Phase 1: Substructure & Deep Foundations*). Expanding or collapsing a parent updates the Gantt view.
+- **Child Subtasks**: Individual work packages (e.g., *Grade Beam Formwork*, *Rebar Cage Placement*, *Concrete Pour*). Subtask progress rolls up automatically into parent summaries.
+
+### 2. Critical Path Analysis (CPM)
+Click the **Critical Path** toggle (`Zap` icon) in the toolbar to isolate the sequence of dependent tasks that determine the project's minimum completion date.
+- **Zero Float Activities**: Critical path tasks are highlighted in red.
+- **Schedule Slippage Impact**: A delay to any task on the critical path directly pushes out the final substantial completion date.
+
+### 3. Inline Schedule & Progress Adjustments
+Superintendents and Project Managers can adjust task progress directly from the timeline view without navigating away:
+- **Progress Percentage**: Update completion from 0% to 100%.
+- **Start and Due Dates**: Adjust dates to reflect real-world site conditions or trade crew mobilization shifts.
+
+### 4. Schedule Baseline Comparison
+Click the **Compare Baseline** button (`GitCompare` icon) to overlay the live schedule against an approved, immutable [Schedule Baseline](/docs/tasks/schedule-baselines). The system visually flags task variance and slippage days.
+
+---
+
+## Step-by-Step Workflows
+
+### Importing an Existing Schedule via CSV
+<Steps>
+  ### Open Project Timeline
+  Navigate to your project and select **Timeline** (`/projects/:projectId/timeline`).
+
+  ### Click Import Schedule
+  Click the **Import CSV** button in the header toolbar.
+
+  ### Upload CSV File
+  Upload your exported schedule file (compatible with MS Project, Primavera P6, or custom spreadsheets). Pillar auto-maps standard columns:
+  - `title` / `name`: Task description
+  - `startDate`: Scheduled start date
+  - `dueDate` / `endDate`: Scheduled completion date
+  - `progressPercent`: Current completion (0–100)
+  - `dependencies`: Prerequisite task identifiers (`dependsOn`)
+
+  ### Confirm Import
+  Review the preview table and click **Complete Import**. The Gantt chart renders the complete dependency network immediately.
+</Steps>
+
+### Highlighting and Managing the Critical Path
+<Steps>
+  ### Toggle Critical Path Mode
+  In the timeline toolbar, click **Show Critical Path**.
+
+  ### Review Highlighted Tasks
+  Examine tasks displayed with red urgency badges. These represent activities with zero total float.
+
+  ### Assess Delay Risks
+  If an upstream trade (e.g., *Slab-on-Grade Pour*) is delayed due to weather or permit delays, verify dependent downstream milestones (e.g., *Structural Steel Erection*) and re-sequence non-critical tasks to absorb variance.
+</Steps>
+
+---
+
+## Timeline Key Performance Indicators (KPIs)
+
+The top summary banner surfaces three real-time operational indicators:
+1. **Total Scheduled Tasks**: Overall task volume across all project WBS phases.
+2. **Overdue Tasks**: Count of tasks where current date exceeds `dueDate` and `progressPercent < 100%`.
+3. **Critical Path Activities**: Count of active tasks directly governing project completion.
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Timeline & Gantt Chart | `viewer`, `member`, `client` | `READ_PROJECTS` |
+| Update Task Progress & Dates | `member`, `manager` | `MANAGE_TASKS` |
+| Import Schedule Files (CSV) | `manager`, `admin` | `WRITE_PROJECTS` |
+| Create Schedule Baselines | `manager`, `admin` | `WRITE_PROJECTS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Tasks & WBS" href="/docs/tasks" description="Manage task assignments, priorities, and punch lists." />
+  <Card title="Schedule Baselines" href="/docs/tasks/schedule-baselines" description="Capture immutable schedule snapshots and analyze drift." />
+  <Card title="Weather Delays" href="/docs/projects/weather-delays" description="Log adverse weather days and calculate schedule impact extensions." />
+</Cards>

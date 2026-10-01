@@ -1,4 +1,10 @@
 {
   "title": "Customer Portal",
-  "pages": ["index", "customer-accounts", "support-tickets", "warranty-claims"]
+  "pages": [
+    "index",
+    "client-portal",
+    "customer-accounts",
+    "support-tickets",
+    "warranty-claims"
+  ]
 }

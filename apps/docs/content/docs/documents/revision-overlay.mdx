@@ -1,0 +1,90 @@
+---
+title: Plan Revision Overlay & Drawing Diffing
+description: Compare architectural drawing revisions side-by-side or using stacked opacity overlays to detect design changes in Pillar.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+When architects issue revised drawing sets (e.g., *Addendum #2* or *Rev C Construction Bulletins*), identifying subtle changes—such as relocated plumbing chases, shifted partition walls, or adjusted structural column sizes—can take hours of tedious manual inspection.
+
+The **Plan Revision Overlay** viewer (`/projects/:projectId/blueprints/:blueprintId/overlay`) provides an automated visual comparison engine. By aligning two drawing revisions, the viewer instantly highlights differences using color-coded diff algorithms and adjustable opacity sliders.
+
+---
+
+## Comparison Modes
+
+The Revision Overlay viewer offers three specialized visualization modes:
+
+### 1. Stacked Transparency Overlay
+Lays Version B directly on top of Version A on a unified coordinate canvas:
+- **Opacity Slider (0% to 100%)**: Drag smoothly from 0% (pure Version A) to 100% (pure Version B) to visually "flip" between revisions and catch geometric displacements.
+- **Flicker Mode**: Rapidly alternates between versions to make shifted doors, outlets, or beam tags immediately obvious to the eye.
+
+### 2. High-Contrast Color Diffing (Redline)
+Applies a visual subtraction filter across pixel vectors:
+- **Deletions / Removed Geometry (Red)**: Elements present in the earlier revision that were eliminated in the newer drawing.
+- **Additions / New Geometry (Blue / Green)**: New partition walls, notes, or fixtures introduced in the newer revision.
+- **Unchanged Geometry (Light Gray)**: Identical background elements dimmed to keep focus on modifications.
+
+### 3. Side-by-Side Synchronized View
+Displays Version A and Version B in adjacent viewports with synchronized pan and zoom:
+- Navigating, panning, or zooming in one viewport automatically repositions the complementary viewport at identical coordinates.
+
+---
+
+## Step-by-Step Workflow: Comparing Two Drawing Revisions
+
+<Steps>
+  ### Open Document Versions
+  Navigate to **Documents** in your project workspace and locate the target plan sheet (e.g., *A-201: Second Floor Framing Plan*).
+
+  ### Launch Revision Overlay
+  Click the **Compare Revisions** button on the document detail card, or open the version history list and click **Overlay Diff**.
+
+  ### Select Target Revisions
+  In the top header toolbar:
+  - **Version A (Base)**: Select the older drawing (e.g., *Rev 1 - Bid Set*).
+  - **Version B (Target)**: Select the newer drawing (e.g., *Rev 2 - Addendum 3*).
+
+  ### Navigate Multi-Page Sets
+  Use the page indicator (`P1`, `P2`, `P3...`) to navigate multi-sheet drawing packages.
+
+  ### Inspect Highlighted Redlines
+  Zoom into high-density zones (e.g., electrical riser rooms or kitchen plumbing wet walls). Identify any unannounced design changes that impact subcontract costs.
+
+  ### Initiate RFI or Change Order
+  If the revision reveals unexpected scope additions not covered by contract documents, click **Create RFI** or **Draft Change Order** directly from the viewer context menu.
+</Steps>
+
+---
+
+## Sheet Alignment & Calibration
+
+Architectural scans or exports from different CAD platforms occasionally feature minor translation offsets or scaling variances.
+- **Manual Alignment Tool**: Click two known benchmark points (e.g., structural column intersections *A-1* and *F-8*) on both drawings.
+- **Auto-Snap**: Pillar automatically rescales and rotates Version B to achieve sub-pixel alignment before rendering diff highlights.
+
+---
+
+## Required Permissions
+
+| Action | Minimum Role | Required Permission |
+|---|---|---|
+| View Plan Overlays | `viewer`, `member`, `client` | `READ_DOCUMENTS` |
+| Select & Compare Versions | `member`, `manager` | `READ_DOCUMENTS` |
+| Upload New Drawing Revisions | `manager`, `admin` | `WRITE_DOCUMENTS` |
+
+---
+
+## Related Documentation
+
+<Cards>
+  <Card title="Blueprint Pins & Annotations" href="/docs/documents/blueprint-pins" description="Drop spatial issue pins, punch snags, and photos on 2D drawings." />
+  <Card title="Version Control & Approvals" href="/docs/documents/version-approvals" description="Manage formal revision numbering and reviewer stamps." />
+  <Card title="Change Orders" href="/docs/change-orders" description="Quantify cost and schedule impacts resulting from drawing revisions." />
+</Cards>
