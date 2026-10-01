@@ -1,0 +1,112 @@
+---
+title: Subcontractor Quality & Closeout Workflow
+description: End-to-end operational lifecycle connecting First-In-Place (FIP) mockups, recurring inspections, punch snag verification, trade performance rankings, and final retainage release.
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Card, Cards } from 'fumadocs-ui/components/card';
+import { Steps } from 'fumadocs-ui/components/steps';
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+## Overview
+
+In commercial construction, final project closeout and financial settlement require verifiable evidence that all contractual quality standards have been satisfied. 
+
+The **Subcontractor Quality & Closeout Workflow** unites field quality management, trade accountability, and financial controls into an integrated pipeline:
+
+```
+FIP Mockup Inspection ──→ Production Field Inspections ──→ Punch List Item Flagged
+                                                                  │
+Retainage Release ◄── Closeout Verification ◄── Trade Rectification ┘
+```
+
+By enforcing digital sign-offs at each transition stage, Pillar eliminates closeout delays, prevents premature retainage disbursements, and automatically updates trade reliability metrics on the [Subcontractor Leaderboard](/docs/subcontractors/leaderboard).
+
+---
+
+## The 6-Stage Quality-to-Closeout Lifecycle
+
+<Steps>
+  ### Stage 1: First-In-Place (FIP) Quality Alignment
+  Before a trade subcontractor begins full production (e.g., drywall framing or glazing on a multi-floor build), the Superintendent and Subcontractor Foreman perform a joint **First-In-Place (FIP)** inspection:
+  - Establishes the tangible benchmark for workmanship, tolerances, and aesthetic criteria.
+  - Both parties digitally sign off on the baseline specimen.
+  - The signed FIP record serves as the binding quality standard for all subsequent units.
+  - See [FIP Checklists](/docs/field-operations/fip-checklists).
+
+  ### Stage 2: Scheduled & Milestone Field Inspections
+  Throughout active construction, field engineers and QA/QC inspectors conduct routine and milestone inspections (`/projects/:projectId/inspections`):
+  - Every inspection item is evaluated against project specifications and building code standards.
+  - Geofenced GPS stamps and high-resolution photo attachments verify that inspections occur on-site.
+  - Passing items advance schedule tasks toward substantial completion.
+  - Failing items require immediate corrective action and automatically escalate to Stage 3.
+
+  ### Stage 3: Automated Punch / Snag Item Creation
+  Any inspection defect or walk-through deficiency generates a formal **Punch List Item** (`PunchListItem`):
+  - **Item Identifier**: Auto-sequenced item number (e.g., `PROJ-PL-042`).
+  - **Trade Assignment**: Assigned directly to the responsible trade subcontractor (`subcontractorId`).
+  - **Spatial Context**: Tagged with floor, room, building zone, and drawing pin reference (`drawingRef`).
+  - **Visual Markup**: Photo attachments showing defects annotated with arrows, circles, and dimension callouts via the [Photo Markup Tool](/docs/documents/photo-gallery).
+  - Status initializes to `open` with a strict due date.
+
+  ### Stage 4: Subcontractor Rectification & Photo Submission
+  The assigned trade foreman receives a real-time notification on their mobile device or desktop portal:
+  - Crews execute on-site corrective measures.
+  - The foreman captures high-resolution photo proof of the completed repair.
+  - The foreman inputs resolution notes and transitions the item status from `in_progress` to `resolved`.
+  - The system records `resolvedAt` timestamp and notifies the QA inspector.
+
+  ### Stage 5: Independent Verification & Trade Scoring
+  To preserve quality integrity, Pillar enforces **two-party separation of duties**:
+  - The creator or an authorized Superintendent (`verifiedById != assignedToId`) performs a physical walk to inspect the repair.
+  - If acceptable, the inspector signs off, moving status to `verified` (`verifiedAt = now()`).
+  - **Automated Scorecard Impact**: The resolution velocity and first-time pass rate automatically feed into the [Subcontractor Leaderboard](/docs/subcontractors/leaderboard), recalculating the subcontractor's composite rating, defect frequency, and preferred vendor ranking.
+
+  ### Stage 6: Retainage Release & Final Settlement
+  Once all punch items for the subcontractor's contractual scope achieve `verified` or `wont_fix` status:
+  - The Project Manager or Subcontractor submits a **Retainage Release Application** (`/finance/retainage`).
+  - The system evaluates mandatory release conditions:
+    1. **Punch List Clearance**: 100% of scope items verified.
+    2. **Lien Waivers**: Unconditional final lien waivers signed and verified.
+    3. **Warranty & O&M Submittals**: Operating manuals and manufacturer warranties uploaded to document storage.
+    4. **Architect / Engineer Certification**: Formal punch list sign-off certificate issued.
+  - Upon executive approval, the withheld 5%–10% retainage is added to the next batch [Check Run](/docs/budget-finance/check-runs).
+</Steps>
+
+---
+
+## State Transition Matrix
+
+The table below details how status transitions cascade across quality, punch, and financial domains:
+
+| Stage | Entity | Status Transition | Cross-Domain Trigger / Validation |
+| :--- | :--- | :--- | :--- |
+| **Inspection** | `InspectionItem` | `pending` → `failed` | Auto-prompts creation of linked `PunchListItem`. |
+| **Punch Assignment** | `PunchListItem` | `open` → `in_progress` | Subcontractor acknowledges task; due date countdown begins. |
+| **Rectification** | `PunchListItem` | `in_progress` → `resolved` | Subcontractor must upload photo proof before submitting. |
+| **Verification** | `PunchListItem` | `resolved` → `verified` | Requires different user (`verifiedById`); updates Subcontractor Leaderboard. |
+| **Retainage Check** | `RetainageRelease` | `pending` → `approved` | System blocks approval if any open punch items remain for vendor. |
+| **Settlement** | `RetainageRelease` | `approved` → `paid` | Disbursed via Check or ACH in batch check run; retainage ledger cleared. |
+
+---
+
+## Governance & Separation of Duties
+
+To protect against compliance violations and unauthorized payouts, Pillar enforces four strict governance safeguards:
+
+1. **Independent Verification**: A subcontractor cannot verify their own punch item (`assignedToId != verifiedById`).
+2. **Photo Documentation Enforced**: The mobile and web clients reject status transitions to `resolved` unless at least one photo attachment is provided.
+3. **Automated Retainage Lock**: Retainage release requests cannot be submitted while high-priority or critical punch items remain in `open` or `in_progress` states.
+4. **Permanent Audit Trail**: All status changes, timestamps, and inspector identities are recorded in the [System Audit Trail](/docs/administration/security-audit-logs).
+
+---
+
+## Related Features
+
+<Cards>
+  <Card title="FIP Checklists" href="/docs/field-operations/fip-checklists" description="Initial mockup quality standards and joint subcontractor sign-offs." />
+  <Card title="Field Inspections" href="/docs/field-operations/inspections" description="Conducting QA/QC walks and capturing deficiencies on-site." />
+  <Card title="Subcontractor Leaderboard" href="/docs/subcontractors/leaderboard" description="Track trade performance, on-time resolution, and defect frequency." />
+  <Card title="Retainage Ledger" href="/docs/budget-finance/retainage" description="Track withheld retainage and conditions for final payment release." />
+  <Card title="Check Runs & Disbursements" href="/docs/budget-finance/check-runs" description="Batch AP payment processing for released retainage balances." />
+</Cards>

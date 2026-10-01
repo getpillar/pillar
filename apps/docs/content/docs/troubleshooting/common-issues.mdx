@@ -68,5 +68,107 @@ Pillar enforces automated JSON pre-conditions before retainage funds can be rele
   2. Verify all prior payment applications have uploaded, signed **Unconditional Lien Waivers**.
 
   ### Clear Punch List Blockers
-  Ensure all trade defect items assigned to the subcontractor marked as `in_review` receive final superintendent sign-off (`verified`).
+  Ensure all trade defect items assigned to the subcontractor marked as `in_review` receive final superintendent sign-off (`verified`). See [Subcontractor Quality & Closeout Workflow](/docs/workflows/quality-to-closeout).
 </Steps>
+
+---
+
+## 4. Offline Sync Queue Conflicts & Storage Quota
+
+### Symptom
+A field technician creates daily reports or logs tool checkouts while offline, but upon reconnecting to cellular/Wi-Fi, receives a notification: `Sync conflict detected: 2 operations require resolution`.
+
+### Root Cause
+Pillar's offline sync queue (`IndexedDB`) saves pending mutations locally. If another user modified the same record on the server while the technician was offline, an optimistic locking conflict occurs (`serverUpdatedAt > baseUpdatedAt`).
+
+### Resolution Steps
+<Steps>
+  ### Inspect Offline Conflicts
+  Open the mobile navigation drawer and tap **Offline Sync** (or look for the amber sync status badge in the top bar).
+
+  ### Choose a Conflict Resolution Strategy
+  In the Conflict Resolver modal, choose between:
+  - **Client Wins (Overwrite)**: Forces the local field observation over the server copy.
+  - **Server Wins (Discard)**: Discards local changes and accepts the current server state.
+  - **Manual Merge**: Side-by-side inspection allowing the technician to merge narrative field notes.
+
+  ### Clear Browser Storage Quota
+  If the sync fails due to `QuotaExceededError`, clear cached temporary drawing tiles in **Settings** → **Storage & Offline Cache**.
+</Steps>
+
+---
+
+## 5. Large Drawing (PDF) & 3D BIM (IFC) Upload Rejections
+
+### Symptom
+Uploading a multi-sheet architectural drawing set or a 3D structural model fails with `413 Payload Too Large` or causes browser WebGL memory crashes.
+
+### Root Cause
+- Pillar's API enforces a strict **50 MB** upload limit per file (`@fastify/multipart`) to ensure consistent transfer speeds and edge-caching performance.
+- Monolithic IFC files containing unoptimized geometric meshes can exceed browser WebGL GPU memory on mobile tablets.
+
+### Resolution Steps
+<Steps>
+  ### Split Multi-Sheet Architectural Sets
+  Before uploading to [Documents](/docs/documents), split bundled 100+ page design sets into individual discipline packages (e.g., `A-Architectural.pdf`, `S-Structural.pdf`, `M-Mechanical.pdf`).
+
+  ### Optimize & Export IFC Disciplines
+  When exporting from Revit, ArchiCAD, or Tekla:
+  - Export separate discipline models (`Architecture.ifc`, `Structure.ifc`, `MEP.ifc`) rather than a single combined model.
+  - Set export geometry to **IFC4 Design Transfer View** or **IFC2x3 Coordination View 2.0** to strip redundant polygon geometry.
+  - Verify individual file sizes remain under 50 MB. See [BIM 3D Model Viewer](/docs/field-operations/bim-viewer).
+</Steps>
+
+---
+
+## 6. Invitation Token Expiry & Renewal
+
+### Symptom
+A newly invited team member or trade subcontractor clicks their email invitation link and receives: `Invitation link expired or invalid`.
+
+### Root Cause
+Pillar security policies configure user onboarding invitations to expire after **7 days** (`expiresAt = createdAt + 7 days`). If the user does not activate their account within that window, the token is invalidated.
+
+### Resolution Steps
+<Steps>
+  ### Open Team Invitations
+  As a Tenant Admin or Owner, navigate to **Platform** → **System Admin** → **Team & Invitations** (or `/tenant/invitations`).
+
+  ### Locate Expired Invitation
+  Switch the view filter to **Pending / Expired**. Find the recipient's email address.
+
+  ### Click Resend Invitation
+  Click **Resend Invitation** (mail icon). The system immediately invalidates the old token, issues a fresh cryptographically signed token valid for another 7 days, and dispatches a new onboarding email.
+</Steps>
+
+---
+
+## 7. RFI Ball-in-Court Reassignment Blocks
+
+### Symptom
+A Project Engineer attempts to change the **Ball-in-Court** assignee on an RFI, but the dropdown is disabled or submits with `400 Bad Request: Cannot reassign an RFI in answered or closed state`.
+
+### Root Cause
+To protect legal design liability and preserve an immutable audit trail between the General Contractor and Architect of Record, Pillar prohibits reassigning active responsibility on RFIs that have already received an official architect response.
+
+### Resolution Steps
+<Steps>
+  ### Review Official Response
+  Open the target RFI. If the architect has responded and marked the status as `answered`, the official response is legally recorded.
+
+  ### Request Clarification / Reopen
+  If the architect's answer is ambiguous or incomplete, click **Request Clarification / Reopen**. This transitions the status back to `open` and allows Ball-in-Court to be assigned back to the architect.
+
+  ### Issue Supplemental Child RFI
+  If a new scope inquiry arises from the response, click **Create Child RFI** (e.g., `RFI-042.1`). This establishes a fresh inquiry linked to the parent RFI without compromising the historical audit trail. See [RFI Ball-in-Court Tracking](/docs/rfis/ball-in-court).
+</Steps>
+
+---
+
+## Related Diagnostic Resources
+
+<Cards>
+  <Card title="Frequently Asked Questions" href="/docs/troubleshooting/faq" description="Quick answers to common questions about permissions, devices, and billing." />
+  <Card title="System Audit Trail & Compliance" href="/docs/administration/security-audit-logs" description="Investigate transaction errors, entity states, and modification histories." />
+  <Card title="PillarAI Run Logs" href="/docs/pillar-ai/run-logs-costs" description="Diagnose AI agent query latencies, token errors, and execution statuses." />
+</Cards>
