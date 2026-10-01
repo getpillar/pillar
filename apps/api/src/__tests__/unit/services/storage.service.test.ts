@@ -1,0 +1,351 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Readable } from "node:stream";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  StorageService,
+  storageService,
+} from "@/common/services/storage.service.js";
+
+// Mock AWS S3 client & presigner
+const { mockSend } = vi.hoisted(() => ({
+  mockSend: vi.fn(),
+}));
+
+vi.mock("@aws-sdk/client-s3", () => {
+  class MockS3Client {
+    send = mockSend;
+  }
+
+  class MockPutObjectCommand {
+    _type = "PutObjectCommand";
+    Key: string;
+    Bucket: string;
+    constructor(public input: any) {
+      this.Key = input?.Key;
+      this.Bucket = input?.Bucket;
+      Object.assign(this, input);
+    }
+  }
+
+  class MockGetObjectCommand {
+    _type = "GetObjectCommand";
+    Key: string;
+    Bucket: string;
+    constructor(public input: any) {
+      this.Key = input?.Key;
+      this.Bucket = input?.Bucket;
+      Object.assign(this, input);
+    }
+  }
+
+  class MockDeleteObjectCommand {
+    _type = "DeleteObjectCommand";
+    Key: string;
+    Bucket: string;
+    constructor(public input: any) {
+      this.Key = input?.Key;
+      this.Bucket = input?.Bucket;
+      Object.assign(this, input);
+    }
+  }
+
+  class MockHeadObjectCommand {
+    _type = "HeadObjectCommand";
+    Key: string;
+    Bucket: string;
+    constructor(public input: any) {
+      this.Key = input?.Key;
+      this.Bucket = input?.Bucket;
+      Object.assign(this, input);
+    }
+  }
+
+  return {
+    S3Client: MockS3Client,
+    PutObjectCommand: MockPutObjectCommand,
+    GetObjectCommand: MockGetObjectCommand,
+    DeleteObjectCommand: MockDeleteObjectCommand,
+    HeadObjectCommand: MockHeadObjectCommand,
+  };
+});
+
+vi.mock("@aws-sdk/s3-request-presigner", () => ({
+  getSignedUrl: vi
+    .fn()
+    .mockImplementation(async (_client, command, options) => {
+      return `https://s3.amazonaws.com/mock-bucket/${command.Key}?expires=${options.expiresIn}`;
+    }),
+}));
+
+describe("StorageService — Cloud Object Storage & Local Fallback (GAP-5)", () => {
+  const tenantId = "11111111-1111-1111-1111-111111111111";
+  const projectId = "22222222-2222-2222-2222-222222222222";
+  const documentId = "33333333-3333-3333-3333-333333333333";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("Default Singleton Instance", () => {
+    it("exports an initialized storageService singleton instance", () => {
+      expect(storageService).toBeDefined();
+      expect(typeof storageService.saveFile).toBe("function");
+      expect(typeof storageService.getPresignedDownloadUrl).toBe("function");
+      expect(typeof storageService.getPresignedUploadUrl).toBe("function");
+    });
+  });
+
+  describe("S3 / MinIO Cloud Storage Driver", () => {
+    let s3Storage: StorageService;
+
+    beforeEach(() => {
+      s3Storage = new StorageService({
+        driver: "s3",
+        bucket: "pillar-production-storage",
+        region: "us-west-2",
+        endpoint: "https://minio.pillar.internal:9000",
+        forcePathStyle: true,
+        accessKeyId: "mock-key",
+        secretAccessKey: "mock-secret",
+      });
+    });
+
+    it("initializes with S3 driver and configured bucket/region", () => {
+      expect(s3Storage.getDriver()).toBe("s3");
+      expect(s3Storage.getBucket()).toBe("pillar-production-storage");
+      expect(s3Storage.getS3Client()).toBeDefined();
+    });
+
+    it("uploads a file stream to S3 with content length and type", async () => {
+      mockSend.mockResolvedValue({});
+
+      const fileContent = "Architectural blueprint specification content";
+      const stream = Readable.from([Buffer.from(fileContent)]);
+
+      const result = await s3Storage.saveFile({
+        tenantId,
+        projectId,
+        documentId,
+        versionNumber: 1,
+        fileName: "blueprint final.pdf",
+        stream,
+        mimeType: "application/pdf",
+      });
+
+      expect(result.storagePath).toBe(
+        `${tenantId}/${projectId}/${documentId}/v1_blueprint_final.pdf`,
+      );
+      expect(result.sizeBytes).toBe(Buffer.byteLength(fileContent));
+
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          _type: "PutObjectCommand",
+          Bucket: "pillar-production-storage",
+          Key: `${tenantId}/${projectId}/${documentId}/v1_blueprint_final.pdf`,
+          ContentType: "application/pdf",
+          ContentLength: Buffer.byteLength(fileContent),
+        }),
+      );
+    });
+
+    it("sanitizes filenames to prevent path traversal in S3 keys", async () => {
+      mockSend.mockResolvedValue({});
+
+      const stream = Readable.from(["safe"]);
+      const result = await s3Storage.saveFile({
+        tenantId,
+        projectId,
+        documentId,
+        versionNumber: 2,
+        fileName: "../../../etc/passwd",
+        stream,
+      });
+
+      expect(result.storagePath).not.toContain("..");
+      expect(result.storagePath).toBe(
+        `${tenantId}/${projectId}/${documentId}/v2_passwd`,
+      );
+    });
+
+    it("verifies file existence via HeadObjectCommand", async () => {
+      mockSend.mockResolvedValue({});
+
+      const exists = await s3Storage.fileExists(
+        `${tenantId}/${projectId}/${documentId}/v1_file.pdf`,
+      );
+
+      expect(exists).toBe(true);
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          _type: "HeadObjectCommand",
+          Bucket: "pillar-production-storage",
+          Key: `${tenantId}/${projectId}/${documentId}/v1_file.pdf`,
+        }),
+      );
+    });
+
+    it("returns false from fileExists when S3 responds with 404 / NotFound", async () => {
+      const notFoundError = new Error("Not Found");
+      (notFoundError as any).name = "NotFound";
+      (notFoundError as any).$metadata = { httpStatusCode: 404 };
+      mockSend.mockRejectedValue(notFoundError);
+
+      const exists = await s3Storage.fileExists("missing-file.pdf");
+      expect(exists).toBe(false);
+    });
+
+    it("retrieves a readable stream from S3 via GetObjectCommand", async () => {
+      const mockStream = Readable.from(["file chunk 1", "file chunk 2"]);
+      mockSend.mockResolvedValue({
+        Body: mockStream,
+      });
+
+      const stream = await s3Storage.getFileStream(
+        `${tenantId}/${projectId}/${documentId}/v1_file.pdf`,
+      );
+
+      expect(stream).toBe(mockStream);
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          _type: "GetObjectCommand",
+          Bucket: "pillar-production-storage",
+          Key: `${tenantId}/${projectId}/${documentId}/v1_file.pdf`,
+        }),
+      );
+    });
+
+    it("throws FILE_NOT_FOUND error when object does not exist in S3", async () => {
+      const notFoundError = new Error("NoSuchKey");
+      (notFoundError as any).name = "NoSuchKey";
+      mockSend.mockRejectedValue(notFoundError);
+
+      await expect(s3Storage.getFileStream("nonexistent.pdf")).rejects.toThrow(
+        "FILE_NOT_FOUND: nonexistent.pdf",
+      );
+    });
+
+    it("deletes a stored file via DeleteObjectCommand", async () => {
+      mockSend.mockResolvedValue({});
+
+      const deleted = await s3Storage.deleteFile(
+        `${tenantId}/${projectId}/${documentId}/v1_file.pdf`,
+      );
+
+      expect(deleted).toBe(true);
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          _type: "DeleteObjectCommand",
+          Bucket: "pillar-production-storage",
+          Key: `${tenantId}/${projectId}/${documentId}/v1_file.pdf`,
+        }),
+      );
+    });
+
+    it("saves buffer (e.g. audit archive) via saveArchiveBuffer", async () => {
+      mockSend.mockResolvedValue({});
+
+      const buffer = Buffer.from("compressed audit archive data");
+      const result = await s3Storage.saveArchiveBuffer(
+        `archives/${tenantId}/2026-10.json.gz`,
+        buffer,
+      );
+
+      expect(result.storagePath).toBe(`archives/${tenantId}/2026-10.json.gz`);
+      expect(result.sizeBytes).toBe(buffer.length);
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          _type: "PutObjectCommand",
+          Bucket: "pillar-production-storage",
+          Key: `archives/${tenantId}/2026-10.json.gz`,
+          ContentType: "application/gzip",
+        }),
+      );
+    });
+
+    it("generates presigned download URL with custom expiration", async () => {
+      const url = await s3Storage.getPresignedDownloadUrl(
+        `${tenantId}/${projectId}/${documentId}/v1_file.pdf`,
+        1800,
+        'attachment; filename="file.pdf"',
+      );
+
+      expect(url).toContain("https://s3.amazonaws.com/mock-bucket/");
+      expect(url).toContain("expires=1800");
+    });
+
+    it("generates presigned upload URL with content type", async () => {
+      const url = await s3Storage.getPresignedUploadUrl(
+        `${tenantId}/${projectId}/direct_upload.png`,
+        "image/png",
+        600,
+      );
+
+      expect(url).toContain("https://s3.amazonaws.com/mock-bucket/");
+      expect(url).toContain("expires=600");
+    });
+  });
+
+  describe("Local Filesystem Fallback Driver", () => {
+    const tempDir = path.join(process.cwd(), "temp-test-storage");
+    let localStorage: StorageService;
+
+    beforeEach(() => {
+      localStorage = new StorageService({
+        driver: "local",
+        baseDir: tempDir,
+      });
+    });
+
+    it("initializes with local driver and creates base directory", () => {
+      expect(localStorage.getDriver()).toBe("local");
+      expect(fs.existsSync(tempDir)).toBe(true);
+    });
+
+    it("saves a readable file stream to local filesystem and calculates size", async () => {
+      const fileContent = "Local test file content";
+      const stream = Readable.from([Buffer.from(fileContent)]);
+
+      const result = await localStorage.saveFile({
+        tenantId,
+        projectId,
+        documentId,
+        versionNumber: 1,
+        fileName: "test-doc.txt",
+        stream,
+      });
+
+      expect(result.sizeBytes).toBe(Buffer.byteLength(fileContent));
+      const fullPath = path.join(tempDir, result.storagePath);
+      expect(fs.existsSync(fullPath)).toBe(true);
+      expect(fs.readFileSync(fullPath, "utf8")).toBe(fileContent);
+
+      // Cleanup
+      await localStorage.deleteFile(result.storagePath);
+    });
+
+    it("checks fileExists accurately on disk", async () => {
+      const buffer = Buffer.from("audit archive");
+      const relativePath = `test-archive-${Date.now()}.gz`;
+
+      expect(await localStorage.fileExists(relativePath)).toBe(false);
+
+      await localStorage.saveArchiveBuffer(relativePath, buffer);
+      expect(await localStorage.fileExists(relativePath)).toBe(true);
+
+      // Cleanup
+      await localStorage.deleteFile(relativePath);
+      expect(await localStorage.fileExists(relativePath)).toBe(false);
+    });
+
+    it("returns local URL routes for presigned download and upload fallbacks", async () => {
+      const downloadUrl =
+        await localStorage.getPresignedDownloadUrl("test.pdf");
+      expect(downloadUrl).toBe("/api/v1/storage/local/test.pdf");
+
+      const uploadUrl = await localStorage.getPresignedUploadUrl("new.pdf");
+      expect(uploadUrl).toBe("/api/v1/storage/upload/new.pdf");
+    });
+  });
+});

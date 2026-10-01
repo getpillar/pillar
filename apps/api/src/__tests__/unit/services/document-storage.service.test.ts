@@ -102,6 +102,7 @@ describe("Document Storage Service", () => {
         versionNumber: 1,
         fileName: "Building_Plan.pdf",
         stream: fakeStream,
+        mimeType: "application/pdf",
       });
       expect(prisma.documentVersion.create).toHaveBeenCalled();
     });
