@@ -186,7 +186,7 @@ export const uploadDocumentFile = async (params: {
     },
   });
 
-  // 2. Stream physical file to disk
+  // 2. Stream physical file to object storage or disk
   const { storagePath, sizeBytes } = await storageService.saveFile({
     tenantId,
     projectId,
@@ -194,6 +194,7 @@ export const uploadDocumentFile = async (params: {
     versionNumber: 1,
     fileName: filename,
     stream,
+    mimeType: mimetype,
   });
 
   // 3. Create DocumentVersion record
@@ -282,7 +283,7 @@ export const uploadDocumentVersion = async (params: {
 
   const nextVersion = existing.version + 1;
 
-  // 1. Stream file to disk
+  // 1. Stream file to object storage or disk
   const { storagePath, sizeBytes } = await storageService.saveFile({
     tenantId,
     projectId: existing.projectId,
@@ -290,6 +291,7 @@ export const uploadDocumentVersion = async (params: {
     versionNumber: nextVersion,
     fileName: filename,
     stream,
+    mimeType: mimetype,
   });
 
   // 2. Create DocumentVersion record
@@ -400,7 +402,7 @@ export const getDocumentFileStream = async (params: {
     return { error: "PHYSICAL_FILE_MISSING" };
   }
 
-  const stream = storageService.getFileStream(storagePath);
+  const stream = await storageService.getFileStream(storagePath);
 
   return {
     data: {
