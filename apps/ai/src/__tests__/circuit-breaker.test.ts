@@ -5,6 +5,7 @@ import {
   isProviderOutageError,
   llmCircuitBreaker,
 } from "../common/circuit-breaker.js";
+import { pillarAIConfig } from "@pillar/config";
 
 describe("LLMCircuitBreaker Unit Tests", () => {
   let breaker: LLMCircuitBreaker;
@@ -281,6 +282,7 @@ describe("LLMCircuitBreaker Unit Tests", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
+        headers: { "x-api-key": pillarAIConfig.serviceKey },
         payload: {
           tenantId: "11111111-1111-1111-1111-111111111111",
           projectId: "22222222-2222-2222-2222-222222222222",
@@ -321,7 +323,10 @@ describe("LLMCircuitBreaker Unit Tests", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { Accept: "text/event-stream" },
+        headers: {
+          Accept: "text/event-stream",
+          "x-api-key": pillarAIConfig.serviceKey,
+        },
         payload: {
           tenantId: "11111111-1111-1111-1111-111111111111",
           projectId: "22222222-2222-2222-2222-222222222222",
