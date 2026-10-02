@@ -30,6 +30,7 @@ import { constructionPMAgent } from "./mastra/agents/construction-pm.agent.js";
 import { ingestDocumentChunks } from "./domain/embedding.service.js";
 import { processHumanApproval } from "./domain/autonomous-approval.service.js";
 import { evaluateProjectAIHealth } from "./domain/project-health-evaluator.service.js";
+import { aiAuthPlugin, requireChatRole } from "./common/auth.js";
 
 setDbLogger(logger);
 
@@ -50,6 +51,7 @@ export async function buildApp() {
     credentials: true,
   });
   await app.register(sensible);
+  await app.register(aiAuthPlugin);
 
   // Health check endpoint
   app.get("/health", async () => {
@@ -84,7 +86,7 @@ export async function buildApp() {
   // Conversational AI Endpoint (POST /chat)
   app.post<{
     Body: {
-      tenantId: string;
+      tenantId?: string;
       userId?: string;
       projectId: string;
       message: string;
@@ -94,9 +96,10 @@ export async function buildApp() {
         content: string;
       }>;
     };
-  }>("/chat", async (request, reply) => {
-    const { tenantId, userId, projectId, message, history, stream } =
-      request.body || {};
+  }>("/chat", { preHandler: [requireChatRole] }, async (request, reply) => {
+    const tenantId = request.tenantId || request.body?.tenantId;
+    const userId = request.userId || request.body?.userId;
+    const { projectId, message, history, stream } = request.body || {};
 
     if (!tenantId || !projectId || !message) {
       return reply.badRequest("tenantId, projectId, and message are required");
@@ -522,7 +525,7 @@ export async function buildApp() {
   // RAG Document Embedding Ingestion Endpoint (POST /documents/embed)
   app.post<{
     Body: {
-      tenantId: string;
+      tenantId?: string;
       projectId?: string;
       documentId: string;
       documentName: string;
@@ -530,14 +533,9 @@ export async function buildApp() {
       content: string;
     };
   }>("/documents/embed", async (request, reply) => {
-    const {
-      tenantId,
-      projectId,
-      documentId,
-      documentName,
-      documentType,
-      content,
-    } = request.body || {};
+    const tenantId = request.tenantId || request.body?.tenantId;
+    const { projectId, documentId, documentName, documentType, content } =
+      request.body || {};
 
     if (!tenantId || !documentId || !documentName || !content) {
       return reply.badRequest(
@@ -598,14 +596,16 @@ export async function buildApp() {
   // Human-in-the-Loop Intelligence Card Approval Endpoint (POST /cards/approve)
   app.post<{
     Body: {
-      tenantId: string;
-      userId: string;
+      tenantId?: string;
+      userId?: string;
       cardId: string;
       decision: "approve" | "reject";
       notes?: string;
     };
   }>("/cards/approve", async (request, reply) => {
-    const { tenantId, userId, cardId, decision, notes } = request.body || {};
+    const tenantId = request.tenantId || request.body?.tenantId;
+    const userId = request.userId || request.body?.userId;
+    const { cardId, decision, notes } = request.body || {};
 
     if (!tenantId || !userId || !cardId || !decision) {
       return reply.badRequest(
@@ -683,6 +683,7 @@ export async function buildApp() {
     handler: async (request, reply) => {
       const { projectId } = request.params;
       const tenantId =
+        request.tenantId ||
         request.body?.tenantId ||
         request.query?.tenantId ||
         (request.headers["x-tenant-id"] as string);

@@ -228,7 +228,11 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       const response = await fetch(aiUrl, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         body: JSON.stringify({
           tenantId,
           projectId,
@@ -377,6 +381,8 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
           headers: {
             "Content-Type": "application/json",
             Accept: "text/event-stream",
+            "x-api-key": pillarAIConfig.serviceKey,
+            "x-tenant-id": tenantId,
           },
           body: JSON.stringify({
             tenantId,
@@ -562,7 +568,11 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
     try {
       const response = await fetch(aiUrl, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         body: JSON.stringify({
           tenantId,
           userId,
@@ -1090,6 +1100,7 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            "x-api-key": pillarAIConfig.serviceKey,
             "x-tenant-id": tenantId,
           },
           body: JSON.stringify({

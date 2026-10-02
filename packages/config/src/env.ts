@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { z } from "zod";
 
 // Zod Schema (single source of truth)
@@ -59,6 +60,7 @@ export const envSchema = z
     PILLAR_AI_WORKER_CONCURRENCY: z.coerce.number().default(3),
     PILLAR_AI_PORT: z.coerce.number().default(4100),
     PILLAR_AI_MAX_CONCURRENT_PER_TENANT: z.coerce.number().default(5),
+    PILLAR_AI_SERVICE_KEY: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" || data.NODE_ENV === "staging") {
@@ -243,6 +245,12 @@ export const pillarAIConfig = Object.freeze({
   workerConcurrency: parsed.PILLAR_AI_WORKER_CONCURRENCY,
   port: parsed.PILLAR_AI_PORT,
   maxConcurrentPerTenant: parsed.PILLAR_AI_MAX_CONCURRENT_PER_TENANT,
+  serviceKey:
+    parsed.PILLAR_AI_SERVICE_KEY ||
+    crypto
+      .createHmac("sha256", parsed.JWT_SECRET)
+      .update("pillar-ai-m2m-key")
+      .digest("hex"),
 });
 
 //  Backwards-Compatible Export
