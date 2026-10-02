@@ -6,11 +6,21 @@ const KEY_TTL_SECONDS = 120; // Safety TTL to prevent deadlocks if worker crashe
 
 const inMemoryConcurrency = new Map<string, number>();
 
+let forceRedisReadyForTesting: boolean | null = null;
+
 export function clearTenantConcurrencyForTesting(): void {
   inMemoryConcurrency.clear();
+  forceRedisReadyForTesting = null;
+}
+
+export function setRedisReadyForTesting(ready: boolean | null): void {
+  forceRedisReadyForTesting = ready;
 }
 
 function isRedisReady(): boolean {
+  if (forceRedisReadyForTesting !== null) {
+    return forceRedisReadyForTesting;
+  }
   return redis.status === "ready";
 }
 

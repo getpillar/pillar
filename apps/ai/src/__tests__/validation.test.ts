@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { pillarAIConfig } from "@pillar/config";
+import { prisma } from "@pillar/database";
 import { buildApp } from "../server.js";
 import {
   MAX_CHAT_MESSAGE_LENGTH,
@@ -18,6 +19,26 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
 
   beforeEach(async () => {
     vi.restoreAllMocks();
+    vi.spyOn(prisma, "$queryRaw").mockResolvedValue([{ 1: 1 }]);
+    vi.spyOn(prisma.pillarAIRunLog, "create").mockResolvedValue({
+      id: "mock_val_log_1",
+    } as unknown as Awaited<ReturnType<typeof prisma.pillarAIRunLog.create>>);
+    vi.spyOn(prisma.documentEmbedding, "deleteMany").mockResolvedValue({
+      count: 0,
+    } as unknown as Awaited<
+      ReturnType<typeof prisma.documentEmbedding.deleteMany>
+    >);
+    vi.spyOn(prisma.documentEmbedding, "createMany").mockResolvedValue({
+      count: 1,
+    } as unknown as Awaited<
+      ReturnType<typeof prisma.documentEmbedding.createMany>
+    >);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        embedding: { values: new Array(768).fill(0.01) },
+      }),
+    } as Response);
     app = await buildApp();
   });
 

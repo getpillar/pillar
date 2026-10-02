@@ -7,6 +7,7 @@ import {
 } from "../common/circuit-breaker.js";
 import { pillarAIConfig } from "@pillar/config";
 import { prisma } from "@pillar/database";
+import { buildApp } from "../server.js";
 
 describe("LLMCircuitBreaker Unit Tests", () => {
   let breaker: LLMCircuitBreaker;
@@ -232,15 +233,19 @@ describe("LLMCircuitBreaker Unit Tests", () => {
   });
 
   describe("End-to-End System Integrations", () => {
+    beforeEach(() => {
+      vi.spyOn(prisma, "$queryRaw").mockResolvedValue([{ 1: 1 }]);
+      vi.spyOn(prisma.pillarAIRunLog, "create").mockResolvedValue({
+        id: "run_test_cb_1",
+      } as unknown as Awaited<ReturnType<typeof prisma.pillarAIRunLog.create>>);
+    });
+
     afterEach(() => {
       llmCircuitBreaker.reset();
       vi.restoreAllMocks();
     });
 
     it("GET /health exposes circuit breaker stats in system health payload", async () => {
-      vi.spyOn(prisma, "$queryRaw").mockResolvedValue([{ 1: 1 }]);
-
-      const { buildApp } = await import("../server.js");
       const app = await buildApp();
 
       llmCircuitBreaker.reset();
@@ -266,9 +271,6 @@ describe("LLMCircuitBreaker Unit Tests", () => {
     }, 10000);
 
     it("POST /chat fails fast with 503 LLM_CIRCUIT_OPEN when circuit breaker is tripped", async () => {
-      const { buildApp } = await import("../server.js");
-
-      // Mock run log creation
       const runLogSpy = vi
         .spyOn(prisma.pillarAIRunLog, "create")
         .mockResolvedValue({ id: "run_test_cb_1" } as unknown as Awaited<
@@ -309,9 +311,6 @@ describe("LLMCircuitBreaker Unit Tests", () => {
     });
 
     it("POST /chat streaming emits SSE error event and terminates when circuit breaker is tripped", async () => {
-      const { buildApp } = await import("../server.js");
-      const { prisma } = await import("@pillar/database");
-
       vi.spyOn(prisma.pillarAIRunLog, "create").mockResolvedValue({
         id: "run_stream_cb",
       } as unknown as Awaited<ReturnType<typeof prisma.pillarAIRunLog.create>>);
