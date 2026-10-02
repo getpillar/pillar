@@ -167,3 +167,18 @@ model AIMessage {
   @@map("ai_messages")
 }
 
+model AITenantBudget {
+  id                     String   @id @default(uuid())
+  tenantId               String   @unique
+  monthlyTokenBudget     Int      @default(1000000) // Default 1,000,000 tokens/month
+  currentMonthTokensUsed Int      @default(0)
+  monthlySpendCapUsd     Decimal  @default(50.00) @db.Decimal(10, 2) // Default $50.00/mo spend cap
+  currentMonthSpendUsd   Decimal  @default(0.00) @db.Decimal(10, 2)
+  resetAt                DateTime @default(now())
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@index([tenantId])
+  @@map("ai_tenant_budgets")
+}
+
