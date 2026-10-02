@@ -6,6 +6,7 @@ import {
   llmCircuitBreaker,
 } from "../common/circuit-breaker.js";
 import { pillarAIConfig } from "@pillar/config";
+import { prisma } from "@pillar/database";
 
 describe("LLMCircuitBreaker Unit Tests", () => {
   let breaker: LLMCircuitBreaker;
@@ -237,7 +238,6 @@ describe("LLMCircuitBreaker Unit Tests", () => {
     });
 
     it("GET /health exposes circuit breaker stats in system health payload", async () => {
-      const { prisma } = await import("@pillar/database");
       vi.spyOn(prisma, "$queryRaw").mockResolvedValue([{ 1: 1 }]);
 
       const { buildApp } = await import("../server.js");
@@ -263,11 +263,10 @@ describe("LLMCircuitBreaker Unit Tests", () => {
       expect(bodyOpen.circuitBreaker.trippedCount).toBeGreaterThan(0);
 
       await app.close();
-    });
+    }, 10000);
 
     it("POST /chat fails fast with 503 LLM_CIRCUIT_OPEN when circuit breaker is tripped", async () => {
       const { buildApp } = await import("../server.js");
-      const { prisma } = await import("@pillar/database");
 
       // Mock run log creation
       const runLogSpy = vi

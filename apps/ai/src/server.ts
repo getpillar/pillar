@@ -40,8 +40,18 @@ import {
   acquireTenantConcurrency,
   releaseTenantConcurrency,
 } from "./common/tenant-concurrency.js";
+import {
+  chatRequestBodySchema,
+  documentEmbedBodySchema,
+  cardApproveBodySchema,
+  projectHealthAssessmentParamsSchema,
+  projectHealthAssessmentQuerySchema,
+  projectHealthAssessmentBodySchema,
+} from "./common/validation.schemas.js";
 
 setDbLogger(logger);
+
+export const DEFAULT_BODY_LIMIT = 1_048_576; // 1MB
 
 let cachedDbStatus: { status: string; expiresAt: number } | null = null;
 const HEALTH_CACHE_TTL_MS = 5_000; // 5s DB check cache for liveness probes
@@ -50,6 +60,7 @@ export async function buildApp() {
   const app = Fastify({
     loggerInstance: logger,
     genReqId: () => crypto.randomUUID(),
+    bodyLimit: DEFAULT_BODY_LIMIT,
   });
 
   await app.register(helmet, {
@@ -60,6 +71,34 @@ export async function buildApp() {
     credentials: true,
   });
   await app.register(sensible);
+
+  // Centralized Error Handler for Zod Validation & Payload Size Limits
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof z.ZodError) {
+      return reply.status(400).send({
+        statusCode: 400,
+        error: "Bad Request",
+        message: "Validation failed",
+        details: error.flatten().fieldErrors,
+      });
+    }
+
+    const err = error as {
+      statusCode?: number;
+      code?: string;
+      message?: string;
+    };
+    if (err.statusCode === 413 || err.code === "FST_ERR_CTP_BODY_TOO_LARGE") {
+      return reply.status(413).send({
+        statusCode: 413,
+        error: "Payload Too Large",
+        message: "Request body exceeds the maximum permitted size of 1MB",
+      });
+    }
+
+    return reply.send(error);
+  });
+
   await app.register(aiAuthPlugin);
 
   // Health check endpoint
@@ -106,12 +145,13 @@ export async function buildApp() {
       }>;
     };
   }>("/chat", { preHandler: [requireChatRole] }, async (request, reply) => {
-    const tenantId = request.tenantId || request.body?.tenantId;
-    const userId = request.userId || request.body?.userId;
-    const { projectId, message, history, stream } = request.body || {};
+    const validatedBody = chatRequestBodySchema.parse(request.body || {});
+    const tenantId = request.tenantId || validatedBody.tenantId;
+    const userId = request.userId || validatedBody.userId;
+    const { projectId, message, history, stream } = validatedBody;
 
-    if (!tenantId || !projectId || !message) {
-      return reply.badRequest("tenantId, projectId, and message are required");
+    if (!tenantId) {
+      return reply.badRequest("tenantId is required");
     }
 
     // 1. Per-tenant rate limit check (max 20 requests per minute)
@@ -623,14 +663,13 @@ export async function buildApp() {
       content: string;
     };
   }>("/documents/embed", async (request, reply) => {
-    const tenantId = request.tenantId || request.body?.tenantId;
+    const validatedBody = documentEmbedBodySchema.parse(request.body || {});
+    const tenantId = request.tenantId || validatedBody.tenantId;
     const { projectId, documentId, documentName, documentType, content } =
-      request.body || {};
+      validatedBody;
 
-    if (!tenantId || !documentId || !documentName || !content) {
-      return reply.badRequest(
-        "tenantId, documentId, documentName, and content are required",
-      );
+    if (!tenantId) {
+      return reply.badRequest("tenantId is required");
     }
 
     const traceparentHeader = request.headers.traceparent as string | undefined;
@@ -693,14 +732,13 @@ export async function buildApp() {
       notes?: string;
     };
   }>("/cards/approve", async (request, reply) => {
-    const tenantId = request.tenantId || request.body?.tenantId;
-    const userId = request.userId || request.body?.userId;
-    const { cardId, decision, notes } = request.body || {};
+    const validatedBody = cardApproveBodySchema.parse(request.body || {});
+    const tenantId = request.tenantId || validatedBody.tenantId;
+    const userId = request.userId || validatedBody.userId;
+    const { cardId, decision, notes } = validatedBody;
 
-    if (!tenantId || !userId || !cardId || !decision) {
-      return reply.badRequest(
-        "tenantId, userId, cardId, and decision ('approve' | 'reject') are required",
-      );
+    if (!tenantId || !userId) {
+      return reply.badRequest("tenantId and userId are required");
     }
 
     const traceparentHeader = request.headers.traceparent as string | undefined;
@@ -771,20 +809,25 @@ export async function buildApp() {
     method: ["GET", "POST"],
     url: "/projects/:projectId/health-assessment",
     handler: async (request, reply) => {
-      const { projectId } = request.params;
+      const { projectId } = projectHealthAssessmentParamsSchema.parse(
+        request.params,
+      );
+      const query = projectHealthAssessmentQuerySchema.parse(
+        request.query || {},
+      );
+      const parsedBody = projectHealthAssessmentBodySchema.parse(
+        request.body || undefined,
+      );
       const tenantId =
         request.tenantId ||
-        request.body?.tenantId ||
-        request.query?.tenantId ||
+        parsedBody?.tenantId ||
+        query?.tenantId ||
         (request.headers["x-tenant-id"] as string);
       const forceFreshAi =
-        request.body?.forceFreshAi ?? request.query?.forceFreshAi === "true";
+        parsedBody?.forceFreshAi ?? query?.forceFreshAi === "true";
 
       if (!tenantId) {
         return reply.badRequest("tenantId is required");
-      }
-      if (!projectId) {
-        return reply.badRequest("projectId is required");
       }
 
       const traceparentHeader = request.headers.traceparent as
