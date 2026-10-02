@@ -34,6 +34,15 @@ export class RateLimiter {
    * Increments the attempt counter for the key.
    */
   public async check(key: string): Promise<boolean> {
+    // In development mode (including automated E2E tests against the dev server),
+    // bypass rate limiting for localhost to prevent local test runs from locking out.
+    if (
+      serverConfig.isDev &&
+      (key === "127.0.0.1" || key === "::1" || key === "localhost")
+    ) {
+      return true;
+    }
+
     if (serverConfig.isTest) {
       return this.checkMemory(key);
     }

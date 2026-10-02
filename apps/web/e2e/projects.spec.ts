@@ -5,10 +5,16 @@ test.describe("Projects Management", () => {
     authenticatedPage: page,
   }) => {
     await page.goto("/projects");
-    await page.click("text=New Project");
+    await page
+      .locator("main")
+      .locator('button:has-text("New Project")')
+      .first()
+      .click();
 
     const projectName = `New Project ${crypto.randomUUID()}`;
-    await page.fill('input[name="name"]', projectName);
+    const nameInput = page.locator('input[name="name"]');
+    await expect(nameInput).toBeVisible();
+    await nameInput.fill(projectName);
     // Select type from native Select
     await page.selectOption('select[name="projectType"]', "commercial");
 

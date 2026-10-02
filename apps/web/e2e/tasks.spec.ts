@@ -18,6 +18,10 @@ test.describe("Task Management", () => {
         "X-Tenant-ID": authState.currentTenantId,
       },
     });
+    expect(
+      response.ok(),
+      `Project creation failed: ${await response.text()}`,
+    ).toBeTruthy();
     const project = await response.json();
     const projectId = project.data.id;
 

@@ -170,15 +170,21 @@ export async function runInTransaction<T>(
 ): Promise<T> {
   const store = tenantContext.getStore() || {};
   if (store.tx) {
-    const extendedTx = (store.tx as unknown as PrismaClient).$extends(
-      myExtension,
-    );
-    return fn(extendedTx as unknown as Prisma.TransactionClient);
+    const txClient =
+      typeof (store.tx as unknown as { $extends?: unknown }).$extends ===
+      "function"
+        ? (store.tx as unknown as PrismaClient).$extends(myExtension)
+        : store.tx;
+    return fn(txClient as unknown as Prisma.TransactionClient);
   }
   return basePrisma.$transaction(async (rawTx) => {
-    const extendedTx = (rawTx as unknown as PrismaClient).$extends(myExtension);
+    const txClient =
+      typeof (rawTx as unknown as { $extends?: unknown }).$extends ===
+      "function"
+        ? (rawTx as unknown as PrismaClient).$extends(myExtension)
+        : rawTx;
     return tenantContext.run({ ...store, tx: rawTx }, () =>
-      fn(extendedTx as unknown as Prisma.TransactionClient),
+      fn(txClient as unknown as Prisma.TransactionClient),
     );
   }, options);
 }

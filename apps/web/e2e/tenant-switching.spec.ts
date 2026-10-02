@@ -100,7 +100,10 @@ test.describe("Tenant Switching", () => {
     await switcherTrigger.click();
 
     // 9. Verify both organizations are rendered in the dropdown
-    await expect(page.locator(`text=${tenantAName}`)).toBeVisible();
+    const tenantAMenuItemFirst = page.locator(
+      `[role="menuitem"]:has-text("${tenantAName}")`,
+    );
+    await expect(tenantAMenuItemFirst).toBeVisible();
     const tenantBMenuItem = page.locator(
       `[role="menuitem"]:has-text("${tenantBName}")`,
     );

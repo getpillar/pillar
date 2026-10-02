@@ -245,9 +245,22 @@ export const verifyRefreshToken = async (
   // Concurrently firing requests (e.g., multiple browser tabs or rapid API calls) may reuse the
   // previous token within a short window before the new cookie is stored.
   if (storedToken.revokedAt) {
+    // If the entire family has been revoked (e.g., user logged out or family compromised),
+    // immediately reject without allowing grace period.
+    const hasActiveTokenInFamily =
+      typeof prisma.refreshToken.findFirst === "function"
+        ? await prisma.refreshToken.findFirst({
+            where: { familyId: storedToken.familyId, revokedAt: null },
+          })
+        : true;
+
+    if (!hasActiveTokenInFamily) {
+      return { error: "INVALID_TOKEN" };
+    }
+
     const timeSinceRevocation = Date.now() - storedToken.revokedAt.getTime();
     const isWithinGrace =
-      timeSinceRevocation >= -1000 &&
+      timeSinceRevocation >= 0 &&
       timeSinceRevocation <= REFRESH_TOKEN_GRACE_PERIOD_MS;
 
     if (!isWithinGrace) {

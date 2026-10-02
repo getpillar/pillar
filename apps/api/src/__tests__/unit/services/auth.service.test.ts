@@ -44,6 +44,7 @@ vi.mock("@pillar/database", () => {
       },
       refreshToken: {
         findUnique: vi.fn(),
+        findFirst: vi.fn().mockResolvedValue({ id: "rt-active" }),
         create: vi.fn(),
         update: vi.fn(),
         updateMany: vi.fn(),
@@ -71,7 +72,7 @@ vi.mock("argon2", () => {
   };
 });
 
-describe("Auth Service (Task M-5: Deterministic Default Membership & Tenant Switching)", () => {
+describe("Auth Service (Deterministic Default Membership & Tenant Switching)", () => {
   const mockSignJwt = vi.fn().mockReturnValue("signed-jwt-token");
 
   beforeEach(() => {

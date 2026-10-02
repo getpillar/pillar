@@ -26,7 +26,9 @@ export function resolveLogLevel(options?: {
   isProd?: boolean;
 }): LogLevel {
   const envLevel =
-    options?.envLogLevel ?? process.env.LOG_LEVEL ?? monitoringConfig.logLevel;
+    options !== undefined
+      ? options.envLogLevel
+      : (process.env.LOG_LEVEL ?? monitoringConfig.logLevel);
 
   if (envLevel && VALID_LOG_LEVELS.has(envLevel.toLowerCase())) {
     return envLevel.toLowerCase() as LogLevel;

@@ -6,6 +6,8 @@ import {
   createAuthenticatedUser,
   cleanDatabase,
 } from "@/__tests__/helpers/test-helpers.js";
+import { prisma } from "@pillar/database";
+import { hashToken } from "@/common/utils/token.util.js";
 
 describe("Authentication & Security", () => {
   let ctx: TestContext;
@@ -251,6 +253,12 @@ describe("Authentication & Security", () => {
 
       const cookie1 = response1.cookies.find((c) => c.name === "refreshToken");
       const newFamilyToken = cookie1!.value;
+
+      // Advance oldToken revocation timestamp beyond the grace period (theft simulation)
+      await prisma.refreshToken.updateMany({
+        where: { token: hashToken(oldToken) },
+        data: { revokedAt: new Date(Date.now() - 15000) },
+      });
 
       // Now attempt to reuse the old token (simulating theft)
       const response2 = await app.inject({
