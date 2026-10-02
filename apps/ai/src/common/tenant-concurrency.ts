@@ -4,6 +4,16 @@ import { logger } from "./logger.js";
 
 const KEY_TTL_SECONDS = 120; // Safety TTL to prevent deadlocks if worker crashes mid-execution
 
+const inMemoryConcurrency = new Map<string, number>();
+
+export function clearTenantConcurrencyForTesting(): void {
+  inMemoryConcurrency.clear();
+}
+
+function isRedisReady(): boolean {
+  return redis.status === "ready";
+}
+
 export function getTenantConcurrencyKey(tenantId: string): string {
   return `pillar-ai:tenant-concurrency:${tenantId}`;
 }
@@ -18,31 +28,43 @@ export async function acquireTenantConcurrency(
   const limit = pillarAIConfig.maxConcurrentPerTenant || 5;
   const key = getTenantConcurrencyKey(tenantId);
 
-  try {
-    const current = await redis.incr(key);
-    // Ensure TTL is set on key creation to prevent lingering keys if process crashes
-    if (current === 1) {
-      await redis.expire(key, KEY_TTL_SECONDS);
-    }
+  if (isRedisReady()) {
+    try {
+      const current = await redis.incr(key);
+      if (current === 1) {
+        await redis.expire(key, KEY_TTL_SECONDS);
+      }
 
-    if (current > limit) {
-      // Revert counter increment since threshold was exceeded
-      await redis.decr(key);
-      logger.warn(
-        { tenantId, current: current - 1, limit },
-        "[PillarAI Concurrency] Tenant concurrency limit reached, job will be delayed",
+      if (current > limit) {
+        await redis.decr(key);
+        logger.warn(
+          { tenantId, current: current - 1, limit },
+          "[PillarAI Concurrency] Tenant concurrency limit reached, job will be delayed",
+        );
+        return false;
+      }
+
+      return true;
+    } catch (err) {
+      logger.error(
+        { err, tenantId },
+        "[PillarAI Concurrency] Redis error acquiring tenant concurrency; falling back to in-memory",
       );
-      return false;
     }
-
-    return true;
-  } catch (err) {
-    logger.error(
-      { err, tenantId },
-      "[PillarAI Concurrency] Redis error acquiring tenant concurrency; bypassing limit",
-    );
-    return true; // Graceful fallback: allow job processing if Redis fails
   }
+
+  // In-memory fallback
+  const current = (inMemoryConcurrency.get(tenantId) || 0) + 1;
+  if (current > limit) {
+    logger.warn(
+      { tenantId, current: current - 1, limit },
+      "[PillarAI Concurrency] In-memory tenant concurrency limit reached",
+    );
+    return false;
+  }
+
+  inMemoryConcurrency.set(tenantId, current);
+  return true;
 }
 
 export async function releaseTenantConcurrency(
@@ -52,15 +74,25 @@ export async function releaseTenantConcurrency(
 
   const key = getTenantConcurrencyKey(tenantId);
 
-  try {
-    const current = await redis.decr(key);
-    if (current <= 0) {
-      await redis.del(key);
+  if (isRedisReady()) {
+    try {
+      const current = await redis.decr(key);
+      if (current <= 0) {
+        await redis.del(key);
+      }
+    } catch (err) {
+      logger.error(
+        { err, tenantId },
+        "[PillarAI Concurrency] Redis error releasing tenant concurrency",
+      );
     }
-  } catch (err) {
-    logger.error(
-      { err, tenantId },
-      "[PillarAI Concurrency] Redis error releasing tenant concurrency",
-    );
+  }
+
+  // In-memory cleanup
+  const current = (inMemoryConcurrency.get(tenantId) || 1) - 1;
+  if (current <= 0) {
+    inMemoryConcurrency.delete(tenantId);
+  } else {
+    inMemoryConcurrency.set(tenantId, current);
   }
 }
