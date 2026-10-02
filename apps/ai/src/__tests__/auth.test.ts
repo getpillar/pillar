@@ -23,6 +23,26 @@ describe("PillarAI Authentication & Authorization System (Phase 1.1)", () => {
   beforeEach(async () => {
     membershipCache.clear();
     vi.restoreAllMocks();
+    vi.spyOn(prisma, "$queryRaw").mockResolvedValue([{ 1: 1 }]);
+    vi.spyOn(prisma.pillarAIRunLog, "create").mockResolvedValue({
+      id: "mock_run_log_id",
+    } as unknown as Awaited<ReturnType<typeof prisma.pillarAIRunLog.create>>);
+    vi.spyOn(prisma.documentEmbedding, "deleteMany").mockResolvedValue({
+      count: 0,
+    } as unknown as Awaited<
+      ReturnType<typeof prisma.documentEmbedding.deleteMany>
+    >);
+    vi.spyOn(prisma.documentEmbedding, "createMany").mockResolvedValue({
+      count: 1,
+    } as unknown as Awaited<
+      ReturnType<typeof prisma.documentEmbedding.createMany>
+    >);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        embedding: { values: new Array(768).fill(0.01) },
+      }),
+    } as Response);
     app = await buildApp();
   });
 
