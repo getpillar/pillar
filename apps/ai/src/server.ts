@@ -31,6 +31,15 @@ import { ingestDocumentChunks } from "./domain/embedding.service.js";
 import { processHumanApproval } from "./domain/autonomous-approval.service.js";
 import { evaluateProjectAIHealth } from "./domain/project-health-evaluator.service.js";
 import { aiAuthPlugin, requireChatRole } from "./common/auth.js";
+import {
+  checkTenantRateLimit,
+  checkTenantBudget,
+  recordTenantTokenUsage,
+} from "./common/tenant-budget.service.js";
+import {
+  acquireTenantConcurrency,
+  releaseTenantConcurrency,
+} from "./common/tenant-concurrency.js";
 
 setDbLogger(logger);
 
@@ -105,154 +114,369 @@ export async function buildApp() {
       return reply.badRequest("tenantId, projectId, and message are required");
     }
 
-    const isStreaming =
-      Boolean(stream) ||
-      (request.headers.accept?.includes("text/event-stream") ?? false);
-
-    // Fast-fail if upstream LLM provider circuit breaker is OPEN
-    if (!llmCircuitBreaker.isAvailable()) {
-      const stats = llmCircuitBreaker.getStats();
-      const remainingCooldownMs = Math.max(
-        0,
-        (stats.nextAttemptTime ?? 0) - Date.now(),
-      );
-      const remainingSeconds = Math.ceil(remainingCooldownMs / 1000);
-      const errorMsg = `LLM Provider Circuit Breaker is OPEN. Upstream AI provider is experiencing an outage. Try again in ${remainingSeconds}s.`;
-
-      request.log.warn(
-        { tenantId, projectId, stats },
-        "[CircuitBreaker] Fast-failing chat request because LLM circuit breaker is OPEN",
-      );
-
-      try {
-        await prisma.pillarAIRunLog.create({
-          data: {
-            tenantId,
-            projectId,
-            triggerEventId: null,
-            status: "circuit_breaker_open",
-            durationMs: 0,
-            modelUsed: "google/gemini-2.5-flash",
-            promptHash: null,
-            inputTokens: null,
-            outputTokens: null,
-            estimatedCostUsd: null,
-            error: errorMsg,
-          },
-        });
-      } catch (dbErr) {
-        request.log.error(
-          { dbErr },
-          "Failed to persist circuit_breaker_open run log",
-        );
-      }
-
-      if (isStreaming) {
-        reply.raw.setHeader("Content-Type", "text/event-stream");
-        reply.raw.setHeader("Cache-Control", "no-cache, no-transform");
-        reply.raw.setHeader("Connection", "keep-alive");
-        reply.raw.flushHeaders();
-        reply.raw.write(
-          `data: ${JSON.stringify({
-            type: "error",
-            error: errorMsg,
-            code: "LLM_CIRCUIT_OPEN",
-            circuitOpen: true,
-          })}\n\n`,
-        );
-        reply.raw.write("data: [DONE]\n\n");
-        reply.raw.end();
-        return;
-      }
-
-      return reply.status(503).send({
-        code: "LLM_CIRCUIT_OPEN",
-        error: "Service Unavailable",
-        message: errorMsg,
-        circuitBreaker: stats,
+    // 1. Per-tenant rate limit check (max 20 requests per minute)
+    const rateLimit = await checkTenantRateLimit(tenantId);
+    if (!rateLimit.allowed) {
+      reply.header("Retry-After", String(rateLimit.retryAfterSeconds));
+      return reply.status(429).send({
+        statusCode: 429,
+        error: "Too Many Requests",
+        message:
+          "Tenant rate limit exceeded: maximum 20 chat requests per minute",
+        retryAfter: rateLimit.retryAfterSeconds,
       });
     }
 
-    const traceparentHeader = request.headers.traceparent as string | undefined;
+    // 2. Per-tenant monthly token and spend budget check
+    const budget = await checkTenantBudget(tenantId);
+    if (!budget.allowed) {
+      return reply.status(429).send({
+        statusCode: 429,
+        error: "Too Many Requests",
+        message:
+          budget.reason ||
+          "Monthly AI token budget exhausted. Contact administrator to upgrade.",
+        currentTokens: budget.currentTokens,
+        tokenBudget: budget.tokenBudget,
+        currentSpendUsd: budget.currentSpendUsd,
+        spendCapUsd: budget.spendCapUsd,
+      });
+    }
 
-    return traceAsync(
-      {
-        name: isStreaming ? "http-post-chat-stream" : "http-post-chat",
-        traceparent: traceparentHeader,
-        attributes: {
-          tenantId,
-          projectId,
-          userId: userId || "anonymous",
-          isStreaming: String(isStreaming),
-        },
-      },
-      async (span) => {
-        reply.header(
-          "traceparent",
-          formatTraceparent(span.traceId, span.spanId),
+    // 3. Per-tenant concurrency check (max 5 concurrent requests)
+    const acquiredConcurrency = await acquireTenantConcurrency(tenantId);
+    if (!acquiredConcurrency) {
+      return reply.status(429).send({
+        statusCode: 429,
+        error: "Too Many Requests",
+        message:
+          "Tenant concurrency limit reached: maximum 5 concurrent requests allowed",
+      });
+    }
+
+    try {
+      const isStreaming =
+        Boolean(stream) ||
+        (request.headers.accept?.includes("text/event-stream") ?? false);
+
+      // Fast-fail if upstream LLM provider circuit breaker is OPEN
+      if (!llmCircuitBreaker.isAvailable()) {
+        const stats = llmCircuitBreaker.getStats();
+        const remainingCooldownMs = Math.max(
+          0,
+          (stats.nextAttemptTime ?? 0) - Date.now(),
+        );
+        const remainingSeconds = Math.ceil(remainingCooldownMs / 1000);
+        const errorMsg = `LLM Provider Circuit Breaker is OPEN. Upstream AI provider is experiencing an outage. Try again in ${remainingSeconds}s.`;
+
+        request.log.warn(
+          { tenantId, projectId, stats },
+          "[CircuitBreaker] Fast-failing chat request because LLM circuit breaker is OPEN",
         );
 
-        const sanitizedMessage = sanitizeInputText(message);
-        const sanitizedHistory = history
-          ? history.map((msg) => ({
-              role: msg.role,
-              content: sanitizeInputText(msg.content),
-            }))
-          : undefined;
-
-        const [memoryContext, orgLearningContext] = await Promise.all([
-          formatProjectMemoryContext(tenantId, projectId),
-          formatOrgLearningContext(tenantId),
-        ]);
-
-        const prompt = buildChatPrompt(
-          sanitizedMessage,
-          projectId,
-          tenantId,
-          sanitizedHistory,
-          memoryContext,
-          orgLearningContext,
-        );
-        const promptHash = computePromptHash(prompt);
-        span.attributes.promptHash = promptHash;
-
-        const startTime = Date.now();
-        let status = "success";
-        let errorMsg: string | undefined;
-        let responseText = "";
-        let inputTokens: number | undefined;
-        let outputTokens: number | undefined;
-        let estimatedCostUsd: number | undefined;
-
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 30_000);
+        try {
+          await prisma.pillarAIRunLog.create({
+            data: {
+              tenantId,
+              projectId,
+              triggerEventId: null,
+              status: "circuit_breaker_open",
+              durationMs: 0,
+              modelUsed: "google/gemini-2.5-flash",
+              promptHash: null,
+              inputTokens: null,
+              outputTokens: null,
+              estimatedCostUsd: null,
+              error: errorMsg,
+            },
+          });
+        } catch (dbErr) {
+          request.log.error(
+            { dbErr },
+            "Failed to persist circuit_breaker_open run log",
+          );
+        }
 
         if (isStreaming) {
           reply.raw.setHeader("Content-Type", "text/event-stream");
           reply.raw.setHeader("Cache-Control", "no-cache, no-transform");
           reply.raw.setHeader("Connection", "keep-alive");
           reply.raw.flushHeaders();
+          reply.raw.write(
+            `data: ${JSON.stringify({
+              type: "error",
+              error: errorMsg,
+              code: "LLM_CIRCUIT_OPEN",
+              circuitOpen: true,
+            })}\n\n`,
+          );
+          reply.raw.write("data: [DONE]\n\n");
+          reply.raw.end();
+          return;
+        }
 
-          request.raw.on("close", () => {
-            if (!controller.signal.aborted) {
-              controller.abort();
+        return reply.status(503).send({
+          code: "LLM_CIRCUIT_OPEN",
+          error: "Service Unavailable",
+          message: errorMsg,
+          circuitBreaker: stats,
+        });
+      }
+
+      const traceparentHeader = request.headers.traceparent as
+        | string
+        | undefined;
+
+      return traceAsync(
+        {
+          name: isStreaming ? "http-post-chat-stream" : "http-post-chat",
+          traceparent: traceparentHeader,
+          attributes: {
+            tenantId,
+            projectId,
+            userId: userId || "anonymous",
+            isStreaming: String(isStreaming),
+          },
+        },
+        async (span) => {
+          reply.header(
+            "traceparent",
+            formatTraceparent(span.traceId, span.spanId),
+          );
+
+          const sanitizedMessage = sanitizeInputText(message);
+          const sanitizedHistory = history
+            ? history.map((msg) => ({
+                role: msg.role,
+                content: sanitizeInputText(msg.content),
+              }))
+            : undefined;
+
+          const [memoryContext, orgLearningContext] = await Promise.all([
+            formatProjectMemoryContext(tenantId, projectId),
+            formatOrgLearningContext(tenantId),
+          ]);
+
+          const prompt = buildChatPrompt(
+            sanitizedMessage,
+            projectId,
+            tenantId,
+            sanitizedHistory,
+            memoryContext,
+            orgLearningContext,
+          );
+          const promptHash = computePromptHash(prompt);
+          span.attributes.promptHash = promptHash;
+
+          const startTime = Date.now();
+          let status = "success";
+          let errorMsg: string | undefined;
+          let responseText = "";
+          let inputTokens: number | undefined;
+          let outputTokens: number | undefined;
+          let estimatedCostUsd: number | undefined;
+
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 30_000);
+
+          if (isStreaming) {
+            reply.raw.setHeader("Content-Type", "text/event-stream");
+            reply.raw.setHeader("Cache-Control", "no-cache, no-transform");
+            reply.raw.setHeader("Connection", "keep-alive");
+            reply.raw.flushHeaders();
+
+            request.raw.on("close", () => {
+              if (!controller.signal.aborted) {
+                controller.abort();
+              }
+            });
+
+            try {
+              await tenantContext.run({ tenantId, userId }, async () => {
+                const streamResult = await constructionPMAgent.stream(prompt, {
+                  abortSignal: controller.signal,
+                });
+
+                for await (const chunk of streamResult.textStream) {
+                  if (chunk) {
+                    responseText += chunk;
+                    reply.raw.write(
+                      `data: ${JSON.stringify({ type: "token", token: chunk })}\n\n`,
+                    );
+                  }
+                }
+
+                validateOutput(
+                  responseText,
+                  z.string().min(1, "LLM agent output text cannot be empty"),
+                );
+
+                const filterResult = filterOutputContent(responseText);
+                if (filterResult.hasPii || filterResult.hasSecrets) {
+                  app.log.warn(
+                    {
+                      tenantId,
+                      projectId,
+                      detectedTypes: filterResult.detectedTypes,
+                      matchCount: filterResult.matchCount,
+                    },
+                    "[Guardrail Warning] Sensitive PII or secrets detected and sanitized in streaming chat response",
+                  );
+                  responseText = filterResult.filteredText;
+                }
+
+                llmCircuitBreaker.recordSuccess();
+
+                try {
+                  const usage = await streamResult.usage;
+                  if (usage) {
+                    const usageObj = usage as Record<
+                      string,
+                      number | undefined
+                    >;
+                    inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
+                    outputTokens =
+                      usageObj.completionTokens ?? usageObj.outputTokens;
+                    if (
+                      inputTokens !== undefined &&
+                      outputTokens !== undefined
+                    ) {
+                      estimatedCostUsd = Number(
+                        (
+                          inputTokens * 0.00000015 +
+                          outputTokens * 0.0000006
+                        ).toFixed(6),
+                      );
+                    }
+                  }
+                } catch {
+                  // Usage may be unavailable if stream was aborted
+                }
+              });
+            } catch (err: unknown) {
+              errorMsg = (err as Error).message || String(err);
+              status = errorMsg.includes("Guardrail")
+                ? "guardrail_rejected"
+                : "failed";
+              if (isProviderOutageError(err)) {
+                llmCircuitBreaker.recordFailure(err);
+              }
+              app.log.error(
+                { err, tenantId, projectId },
+                "Error during conversational AI streaming chat reasoning",
+              );
+              reply.raw.write(
+                `data: ${JSON.stringify({ type: "error", error: errorMsg })}\n\n`,
+              );
+            } finally {
+              clearTimeout(timeoutId);
             }
-          });
 
+            const durationMs = Date.now() - startTime;
+
+            const runLog = await prisma.pillarAIRunLog.create({
+              data: {
+                tenantId,
+                projectId,
+                triggerEventId: null,
+                status,
+                durationMs,
+                modelUsed:
+                  (constructionPMAgent.model as string) ||
+                  "google/gemini-2.5-flash",
+                promptHash,
+                inputTokens: inputTokens ?? null,
+                outputTokens: outputTokens ?? null,
+                estimatedCostUsd: estimatedCostUsd ?? null,
+                error: errorMsg || null,
+              },
+            });
+
+            const totalStreamTokens = (inputTokens || 0) + (outputTokens || 0);
+            if (
+              totalStreamTokens > 0 ||
+              (estimatedCostUsd && estimatedCostUsd > 0)
+            ) {
+              await recordTenantTokenUsage(
+                tenantId,
+                totalStreamTokens,
+                estimatedCostUsd || 0,
+              );
+            }
+
+            if (status === "success") {
+              reply.raw.write(
+                `data: ${JSON.stringify({
+                  type: "done",
+                  response: responseText,
+                  usage: {
+                    inputTokens,
+                    outputTokens,
+                    estimatedCostUsd,
+                  },
+                  runId: runLog.id,
+                  durationMs,
+                  timestamp: new Date().toISOString(),
+                })}\n\n`,
+              );
+            }
+
+            reply.raw.write("data: [DONE]\n\n");
+            reply.raw.end();
+            return;
+          }
+
+          // Non-streaming: Check prompt-level deduplication cache
+          const cachedResult = await getCachedChatResponse(
+            tenantId,
+            projectId,
+            promptHash,
+          );
+
+          if (cachedResult) {
+            app.log.info(
+              { tenantId, projectId, promptHash },
+              "[PromptCache] Cache hit for promptHash. Returning cached LLM response (AI-2)",
+            );
+
+            const durationMs = Date.now() - startTime;
+            const runLog = await prisma.pillarAIRunLog.create({
+              data: {
+                tenantId,
+                projectId,
+                triggerEventId: null,
+                status: "cache_hit",
+                durationMs,
+                modelUsed: cachedResult.modelUsed || "google/gemini-2.5-flash",
+                promptHash,
+                inputTokens: 0,
+                outputTokens: 0,
+                estimatedCostUsd: 0,
+                error: null,
+              },
+            });
+
+            return {
+              response: cachedResult.response,
+              usage: cachedResult.usage || {
+                inputTokens: 0,
+                outputTokens: 0,
+                estimatedCostUsd: 0,
+              },
+              runId: runLog.id,
+              cached: true,
+              timestamp: new Date().toISOString(),
+            };
+          }
+
+          // Cache miss: Execute agent reasoning
           try {
             await tenantContext.run({ tenantId, userId }, async () => {
-              const streamResult = await constructionPMAgent.stream(prompt, {
+              const response = await constructionPMAgent.generate(prompt, {
                 abortSignal: controller.signal,
               });
 
-              for await (const chunk of streamResult.textStream) {
-                if (chunk) {
-                  responseText += chunk;
-                  reply.raw.write(
-                    `data: ${JSON.stringify({ type: "token", token: chunk })}\n\n`,
-                  );
-                }
-              }
+              responseText = response?.text || "";
 
               validateOutput(
                 responseText,
@@ -268,31 +492,30 @@ export async function buildApp() {
                     detectedTypes: filterResult.detectedTypes,
                     matchCount: filterResult.matchCount,
                   },
-                  "[Guardrail Warning] Sensitive PII or secrets detected and sanitized in streaming chat response",
+                  "[Guardrail Warning] Sensitive PII or secrets detected and sanitized in chat response",
                 );
                 responseText = filterResult.filteredText;
               }
 
               llmCircuitBreaker.recordSuccess();
 
-              try {
-                const usage = await streamResult.usage;
-                if (usage) {
-                  const usageObj = usage as Record<string, number | undefined>;
-                  inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
-                  outputTokens =
-                    usageObj.completionTokens ?? usageObj.outputTokens;
-                  if (inputTokens !== undefined && outputTokens !== undefined) {
-                    estimatedCostUsd = Number(
-                      (
-                        inputTokens * 0.00000015 +
-                        outputTokens * 0.0000006
-                      ).toFixed(6),
-                    );
-                  }
+              if (response && response.usage) {
+                const usageObj = response.usage as Record<
+                  string,
+                  number | undefined
+                >;
+                inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
+                outputTokens =
+                  usageObj.completionTokens ?? usageObj.outputTokens;
+
+                if (inputTokens !== undefined && outputTokens !== undefined) {
+                  estimatedCostUsd = Number(
+                    (
+                      inputTokens * 0.00000015 +
+                      outputTokens * 0.0000006
+                    ).toFixed(6),
+                  );
                 }
-              } catch {
-                // Usage may be unavailable if stream was aborted
               }
             });
           } catch (err: unknown) {
@@ -305,11 +528,20 @@ export async function buildApp() {
             }
             app.log.error(
               { err, tenantId, projectId },
-              "Error during conversational AI streaming chat reasoning",
+              "Error during conversational AI chat reasoning",
             );
-            reply.raw.write(
-              `data: ${JSON.stringify({ type: "error", error: errorMsg })}\n\n`,
-            );
+            if (
+              isProviderOutageError(err) &&
+              !llmCircuitBreaker.isAvailable()
+            ) {
+              return reply.status(503).send({
+                code: "LLM_CIRCUIT_OPEN",
+                error: "Service Unavailable",
+                message: errorMsg,
+                circuitBreaker: llmCircuitBreaker.getStats(),
+              });
+            }
+            return reply.internalServerError(errorMsg);
           } finally {
             clearTimeout(timeoutId);
           }
@@ -334,192 +566,50 @@ export async function buildApp() {
             },
           });
 
-          if (status === "success") {
-            reply.raw.write(
-              `data: ${JSON.stringify({
-                type: "done",
-                response: responseText,
-                usage: {
-                  inputTokens,
-                  outputTokens,
-                  estimatedCostUsd,
-                },
-                runId: runLog.id,
-                durationMs,
-                timestamp: new Date().toISOString(),
-              })}\n\n`,
-            );
+          // Cache valid successful non-streaming responses for 15 minutes (AI-2)
+          if (status === "success" && responseText) {
+            await setCachedChatResponse(tenantId, projectId, promptHash, {
+              response: responseText,
+              usage: {
+                inputTokens,
+                outputTokens,
+                estimatedCostUsd,
+              },
+              modelUsed:
+                (constructionPMAgent.model as string) ||
+                "google/gemini-2.5-flash",
+              cachedAt: new Date().toISOString(),
+            });
           }
 
-          reply.raw.write("data: [DONE]\n\n");
-          reply.raw.end();
-          return;
-        }
-
-        // Non-streaming: Check prompt-level deduplication cache
-        const cachedResult = await getCachedChatResponse(
-          tenantId,
-          projectId,
-          promptHash,
-        );
-
-        if (cachedResult) {
-          app.log.info(
-            { tenantId, projectId, promptHash },
-            "[PromptCache] Cache hit for promptHash. Returning cached LLM response (AI-2)",
-          );
-
-          const durationMs = Date.now() - startTime;
-          const runLog = await prisma.pillarAIRunLog.create({
-            data: {
+          const totalNonStreamTokens = (inputTokens || 0) + (outputTokens || 0);
+          if (
+            totalNonStreamTokens > 0 ||
+            (estimatedCostUsd && estimatedCostUsd > 0)
+          ) {
+            await recordTenantTokenUsage(
               tenantId,
-              projectId,
-              triggerEventId: null,
-              status: "cache_hit",
-              durationMs,
-              modelUsed: cachedResult.modelUsed || "google/gemini-2.5-flash",
-              promptHash,
-              inputTokens: 0,
-              outputTokens: 0,
-              estimatedCostUsd: 0,
-              error: null,
-            },
-          });
+              totalNonStreamTokens,
+              estimatedCostUsd || 0,
+            );
+          }
 
           return {
-            response: cachedResult.response,
-            usage: cachedResult.usage || {
-              inputTokens: 0,
-              outputTokens: 0,
-              estimatedCostUsd: 0,
-            },
-            runId: runLog.id,
-            cached: true,
-            timestamp: new Date().toISOString(),
-          };
-        }
-
-        // Cache miss: Execute agent reasoning
-        try {
-          await tenantContext.run({ tenantId, userId }, async () => {
-            const response = await constructionPMAgent.generate(prompt, {
-              abortSignal: controller.signal,
-            });
-
-            responseText = response?.text || "";
-
-            validateOutput(
-              responseText,
-              z.string().min(1, "LLM agent output text cannot be empty"),
-            );
-
-            const filterResult = filterOutputContent(responseText);
-            if (filterResult.hasPii || filterResult.hasSecrets) {
-              app.log.warn(
-                {
-                  tenantId,
-                  projectId,
-                  detectedTypes: filterResult.detectedTypes,
-                  matchCount: filterResult.matchCount,
-                },
-                "[Guardrail Warning] Sensitive PII or secrets detected and sanitized in chat response",
-              );
-              responseText = filterResult.filteredText;
-            }
-
-            llmCircuitBreaker.recordSuccess();
-
-            if (response && response.usage) {
-              const usageObj = response.usage as Record<
-                string,
-                number | undefined
-              >;
-              inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
-              outputTokens = usageObj.completionTokens ?? usageObj.outputTokens;
-
-              if (inputTokens !== undefined && outputTokens !== undefined) {
-                estimatedCostUsd = Number(
-                  (inputTokens * 0.00000015 + outputTokens * 0.0000006).toFixed(
-                    6,
-                  ),
-                );
-              }
-            }
-          });
-        } catch (err: unknown) {
-          errorMsg = (err as Error).message || String(err);
-          status = errorMsg.includes("Guardrail")
-            ? "guardrail_rejected"
-            : "failed";
-          if (isProviderOutageError(err)) {
-            llmCircuitBreaker.recordFailure(err);
-          }
-          app.log.error(
-            { err, tenantId, projectId },
-            "Error during conversational AI chat reasoning",
-          );
-          if (isProviderOutageError(err) && !llmCircuitBreaker.isAvailable()) {
-            return reply.status(503).send({
-              code: "LLM_CIRCUIT_OPEN",
-              error: "Service Unavailable",
-              message: errorMsg,
-              circuitBreaker: llmCircuitBreaker.getStats(),
-            });
-          }
-          return reply.internalServerError(errorMsg);
-        } finally {
-          clearTimeout(timeoutId);
-        }
-
-        const durationMs = Date.now() - startTime;
-
-        const runLog = await prisma.pillarAIRunLog.create({
-          data: {
-            tenantId,
-            projectId,
-            triggerEventId: null,
-            status,
-            durationMs,
-            modelUsed:
-              (constructionPMAgent.model as string) ||
-              "google/gemini-2.5-flash",
-            promptHash,
-            inputTokens: inputTokens ?? null,
-            outputTokens: outputTokens ?? null,
-            estimatedCostUsd: estimatedCostUsd ?? null,
-            error: errorMsg || null,
-          },
-        });
-
-        // Cache valid successful non-streaming responses for 15 minutes (AI-2)
-        if (status === "success" && responseText) {
-          await setCachedChatResponse(tenantId, projectId, promptHash, {
             response: responseText,
             usage: {
               inputTokens,
               outputTokens,
               estimatedCostUsd,
             },
-            modelUsed:
-              (constructionPMAgent.model as string) ||
-              "google/gemini-2.5-flash",
-            cachedAt: new Date().toISOString(),
-          });
-        }
-
-        return {
-          response: responseText,
-          usage: {
-            inputTokens,
-            outputTokens,
-            estimatedCostUsd,
-          },
-          runId: runLog.id,
-          cached: false,
-          timestamp: new Date().toISOString(),
-        };
-      },
-    );
+            runId: runLog.id,
+            cached: false,
+            timestamp: new Date().toISOString(),
+          };
+        },
+      );
+    } finally {
+      await releaseTenantConcurrency(tenantId);
+    }
   });
 
   // RAG Document Embedding Ingestion Endpoint (POST /documents/embed)
