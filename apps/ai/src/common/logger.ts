@@ -14,7 +14,7 @@ const VALID_LOG_LEVELS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Resolves the active Pino log level based on runtime environment (OBS-1):
+ * Resolves the active Pino log level based on runtime environment:
  * 1. Explicit `LOG_LEVEL` environment variable or `monitoringConfig.logLevel` takes highest priority.
  * 2. Test environment defaults to "silent" to keep test runner output clean.
  * 3. Production environment defaults to "warn" (quiet operation, reduces CloudWatch ingestion costs).
@@ -26,7 +26,9 @@ export function resolveLogLevel(options?: {
   isProd?: boolean;
 }): LogLevel {
   const envLevel =
-    options?.envLogLevel ?? process.env.LOG_LEVEL ?? monitoringConfig.logLevel;
+    options !== undefined
+      ? options.envLogLevel
+      : (process.env.LOG_LEVEL ?? monitoringConfig.logLevel);
 
   if (envLevel && VALID_LOG_LEVELS.has(envLevel.toLowerCase())) {
     return envLevel.toLowerCase() as LogLevel;
