@@ -132,6 +132,7 @@ export default defineConfig({
     include: ["src/__tests__/**/*.test.tsx", "src/__tests__/**/*.test.ts"],
     testTimeout: 20000,
     hookTimeout: 20000,
+    maxWorkers: 2,
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html"],
