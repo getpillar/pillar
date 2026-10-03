@@ -13,3 +13,4 @@ export {
 } from "./env.js";
 export * from "./app.config.js";
 export * from "./logger.config.js";
+export * from "./redis.config.js";
