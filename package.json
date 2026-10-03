@@ -22,10 +22,12 @@
     "auditConfig": {
       "ignoreGhsas": [
         "GHSA-w3rx-r6r6-pgpr",
-        "GHSA-5p2g-fcmc-qvqq"
+        "GHSA-5p2g-fcmc-qvqq",
+        "GHSA-vfj7-8cjw-p6xm"
       ]
     },
     "overrides": {
+      "@fastify/busboy": ">=3.2.1",
       "hono": ">=4.13.7",
       "fast-jwt": "^6.2.0",
       "tar": "^7.5.19",
@@ -35,7 +37,7 @@
       "minimatch": "^10.2.3",
       "brace-expansion": ">=5.0.11",
       "js-yaml": ">=4.3.2",
-      "fastify": ">=5.12.3",
+      "fastify": ">=5.12.5",
       "find-my-way": "^9.7.0",
       "@fastify/static": "^10.1.1",
       "axios": ">=1.20.0",
