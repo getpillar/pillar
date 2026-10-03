@@ -3,7 +3,7 @@ import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { authConfig, pillarAIConfig } from "@pillar/config";
 import { prisma, tenantContext } from "@pillar/database";
-import { Role } from "@pillar/shared";
+import { Role, TTLCache } from "@pillar/shared";
 
 export interface DecodedJwtPayload {
   sub: string;
@@ -23,44 +23,6 @@ export const PUBLIC_PATHS = ["/health"];
  * In-memory TTL cache for user tenant membership roles to prevent
  * excessive database queries on high-frequency AI endpoints.
  */
-class TTLCache<T> {
-  private store: Map<string, { value: T; expiresAt: number }> = new Map();
-
-  constructor(private readonly ttlMs: number) {
-    setInterval(() => this.cleanup(), Math.max(60000, ttlMs)).unref();
-  }
-
-  public get(key: string): T | undefined {
-    const entry = this.store.get(key);
-    if (!entry) return undefined;
-    if (Date.now() > entry.expiresAt) {
-      this.store.delete(key);
-      return undefined;
-    }
-    return entry.value;
-  }
-
-  public set(key: string, value: T): void {
-    this.store.set(key, { value, expiresAt: Date.now() + this.ttlMs });
-  }
-
-  public delete(key: string): void {
-    this.store.delete(key);
-  }
-
-  public clear(): void {
-    this.store.clear();
-  }
-
-  private cleanup(): void {
-    const now = Date.now();
-    for (const [key, entry] of this.store.entries()) {
-      if (now > entry.expiresAt) {
-        this.store.delete(key);
-      }
-    }
-  }
-}
 
 export const membershipCache = new TTLCache<Role>(15 * 1000);
 

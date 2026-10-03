@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   formatCurrency,
   formatDate,
@@ -6,6 +6,7 @@ import {
   calculateProgress,
   formatFileSize,
   debounce,
+  TTLCache,
 } from "../utils.js";
 
 describe("Shared Utils", () => {
@@ -146,6 +147,82 @@ describe("Shared Utils", () => {
       await new Promise((resolve) => setTimeout(resolve, 60));
 
       expect(result).toBe(7);
+    });
+  });
+
+  describe("TTLCache", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("should set and get a value", () => {
+      const cache = new TTLCache<string>(10000);
+      cache.set("key1", "value1");
+      expect(cache.get("key1")).toBe("value1");
+      cache.destroy();
+    });
+
+    it("should return undefined for non-existent keys", () => {
+      const cache = new TTLCache<string>(10000);
+      expect(cache.get("non-existent")).toBeUndefined();
+      cache.destroy();
+    });
+
+    it("should return undefined for expired keys", () => {
+      const cache = new TTLCache<string>(5000);
+      cache.set("key1", "value1");
+
+      vi.advanceTimersByTime(5001);
+
+      expect(cache.get("key1")).toBeUndefined();
+      cache.destroy();
+    });
+
+    it("should delete a key explicitly", () => {
+      const cache = new TTLCache<string>(10000);
+      cache.set("key1", "value1");
+
+      cache.delete("key1");
+
+      expect(cache.get("key1")).toBeUndefined();
+      cache.destroy();
+    });
+
+    it("should clear all keys", () => {
+      const cache = new TTLCache<string>(10000);
+      cache.set("key1", "value1");
+      cache.set("key2", "value2");
+
+      cache.clear();
+
+      expect(cache.get("key1")).toBeUndefined();
+      expect(cache.get("key2")).toBeUndefined();
+      cache.destroy();
+    });
+
+    it("should isolate multiple entries", () => {
+      const cache = new TTLCache<string>(10000);
+      cache.set("key1", "value1");
+      cache.set("key2", "value2");
+
+      expect(cache.get("key1")).toBe("value1");
+      expect(cache.get("key2")).toBe("value2");
+      cache.destroy();
+    });
+
+    it("should clean up expired entries periodically", () => {
+      const cache = new TTLCache<string>(1000);
+      cache.set("key1", "value1");
+
+      // Cleanup interval is max(60000, ttlMs) = 60000
+      vi.advanceTimersByTime(60001);
+
+      expect(cache.get("key1")).toBeUndefined();
+      cache.destroy();
     });
   });
 });
