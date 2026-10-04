@@ -3,6 +3,7 @@ import type { CreatePurchaseOrderItemInput } from "@pillar/shared";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { reportsQueue } from "@/common/queues.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
+import { recalculateBudgetItemCommittedCost } from "@/modules/budget/services/budget-recalc.service.js";
 
 export const getPurchaseOrders = async (
   projectId: string,
@@ -136,6 +137,10 @@ export const createPurchaseOrder = async (params: {
       },
     });
 
+    if (po.budgetItemId) {
+      await recalculateBudgetItemCommittedCost(tx, po.budgetItemId, tenantId);
+    }
+
     return po;
   });
 
@@ -164,13 +169,31 @@ export const updatePurchaseOrder = async (
   const taxAmount = Number(subtotal) * Number(taxRate);
   const totalAmount = Number(subtotal) + taxAmount + Number(shippingCost);
 
-  const updated = await prisma.purchaseOrder.update({
-    where: { id },
-    data: {
-      ...data,
-      taxAmount,
-      totalAmount,
-    },
+  const updated = await runInTransaction(async (tx) => {
+    const res = await tx.purchaseOrder.update({
+      where: { id },
+      data: {
+        ...data,
+        taxAmount,
+        totalAmount,
+      },
+    });
+
+    const oldBudgetItemId = existing.budgetItemId;
+    const newBudgetItemId = (
+      data.budgetItemId !== undefined
+        ? data.budgetItemId
+        : existing.budgetItemId
+    ) as string | null;
+
+    if (oldBudgetItemId && oldBudgetItemId !== newBudgetItemId) {
+      await recalculateBudgetItemCommittedCost(tx, oldBudgetItemId, tenantId);
+    }
+    if (newBudgetItemId) {
+      await recalculateBudgetItemCommittedCost(tx, newBudgetItemId, tenantId);
+    }
+
+    return res;
   });
 
   return { data: updated };
@@ -189,8 +212,20 @@ export const deletePurchaseOrder = async (id: string, tenantId: string) => {
     return { error: "BAD_REQUEST" };
   }
 
-  const result = await prisma.purchaseOrder.deleteMany({
-    where: { id, tenantId },
+  const result = await runInTransaction(async (tx) => {
+    const res = await tx.purchaseOrder.deleteMany({
+      where: { id, tenantId },
+    });
+
+    if (existing.budgetItemId) {
+      await recalculateBudgetItemCommittedCost(
+        tx,
+        existing.budgetItemId,
+        tenantId,
+      );
+    }
+
+    return res;
   });
 
   if (result.count === 0) {
@@ -242,6 +277,14 @@ export const addPurchaseOrderItem = async (
         totalAmount,
       },
     });
+
+    if (existing.budgetItemId) {
+      await recalculateBudgetItemCommittedCost(
+        tx,
+        existing.budgetItemId,
+        tenantId,
+      );
+    }
 
     return item;
   });
@@ -304,6 +347,10 @@ export const updatePurchaseOrderItem = async (
           totalAmount,
         },
       });
+
+      if (po.budgetItemId) {
+        await recalculateBudgetItemCommittedCost(tx, po.budgetItemId, tenantId);
+      }
     }
 
     return item;
@@ -350,6 +397,10 @@ export const deletePurchaseOrderItem = async (
         totalAmount,
       },
     });
+
+    if (po.budgetItemId) {
+      await recalculateBudgetItemCommittedCost(tx, po.budgetItemId, tenantId);
+    }
   });
 
   return { data: true };
@@ -477,6 +528,14 @@ export const changePurchaseOrderStatus = async (
       });
     }
 
+    if (result.budgetItemId) {
+      await recalculateBudgetItemCommittedCost(
+        tx,
+        result.budgetItemId,
+        tenantId,
+      );
+    }
+
     return result;
   });
 
@@ -582,6 +641,10 @@ export const receivePurchaseOrderItems = async (
           notes: "Status updated automatically upon receiving items",
         },
       });
+
+      if (po.budgetItemId) {
+        await recalculateBudgetItemCommittedCost(tx, po.budgetItemId, tenantId);
+      }
     }
 
     return tx.purchaseOrder.findFirst({
