@@ -21,6 +21,7 @@ export interface BudgetItem {
   description: string;
   estimatedCost: number;
   actualCost: number;
+  committedCost?: number;
   status: BudgetItemStatus;
   notes?: string | null;
   dueDate?: Date | null;

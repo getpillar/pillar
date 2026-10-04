@@ -50,6 +50,24 @@ export const calculateCPM = (tasks: TaskCpmInput[]): CpmAnalysisResult => {
     return 1;
   };
 
+  // Helper to add days to a Date
+  const addDays = (d: Date, days: number): string => {
+    return new Date(d.getTime() + days * 86400000).toISOString();
+  };
+
+  // Find earliest start date across all tasks
+  let earliestStartDate: Date | null = null;
+  for (const t of tasks) {
+    if (t.startDate) {
+      const d = new Date(t.startDate);
+      if (!isNaN(d.getTime())) {
+        if (!earliestStartDate || d.getTime() < earliestStartDate.getTime()) {
+          earliestStartDate = d;
+        }
+      }
+    }
+  }
+
   const earlyStart = new Map<string, number>();
   const earlyFinish = new Map<string, number>();
 
@@ -62,7 +80,8 @@ export const calculateCPM = (tasks: TaskCpmInput[]): CpmAnalysisResult => {
   // Forward Pass
   let changed = true;
   let iterations = 0;
-  const maxIterations = tasks.length * 2;
+  const maxIterations = Math.max(tasks.length * 2, 10);
+  let hasCycle = false;
 
   while (changed && iterations < maxIterations) {
     changed = false;
@@ -85,6 +104,10 @@ export const calculateCPM = (tasks: TaskCpmInput[]): CpmAnalysisResult => {
         }
       }
     }
+  }
+
+  if (changed && iterations >= maxIterations) {
+    hasCycle = true;
   }
 
   // Find max EF (Project Duration)
@@ -152,6 +175,8 @@ export const calculateCPM = (tasks: TaskCpmInput[]): CpmAnalysisResult => {
         if (sES < minSuccES) minSuccES = sES;
       }
       freeFloat = Math.max(0, minSuccES - ef);
+    } else {
+      freeFloat = Math.max(0, projectDurationDays - ef);
     }
 
     const isCritical = totalFloat === 0;
@@ -170,12 +195,60 @@ export const calculateCPM = (tasks: TaskCpmInput[]): CpmAnalysisResult => {
       totalFloatDays: totalFloat,
       freeFloatDays: freeFloat,
       isCritical,
+      earlyStartDate: earliestStartDate ? addDays(earliestStartDate, es) : null,
+      earlyFinishDate: earliestStartDate
+        ? addDays(earliestStartDate, ef)
+        : null,
+      lateStartDate: earliestStartDate ? addDays(earliestStartDate, ls) : null,
+      lateFinishDate: earliestStartDate ? addDays(earliestStartDate, lf) : null,
     });
   }
 
   return {
     totalDurationDays: projectDurationDays,
+    projectStartDate: earliestStartDate
+      ? earliestStartDate.toISOString()
+      : null,
+    projectFinishDate: earliestStartDate
+      ? addDays(earliestStartDate, projectDurationDays)
+      : null,
     criticalPathTaskIds,
     tasks: taskMetrics,
+    hasCycle,
   };
+};
+
+/**
+ * Returns a fast Map lookup of total float, free float, and criticality for every task.
+ */
+export const calculateScheduleFloat = (
+  tasks: TaskCpmInput[],
+): Map<
+  string,
+  {
+    totalFloatDays: number;
+    freeFloatDays: number;
+    isCritical: boolean;
+    durationDays: number;
+  }
+> => {
+  const analysis = calculateCPM(tasks);
+  const map = new Map<
+    string,
+    {
+      totalFloatDays: number;
+      freeFloatDays: number;
+      isCritical: boolean;
+      durationDays: number;
+    }
+  >();
+  for (const metric of analysis.tasks) {
+    map.set(metric.taskId, {
+      totalFloatDays: metric.totalFloatDays,
+      freeFloatDays: metric.freeFloatDays,
+      isCritical: metric.isCritical,
+      durationDays: metric.durationDays,
+    });
+  }
+  return map;
 };

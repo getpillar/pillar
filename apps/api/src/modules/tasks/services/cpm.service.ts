@@ -1,12 +1,23 @@
 import { prisma } from "@pillar/database";
 import type {
+  CpmAnalysisResult,
+  CpmDelaySimulationResult,
+  CpmTaskMetrics,
   CreateScheduleBaselineInput,
   ScheduleBaselineDiff,
   ScheduleBaselineTaskSnapshot,
 } from "@pillar/shared";
-import { calculateCPM } from "@/modules/tasks/domain/cpm.engine.js";
+import {
+  calculateCPM,
+  calculateScheduleFloat,
+} from "@/modules/tasks/domain/cpm.engine.js";
 
-export const getProjectCPM = async (projectId: string, tenantId: string) => {
+export { calculateCPM, calculateScheduleFloat };
+
+export const getProjectCPM = async (
+  projectId: string,
+  tenantId: string,
+): Promise<{ data: CpmAnalysisResult }> => {
   const tasks = await prisma.task.findMany({
     where: { projectId, tenantId, deletedAt: null },
     orderBy: { sortOrder: "asc" },
@@ -15,6 +26,105 @@ export const getProjectCPM = async (projectId: string, tenantId: string) => {
   const analysis = calculateCPM(tasks);
 
   return { data: analysis };
+};
+
+/**
+ * Checks whether a specific task is on the project critical path.
+ * Used by submittal lead-time sentinels, weather delay adjusters, and risk analysis.
+ */
+export const isTaskOnCriticalPath = async (
+  projectId: string,
+  tenantId: string,
+  taskId: string,
+): Promise<boolean> => {
+  const { data } = await getProjectCPM(projectId, tenantId);
+  return data.criticalPathTaskIds.includes(taskId);
+};
+
+/**
+ * Retrieves only the critical path tasks and overall project duration.
+ */
+export const getProjectCriticalPath = async (
+  projectId: string,
+  tenantId: string,
+): Promise<{
+  criticalPathTaskIds: string[];
+  totalDurationDays: number;
+  criticalTasks: CpmTaskMetrics[];
+  projectStartDate: string | null;
+  projectFinishDate: string | null;
+}> => {
+  const { data } = await getProjectCPM(projectId, tenantId);
+  const criticalTasks = data.tasks.filter((t) => t.isCritical);
+  return {
+    criticalPathTaskIds: data.criticalPathTaskIds,
+    totalDurationDays: data.totalDurationDays,
+    criticalTasks,
+    projectStartDate: data.projectStartDate || null,
+    projectFinishDate: data.projectFinishDate || null,
+  };
+};
+
+/**
+ * Simulates a schedule slip or duration extension on a task and evaluates cascading project impact.
+ * Computes:
+ * - Net project duration shift (slippage days)
+ * - Whether the task was or became critical
+ * - All tasks that now form the post-delay critical path
+ */
+export const simulateTaskDelay = async (
+  projectId: string,
+  tenantId: string,
+  taskId: string,
+  additionalDays: number,
+): Promise<CpmDelaySimulationResult> => {
+  const tasks = await prisma.task.findMany({
+    where: { projectId, tenantId, deletedAt: null },
+    orderBy: { sortOrder: "asc" },
+  });
+
+  const baselineAnalysis = calculateCPM(tasks);
+  const wasCritical = baselineAnalysis.criticalPathTaskIds.includes(taskId);
+
+  // Simulate duration change on the targeted task
+  const simulatedTasks = tasks.map((t) => {
+    if (t.id !== taskId) return t;
+
+    // Calculate current effective duration in days
+    let currentDays = 1;
+    if (t.estimatedHours && t.estimatedHours > 0) {
+      currentDays = Math.ceil(t.estimatedHours / 8);
+    } else if (t.startDate && t.dueDate) {
+      const s = new Date(t.startDate).getTime();
+      const d = new Date(t.dueDate).getTime();
+      const diff = Math.ceil((d - s) / (1000 * 60 * 60 * 24));
+      currentDays = diff > 0 ? diff : 1;
+    }
+
+    const newDays = currentDays + Math.max(0, additionalDays);
+
+    return {
+      ...t,
+      estimatedHours: newDays * 8,
+    };
+  });
+
+  const simulatedAnalysis = calculateCPM(simulatedTasks);
+  const isCriticalAfter =
+    simulatedAnalysis.criticalPathTaskIds.includes(taskId);
+  const projectSlipDays = Math.max(
+    0,
+    simulatedAnalysis.totalDurationDays - baselineAnalysis.totalDurationDays,
+  );
+
+  return {
+    originalDurationDays: baselineAnalysis.totalDurationDays,
+    newDurationDays: simulatedAnalysis.totalDurationDays,
+    projectSlipDays,
+    isCriticalBefore: wasCritical,
+    isCriticalAfter,
+    affectedCriticalTaskIds: simulatedAnalysis.criticalPathTaskIds,
+  };
 };
 
 export const captureScheduleBaseline = async (

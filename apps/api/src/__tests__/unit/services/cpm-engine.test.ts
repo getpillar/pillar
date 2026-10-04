@@ -73,4 +73,111 @@ describe("Critical Path Method (CPM) Engine", () => {
     expect(bB?.isCritical).toBe(false);
     expect(bB?.totalFloatDays).toBe(3); // 5 - 2 = 3 days float
   });
+
+  it("should output an explicit boolean isCritical flag for EVERY task ID in the network", () => {
+    const tasks = [
+      { id: "t1", title: "Task 1", estimatedHours: 8, dependsOn: [] },
+      { id: "t2", title: "Task 2", estimatedHours: 16, dependsOn: ["t1"] },
+      {
+        id: "t3",
+        title: "Task 3 (Parallel)",
+        estimatedHours: 8,
+        dependsOn: ["t1"],
+      },
+      {
+        id: "t4",
+        title: "Task 4 (Independent)",
+        estimatedHours: 8,
+        dependsOn: [],
+      },
+    ];
+
+    const result = calculateCPM(tasks);
+
+    expect(result.tasks.length).toBe(4);
+    for (const metric of result.tasks) {
+      expect(typeof metric.isCritical).toBe("boolean");
+      expect(typeof metric.totalFloatDays).toBe("number");
+      expect(typeof metric.freeFloatDays).toBe("number");
+      expect(metric.totalFloatDays).toBeGreaterThanOrEqual(0);
+      expect(metric.freeFloatDays).toBeGreaterThanOrEqual(0);
+      expect(metric.freeFloatDays).toBeLessThanOrEqual(metric.totalFloatDays);
+
+      if (metric.isCritical) {
+        expect(metric.totalFloatDays).toBe(0);
+        expect(result.criticalPathTaskIds).toContain(metric.taskId);
+      } else {
+        expect(metric.totalFloatDays).toBeGreaterThan(0);
+        expect(result.criticalPathTaskIds).not.toContain(metric.taskId);
+      }
+    }
+  });
+
+  it("should calculate free float correctly for intermediate and terminal nodes", () => {
+    // Path 1 (Critical): A (2d) -> B (4d) -> D (2d) = 8 days
+    // Path 2 (Slack):    A (2d) -> C (1d) -> D (2d) = 5 days (C has 3d float)
+    // C earlyStart = 2, earlyFinish = 3. Successor D earlyStart = 6 (after B finishes at day 6).
+    // Free float of C = D.ES (6) - C.EF (3) = 3 days.
+    const tasks = [
+      { id: "A", title: "Site Prep", estimatedHours: 16, dependsOn: [] }, // 2d
+      { id: "B", title: "Critical Wall", estimatedHours: 32, dependsOn: ["A"] }, // 4d
+      { id: "C", title: "Minor Plumbing", estimatedHours: 8, dependsOn: ["A"] }, // 1d
+      { id: "D", title: "Drywall", estimatedHours: 16, dependsOn: ["B", "C"] }, // 2d
+    ];
+
+    const result = calculateCPM(tasks);
+
+    expect(result.totalDurationDays).toBe(8);
+    expect(result.criticalPathTaskIds).toEqual(["A", "B", "D"]);
+
+    const metricC = result.tasks.find((t) => t.taskId === "C");
+    expect(metricC?.isCritical).toBe(false);
+    expect(metricC?.totalFloatDays).toBe(3);
+    expect(metricC?.freeFloatDays).toBe(3);
+  });
+
+  it("should project calendar dates when task startDate is provided", () => {
+    const baseDate = new Date("2026-10-01T00:00:00.000Z");
+    const tasks = [
+      {
+        id: "t1",
+        title: "Site Prep",
+        startDate: baseDate,
+        dueDate: new Date("2026-10-03T00:00:00.000Z"), // 2 days
+        dependsOn: [],
+      },
+      {
+        id: "t2",
+        title: "Concrete",
+        estimatedHours: 24, // 3 days
+        dependsOn: ["t1"],
+      },
+    ];
+
+    const result = calculateCPM(tasks);
+
+    expect(result.totalDurationDays).toBe(5);
+    expect(result.projectStartDate).toBe(baseDate.toISOString());
+    expect(result.projectFinishDate).toBe(
+      new Date("2026-10-06T00:00:00.000Z").toISOString(),
+    );
+
+    const t1Metric = result.tasks.find((t) => t.taskId === "t1");
+    expect(t1Metric?.earlyStartDate).toBe(baseDate.toISOString());
+    expect(t1Metric?.earlyFinishDate).toBe(
+      new Date("2026-10-03T00:00:00.000Z").toISOString(),
+    );
+  });
+
+  it("should safely detect cycles without entering an infinite loop", () => {
+    const tasks = [
+      { id: "t1", title: "Cycle 1", estimatedHours: 8, dependsOn: ["t2"] },
+      { id: "t2", title: "Cycle 2", estimatedHours: 8, dependsOn: ["t1"] },
+    ];
+
+    const result = calculateCPM(tasks);
+
+    expect(result.hasCycle).toBe(true);
+    expect(result.tasks.length).toBe(2);
+  });
 });

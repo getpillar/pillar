@@ -61,6 +61,50 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   fastify.get(
+    "/projects/:projectId/critical-path",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await CpmService.getProjectCriticalPath(
+        projectId,
+        tenantId,
+      );
+
+      return sendSuccess(reply, result);
+    },
+  );
+
+  fastify.post(
+    "/projects/:projectId/tasks/:taskId/simulate-delay",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId, taskId } = z
+        .object({
+          projectId: z.string().uuid(),
+          taskId: z.string().uuid(),
+        })
+        .parse(request.params);
+      const { additionalDays } = z
+        .object({
+          additionalDays: z.coerce.number().min(0),
+        })
+        .parse(request.body);
+      const tenantId = requireTenantId(request);
+
+      const result = await CpmService.simulateTaskDelay(
+        projectId,
+        tenantId,
+        taskId,
+        additionalDays,
+      );
+
+      return sendSuccess(reply, result);
+    },
+  );
+
+  fastify.get(
     "/projects/:projectId/baselines",
     { preHandler: [requireTenant] },
     async (request, reply) => {

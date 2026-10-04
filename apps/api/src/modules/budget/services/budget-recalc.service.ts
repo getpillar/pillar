@@ -3,8 +3,48 @@ import type { Prisma, PrismaClient } from "@pillar/database";
 export type DbClient = Prisma.TransactionClient | PrismaClient;
 
 /**
- * Recalculates the `actualCost` of a BudgetItem from the single source of truth
- * (Expenses + ChangeOrderItems).
+ * Recalculates the `committedCost` of a BudgetItem from the single source of truth
+ * (active Purchase Orders and contractual commitments).
+ *
+ * Excludes draft, void, and rejected purchase orders as they do not represent
+ * legally binding commitments against the budget line item.
+ */
+export const recalculateBudgetItemCommittedCost = async (
+  tx: DbClient,
+  budgetItemId: string,
+  tenantId: string,
+): Promise<number> => {
+  if (!budgetItemId) return 0;
+
+  // 1. Sum all active purchase order commitments tied to this budget item
+  const poAgg = tx.purchaseOrder?.aggregate
+    ? await tx.purchaseOrder.aggregate({
+        where: {
+          budgetItemId,
+          tenantId,
+          deletedAt: null,
+          status: { notIn: ["draft", "void", "rejected"] },
+        },
+        _sum: { totalAmount: true },
+      })
+    : null;
+
+  const committedCost = Number(poAgg?._sum?.totalAmount) || 0;
+
+  // 2. Atomically update the budget item's committed cost
+  if (tx.budgetItem?.updateMany) {
+    await tx.budgetItem.updateMany({
+      where: { id: budgetItemId, tenantId },
+      data: { committedCost },
+    });
+  }
+
+  return committedCost;
+};
+
+/**
+ * Recalculates the `actualCost` and `committedCost` of a BudgetItem from the single source of truth
+ * (Expenses + ChangeOrderItems for actualCost, active PurchaseOrders for committedCost).
  *
  * This prevents drift by ensuring every state transition (create/update/delete/approve/reject)
  * accurately updates the top-level budget metric.
@@ -26,7 +66,7 @@ export const recalculateBudgetItemActualCost = async (
     _sum: { amount: true },
   });
 
-  const expenseTotal = Number(expenseAgg._sum.amount) || 0;
+  const expenseTotal = Number(expenseAgg?._sum?.amount) || 0;
 
   // 2. Sum all approved change order items tied to this budget item
   const changeOrderAgg = await tx.changeOrderItem.aggregate({
@@ -42,9 +82,24 @@ export const recalculateBudgetItemActualCost = async (
     _sum: { totalCost: true },
   });
 
-  const changeOrderTotal = Number(changeOrderAgg._sum.totalCost) || 0;
+  const changeOrderTotal = Number(changeOrderAgg?._sum?.totalCost) || 0;
 
-  // 3. Fetch the current budget item state to check thresholds
+  // 3. Sum all active purchase order commitments tied to this budget item
+  const poAgg = tx.purchaseOrder?.aggregate
+    ? await tx.purchaseOrder.aggregate({
+        where: {
+          budgetItemId,
+          tenantId,
+          deletedAt: null,
+          status: { notIn: ["draft", "void", "rejected"] },
+        },
+        _sum: { totalAmount: true },
+      })
+    : null;
+
+  const committedCost = Number(poAgg?._sum?.totalAmount) || 0;
+
+  // 4. Fetch the current budget item state to check thresholds
   const budgetItem = await tx.budgetItem.findUnique({
     where: { id: budgetItemId },
   });
@@ -96,9 +151,9 @@ export const recalculateBudgetItemActualCost = async (
     }
   }
 
-  // 4. Update the budget item atomically
+  // 5. Update the budget item atomically with actualCost, committedCost, and alertSent
   await tx.budgetItem.updateMany({
     where: { id: budgetItemId, tenantId },
-    data: { actualCost: totalActualCost, alertSent },
+    data: { actualCost: totalActualCost, committedCost, alertSent },
   });
 };

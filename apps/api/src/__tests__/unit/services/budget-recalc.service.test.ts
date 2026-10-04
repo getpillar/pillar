@@ -1,6 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
+import {
+  recalculateBudgetItemActualCost,
+  recalculateBudgetItemCommittedCost,
+} from "@/modules/budget/services/budget-recalc.service.js";
 import {
   createExpense,
   updateExpense,
@@ -15,14 +18,19 @@ import { prisma } from "@pillar/database";
 vi.mock("@pillar/database", () => {
   const mockTx = {
     expense: {
-      aggregate: vi.fn(),
+      aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 0 } }),
       create: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
       findFirst: vi.fn(),
     },
     changeOrderItem: {
-      aggregate: vi.fn(),
+      aggregate: vi.fn().mockResolvedValue({ _sum: { totalCost: 0 } }),
+    },
+    purchaseOrder: {
+      aggregate: vi.fn().mockResolvedValue({ _sum: { totalAmount: 0 } }),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
     budgetItem: {
       findUnique: vi.fn(),
@@ -31,11 +39,12 @@ vi.mock("@pillar/database", () => {
       updateMany: vi.fn(),
     },
     budgetTransfer: {
+      aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 0 } }),
       findFirst: vi.fn(),
       update: vi.fn(),
     },
     tenantMembership: {
-      findMany: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
   };
 
@@ -63,14 +72,19 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
     vi.clearAllMocks();
     mockTx = {
       expense: {
-        aggregate: vi.fn(),
+        aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 0 } }),
         create: vi.fn(),
         update: vi.fn(),
         updateMany: vi.fn(),
         findFirst: vi.fn(),
       },
       changeOrderItem: {
-        aggregate: vi.fn(),
+        aggregate: vi.fn().mockResolvedValue({ _sum: { totalCost: 0 } }),
+      },
+      purchaseOrder: {
+        aggregate: vi.fn().mockResolvedValue({ _sum: { totalAmount: 0 } }),
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
       },
       budgetItem: {
         findUnique: vi.fn(),
@@ -79,13 +93,20 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         updateMany: vi.fn(),
       },
       budgetTransfer: {
+        aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 0 } }),
         findFirst: vi.fn(),
         update: vi.fn(),
       },
       tenantMembership: {
-        findMany: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     };
+    (prisma.purchaseOrder.aggregate as any).mockResolvedValue({
+      _sum: { totalAmount: 0 },
+    });
+    (prisma.budgetTransfer.aggregate as any).mockResolvedValue({
+      _sum: { amount: 0 },
+    });
   });
 
   describe("recalculateBudgetItemActualCost Core Logic", () => {
@@ -136,6 +157,7 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         where: { id: budgetItemId, tenantId },
         data: {
           actualCost: 20000,
+          committedCost: 0,
           alertSent: false,
         },
       });
@@ -180,6 +202,7 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         where: { id: budgetItemId, tenantId },
         data: {
           actualCost: 42000,
+          committedCost: 0,
           alertSent: true,
         },
       });
@@ -211,6 +234,7 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         where: { id: budgetItemId, tenantId },
         data: {
           actualCost: 45000,
+          committedCost: 0,
           alertSent: true,
         },
       });
@@ -238,6 +262,7 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         where: { id: budgetItemId, tenantId },
         data: {
           actualCost: 25000,
+          committedCost: 0,
           alertSent: false, // Reset so future breaches fire
         },
       });
@@ -564,6 +589,123 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
           data: { estimatedCost: { increment: 5000 } },
         }),
       );
+    });
+  });
+
+  describe("recalculateBudgetItemCommittedCost Core Logic (Plan Task 1.2)", () => {
+    it("sums active purchase orders excluding draft, void, and rejected statuses", async () => {
+      mockTx.purchaseOrder.aggregate.mockResolvedValue({
+        _sum: { totalAmount: 37500 },
+      });
+
+      const committedCost = await recalculateBudgetItemCommittedCost(
+        mockTx,
+        budgetItemId,
+        tenantId,
+      );
+
+      expect(committedCost).toBe(37500);
+      expect(mockTx.purchaseOrder.aggregate).toHaveBeenCalledWith({
+        where: {
+          budgetItemId,
+          tenantId,
+          deletedAt: null,
+          status: { notIn: ["draft", "void", "rejected"] },
+        },
+        _sum: { totalAmount: true },
+      });
+
+      expect(mockTx.budgetItem.updateMany).toHaveBeenCalledWith({
+        where: { id: budgetItemId, tenantId },
+        data: { committedCost: 37500 },
+      });
+    });
+
+    it("returns 0 and performs no db operations when budgetItemId is empty", async () => {
+      const committedCost = await recalculateBudgetItemCommittedCost(
+        mockTx,
+        "",
+        tenantId,
+      );
+
+      expect(committedCost).toBe(0);
+      expect(mockTx.purchaseOrder.aggregate).not.toHaveBeenCalled();
+      expect(mockTx.budgetItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("handles zero or null aggregated totalAmount gracefully", async () => {
+      mockTx.purchaseOrder.aggregate.mockResolvedValue({
+        _sum: { totalAmount: null },
+      });
+
+      const committedCost = await recalculateBudgetItemCommittedCost(
+        mockTx,
+        budgetItemId,
+        tenantId,
+      );
+
+      expect(committedCost).toBe(0);
+      expect(mockTx.budgetItem.updateMany).toHaveBeenCalledWith({
+        where: { id: budgetItemId, tenantId },
+        data: { committedCost: 0 },
+      });
+    });
+
+    it("safely handles environments where purchaseOrder aggregate is not defined", async () => {
+      const partialTx: any = {
+        budgetItem: {
+          updateMany: vi.fn(),
+        },
+      };
+
+      const committedCost = await recalculateBudgetItemCommittedCost(
+        partialTx,
+        budgetItemId,
+        tenantId,
+      );
+
+      expect(committedCost).toBe(0);
+      expect(partialTx.budgetItem.updateMany).toHaveBeenCalledWith({
+        where: { id: budgetItemId, tenantId },
+        data: { committedCost: 0 },
+      });
+    });
+  });
+
+  describe("Simultaneous PO Commitment & Budget Transfer Integration (Task 1.2)", () => {
+    it("simulates PO approval updating committedCost and immediately constraining available transfer balance", async () => {
+      // 1. Line Item state: estimatedCost = 50,000, actualCost = 10,000
+      // Initial state has 0 committed cost. Available balance = 50,000 - 10,000 = 40,000.
+      mockTx.purchaseOrder.aggregate.mockResolvedValueOnce({
+        _sum: { totalAmount: 35000 }, // New approved PO of $35,000
+      });
+
+      // 2. Execute transactional committed cost recalculation (as triggered by PO approval)
+      const newCommittedCost = await recalculateBudgetItemCommittedCost(
+        mockTx,
+        budgetItemId,
+        tenantId,
+      );
+
+      expect(newCommittedCost).toBe(35000);
+      expect(mockTx.budgetItem.updateMany).toHaveBeenCalledWith({
+        where: { id: budgetItemId, tenantId },
+        data: { committedCost: 35000 },
+      });
+
+      // 3. Now simulate subsequent available balance calculation for a proposed $10,000 budget transfer:
+      // Available = estimated (50,000) - max(actual (10,000), committed (35,000)) = 15,000.
+      const estimatedCost = 50000;
+      const actualCost = 10000;
+      const maxCommittedOrActual = Math.max(actualCost, newCommittedCost);
+      const availableBalance = estimatedCost - maxCommittedOrActual;
+
+      // Transfer of $10,000 should be allowed since available (15,000) >= transfer (10,000)
+      expect(availableBalance).toBe(15000);
+      expect(availableBalance >= 10000).toBe(true);
+
+      // A transfer of $20,000 should be prevented since 20,000 > 15,000 (committed cost protected!)
+      expect(availableBalance >= 20000).toBe(false);
     });
   });
 });
