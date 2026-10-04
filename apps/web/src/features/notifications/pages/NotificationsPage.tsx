@@ -2,6 +2,7 @@ import { useState } from "react";
 import type {
   UpdateNotificationPreferenceInput,
   NotificationDigestFrequency,
+  NotificationItem,
 } from "@pillar/shared";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -14,17 +15,6 @@ const priorityStyles: Record<string, string> = {
   high: "bg-[#A68B5B]/20 text-[#A68B5B]",
   urgent: "bg-[#9E534F]/20 text-[#D4796E]",
 };
-
-interface NotificationItem {
-  id: string;
-  type: string;
-  title: string;
-  message?: string;
-  isRead: boolean;
-  createdAt: string;
-  link?: string;
-  priority?: string;
-}
 
 export function NotificationsPage() {
   const [filter, setFilter] = useState<"all" | "unread" | "read">("all");

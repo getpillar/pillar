@@ -7,16 +7,7 @@ import { formatDistanceToNow } from "date-fns";
 import { notificationsApi } from "@/lib/api/notifications.api";
 import { notificationKeys } from "@/lib/query-keys";
 import { useNotificationStream } from "@/features/notifications/hooks/useNotificationStream";
-
-type NotificationItem = {
-  id: string;
-  type: string;
-  title: string;
-  message: string;
-  link?: string;
-  isRead: boolean;
-  createdAt: string;
-};
+import type { NotificationItem } from "@pillar/shared";
 
 export function NotificationBell() {
   const navigate = useNavigate();

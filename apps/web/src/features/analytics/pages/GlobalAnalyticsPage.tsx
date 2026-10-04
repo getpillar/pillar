@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { analyticsKeys } from "@/lib/query-keys";
-import { formatCurrency } from "@pillar/shared";
+import { formatCurrency, type BudgetCategory } from "@pillar/shared";
 
 const CATEGORY_COLORS: Record<string, string> = {
   labor: "#A68B5B",
@@ -55,8 +55,8 @@ interface ExpenseCategory {
   count: number;
 }
 
-interface BudgetCategory {
-  category: string;
+interface BudgetCategorySummary {
+  category: BudgetCategory | string;
   estimated: number;
   actual: number;
   variance: number;
@@ -96,7 +96,7 @@ interface AnalyticsSummaryResponse {
   overview: AnalyticsOverview;
   projectBreakdown: ProjectBreakdown[];
   expenseByCategory: ExpenseCategory[];
-  budgetByCategory: BudgetCategory[];
+  budgetByCategory: BudgetCategorySummary[];
   recentExpenses: RecentExpense[];
 }
 
