@@ -95,6 +95,10 @@ export interface CpmTaskMetrics {
   totalFloatDays: number;
   freeFloatDays: number;
   isCritical: boolean;
+  earlyStartDate?: string | null;
+  earlyFinishDate?: string | null;
+  lateStartDate?: string | null;
+  lateFinishDate?: string | null;
 }
 
 export interface CpmAnalysisResult {
@@ -103,6 +107,16 @@ export interface CpmAnalysisResult {
   projectFinishDate?: string | null;
   criticalPathTaskIds: string[];
   tasks: CpmTaskMetrics[];
+  hasCycle?: boolean;
+}
+
+export interface CpmDelaySimulationResult {
+  originalDurationDays: number;
+  newDurationDays: number;
+  projectSlipDays: number;
+  isCriticalBefore: boolean;
+  isCriticalAfter: boolean;
+  affectedCriticalTaskIds: string[];
 }
 
 export interface ScheduleBaselineTaskSnapshot {
