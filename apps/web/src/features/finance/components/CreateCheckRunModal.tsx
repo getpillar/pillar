@@ -7,7 +7,11 @@ import {
   CheckSquare,
   Square,
 } from "lucide-react";
-import type { PendingPayable, PaymentMethod } from "@pillar/shared";
+import {
+  formatCurrency,
+  type PendingPayable,
+  type PaymentMethod,
+} from "@pillar/shared";
 
 interface CreateCheckRunModalProps {
   isOpen: boolean;
@@ -32,13 +36,6 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: "ach", label: "ACH Direct Deposit" },
   { value: "wire_transfer", label: "Wire Transfer" },
 ];
-
-function formatCurrency(amount: number | string) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(Number(amount));
-}
 
 export function CreateCheckRunModal({
   isOpen,

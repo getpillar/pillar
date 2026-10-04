@@ -12,6 +12,7 @@ import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 import { useRetainage } from "@/features/finance/hooks/useRetainage";
 import { RequestReleaseModal } from "@/features/finance/components/RequestReleaseModal";
+import { formatCurrency } from "@pillar/shared";
 
 export function RetainagePage() {
   const {
@@ -37,13 +38,6 @@ export function RetainagePage() {
       </div>
     );
   }
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(amount);
-  };
 
   return (
     <div className="space-y-6">

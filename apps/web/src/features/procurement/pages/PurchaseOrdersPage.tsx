@@ -8,6 +8,7 @@ import { PageHeader, StatusBadge, LoadingSpinner } from "@/components/ui";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/utils";
+import { formatCurrency } from "@pillar/shared";
 
 const Button = ({
   children,
@@ -124,13 +125,6 @@ export function PurchaseOrdersPage() {
       shippingCost: 0,
       currency: "USD",
     });
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(amount);
   };
 
   const getStatusColor = (status: string) => {

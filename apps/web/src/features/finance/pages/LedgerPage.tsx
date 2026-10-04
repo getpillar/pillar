@@ -20,17 +20,7 @@ import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useLedger } from "@/features/finance/hooks/useLedger";
 import { RecordLedgerEntryModal } from "@/features/finance/components/RecordLedgerEntryModal";
-import type { LedgerSourceCategory } from "@pillar/shared";
-
-function formatCurrency(amount: number | string): string {
-  const num = typeof amount === "number" ? amount : parseFloat(amount) || 0;
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(num);
-}
+import { formatCurrency, type LedgerSourceCategory } from "@pillar/shared";
 
 function formatDate(dateStr: string): string {
   try {

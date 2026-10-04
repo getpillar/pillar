@@ -9,7 +9,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import type { PaymentApplication } from "@pillar/shared";
+import { formatCurrency, type PaymentApplication } from "@pillar/shared";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { PaymentApplicationAPI } from "@/lib/api";
@@ -91,13 +91,6 @@ export function PaymentApplicationsPage() {
       </div>
     );
   }
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(amount);
-  };
 
   // Calculations for live preview
   const totalCompleted = lineItems.reduce(

@@ -12,10 +12,11 @@ import {
   Clock,
 } from "lucide-react";
 import { purchaseOrderApi, threeWayMatchApi } from "@/lib/api/procurement.api";
-import type {
-  VendorInvoice,
-  ReceivingDiscrepancy,
-  PurchaseOrderItem,
+import {
+  formatCurrency,
+  type VendorInvoice,
+  type ReceivingDiscrepancy,
+  type PurchaseOrderItem,
 } from "@pillar/shared";
 import { procurementKeys } from "@/lib/query-keys";
 import { StatusBadge, LoadingSpinner } from "@/components/ui";
@@ -208,13 +209,6 @@ export function PurchaseOrderDetailPage() {
       </div>
     );
   }
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(amount);
-  };
 
   const handleAddItem = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

@@ -1,5 +1,9 @@
 import { useState } from "react";
-import type { IntelligenceCard, RecommendedAction } from "@pillar/shared";
+import {
+  formatCurrency,
+  type IntelligenceCard,
+  type RecommendedAction,
+} from "@pillar/shared";
 import { CardSeverityBadge } from "./CardSeverityBadge";
 import { RecommendedActionButton } from "./RecommendedActionButton";
 import { pillarAIApi } from "@/lib/api/pillar-ai.api";
@@ -41,15 +45,6 @@ export function IntelligenceCardDetail({
     } finally {
       setIsReviewing(false);
     }
-  };
-
-  const formatCurrency = (val?: number) => {
-    if (!val) return null;
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(val);
   };
 
   const actions = (card.recommendedActions || []) as RecommendedAction[];
@@ -109,7 +104,9 @@ export function IntelligenceCardDetail({
               <span>Financial Impact</span>
             </div>
             <p className="text-lg font-bold text-white font-mono">
-              {formatCurrency(card.analysis.financialImpactAmount) || "$0"}
+              {card.analysis.financialImpactAmount
+                ? formatCurrency(card.analysis.financialImpactAmount)
+                : "$0"}
             </p>
           </div>
 
@@ -119,7 +116,9 @@ export function IntelligenceCardDetail({
               <span>LD Exposure</span>
             </div>
             <p className="text-lg font-bold text-white font-mono">
-              {formatCurrency(card.analysis.ldExposureAmount) || "$0"}
+              {card.analysis.ldExposureAmount
+                ? formatCurrency(card.analysis.ldExposureAmount)
+                : "$0"}
             </p>
           </div>
         </div>

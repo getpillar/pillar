@@ -2,15 +2,7 @@ import { Calculator, MapPin, CalendarDays, User } from "lucide-react";
 
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
-import { PerDiemRecordDTO } from "@pillar/shared";
-
-function formatCurrency(amount: number | string) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(Number(amount));
-}
-
+import { formatCurrency, type PerDiemRecordDTO } from "@pillar/shared";
 import { usePerDiem } from "@/features/finance/hooks/usePerDiem";
 
 export function PerDiemPage() {

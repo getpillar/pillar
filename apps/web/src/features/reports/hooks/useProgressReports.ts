@@ -31,13 +31,7 @@ export function formatDate(iso: string) {
   });
 }
 
-export function formatCurrency(amount: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+export { formatCurrency } from "@pillar/shared";
 
 export function useProgressReports() {
   const { projectId } = useParams<{ projectId: string }>();
