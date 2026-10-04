@@ -7,9 +7,9 @@ export interface User {
   name: string;
   avatarUrl?: string | null;
   phone?: string | null;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+  isActive?: boolean;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
 }
 
 export enum Role {
@@ -79,16 +79,23 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 };
 
 export interface TenantMembership {
-  id: string;
+  id?: string;
   tenantId: string;
-  userId: string;
-  role: Role;
-  permissions: Permission[];
-  joinedAt: Date;
+  userId?: string;
+  role?: Role | string;
+  permissions?: Permission[];
+  joinedAt?: Date | string;
+  tenant?: {
+    id?: string;
+    name?: string;
+    slug?: string;
+  };
+  tenantName?: string;
+  tenantSlug?: string;
 }
 
 export interface AuthUser extends User {
-  memberships: TenantMembership[];
+  memberships?: TenantMembership[];
   currentTenantId?: string;
   currentRole?: Role;
 }
