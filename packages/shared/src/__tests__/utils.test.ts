@@ -29,6 +29,23 @@ describe("Shared Utils", () => {
     it("should handle large numbers", () => {
       expect(formatCurrency(1000000)).toBe("$1,000,000.00");
     });
+
+    it("should handle string amounts and numeric parsing", () => {
+      expect(formatCurrency("1234.56")).toBe("$1,234.56");
+      expect(formatCurrency("0")).toBe("$0.00");
+    });
+
+    it("should handle null, undefined, and non-finite values safely", () => {
+      expect(formatCurrency(null)).toBe("$0.00");
+      expect(formatCurrency(undefined)).toBe("$0.00");
+      expect(formatCurrency("invalid-number")).toBe("$0.00");
+    });
+
+    it("should respect custom Intl.NumberFormatOptions", () => {
+      expect(
+        formatCurrency(1234.56, "USD", "en-US", { maximumFractionDigits: 0 }),
+      ).toBe("$1,235");
+    });
   });
 
   describe("formatDate", () => {

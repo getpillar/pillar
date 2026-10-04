@@ -1,11 +1,16 @@
 export function formatCurrency(
-  amount: number,
+  amount: number | string | null | undefined,
   currency = "USD",
   locale = "en-US",
+  options?: Intl.NumberFormatOptions,
 ): string {
-  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(
-    amount,
-  );
+  const numericAmount = typeof amount === "number" ? amount : Number(amount);
+  const safeAmount = Number.isFinite(numericAmount) ? numericAmount : 0;
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    ...options,
+  }).format(safeAmount);
 }
 
 export function formatDate(date: Date | string, locale = "en-US"): string {

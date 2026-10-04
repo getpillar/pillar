@@ -10,16 +10,13 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
-import type { CheckRunDTO, PendingPayable } from "@pillar/shared";
+import {
+  formatCurrency,
+  type CheckRunDTO,
+  type PendingPayable,
+} from "@pillar/shared";
 import { useCheckRuns } from "@/features/finance/hooks/useCheckRuns";
 import { CreateCheckRunModal } from "@/features/finance/components/CreateCheckRunModal";
-
-function formatCurrency(amount: number | string) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(Number(amount));
-}
 
 export function CheckRunsPage() {
   const {

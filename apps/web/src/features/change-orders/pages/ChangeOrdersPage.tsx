@@ -14,7 +14,7 @@ import {
   Trash2,
   AlertTriangle,
 } from "lucide-react";
-import type { ChangeOrderItemCategory } from "@pillar/shared";
+import { formatCurrency, type ChangeOrderItemCategory } from "@pillar/shared";
 
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
 import { CHANGE_ORDER_STATUS_VARIANT } from "@/lib/constants";
@@ -79,13 +79,6 @@ export function ChangeOrdersPage() {
     handleCreate,
     handleAddItem,
   } = useChangeOrders();
-
-  const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(amount);
 
   if (isLoading) {
     return (
