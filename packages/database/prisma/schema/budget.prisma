@@ -9,6 +9,7 @@ model BudgetItem {
   description       String    @db.Text
   estimatedCost     Decimal   @db.Decimal(15, 2)
   actualCost        Decimal   @default(0) @db.Decimal(15, 2)
+  committedCost     Decimal   @default(0) @db.Decimal(15, 2)
   estimatedQuantity Decimal?  @db.Decimal(15, 2)
   unit              String?   @db.VarChar(20)
   status            String    @default("pending") @db.VarChar(50)
