@@ -17,6 +17,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import { PageHeader, EmptyState, StatusBadge } from "@/components/ui";
+import type { FipChecklistItem } from "@pillar/shared";
 
 const FIP_TRADES = [
   "framing",
@@ -52,13 +53,6 @@ const STATUS_VARIANT: Record<
   failed: "danger",
   needs_correction: "danger",
 };
-
-interface FipChecklistItem {
-  id: string;
-  title: string;
-  description: string | null;
-  result: "pass" | "fail" | "na" | "pending";
-}
 
 import { useFipChecklists } from "@/features/field-ops/hooks/useFipChecklists";
 

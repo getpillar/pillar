@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import * as Sentry from "@sentry/react";
+import type { AuthUser } from "@pillar/shared";
 
 export interface TenantMembershipInfo {
   tenantId: string;
@@ -9,38 +10,22 @@ export interface TenantMembershipInfo {
   role: string;
 }
 
-interface User {
-  id: string;
-  email: string;
-  name: string;
-  avatarUrl?: string | null;
-  memberships?: Array<{
-    tenantId: string;
-    role?: string;
-    tenant?: {
-      id?: string;
-      name?: string;
-      slug?: string;
-    };
-    tenantName?: string;
-    tenantSlug?: string;
-  }>;
-}
+export type { AuthUser as User };
 
 interface AuthState {
-  user: User | null;
+  user: AuthUser | null;
   accessToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   currentTenantId: string | null;
   memberships: TenantMembershipInfo[];
   setAuth: (
-    user: User,
+    user: AuthUser,
     tokens: { accessToken: string },
     tenantId?: string,
     memberships?: TenantMembershipInfo[],
   ) => void;
-  restoreAuth: (user: User, tenantId?: string | null) => void;
+  restoreAuth: (user: AuthUser, tenantId?: string | null) => void;
   updateTokens: (tokens: { accessToken: string }) => void;
   setMemberships: (memberships: TenantMembershipInfo[]) => void;
   switchTenant: (tenantId: string) => Promise<void>;
@@ -60,7 +45,7 @@ function isTokenExpired(token: string): boolean {
 
 /** Extract normalized memberships from user profile or explicit list */
 function extractMemberships(
-  user: User | null,
+  user: AuthUser | null,
   explicitMemberships?: TenantMembershipInfo[],
 ): TenantMembershipInfo[] {
   if (explicitMemberships && explicitMemberships.length > 0) {
