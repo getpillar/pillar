@@ -5,10 +5,29 @@ on:
     branches:
       - main
 
+concurrency:
+  group: deploy-ec2-production
+  cancel-in-progress: false
+
 jobs:
   build-and-push:
-    name: Build & Push to Docker Hub
+    name: Build & Push ${{ matrix.name }} Image
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: API
+            file: ./apps/api/Dockerfile
+            image: pillar-api
+            scope: pillar-api
+            build-args: ""
+          - name: Web
+            file: ./apps/web/Dockerfile
+            image: pillar-web
+            scope: pillar-web
+            build-args: |
+              VITE_API_URL=https://pillar.divyanshusoni.com
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -22,27 +41,16 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build and Push API Image
+      - name: Build and Push Image
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: ./apps/api/Dockerfile
+          file: ${{ matrix.file }}
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/pillar-api:latest
-          cache-from: type=gha,scope=pillar-api
-          cache-to: type=gha,mode=max,scope=pillar-api
-
-      - name: Build and Push Web Image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: ./apps/web/Dockerfile
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/pillar-web:latest
-          build-args: |
-            VITE_API_URL=https://pillar.divyanshusoni.com
-          cache-from: type=gha,scope=pillar-web
-          cache-to: type=gha,mode=max,scope=pillar-web
+          tags: ${{ secrets.DOCKER_USERNAME }}/${{ matrix.image }}:latest
+          build-args: ${{ matrix.build-args }}
+          cache-from: type=gha,scope=${{ matrix.scope }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.scope }}
 
   deploy-to-ec2:
     name: Deploy on EC2
