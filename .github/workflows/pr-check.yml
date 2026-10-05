@@ -6,16 +6,13 @@ name: PR Check
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
-    branches: [main, develop]
+    branches: [main, dev]
 
 permissions:
   contents: read
   pull-requests: write
 
 jobs:
-  # ============================================================================
-  # Validate PR Title follows Conventional Commits
-  # ============================================================================
   validate-title:
     name: Validate PR Title
     runs-on: ubuntu-latest
@@ -46,9 +43,6 @@ jobs:
             bot
             ignore-semantic
 
-  # ============================================================================
-  # Check for breaking changes in PRs to main
-  # ============================================================================
   breaking-changes:
     name: Breaking Changes Check
     runs-on: ubuntu-latest
@@ -65,9 +59,6 @@ jobs:
             echo "::warning::This PR contains breaking changes. Ensure they are documented."
           fi
 
-  # ============================================================================
-  # Validate PR size
-  # ============================================================================
   pr-size:
     name: PR Size Check
     runs-on: ubuntu-latest
@@ -82,18 +73,15 @@ jobs:
           ADDITIONS=$(gh pr view ${{ github.event.pull_request.number }} --json additions -q '.additions')
           DELETIONS=$(gh pr view ${{ github.event.pull_request.number }} --json deletions -q '.deletions')
           TOTAL=$((ADDITIONS + DELETIONS))
-          
+
           echo "Total changes: $TOTAL lines"
-          
+
           if [ $TOTAL -gt 1000 ]; then
             echo "::warning::Large PR detected ($TOTAL lines). Consider breaking it into smaller PRs."
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # ============================================================================
-  # Check for required files updates
-  # ============================================================================
   required-files:
     name: Required Files Check
     runs-on: ubuntu-latest
@@ -107,7 +95,7 @@ jobs:
         run: |
           # Get changed files
           CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
-          
+
           # Check if src files changed but no docs updated
           if echo "$CHANGED_FILES" | grep -q "apps/\|packages/" ; then
             if ! echo "$CHANGED_FILES" | grep -qE "README|\.md$"; then
@@ -115,9 +103,6 @@ jobs:
             fi
           fi
 
-  # ============================================================================
-  # Label PR based on changes
-  # ============================================================================
   labeler:
     name: Auto Label
     runs-on: ubuntu-latest

@@ -4,10 +4,8 @@
 name: Deploy
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main, develop]
+  # Disengaged automatic trigger to prevent duplicate Docker builds on main
+  # deploy-ec2.yml and deploy-frontend-s3.yml handle automated deployments
   workflow_dispatch:
     inputs:
       environment:
@@ -29,9 +27,6 @@ permissions:
   packages: write
 
 jobs:
-  # ============================================================================
-  # Build and Push Docker Images
-  # ============================================================================
   build-images:
     name: Build Docker Images
     runs-on: ubuntu-latest
@@ -95,9 +90,6 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ============================================================================
-  # Deploy to Staging
-  # ============================================================================
   deploy-staging:
     name: Deploy to Staging
     runs-on: ubuntu-latest
@@ -112,7 +104,7 @@ jobs:
 
       - name: Deploy to staging
         run: |
-          echo "🚀 Deploying to staging environment..."
+          echo "Deploying to staging environment..."
           echo "API Image: ${{ needs.build-images.outputs.api-image }}"
           echo "Web Image: ${{ needs.build-images.outputs.web-image }}"
 
@@ -130,9 +122,6 @@ jobs:
           # Add smoke test commands here
           # curl -f ${{ vars.STAGING_URL }}/health || exit 1
 
-  # ============================================================================
-  # Deploy to Production
-  # ============================================================================
   deploy-production:
     name: Deploy to Production
     runs-on: ubuntu-latest
@@ -147,13 +136,13 @@ jobs:
 
       - name: Deploy to production
         run: |
-          echo "🚀 Deploying to production environment..."
+          echo "Deploying to production environment..."
           echo "API Image: ${{ needs.build-images.outputs.api-image }}"
           echo "Web Image: ${{ needs.build-images.outputs.web-image }}"
 
           # Add your production deployment commands here
 
-          echo "✅ Deployment to production complete!"
+          echo "Deployment to production complete!"
 
       - name: Run smoke tests
         run: |
@@ -164,5 +153,5 @@ jobs:
       - name: Notify deployment
         if: success()
         run: |
-          echo "📢 Production deployment successful!"
+          echo "Production deployment successful!"
           # Add notification (Slack, Discord, etc.)
