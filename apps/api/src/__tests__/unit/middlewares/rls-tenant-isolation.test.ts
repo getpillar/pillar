@@ -4,8 +4,6 @@ import {
   withTenantRls,
   basePrisma,
   tenantContext,
-  myExtension,
-  prisma,
 } from "@pillar/database";
 
 const mockTransaction = (
@@ -26,12 +24,20 @@ describe("PROD-014: PostgreSQL Row-Level Security (RLS) & Session Injection", ()
 
   describe("runInTransaction RLS session injection", () => {
     it("should execute set_config('app.current_tenant_id', ...) when tenantId is present in store", async () => {
-      const executedRawQueries: unknown[] = [];
+      interface ExecutedRawQuery {
+        strings: TemplateStringsArray;
+        values: unknown[];
+      }
+      const executedRawQueries: ExecutedRawQuery[] = [];
       const mockRawTx = {
-        $executeRaw: vi.fn().mockImplementation((strings, ...values) => {
-          executedRawQueries.push({ strings, values });
-          return Promise.resolve(1);
-        }),
+        $executeRaw: vi
+          .fn()
+          .mockImplementation(
+            (strings: TemplateStringsArray, ...values: unknown[]) => {
+              executedRawQueries.push({ strings, values });
+              return Promise.resolve(1);
+            },
+          ),
         $extends: vi.fn().mockReturnValue({
           project: {
             findMany: vi
@@ -50,10 +56,8 @@ describe("PROD-014: PostgreSQL Row-Level Security (RLS) & Session Injection", ()
       const result = await tenantContext.run(
         { tenantId: TENANT_A },
         async () => {
-          return runInTransaction(async (tx) => {
-            return (
-              tx as unknown as { project: { findMany: () => Promise<unknown> } }
-            ).project.findMany();
+          return runInTransaction(async (_tx) => {
+            return mockRawTx.$extends().project.findMany();
           });
         },
       );
@@ -63,8 +67,8 @@ describe("PROD-014: PostgreSQL Row-Level Security (RLS) & Session Injection", ()
 
       // Verify set_config was called with tenant-a
       expect(mockRawTx.$executeRaw).toHaveBeenCalled();
-      const setTenantQuery = executedRawQueries.find((q: any) =>
-        q.values?.includes(TENANT_A),
+      const setTenantQuery = executedRawQueries.find((q) =>
+        q.values.includes(TENANT_A),
       );
       expect(setTenantQuery).toBeDefined();
 
@@ -74,10 +78,14 @@ describe("PROD-014: PostgreSQL Row-Level Security (RLS) & Session Injection", ()
     it("should inject both app.current_tenant_id and app.current_user_id when present", async () => {
       const executedValues: unknown[] = [];
       const mockRawTx = {
-        $executeRaw: vi.fn().mockImplementation((strings, ...values) => {
-          executedValues.push(...values);
-          return Promise.resolve(1);
-        }),
+        $executeRaw: vi
+          .fn()
+          .mockImplementation(
+            (_strings: TemplateStringsArray, ...values: unknown[]) => {
+              executedValues.push(...values);
+              return Promise.resolve(1);
+            },
+          ),
         $extends: vi.fn().mockReturnValue({}),
       };
 
@@ -104,10 +112,14 @@ describe("PROD-014: PostgreSQL Row-Level Security (RLS) & Session Injection", ()
     it("should bind tenantId and userId to context and invoke runInTransaction", async () => {
       const capturedValues: unknown[] = [];
       const mockRawTx = {
-        $executeRaw: vi.fn().mockImplementation((strings, ...values) => {
-          capturedValues.push(...values);
-          return Promise.resolve(1);
-        }),
+        $executeRaw: vi
+          .fn()
+          .mockImplementation(
+            (_strings: TemplateStringsArray, ...values: unknown[]) => {
+              capturedValues.push(...values);
+              return Promise.resolve(1);
+            },
+          ),
         $extends: vi.fn().mockReturnValue({}),
       };
 
@@ -120,7 +132,7 @@ describe("PROD-014: PostgreSQL Row-Level Security (RLS) & Session Injection", ()
 
       const outcome = await withTenantRls(
         TARGET_TENANT,
-        async (tx) => {
+        async (_tx) => {
           const store = tenantContext.getStore();
           return {
             tenantId: store?.tenantId,
