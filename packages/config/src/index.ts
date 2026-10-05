@@ -10,6 +10,7 @@ export {
   securityConfig,
   emailConfig,
   pillarAIConfig,
+  backupConfig,
 } from "./env.js";
 export * from "./app.config.js";
 export * from "./logger.config.js";
