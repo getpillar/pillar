@@ -46,6 +46,18 @@ export const envSchema = z
     SMTP_SECURE: z.coerce.boolean().default(false),
     EMAIL_FROM: z.string().default("notifications@pillar.build"),
 
+    // Database Backup & S3 Archival Configuration (Track 1.1)
+    BACKUP_S3_BUCKET: z.string().optional(),
+    BACKUP_AWS_ACCESS_KEY_ID: z.string().optional(),
+    BACKUP_AWS_SECRET_ACCESS_KEY: z.string().optional(),
+    BACKUP_ENCRYPTION_KEY: z.string().optional(),
+    BACKUP_SCHEDULE: z.string().default("@daily"),
+    BACKUP_KEEP_DAYS: z.coerce.number().default(14),
+    BACKUP_KEEP_WEEKS: z.coerce.number().default(8),
+    BACKUP_KEEP_MONTHS: z.coerce.number().default(6),
+    AWS_S3_ENDPOINT: z.string().optional(),
+    AWS_REGION: z.string().default("us-east-1"),
+
     // PillarAI Configuration
     PILLAR_AI_ENABLED: z.coerce.boolean().default(false),
     PILLAR_AI_LLM_PROVIDER: z
@@ -147,6 +159,67 @@ export const envSchema = z
           message:
             "COOKIE_SECRET must be at least 32 characters in production and staging",
         });
+      }
+
+      // Database Backup & S3 Archival Enforcement (Track 1.1)
+      if (data.BACKUP_S3_BUCKET) {
+        if (!data.BACKUP_AWS_ACCESS_KEY_ID) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["BACKUP_AWS_ACCESS_KEY_ID"],
+            message:
+              "BACKUP_AWS_ACCESS_KEY_ID is required when BACKUP_S3_BUCKET is configured",
+          });
+        }
+        if (!data.BACKUP_AWS_SECRET_ACCESS_KEY) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["BACKUP_AWS_SECRET_ACCESS_KEY"],
+            message:
+              "BACKUP_AWS_SECRET_ACCESS_KEY is required when BACKUP_S3_BUCKET is configured",
+          });
+        }
+        if (!data.BACKUP_ENCRYPTION_KEY) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["BACKUP_ENCRYPTION_KEY"],
+            message:
+              "BACKUP_ENCRYPTION_KEY is required in production and staging when BACKUP_S3_BUCKET is configured to ensure off-box backups are encrypted",
+          });
+        }
+      }
+
+      if (data.BACKUP_ENCRYPTION_KEY) {
+        if (data.BACKUP_ENCRYPTION_KEY.length < 16) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["BACKUP_ENCRYPTION_KEY"],
+            message:
+              "BACKUP_ENCRYPTION_KEY must be at least 16 characters in production and staging",
+          });
+        } else {
+          const INSECURE_BACKUP_PATTERNS = [
+            "change-in-production",
+            "backup-secret",
+            "changeme",
+            "placeholder",
+            "default-secret",
+          ];
+          const lowerKey = data.BACKUP_ENCRYPTION_KEY.toLowerCase();
+          if (
+            INSECURE_BACKUP_PATTERNS.some((pattern) =>
+              lowerKey.includes(pattern),
+            ) ||
+            /^(.)\1+$/.test(data.BACKUP_ENCRYPTION_KEY)
+          ) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["BACKUP_ENCRYPTION_KEY"],
+              message:
+                "BACKUP_ENCRYPTION_KEY cannot use placeholder, default, or repeating values in production and staging",
+            });
+          }
+        }
       }
     }
   });
@@ -251,6 +324,25 @@ export const pillarAIConfig = Object.freeze({
       .createHmac("sha256", parsed.JWT_SECRET)
       .update("pillar-ai-m2m-key")
       .digest("hex"),
+});
+
+/** Database backup & disaster recovery settings (Track 1.1) */
+export const backupConfig = Object.freeze({
+  s3Bucket: parsed.BACKUP_S3_BUCKET,
+  accessKeyId: parsed.BACKUP_AWS_ACCESS_KEY_ID,
+  secretAccessKey: parsed.BACKUP_AWS_SECRET_ACCESS_KEY,
+  encryptionKey: parsed.BACKUP_ENCRYPTION_KEY,
+  schedule: parsed.BACKUP_SCHEDULE,
+  keepDays: parsed.BACKUP_KEEP_DAYS,
+  keepWeeks: parsed.BACKUP_KEEP_WEEKS,
+  keepMonths: parsed.BACKUP_KEEP_MONTHS,
+  s3Endpoint: parsed.AWS_S3_ENDPOINT,
+  region: parsed.AWS_REGION,
+  isConfigured: Boolean(
+    parsed.BACKUP_S3_BUCKET &&
+    parsed.BACKUP_AWS_ACCESS_KEY_ID &&
+    parsed.BACKUP_AWS_SECRET_ACCESS_KEY,
+  ),
 });
 
 //  Backwards-Compatible Export

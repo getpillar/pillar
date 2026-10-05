@@ -49,3 +49,8 @@ packages/database/prisma/*.db-journal
 # Production environment files (never commit!)
 .env.production
 .env.staging
+
+# Database Backups & Dumps (never commit!)
+backups/
+*.sql.gz*
+*.sql.enc
