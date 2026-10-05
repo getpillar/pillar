@@ -130,7 +130,7 @@ export const myExtension = Prisma.defineExtension({
         const dispatch = async (i: number): Promise<unknown> => {
           if (i === middlewares.length) {
             const currentClient = context.tx || basePrisma;
-            if (middlewareParams.operationWasRewritten) {
+            if (context.tx || middlewareParams.operationWasRewritten) {
               const delegateKey =
                 middlewareParams.model.charAt(0).toLowerCase() +
                 middlewareParams.model.slice(1);
@@ -149,6 +149,21 @@ export const myExtension = Prisma.defineExtension({
           // eslint-disable-next-line @typescript-eslint/no-non-null-assertion, security/detect-object-injection
           return middlewares[i]!(middlewareParams, () => dispatch(i + 1));
         };
+
+        // If running in an active tenant context on a tenant-scoped model outside an interactive transaction,
+        // execute within an isolated mini-transaction that injects session RLS variables (defense-in-depth).
+        if (!store?.tx && store?.tenantId && tenantModels.includes(model)) {
+          return basePrisma.$transaction(async (rawTx) => {
+            await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
+            if (store.userId) {
+              await rawTx.$executeRaw`SELECT set_config('app.current_user_id', ${store.userId}, true);`;
+            }
+            context.tx = rawTx;
+            return tenantContext.run({ ...store, tx: rawTx }, () =>
+              dispatch(0),
+            );
+          });
+        }
 
         return dispatch(0);
       },
@@ -178,6 +193,13 @@ export async function runInTransaction<T>(
     return fn(txClient as unknown as Prisma.TransactionClient);
   }
   return basePrisma.$transaction(async (rawTx) => {
+    // Inject PostgreSQL session configuration for Row-Level Security (RLS)
+    if (store.tenantId) {
+      await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
+    }
+    if (store.userId) {
+      await rawTx.$executeRaw`SELECT set_config('app.current_user_id', ${store.userId}, true);`;
+    }
     const txClient =
       typeof (rawTx as unknown as { $extends?: unknown }).$extends ===
       "function"
@@ -187,4 +209,30 @@ export async function runInTransaction<T>(
       fn(txClient as unknown as Prisma.TransactionClient),
     );
   }, options);
+}
+
+/**
+ * Executes a callback within an interactive transaction guaranteed to configure
+ * PostgreSQL session settings (`app.current_tenant_id` and optionally `app.current_user_id`)
+ * enforcing Row-Level Security (RLS) policies at the database engine level.
+ */
+export async function withTenantRls<T>(
+  tenantId: string,
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  options?: {
+    userId?: string;
+    maxWait?: number;
+    timeout?: number;
+    isolationLevel?: Prisma.TransactionIsolationLevel;
+  },
+): Promise<T> {
+  const store = tenantContext.getStore() || {};
+  return tenantContext.run(
+    {
+      ...store,
+      tenantId,
+      userId: options?.userId ?? store.userId,
+    },
+    () => runInTransaction(fn, options),
+  );
 }
