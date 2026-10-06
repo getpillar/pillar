@@ -4,11 +4,40 @@ import { serverConfig, authConfig } from "@pillar/config";
 import { hashToken, issueRefreshToken } from "@/common/utils/token.util.js";
 import { Role, DEFAULT_ROLE_PERMISSIONS } from "@pillar/shared";
 import { invalidateMembershipCache } from "@/plugins/tenant.plugin.js";
+import { BadRequestError } from "@/common/errors.js";
+import type { Prisma } from "@pillar/database";
 import type {
   CreateInvitationDTO,
   AcceptInvitationDTO,
   UpdateMemberDTO,
 } from "@/modules/invitations/schemas/invitation.schema.js";
+
+/**
+ * Enforces tenant seat limits based on the tenant's active Subscription.
+ * Throws BadRequestError if the tenant has already reached or exceeded their seatLimit.
+ */
+export async function assertTenantSeatLimit(
+  tenantId: string,
+  tx?: Prisma.TransactionClient,
+): Promise<{ allowedSeats: number; activeMemberCount: number }> {
+  const db = tx ?? prisma;
+  const [subscription, activeMemberCount] = await Promise.all([
+    db.subscription && typeof db.subscription.findUnique === "function"
+      ? db.subscription.findUnique({ where: { tenantId } })
+      : null,
+    db.tenantMembership.count({ where: { tenantId } }),
+  ]);
+
+  const allowedSeats = subscription?.seatLimit ?? 3;
+  if (activeMemberCount >= allowedSeats) {
+    throw new BadRequestError(
+      `Tenant seat limit (${allowedSeats}) reached. Upgrade your subscription to invite additional team members.`,
+      "SEAT_LIMIT_REACHED",
+    );
+  }
+
+  return { allowedSeats, activeMemberCount };
+}
 
 export const getPendingInvitations = async (tenantId: string) => {
   const invitations = await prisma.invitation.findMany({
@@ -45,6 +74,19 @@ export const createInvitation = async (
 
   if (existingInvitation) {
     return { error: "ALREADY_INVITED" };
+  }
+
+  // Check tenant seat limit
+  try {
+    await assertTenantSeatLimit(tenantId);
+  } catch (err) {
+    if (err instanceof BadRequestError && err.code === "SEAT_LIMIT_REACHED") {
+      return {
+        error: "SEAT_LIMIT_REACHED",
+        message: err.message,
+      };
+    }
+    throw err;
   }
 
   const token = crypto.randomBytes(32).toString("hex");
@@ -143,43 +185,53 @@ export const acceptInvitation = async (
     passwordHash = await argon2.hash(body.password);
   }
 
-  const acceptedUser = await runInTransaction(async (tx) => {
-    if (!user) {
-      user = await tx.user.create({
-        data: {
-          email: invitation.email,
-          name: name!,
-          passwordHash: passwordHash!,
+  let acceptedUser;
+  try {
+    acceptedUser = await runInTransaction(async (tx) => {
+      if (!user) {
+        user = await tx.user.create({
+          data: {
+            email: invitation.email,
+            name: name!,
+            passwordHash: passwordHash!,
+          },
+        });
+      }
+
+      const existingMembership = await tx.tenantMembership.findUnique({
+        where: {
+          tenantId_userId: {
+            tenantId: invitation.tenantId,
+            userId: user.id,
+          },
         },
       });
-    }
 
-    const existingMembership = await tx.tenantMembership.findUnique({
-      where: {
-        tenantId_userId: {
-          tenantId: invitation.tenantId,
-          userId: user.id,
-        },
-      },
-    });
+      if (!existingMembership) {
+        await assertTenantSeatLimit(invitation.tenantId, tx);
 
-    if (!existingMembership) {
-      await tx.tenantMembership.create({
-        data: {
-          tenantId: invitation.tenantId,
-          userId: user.id,
-          role: invitation.role,
-        },
+        await tx.tenantMembership.create({
+          data: {
+            tenantId: invitation.tenantId,
+            userId: user.id,
+            role: invitation.role,
+          },
+        });
+      }
+
+      await tx.invitation.update({
+        where: { id: invitation.id },
+        data: { acceptedAt: new Date() },
       });
-    }
 
-    await tx.invitation.update({
-      where: { id: invitation.id },
-      data: { acceptedAt: new Date() },
+      return user;
     });
-
-    return user;
-  });
+  } catch (err) {
+    if (err instanceof BadRequestError && err.code === "SEAT_LIMIT_REACHED") {
+      return { error: "SEAT_LIMIT_REACHED", message: err.message };
+    }
+    throw err;
+  }
 
   const accessToken = jwtSign(
     { sub: acceptedUser.id, tenantId: invitation.tenantId },
