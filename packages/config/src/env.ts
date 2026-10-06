@@ -73,6 +73,12 @@ export const envSchema = z
     PILLAR_AI_PORT: z.coerce.number().default(4100),
     PILLAR_AI_MAX_CONCURRENT_PER_TENANT: z.coerce.number().default(5),
     PILLAR_AI_SERVICE_KEY: z.string().optional(),
+
+    // Stripe Billing & Subscriptions
+    STRIPE_SECRET_KEY: z.string().optional(),
+    STRIPE_WEBHOOK_SECRET: z.string().optional(),
+    STRIPE_PRO_PRICE_ID: z.string().optional(),
+    STRIPE_ENTERPRISE_PRICE_ID: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" || data.NODE_ENV === "staging") {
@@ -342,6 +348,18 @@ export const backupConfig = Object.freeze({
     parsed.BACKUP_S3_BUCKET &&
     parsed.BACKUP_AWS_ACCESS_KEY_ID &&
     parsed.BACKUP_AWS_SECRET_ACCESS_KEY,
+  ),
+});
+
+/** Stripe Billing & Subscriptions settings (Track 2.2) */
+export const stripeConfig = Object.freeze({
+  secretKey: parsed.STRIPE_SECRET_KEY,
+  webhookSecret: parsed.STRIPE_WEBHOOK_SECRET,
+  proPriceId: parsed.STRIPE_PRO_PRICE_ID || "price_pro_monthly",
+  enterprisePriceId:
+    parsed.STRIPE_ENTERPRISE_PRICE_ID || "price_enterprise_monthly",
+  isConfigured: Boolean(
+    parsed.STRIPE_SECRET_KEY && parsed.STRIPE_WEBHOOK_SECRET,
   ),
 });
 

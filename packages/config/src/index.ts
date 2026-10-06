@@ -11,6 +11,7 @@ export {
   emailConfig,
   pillarAIConfig,
   backupConfig,
+  stripeConfig,
 } from "./env.js";
 export * from "./app.config.js";
 export * from "./logger.config.js";
