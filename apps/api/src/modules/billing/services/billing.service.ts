@@ -7,6 +7,7 @@ import type {
   CreatePortalSessionResponse,
 } from "@pillar/shared";
 import { PlanTier, SubscriptionStatus } from "@pillar/shared";
+import { invalidateTenantEntitlementsCache } from "@/plugins/entitlement.plugin.js";
 
 const STRIPE_API_BASE = "https://api.stripe.com/v1";
 
@@ -102,6 +103,8 @@ export async function getOrCreateStripeCustomer(
       stripeCustomerId: customerId,
     },
   });
+
+  await invalidateTenantEntitlementsCache(tenantId);
 
   return customerId;
 }

@@ -5,6 +5,7 @@ import { PlanTier, SubscriptionStatus, Role } from "@pillar/shared";
 import type { FastifyBaseLogger } from "fastify";
 import { redis } from "@/common/redis.js";
 import { notifyUsers } from "@/common/integrations/notifications.js";
+import { invalidateTenantEntitlementsCache } from "@/plugins/entitlement.plugin.js";
 
 const MAX_TIMESTAMP_DRIFT_SEC = 300; // 5 minutes tolerance
 
@@ -292,6 +293,8 @@ async function handleCheckoutSessionCompleted(
       { tenantId, planTier, seatLimit },
       "Provisioned active subscription from checkout session.",
     );
+
+    await invalidateTenantEntitlementsCache(tenantId);
   });
 }
 
@@ -373,6 +376,8 @@ async function handleSubscriptionUpdated(
       { tenantId, status, planTier, cancelAtPeriodEnd },
       "Synchronized subscription update from Stripe.",
     );
+
+    await invalidateTenantEntitlementsCache(tenantId);
   });
 }
 
@@ -428,6 +433,8 @@ async function handleSubscriptionDeleted(
       { tenantId },
       "Subscription deleted: tenant dropped back to STARTER tier.",
     );
+
+    await invalidateTenantEntitlementsCache(tenantId);
   });
 }
 
