@@ -15,6 +15,7 @@ import type {
   ProjectAIHealthAssessment,
 } from "@pillar/shared";
 import { cacheService } from "@/plugins/cache.plugin.js";
+import { requireEntitlement } from "@/plugins/entitlement.plugin.js";
 
 function getUserId(requestUser: unknown): string | undefined {
   if (
@@ -31,6 +32,14 @@ function getUserId(requestUser: unknown): string | undefined {
 }
 
 export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
+  // Gate all PillarAI features behind the "pillar_ai" entitlement (excluding public /health check)
+  fastify.addHook("preHandler", async (request, reply) => {
+    if (request.url.endsWith("/health") || request.url.includes("/health?")) {
+      return;
+    }
+    return requireEntitlement("pillar_ai")(request, reply);
+  });
+
   // GET /pillar-ai/health — Resilient PillarAI microservice and circuit breaker health check
   fastify.get("/health", async (_request, reply) => {
     const aiPort = pillarAIConfig.port || 4100;
