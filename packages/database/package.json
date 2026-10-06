@@ -7,6 +7,7 @@
   },
   "devDependencies": {
     "@pillar/eslint-config": "workspace:*",
+    "@types/node": "catalog:",
     "prisma": "^5.21.0",
     "tsup": "catalog:",
     "tsx": "catalog:",
