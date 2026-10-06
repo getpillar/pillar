@@ -42,8 +42,10 @@ vi.mock("@pillar/database", () => {
   };
 });
 
-vi.mock("@pillar/config", () => {
+vi.mock("@pillar/config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@pillar/config")>();
   return {
+    ...actual,
     stripeConfig: {
       secretKey: "sk_test_placeholder_key",
       webhookSecret: "whsec_test_secret_key_12345",

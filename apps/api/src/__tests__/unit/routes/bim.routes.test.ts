@@ -9,6 +9,37 @@ import { Role } from "@pillar/shared";
 import { errorHandler } from "@/plugins/error.plugin.js";
 import { bimRoutes } from "@/modules/bim/routes/bim.routes.js";
 import * as BimService from "@/modules/bim/services/bim.service.js";
+import { prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
+
+vi.mock("@pillar/database", () => ({
+  prisma: {
+    subscription: {
+      findUnique: vi.fn().mockResolvedValue({
+        planTier: "PROFESSIONAL",
+        status: "ACTIVE",
+      }),
+    },
+    planEntitlement: {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          planTier: "PROFESSIONAL",
+          featureKey: "bim_viewer",
+          isEnabled: true,
+          limitValue: 10,
+        },
+      ]),
+    },
+  },
+}));
+
+vi.mock("@/plugins/cache.plugin.js", () => ({
+  cacheService: {
+    get: vi.fn().mockResolvedValue(null),
+    set: vi.fn().mockResolvedValue(undefined),
+    del: vi.fn().mockResolvedValue(undefined),
+  },
+}));
 
 vi.mock("@/modules/bim/services/bim.service.js", () => ({
   getProjectBimModels: vi.fn(),
@@ -78,6 +109,35 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
       expect(BimService.getProjectBimModels).toHaveBeenCalledWith(
         mockProjectId,
         mockTenantId,
+      );
+    });
+
+    it("rejects with 403 UPGRADE_REQUIRED when tenant subscription does not include bim_viewer", async () => {
+      vi.mocked(cacheService.get).mockResolvedValueOnce(null);
+      vi.mocked(prisma.subscription.findUnique).mockResolvedValueOnce({
+        planTier: "STARTER",
+        status: "ACTIVE",
+      } as any);
+      vi.mocked(prisma.planEntitlement.findMany).mockResolvedValueOnce([
+        {
+          planTier: "STARTER",
+          featureKey: "bim_viewer",
+          isEnabled: false,
+          limitValue: 0,
+        },
+      ] as any);
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/bim/projects/${mockProjectId}/bim-models`,
+      });
+
+      expect(response.statusCode).toBe(403);
+      const json = response.json();
+      expect(json.success).toBe(false);
+      expect(json.error.code).toBe("UPGRADE_REQUIRED");
+      expect(json.error.message).toContain(
+        'Feature "bim_viewer" is not enabled on your current subscription plan',
       );
     });
   });
