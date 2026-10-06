@@ -27,3 +27,13 @@ export class ConflictError extends AppError {
     super(409, "CONFLICT", message);
   }
 }
+
+export class BadRequestError extends AppError {
+  constructor(
+    message: string,
+    code = "BAD_REQUEST",
+    details?: Record<string, string[]>,
+  ) {
+    super(400, code, message, details);
+  }
+}

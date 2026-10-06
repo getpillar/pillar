@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { Prisma } from "@pillar/database";
 import { serverConfig } from "@pillar/config";
 import * as Sentry from "@sentry/node";
+import { AppError } from "@/common/errors.js";
 import {
   sendBadRequest,
   sendConflict,
@@ -61,6 +62,18 @@ const errorHandlerAsync: FastifyPluginAsync = async (fastify) => {
         scope.setExtra("query", request.query);
         scope.setExtra("params", request.params);
         Sentry.captureException(error);
+      });
+    }
+
+    // Handle application errors
+    if (error instanceof AppError) {
+      return reply.status(error.statusCode).send({
+        success: false,
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.details ? { details: error.details } : {}),
+        },
       });
     }
 
