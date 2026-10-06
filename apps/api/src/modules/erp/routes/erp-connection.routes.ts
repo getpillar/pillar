@@ -19,8 +19,11 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 import { createConnectionSchema } from "@/modules/erp/schemas/erp.schema.js";
+import { requireEntitlement } from "@/plugins/entitlement.plugin.js";
 
 export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireEntitlement("erp_sync"));
+
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
 

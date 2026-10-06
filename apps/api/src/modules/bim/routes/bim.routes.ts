@@ -22,8 +22,11 @@ import {
   idParamSchema,
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
+import { requireEntitlement } from "@/plugins/entitlement.plugin.js";
 
 const bimRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireEntitlement("bim_viewer"));
+
   fastify.get(
     "/projects/:projectId/bim-models",
     {
