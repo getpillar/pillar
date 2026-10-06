@@ -3,6 +3,10 @@ import { auditRoutes } from "@/modules/audit/index.js";
 import { intelligenceCardRoutes } from "@/modules/pillar-ai/index.js";
 import { analyticsRoutes, evmRoutes } from "@/modules/analytics/index.js";
 import { authRoutes } from "@/modules/auth/index.js";
+import {
+  billingRoutes,
+  billingWebhookRoutes,
+} from "@/modules/billing/index.js";
 import { bimRoutes } from "@/modules/bim/index.js";
 import {
   budgetRoutes,
@@ -117,6 +121,9 @@ export async function registerV1Routes(app: FastifyInstance) {
   // ERP Webhooks (no auth required)
   await app.register(erpWebhookRoutes, { prefix: "/erp/webhooks" });
 
+  // Stripe Webhooks (no auth required)
+  await app.register(billingWebhookRoutes, { prefix: "/billing" });
+
   // PROTECTED ROUTES (auth guard applied to all)
   await app.register(
     async function protectedRoutes(instance) {
@@ -133,6 +140,9 @@ export async function registerV1Routes(app: FastifyInstance) {
       await instance.register(budgetRoutes, { prefix: "/budget" });
       await instance.register(budgetAnomalyRoutes, { prefix: "/budget" });
       await instance.register(expenseRoutes, { prefix: "/expenses" });
+
+      // Billing & Subscriptions
+      await instance.register(billingRoutes, { prefix: "/billing" });
 
       // Subcontractor Management
       await instance.register(subcontractorRoutes, {

@@ -18,6 +18,8 @@ const PUBLIC_PREFIXES = [
   "/portal",
   "/api/v1/erp/webhooks",
   "/erp/webhooks",
+  "/api/v1/billing/webhook",
+  "/billing/webhook",
 ];
 
 const uuidSchema = z.string().uuid();

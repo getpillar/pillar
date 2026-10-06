@@ -18,6 +18,10 @@ const PUBLIC_PATHS = [
   "/api/v1/invitations/validate",
   "/api/v1/invitations/accept",
   "/api/v1/client/portal",
+  "/api/v1/billing/webhook",
+  "/billing/webhook",
+  "/api/v1/erp/webhooks",
+  "/erp/webhooks",
 ];
 
 interface CachedMembership {
