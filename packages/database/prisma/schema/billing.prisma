@@ -1,0 +1,50 @@
+// BILLING, SUBSCRIPTIONS & ENTITLEMENTS 
+
+enum PlanTier {
+  STARTER // 3 seats, core PM, no AI
+  PROFESSIONAL // 15 seats, full PM + AI standard (2M tokens/mo)
+  ENTERPRISE // Unlimited seats, custom AI, SSO, Dedicated DB
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  UNPAID
+}
+
+model Subscription {
+  id                   String             @id @default(uuid())
+  tenantId             String             @unique
+  stripeCustomerId     String             @unique @db.VarChar(100)
+  stripeSubscriptionId String?            @unique @db.VarChar(100)
+  stripePriceId        String?            @db.VarChar(100)
+  planTier             PlanTier           @default(STARTER)
+  status               SubscriptionStatus @default(TRIALING)
+  seatLimit            Int                @default(3)
+  currentPeriodStart   DateTime           @default(now())
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([stripeCustomerId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model PlanEntitlement {
+  id         String   @id @default(uuid())
+  planTier   PlanTier
+  featureKey String   @db.VarChar(100) // "pillar_ai", "erp_sync", "custom_reports", "bim_viewer", "sso"
+  isEnabled  Boolean  @default(true)
+  limitValue Int? // e.g. token quota, storage GB, max active projects
+  createdAt  DateTime @default(now())
+
+  @@unique([planTier, featureKey])
+  @@map("plan_entitlements")
+}
