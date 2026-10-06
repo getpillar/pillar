@@ -1,3 +1,4 @@
+import process from "node:process";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -105,7 +106,7 @@ async function main() {
     },
   });
 
-  const planningProject = await prisma.project.create({
+  await prisma.project.create({
     data: {
       tenantId: tenant.id,
       name: "Riverside Residential Complex",
@@ -131,7 +132,7 @@ async function main() {
     },
   });
 
-  const budgetFoundation = await prisma.budgetItem.create({
+  await prisma.budgetItem.create({
     data: {
       tenantId: tenant.id,
       projectId: activeProject.id,
@@ -143,7 +144,7 @@ async function main() {
     },
   });
 
-  const budgetFraming = await prisma.budgetItem.create({
+  await prisma.budgetItem.create({
     data: {
       tenantId: tenant.id,
       projectId: activeProject.id,
@@ -188,7 +189,7 @@ async function main() {
     },
   });
 
-  const taskSteel = await prisma.task.create({
+  await prisma.task.create({
     data: {
       tenantId: tenant.id,
       projectId: activeProject.id,
@@ -338,6 +339,142 @@ async function main() {
       manufacturer: "Liebherr",
       model: "316 EC-H 12",
     },
+  });
+
+  // Seed Plan Entitlements & Subscription
+  console.log("Seeding Plan Entitlements & Subscription...");
+  await prisma.planEntitlement.deleteMany({});
+
+  const baselineEntitlements = [
+    // STARTER (3 seats, core PM, no AI)
+    {
+      planTier: "STARTER" as const,
+      featureKey: "pillar_ai",
+      isEnabled: false,
+      limitValue: 0,
+    },
+    {
+      planTier: "STARTER" as const,
+      featureKey: "bim_viewer",
+      isEnabled: false,
+      limitValue: 0,
+    },
+    {
+      planTier: "STARTER" as const,
+      featureKey: "erp_sync",
+      isEnabled: false,
+      limitValue: 0,
+    },
+    {
+      planTier: "STARTER" as const,
+      featureKey: "custom_reports",
+      isEnabled: false,
+      limitValue: 0,
+    },
+    {
+      planTier: "STARTER" as const,
+      featureKey: "sso",
+      isEnabled: false,
+      limitValue: 0,
+    },
+
+    // PROFESSIONAL (15 seats, full PM + AI standard 2M tokens)
+    {
+      planTier: "PROFESSIONAL" as const,
+      featureKey: "pillar_ai",
+      isEnabled: true,
+      limitValue: 2_000_000,
+    },
+    {
+      planTier: "PROFESSIONAL" as const,
+      featureKey: "bim_viewer",
+      isEnabled: true,
+      limitValue: 10,
+    },
+    {
+      planTier: "PROFESSIONAL" as const,
+      featureKey: "erp_sync",
+      isEnabled: false,
+      limitValue: 0,
+    },
+    {
+      planTier: "PROFESSIONAL" as const,
+      featureKey: "custom_reports",
+      isEnabled: true,
+      limitValue: null,
+    },
+    {
+      planTier: "PROFESSIONAL" as const,
+      featureKey: "sso",
+      isEnabled: false,
+      limitValue: 0,
+    },
+
+    // ENTERPRISE (Unlimited seats, custom AI 25M tokens, SSO, dedicated)
+    {
+      planTier: "ENTERPRISE" as const,
+      featureKey: "pillar_ai",
+      isEnabled: true,
+      limitValue: 25_000_000,
+    },
+    {
+      planTier: "ENTERPRISE" as const,
+      featureKey: "bim_viewer",
+      isEnabled: true,
+      limitValue: null,
+    },
+    {
+      planTier: "ENTERPRISE" as const,
+      featureKey: "erp_sync",
+      isEnabled: true,
+      limitValue: null,
+    },
+    {
+      planTier: "ENTERPRISE" as const,
+      featureKey: "custom_reports",
+      isEnabled: true,
+      limitValue: null,
+    },
+    {
+      planTier: "ENTERPRISE" as const,
+      featureKey: "sso",
+      isEnabled: true,
+      limitValue: null,
+    },
+  ];
+
+  for (const entitlement of baselineEntitlements) {
+    await prisma.planEntitlement.upsert({
+      where: {
+        planTier_featureKey: {
+          planTier: entitlement.planTier,
+          featureKey: entitlement.featureKey,
+        },
+      },
+      create: entitlement,
+      update: entitlement,
+    });
+  }
+
+  const periodStart = new Date();
+  const periodEnd = new Date(
+    new Date().setFullYear(periodStart.getFullYear() + 1),
+  );
+  await prisma.subscription.upsert({
+    where: { tenantId: tenant.id },
+    create: {
+      tenantId: tenant.id,
+      stripeCustomerId: "cus_demo_acme_enterprise_123",
+      stripeSubscriptionId: "sub_demo_acme_enterprise_123",
+      stripePriceId: "price_enterprise_annual",
+      planTier: "ENTERPRISE",
+      status: "ACTIVE",
+      seatLimit: 100,
+      currentPeriodStart: periodStart,
+      currentPeriodEnd: periodEnd,
+      cancelAtPeriodEnd: false,
+    },
+    update: {},
   });
 
   console.log("Seeding completed successfully!");

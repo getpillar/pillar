@@ -52,3 +52,4 @@ export * from "./pillar-ai.types";
 export * from "./audit.types.js";
 export * from "./ledger.types";
 export * from "./search.types";
+export * from "./billing.types";

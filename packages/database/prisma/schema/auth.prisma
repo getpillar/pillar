@@ -43,6 +43,7 @@ model Tenant {
   warrantyClaims         WarrantyClaim[]
   constructionMilestones ConstructionMilestone[]
   projectMembers         ProjectMember[]
+  subscription           Subscription?
 
   @@map("tenants")
 }
