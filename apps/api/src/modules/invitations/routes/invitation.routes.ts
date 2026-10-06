@@ -81,6 +81,15 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      if (result.error === "SEAT_LIMIT_REACHED") {
+        return sendBadRequest(
+          reply,
+          "SEAT_LIMIT_REACHED",
+          result.message ||
+            "Tenant seat limit reached. Upgrade your subscription to invite additional team members.",
+        );
+      }
+
       return sendCreated(reply, result.data);
     },
   );
@@ -116,6 +125,15 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         reply,
         "VALIDATION_ERROR",
         "Name (min 2 chars) and password (min 8 chars) required for new user",
+      );
+    }
+
+    if (result.error === "SEAT_LIMIT_REACHED") {
+      return sendBadRequest(
+        reply,
+        "SEAT_LIMIT_REACHED",
+        result.message ||
+          "Tenant seat limit reached. Upgrade your subscription to add team members.",
       );
     }
 
