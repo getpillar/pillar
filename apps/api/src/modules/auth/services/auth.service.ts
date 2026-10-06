@@ -3,8 +3,11 @@ import { runInTransaction, prisma, type PrismaClient } from "@pillar/database";
 import { logger } from "@/common/logger.js";
 import type { Prisma } from "@pillar/database";
 import { authConfig } from "@pillar/config";
+import { PlanTier, SubscriptionStatus } from "@pillar/shared";
 import { issueRefreshToken } from "@/common/utils/token.util.js";
 import { TTLCache } from "@/common/utils/cache.util.js";
+
+export { assertTenantSeatLimit } from "@/modules/invitations/services/invitation.service.js";
 
 const userProfileCache = new TTLCache<UserWithMemberships>(60 * 1000);
 
@@ -85,6 +88,27 @@ export const registerUser = async (
         await tx.tenantMembership.create({
           data: { tenantId: tenant.id, userId: user.id, role: "owner" },
         });
+
+        if (tx.subscription && typeof tx.subscription.create === "function") {
+          const customerId = `cus_mock_${tenant.id.replace(/-/g, "").slice(0, 14)}`;
+          const periodStart = new Date();
+          const periodEnd = new Date(
+            new Date().setMonth(periodStart.getMonth() + 1),
+          );
+
+          await tx.subscription.create({
+            data: {
+              tenantId: tenant.id,
+              stripeCustomerId: customerId,
+              planTier: PlanTier.STARTER,
+              status: SubscriptionStatus.TRIALING,
+              seatLimit: 3,
+              currentPeriodStart: periodStart,
+              currentPeriodEnd: periodEnd,
+              cancelAtPeriodEnd: false,
+            },
+          });
+        }
 
         return { user, tenant };
       });
