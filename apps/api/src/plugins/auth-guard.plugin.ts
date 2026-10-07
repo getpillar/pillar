@@ -36,11 +36,14 @@ const authGuardAsync: FastifyPluginAsync = async (fastify) => {
 
     try {
       const decoded = await request.jwtVerify<{ type?: string }>();
-      if (decoded && decoded.type === "subcontractor") {
+      if (
+        decoded &&
+        (decoded.type === "subcontractor" || decoded.type === "customer")
+      ) {
         return sendForbidden(
           reply,
           "FORBIDDEN",
-          "Subcontractor tokens are not allowed on this route",
+          "Portal tokens are not allowed on this route",
         );
       }
     } catch {

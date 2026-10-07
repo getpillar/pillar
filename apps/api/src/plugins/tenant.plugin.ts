@@ -18,6 +18,17 @@ const PUBLIC_PATHS = [
   "/api/v1/invitations/validate",
   "/api/v1/invitations/accept",
   "/api/v1/client/portal",
+  "/client/portal",
+  "/api/v1/client/view",
+  "/client/view",
+  "/api/v1/customer/auth",
+  "/customer/auth",
+  "/api/v1/customer",
+  "/customer",
+  "/api/v1/sub-portal/auth",
+  "/sub-portal/auth",
+  "/api/v1/sub-portal",
+  "/sub-portal",
   "/api/v1/billing/webhook",
   "/billing/webhook",
   "/api/v1/erp/webhooks",
@@ -59,9 +70,9 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
         type?: string;
       }>();
 
-      // Subcontractor portal tokens must not grant access to internal routes.
-      // They are only valid on the dedicated /portal/* endpoints.
-      if (decoded.type === "subcontractor") {
+      // Portal tokens (subcontractor or customer) must not grant access to internal routes.
+      // Dedicated portal guards handle their authentication, scoping, and data boundaries.
+      if (decoded.type === "subcontractor" || decoded.type === "customer") {
         return;
       }
 
