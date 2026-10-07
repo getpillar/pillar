@@ -148,20 +148,16 @@ export async function processStripeWebhook(params: ProcessStripeWebhookParams) {
   }
 
   const secret = stripeConfig.webhookSecret;
-  const isMockSecret =
-    !secret ||
-    secret.includes("placeholder") ||
-    process.env.NODE_ENV === "test";
+  if (!secret || secret.includes("placeholder")) {
+    logger.error(
+      "Stripe webhook received but webhook secret is unconfigured or placeholder. Failing closed.",
+    );
+    throw new Error("UNAUTHORIZED");
+  }
 
-  // In test mode or when secret is configured, run signature verification
-  if (secret && !secret.includes("placeholder")) {
-    const isValid = verifyStripeSignature(rawBody, rawSignature, secret);
-    if (!isValid) {
-      logger.warn("Invalid Stripe signature or replay attack detected.");
-      throw new Error("UNAUTHORIZED");
-    }
-  } else if (!isMockSecret) {
-    logger.warn("Stripe webhook secret not configured.");
+  const isValid = verifyStripeSignature(rawBody, rawSignature, secret);
+  if (!isValid) {
+    logger.warn("Invalid Stripe signature or replay attack detected.");
     throw new Error("UNAUTHORIZED");
   }
 

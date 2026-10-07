@@ -227,6 +227,39 @@ export const envSchema = z
           }
         }
       }
+
+      // Stripe Webhook Secret Enforcement (Track 2.2 / Bug 3)
+      if (data.STRIPE_SECRET_KEY || data.STRIPE_WEBHOOK_SECRET) {
+        if (!data.STRIPE_WEBHOOK_SECRET) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["STRIPE_WEBHOOK_SECRET"],
+            message:
+              "STRIPE_WEBHOOK_SECRET is required in production and staging when Stripe is enabled",
+          });
+        } else {
+          const lowerSecret = data.STRIPE_WEBHOOK_SECRET.toLowerCase();
+          const INSECURE_STRIPE_PATTERNS = [
+            "placeholder",
+            "change-in-production",
+            "changeme",
+            "default-secret",
+          ];
+          if (
+            INSECURE_STRIPE_PATTERNS.some((pattern) =>
+              lowerSecret.includes(pattern),
+            ) ||
+            /^(.)\1+$/.test(data.STRIPE_WEBHOOK_SECRET)
+          ) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["STRIPE_WEBHOOK_SECRET"],
+              message:
+                "STRIPE_WEBHOOK_SECRET cannot use placeholder or default values in production and staging",
+            });
+          }
+        }
+      }
     }
   });
 

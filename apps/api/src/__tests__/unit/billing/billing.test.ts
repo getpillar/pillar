@@ -286,6 +286,35 @@ describe("Track 2.2: Stripe Billing Integration & Webhook Handler", () => {
       ).rejects.toThrow("UNAUTHORIZED");
     });
 
+    it("should reject webhook request if signature HMAC verification fails", async () => {
+      const rawBody = JSON.stringify({ id: "evt_invalid_sig" });
+      const badSig = generateValidStripeSignature(rawBody, "wrong_secret_key");
+      await expect(
+        BillingWebhookService.processStripeWebhook({
+          signature: badSig,
+          rawBody,
+          logger: mockLogger,
+        }),
+      ).rejects.toThrow("UNAUTHORIZED");
+    });
+
+    it("should reject webhook request if timestamp is expired (replay attack)", async () => {
+      const rawBody = JSON.stringify({ id: "evt_expired" });
+      const expiredTimestamp = Math.floor(Date.now() / 1000) - 600;
+      const expiredSig = generateValidStripeSignature(
+        rawBody,
+        testSecret,
+        expiredTimestamp,
+      );
+      await expect(
+        BillingWebhookService.processStripeWebhook({
+          signature: expiredSig,
+          rawBody,
+          logger: mockLogger,
+        }),
+      ).rejects.toThrow("UNAUTHORIZED");
+    });
+
     it("should handle duplicate webhook events idempotently via Redis", async () => {
       const rawBody = JSON.stringify({
         id: "evt_duplicate_test",
