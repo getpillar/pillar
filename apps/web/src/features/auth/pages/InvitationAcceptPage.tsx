@@ -11,6 +11,8 @@ type InvitationPreview = {
   tenantName: string;
   invitedBy: string;
   expiresAt: string;
+  userExists?: boolean;
+  userName?: string;
 };
 
 type AcceptInvitationResponse = {
@@ -45,7 +47,7 @@ async function readJson<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
 export function InvitationAcceptPage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
-  const { setAuth } = useAuthStore();
+  const { setAuth, accessToken, user: currentUser } = useAuthStore();
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
 
@@ -60,19 +62,35 @@ export function InvitationAcceptPage() {
     },
   });
 
+  const invitation = invitationQuery.data;
+  const isExistingUser = Boolean(invitation?.userExists);
+  const isLoggedInAsInvitedUser = Boolean(
+    accessToken &&
+    currentUser?.email?.toLowerCase() === invitation?.email?.toLowerCase(),
+  );
+
   const acceptMutation = useMutation({
     mutationFn: async () => {
-      const body =
-        name.trim() || password
-          ? JSON.stringify({ name: name.trim(), password })
-          : undefined;
+      const headers: Record<string, string> = {};
+      if (isLoggedInAsInvitedUser && accessToken) {
+        headers["Authorization"] = `Bearer ${accessToken}`;
+      }
+
+      const bodyPayload: Record<string, string> = {};
+      if (name.trim()) bodyPayload.name = name.trim();
+      if (password) bodyPayload.password = password;
+
+      const hasBody = Object.keys(bodyPayload).length > 0;
+      if (hasBody) {
+        headers["Content-Type"] = "application/json";
+      }
 
       const response = await readJson<{
         data: AcceptInvitationResponse;
       }>(`/api/v1/invitations/accept/${token}`, {
         method: "POST",
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body,
+        headers: Object.keys(headers).length > 0 ? headers : undefined,
+        body: hasBody ? JSON.stringify(bodyPayload) : undefined,
       });
 
       return response.data;
@@ -82,8 +100,6 @@ export function InvitationAcceptPage() {
       navigate("/dashboard", { replace: true });
     },
   });
-
-  const invitation = invitationQuery.data;
 
   return (
     <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center p-6">
@@ -128,35 +144,60 @@ export function InvitationAcceptPage() {
             </div>
 
             <div className="mt-8 space-y-5">
-              <div>
-                <label className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-2">
-                  Full Name
-                </label>
-                <input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Only required if this is your first login"
-                  className="w-full px-4 py-3 bg-[#0A0A0A] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
-                />
-              </div>
+              {isLoggedInAsInvitedUser ? (
+                <div className="border border-[#1A1A1A] bg-[#0A0A0A] p-4 text-sm text-[#E2E8F0]">
+                  You are currently signed in as{" "}
+                  <span className="font-semibold text-white">
+                    {currentUser?.email}
+                  </span>
+                  . Click below to accept the invitation and join{" "}
+                  <span className="font-semibold text-[#A68B5B]">
+                    {invitation.tenantName}
+                  </span>
+                  .
+                </div>
+              ) : (
+                <>
+                  {!isExistingUser && (
+                    <div>
+                      <label className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-2">
+                        Full Name
+                      </label>
+                      <input
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        placeholder="e.g. Alex Morgan"
+                        required
+                        className="w-full px-4 py-3 bg-[#0A0A0A] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
+                      />
+                    </div>
+                  )}
 
-              <div>
-                <label className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-2">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Only required if you need a new account"
-                  className="w-full px-4 py-3 bg-[#0A0A0A] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
-                />
-              </div>
+                  <div>
+                    <label className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-2">
+                      {isExistingUser ? "Account Password" : "Create Password"}
+                    </label>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder={
+                        isExistingUser
+                          ? "Enter your existing account password"
+                          : "Choose a secure password (min 8 characters)"
+                      }
+                      required
+                      className="w-full px-4 py-3 bg-[#0A0A0A] border border-[#1A1A1A] text-white text-sm placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
+                    />
+                  </div>
 
-              <p className="text-xs text-[#4A5568]">
-                Existing users can accept directly. New users must provide a
-                name and password.
-              </p>
+                  <p className="text-xs text-[#4A5568]">
+                    {isExistingUser
+                      ? "Please verify your password to accept the invitation into this workspace."
+                      : "Create your account credentials to join this workspace."}
+                  </p>
+                </>
+              )}
 
               {acceptMutation.isError && (
                 <div className="border border-[#9E534F]/30 bg-[#9E534F]/10 p-4 text-sm text-[#D4796E]">
@@ -166,7 +207,11 @@ export function InvitationAcceptPage() {
 
               <button
                 onClick={() => acceptMutation.mutate()}
-                disabled={acceptMutation.isPending}
+                disabled={
+                  acceptMutation.isPending ||
+                  (!isLoggedInAsInvitedUser &&
+                    (!password || (!isExistingUser && !name.trim())))
+                }
                 className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-[#A68B5B] text-[#0A0A0A] text-sm font-medium uppercase tracking-[0.15em] hover:bg-[#B89C6C] transition-colors disabled:opacity-50"
               >
                 {acceptMutation.isPending ? (

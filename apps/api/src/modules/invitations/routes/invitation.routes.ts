@@ -110,10 +110,24 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     const { token } = request.params as { token: string };
     const body = acceptInvitationSchema.parse(request.body || {});
 
+    let authenticatedUserId: string | undefined;
+    if (request.headers.authorization?.startsWith("Bearer ")) {
+      try {
+        const decoded = await request.jwtVerify<{
+          sub: string;
+          tenantId?: string;
+        }>();
+        authenticatedUserId = decoded?.sub;
+      } catch {
+        // Proceed as unauthenticated if token verification fails
+      }
+    }
+
     const result = await InvitationService.acceptInvitation(
       token,
       body,
       (payload, options) => fastify.jwt.sign(payload, options),
+      authenticatedUserId,
     );
 
     if (result.error === "INVALID_TOKEN") {
@@ -124,7 +138,16 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
       return sendBadRequest(
         reply,
         "VALIDATION_ERROR",
-        "Name (min 2 chars) and password (min 8 chars) required for new user",
+        result.message ||
+          "Name (min 2 chars) and password (min 8 chars) required for new user",
+      );
+    }
+
+    if (result.error === "UNAUTHORIZED") {
+      return sendUnauthorized(
+        reply,
+        "UNAUTHORIZED",
+        result.message || "Invalid credentials for existing account",
       );
     }
 

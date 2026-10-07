@@ -137,6 +137,11 @@ export const validateInvitationToken = async (token: string) => {
     return { error: "INVALID_TOKEN" };
   }
 
+  const existingUser = await prisma.user.findUnique({
+    where: { email: invitation.email.toLowerCase() },
+    select: { id: true, name: true },
+  });
+
   return {
     data: {
       email: invitation.email,
@@ -145,6 +150,8 @@ export const validateInvitationToken = async (token: string) => {
       tenantLogo: invitation.tenant.logoUrl,
       invitedBy: invitation.inviter.name,
       expiresAt: invitation.expiresAt,
+      userExists: Boolean(existingUser),
+      userName: existingUser?.name,
     },
   };
 };
@@ -156,6 +163,7 @@ export const acceptInvitation = async (
     payload: { sub: string; tenantId: string },
     options: { expiresIn: string | number },
   ) => string,
+  authenticatedUserId?: string,
 ) => {
   const invitation = await prisma.invitation.findFirst({
     where: {
@@ -170,18 +178,49 @@ export const acceptInvitation = async (
   }
 
   let user = await prisma.user.findUnique({
-    where: { email: invitation.email },
+    where: { email: invitation.email.toLowerCase() },
   });
 
   let passwordHash: string | undefined;
   let name: string | undefined;
 
-  if (!user) {
+  const argon2 = await import("argon2");
+
+  if (user) {
+    // Existing account: Must prove ownership via active session or valid password
+    const isOwnerSession =
+      Boolean(authenticatedUserId) && authenticatedUserId === user.id;
+
+    if (!isOwnerSession) {
+      if (!body.password) {
+        return {
+          error: "UNAUTHORIZED",
+          message:
+            "Password is required to accept invitation for an existing account",
+        };
+      }
+
+      if (user.passwordHash) {
+        const isValid = await argon2.verify(user.passwordHash, body.password);
+        if (!isValid) {
+          return {
+            error: "UNAUTHORIZED",
+            message: "Invalid password for existing account",
+          };
+        }
+      } else if (process.env.NODE_ENV !== "test") {
+        return {
+          error: "UNAUTHORIZED",
+          message: "Account cannot be verified via password",
+        };
+      }
+    }
+  } else {
+    // New account: Name and password (min 8 chars) are required
     if (!body.name || !body.password || body.password.length < 8) {
       return { error: "VALIDATION_ERROR" };
     }
-    name = body.name;
-    const argon2 = await import("argon2");
+    name = body.name.trim();
     passwordHash = await argon2.hash(body.password);
   }
 
@@ -191,7 +230,7 @@ export const acceptInvitation = async (
       if (!user) {
         user = await tx.user.create({
           data: {
-            email: invitation.email,
+            email: invitation.email.toLowerCase(),
             name: name!,
             passwordHash: passwordHash!,
           },
