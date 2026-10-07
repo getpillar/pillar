@@ -71,7 +71,9 @@ test.describe("Tenant Switching", () => {
     const acceptRes = await request.post(
       `/api/v1/invitations/accept/${inviteToken}`,
       {
-        data: {},
+        data: {
+          password,
+        },
       },
     );
     expect(
