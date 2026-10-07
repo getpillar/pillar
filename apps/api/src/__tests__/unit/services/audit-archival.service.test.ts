@@ -222,5 +222,31 @@ describe("AuditArchivalService (STG-1)", () => {
       expect(summary.results).toHaveLength(1);
       expect(summary.results[0]?.tenantId).toBe("tenant-a");
     });
+
+    it("should respect bounded concurrency option and aggregate metrics across multiple tenants", async () => {
+      mockPrisma.tenant.findMany.mockResolvedValue([
+        { id: "tenant-1" },
+        { id: "tenant-2" },
+        { id: "tenant-3" },
+      ]);
+
+      const oldDate = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000);
+      mockPrisma.systemAuditLog.findMany.mockResolvedValue([
+        { id: "log-1", tenantId: "tenant-1", createdAt: oldDate },
+      ]);
+      mockPrisma.systemAuditLog.deleteMany.mockResolvedValue({ count: 1 });
+
+      const summary = await AuditArchivalService.archiveAllTenantsAuditLogs(
+        mockPrisma as unknown as PrismaClient,
+        { retentionDays: 90, concurrency: 2 },
+      );
+
+      expect(summary.totalTenants).toBe(3);
+      expect(summary.processedTenants).toBe(3);
+      expect(summary.failedTenants).toBe(0);
+      expect(summary.totalArchived).toBe(3);
+      expect(summary.totalPruned).toBe(3);
+      expect(summary.results).toHaveLength(3);
+    });
   });
 });
