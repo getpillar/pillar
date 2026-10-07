@@ -24,16 +24,17 @@ const connection = createRedisConnection();
 
 logger.info("Starting BullMQ Background Worker...");
 
-const GLOBAL_JOB_TYPES = new Set([
+export const GLOBAL_JOB_TYPES = new Set([
   "run-compliance-scan",
   SCHEDULED_JOBS.CLEANUP_EXPIRED_TOKENS,
   SCHEDULED_JOBS.PRECOMPUTE_ANALYTICS,
+  SCHEDULED_JOBS.ARCHIVE_AUDIT_LOGS,
 ]);
 
 // Initialize recurring background schedules (daily maintenance, cleanup)
 void registerRecurringJobs();
 
-const jobProcessor = async (job: Job) => {
+export const jobProcessor = async (job: Job) => {
   logger.info(
     `[Worker] Processing job ${job.id} of type ${job.name} on queue ${job.queueName}`,
   );
@@ -297,7 +298,16 @@ const jobProcessor = async (job: Job) => {
         const summary =
           await AuditArchivalService.archiveAllTenantsAuditLogs(prisma);
         logger.info(
-          `[Worker] Audit log archival complete. Tenants: ${summary.processedTenants}/${summary.totalTenants}, Archived: ${summary.totalArchived}, Pruned: ${summary.totalPruned}, Compressed Bytes: ${summary.totalBytesCompressed}`,
+          {
+            processedTenants: summary.processedTenants,
+            totalTenants: summary.totalTenants,
+            failedTenants: summary.failedTenants,
+            totalArchived: summary.totalArchived,
+            totalPruned: summary.totalPruned,
+            totalBytesCompressed: summary.totalBytesCompressed,
+            durationMs: summary.durationMs,
+          },
+          `[Worker] Audit log archival complete. Tenants: ${summary.processedTenants}/${summary.totalTenants}, Archived: ${summary.totalArchived}, Pruned: ${summary.totalPruned}, Compressed Bytes: ${summary.totalBytesCompressed} in ${summary.durationMs}ms`,
         );
         break;
       }
