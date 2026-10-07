@@ -44,6 +44,8 @@ export const searchRoutes: FastifyPluginAsync = async (app) => {
       const results = await searchService.globalSearch(query.q, tenantId, {
         type: query.type as SearchEntityType | "all",
         limit: query.limit,
+        userId: request.userId,
+        userRole: request.userRole,
       });
 
       return sendSuccess(reply, results);
