@@ -4,6 +4,7 @@ import type { PrismaClient } from "@pillar/database";
 import { prisma as defaultPrisma } from "@pillar/database";
 import { storageService } from "@/common/services/storage.service.js";
 import { logger } from "@/common/logger.js";
+import { pLimitMap } from "@/common/utils/async.util.js";
 
 const gzip = promisify(zlib.gzip);
 
@@ -11,6 +12,7 @@ export interface ArchivalOptions {
   retentionDays?: number;
   batchSize?: number;
   dryRun?: boolean;
+  concurrency?: number;
 }
 
 export interface TenantArchivalResult {
@@ -222,13 +224,21 @@ export class AuditArchivalService {
       select: { id: true },
     });
 
+    const concurrency = Math.max(
+      1,
+      options.concurrency ??
+        (process.env.AUDIT_ARCHIVAL_CONCURRENCY
+          ? parseInt(process.env.AUDIT_ARCHIVAL_CONCURRENCY, 10)
+          : 4),
+    );
+
     const results: TenantArchivalResult[] = [];
     let failedTenants = 0;
     let totalArchived = 0;
     let totalPruned = 0;
     let totalBytesCompressed = 0;
 
-    for (const tenant of tenants) {
+    await pLimitMap(tenants, concurrency, async (tenant) => {
       try {
         const result = await this.archiveTenantAuditLogs(
           tenant.id,
@@ -246,10 +256,10 @@ export class AuditArchivalService {
           "[AuditArchival] Failed to archive audit logs for tenant",
         );
       }
-    }
+    });
 
     const durationMs = Date.now() - startTime;
-    return {
+    const summary: GlobalArchivalSummary = {
       totalTenants: tenants.length,
       processedTenants: tenants.length - failedTenants,
       failedTenants,
@@ -260,5 +270,22 @@ export class AuditArchivalService {
       durationMs,
       results,
     };
+
+    logger.info(
+      {
+        totalTenants: summary.totalTenants,
+        processedTenants: summary.processedTenants,
+        failedTenants: summary.failedTenants,
+        totalArchived: summary.totalArchived,
+        totalPruned: summary.totalPruned,
+        totalBytesCompressed: summary.totalBytesCompressed,
+        concurrency,
+        dryRun: summary.dryRun,
+        durationMs,
+      },
+      `[AuditArchival] Global audit log archival completed across ${tenants.length} tenants (${summary.processedTenants} succeeded, ${summary.failedTenants} failed) in ${durationMs}ms`,
+    );
+
+    return summary;
   }
 }
