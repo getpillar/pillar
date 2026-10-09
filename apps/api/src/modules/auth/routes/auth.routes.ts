@@ -204,7 +204,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     "/refresh",
     {
       schema: {
-        body: refreshTokenSchema.optional(),
+        body: refreshTokenSchema,
       },
       config: {
         rateLimit: {
@@ -217,10 +217,12 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       const body =
         (request.body as
           | { refreshToken?: string; tenantId?: string }
-          | undefined) ?? {};
-      const refreshToken = request.cookies.refreshToken || body.refreshToken;
+          | undefined
+          | null) ?? {};
+      const refreshToken = request.cookies.refreshToken || body?.refreshToken;
       const targetTenantId =
-        (request.headers["x-tenant-id"] as string | undefined) || body.tenantId;
+        (request.headers["x-tenant-id"] as string | undefined) ||
+        body?.tenantId;
 
       if (!refreshToken) {
         return sendBadRequest(reply, "MISSING_TOKEN", "Refresh token required");
@@ -280,28 +282,19 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.post(
-    "/logout",
-    {
-      schema: {
-        body: refreshTokenSchema.optional(),
-      },
-    },
-    async (request, reply) => {
-      const body =
-        (request.body as { refreshToken?: string } | undefined) ?? {};
-      const refreshToken = request.cookies.refreshToken || body.refreshToken;
+  fastify.post("/logout", async (request, reply) => {
+    const body = (request.body as { refreshToken?: string } | undefined) ?? {};
+    const refreshToken = request.cookies.refreshToken || body.refreshToken;
 
-      if (refreshToken) {
-        const hashedToken = hashToken(refreshToken);
-        await AuthService.revokeRefreshTokenFamily(hashedToken);
-      }
+    if (refreshToken) {
+      const hashedToken = hashToken(refreshToken);
+      await AuthService.revokeRefreshTokenFamily(hashedToken);
+    }
 
-      reply.clearCookie("refreshToken", cookieOptions);
+    reply.clearCookie("refreshToken", cookieOptions);
 
-      return sendSuccess(reply, { loggedOut: true });
-    },
-  );
+    return sendSuccess(reply, { loggedOut: true });
+  });
 
   fastify.get(
     "/me",

@@ -39,10 +39,13 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-export const refreshTokenSchema = z.object({
-  refreshToken: z.string().optional(),
-  tenantId: z.string().uuid("Invalid tenant ID format").optional(),
-});
+export const refreshTokenSchema = z
+  .object({
+    refreshToken: z.string().optional(),
+    tenantId: z.string().uuid("Invalid tenant ID format").optional(),
+  })
+  .nullable()
+  .optional();
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 
 export const switchTenantSchema = z.object({
