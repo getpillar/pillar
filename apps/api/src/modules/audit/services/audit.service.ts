@@ -5,6 +5,19 @@ import type {
   RecordAuditDiff,
   RecordFieldChange,
 } from "@pillar/shared";
+import { formatCsvRow } from "@/common/utils/csv.util.js";
+
+const SENSITIVE_AUDIT_FIELDS = new Set([
+  "password",
+  "passwordHash",
+  "refreshToken",
+  "token",
+  "secret",
+  "apiKey",
+  "privateKey",
+  "accessKey",
+  "ssn",
+]);
 
 export class AuditService {
   static async listAuditLogs(tenantId: string, query: GetAuditLogsQuery) {
@@ -99,10 +112,11 @@ export class AuditService {
         const newVal = newObj[key];
 
         if (JSON.stringify(oldVal) !== JSON.stringify(newVal)) {
+          const isSensitive = SENSITIVE_AUDIT_FIELDS.has(key);
           changes.push({
             field: key,
-            oldValue: oldVal ?? null,
-            newValue: newVal ?? null,
+            oldValue: isSensitive ? "[REDACTED]" : (oldVal ?? null),
+            newValue: isSensitive ? "[REDACTED]" : (newVal ?? null),
           });
         }
       }
@@ -151,9 +165,7 @@ export class AuditService {
 
     const csvContent = [
       headers.join(","),
-      ...rows.map((row) =>
-        row.map((field) => `"${String(field).replace(/"/g, '""')}"`).join(","),
-      ),
+      ...rows.map((row) => formatCsvRow(row)),
     ].join("\n");
 
     return csvContent;
