@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
+import { Role } from "@pillar/shared";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   getProjectEVMMetrics,
   getPortfolioEVMMetrics,
@@ -10,6 +12,7 @@ import {
   sendNotFound,
   sendBadRequest,
 } from "@/common/utils/response.util.js";
+import { NotFoundError } from "@/common/errors.js";
 
 export const evmRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -21,7 +24,7 @@ export const evmRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
+      const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
 
       try {
@@ -29,8 +32,9 @@ export const evmRoutes: FastifyPluginAsync = async (fastify) => {
         return sendSuccess(reply, result.data);
       } catch (error: unknown) {
         if (
-          error instanceof Error &&
-          error.message.includes("Project not found")
+          error instanceof NotFoundError ||
+          (error instanceof Error &&
+            error.message.includes("Project not found"))
         ) {
           return sendNotFound(reply, "Project");
         }
@@ -47,7 +51,12 @@ export const evmRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/evm/portfolio",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [
+        requireTenant,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
