@@ -37,10 +37,11 @@ describe("Auth Routes — Cookie Security & Staging Secure Flag (P1-11)", () => 
   });
 
   describe("cookieOptions structure", () => {
-    it("has httpOnly, strict sameSite, and restricted path", () => {
+    it("has httpOnly, strict sameSite, restricted path, and persistent maxAge", () => {
       expect(cookieOptions.httpOnly).toBe(true);
       expect(cookieOptions.sameSite).toBe("strict");
       expect(cookieOptions.path).toBe("/api/v1/auth");
+      expect(cookieOptions.maxAge).toBeGreaterThan(0);
     });
 
     it("resolves secure to true when process.env.NODE_ENV is staging", () => {

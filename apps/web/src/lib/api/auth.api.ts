@@ -1,4 +1,9 @@
 import { api } from "@/lib/api/core";
+import type {
+  ChangePasswordPayload,
+  ForgotPasswordPayload,
+  ResetPasswordPayload,
+} from "@pillar/shared";
 
 // Auth API
 export const authApi = {
@@ -11,6 +16,7 @@ export const authApi = {
     tenantName?: string;
   }) => api.post("/auth/register", data),
   me: () => api.get("/auth/me"),
+  logout: () => api.post("/auth/logout"),
   switchTenant: (tenantId: string) =>
     api.post<{
       success: boolean;
@@ -20,4 +26,19 @@ export const authApi = {
         tokens: { accessToken: string; expiresIn: number };
       };
     }>("/auth/switch-tenant", { tenantId }),
+  changePassword: (data: ChangePasswordPayload) =>
+    api.post<{ success: boolean; data: { message: string } }>(
+      "/auth/change-password",
+      data,
+    ),
+  forgotPassword: (data: ForgotPasswordPayload) =>
+    api.post<{ success: boolean; data: { message: string } }>(
+      "/auth/forgot-password",
+      data,
+    ),
+  resetPassword: (data: ResetPasswordPayload) =>
+    api.post<{ success: boolean; data: { message: string } }>(
+      "/auth/reset-password",
+      data,
+    ),
 };
