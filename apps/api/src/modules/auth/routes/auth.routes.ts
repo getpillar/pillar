@@ -1,14 +1,22 @@
 import type { FastifyPluginAsync } from "fastify";
-
-import { z } from "zod";
 import rateLimit from "@fastify/rate-limit";
-import { Role, SwitchTenantSchema } from "@pillar/shared";
+import { Role } from "@pillar/shared";
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
-import { hashToken } from "@/common/utils/token.util.js";
+import { hashToken, parseDurationToMs } from "@/common/utils/token.util.js";
 import { redis } from "@/common/redis.js";
-import { serverConfig } from "@pillar/config";
+import { serverConfig, authConfig } from "@pillar/config";
+import { validatorCompiler } from "fastify-type-provider-zod";
 import * as AuthService from "@/modules/auth/services/auth.service.js";
 import type { UserWithMemberships } from "@/modules/auth/services/auth.service.js";
+import {
+  registerSchema,
+  loginSchema,
+  refreshTokenSchema,
+  switchTenantSchema,
+  changePasswordSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from "@/modules/auth/schemas/auth.schemas.js";
 import {
   sendSuccess,
   sendCreated,
@@ -40,33 +48,19 @@ export const cookieOptions = {
   },
   sameSite: "strict" as const,
   path: "/api/v1/auth",
+  get maxAge(): number {
+    return Math.floor(
+      parseDurationToMs(authConfig.refreshTokenExpiresIn) / 1000,
+    );
+  },
 };
 
 const loginBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
-
-const registerSchema = z.object({
-  email: z.string().email(),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
-    .regex(/[a-z]/, "Password must contain at least one lowercase letter")
-    .regex(/[0-9]/, "Password must contain at least one number")
-    .regex(
-      /[^a-zA-Z0-9]/,
-      "Password must contain at least one special character",
-    ),
-  name: z.string().min(2),
-  tenantName: z.string().min(2),
-});
-
-const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string(),
-  tenantId: z.string().uuid().optional(),
-});
+const passwordResetLimiter = new RateLimiter(5, 10 * 60 * 1000); // 5 reset requests per 10 minutes per IP
 
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.setValidatorCompiler(validatorCompiler);
+
   await fastify.register(rateLimit, {
     ...(!serverConfig.isTest ? { redis } : {}),
     max: 100,
@@ -75,50 +69,65 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     keyGenerator: (request) => request.ip || "",
   });
 
-  fastify.post("/register", async (request, reply) => {
-    const body = registerSchema.parse(request.body);
-
-    const result = await AuthService.registerUser(
-      body,
-      fastify.jwt.sign.bind(fastify.jwt),
-    );
-
-    if (result.error === "USER_EXISTS") {
-      return sendConflict(reply, "USER_EXISTS", "User already exists");
-    }
-
-    if (!result.data) {
-      return sendBadRequest(reply, "INTERNAL_ERROR", "Failed to register user");
-    }
-
-    const { user, tenant, tokens } = result.data;
-
-    reply.setCookie("refreshToken", tokens.refreshToken, cookieOptions);
-
-    return sendCreated(reply, {
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        memberships: [
-          {
-            tenantId: tenant.id,
-            tenantName: tenant.name,
-            role: Role.Owner,
-          },
-        ],
+  fastify.post(
+    "/register",
+    {
+      schema: {
+        body: registerSchema,
       },
-      tenantId: tenant.id,
-      tokens: {
-        accessToken: tokens.accessToken,
-        expiresIn: tokens.expiresIn,
-      },
-    });
-  });
+    },
+    async (request, reply) => {
+      const body = registerSchema.parse(request.body);
+
+      const result = await AuthService.registerUser(
+        body,
+        fastify.jwt.sign.bind(fastify.jwt),
+      );
+
+      if (result.error === "USER_EXISTS") {
+        return sendConflict(reply, "USER_EXISTS", "User already exists");
+      }
+
+      if (!result.data) {
+        return sendBadRequest(
+          reply,
+          "INTERNAL_ERROR",
+          "Failed to register user",
+        );
+      }
+
+      const { user, tenant, tokens } = result.data;
+
+      reply.setCookie("refreshToken", tokens.refreshToken, cookieOptions);
+
+      return sendCreated(reply, {
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          memberships: [
+            {
+              tenantId: tenant.id,
+              tenantName: tenant.name,
+              role: Role.Owner,
+            },
+          ],
+        },
+        tenantId: tenant.id,
+        tokens: {
+          accessToken: tokens.accessToken,
+          expiresIn: tokens.expiresIn,
+        },
+      });
+    },
+  );
 
   fastify.post(
     "/login",
     {
+      schema: {
+        body: loginSchema,
+      },
       config: {
         rateLimit: {
           max: 5,
@@ -147,6 +156,14 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
           reply,
           "INVALID_CREDENTIALS",
           "Invalid email or password",
+        );
+      }
+
+      if (result.error === "ACCOUNT_DEACTIVATED") {
+        return sendForbidden(
+          reply,
+          "ACCOUNT_DEACTIVATED",
+          "Account has been deactivated. Please contact your administrator.",
         );
       }
 
@@ -186,6 +203,9 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/refresh",
     {
+      schema: {
+        body: refreshTokenSchema.optional(),
+      },
       config: {
         rateLimit: {
           max: 10,
@@ -194,7 +214,14 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const refreshToken = request.cookies.refreshToken;
+      const body =
+        (request.body as
+          | { refreshToken?: string; tenantId?: string }
+          | undefined) ?? {};
+      const refreshToken = request.cookies.refreshToken || body.refreshToken;
+      const targetTenantId =
+        (request.headers["x-tenant-id"] as string | undefined) || body.tenantId;
+
       if (!refreshToken) {
         return sendBadRequest(reply, "MISSING_TOKEN", "Refresh token required");
       }
@@ -203,6 +230,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await AuthService.verifyRefreshToken(
         hashedToken,
         fastify.jwt.sign.bind(fastify.jwt),
+        targetTenantId,
       );
 
       if (result.error === "INVALID_TOKEN") {
@@ -215,6 +243,22 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "USER_NOT_FOUND") {
         return sendUnauthorized(reply, "USER_NOT_FOUND", "User not found");
+      }
+
+      if (result.error === "ACCOUNT_DEACTIVATED") {
+        return sendUnauthorized(
+          reply,
+          "ACCOUNT_DEACTIVATED",
+          "Account has been deactivated",
+        );
+      }
+
+      if (result.error === "TENANT_ACCESS_DENIED") {
+        return sendForbidden(
+          reply,
+          "TENANT_ACCESS_DENIED",
+          "User has no active membership in requested organization",
+        );
       }
 
       if (result.error === "NO_TENANT" || !result.data) {
@@ -236,19 +280,28 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.post("/logout", async (request, reply) => {
-    const refreshToken = request.cookies.refreshToken;
-    if (!refreshToken) {
-      return sendBadRequest(reply, "MISSING_TOKEN", "Refresh token required");
-    }
+  fastify.post(
+    "/logout",
+    {
+      schema: {
+        body: refreshTokenSchema.optional(),
+      },
+    },
+    async (request, reply) => {
+      const body =
+        (request.body as { refreshToken?: string } | undefined) ?? {};
+      const refreshToken = request.cookies.refreshToken || body.refreshToken;
 
-    const hashedToken = hashToken(refreshToken);
-    await AuthService.revokeRefreshTokenFamily(hashedToken);
+      if (refreshToken) {
+        const hashedToken = hashToken(refreshToken);
+        await AuthService.revokeRefreshTokenFamily(hashedToken);
+      }
 
-    reply.clearCookie("refreshToken", cookieOptions);
+      reply.clearCookie("refreshToken", cookieOptions);
 
-    return sendSuccess(reply, undefined);
-  });
+      return sendSuccess(reply, { loggedOut: true });
+    },
+  );
 
   fastify.get(
     "/me",
@@ -262,7 +315,14 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       await request.jwtVerify();
-      const userId = request.userId;
+      const decoded = request.user as
+        | { sub?: string; tenantId?: string }
+        | undefined;
+      const userId = request.userId || decoded?.sub;
+      const activeTenantId =
+        request.tenantId ||
+        (request.headers["x-tenant-id"] as string | undefined) ||
+        decoded?.tenantId;
 
       if (!userId) {
         return sendUnauthorized(reply, "UNAUTHORIZED", "Not authenticated");
@@ -275,12 +335,20 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const user = result.data;
+      const activeMembership =
+        user.memberships.find((m) => m.tenantId === activeTenantId) ||
+        user.memberships[0];
 
       return sendSuccess(reply, {
         id: user.id,
         email: user.email,
         name: user.name,
         avatarUrl: user.avatarUrl,
+        phone: user.phone,
+        isActive: user.isActive,
+        currentTenantId: activeMembership?.tenantId ?? null,
+        currentRole: request.userRole ?? activeMembership?.role ?? null,
+        permissions: request.userPermissions ?? [],
         memberships: user.memberships.map(
           (m: UserWithMemberships["memberships"][number]) => ({
             tenantId: m.tenantId,
@@ -296,6 +364,9 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/switch-tenant",
     {
+      schema: {
+        body: switchTenantSchema,
+      },
       config: {
         rateLimit: {
           max: 20,
@@ -305,13 +376,14 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       await request.jwtVerify();
-      const userId = request.userId;
+      const decoded = request.user as { sub?: string } | undefined;
+      const userId = request.userId || decoded?.sub;
 
       if (!userId) {
         return sendUnauthorized(reply, "UNAUTHORIZED", "Not authenticated");
       }
 
-      const { tenantId } = SwitchTenantSchema.parse(request.body);
+      const { tenantId } = switchTenantSchema.parse(request.body);
 
       const result = await AuthService.switchTenant(
         userId,
@@ -323,6 +395,14 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         return sendUnauthorized(reply, "USER_NOT_FOUND", "User not found");
       }
 
+      if (result.error === "ACCOUNT_DEACTIVATED") {
+        return sendForbidden(
+          reply,
+          "ACCOUNT_DEACTIVATED",
+          "Account has been deactivated",
+        );
+      }
+
       if (result.error === "TENANT_ACCESS_DENIED" || !result.data) {
         return sendForbidden(
           reply,
@@ -332,6 +412,145 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/change-password",
+    {
+      schema: {
+        body: changePasswordSchema,
+      },
+      config: {
+        rateLimit: {
+          max: 5,
+          timeWindow: "5 minutes",
+        },
+      },
+    },
+    async (request, reply) => {
+      await request.jwtVerify();
+      const decoded = request.user as
+        | { sub?: string; tenantId?: string }
+        | undefined;
+      const userId = request.userId || decoded?.sub;
+      const tenantId = request.tenantId || decoded?.tenantId;
+
+      if (!userId) {
+        return sendUnauthorized(reply, "UNAUTHORIZED", "Not authenticated");
+      }
+
+      const body = changePasswordSchema.parse(request.body);
+
+      const result = await AuthService.changePassword(
+        userId,
+        body.currentPassword,
+        body.newPassword,
+        tenantId,
+      );
+
+      if (result.error === "INVALID_CREDENTIALS") {
+        return sendUnauthorized(
+          reply,
+          "INVALID_CREDENTIALS",
+          "Current password is incorrect",
+        );
+      }
+
+      if (result.error === "ACCOUNT_DEACTIVATED") {
+        return sendForbidden(
+          reply,
+          "ACCOUNT_DEACTIVATED",
+          "Account has been deactivated",
+        );
+      }
+
+      if (result.error === "USER_NOT_FOUND") {
+        return sendNotFound(reply, "User");
+      }
+
+      reply.clearCookie("refreshToken", cookieOptions);
+
+      return sendSuccess(reply, {
+        message:
+          "Password updated successfully. Please log in with your new password.",
+      });
+    },
+  );
+
+  fastify.post(
+    "/forgot-password",
+    {
+      schema: {
+        body: forgotPasswordSchema,
+      },
+      config: {
+        rateLimit: {
+          max: 5,
+          timeWindow: "10 minutes",
+        },
+      },
+    },
+    async (request, reply) => {
+      if (!(await passwordResetLimiter.check(request.ip))) {
+        return sendTooManyRequests(
+          reply,
+          "TOO_MANY_REQUESTS",
+          "Too many password reset attempts. Please try again later.",
+        );
+      }
+
+      const body = forgotPasswordSchema.parse(request.body);
+
+      await AuthService.requestPasswordReset(body.email);
+
+      return sendSuccess(reply, {
+        message:
+          "If an account exists with that email, password reset instructions have been dispatched.",
+      });
+    },
+  );
+
+  fastify.post(
+    "/reset-password",
+    {
+      schema: {
+        body: resetPasswordSchema,
+      },
+      config: {
+        rateLimit: {
+          max: 5,
+          timeWindow: "10 minutes",
+        },
+      },
+    },
+    async (request, reply) => {
+      if (!(await passwordResetLimiter.check(request.ip))) {
+        return sendTooManyRequests(
+          reply,
+          "TOO_MANY_REQUESTS",
+          "Too many password reset attempts. Please try again later.",
+        );
+      }
+
+      const body = resetPasswordSchema.parse(request.body);
+
+      const result = await AuthService.resetPassword(body.token, body.password);
+
+      if (result.error === "INVALID_OR_EXPIRED_TOKEN") {
+        return sendBadRequest(
+          reply,
+          "INVALID_OR_EXPIRED_TOKEN",
+          "Password reset token is invalid or has expired",
+        );
+      }
+
+      reply.clearCookie("refreshToken", cookieOptions);
+
+      return sendSuccess(reply, {
+        message:
+          "Password reset successfully. Please log in with your new password.",
+      });
     },
   );
 };

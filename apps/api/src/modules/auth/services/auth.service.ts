@@ -1,10 +1,12 @@
+import crypto from "node:crypto";
 import * as argon2 from "argon2";
 import { runInTransaction, prisma, type PrismaClient } from "@pillar/database";
 import { logger } from "@/common/logger.js";
 import type { Prisma } from "@pillar/database";
-import { authConfig } from "@pillar/config";
-import { PlanTier, SubscriptionStatus } from "@pillar/shared";
-import { issueRefreshToken } from "@/common/utils/token.util.js";
+import { authConfig, serverConfig } from "@pillar/config";
+import { Role, PlanTier, SubscriptionStatus } from "@pillar/shared";
+import { issueRefreshToken, hashToken } from "@/common/utils/token.util.js";
+import { redis } from "@/common/redis.js";
 import { TTLCache } from "@/common/utils/cache.util.js";
 
 export { assertTenantSeatLimit } from "@/modules/invitations/services/invitation.service.js";
@@ -17,6 +19,31 @@ export type UserWithMemberships = Prisma.UserGetPayload<{
 
 const DUMMY_PASSWORD_HASH =
   "$argon2id$v=19$m=65536,t=3,p=4$c29tZXJhbmRvbXNhbHQ$YXJnb24yaWRoYXNob3V0cHV0Zm9yZHVtbXk";
+
+async function recordAuthAuditLog(params: {
+  tenantId?: string;
+  userId?: string;
+  action: string;
+  details?: Record<string, unknown>;
+}) {
+  if (!params.tenantId) return;
+  try {
+    if (typeof prisma.systemAuditLog?.create === "function") {
+      await prisma.systemAuditLog.create({
+        data: {
+          tenantId: params.tenantId,
+          userId: params.userId,
+          action: params.action,
+          model: "User",
+          recordId: params.userId || "system",
+          newData: (params.details || {}) as Prisma.InputJsonValue,
+        },
+      });
+    }
+  } catch (err) {
+    logger.warn({ err, params }, "Failed to record auth audit log");
+  }
+}
 
 function slugifyTenantName(value: string): string {
   return value
@@ -59,12 +86,16 @@ export const registerUser = async (
     options?: Record<string, unknown>,
   ) => string,
 ) => {
+  const normalizedEmail = email.trim().toLowerCase();
   const existingUser = await prisma.user.findUnique({
-    where: { email },
+    where: { email: normalizedEmail },
   });
 
   if (existingUser) {
-    logger.warn({ email }, "Registration failed: User already exists");
+    logger.warn(
+      { email: normalizedEmail },
+      "Registration failed: User already exists",
+    );
     return { error: "USER_EXISTS" };
   }
 
@@ -76,7 +107,7 @@ export const registerUser = async (
     try {
       const result = await runInTransaction(async (tx) => {
         const user = await tx.user.create({
-          data: { email, passwordHash, name },
+          data: { email: normalizedEmail, passwordHash, name },
         });
 
         const tenantSlug = await generateUniqueTenantSlug(tx, tenantName);
@@ -86,7 +117,7 @@ export const registerUser = async (
         });
 
         await tx.tenantMembership.create({
-          data: { tenantId: tenant.id, userId: user.id, role: "owner" },
+          data: { tenantId: tenant.id, userId: user.id, role: Role.Owner },
         });
 
         if (tx.subscription && typeof tx.subscription.create === "function") {
@@ -123,6 +154,13 @@ export const registerUser = async (
         { expiresIn: authConfig.jwtExpiresIn },
       );
       const refreshToken = await issueRefreshToken(prisma, result.user.id);
+
+      await recordAuthAuditLog({
+        tenantId: result.tenant.id,
+        userId: result.user.id,
+        action: "USER_REGISTER",
+        details: { email: normalizedEmail, tenantName },
+      });
 
       return {
         data: {
@@ -170,8 +208,9 @@ export const loginUser = async (
     options?: Record<string, unknown>,
   ) => string,
 ) => {
+  const normalizedEmail = email.trim().toLowerCase();
   const user = await prisma.user.findUnique({
-    where: { email },
+    where: { email: normalizedEmail },
     include: {
       memberships: {
         include: { tenant: true },
@@ -190,8 +229,16 @@ export const loginUser = async (
   }
 
   if (!user || !user.passwordHash || !validPassword) {
-    logger.warn({ email }, "Login failed: Invalid credentials");
+    logger.warn(
+      { email: normalizedEmail },
+      "Login failed: Invalid credentials",
+    );
     return { error: "INVALID_CREDENTIALS" };
+  }
+
+  if (user.isActive === false) {
+    logger.warn({ userId: user.id }, "Login failed: Account is deactivated");
+    return { error: "ACCOUNT_DEACTIVATED" };
   }
 
   const defaultMembership =
@@ -222,6 +269,14 @@ export const loginUser = async (
     { userId: user.id, tenantId: defaultMembership.tenantId },
     "User logged in successfully",
   );
+
+  await recordAuthAuditLog({
+    tenantId: defaultMembership.tenantId,
+    userId: user.id,
+    action: "USER_LOGIN",
+    details: { email: normalizedEmail },
+  });
+
   return {
     data: {
       user,
@@ -256,6 +311,7 @@ export const verifyRefreshToken = async (
     payload: Record<string, unknown>,
     options?: Record<string, unknown>,
   ) => string,
+  targetTenantId?: string,
 ) => {
   const storedToken = await prisma.refreshToken.findUnique({
     where: { token: hashedToken },
@@ -266,11 +322,7 @@ export const verifyRefreshToken = async (
   }
 
   // Token family tracking: if the token is already revoked, check if it's within the grace period.
-  // Concurrently firing requests (e.g., multiple browser tabs or rapid API calls) may reuse the
-  // previous token within a short window before the new cookie is stored.
   if (storedToken.revokedAt) {
-    // If the entire family has been revoked (e.g., user logged out or family compromised),
-    // immediately reject without allowing grace period.
     const hasActiveTokenInFamily =
       typeof prisma.refreshToken.findFirst === "function"
         ? await prisma.refreshToken.findFirst({
@@ -323,12 +375,36 @@ export const verifyRefreshToken = async (
     return { error: "USER_NOT_FOUND" };
   }
 
-  const defaultMembership = user.memberships[0];
-  if (!defaultMembership) {
+  if (user.isActive === false) {
+    logger.warn(
+      { userId: user.id },
+      "Refresh token attempted for deactivated user. Revoking token family.",
+    );
+    await prisma.refreshToken.updateMany({
+      where: { familyId: storedToken.familyId },
+      data: { revokedAt: new Date() },
+    });
+    return { error: "ACCOUNT_DEACTIVATED" };
+  }
+
+  let selectedMembership = user.memberships[0];
+  if (targetTenantId) {
+    const matched = user.memberships.find((m) => m.tenantId === targetTenantId);
+    if (!matched) {
+      logger.warn(
+        { userId: user.id, targetTenantId },
+        "Refresh token tenant mismatch: user is not a member of target tenant",
+      );
+      return { error: "TENANT_ACCESS_DENIED" };
+    }
+    selectedMembership = matched;
+  }
+
+  if (!selectedMembership) {
     return { error: "NO_TENANT" };
   }
 
-  // Only set revokedAt if not already revoked (preserves original revocation timestamp to prevent sliding window exploits)
+  // Only set revokedAt if not already revoked
   if (!storedToken.revokedAt) {
     await prisma.refreshToken.update({
       where: { id: storedToken.id },
@@ -337,7 +413,7 @@ export const verifyRefreshToken = async (
   }
 
   const accessToken = signJwt(
-    { sub: user.id, tenantId: defaultMembership.tenantId },
+    { sub: user.id, tenantId: selectedMembership.tenantId },
     { expiresIn: authConfig.jwtExpiresIn },
   );
   const newRefreshToken = await issueRefreshToken(
@@ -349,7 +425,7 @@ export const verifyRefreshToken = async (
   return {
     data: {
       user,
-      defaultMembership,
+      defaultMembership: selectedMembership,
       familyId: storedToken.familyId,
       tokens: { accessToken, refreshToken: newRefreshToken, expiresIn: 900 },
     },
@@ -403,6 +479,10 @@ export const switchTenant = async (
     return { error: "USER_NOT_FOUND" as const };
   }
 
+  if (user.isActive === false) {
+    return { error: "ACCOUNT_DEACTIVATED" as const };
+  }
+
   const membership = user.memberships.find(
     (m) => m.tenantId === targetTenantId,
   );
@@ -424,6 +504,13 @@ export const switchTenant = async (
     "User switched tenant successfully",
   );
 
+  await recordAuthAuditLog({
+    tenantId: membership.tenantId,
+    userId: user.id,
+    action: "TENANT_SWITCH",
+    details: { targetTenantId },
+  });
+
   return {
     data: {
       tenantId: membership.tenantId,
@@ -431,6 +518,173 @@ export const switchTenant = async (
       tokens: { accessToken, expiresIn: 900 },
     },
   };
+};
+
+export const changePassword = async (
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+  tenantId?: string,
+) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { memberships: true },
+  });
+
+  if (!user || !user.passwordHash) {
+    return { error: "USER_NOT_FOUND" as const };
+  }
+
+  if (user.isActive === false) {
+    return { error: "ACCOUNT_DEACTIVATED" as const };
+  }
+
+  let valid = false;
+  try {
+    valid = await argon2.verify(user.passwordHash, currentPassword);
+  } catch (err) {
+    logger.error(err, "Error verifying current password");
+    valid = false;
+  }
+
+  if (!valid) {
+    return { error: "INVALID_CREDENTIALS" as const };
+  }
+
+  const newPasswordHash = await argon2.hash(newPassword);
+
+  await runInTransaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { passwordHash: newPasswordHash },
+    });
+
+    // Revoke all existing refresh tokens to invalidate other active sessions
+    await tx.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  });
+
+  userProfileCache.delete(userId);
+
+  const effectiveTenantId = tenantId || user.memberships[0]?.tenantId;
+  await recordAuthAuditLog({
+    tenantId: effectiveTenantId,
+    userId,
+    action: "PASSWORD_CHANGE",
+    details: { timestamp: new Date().toISOString() },
+  });
+
+  logger.info({ userId }, "User password changed successfully");
+  return { success: true };
+};
+
+export const requestPasswordReset = async (email: string) => {
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    include: { memberships: true },
+  });
+
+  if (!user || user.isActive === false) {
+    // Avoid user enumeration by returning success
+    logger.info(
+      { email: normalizedEmail },
+      "Password reset requested for nonexistent or deactivated user",
+    );
+    return { success: true };
+  }
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const hashed = hashToken(rawToken);
+
+  // Store in Redis with 1 hour TTL (3600 seconds)
+  const redisKey = `pwd-reset:${hashed}`;
+  try {
+    await redis.set(redisKey, user.id, "EX", 3600);
+  } catch (err) {
+    logger.error(
+      { err, userId: user.id },
+      "Failed to store password reset token in Redis",
+    );
+    throw err;
+  }
+
+  logger.info(
+    { userId: user.id, email: normalizedEmail },
+    "Password reset token generated and stored in Redis",
+  );
+
+  const primaryTenantId = user.memberships[0]?.tenantId;
+  await recordAuthAuditLog({
+    tenantId: primaryTenantId,
+    userId: user.id,
+    action: "PASSWORD_RESET_REQUESTED",
+    details: { email: normalizedEmail },
+  });
+
+  return {
+    success: true,
+    resetToken:
+      serverConfig.isDev || serverConfig.isTest ? rawToken : undefined,
+  };
+};
+
+export const resetPassword = async (token: string, newPassword: string) => {
+  const hashed = hashToken(token);
+  const redisKey = `pwd-reset:${hashed}`;
+  const userId = await redis.get(redisKey);
+
+  if (!userId) {
+    return { error: "INVALID_OR_EXPIRED_TOKEN" as const };
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { memberships: true },
+  });
+
+  if (!user || user.isActive === false) {
+    return { error: "INVALID_OR_EXPIRED_TOKEN" as const };
+  }
+
+  const newPasswordHash = await argon2.hash(newPassword);
+
+  await runInTransaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { passwordHash: newPasswordHash },
+    });
+
+    // Revoke all existing refresh tokens
+    await tx.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  });
+
+  try {
+    await redis.del(redisKey);
+  } catch (err) {
+    logger.warn(
+      { err, redisKey },
+      "Failed to delete password reset token from Redis",
+    );
+  }
+
+  userProfileCache.delete(userId);
+
+  const primaryTenantId = user.memberships[0]?.tenantId;
+  await recordAuthAuditLog({
+    tenantId: primaryTenantId,
+    userId,
+    action: "PASSWORD_RESET_COMPLETED",
+    details: { timestamp: new Date().toISOString() },
+  });
+
+  logger.info({ userId }, "Password reset completed successfully");
+  return { success: true };
 };
 
 export interface TokenCleanupOptions {

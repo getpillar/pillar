@@ -122,7 +122,7 @@ export interface Tenant {
 
 export const LoginSchema = z.object({
   email: z.string().email(),
-  password: z.string(),
+  password: z.string().min(1).max(128),
   tenantId: z.string().uuid().optional(),
 });
 export type LoginPayload = z.infer<typeof LoginSchema>;
@@ -131,3 +131,64 @@ export const SwitchTenantSchema = z.object({
   tenantId: z.string().uuid(),
 });
 export type SwitchTenantPayload = z.infer<typeof SwitchTenantSchema>;
+
+export const RegisterSchema = z.object({
+  email: z.string().email(),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password cannot exceed 128 characters")
+    .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+    .regex(/[a-z]/, "Password must contain at least one lowercase letter")
+    .regex(/[0-9]/, "Password must contain at least one number")
+    .regex(
+      /[^a-zA-Z0-9]/,
+      "Password must contain at least one special character",
+    ),
+  name: z.string().min(2).max(100),
+  tenantName: z.string().min(2).max(100),
+});
+export type RegisterPayload = z.infer<typeof RegisterSchema>;
+
+export const ChangePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password cannot exceed 128 characters")
+    .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+    .regex(/[a-z]/, "Password must contain at least one lowercase letter")
+    .regex(/[0-9]/, "Password must contain at least one number")
+    .regex(
+      /[^a-zA-Z0-9]/,
+      "Password must contain at least one special character",
+    ),
+});
+export type ChangePasswordPayload = z.infer<typeof ChangePasswordSchema>;
+
+export const ForgotPasswordSchema = z.object({
+  email: z.string().email(),
+});
+export type ForgotPasswordPayload = z.infer<typeof ForgotPasswordSchema>;
+
+export const ResetPasswordSchema = z.object({
+  token: z.string().min(1),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password cannot exceed 128 characters")
+    .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+    .regex(/[a-z]/, "Password must contain at least one lowercase letter")
+    .regex(/[0-9]/, "Password must contain at least one number")
+    .regex(
+      /[^a-zA-Z0-9]/,
+      "Password must contain at least one special character",
+    ),
+});
+export type ResetPasswordPayload = z.infer<typeof ResetPasswordSchema>;
+
+export const RefreshTokenSchema = z.object({
+  refreshToken: z.string().optional(),
+  tenantId: z.string().uuid().optional(),
+});
+export type RefreshTokenPayload = z.infer<typeof RefreshTokenSchema>;
