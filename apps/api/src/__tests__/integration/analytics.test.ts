@@ -47,7 +47,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       expect(response.statusCode).toBe(200);
       const body = response.json();
       expect(body.success).toBe(true);
-      expect(body.data).toHaveProperty("metrics");
+      expect(body.data).toHaveProperty("overview");
       expect(body.data).toHaveProperty("projectBreakdown");
     });
   });
