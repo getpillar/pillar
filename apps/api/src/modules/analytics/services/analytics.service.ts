@@ -8,6 +8,7 @@ import {
 import { logger } from "@/common/logger.js";
 import { stringify } from "csv-stringify/sync";
 import { cacheService } from "@/plugins/cache.plugin.js";
+import { sanitizeRecordForCsv } from "@/common/utils/csv.util.js";
 
 const withTimeout = <T>(
   promise: Promise<T>,
@@ -64,7 +65,7 @@ export const getAnalyticsSummary = async (tenantId: string) => {
         _count: { select: { tasks: true } },
       },
       orderBy: { createdAt: "desc" },
-      take: 50,
+      take: 200,
     }),
     prisma.budgetItem.groupBy({
       by: ["projectId"],
@@ -571,6 +572,7 @@ export const exportAnalytics = async (
     throw new Error(`Unsupported export type: ${String(type)}`);
   }
 
-  // Convert objects to CSV string
-  return stringify(records, { header: true });
+  // Sanitize all cells against CSV formula injection (CWE-1236)
+  const sanitizedRecords = records.map((r) => sanitizeRecordForCsv(r));
+  return stringify(sanitizedRecords, { header: true });
 };
