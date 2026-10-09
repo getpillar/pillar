@@ -1,4 +1,4 @@
-import { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { getAuditLogsQuerySchema, Role } from "@pillar/shared";
 import { AuditService } from "../services/audit.service.js";
@@ -13,8 +13,8 @@ const archiveBodySchema = z.object({
 });
 
 const recordParamSchema = z.object({
-  model: z.string(),
-  recordId: z.string(),
+  model: z.string().min(1, "Model name is required"),
+  recordId: z.string().min(1, "Record ID is required"),
 });
 
 export const auditRoutes: FastifyPluginAsync = async (fastify) => {
@@ -22,10 +22,18 @@ export const auditRoutes: FastifyPluginAsync = async (fastify) => {
     "/archive",
     {
       preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        body: archiveBodySchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const body = archiveBodySchema.parse(request.body || {});
+      const body = (request.body as z.infer<typeof archiveBodySchema>) || {};
+
+      request.log.info(
+        { tenantId, body, userId: request.userId },
+        "[AuditRoutes] Audit log archival triggered",
+      );
 
       const { AuditArchivalService } =
         await import("../services/audit-archival.service.js");
@@ -41,10 +49,13 @@ export const auditRoutes: FastifyPluginAsync = async (fastify) => {
     "/",
     {
       preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        querystring: getAuditLogsQuerySchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = getAuditLogsQuerySchema.parse(request.query);
+      const query = request.query as z.infer<typeof getAuditLogsQuerySchema>;
 
       const result = await AuditService.listAuditLogs(tenantId, query);
       return sendSuccess(reply, result);
@@ -54,11 +65,19 @@ export const auditRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/records/:model/:recordId",
     {
-      preHandler: [requireTenant],
+      preHandler: [
+        requireTenant,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+      schema: {
+        params: recordParamSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const { model, recordId } = recordParamSchema.parse(request.params);
+      const { model, recordId } = request.params as z.infer<
+        typeof recordParamSchema
+      >;
 
       const result = await AuditService.getRecordHistory(
         tenantId,
@@ -73,15 +92,19 @@ export const auditRoutes: FastifyPluginAsync = async (fastify) => {
     "/export",
     {
       preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        querystring: getAuditLogsQuerySchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = getAuditLogsQuerySchema.parse(request.query);
+      const query = request.query as z.infer<typeof getAuditLogsQuerySchema>;
 
       const csvData = await AuditService.exportAuditLogsCsv(tenantId, query);
 
-      reply
-        .header("Content-Type", "text/csv")
+      return reply
+        .header("Content-Type", "text/csv; charset=utf-8")
+        .header("X-Content-Type-Options", "nosniff")
         .header(
           "Content-Disposition",
           `attachment; filename="audit_compliance_report_${Date.now()}.csv"`,
