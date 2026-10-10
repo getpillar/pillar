@@ -5,6 +5,9 @@ import type {
   CreateCheckoutSessionRequest,
   CreateCheckoutSessionResponse,
   CreatePortalSessionResponse,
+  PlanCatalogItem,
+  BillingInvoiceDTO,
+  CancelSubscriptionResponse,
 } from "@pillar/shared";
 import { PlanTier, SubscriptionStatus } from "@pillar/shared";
 import { invalidateTenantEntitlementsCache } from "@/plugins/entitlement.plugin.js";
@@ -13,34 +16,77 @@ const STRIPE_API_BASE = "https://api.stripe.com/v1";
 
 function isLiveStripeConfigured(): boolean {
   return Boolean(
+    !serverConfig.isTest &&
     stripeConfig.secretKey &&
     !stripeConfig.secretKey.includes("placeholder") &&
+    !stripeConfig.secretKey.includes("mock") &&
     stripeConfig.secretKey.startsWith("sk_"),
   );
 }
 
 /**
- * Executes an authenticated request to the Stripe REST API.
+ * Resolves a redirect URL to an absolute URL ensuring Stripe receives a valid full URI.
+ * Relative URLs are prepended with the trusted frontend base URL.
+ */
+export function resolveAbsoluteRedirectUrl(
+  url?: string,
+  defaultPath = "/settings/billing",
+): string {
+  if (!url) {
+    return `${serverConfig.frontendUrl}${defaultPath}`;
+  }
+  if (url.startsWith("/")) {
+    return `${serverConfig.frontendUrl}${url}`;
+  }
+  return url;
+}
+
+/**
+ * Executes an authenticated request to the Stripe REST API supporting GET and POST.
  */
 async function callStripeApi<T>(
   endpoint: string,
-  params: Record<string, string | number | boolean | undefined>,
+  params: Record<string, string | number | boolean | undefined> = {},
+  method: "GET" | "POST" = "POST",
 ): Promise<T> {
-  const body = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined) {
-      body.append(key, String(value));
+  let url = `${STRIPE_API_BASE}${endpoint}`;
+  let options: RequestInit;
+
+  if (method === "GET") {
+    const searchParams = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) {
+        searchParams.append(key, String(value));
+      }
     }
+    const qs = searchParams.toString();
+    if (qs) {
+      url += (url.includes("?") ? "&" : "?") + qs;
+    }
+    options = {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${stripeConfig.secretKey}`,
+      },
+    };
+  } else {
+    const body = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) {
+        body.append(key, String(value));
+      }
+    }
+    options = {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${stripeConfig.secretKey}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: body.toString(),
+    };
   }
 
-  const response = await fetch(`${STRIPE_API_BASE}${endpoint}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${stripeConfig.secretKey}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: body.toString(),
-  });
+  const response = await fetch(url, options);
 
   if (!response.ok) {
     const errorText = await response.text();
@@ -111,6 +157,7 @@ export async function getOrCreateStripeCustomer(
 
 /**
  * Creates a Stripe Checkout Session for upgrading from Starter -> Pro or Enterprise.
+ * Defends against concurrent duplicate subscriptions.
  */
 export async function createCheckoutSession(params: {
   tenantId: string;
@@ -120,6 +167,25 @@ export async function createCheckoutSession(params: {
   input: CreateCheckoutSessionRequest;
 }): Promise<CreateCheckoutSessionResponse> {
   const { tenantId, userEmail, userName, input } = params;
+
+  // Existing subscription guard: prevent parallel concurrent subscriptions in Stripe
+  const existingSub = await prisma.subscription.findUnique({
+    where: { tenantId },
+  });
+
+  if (
+    existingSub?.status === SubscriptionStatus.ACTIVE &&
+    existingSub?.stripeSubscriptionId
+  ) {
+    const error = new Error(
+      `Tenant already has an active ${existingSub.planTier} subscription. Please use the customer portal to update your tier or manage payment methods.`,
+    );
+    (error as unknown as { code: string; statusCode: number }).code =
+      "ACTIVE_SUBSCRIPTION_EXISTS";
+    (error as unknown as { code: string; statusCode: number }).statusCode = 409;
+    throw error;
+  }
+
   const customerId = await getOrCreateStripeCustomer(
     tenantId,
     userEmail,
@@ -131,12 +197,14 @@ export async function createCheckoutSession(params: {
       ? stripeConfig.enterprisePriceId
       : stripeConfig.proPriceId;
 
-  const successUrl =
-    input.successUrl ||
-    `${serverConfig.frontendUrl}/settings/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
-  const cancelUrl =
-    input.cancelUrl ||
-    `${serverConfig.frontendUrl}/settings/billing?checkout=cancelled`;
+  const successUrl = resolveAbsoluteRedirectUrl(
+    input.successUrl,
+    "/settings/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}",
+  );
+  const cancelUrl = resolveAbsoluteRedirectUrl(
+    input.cancelUrl,
+    "/settings/billing?checkout=cancelled",
+  );
 
   if (isLiveStripeConfigured()) {
     const session = await callStripeApi<{ id: string; url: string }>(
@@ -178,8 +246,10 @@ export async function createPortalSession(params: {
 }): Promise<CreatePortalSessionResponse> {
   const { tenantId, returnUrl } = params;
   const customerId = await getOrCreateStripeCustomer(tenantId);
-  const portalReturnUrl =
-    returnUrl || `${serverConfig.frontendUrl}/settings/billing`;
+  const portalReturnUrl = resolveAbsoluteRedirectUrl(
+    returnUrl,
+    "/settings/billing",
+  );
 
   if (isLiveStripeConfigured()) {
     const session = await callStripeApi<{ url: string }>(
@@ -201,7 +271,8 @@ export async function createPortalSession(params: {
 }
 
 /**
- * Retrieves the comprehensive subscription, active seat count, and entitlement summary for a tenant.
+ * Retrieves the comprehensive subscription, accurate active seat count, and entitlement summary for a tenant.
+ * Deactivated users (user.isActive === false) are excluded from active seat consumption.
  */
 export async function getTenantSubscription(
   tenantId: string,
@@ -231,7 +302,10 @@ export async function getTenantSubscription(
 
   const [activeSeats, entitlements] = await Promise.all([
     prisma.tenantMembership.count({
-      where: { tenantId },
+      where: {
+        tenantId,
+        user: { isActive: true },
+      },
     }),
     prisma.planEntitlement.findMany({
       where: { planTier: subscription.planTier },
@@ -264,4 +338,231 @@ export async function getTenantSubscription(
     stripeCustomerId: subscription.stripeCustomerId,
     entitlements: entitlementMap,
   };
+}
+
+/**
+ * Returns the public or authenticated plan catalog with seat limits, pricing tiers, and entitlement details.
+ */
+export async function getAvailablePlans(): Promise<PlanCatalogItem[]> {
+  const allEntitlements = await prisma.planEntitlement.findMany();
+
+  const planDefs = [
+    {
+      tier: PlanTier.STARTER,
+      name: "Starter",
+      description:
+        "Core project management essentials for small trade contractors and boutique builders.",
+      seatLimit: 3,
+      priceId: undefined,
+      isCustomPricing: false,
+    },
+    {
+      tier: PlanTier.PROFESSIONAL,
+      name: "Professional",
+      description:
+        "Full project management, ERP synchronization, and AI standard project analytics.",
+      seatLimit: 15,
+      priceId: stripeConfig.proPriceId,
+      isCustomPricing: false,
+    },
+    {
+      tier: PlanTier.ENTERPRISE,
+      name: "Enterprise",
+      description:
+        "Unlimited scale, custom AI limits, dedicated database, and enterprise SSO for general contractors.",
+      seatLimit: 9999,
+      priceId: stripeConfig.enterprisePriceId,
+      isCustomPricing: true,
+    },
+  ];
+
+  return planDefs.map((def) => {
+    const tierEnts = allEntitlements.filter((e) => e.planTier === def.tier);
+    const features: Record<
+      string,
+      { isEnabled: boolean; limitValue?: number | null }
+    > = {};
+    for (const ent of tierEnts) {
+      features[ent.featureKey] = {
+        isEnabled: ent.isEnabled,
+        limitValue: ent.limitValue,
+      };
+    }
+    return {
+      ...def,
+      features,
+    };
+  });
+}
+
+/**
+ * Schedules cancellation of an active paid subscription at the end of the current billing period.
+ */
+export async function cancelSubscriptionAtPeriodEnd(
+  tenantId: string,
+): Promise<CancelSubscriptionResponse> {
+  const subscription = await prisma.subscription.findUnique({
+    where: { tenantId },
+  });
+
+  if (!subscription) {
+    const error = new Error("Subscription not found");
+    (error as unknown as { code: string; statusCode: number }).code =
+      "NOT_FOUND";
+    (error as unknown as { code: string; statusCode: number }).statusCode = 404;
+    throw error;
+  }
+
+  if (
+    subscription.planTier === PlanTier.STARTER ||
+    !subscription.stripeSubscriptionId
+  ) {
+    const error = new Error(
+      "Cannot cancel a Starter plan or a subscription without an active Stripe subscription",
+    );
+    (error as unknown as { code: string; statusCode: number }).code =
+      "INVALID_SUBSCRIPTION_STATE";
+    (error as unknown as { code: string; statusCode: number }).statusCode = 400;
+    throw error;
+  }
+
+  if (isLiveStripeConfigured()) {
+    await callStripeApi(`/subscriptions/${subscription.stripeSubscriptionId}`, {
+      cancel_at_period_end: true,
+    });
+  }
+
+  const updated = await prisma.subscription.update({
+    where: { tenantId },
+    data: { cancelAtPeriodEnd: true },
+  });
+
+  return {
+    cancelAtPeriodEnd: updated.cancelAtPeriodEnd,
+    currentPeriodEnd: updated.currentPeriodEnd,
+    status: updated.status as SubscriptionStatus,
+  };
+}
+
+/**
+ * Resumes a scheduled cancellation, keeping the subscription active into the next billing period.
+ */
+export async function resumeSubscription(
+  tenantId: string,
+): Promise<CancelSubscriptionResponse> {
+  const subscription = await prisma.subscription.findUnique({
+    where: { tenantId },
+  });
+
+  if (!subscription) {
+    const error = new Error("Subscription not found");
+    (error as unknown as { code: string; statusCode: number }).code =
+      "NOT_FOUND";
+    (error as unknown as { code: string; statusCode: number }).statusCode = 404;
+    throw error;
+  }
+
+  if (
+    subscription.planTier === PlanTier.STARTER ||
+    !subscription.stripeSubscriptionId
+  ) {
+    const error = new Error(
+      "Cannot resume a Starter plan or a subscription without an active Stripe subscription",
+    );
+    (error as unknown as { code: string; statusCode: number }).code =
+      "INVALID_SUBSCRIPTION_STATE";
+    (error as unknown as { code: string; statusCode: number }).statusCode = 400;
+    throw error;
+  }
+
+  if (isLiveStripeConfigured()) {
+    await callStripeApi(`/subscriptions/${subscription.stripeSubscriptionId}`, {
+      cancel_at_period_end: false,
+    });
+  }
+
+  const updated = await prisma.subscription.update({
+    where: { tenantId },
+    data: { cancelAtPeriodEnd: false },
+  });
+
+  return {
+    cancelAtPeriodEnd: updated.cancelAtPeriodEnd,
+    currentPeriodEnd: updated.currentPeriodEnd,
+    status: updated.status as SubscriptionStatus,
+  };
+}
+
+/**
+ * Retrieves the billing invoice and payment history for a tenant.
+ */
+export async function getTenantInvoices(
+  tenantId: string,
+  limit = 24,
+): Promise<BillingInvoiceDTO[]> {
+  const subscription = await prisma.subscription.findUnique({
+    where: { tenantId },
+  });
+
+  if (!subscription || !subscription.stripeCustomerId) {
+    return [];
+  }
+
+  if (isLiveStripeConfigured()) {
+    interface StripeInvoiceItem {
+      id: string;
+      number: string | null;
+      amount_paid: number;
+      amount_due: number;
+      currency: string;
+      status: string;
+      invoice_pdf: string | null;
+      hosted_invoice_url: string | null;
+      created: number;
+      period_start: number;
+      period_end: number;
+    }
+
+    const result = await callStripeApi<{ data: StripeInvoiceItem[] }>(
+      "/invoices",
+      { customer: subscription.stripeCustomerId, limit },
+      "GET",
+    );
+
+    return (result.data || []).map((inv) => ({
+      id: inv.id,
+      number: inv.number,
+      amountPaid: inv.amount_paid,
+      amountDue: inv.amount_due,
+      currency: inv.currency,
+      status: inv.status,
+      invoicePdf: inv.invoice_pdf,
+      hostedInvoiceUrl: inv.hosted_invoice_url,
+      createdAt: new Date(inv.created * 1000).toISOString(),
+      periodStart: new Date(inv.period_start * 1000).toISOString(),
+      periodEnd: new Date(inv.period_end * 1000).toISOString(),
+    }));
+  }
+
+  // Development/Test mock invoices
+  return [
+    {
+      id: `in_mock_${tenantId.replace(/-/g, "").slice(0, 10)}_01`,
+      number: `INV-${new Date().getFullYear()}-001`,
+      amountPaid:
+        subscription.planTier === PlanTier.ENTERPRISE
+          ? 49900
+          : subscription.planTier === PlanTier.PROFESSIONAL
+            ? 14900
+            : 0,
+      amountDue: 0,
+      currency: "usd",
+      status: "paid",
+      invoicePdf: null,
+      hostedInvoiceUrl: null,
+      createdAt: subscription.currentPeriodStart.toISOString(),
+      periodStart: subscription.currentPeriodStart.toISOString(),
+      periodEnd: subscription.currentPeriodEnd.toISOString(),
+    },
+  ];
 }
