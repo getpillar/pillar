@@ -91,3 +91,33 @@ export interface CreateCheckoutSessionResponse {
 export interface CreatePortalSessionResponse {
   portalUrl: string;
 }
+
+export interface PlanCatalogItem {
+  tier: PlanTier;
+  name: string;
+  description: string;
+  seatLimit: number;
+  priceId?: string;
+  isCustomPricing: boolean;
+  features: Record<string, { isEnabled: boolean; limitValue?: number | null }>;
+}
+
+export interface BillingInvoiceDTO {
+  id: string;
+  number: string | null;
+  amountPaid: number;
+  amountDue: number;
+  currency: string;
+  status: string;
+  invoicePdf: string | null;
+  hostedInvoiceUrl: string | null;
+  createdAt: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
+export interface CancelSubscriptionResponse {
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: Date | string;
+  status: SubscriptionStatus;
+}
