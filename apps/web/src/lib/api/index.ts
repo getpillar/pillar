@@ -43,3 +43,4 @@ export * from "@/lib/api/properties.api";
 export * from "@/lib/api/pillar-ai.api";
 export * from "@/lib/api/ledger.api";
 export * from "@/lib/api/photos.api";
+export * from "@/lib/api/billing.api";
