@@ -132,6 +132,7 @@ function resolveTierAndSeats(
 
 /**
  * Core processor for incoming Stripe webhook events.
+ * Implements Redis deduplication with rollback on handler failure to prevent dropping events.
  */
 export async function processStripeWebhook(params: ProcessStripeWebhookParams) {
   const { signature, rawBody, logger } = params;
@@ -177,6 +178,7 @@ export async function processStripeWebhook(params: ProcessStripeWebhookParams) {
 
   // Idempotency check via Redis (24-hour TTL)
   const dedupKey = `stripe:event:${event.id}`;
+  let acquiredLock = false;
   try {
     const acquired = await redis.set(dedupKey, "1", "EX", 86400, "NX");
     if (acquired !== "OK") {
@@ -186,6 +188,7 @@ export async function processStripeWebhook(params: ProcessStripeWebhookParams) {
       );
       return { received: true, duplicate: true };
     }
+    acquiredLock = true;
   } catch (redisErr) {
     logger.warn({ redisErr }, "Redis idempotency check failed; proceeding.");
   }
@@ -195,30 +198,60 @@ export async function processStripeWebhook(params: ProcessStripeWebhookParams) {
     "Processing Stripe webhook event.",
   );
 
-  switch (event.type) {
-    case "checkout.session.completed": {
-      await handleCheckoutSessionCompleted(event.data.object, logger);
-      break;
+  try {
+    switch (event.type) {
+      case "checkout.session.completed": {
+        await handleCheckoutSessionCompleted(event.data.object, logger);
+        break;
+      }
+      case "customer.subscription.created": {
+        await handleSubscriptionCreated(event.data.object, logger);
+        break;
+      }
+      case "customer.subscription.updated": {
+        await handleSubscriptionUpdated(event.data.object, logger);
+        break;
+      }
+      case "customer.subscription.deleted": {
+        await handleSubscriptionDeleted(event.data.object, logger);
+        break;
+      }
+      case "customer.subscription.trial_will_end": {
+        await handleSubscriptionTrialWillEnd(event.data.object, logger);
+        break;
+      }
+      case "invoice.payment_succeeded": {
+        await handleInvoicePaymentSucceeded(event.data.object, logger);
+        break;
+      }
+      case "invoice.payment_failed": {
+        await handleInvoicePaymentFailed(event.data.object, logger);
+        break;
+      }
+      default: {
+        logger.debug(
+          { eventType: event.type },
+          "Unhandled Stripe event type received.",
+        );
+        return { received: true, unhandled: true };
+      }
     }
-    case "customer.subscription.updated": {
-      await handleSubscriptionUpdated(event.data.object, logger);
-      break;
+  } catch (handlerErr) {
+    if (acquiredLock) {
+      try {
+        await redis.del(dedupKey);
+        logger.warn(
+          { eventId: event.id, err: handlerErr },
+          "Released Redis webhook idempotency key following handler error to allow Stripe retry.",
+        );
+      } catch (delErr) {
+        logger.error(
+          { delErr },
+          "Failed to delete Redis idempotency key on error.",
+        );
+      }
     }
-    case "customer.subscription.deleted": {
-      await handleSubscriptionDeleted(event.data.object, logger);
-      break;
-    }
-    case "invoice.payment_failed": {
-      await handleInvoicePaymentFailed(event.data.object, logger);
-      break;
-    }
-    default: {
-      logger.debug(
-        { eventType: event.type },
-        "Unhandled Stripe event type received.",
-      );
-      return { received: true, unhandled: true };
-    }
+    throw handlerErr;
   }
 
   return { received: true };
@@ -256,7 +289,15 @@ async function handleCheckoutSessionCompleted(
     return;
   }
 
-  const { planTier, seatLimit } = resolveTierAndSeats(metadata.targetTier);
+  const items = session.line_items as
+    | { data?: Array<{ price?: { id?: string } }> }
+    | undefined;
+  const priceId = items?.data?.[0]?.price?.id;
+
+  const { planTier, seatLimit } = resolveTierAndSeats(
+    metadata.targetTier,
+    priceId,
+  );
 
   await tenantContext.run({ tenantId }, async () => {
     const periodStart = new Date();
@@ -268,6 +309,7 @@ async function handleCheckoutSessionCompleted(
         tenantId,
         stripeCustomerId: customerId || `cus_${tenantId.slice(0, 8)}`,
         stripeSubscriptionId: subscriptionId,
+        stripePriceId: priceId,
         planTier,
         status: SubscriptionStatus.ACTIVE,
         seatLimit,
@@ -278,6 +320,7 @@ async function handleCheckoutSessionCompleted(
       update: {
         stripeSubscriptionId: subscriptionId,
         stripeCustomerId: customerId,
+        stripePriceId: priceId,
         planTier,
         status: SubscriptionStatus.ACTIVE,
         seatLimit,
@@ -295,7 +338,94 @@ async function handleCheckoutSessionCompleted(
 }
 
 /**
- * 2. customer.subscription.updated:
+ * 2. customer.subscription.created:
+ * Synchronizes direct Stripe subscriptions created via API or Dashboard.
+ */
+async function handleSubscriptionCreated(
+  subObj: Record<string, unknown>,
+  logger: FastifyBaseLogger,
+) {
+  const subscriptionId = subObj.id as string | undefined;
+  const customerId = subObj.customer as string | undefined;
+  const stripeStatus = subObj.status as string;
+  const cancelAtPeriodEnd = Boolean(subObj.cancel_at_period_end);
+  const metadata = (subObj.metadata as Record<string, string>) || {};
+
+  let tenantId = metadata.tenantId;
+
+  if (!tenantId && customerId) {
+    const existing = await prisma.subscription.findUnique({
+      where: { stripeCustomerId: customerId },
+    });
+    if (existing) {
+      tenantId = existing.tenantId;
+    }
+  }
+
+  if (!tenantId) {
+    logger.warn(
+      { subscriptionId, customerId },
+      "customer.subscription.created received without identifiable tenantId.",
+    );
+    return;
+  }
+
+  const items = subObj.items as
+    | { data?: Array<{ price?: { id?: string } }> }
+    | undefined;
+  const priceId = items?.data?.[0]?.price?.id;
+
+  const status = mapStripeStatusToSubscriptionStatus(stripeStatus);
+  const { planTier, seatLimit } = resolveTierAndSeats(
+    metadata.targetTier,
+    priceId,
+  );
+
+  const currentPeriodStart = subObj.current_period_start
+    ? new Date(Number(subObj.current_period_start) * 1000)
+    : new Date();
+  const currentPeriodEnd = subObj.current_period_end
+    ? new Date(Number(subObj.current_period_end) * 1000)
+    : new Date(new Date().setMonth(currentPeriodStart.getMonth() + 1));
+
+  await tenantContext.run({ tenantId }, async () => {
+    await prisma.subscription.upsert({
+      where: { tenantId },
+      create: {
+        tenantId,
+        stripeCustomerId: customerId || `cus_${tenantId.slice(0, 8)}`,
+        stripeSubscriptionId: subscriptionId,
+        stripePriceId: priceId,
+        planTier,
+        status,
+        seatLimit,
+        currentPeriodStart,
+        currentPeriodEnd,
+        cancelAtPeriodEnd,
+      },
+      update: {
+        stripeSubscriptionId: subscriptionId,
+        stripePriceId: priceId,
+        planTier,
+        status,
+        seatLimit,
+        cancelAtPeriodEnd,
+        currentPeriodStart,
+        currentPeriodEnd,
+      },
+    });
+
+    logger.info(
+      { tenantId, planTier, status, subscriptionId },
+      "Synchronized direct subscription creation from Stripe.",
+    );
+
+    await invalidateTenantEntitlementsCache(tenantId);
+  });
+}
+
+/**
+ * 3. customer.subscription.updated:
  * Syncs tier updates, downgrades, and cancellation schedules.
  */
 async function handleSubscriptionUpdated(
@@ -378,7 +508,7 @@ async function handleSubscriptionUpdated(
 }
 
 /**
- * 3. customer.subscription.deleted:
+ * 4. customer.subscription.deleted:
  * Drops tenant back to STARTER (seatLimit: 3, status: CANCELED).
  */
 async function handleSubscriptionDeleted(
@@ -435,7 +565,149 @@ async function handleSubscriptionDeleted(
 }
 
 /**
- * 4. invoice.payment_failed:
+ * 5. customer.subscription.trial_will_end:
+ * Dispatches notification to tenant admins that trial period will end in 3 days.
+ */
+async function handleSubscriptionTrialWillEnd(
+  subObj: Record<string, unknown>,
+  logger: FastifyBaseLogger,
+) {
+  const customerId = subObj.customer as string | undefined;
+  const subscriptionId = subObj.id as string | undefined;
+  const metadata = (subObj.metadata as Record<string, string>) || {};
+
+  let tenantId = metadata.tenantId;
+
+  if (!tenantId && (customerId || subscriptionId)) {
+    const existing = await prisma.subscription.findFirst({
+      where: {
+        OR: [
+          ...(customerId ? [{ stripeCustomerId: customerId }] : []),
+          ...(subscriptionId ? [{ stripeSubscriptionId: subscriptionId }] : []),
+        ],
+      },
+    });
+    if (existing) {
+      tenantId = existing.tenantId;
+    }
+  }
+
+  if (!tenantId) {
+    logger.warn(
+      { customerId, subscriptionId },
+      "customer.subscription.trial_will_end received without identifiable tenantId.",
+    );
+    return;
+  }
+
+  await tenantContext.run({ tenantId }, async () => {
+    const adminMembers = await prisma.tenantMembership.findMany({
+      where: {
+        tenantId,
+        role: { in: [Role.Owner, Role.Admin] },
+      },
+      select: { userId: true },
+    });
+
+    const adminUserIds = adminMembers.map((m) => m.userId);
+
+    if (adminUserIds.length > 0) {
+      const notificationData = {
+        tenantId,
+        userIds: adminUserIds,
+        type: "BILLING_TRIAL_WILL_END",
+        title: "Subscription Trial Ending Soon",
+        message:
+          "Your platform trial is ending in 3 days. Please add payment details to continue uninterrupted service.",
+        link: "/settings/billing",
+        priority: "urgent" as const,
+      };
+
+      try {
+        await prisma.notification.createMany({
+          data: adminUserIds.map((userId) => ({
+            tenantId,
+            userId,
+            type: notificationData.type,
+            title: notificationData.title,
+            message: notificationData.message,
+            link: notificationData.link,
+            priority: notificationData.priority,
+          })),
+        });
+      } catch (dbErr) {
+        logger.error(
+          { dbErr },
+          "Failed to create Notification records for trial end.",
+        );
+      }
+
+      try {
+        await notifyUsers(prisma, notificationData);
+      } catch (queueErr) {
+        logger.error(
+          { queueErr },
+          "Failed to dispatch notification for trial end.",
+        );
+      }
+    }
+  });
+}
+
+/**
+ * 6. invoice.payment_succeeded:
+ * Restores PAST_DUE or UNPAID subscriptions to ACTIVE standing.
+ */
+async function handleInvoicePaymentSucceeded(
+  invoice: Record<string, unknown>,
+  logger: FastifyBaseLogger,
+) {
+  const customerId = invoice.customer as string | undefined;
+  const subscriptionId = invoice.subscription as string | undefined;
+
+  let tenantId: string | undefined;
+
+  if (customerId || subscriptionId) {
+    const existing = await prisma.subscription.findFirst({
+      where: {
+        OR: [
+          ...(customerId ? [{ stripeCustomerId: customerId }] : []),
+          ...(subscriptionId ? [{ stripeSubscriptionId: subscriptionId }] : []),
+        ],
+      },
+    });
+    if (existing) {
+      tenantId = existing.tenantId;
+    }
+  }
+
+  if (!tenantId) {
+    logger.warn(
+      { invoiceCustomer: customerId, invoiceSubscription: subscriptionId },
+      "invoice.payment_succeeded received without identifiable tenantId.",
+    );
+    return;
+  }
+
+  await tenantContext.run({ tenantId }, async () => {
+    await prisma.subscription.update({
+      where: { tenantId },
+      data: {
+        status: SubscriptionStatus.ACTIVE,
+      },
+    });
+
+    logger.info(
+      { tenantId },
+      "Invoice payment succeeded: confirmed ACTIVE subscription standing.",
+    );
+
+    await invalidateTenantEntitlementsCache(tenantId);
+  });
+}
+
+/**
+ * 7. invoice.payment_failed:
  * Marks status as PAST_DUE and dispatches tenant admin notifications via queue and Notification table.
  */
 async function handleInvoicePaymentFailed(
