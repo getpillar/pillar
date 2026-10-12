@@ -16,9 +16,14 @@ import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
 export const budgetAnomalyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/anomalies",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
+      const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
 
       const result = await analyzeBudgetAnomalies(tenantId, projectId);
@@ -34,9 +39,12 @@ export const budgetAnomalyRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        params: projectIdParamSchema,
+      },
     },
     async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
+      const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
 
       try {

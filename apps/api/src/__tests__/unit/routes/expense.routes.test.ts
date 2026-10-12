@@ -17,9 +17,11 @@ vi.mock("@/modules/budget/services/expense.service.js", () => ({
   updateExpense: vi.fn(),
   deleteExpense: vi.fn(),
   transitionExpenseStatus: vi.fn(),
+  approveExpense: vi.fn(),
+  rejectExpense: vi.fn(),
 }));
 
-describe("Expense Routes - Query & Body Zod Validation)", () => {
+describe("Expense Routes - Query & Body Zod Validation", () => {
   const mockTenantId = "11111111-1111-1111-1111-111111111111";
   const mockUserId = "22222222-2222-2222-2222-222222222222";
   const mockProjectId = "33333333-3333-3333-3333-333333333333";
@@ -119,7 +121,7 @@ describe("Expense Routes - Query & Body Zod Validation)", () => {
     });
   });
 
-  describe("Point 2.2: GET /expenses/projects/:projectId (Project Querystring Pagination)", () => {
+  describe("GET /expenses/projects/:projectId (Project Querystring Pagination)", () => {
     it("parses projectId param and valid query pagination", async () => {
       vi.mocked(ExpenseService.getExpenses).mockResolvedValueOnce({
         data: [],
@@ -154,7 +156,7 @@ describe("Expense Routes - Query & Body Zod Validation)", () => {
     });
   });
 
-  describe("Point 2.3: POST /expenses (Declarative Body Validation)", () => {
+  describe("POST /expenses (Declarative Body Validation)", () => {
     const validExpenseBody = {
       projectId: mockProjectId,
       amount: 450.5,
@@ -231,7 +233,7 @@ describe("Expense Routes - Query & Body Zod Validation)", () => {
     });
   });
 
-  describe("Point 2.3: PATCH /expenses/:id (Declarative Body Validation)", () => {
+  describe("PATCH /expenses/:id (Declarative Body Validation)", () => {
     it("validates partial update body via schema.body and delegates to service", async () => {
       vi.mocked(ExpenseService.updateExpense).mockResolvedValueOnce({
         data: { id: mockExpenseId, amount: 600 } as any,
@@ -271,7 +273,7 @@ describe("Expense Routes - Query & Body Zod Validation)", () => {
     });
   });
 
-  describe("Point 2.3: POST /expenses/:id/status (Declarative Body Validation)", () => {
+  describe("POST /expenses/:id/status (Declarative Body Validation)", () => {
     it("validates transition status body via schema.body and delegates to service", async () => {
       vi.mocked(ExpenseService.transitionExpenseStatus).mockResolvedValueOnce({
         data: { id: mockExpenseId, status: "approved" } as any,
@@ -305,6 +307,59 @@ describe("Expense Routes - Query & Body Zod Validation)", () => {
 
       expect(response.statusCode).toBe(400);
       expect(ExpenseService.transitionExpenseStatus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Path Parameter Validation on Expense Routes", () => {
+    it("returns 400 when invalid id is passed to GET /expenses/:id", async () => {
+      const response = await app.inject({
+        method: "GET",
+        url: "/expenses/invalid-uuid",
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(ExpenseService.getExpenseById).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 when invalid id is passed to PATCH /expenses/:id", async () => {
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/expenses/invalid-uuid",
+        payload: { amount: 50 },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(ExpenseService.updateExpense).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 when invalid id is passed to DELETE /expenses/:id", async () => {
+      const response = await app.inject({
+        method: "DELETE",
+        url: "/expenses/invalid-uuid",
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(ExpenseService.deleteExpense).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 when invalid id is passed to POST /expenses/:id/approve", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/expenses/invalid-uuid/approve",
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(ExpenseService.approveExpense).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 when invalid id is passed to POST /expenses/:id/reject", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/expenses/invalid-uuid/reject",
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(ExpenseService.rejectExpense).not.toHaveBeenCalled();
     });
   });
 });

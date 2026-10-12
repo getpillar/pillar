@@ -88,38 +88,45 @@ export const calculateAvailableBudgetItemBalance = async (
 export const getProjectBudgetTransfers = async (
   projectId: string,
   tenantId: string,
-  query: { status?: string },
+  query: { status?: string; page?: number; limit?: number } = {},
 ) => {
-  const { status } = query;
+  const { status, page = 1, limit = 20 } = query;
+  const skip = (page - 1) * limit;
 
-  const transfers = await prisma.budgetTransfer.findMany({
-    where: {
-      projectId,
-      tenantId,
-      deletedAt: null,
-      ...(status && { status }),
-    },
-    include: {
-      fromBudgetItem: {
-        select: {
-          id: true,
-          category: true,
-          description: true,
-          estimatedCost: true,
+  const where = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+    ...(status && { status }),
+  };
+
+  const [transfers, total] = await Promise.all([
+    prisma.budgetTransfer.findMany({
+      where,
+      include: {
+        fromBudgetItem: {
+          select: {
+            id: true,
+            category: true,
+            description: true,
+            estimatedCost: true,
+          },
+        },
+        toBudgetItem: {
+          select: {
+            id: true,
+            category: true,
+            description: true,
+            estimatedCost: true,
+          },
         },
       },
-      toBudgetItem: {
-        select: {
-          id: true,
-          category: true,
-          description: true,
-          estimatedCost: true,
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.budgetTransfer.count({ where }),
+  ]);
 
   const serialized = transfers.map((t) => ({
     ...t,
@@ -138,7 +145,15 @@ export const getProjectBudgetTransfers = async (
       : null,
   }));
 
-  return { data: serialized };
+  return {
+    data: serialized,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const createBudgetTransfer = async (

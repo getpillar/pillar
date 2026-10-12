@@ -140,11 +140,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
+        params: projectIdParamSchema,
         querystring: getBudgetTransfersQuerySchema,
       },
     },
     async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
+      const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
       const query = request.query as GetBudgetTransfersQuery;
 
@@ -154,7 +155,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         query,
       );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
@@ -214,9 +219,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
+      schema: {
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
@@ -251,11 +259,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
       schema: {
+        params: idParamSchema,
         body: rejectBudgetTransferSchema,
       },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
       const body = request.body as z.infer<typeof rejectBudgetTransferSchema>;
@@ -278,9 +287,14 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
   // --- BUDGET ITEMS & ANALYTICS ---
   fastify.get(
     "/projects/:projectId/analytics",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
+      const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
 
       const result = await BudgetService.getBudgetAnalytics(
@@ -301,11 +315,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
+        params: projectIdParamSchema,
         querystring: getBudgetItemsQuerySchema,
       },
     },
     async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
+      const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
       const query = request.query as GetBudgetItemsQuery;
 
@@ -315,15 +330,24 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         query,
       );
 
-      return sendSuccess(reply, result);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
   fastify.get(
     "/projects/:projectId/burndown",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
+      const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
 
       const result = await BudgetService.getBudgetBurndown(projectId, tenantId);
@@ -420,11 +444,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
       schema: {
+        params: idParamSchema,
         body: updateBudgetItemSchema,
       },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const body = request.body as z.infer<typeof updateBudgetItemSchema>;
 
@@ -446,11 +471,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
       schema: {
+        params: idParamSchema,
         body: updateThresholdSchema,
       },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const body = request.body as z.infer<typeof updateThresholdSchema>;
 
@@ -470,9 +496,14 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
 
       const result = await BudgetService.deleteBudgetItem(id, tenantId);
