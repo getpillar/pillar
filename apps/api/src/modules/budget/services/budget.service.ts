@@ -200,7 +200,7 @@ export const getBudgetBurndown = async (
 export const getBudgetItems = async (
   projectId: string,
   tenantId: string,
-  query: Record<string, string>,
+  query: { category?: string; status?: string; [key: string]: unknown } = {},
 ) => {
   const { category, status } = query;
 
