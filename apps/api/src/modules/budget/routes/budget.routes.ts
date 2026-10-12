@@ -10,6 +10,7 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
+  paginationQuerySchema,
 } from "@/common/schemas/common.schema.js";
 import { requireRoles, requirePermissions } from "@/plugins/rbac.plugin.js";
 import {
@@ -65,6 +66,30 @@ const updateThresholdSchema = z.object({
   alertThreshold: z.number().min(0).max(200),
 });
 
+export const getBudgetItemsQuerySchema = paginationQuerySchema.extend({
+  category: z
+    .enum([
+      "labor",
+      "materials",
+      "equipment",
+      "permits",
+      "overhead",
+      "subcontractor",
+      "contingency",
+      "other",
+    ])
+    .optional(),
+  status: z.enum(["pending", "approved", "paid"]).optional(),
+});
+export type GetBudgetItemsQuery = z.infer<typeof getBudgetItemsQuerySchema>;
+
+export const getBudgetTransfersQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(["pending", "approved", "rejected"]).optional(),
+});
+export type GetBudgetTransfersQuery = z.infer<
+  typeof getBudgetTransfersQuerySchema
+>;
+
 export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
   // --- COST CODES ---
   fastify.get(
@@ -104,11 +129,16 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
   // --- BUDGET TRANSFERS ---
   fastify.get(
     "/projects/:projectId/transfers",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        querystring: getBudgetTransfersQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = request.query as { status?: string };
+      const query = request.query as GetBudgetTransfersQuery;
 
       const result = await BudgetTransferService.getProjectBudgetTransfers(
         projectId,
@@ -254,11 +284,16 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        querystring: getBudgetItemsQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = request.query as Record<string, string>;
+      const query = request.query as GetBudgetItemsQuery;
 
       const result = await BudgetService.getBudgetItems(
         projectId,
