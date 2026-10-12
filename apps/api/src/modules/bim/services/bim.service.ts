@@ -21,9 +21,9 @@ export const getProjectBimModels = async (
   return { data: models };
 };
 
-export const getBimModelById = async (id: string) => {
-  const model = await prisma.bimModel.findUnique({
-    where: { id },
+export const getBimModelById = async (id: string, tenantId: string) => {
+  const model = await prisma.bimModel.findFirst({
+    where: { id, tenantId, deletedAt: null },
     include: {
       uploader: {
         select: { id: true, name: true, avatarUrl: true },
@@ -78,6 +78,7 @@ export const createBimModel = async (
 
 export const createBimClash = async (
   bimModelId: string,
+  tenantId: string,
   userId: string,
   data: {
     title: string;
@@ -89,6 +90,15 @@ export const createBimClash = async (
     z?: number | null;
   },
 ) => {
+  const bimModel = await prisma.bimModel.findFirst({
+    where: { id: bimModelId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!bimModel) {
+    return { error: "NOT_FOUND" };
+  }
+
   const clash = await prisma.bimClash.create({
     data: {
       ...data,
