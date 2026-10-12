@@ -160,6 +160,10 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
 
       expect(response.statusCode).toBe(200);
       expect(response.json()).toEqual({ success: true, data: mockModel });
+      expect(BimService.getBimModelById).toHaveBeenCalledWith(
+        mockModelId,
+        mockTenantId,
+      );
     });
 
     it("returns 404 when model is not found", async () => {
@@ -174,6 +178,10 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
 
       expect(response.statusCode).toBe(404);
       expect(response.json().success).toBe(false);
+      expect(BimService.getBimModelById).toHaveBeenCalledWith(
+        mockModelId,
+        mockTenantId,
+      );
     });
   });
 
@@ -234,6 +242,36 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
       expect(response.json()).toEqual({ success: true, data: createdClash });
       expect(BimService.createBimClash).toHaveBeenCalledWith(
         mockModelId,
+        mockTenantId,
+        mockUserId,
+        payload,
+      );
+    });
+
+    it("returns 404 when target model is not found in tenant", async () => {
+      const payload = {
+        title: "Duct vs Beam",
+        description: "Clash detected at elevation +12ft",
+        status: "open" as const,
+        x: 10,
+        y: 20,
+        z: 30,
+      };
+      vi.mocked(BimService.createBimClash).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      } as any);
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/bim/bim-models/${mockModelId}/clashes`,
+        payload,
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().success).toBe(false);
+      expect(BimService.createBimClash).toHaveBeenCalledWith(
+        mockModelId,
+        mockTenantId,
         mockUserId,
         payload,
       );

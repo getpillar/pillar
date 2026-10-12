@@ -57,10 +57,11 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
 
-      const result = await BimService.getBimModelById(id);
+      const result = await BimService.getBimModelById(id, tenantId);
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "BIM model");
       }
 
@@ -117,6 +118,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
       const parsed = CreateBimClashSchema.safeParse(request.body);
@@ -124,7 +126,16 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         return sendBadRequest(reply, "INVALID_PAYLOAD", "Invalid payload");
       }
 
-      const result = await BimService.createBimClash(id, userId, parsed.data);
+      const result = await BimService.createBimClash(
+        id,
+        tenantId,
+        userId,
+        parsed.data,
+      );
+
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "BIM model");
+      }
 
       return sendCreated(reply, result.data);
     },
