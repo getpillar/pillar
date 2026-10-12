@@ -99,6 +99,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
       schema: {
         tags: ["BIM"],
@@ -140,9 +141,15 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
       const body = request.body as UpdateBimModelPayload;
 
-      const result = await BimService.updateBimModel(id, tenantId, body);
+      const result = await BimService.updateBimModel(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
 
       if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "BIM model");
@@ -168,8 +175,9 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
-      const result = await BimService.deleteBimModel(id, tenantId);
+      const result = await BimService.deleteBimModel(id, tenantId, userId);
 
       if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "BIM model");
@@ -186,6 +194,7 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
       schema: {
         tags: ["BIM"],
@@ -234,12 +243,14 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         clashId: string;
       };
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
       const body = request.body as UpdateBimClashPayload;
 
       const result = await BimService.updateBimClash(
         id,
         clashId,
         tenantId,
+        userId,
         body,
       );
 
@@ -270,8 +281,14 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         clashId: string;
       };
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
-      const result = await BimService.deleteBimClash(id, clashId, tenantId);
+      const result = await BimService.deleteBimClash(
+        id,
+        clashId,
+        tenantId,
+        userId,
+      );
 
       if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "BIM clash");

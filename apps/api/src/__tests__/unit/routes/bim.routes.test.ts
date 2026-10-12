@@ -74,6 +74,10 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
     app.decorateRequest("userId", undefined);
     app.decorateRequest("userRole", undefined);
     app.decorateRequest("userPermissions", undefined);
+    app.decorate(
+      "requireIdempotency",
+      vi.fn(async () => {}),
+    );
 
     app.addHook("onRequest", async (req: any) => {
       req.tenantId = mockTenantId;
@@ -241,6 +245,7 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
 
       expect(response.statusCode).toBe(201);
       expect(response.json()).toEqual({ success: true, data: createdModel });
+      expect(app.requireIdempotency).toHaveBeenCalled();
       expect(BimService.createBimModel).toHaveBeenCalledWith(
         mockProjectId,
         mockTenantId,
@@ -293,6 +298,7 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
 
       expect(response.statusCode).toBe(201);
       expect(response.json()).toEqual({ success: true, data: createdClash });
+      expect(app.requireIdempotency).toHaveBeenCalled();
       expect(BimService.createBimClash).toHaveBeenCalledWith(
         mockModelId,
         mockTenantId,
@@ -366,6 +372,7 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
       expect(BimService.updateBimModel).toHaveBeenCalledWith(
         mockModelId,
         mockTenantId,
+        mockUserId,
         payload,
       );
     });
@@ -401,6 +408,7 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
       expect(BimService.deleteBimModel).toHaveBeenCalledWith(
         mockModelId,
         mockTenantId,
+        mockUserId,
       );
     });
 
@@ -441,6 +449,7 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
         mockModelId,
         mockClashId,
         mockTenantId,
+        mockUserId,
         payload,
       );
     });
@@ -479,6 +488,7 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
         mockModelId,
         mockClashId,
         mockTenantId,
+        mockUserId,
       );
     });
 

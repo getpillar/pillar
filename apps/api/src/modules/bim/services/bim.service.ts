@@ -1,4 +1,5 @@
-import { prisma } from "@pillar/database";
+import { prisma, dbEventEmitter } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 
 export const getProjectBimModels = async (
   projectId: string,
@@ -92,6 +93,28 @@ export const createBimModel = async (
     },
   });
 
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      projectId,
+      userId,
+      action: "created",
+      entityType: "bim_model",
+      entityId: model.id,
+      entityName: model.name,
+    },
+  });
+
+  await cacheService.invalidateByTenantAndPattern(tenantId, "*bim*");
+
+  dbEventEmitter.emit("mutation", {
+    model: "BimModel",
+    operation: "CREATE",
+    tenantId,
+    userId,
+    newData: model,
+  });
+
   return { data: model };
 };
 
@@ -111,7 +134,7 @@ export const createBimClash = async (
 ) => {
   const bimModel = await prisma.bimModel.findFirst({
     where: { id: bimModelId, tenantId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, projectId: true },
   });
 
   if (!bimModel) {
@@ -131,12 +154,35 @@ export const createBimClash = async (
     },
   });
 
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      projectId: bimModel.projectId,
+      userId,
+      action: "created",
+      entityType: "bim_clash",
+      entityId: clash.id,
+      entityName: clash.title,
+    },
+  });
+
+  await cacheService.invalidateByTenantAndPattern(tenantId, "*bim*");
+
+  dbEventEmitter.emit("mutation", {
+    model: "BimClash",
+    operation: "CREATE",
+    tenantId,
+    userId,
+    newData: clash,
+  });
+
   return { data: clash };
 };
 
 export const updateBimModel = async (
   id: string,
   tenantId: string,
+  userId: string,
   data: {
     name?: string;
     fileUrl?: string;
@@ -147,7 +193,7 @@ export const updateBimModel = async (
 ) => {
   const existing = await prisma.bimModel.findFirst({
     where: { id, tenantId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, projectId: true, name: true },
   });
 
   if (!existing) {
@@ -164,13 +210,41 @@ export const updateBimModel = async (
     },
   });
 
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      projectId: existing.projectId,
+      userId,
+      action: "updated",
+      entityType: "bim_model",
+      entityId: model.id,
+      entityName: model.name,
+      changes: JSON.parse(JSON.stringify(data)),
+    },
+  });
+
+  await cacheService.invalidateByTenantAndPattern(tenantId, "*bim*");
+
+  dbEventEmitter.emit("mutation", {
+    model: "BimModel",
+    operation: "UPDATE",
+    tenantId,
+    userId,
+    oldData: existing,
+    newData: model,
+  });
+
   return { data: model };
 };
 
-export const deleteBimModel = async (id: string, tenantId: string) => {
+export const deleteBimModel = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+) => {
   const existing = await prisma.bimModel.findFirst({
     where: { id, tenantId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, projectId: true, name: true },
   });
 
   if (!existing) {
@@ -182,6 +256,28 @@ export const deleteBimModel = async (id: string, tenantId: string) => {
     data: { deletedAt: new Date() },
   });
 
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      projectId: existing.projectId,
+      userId,
+      action: "deleted",
+      entityType: "bim_model",
+      entityId: id,
+      entityName: existing.name,
+    },
+  });
+
+  await cacheService.invalidateByTenantAndPattern(tenantId, "*bim*");
+
+  dbEventEmitter.emit("mutation", {
+    model: "BimModel",
+    operation: "DELETE",
+    tenantId,
+    userId,
+    oldData: existing,
+  });
+
   return { data: true };
 };
 
@@ -189,6 +285,7 @@ export const updateBimClash = async (
   bimModelId: string,
   clashId: string,
   tenantId: string,
+  userId: string,
   data: {
     title?: string;
     description?: string | null;
@@ -201,7 +298,7 @@ export const updateBimClash = async (
 ) => {
   const bimModel = await prisma.bimModel.findFirst({
     where: { id: bimModelId, tenantId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, projectId: true },
   });
 
   if (!bimModel) {
@@ -210,7 +307,7 @@ export const updateBimClash = async (
 
   const existingClash = await prisma.bimClash.findFirst({
     where: { id: clashId, bimModelId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, title: true },
   });
 
   if (!existingClash) {
@@ -227,6 +324,30 @@ export const updateBimClash = async (
     },
   });
 
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      projectId: bimModel.projectId,
+      userId,
+      action: "updated",
+      entityType: "bim_clash",
+      entityId: clash.id,
+      entityName: clash.title,
+      changes: JSON.parse(JSON.stringify(data)),
+    },
+  });
+
+  await cacheService.invalidateByTenantAndPattern(tenantId, "*bim*");
+
+  dbEventEmitter.emit("mutation", {
+    model: "BimClash",
+    operation: "UPDATE",
+    tenantId,
+    userId,
+    oldData: existingClash,
+    newData: clash,
+  });
+
   return { data: clash };
 };
 
@@ -234,10 +355,11 @@ export const deleteBimClash = async (
   bimModelId: string,
   clashId: string,
   tenantId: string,
+  userId: string,
 ) => {
   const bimModel = await prisma.bimModel.findFirst({
     where: { id: bimModelId, tenantId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, projectId: true },
   });
 
   if (!bimModel) {
@@ -246,7 +368,7 @@ export const deleteBimClash = async (
 
   const existingClash = await prisma.bimClash.findFirst({
     where: { id: clashId, bimModelId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, title: true },
   });
 
   if (!existingClash) {
@@ -256,6 +378,28 @@ export const deleteBimClash = async (
   await prisma.bimClash.update({
     where: { id: clashId },
     data: { deletedAt: new Date() },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      projectId: bimModel.projectId,
+      userId,
+      action: "deleted",
+      entityType: "bim_clash",
+      entityId: clashId,
+      entityName: existingClash.title,
+    },
+  });
+
+  await cacheService.invalidateByTenantAndPattern(tenantId, "*bim*");
+
+  dbEventEmitter.emit("mutation", {
+    model: "BimClash",
+    operation: "DELETE",
+    tenantId,
+    userId,
+    oldData: existingClash,
   });
 
   return { data: true };

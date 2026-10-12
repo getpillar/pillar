@@ -3,13 +3,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   getProjectBimModels,
   getBimModelById,
+  createBimModel,
   createBimClash,
   updateBimModel,
   deleteBimModel,
   updateBimClash,
   deleteBimClash,
 } from "@/modules/bim/services/bim.service.js";
-import { prisma } from "@pillar/database";
+import { prisma, dbEventEmitter } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 
 vi.mock("@pillar/database", () => ({
   prisma: {
@@ -25,6 +27,18 @@ vi.mock("@pillar/database", () => ({
       create: vi.fn(),
       update: vi.fn(),
     },
+    activityLog: {
+      create: vi.fn(),
+    },
+  },
+  dbEventEmitter: {
+    emit: vi.fn(),
+  },
+}));
+
+vi.mock("@/plugins/cache.plugin.js", () => ({
+  cacheService: {
+    invalidateByTenantAndPattern: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -134,7 +148,72 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
     });
   });
 
-  describe("createBimClash (Tenant Ownership Check)", () => {
+  describe("createBimModel (Point 1.9 - Audit Log & Cache Invalidation)", () => {
+    const modelPayload = {
+      name: "Architectural Model",
+      fileUrl: "https://example.com/arch.ifc",
+      version: 1,
+      description: "Initial release",
+    };
+
+    it("creates model, logs activity, invalidates cache, and emits mutation event", async () => {
+      const createdModel = {
+        id: mockModelId,
+        projectId: mockProjectId,
+        tenantId: mockTenantId,
+        uploadedBy: mockUserId,
+        ...modelPayload,
+      };
+      vi.mocked(prisma.bimModel.create).mockResolvedValue(createdModel as any);
+      vi.mocked(prisma.activityLog.create).mockResolvedValue({} as any);
+
+      const result = await createBimModel(
+        mockProjectId,
+        mockTenantId,
+        mockUserId,
+        modelPayload,
+      );
+
+      expect(prisma.bimModel.create).toHaveBeenCalledWith({
+        data: {
+          ...modelPayload,
+          projectId: mockProjectId,
+          tenantId: mockTenantId,
+          uploadedBy: mockUserId,
+        },
+        include: {
+          uploader: {
+            select: { id: true, name: true, avatarUrl: true },
+          },
+        },
+      });
+      expect(prisma.activityLog.create).toHaveBeenCalledWith({
+        data: {
+          tenantId: mockTenantId,
+          projectId: mockProjectId,
+          userId: mockUserId,
+          action: "created",
+          entityType: "bim_model",
+          entityId: mockModelId,
+          entityName: modelPayload.name,
+        },
+      });
+      expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
+        mockTenantId,
+        "*bim*",
+      );
+      expect(dbEventEmitter.emit).toHaveBeenCalledWith("mutation", {
+        model: "BimModel",
+        operation: "CREATE",
+        tenantId: mockTenantId,
+        userId: mockUserId,
+        newData: createdModel,
+      });
+      expect(result).toEqual({ data: createdModel });
+    });
+  });
+
+  describe("createBimClash (Point 1.2 & 1.9 - Tenant Scoping, Audit Log, Cache Invalidation)", () => {
     const clashPayload = {
       title: "HVAC clash with girder",
       description: "Severe clash on Floor 3",
@@ -147,6 +226,7 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
     it("verifies target BIM model belongs to tenant and is active before creating clash", async () => {
       vi.mocked(prisma.bimModel.findFirst).mockResolvedValue({
         id: mockModelId,
+        projectId: mockProjectId,
       } as any);
 
       const createdClash = {
@@ -156,6 +236,7 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
         ...clashPayload,
       };
       vi.mocked(prisma.bimClash.create).mockResolvedValue(createdClash as any);
+      vi.mocked(prisma.activityLog.create).mockResolvedValue({} as any);
 
       const result = await createBimClash(
         mockModelId,
@@ -166,7 +247,29 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
 
       expect(prisma.bimModel.findFirst).toHaveBeenCalledWith({
         where: { id: mockModelId, tenantId: mockTenantId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, projectId: true },
+      });
+      expect(prisma.activityLog.create).toHaveBeenCalledWith({
+        data: {
+          tenantId: mockTenantId,
+          projectId: mockProjectId,
+          userId: mockUserId,
+          action: "created",
+          entityType: "bim_clash",
+          entityId: createdClash.id,
+          entityName: clashPayload.title,
+        },
+      });
+      expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
+        mockTenantId,
+        "*bim*",
+      );
+      expect(dbEventEmitter.emit).toHaveBeenCalledWith("mutation", {
+        model: "BimClash",
+        operation: "CREATE",
+        tenantId: mockTenantId,
+        userId: mockUserId,
+        newData: createdClash,
       });
       expect(result).toEqual({ data: createdClash });
     });
@@ -183,28 +286,66 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
 
       expect(prisma.bimModel.findFirst).toHaveBeenCalledWith({
         where: { id: mockModelId, tenantId: otherTenantId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, projectId: true },
       });
       expect(prisma.bimClash.create).not.toHaveBeenCalled();
+      expect(prisma.activityLog.create).not.toHaveBeenCalled();
+      expect(cacheService.invalidateByTenantAndPattern).not.toHaveBeenCalled();
       expect(result).toEqual({ error: "NOT_FOUND" });
     });
   });
 
   describe("updateBimModel", () => {
-    it("updates model if tenant matches and model is active", async () => {
+    it("updates model if tenant matches, logs activity, invalidates cache, and emits event", async () => {
       vi.mocked(prisma.bimModel.findFirst).mockResolvedValue({
         id: mockModelId,
+        projectId: mockProjectId,
+        name: "Old Model Name",
       } as any);
       const updated = { id: mockModelId, name: "Renamed Model" };
       vi.mocked(prisma.bimModel.update).mockResolvedValue(updated as any);
+      vi.mocked(prisma.activityLog.create).mockResolvedValue({} as any);
 
-      const result = await updateBimModel(mockModelId, mockTenantId, {
-        name: "Renamed Model",
-      });
+      const result = await updateBimModel(
+        mockModelId,
+        mockTenantId,
+        mockUserId,
+        {
+          name: "Renamed Model",
+        },
+      );
 
       expect(prisma.bimModel.findFirst).toHaveBeenCalledWith({
         where: { id: mockModelId, tenantId: mockTenantId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, projectId: true, name: true },
+      });
+      expect(prisma.activityLog.create).toHaveBeenCalledWith({
+        data: {
+          tenantId: mockTenantId,
+          projectId: mockProjectId,
+          userId: mockUserId,
+          action: "updated",
+          entityType: "bim_model",
+          entityId: mockModelId,
+          entityName: "Renamed Model",
+          changes: { name: "Renamed Model" },
+        },
+      });
+      expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
+        mockTenantId,
+        "*bim*",
+      );
+      expect(dbEventEmitter.emit).toHaveBeenCalledWith("mutation", {
+        model: "BimModel",
+        operation: "UPDATE",
+        tenantId: mockTenantId,
+        userId: mockUserId,
+        oldData: {
+          id: mockModelId,
+          projectId: mockProjectId,
+          name: "Old Model Name",
+        },
+        newData: updated,
       });
       expect(result).toEqual({ data: updated });
     });
@@ -212,31 +353,70 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
     it("returns NOT_FOUND if model is soft-deleted", async () => {
       vi.mocked(prisma.bimModel.findFirst).mockResolvedValue(null);
 
-      const result = await updateBimModel(mockModelId, mockTenantId, {
-        name: "Renamed Model",
-      });
+      const result = await updateBimModel(
+        mockModelId,
+        mockTenantId,
+        mockUserId,
+        {
+          name: "Renamed Model",
+        },
+      );
 
       expect(prisma.bimModel.update).not.toHaveBeenCalled();
+      expect(prisma.activityLog.create).not.toHaveBeenCalled();
       expect(result).toEqual({ error: "NOT_FOUND" });
     });
   });
 
   describe("deleteBimModel", () => {
-    it("soft deletes model by setting deletedAt", async () => {
+    it("soft deletes model, logs activity, invalidates cache, and emits event", async () => {
       vi.mocked(prisma.bimModel.findFirst).mockResolvedValue({
         id: mockModelId,
+        projectId: mockProjectId,
+        name: "Model to Delete",
       } as any);
       vi.mocked(prisma.bimModel.update).mockResolvedValue({} as any);
+      vi.mocked(prisma.activityLog.create).mockResolvedValue({} as any);
 
-      const result = await deleteBimModel(mockModelId, mockTenantId);
+      const result = await deleteBimModel(
+        mockModelId,
+        mockTenantId,
+        mockUserId,
+      );
 
       expect(prisma.bimModel.findFirst).toHaveBeenCalledWith({
         where: { id: mockModelId, tenantId: mockTenantId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, projectId: true, name: true },
       });
       expect(prisma.bimModel.update).toHaveBeenCalledWith({
         where: { id: mockModelId },
         data: { deletedAt: expect.any(Date) },
+      });
+      expect(prisma.activityLog.create).toHaveBeenCalledWith({
+        data: {
+          tenantId: mockTenantId,
+          projectId: mockProjectId,
+          userId: mockUserId,
+          action: "deleted",
+          entityType: "bim_model",
+          entityId: mockModelId,
+          entityName: "Model to Delete",
+        },
+      });
+      expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
+        mockTenantId,
+        "*bim*",
+      );
+      expect(dbEventEmitter.emit).toHaveBeenCalledWith("mutation", {
+        model: "BimModel",
+        operation: "DELETE",
+        tenantId: mockTenantId,
+        userId: mockUserId,
+        oldData: {
+          id: mockModelId,
+          projectId: mockProjectId,
+          name: "Model to Delete",
+        },
       });
       expect(result).toEqual({ data: true });
     });
@@ -244,38 +424,75 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
     it("returns NOT_FOUND if model is already soft-deleted or does not exist", async () => {
       vi.mocked(prisma.bimModel.findFirst).mockResolvedValue(null);
 
-      const result = await deleteBimModel(mockModelId, mockTenantId);
+      const result = await deleteBimModel(
+        mockModelId,
+        mockTenantId,
+        mockUserId,
+      );
 
       expect(prisma.bimModel.update).not.toHaveBeenCalled();
+      expect(prisma.activityLog.create).not.toHaveBeenCalled();
       expect(result).toEqual({ error: "NOT_FOUND" });
     });
   });
 
   describe("updateBimClash", () => {
-    it("updates clash if parent model and clash are active and belong to tenant", async () => {
+    it("updates clash if parent model and clash are active, logs activity, invalidates cache, and emits event", async () => {
       vi.mocked(prisma.bimModel.findFirst).mockResolvedValue({
         id: mockModelId,
+        projectId: mockProjectId,
       } as any);
       vi.mocked(prisma.bimClash.findFirst).mockResolvedValue({
         id: mockClashId,
+        title: "Pipe Clash",
       } as any);
-      const updatedClash = { id: mockClashId, status: "resolved" };
+      const updatedClash = {
+        id: mockClashId,
+        title: "Pipe Clash",
+        status: "resolved",
+      };
       vi.mocked(prisma.bimClash.update).mockResolvedValue(updatedClash as any);
+      vi.mocked(prisma.activityLog.create).mockResolvedValue({} as any);
 
       const result = await updateBimClash(
         mockModelId,
         mockClashId,
         mockTenantId,
+        mockUserId,
         { status: "resolved" },
       );
 
       expect(prisma.bimModel.findFirst).toHaveBeenCalledWith({
         where: { id: mockModelId, tenantId: mockTenantId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, projectId: true },
       });
       expect(prisma.bimClash.findFirst).toHaveBeenCalledWith({
         where: { id: mockClashId, bimModelId: mockModelId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, title: true },
+      });
+      expect(prisma.activityLog.create).toHaveBeenCalledWith({
+        data: {
+          tenantId: mockTenantId,
+          projectId: mockProjectId,
+          userId: mockUserId,
+          action: "updated",
+          entityType: "bim_clash",
+          entityId: mockClashId,
+          entityName: "Pipe Clash",
+          changes: { status: "resolved" },
+        },
+      });
+      expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
+        mockTenantId,
+        "*bim*",
+      );
+      expect(dbEventEmitter.emit).toHaveBeenCalledWith("mutation", {
+        model: "BimClash",
+        operation: "UPDATE",
+        tenantId: mockTenantId,
+        userId: mockUserId,
+        oldData: { id: mockClashId, title: "Pipe Clash" },
+        newData: updatedClash,
       });
       expect(result).toEqual({ data: updatedClash });
     });
@@ -287,42 +504,70 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
         mockModelId,
         mockClashId,
         mockTenantId,
+        mockUserId,
         { status: "resolved" },
       );
 
       expect(prisma.bimClash.findFirst).not.toHaveBeenCalled();
       expect(prisma.bimClash.update).not.toHaveBeenCalled();
+      expect(prisma.activityLog.create).not.toHaveBeenCalled();
       expect(result).toEqual({ error: "NOT_FOUND" });
     });
   });
 
   describe("deleteBimClash", () => {
-    it("soft deletes clash if parent model and clash are active", async () => {
+    it("soft deletes clash if parent model and clash are active, logs activity, invalidates cache, and emits event", async () => {
       vi.mocked(prisma.bimModel.findFirst).mockResolvedValue({
         id: mockModelId,
+        projectId: mockProjectId,
       } as any);
       vi.mocked(prisma.bimClash.findFirst).mockResolvedValue({
         id: mockClashId,
+        title: "Girder Clash",
       } as any);
       vi.mocked(prisma.bimClash.update).mockResolvedValue({} as any);
+      vi.mocked(prisma.activityLog.create).mockResolvedValue({} as any);
 
       const result = await deleteBimClash(
         mockModelId,
         mockClashId,
         mockTenantId,
+        mockUserId,
       );
 
       expect(prisma.bimModel.findFirst).toHaveBeenCalledWith({
         where: { id: mockModelId, tenantId: mockTenantId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, projectId: true },
       });
       expect(prisma.bimClash.findFirst).toHaveBeenCalledWith({
         where: { id: mockClashId, bimModelId: mockModelId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, title: true },
       });
       expect(prisma.bimClash.update).toHaveBeenCalledWith({
         where: { id: mockClashId },
         data: { deletedAt: expect.any(Date) },
+      });
+      expect(prisma.activityLog.create).toHaveBeenCalledWith({
+        data: {
+          tenantId: mockTenantId,
+          projectId: mockProjectId,
+          userId: mockUserId,
+          action: "deleted",
+          entityType: "bim_clash",
+          entityId: mockClashId,
+          entityName: "Girder Clash",
+        },
+      });
+      expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
+        mockTenantId,
+        "*bim*",
+      );
+      expect(dbEventEmitter.emit).toHaveBeenCalledWith("mutation", {
+        model: "BimClash",
+        operation: "DELETE",
+        tenantId: mockTenantId,
+        userId: mockUserId,
+        oldData: { id: mockClashId, title: "Girder Clash" },
       });
       expect(result).toEqual({ data: true });
     });
@@ -334,10 +579,12 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
         mockModelId,
         mockClashId,
         mockTenantId,
+        mockUserId,
       );
 
       expect(prisma.bimClash.findFirst).not.toHaveBeenCalled();
       expect(prisma.bimClash.update).not.toHaveBeenCalled();
+      expect(prisma.activityLog.create).not.toHaveBeenCalled();
       expect(result).toEqual({ error: "NOT_FOUND" });
     });
   });
