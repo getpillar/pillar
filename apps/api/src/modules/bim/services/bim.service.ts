@@ -19,7 +19,7 @@ export const getProjectBimModels = async (
           select: { id: true, name: true, avatarUrl: true },
         },
         _count: {
-          select: { clashes: true },
+          select: { clashes: { where: { deletedAt: null } } },
         },
       },
       orderBy: { createdAt: "desc" },
