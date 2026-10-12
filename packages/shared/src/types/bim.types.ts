@@ -26,6 +26,9 @@ export const CreateBimModelSchema = BimModelSchema.omit({
 
 export type CreateBimModelPayload = z.infer<typeof CreateBimModelSchema>;
 
+export const UpdateBimModelSchema = CreateBimModelSchema.partial();
+export type UpdateBimModelPayload = z.infer<typeof UpdateBimModelSchema>;
+
 export const BimClashSchema = z.object({
   id: z.string().uuid(),
   bimModelId: z.string().uuid(),
@@ -51,3 +54,6 @@ export const CreateBimClashSchema = BimClashSchema.omit({
 });
 
 export type CreateBimClashPayload = z.infer<typeof CreateBimClashSchema>;
+
+export const UpdateBimClashSchema = CreateBimClashSchema.partial();
+export type UpdateBimClashPayload = z.infer<typeof UpdateBimClashSchema>;
