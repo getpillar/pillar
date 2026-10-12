@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
+  paginationQuerySchema,
 } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
@@ -21,7 +22,7 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const createExpenseSchema = z.object({
+export const createExpenseSchema = z.object({
   projectId: z.string().uuid(),
   budgetItemId: z.string().uuid().optional(),
   amount: z.number().positive(),
@@ -41,8 +42,9 @@ const createExpenseSchema = z.object({
   receiptUrl: z.string().url().optional(),
   expenseDate: z.string(),
 });
+export type CreateExpensePayload = z.infer<typeof createExpenseSchema>;
 
-const updateExpenseSchema = z.object({
+export const updateExpenseSchema = z.object({
   budgetItemId: z.string().uuid().optional().nullable(),
   amount: z.number().positive().optional(),
   vendor: z.string().optional(),
@@ -51,89 +53,75 @@ const updateExpenseSchema = z.object({
   receiptUrl: z.string().url().optional(),
   expenseDate: z.string().optional(),
 });
+export type UpdateExpensePayload = z.infer<typeof updateExpenseSchema>;
 
-const transitionStatusSchema = z.object({
+export const transitionStatusSchema = z.object({
   status: z.enum(["approved", "rejected", "pending"]),
 });
+export type TransitionStatusPayload = z.infer<typeof transitionStatusSchema>;
+
+export const getExpensesQuerySchema = paginationQuerySchema.extend({
+  projectId: z.string().uuid().optional(),
+  category: z.string().optional(),
+  status: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+});
+export type GetExpensesQuery = z.infer<typeof getExpensesQuerySchema>;
+
+export const getProjectExpensesQuerySchema = paginationQuerySchema.extend({
+  category: z.string().optional(),
+  status: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+});
+export type GetProjectExpensesQuery = z.infer<
+  typeof getProjectExpensesQuerySchema
+>;
 
 export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. List expenses across tenant (with optional projectId filter)
-  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
-    const {
-      projectId,
-      category,
-      status,
-      startDate,
-      endDate,
-      page: rawPage = "1",
-      limit: rawLimit = "20",
-    } = request.query as Record<string, string>;
+  fastify.get(
+    "/",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        querystring: getExpensesQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const query = request.query as GetExpensesQuery;
 
-    const parsedPage = Number(rawPage);
-    const parsedLimit = Number(rawLimit);
-
-    if (!Number.isFinite(parsedPage) || !Number.isFinite(parsedLimit)) {
-      return sendBadRequest(
-        reply,
-        "INVALID_PARAMS",
-        "page and limit must be valid numbers",
+      const result = await ExpenseService.getExpenses(
+        query.projectId,
+        tenantId,
+        query,
       );
-    }
 
-    const page = Math.max(Math.floor(parsedPage), 1);
-    const limit = Math.min(Math.max(Math.floor(parsedLimit), 1), 100);
-
-    const result = await ExpenseService.getExpenses(projectId, tenantId, {
-      category,
-      status,
-      startDate,
-      endDate,
-      page,
-      limit,
-    });
-
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   // 1b. List expenses specifically for a project
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        querystring: getProjectExpensesQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const {
-        category,
-        status,
-        startDate,
-        endDate,
-        page: rawPage = "1",
-        limit: rawLimit = "20",
-      } = request.query as Record<string, string>;
+      const query = request.query as GetProjectExpensesQuery;
 
-      const parsedPage = Number(rawPage);
-      const parsedLimit = Number(rawLimit);
-
-      if (!Number.isFinite(parsedPage) || !Number.isFinite(parsedLimit)) {
-        return sendBadRequest(
-          reply,
-          "INVALID_PARAMS",
-          "page and limit must be valid numbers",
-        );
-      }
-
-      const page = Math.max(Math.floor(parsedPage), 1);
-      const limit = Math.min(Math.max(Math.floor(parsedLimit), 1), 100);
-
-      const result = await ExpenseService.getExpenses(projectId, tenantId, {
-        category,
-        status,
-        startDate,
-        endDate,
-        page,
-        limit,
-      });
+      const result = await ExpenseService.getExpenses(
+        projectId,
+        tenantId,
+        query,
+      );
 
       return sendSuccess(reply, result.data);
     },
@@ -167,12 +155,14 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        body: createExpenseSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = createExpenseSchema.parse(request.body);
+      const body = request.body as CreateExpensePayload;
 
       const result = await ExpenseService.createExpense({
         ...body,
@@ -205,11 +195,14 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        body: updateExpenseSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const body = updateExpenseSchema.parse(request.body);
+      const body = request.body as UpdateExpensePayload;
 
       const result = await ExpenseService.updateExpense(id, tenantId, body);
 
@@ -346,12 +339,15 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        body: transitionStatusSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-      const { status } = transitionStatusSchema.parse(request.body);
+      const { status } = request.body as TransitionStatusPayload;
 
       const result = await ExpenseService.transitionExpenseStatus(
         id,

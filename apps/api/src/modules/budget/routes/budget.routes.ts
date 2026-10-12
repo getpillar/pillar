@@ -32,7 +32,7 @@ import {
 } from "@/common/utils/response.util.js";
 import { bulkImportsQueue } from "@/common/queues.js";
 
-const createBudgetItemSchema = z.object({
+export const createBudgetItemSchema = z.object({
   projectId: z.string().uuid(),
   costCodeId: z.string().uuid().optional().nullable(),
   category: z.enum([
@@ -51,8 +51,9 @@ const createBudgetItemSchema = z.object({
   dueDate: z.string().optional(),
   alertThreshold: z.number().min(0).max(100).optional(),
 });
+export type CreateBudgetItemPayload = z.infer<typeof createBudgetItemSchema>;
 
-const updateBudgetItemSchema = z.object({
+export const updateBudgetItemSchema = z.object({
   costCodeId: z.string().uuid().optional().nullable(),
   description: z.string().optional(),
   estimatedCost: z.number().positive().optional(),
@@ -61,10 +62,12 @@ const updateBudgetItemSchema = z.object({
   notes: z.string().optional(),
   dueDate: z.string().optional(),
 });
+export type UpdateBudgetItemPayload = z.infer<typeof updateBudgetItemSchema>;
 
-const updateThresholdSchema = z.object({
+export const updateThresholdSchema = z.object({
   alertThreshold: z.number().min(0).max(200),
 });
+export type UpdateThresholdPayload = z.infer<typeof updateThresholdSchema>;
 
 export const getBudgetItemsQuerySchema = paginationQuerySchema.extend({
   category: z
@@ -104,10 +107,15 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/cost-codes",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        body: createCostCodeSchema,
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const body = createCostCodeSchema.parse(request.body);
+      const body = request.body as z.infer<typeof createCostCodeSchema>;
 
       const result = await CostCodeService.createCostCode({
         ...body,
@@ -159,11 +167,14 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_BUDGET]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        body: createBudgetTransferSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-      const body = createBudgetTransferSchema.parse(request.body);
+      const body = request.body as z.infer<typeof createBudgetTransferSchema>;
 
       const result = await BudgetTransferService.createBudgetTransfer({
         ...body,
@@ -239,12 +250,15 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
+      schema: {
+        body: rejectBudgetTransferSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-      const body = rejectBudgetTransferSchema.parse(request.body);
+      const body = request.body as z.infer<typeof rejectBudgetTransferSchema>;
 
       const result = await BudgetTransferService.rejectBudgetTransfer(
         id,
@@ -329,11 +343,16 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_BUDGET]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        body: z.array(createBudgetItemSchema),
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
-      const body = z.array(createBudgetItemSchema).parse(request.body);
+      const body = request.body as Array<
+        z.infer<typeof createBudgetItemSchema>
+      >;
 
       const firstItem = body[0];
       if (!firstItem) {
@@ -371,11 +390,14 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_BUDGET]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        body: createBudgetItemSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
-      const body = createBudgetItemSchema.parse(request.body);
+      const body = request.body as z.infer<typeof createBudgetItemSchema>;
 
       const result = await BudgetService.createBudgetItem({
         ...body,
@@ -397,11 +419,14 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
+      schema: {
+        body: updateBudgetItemSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const body = updateBudgetItemSchema.parse(request.body);
+      const body = request.body as z.infer<typeof updateBudgetItemSchema>;
 
       const result = await BudgetService.updateBudgetItem(id, tenantId, body);
 
@@ -420,11 +445,14 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
+      schema: {
+        body: updateThresholdSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const body = updateThresholdSchema.parse(request.body);
+      const body = request.body as z.infer<typeof updateThresholdSchema>;
 
       const result = await BudgetService.updateBudgetThreshold(
         id,
