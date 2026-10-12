@@ -212,6 +212,23 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
         payload,
       );
     });
+
+    it("rejects with 400 when payload fails schema validation", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: `/bim/projects/${mockProjectId}/bim-models`,
+        payload: {
+          name: "",
+          fileUrl: "invalid-url",
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const json = response.json();
+      expect(json.success).toBe(false);
+      expect(json.error.code).toBe("VALIDATION_ERROR");
+      expect(BimService.createBimModel).not.toHaveBeenCalled();
+    });
   });
 
   describe("POST /bim/bim-models/:id/clashes", () => {
@@ -246,6 +263,22 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
         mockUserId,
         payload,
       );
+    });
+
+    it("rejects with 400 when clash payload fails schema validation", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: `/bim/bim-models/${mockModelId}/clashes`,
+        payload: {
+          title: "",
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const json = response.json();
+      expect(json.success).toBe(false);
+      expect(json.error.code).toBe("VALIDATION_ERROR");
+      expect(BimService.createBimClash).not.toHaveBeenCalled();
     });
 
     it("returns 404 when target model is not found in tenant", async () => {

@@ -2,6 +2,8 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   CreateBimModelSchema,
   CreateBimClashSchema,
+  type CreateBimModelPayload,
+  type CreateBimClashPayload,
   Role,
 } from "@pillar/shared";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -16,7 +18,6 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
-  sendBadRequest,
 } from "@/common/utils/response.util.js";
 import {
   idParamSchema,
@@ -80,23 +81,20 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         tags: ["BIM"],
         params: projectIdParamSchema,
+        body: CreateBimModelSchema,
       },
     },
     async (request, reply) => {
       const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const parsed = CreateBimModelSchema.safeParse(request.body);
-      if (!parsed.success) {
-        return sendBadRequest(reply, "INVALID_PAYLOAD", "Invalid payload");
-      }
+      const body = request.body as CreateBimModelPayload;
 
       const result = await BimService.createBimModel(
         projectId,
         tenantId,
         userId,
-        parsed.data,
+        body,
       );
 
       return sendCreated(reply, result.data);
@@ -114,23 +112,20 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         tags: ["BIM"],
         params: idParamSchema,
+        body: CreateBimClashSchema,
       },
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const parsed = CreateBimClashSchema.safeParse(request.body);
-      if (!parsed.success) {
-        return sendBadRequest(reply, "INVALID_PAYLOAD", "Invalid payload");
-      }
+      const body = request.body as CreateBimClashPayload;
 
       const result = await BimService.createBimClash(
         id,
         tenantId,
         userId,
-        parsed.data,
+        body,
       );
 
       if ("error" in result && result.error === "NOT_FOUND") {
