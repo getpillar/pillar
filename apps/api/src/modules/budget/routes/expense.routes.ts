@@ -109,11 +109,12 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
+        params: projectIdParamSchema,
         querystring: getProjectExpensesQuerySchema,
       },
     },
     async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
+      const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
       const query = request.query as GetProjectExpensesQuery;
 
@@ -130,9 +131,14 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
   // 2. Get single expense
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
 
       const result = await ExpenseService.getExpenseById(id, tenantId);
@@ -196,11 +202,12 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
       schema: {
+        params: idParamSchema,
         body: updateExpenseSchema,
       },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const body = request.body as UpdateExpensePayload;
 
@@ -240,9 +247,12 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
 
       const result = await ExpenseService.deleteExpense(id, tenantId);
@@ -264,9 +274,12 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
@@ -306,9 +319,12 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
@@ -340,11 +356,12 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
       schema: {
+        params: idParamSchema,
         body: transitionStatusSchema,
       },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
       const { status } = request.body as TransitionStatusPayload;

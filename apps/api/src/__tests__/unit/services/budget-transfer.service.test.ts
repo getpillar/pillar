@@ -28,6 +28,7 @@ vi.mock("@pillar/database", () => ({
     budgetTransfer: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
+      count: vi.fn().mockResolvedValue(1),
       create: vi.fn(),
       update: vi.fn(),
       aggregate: vi.fn(),

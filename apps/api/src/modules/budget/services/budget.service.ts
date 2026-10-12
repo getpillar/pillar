@@ -200,23 +200,44 @@ export const getBudgetBurndown = async (
 export const getBudgetItems = async (
   projectId: string,
   tenantId: string,
-  query: { category?: string; status?: string; [key: string]: unknown } = {},
+  query: {
+    category?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+    [key: string]: unknown;
+  } = {},
 ) => {
-  const { category, status } = query;
+  const { category, status, page = 1, limit = 20 } = query;
+  const skip = (page - 1) * limit;
 
-  const items = await prisma.budgetItem.findMany({
-    where: {
-      projectId,
-      tenantId,
-      deletedAt: null,
-      ...(category && { category }),
-      ...(status && { status }),
+  const where = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+    ...(category && { category }),
+    ...(status && { status }),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.budgetItem.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.budgetItem.count({ where }),
+  ]);
+
+  return {
+    data: items,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
     },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
-
-  return { data: items };
+  };
 };
 
 export const createBudgetItem = async (params: {
