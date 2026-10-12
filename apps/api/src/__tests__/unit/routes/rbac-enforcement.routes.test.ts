@@ -223,6 +223,7 @@ describe("Route-Level RBAC Enforcement Suite", () => {
           projectId: mockProjectId,
           budgetItemId: mockItemId,
           amount: 500,
+          category: "equipment",
           description: "Safety gear",
           expenseDate: "2026-09-08",
         },
