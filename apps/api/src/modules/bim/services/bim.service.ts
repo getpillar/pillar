@@ -3,22 +3,41 @@ import { prisma } from "@pillar/database";
 export const getProjectBimModels = async (
   projectId: string,
   tenantId: string,
+  pagination?: { page?: number; limit?: number },
 ) => {
-  const models = await prisma.bimModel.findMany({
-    where: { projectId, tenantId },
-    include: {
-      uploader: {
-        select: { id: true, name: true, avatarUrl: true },
-      },
-      _count: {
-        select: { clashes: true },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+  const page = Math.max(1, pagination?.page ?? 1);
+  const limit = Math.min(100, Math.max(1, pagination?.limit ?? 50));
+  const skip = (page - 1) * limit;
 
-  return { data: models };
+  const where = { projectId, tenantId, deletedAt: null };
+
+  const [models, total] = await Promise.all([
+    prisma.bimModel.findMany({
+      where,
+      include: {
+        uploader: {
+          select: { id: true, name: true, avatarUrl: true },
+        },
+        _count: {
+          select: { clashes: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.bimModel.count({ where }),
+  ]);
+
+  return {
+    data: models,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getBimModelById = async (id: string, tenantId: string) => {
@@ -113,4 +132,131 @@ export const createBimClash = async (
   });
 
   return { data: clash };
+};
+
+export const updateBimModel = async (
+  id: string,
+  tenantId: string,
+  data: {
+    name?: string;
+    fileUrl?: string;
+    version?: number;
+    description?: string | null;
+    urn?: string | null;
+  },
+) => {
+  const existing = await prisma.bimModel.findFirst({
+    where: { id, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const model = await prisma.bimModel.update({
+    where: { id },
+    data,
+    include: {
+      uploader: {
+        select: { id: true, name: true, avatarUrl: true },
+      },
+    },
+  });
+
+  return { data: model };
+};
+
+export const deleteBimModel = async (id: string, tenantId: string) => {
+  const existing = await prisma.bimModel.findFirst({
+    where: { id, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" };
+  }
+
+  await prisma.bimModel.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
+
+  return { data: true };
+};
+
+export const updateBimClash = async (
+  bimModelId: string,
+  clashId: string,
+  tenantId: string,
+  data: {
+    title?: string;
+    description?: string | null;
+    priority?: string;
+    status?: string;
+    x?: number | null;
+    y?: number | null;
+    z?: number | null;
+  },
+) => {
+  const bimModel = await prisma.bimModel.findFirst({
+    where: { id: bimModelId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!bimModel) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const existingClash = await prisma.bimClash.findFirst({
+    where: { id: clashId, bimModelId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!existingClash) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const clash = await prisma.bimClash.update({
+    where: { id: clashId },
+    data,
+    include: {
+      reporter: {
+        select: { id: true, name: true, avatarUrl: true },
+      },
+    },
+  });
+
+  return { data: clash };
+};
+
+export const deleteBimClash = async (
+  bimModelId: string,
+  clashId: string,
+  tenantId: string,
+) => {
+  const bimModel = await prisma.bimModel.findFirst({
+    where: { id: bimModelId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!bimModel) {
+    return { error: "NOT_FOUND" };
+  }
+
+  const existingClash = await prisma.bimClash.findFirst({
+    where: { id: clashId, bimModelId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!existingClash) {
+    return { error: "NOT_FOUND" };
+  }
+
+  await prisma.bimClash.update({
+    where: { id: clashId },
+    data: { deletedAt: new Date() },
+  });
+
+  return { data: true };
 };

@@ -45,7 +45,11 @@ vi.mock("@/modules/bim/services/bim.service.js", () => ({
   getProjectBimModels: vi.fn(),
   getBimModelById: vi.fn(),
   createBimModel: vi.fn(),
+  updateBimModel: vi.fn(),
+  deleteBimModel: vi.fn(),
   createBimClash: vi.fn(),
+  updateBimClash: vi.fn(),
+  deleteBimClash: vi.fn(),
 }));
 
 describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
@@ -84,7 +88,7 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
   });
 
   describe("GET /bim/projects/:projectId/bim-models", () => {
-    it("returns list of models scoped by projectId and tenantId", async () => {
+    it("returns list of models scoped by projectId and tenantId with pagination", async () => {
       const mockModels = [
         {
           id: mockModelId,
@@ -95,6 +99,12 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
       ];
       vi.mocked(BimService.getProjectBimModels).mockResolvedValueOnce({
         data: mockModels as any,
+        pagination: {
+          page: 1,
+          limit: 20,
+          total: 1,
+          totalPages: 1,
+        },
       });
 
       const response = await app.inject({
@@ -106,9 +116,35 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
       const json = response.json();
       expect(json.success).toBe(true);
       expect(json.data).toEqual(mockModels);
+      expect(json.pagination).toBeDefined();
       expect(BimService.getProjectBimModels).toHaveBeenCalledWith(
         mockProjectId,
         mockTenantId,
+        { page: 1, limit: 20 },
+      );
+    });
+
+    it("passes custom pagination query params", async () => {
+      vi.mocked(BimService.getProjectBimModels).mockResolvedValueOnce({
+        data: [],
+        pagination: {
+          page: 2,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+        },
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/bim/projects/${mockProjectId}/bim-models?page=2&limit=10`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(BimService.getProjectBimModels).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+        { page: 2, limit: 10 },
       );
     });
 
@@ -308,6 +344,156 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
         mockUserId,
         payload,
       );
+    });
+  });
+
+  describe("PATCH /bim/bim-models/:id", () => {
+    it("updates bim model when found", async () => {
+      const payload = { name: "Updated Building A" };
+      const updatedModel = { id: mockModelId, name: "Updated Building A" };
+      vi.mocked(BimService.updateBimModel).mockResolvedValueOnce({
+        data: updatedModel as any,
+      });
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/bim/bim-models/${mockModelId}`,
+        payload,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ success: true, data: updatedModel });
+      expect(BimService.updateBimModel).toHaveBeenCalledWith(
+        mockModelId,
+        mockTenantId,
+        payload,
+      );
+    });
+
+    it("returns 404 when bim model is not found", async () => {
+      vi.mocked(BimService.updateBimModel).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      });
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/bim/bim-models/${mockModelId}`,
+        payload: { name: "Non-existent" },
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().success).toBe(false);
+    });
+  });
+
+  describe("DELETE /bim/bim-models/:id", () => {
+    it("soft deletes bim model when found", async () => {
+      vi.mocked(BimService.deleteBimModel).mockResolvedValueOnce({
+        data: true as any,
+      });
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/bim/bim-models/${mockModelId}`,
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect(BimService.deleteBimModel).toHaveBeenCalledWith(
+        mockModelId,
+        mockTenantId,
+      );
+    });
+
+    it("returns 404 when bim model is not found", async () => {
+      vi.mocked(BimService.deleteBimModel).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      });
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/bim/bim-models/${mockModelId}`,
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().success).toBe(false);
+    });
+  });
+
+  describe("PATCH /bim/bim-models/:id/clashes/:clashId", () => {
+    const mockClashId = "55555555-5555-5555-5555-555555555555";
+
+    it("updates bim clash when found", async () => {
+      const payload = { status: "resolved" as const };
+      const updatedClash = { id: mockClashId, status: "resolved" };
+      vi.mocked(BimService.updateBimClash).mockResolvedValueOnce({
+        data: updatedClash as any,
+      });
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/bim/bim-models/${mockModelId}/clashes/${mockClashId}`,
+        payload,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ success: true, data: updatedClash });
+      expect(BimService.updateBimClash).toHaveBeenCalledWith(
+        mockModelId,
+        mockClashId,
+        mockTenantId,
+        payload,
+      );
+    });
+
+    it("returns 404 when clash or model is not found", async () => {
+      vi.mocked(BimService.updateBimClash).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      });
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/bim/bim-models/${mockModelId}/clashes/${mockClashId}`,
+        payload: { status: "ignored" as const },
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().success).toBe(false);
+    });
+  });
+
+  describe("DELETE /bim/bim-models/:id/clashes/:clashId", () => {
+    const mockClashId = "55555555-5555-5555-5555-555555555555";
+
+    it("soft deletes bim clash when found", async () => {
+      vi.mocked(BimService.deleteBimClash).mockResolvedValueOnce({
+        data: true as any,
+      });
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/bim/bim-models/${mockModelId}/clashes/${mockClashId}`,
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect(BimService.deleteBimClash).toHaveBeenCalledWith(
+        mockModelId,
+        mockClashId,
+        mockTenantId,
+      );
+    });
+
+    it("returns 404 when clash or model is not found", async () => {
+      vi.mocked(BimService.deleteBimClash).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      });
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/bim/bim-models/${mockModelId}/clashes/${mockClashId}`,
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().success).toBe(false);
     });
   });
 });
