@@ -90,18 +90,34 @@ export const getExpenseById = async (id: string, tenantId: string) => {
   return { data: expense };
 };
 
-export const createExpense = async (params: {
+export interface CreateExpenseParams {
   tenantId: string;
   userId: string;
   projectId: string;
-  budgetItemId?: string;
+  budgetItemId?: string | null;
   amount: number | string;
   description: string;
   category: string;
-  expenseDate: string;
-  [key: string]: unknown;
-}) => {
-  const { tenantId, userId, projectId, budgetItemId, amount, ...body } = params;
+  expenseDate: string | Date;
+  currency?: string | null;
+  vendor?: string | null;
+  receiptUrl?: string | null;
+}
+
+export const createExpense = async (params: CreateExpenseParams) => {
+  const {
+    tenantId,
+    userId,
+    projectId,
+    budgetItemId,
+    amount,
+    currency,
+    vendor,
+    description,
+    category,
+    receiptUrl,
+    expenseDate,
+  } = params;
 
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId },
@@ -127,17 +143,18 @@ export const createExpense = async (params: {
   const expense = await runInTransaction(async (tx) => {
     const exp = await tx.expense.create({
       data: {
-        ...body,
         projectId,
-        budgetItemId,
+        budgetItemId: budgetItemId ?? null,
         amount: Number(amount),
-        description: params.description,
-        category: params.category,
-        currency: project.currency,
+        description,
+        category,
+        currency: currency || project.currency || "USD",
+        vendor: vendor ?? null,
+        receiptUrl: receiptUrl ?? null,
         tenantId,
         createdBy: userId,
         status: "pending",
-        expenseDate: new Date(params.expenseDate),
+        expenseDate: new Date(expenseDate),
       },
     });
 
@@ -151,10 +168,21 @@ export const createExpense = async (params: {
   return { data: expense };
 };
 
+export interface UpdateExpenseInput {
+  budgetItemId?: string | null;
+  amount?: number | string;
+  vendor?: string | null;
+  description?: string;
+  category?: string;
+  receiptUrl?: string | null;
+  expenseDate?: string | Date;
+  currency?: string | null;
+}
+
 export const updateExpense = async (
   id: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: UpdateExpenseInput,
 ) => {
   const existing = await prisma.expense.findFirst({
     where: { id, tenantId, deletedAt: null },
@@ -174,7 +202,7 @@ export const updateExpense = async (
   if (data.budgetItemId && data.budgetItemId !== existing.budgetItemId) {
     const budgetItem = await prisma.budgetItem.findFirst({
       where: {
-        id: data.budgetItemId as string,
+        id: data.budgetItemId,
         tenantId,
         projectId: existing.projectId,
       },
@@ -185,21 +213,20 @@ export const updateExpense = async (
     }
   }
 
-  const rawData = data as Record<string, unknown>;
-  const updateData: Record<string, unknown> = Object.fromEntries(
-    Object.entries(rawData).filter(
-      ([k]) => k !== "status" && k !== "approvedBy" && k !== "approvedAt",
-    ),
-  );
-
-  if (updateData.amount !== undefined) {
-    updateData.amount = Number(updateData.amount);
-  }
-  if (
-    updateData.expenseDate !== undefined &&
-    typeof updateData.expenseDate === "string"
-  ) {
-    updateData.expenseDate = new Date(updateData.expenseDate);
+  const updateData: Record<string, unknown> = {};
+  if (data.budgetItemId !== undefined)
+    updateData.budgetItemId = data.budgetItemId;
+  if (data.amount !== undefined) updateData.amount = Number(data.amount);
+  if (data.vendor !== undefined) updateData.vendor = data.vendor;
+  if (data.description !== undefined) updateData.description = data.description;
+  if (data.category !== undefined) updateData.category = data.category;
+  if (data.receiptUrl !== undefined) updateData.receiptUrl = data.receiptUrl;
+  if (data.currency !== undefined) updateData.currency = data.currency;
+  if (data.expenseDate !== undefined) {
+    updateData.expenseDate =
+      typeof data.expenseDate === "string"
+        ? new Date(data.expenseDate)
+        : data.expenseDate;
   }
 
   const expense = await runInTransaction(async (tx) => {
@@ -221,11 +248,7 @@ export const updateExpense = async (
     }
     // If the budgetItemId changed, recalculate the new one too
     if (data.budgetItemId && data.budgetItemId !== existing.budgetItemId) {
-      await recalculateBudgetItemActualCost(
-        tx,
-        data.budgetItemId as string,
-        tenantId,
-      );
+      await recalculateBudgetItemActualCost(tx, data.budgetItemId, tenantId);
     }
 
     return updatedExp;
