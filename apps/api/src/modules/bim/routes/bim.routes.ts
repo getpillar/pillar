@@ -29,6 +29,8 @@ import {
   idParamSchema,
   projectIdParamSchema,
   paginationQuerySchema,
+  successResponseSchema,
+  paginatedResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import { requireEntitlement } from "@/plugins/entitlement.plugin.js";
 
@@ -48,6 +50,9 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         tags: ["BIM"],
         params: projectIdParamSchema,
         querystring: paginationQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -76,6 +81,9 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         tags: ["BIM"],
         params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -105,6 +113,9 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         tags: ["BIM"],
         params: projectIdParamSchema,
         body: CreateBimModelSchema,
+        response: {
+          201: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -136,6 +147,9 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         tags: ["BIM"],
         params: idParamSchema,
         body: UpdateBimModelSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -200,6 +214,9 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         tags: ["BIM"],
         params: idParamSchema,
         body: CreateBimClashSchema,
+        response: {
+          201: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -235,6 +252,9 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         tags: ["BIM"],
         params: modelClashParamsSchema,
         body: UpdateBimClashSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {

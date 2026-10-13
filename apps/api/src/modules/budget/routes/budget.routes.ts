@@ -4,6 +4,8 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
+  successResponseSchema,
+  paginatedResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import { requireRoles, requirePermissions } from "@/plugins/rbac.plugin.js";
 import {
@@ -58,7 +60,15 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
   // --- COST CODES ---
   fastify.get(
     "/cost-codes",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Budget"],
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const result = await CostCodeService.getCostCodes(tenantId);
@@ -75,7 +85,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin]),
       ],
       schema: {
+        tags: ["Budget"],
         body: createCostCodeSchema,
+        response: {
+          201: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -108,8 +122,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin]),
       ],
       schema: {
+        tags: ["Budget"],
         params: idParamSchema,
         body: updateCostCodeSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -152,6 +170,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin]),
       ],
       schema: {
+        tags: ["Budget"],
         params: idParamSchema,
       },
     },
@@ -183,8 +202,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
+        tags: ["Budget"],
         params: projectIdParamSchema,
         querystring: getBudgetTransfersQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -216,7 +239,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         fastify.requireIdempotency,
       ],
       schema: {
+        tags: ["Budget"],
         body: createBudgetTransferSchema,
+        response: {
+          201: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -263,7 +290,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
       schema: {
+        tags: ["Budget"],
         params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -302,8 +333,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
       schema: {
+        tags: ["Budget"],
         params: idParamSchema,
         body: rejectBudgetTransferSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -333,7 +368,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
+        tags: ["Budget"],
         params: projectIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -358,8 +397,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
+        tags: ["Budget"],
         params: projectIdParamSchema,
         querystring: getBudgetItemsQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -386,7 +429,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
+        tags: ["Budget"],
         params: projectIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -402,6 +449,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       return sendSuccess(reply, result);
     },
   );
+
   fastify.post(
     "/bulk-import",
     {
@@ -412,7 +460,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         fastify.requireIdempotency,
       ],
       schema: {
+        tags: ["Budget"],
         body: z.array(createBudgetItemSchema),
+        response: {
+          201: successResponseSchema(),
+          202: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -460,7 +513,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         fastify.requireIdempotency,
       ],
       schema: {
+        tags: ["Budget"],
         body: createBudgetItemSchema,
+        response: {
+          201: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -490,8 +547,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
       schema: {
+        tags: ["Budget"],
         params: idParamSchema,
         body: updateBudgetItemSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -518,8 +579,12 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
       schema: {
+        tags: ["Budget"],
         params: idParamSchema,
         body: updateThresholdSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -550,6 +615,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin]),
       ],
       schema: {
+        tags: ["Budget"],
         params: idParamSchema,
       },
     },

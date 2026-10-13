@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   idParamSchema,
   projectIdParamSchema,
+  successResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
@@ -52,7 +53,11 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
+        tags: ["Expenses"],
         querystring: getExpensesQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -75,8 +80,12 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
+        tags: ["Expenses"],
         params: projectIdParamSchema,
         querystring: getProjectExpensesQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -100,7 +109,11 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
+        tags: ["Expenses"],
         params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -128,7 +141,11 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         fastify.requireIdempotency,
       ],
       schema: {
+        tags: ["Expenses"],
         body: createExpenseSchema,
+        response: {
+          201: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -168,8 +185,12 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
       schema: {
+        tags: ["Expenses"],
         params: idParamSchema,
         body: updateExpenseSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -214,6 +235,7 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin]),
       ],
       schema: {
+        tags: ["Expenses"],
         params: idParamSchema,
       },
     },
@@ -241,7 +263,11 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
       schema: {
+        tags: ["Expenses"],
         params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -286,7 +312,11 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
       schema: {
+        tags: ["Expenses"],
         params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -322,8 +352,12 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
       schema: {
+        tags: ["Expenses"],
         params: idParamSchema,
         body: transitionStatusSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
