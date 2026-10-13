@@ -1,15 +1,17 @@
 import { z } from "zod";
 
-// Budget Types
-export type BudgetCategory =
-  | "labor"
-  | "materials"
-  | "equipment"
-  | "permits"
-  | "overhead"
-  | "subcontractor"
-  | "contingency"
-  | "other";
+export const BUDGET_CATEGORIES = [
+  "labor",
+  "materials",
+  "equipment",
+  "permits",
+  "overhead",
+  "subcontractor",
+  "contingency",
+  "other",
+] as const;
+
+export type BudgetCategory = (typeof BUDGET_CATEGORIES)[number];
 export type BudgetItemStatus = "pending" | "approved" | "paid";
 
 export interface BudgetItem {
@@ -29,18 +31,35 @@ export interface BudgetItem {
   updatedAt: Date;
 }
 
-export interface CreateBudgetItemInput {
-  projectId: string;
-  costCodeId?: string | null;
-  category: BudgetCategory;
-  description: string;
-  estimatedCost: number;
-  notes?: string;
-  dueDate?: string;
-  alertThreshold?: number;
-}
+export const createBudgetItemSchema = z.object({
+  projectId: z.string().uuid(),
+  costCodeId: z.string().uuid().optional().nullable(),
+  category: z.enum(BUDGET_CATEGORIES),
+  description: z.string().min(1),
+  estimatedCost: z.number().positive(),
+  notes: z.string().optional(),
+  dueDate: z.string().optional(),
+  alertThreshold: z.number().min(0).max(100).optional(),
+});
+export type CreateBudgetItemPayload = z.infer<typeof createBudgetItemSchema>;
+export type CreateBudgetItemInput = CreateBudgetItemPayload;
 
-export type UpdateBudgetItemInput = Partial<CreateBudgetItemInput>;
+export const updateBudgetItemSchema = z.object({
+  costCodeId: z.string().uuid().optional().nullable(),
+  description: z.string().optional(),
+  estimatedCost: z.number().positive().optional(),
+  actualCost: z.number().min(0).optional(),
+  status: z.enum(["pending", "approved", "paid"]).optional(),
+  notes: z.string().optional(),
+  dueDate: z.string().optional(),
+});
+export type UpdateBudgetItemPayload = z.infer<typeof updateBudgetItemSchema>;
+export type UpdateBudgetItemInput = UpdateBudgetItemPayload;
+
+export const updateThresholdSchema = z.object({
+  alertThreshold: z.number().min(0).max(200),
+});
+export type UpdateThresholdPayload = z.infer<typeof updateThresholdSchema>;
 
 export const createCostCodeSchema = z.object({
   code: z.string().min(1),
