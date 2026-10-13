@@ -51,6 +51,15 @@ export const createCostCodeSchema = z.object({
 
 export type CreateCostCodeInput = z.infer<typeof createCostCodeSchema>;
 
+export const updateCostCodeSchema = z.object({
+  code: z.string().min(1).optional(),
+  division: z.string().min(1).optional(),
+  description: z.string().min(1).optional(),
+  parentCostCodeId: z.string().uuid().optional().nullable(),
+});
+
+export type UpdateCostCodeInput = z.infer<typeof updateCostCodeSchema>;
+
 export const createBudgetTransferSchema = z.object({
   projectId: z.string().uuid(),
   fromBudgetItemId: z.string().uuid(),

@@ -23,6 +23,8 @@ vi.mock("@/modules/budget/services/budget.service.js", () => ({
 vi.mock("@/modules/budget/services/cost-code.service.js", () => ({
   getCostCodes: vi.fn(),
   createCostCode: vi.fn(),
+  updateCostCode: vi.fn(),
+  deleteCostCode: vi.fn(),
 }));
 
 vi.mock("@/modules/budget/services/budget-transfer.service.js", () => ({
@@ -293,6 +295,214 @@ describe("Budget Routes - requireUser Enforcement & Mutation Guards", () => {
       expect(response.statusCode).toBe(400);
       expect(response.json().error?.code).toBe("VALIDATION_ERROR");
       expect(BudgetService.updateBudgetItem).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("PATCH /budget/cost-codes/:id (Point 2.10)", () => {
+    const mockCostCodeId = "55555555-5555-5555-5555-555555555555";
+
+    it("rejects with 401 UNAUTHORIZED when userId is missing", async () => {
+      currentUserId = undefined;
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+        payload: { description: "Updated Code" },
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json().error?.code).toBe("UNAUTHORIZED");
+      expect(CostCodeService.updateCostCode).not.toHaveBeenCalled();
+    });
+
+    it("rejects with 403 FORBIDDEN when user has insufficient role (e.g. Viewer)", async () => {
+      currentRole = Role.Viewer;
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+        payload: { description: "Updated Code" },
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error?.code).toBe("FORBIDDEN");
+      expect(CostCodeService.updateCostCode).not.toHaveBeenCalled();
+    });
+
+    it("updates cost code successfully when Admin", async () => {
+      vi.mocked(CostCodeService.updateCostCode).mockResolvedValueOnce({
+        data: { id: mockCostCodeId, description: "Updated Code" },
+      } as any);
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+        payload: { description: "Updated Code" },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(CostCodeService.updateCostCode).toHaveBeenCalledWith(
+        mockCostCodeId,
+        mockTenantId,
+        { description: "Updated Code" },
+      );
+    });
+
+    it("returns 404 when cost code not found", async () => {
+      vi.mocked(CostCodeService.updateCostCode).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      } as any);
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+        payload: { description: "Updated Code" },
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().error?.code).toBe("NOT_FOUND");
+    });
+
+    it("returns 400 when code already exists", async () => {
+      vi.mocked(CostCodeService.updateCostCode).mockResolvedValueOnce({
+        error: "CODE_EXISTS",
+      } as any);
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+        payload: { code: "03-3100" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error?.code).toBe("CODE_EXISTS");
+    });
+
+    it("returns 400 when parentCostCodeId is itself (INVALID_PARENT)", async () => {
+      vi.mocked(CostCodeService.updateCostCode).mockResolvedValueOnce({
+        error: "INVALID_PARENT",
+      } as any);
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+        payload: { parentCostCodeId: mockCostCodeId },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error?.code).toBe("INVALID_PARENT");
+    });
+
+    it("returns 400 when id param is an invalid UUID", async () => {
+      const response = await app.inject({
+        method: "PATCH",
+        url: "/budget/cost-codes/not-a-uuid",
+        payload: { description: "Updated" },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error?.code).toBe("VALIDATION_ERROR");
+    });
+  });
+
+  describe("DELETE /budget/cost-codes/:id (Point 2.10)", () => {
+    const mockCostCodeId = "55555555-5555-5555-5555-555555555555";
+
+    it("rejects with 401 UNAUTHORIZED when userId is missing", async () => {
+      currentUserId = undefined;
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json().error?.code).toBe("UNAUTHORIZED");
+      expect(CostCodeService.deleteCostCode).not.toHaveBeenCalled();
+    });
+
+    it("rejects with 403 FORBIDDEN when user has insufficient role (e.g. Viewer)", async () => {
+      currentRole = Role.Viewer;
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error?.code).toBe("FORBIDDEN");
+      expect(CostCodeService.deleteCostCode).not.toHaveBeenCalled();
+    });
+
+    it("deletes cost code successfully (returns 204)", async () => {
+      vi.mocked(CostCodeService.deleteCostCode).mockResolvedValueOnce({
+        data: null,
+      } as any);
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect(CostCodeService.deleteCostCode).toHaveBeenCalledWith(
+        mockCostCodeId,
+        mockTenantId,
+      );
+    });
+
+    it("returns 404 when cost code not found", async () => {
+      vi.mocked(CostCodeService.deleteCostCode).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      } as any);
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().error?.code).toBe("NOT_FOUND");
+    });
+
+    it("returns 400 when cost code is IN_USE by budget items", async () => {
+      vi.mocked(CostCodeService.deleteCostCode).mockResolvedValueOnce({
+        error: "IN_USE",
+        message: "Cost code is assigned to active budget line items.",
+      } as any);
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error?.code).toBe("IN_USE");
+    });
+
+    it("returns 400 when cost code HAS_CHILDREN", async () => {
+      vi.mocked(CostCodeService.deleteCostCode).mockResolvedValueOnce({
+        error: "HAS_CHILDREN",
+        message: "Cost code has active child cost codes.",
+      } as any);
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/budget/cost-codes/${mockCostCodeId}`,
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error?.code).toBe("HAS_CHILDREN");
+    });
+
+    it("returns 400 when id param is an invalid UUID", async () => {
+      const response = await app.inject({
+        method: "DELETE",
+        url: "/budget/cost-codes/invalid-uuid",
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error?.code).toBe("VALIDATION_ERROR");
     });
   });
 });
