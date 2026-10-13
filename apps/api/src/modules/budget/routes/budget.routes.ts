@@ -108,7 +108,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/cost-codes",
     {
-      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
       schema: {
         body: createCostCodeSchema,
       },
@@ -364,6 +368,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [
         requireTenant,
+        requireUser,
         requirePermissions([Permission.MANAGE_BUDGET]),
         fastify.requireIdempotency,
       ],
@@ -411,6 +416,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [
         requireTenant,
+        requireUser,
         requirePermissions([Permission.MANAGE_BUDGET]),
         fastify.requireIdempotency,
       ],
@@ -441,6 +447,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [
         requireTenant,
+        requireUser,
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
       schema: {
@@ -468,6 +475,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [
         requireTenant,
+        requireUser,
         requirePermissions([Permission.MANAGE_BUDGET]),
       ],
       schema: {
@@ -497,7 +505,11 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete(
     "/:id",
     {
-      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
       schema: {
         params: idParamSchema,
       },
