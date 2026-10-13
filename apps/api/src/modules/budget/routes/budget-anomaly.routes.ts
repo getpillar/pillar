@@ -1,5 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
-import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  projectIdParamSchema,
+  successResponseSchema,
+} from "@/common/schemas/common.schema.js";
 import {
   requireTenant,
   requireUser,
@@ -19,7 +22,11 @@ export const budgetAnomalyRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant, requireUser],
       schema: {
+        tags: ["Budget"],
         params: projectIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -40,7 +47,11 @@ export const budgetAnomalyRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
       schema: {
+        tags: ["Budget"],
         params: projectIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
