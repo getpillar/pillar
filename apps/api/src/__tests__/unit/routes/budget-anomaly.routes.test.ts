@@ -51,6 +51,19 @@ describe("Budget Anomaly Routes - Consistent Error Handling & RBAC", () => {
   });
 
   describe("GET /projects/:projectId/anomalies", () => {
+    it("rejects with 401 UNAUTHORIZED when userId is missing", async () => {
+      currentUserId = undefined;
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/projects/${mockProjectId}/anomalies`,
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json().error?.code).toBe("UNAUTHORIZED");
+      expect(AnomalyService.analyzeBudgetAnomalies).not.toHaveBeenCalled();
+    });
+
     it("returns 200 with anomaly analysis data", async () => {
       const mockData = {
         summary: { totalEstimatedCost: 10000, totalActualCost: 5000 },
