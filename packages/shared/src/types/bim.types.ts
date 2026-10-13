@@ -5,6 +5,7 @@ export const BimModelSchema = z.object({
   tenantId: z.string(),
   projectId: z.string(),
   name: z.string().min(1, "Name is required"),
+  description: z.string().optional().nullable(),
   fileUrl: z.string().url(),
   version: z.number().int().positive().default(1),
   urn: z.string().optional().nullable(),
@@ -29,11 +30,20 @@ export type CreateBimModelPayload = z.infer<typeof CreateBimModelSchema>;
 export const UpdateBimModelSchema = CreateBimModelSchema.partial();
 export type UpdateBimModelPayload = z.infer<typeof UpdateBimModelSchema>;
 
+export const bimClashPrioritySchema = z.enum([
+  "low",
+  "medium",
+  "high",
+  "critical",
+]);
+export type BimClashPriority = z.infer<typeof bimClashPrioritySchema>;
+
 export const BimClashSchema = z.object({
   id: z.string().uuid(),
   bimModelId: z.string().uuid(),
   title: z.string().min(1, "Title is required"),
   description: z.string().optional().nullable(),
+  priority: z.enum(["low", "medium", "high", "critical"]).default("medium"),
   status: z.enum(["open", "resolved", "ignored"]).default("open"),
   x: z.number().optional().nullable(),
   y: z.number().optional().nullable(),

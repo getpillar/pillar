@@ -254,6 +254,34 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
       );
     });
 
+    it("creates bim model with optional description", async () => {
+      const payload = {
+        name: "Building C",
+        description: "Structural model for wing C",
+        fileUrl: "https://example.com/c.ifc",
+        version: 2,
+      };
+      const createdModel = { id: "new-model-id-2", ...payload };
+      vi.mocked(BimService.createBimModel).mockResolvedValueOnce({
+        data: createdModel as any,
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/bim/projects/${mockProjectId}/bim-models`,
+        payload,
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toEqual({ success: true, data: createdModel });
+      expect(BimService.createBimModel).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+        mockUserId,
+        payload,
+      );
+    });
+
     it("rejects with 400 when payload fails schema validation", async () => {
       const response = await app.inject({
         method: "POST",
@@ -273,10 +301,11 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
   });
 
   describe("POST /bim/bim-models/:id/clashes", () => {
-    it("creates bim clash for valid input", async () => {
+    it("creates bim clash with specified priority", async () => {
       const payload = {
         title: "Duct vs Beam",
         description: "Clash detected at elevation +12ft",
+        priority: "high" as const,
         status: "open" as const,
         x: 10,
         y: 20,
@@ -305,6 +334,56 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
         mockUserId,
         payload,
       );
+    });
+
+    it("defaults priority to medium when not provided in payload", async () => {
+      const payload = {
+        title: "Pipe vs Conduit",
+        status: "open" as const,
+      };
+      const expectedWithDefault = {
+        ...payload,
+        priority: "medium",
+      };
+      const createdClash = {
+        id: "clash-default-id",
+        ...expectedWithDefault,
+      };
+      vi.mocked(BimService.createBimClash).mockResolvedValueOnce({
+        data: createdClash as any,
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/bim/bim-models/${mockModelId}/clashes`,
+        payload,
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toEqual({ success: true, data: createdClash });
+      expect(BimService.createBimClash).toHaveBeenCalledWith(
+        mockModelId,
+        mockTenantId,
+        mockUserId,
+        expectedWithDefault,
+      );
+    });
+
+    it("rejects with 400 when clash priority is invalid", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: `/bim/bim-models/${mockModelId}/clashes`,
+        payload: {
+          title: "Invalid priority clash",
+          priority: "urgent",
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const json = response.json();
+      expect(json.success).toBe(false);
+      expect(json.error.code).toBe("VALIDATION_ERROR");
+      expect(BimService.createBimClash).not.toHaveBeenCalled();
     });
 
     it("rejects with 400 when clash payload fails schema validation", async () => {
@@ -348,7 +427,10 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
         mockModelId,
         mockTenantId,
         mockUserId,
-        payload,
+        {
+          ...payload,
+          priority: "medium",
+        },
       );
     });
   });
