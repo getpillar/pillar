@@ -240,16 +240,36 @@ export const getBudgetItems = async (
   };
 };
 
-export const createBudgetItem = async (params: {
+export interface CreateBudgetItemParams {
   tenantId: string;
   projectId: string;
   category: string;
   description: string;
   estimatedCost: number | string;
-  dueDate?: string;
-  [key: string]: unknown;
-}) => {
-  const { tenantId, projectId, ...body } = params;
+  costCodeId?: string | null;
+  estimatedQuantity?: number | string | null;
+  unit?: string | null;
+  status?: string;
+  notes?: string;
+  dueDate?: string | Date | null;
+  alertThreshold?: number | string | null;
+}
+
+export const createBudgetItem = async (params: CreateBudgetItemParams) => {
+  const {
+    tenantId,
+    projectId,
+    category,
+    description,
+    estimatedCost,
+    costCodeId,
+    estimatedQuantity,
+    unit,
+    status,
+    notes,
+    dueDate,
+    alertThreshold,
+  } = params;
 
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId },
@@ -261,13 +281,22 @@ export const createBudgetItem = async (params: {
 
   const budgetItem = await prisma.budgetItem.create({
     data: {
-      ...body,
       tenantId,
       projectId,
-      category: params.category,
-      description: params.description,
-      estimatedCost: Number(params.estimatedCost),
-      dueDate: params.dueDate ? new Date(params.dueDate) : undefined,
+      category,
+      description,
+      estimatedCost: Number(estimatedCost),
+      ...(costCodeId !== undefined ? { costCodeId } : {}),
+      ...(estimatedQuantity !== undefined && estimatedQuantity !== null
+        ? { estimatedQuantity: Number(estimatedQuantity) }
+        : {}),
+      ...(unit !== undefined ? { unit } : {}),
+      ...(status !== undefined ? { status } : {}),
+      ...(notes !== undefined ? { notes } : {}),
+      ...(dueDate ? { dueDate: new Date(dueDate) } : {}),
+      ...(alertThreshold !== undefined && alertThreshold !== null
+        ? { alertThreshold: Number(alertThreshold) }
+        : {}),
     },
   });
 
@@ -277,15 +306,24 @@ export const createBudgetItem = async (params: {
   return { data: budgetItem };
 };
 
+export interface UpdateBudgetItemData {
+  costCodeId?: string | null;
+  description?: string;
+  category?: string;
+  estimatedCost?: number | string;
+  actualCost?: number | string;
+  estimatedQuantity?: number | string | null;
+  unit?: string | null;
+  status?: string;
+  notes?: string;
+  dueDate?: string | Date | null;
+  alertThreshold?: number | string | null;
+}
+
 export const updateBudgetItem = async (
   id: string,
   tenantId: string,
-  data: {
-    dueDate?: string;
-    estimatedCost?: number | string;
-    actualCost?: number | string;
-    [key: string]: unknown;
-  },
+  data: UpdateBudgetItemData,
 ) => {
   const existing = await prisma.budgetItem.findFirst({
     where: { id, tenantId, deletedAt: null },
@@ -295,19 +333,35 @@ export const updateBudgetItem = async (
     return { error: "NOT_FOUND" };
   }
 
+  const updateData: Record<string, unknown> = {};
+  if (data.costCodeId !== undefined) updateData.costCodeId = data.costCodeId;
+  if (data.description !== undefined) updateData.description = data.description;
+  if (data.category !== undefined) updateData.category = data.category;
+  if (data.estimatedCost !== undefined) {
+    updateData.estimatedCost = Number(data.estimatedCost);
+  }
+  if (data.actualCost !== undefined) {
+    updateData.actualCost = Number(data.actualCost);
+  }
+  if (data.estimatedQuantity !== undefined) {
+    updateData.estimatedQuantity =
+      data.estimatedQuantity !== null ? Number(data.estimatedQuantity) : null;
+  }
+  if (data.unit !== undefined) updateData.unit = data.unit;
+  if (data.status !== undefined) updateData.status = data.status;
+  if (data.notes !== undefined) updateData.notes = data.notes;
+  if (data.dueDate !== undefined) {
+    updateData.dueDate = data.dueDate ? new Date(data.dueDate) : null;
+  }
+  if (data.alertThreshold !== undefined) {
+    updateData.alertThreshold =
+      data.alertThreshold !== null ? Number(data.alertThreshold) : null;
+  }
+
   const updated = await runInTransaction(async (tx) => {
     await tx.budgetItem.updateMany({
       where: { id, tenantId, deletedAt: null },
-      data: {
-        ...data,
-        estimatedCost:
-          data.estimatedCost !== undefined
-            ? Number(data.estimatedCost)
-            : undefined,
-        actualCost:
-          data.actualCost !== undefined ? Number(data.actualCost) : undefined,
-        dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
-      },
+      data: updateData,
     });
 
     if (data.actualCost === undefined) {
