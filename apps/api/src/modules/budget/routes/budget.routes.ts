@@ -1,17 +1,9 @@
-import {
-  Role,
-  Permission,
-  createCostCodeSchema,
-  updateCostCodeSchema,
-  createBudgetTransferSchema,
-  rejectBudgetTransferSchema,
-} from "@pillar/shared";
+import { Role, Permission } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-  paginationQuerySchema,
 } from "@/common/schemas/common.schema.js";
 import { requireRoles, requirePermissions } from "@/plugins/rbac.plugin.js";
 import {
@@ -32,67 +24,35 @@ import {
   sendBadRequest,
 } from "@/common/utils/response.util.js";
 import { bulkImportsQueue } from "@/common/queues.js";
+import {
+  createBudgetItemSchema,
+  updateBudgetItemSchema,
+  updateThresholdSchema,
+  createCostCodeSchema,
+  updateCostCodeSchema,
+  createBudgetTransferSchema,
+  rejectBudgetTransferSchema,
+  getBudgetItemsQuerySchema,
+  getBudgetTransfersQuerySchema,
+  type CreateBudgetItemPayload,
+  type UpdateBudgetItemPayload,
+  type UpdateThresholdPayload,
+  type GetBudgetItemsQuery,
+  type GetBudgetTransfersQuery,
+} from "@/modules/budget/schemas/budget.schema.js";
 
-export const createBudgetItemSchema = z.object({
-  projectId: z.string().uuid(),
-  costCodeId: z.string().uuid().optional().nullable(),
-  category: z.enum([
-    "labor",
-    "materials",
-    "equipment",
-    "permits",
-    "overhead",
-    "subcontractor",
-    "contingency",
-    "other",
-  ]),
-  description: z.string().min(1),
-  estimatedCost: z.number().positive(),
-  notes: z.string().optional(),
-  dueDate: z.string().optional(),
-  alertThreshold: z.number().min(0).max(100).optional(),
-});
-export type CreateBudgetItemPayload = z.infer<typeof createBudgetItemSchema>;
-
-export const updateBudgetItemSchema = z.object({
-  costCodeId: z.string().uuid().optional().nullable(),
-  description: z.string().optional(),
-  estimatedCost: z.number().positive().optional(),
-  actualCost: z.number().min(0).optional(),
-  status: z.enum(["pending", "approved", "paid"]).optional(),
-  notes: z.string().optional(),
-  dueDate: z.string().optional(),
-});
-export type UpdateBudgetItemPayload = z.infer<typeof updateBudgetItemSchema>;
-
-export const updateThresholdSchema = z.object({
-  alertThreshold: z.number().min(0).max(200),
-});
-export type UpdateThresholdPayload = z.infer<typeof updateThresholdSchema>;
-
-export const getBudgetItemsQuerySchema = paginationQuerySchema.extend({
-  category: z
-    .enum([
-      "labor",
-      "materials",
-      "equipment",
-      "permits",
-      "overhead",
-      "subcontractor",
-      "contingency",
-      "other",
-    ])
-    .optional(),
-  status: z.enum(["pending", "approved", "paid"]).optional(),
-});
-export type GetBudgetItemsQuery = z.infer<typeof getBudgetItemsQuerySchema>;
-
-export const getBudgetTransfersQuerySchema = paginationQuerySchema.extend({
-  status: z.enum(["pending", "approved", "rejected"]).optional(),
-});
-export type GetBudgetTransfersQuery = z.infer<
-  typeof getBudgetTransfersQuerySchema
->;
+export {
+  createBudgetItemSchema,
+  updateBudgetItemSchema,
+  updateThresholdSchema,
+  getBudgetItemsQuerySchema,
+  getBudgetTransfersQuerySchema,
+  type CreateBudgetItemPayload,
+  type UpdateBudgetItemPayload,
+  type UpdateThresholdPayload,
+  type GetBudgetItemsQuery,
+  type GetBudgetTransfersQuery,
+};
 
 export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
   // --- COST CODES ---

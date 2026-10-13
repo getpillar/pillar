@@ -1,10 +1,8 @@
 import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
-  paginationQuerySchema,
 } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
@@ -21,63 +19,31 @@ import {
   sendBadRequest,
   sendNoContent,
 } from "@/common/utils/response.util.js";
+import {
+  createExpenseSchema,
+  updateExpenseSchema,
+  transitionStatusSchema,
+  getExpensesQuerySchema,
+  getProjectExpensesQuerySchema,
+  type CreateExpensePayload,
+  type UpdateExpensePayload,
+  type TransitionStatusPayload,
+  type GetExpensesQuery,
+  type GetProjectExpensesQuery,
+} from "@/modules/budget/schemas/expense.schema.js";
 
-export const createExpenseSchema = z.object({
-  projectId: z.string().uuid(),
-  budgetItemId: z.string().uuid().optional(),
-  amount: z.number().positive(),
-  currency: z.string().length(3).optional(),
-  vendor: z.string().optional(),
-  description: z.string().min(1),
-  category: z.enum([
-    "labor",
-    "materials",
-    "equipment",
-    "permits",
-    "overhead",
-    "subcontractor",
-    "travel",
-    "other",
-  ]),
-  receiptUrl: z.string().url().optional(),
-  expenseDate: z.string(),
-});
-export type CreateExpensePayload = z.infer<typeof createExpenseSchema>;
-
-export const updateExpenseSchema = z.object({
-  budgetItemId: z.string().uuid().optional().nullable(),
-  amount: z.number().positive().optional(),
-  vendor: z.string().optional(),
-  description: z.string().optional(),
-  category: z.string().optional(),
-  receiptUrl: z.string().url().optional(),
-  expenseDate: z.string().optional(),
-});
-export type UpdateExpensePayload = z.infer<typeof updateExpenseSchema>;
-
-export const transitionStatusSchema = z.object({
-  status: z.enum(["approved", "rejected", "pending"]),
-});
-export type TransitionStatusPayload = z.infer<typeof transitionStatusSchema>;
-
-export const getExpensesQuerySchema = paginationQuerySchema.extend({
-  projectId: z.string().uuid().optional(),
-  category: z.string().optional(),
-  status: z.string().optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
-});
-export type GetExpensesQuery = z.infer<typeof getExpensesQuerySchema>;
-
-export const getProjectExpensesQuerySchema = paginationQuerySchema.extend({
-  category: z.string().optional(),
-  status: z.string().optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
-});
-export type GetProjectExpensesQuery = z.infer<
-  typeof getProjectExpensesQuerySchema
->;
+export {
+  createExpenseSchema,
+  updateExpenseSchema,
+  transitionStatusSchema,
+  getExpensesQuerySchema,
+  getProjectExpensesQuerySchema,
+  type CreateExpensePayload,
+  type UpdateExpensePayload,
+  type TransitionStatusPayload,
+  type GetExpensesQuery,
+  type GetProjectExpensesQuery,
+};
 
 export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. List expenses across tenant (with optional projectId filter)
