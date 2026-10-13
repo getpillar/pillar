@@ -11,7 +11,7 @@ import {
   analyzeBudgetAnomalies,
   detectAndAlertBudgetAnomalies,
 } from "@/modules/budget/services/budget-anomaly.service.js";
-import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
+import { sendSuccess } from "@/common/utils/response.util.js";
 
 export const budgetAnomalyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -47,18 +47,8 @@ export const budgetAnomalyRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
 
-      try {
-        const result = await detectAndAlertBudgetAnomalies(tenantId, projectId);
-        return sendSuccess(reply, result.data);
-      } catch (error: unknown) {
-        return sendBadRequest(
-          reply,
-          "ANOMALY_DETECTION_FAILED",
-          error instanceof Error
-            ? error.message
-            : "Failed to run anomaly detection",
-        );
-      }
+      const result = await detectAndAlertBudgetAnomalies(tenantId, projectId);
+      return sendSuccess(reply, result.data);
     },
   );
 };

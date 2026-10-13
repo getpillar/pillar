@@ -2,6 +2,7 @@ import {
   Role,
   Permission,
   createCostCodeSchema,
+  updateCostCodeSchema,
   createBudgetTransferSchema,
   rejectBudgetTransferSchema,
 } from "@pillar/shared";
@@ -135,6 +136,84 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.patch(
+    "/cost-codes/:id",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+      schema: {
+        params: idParamSchema,
+        body: updateCostCodeSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+      const body = request.body as z.infer<typeof updateCostCodeSchema>;
+
+      const result = await CostCodeService.updateCostCode(id, tenantId, body);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Cost code");
+      }
+
+      if (result.error === "CODE_EXISTS") {
+        return sendBadRequest(
+          reply,
+          "CODE_EXISTS",
+          "A cost code with this code already exists.",
+        );
+      }
+
+      if (result.error === "INVALID_PARENT") {
+        return sendBadRequest(
+          reply,
+          "INVALID_PARENT",
+          "A cost code cannot be its own parent.",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.delete(
+    "/cost-codes/:id",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+      schema: {
+        params: idParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await CostCodeService.deleteCostCode(id, tenantId);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Cost code");
+      }
+
+      if (result.error === "IN_USE" || result.error === "HAS_CHILDREN") {
+        return sendBadRequest(
+          reply,
+          result.error,
+          result.message ?? "Cost code cannot be deleted.",
+        );
+      }
+
+      return sendNoContent(reply);
     },
   );
 
