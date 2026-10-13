@@ -17,7 +17,7 @@ export const budgetAnomalyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/anomalies",
     {
-      preHandler: [requireTenant],
+      preHandler: [requireTenant, requireUser],
       schema: {
         params: projectIdParamSchema,
       },
