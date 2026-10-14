@@ -372,11 +372,16 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
       const { attendeeId } = z
         .object({ attendeeId: z.string().uuid() })
         .parse(request.params);
 
-      const result = await ToolBoxTalkService.removeAttendee(id, attendeeId);
+      const result = await ToolBoxTalkService.removeAttendee(
+        id,
+        attendeeId,
+        tenantId,
+      );
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Attendee");

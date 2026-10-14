@@ -18,6 +18,7 @@ export async function generateSafetyRiskSnapshot(
       projectId,
       tenantId,
       incidentDate: { gte: periodStart, lte: periodEnd },
+      deletedAt: null,
     },
   });
 
@@ -146,6 +147,7 @@ export async function generateSafetyRiskSnapshot(
       projectId,
       tenantId,
       incidentDate: { gte: prevPeriodStart, lt: periodStart },
+      deletedAt: null,
     },
   });
 
