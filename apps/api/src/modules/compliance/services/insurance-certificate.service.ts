@@ -215,15 +215,20 @@ export const updateInsuranceCertificate = async (
     },
   });
 
-  return { data: enrichCertificate(updated!) };
+  if (!updated) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: enrichCertificate(updated) };
 };
 
 export const deleteInsuranceCertificate = async (
   id: string,
   tenantId: string,
 ) => {
-  const result = await prisma.insuranceCertificate.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.insuranceCertificate.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {
@@ -258,5 +263,9 @@ export const requestInsuranceCertificateRenewal = async (
     },
   });
 
-  return { data: enrichCertificate(updated!) };
+  if (!updated) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: enrichCertificate(updated) };
 };

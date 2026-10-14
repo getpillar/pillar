@@ -142,12 +142,17 @@ export const updateCertification = async (
     where: { id, tenantId, deletedAt: null },
   });
 
-  return { data: enrichCert(updated!) };
+  if (!updated) {
+    return { error: "NOT_FOUND" };
+  }
+
+  return { data: enrichCert(updated) };
 };
 
 export const deleteCertification = async (id: string, tenantId: string) => {
-  const result = await prisma.workerCertification.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.workerCertification.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {
