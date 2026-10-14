@@ -74,8 +74,23 @@ export const attendeeIdParamSchema = z.object({
   attendeeId: z.string().uuid("Invalid attendee ID"),
 });
 
+export const templateTopicParamSchema = z.object({
+  templateTopic: topicEnum,
+});
+
+export const createTalkFromTemplateSchema = z.object({
+  projectId: z.string().uuid("Invalid project ID"),
+  scheduledDate: z.string().min(1, "Scheduled date is required"),
+  scheduledTime: z.string().optional(),
+  location: z.string().optional(),
+});
+
 export type CreateTalkSchema = z.infer<typeof createTalkSchema>;
 export type UpdateTalkSchema = z.infer<typeof updateTalkSchema>;
 export type AddAttendeeSchema = z.infer<typeof addAttendeeSchema>;
 export type BulkAttendeeSchema = z.infer<typeof bulkAttendeeSchema>;
 export type ListToolBoxTalksQuery = z.infer<typeof listToolBoxTalksQuerySchema>;
+export type TemplateTopicParamSchema = z.infer<typeof templateTopicParamSchema>;
+export type CreateTalkFromTemplateSchema = z.infer<
+  typeof createTalkFromTemplateSchema
+>;

@@ -12,6 +12,8 @@ import {
   bulkAttendeeSchema,
   listToolBoxTalksQuerySchema,
   attendeeIdParamSchema,
+  templateTopicParamSchema,
+  createTalkFromTemplateSchema,
 } from "@/modules/compliance/schemas/tool-box-talk.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
@@ -81,6 +83,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {
@@ -109,27 +112,14 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const { templateTopic } = request.params as { templateTopic: string };
-
+      const { templateTopic } = templateTopicParamSchema.parse(request.params);
       const { projectId, scheduledDate, scheduledTime, location } =
-        request.body as {
-          projectId: string;
-          scheduledDate: string;
-          scheduledTime?: string;
-          location?: string;
-        };
-
-      if (!projectId || !scheduledDate) {
-        return sendBadRequest(
-          reply,
-          "MISSING_FIELDS",
-          "projectId and scheduledDate are required",
-        );
-      }
+        createTalkFromTemplateSchema.parse(request.body);
 
       const result = await ToolBoxTalkService.createTalkFromTemplate({
         tenantId,
@@ -265,6 +255,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {
@@ -297,6 +288,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {
