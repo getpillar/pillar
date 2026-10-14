@@ -1,11 +1,21 @@
 import { Role, Permission } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
 import * as ChangeOrderService from "@/modules/change-orders/services/change-order.service.js";
+import {
+  createChangeOrderSchema,
+  updateChangeOrderSchema,
+  addItemSchema,
+  rejectSchema,
+  approveSchema,
+  listProjectChangeOrdersQuerySchema,
+  changeOrderItemParamSchema,
+  getChangeOrderQuerySchema,
+  getChangeOrderItemsQuerySchema,
+} from "@/modules/change-orders/schemas/change-order.schema.js";
 import { requireRoles, requirePermissions } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
@@ -20,79 +30,6 @@ import {
   sendBadRequest,
   sendNoContent,
 } from "@/common/utils/response.util.js";
-
-const createChangeOrderSchema = z.object({
-  projectId: z.string().uuid(),
-  title: z.string().min(1).max(255),
-  description: z.string().optional(),
-  reason: z.string().optional(),
-  changeOrderType: z.enum(["pco", "cor", "oco", "cco"]).optional(),
-  priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
-  estimatedCost: z.number().optional(),
-  scheduleDays: z.number().int().optional(),
-  scheduleImpact: z.boolean().optional(),
-  drawingRef: z.string().max(255).optional(),
-  specSection: z.string().max(100).optional(),
-  items: z
-    .array(
-      z.object({
-        category: z.enum([
-          "labor",
-          "materials",
-          "equipment",
-          "subcontractor",
-          "other",
-        ]),
-        description: z.string().min(1),
-        quantity: z.number().positive().optional(),
-        unitCost: z.number(),
-        budgetItemId: z.string().uuid().optional(),
-        notes: z.string().optional(),
-      }),
-    )
-    .optional(),
-});
-
-const updateChangeOrderSchema = z.object({
-  title: z.string().min(1).max(255).optional(),
-  description: z.string().optional(),
-  reason: z.string().optional(),
-  changeOrderType: z.enum(["pco", "cor", "oco", "cco"]).optional(),
-  priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
-  estimatedCost: z.number().optional(),
-  scheduleDays: z.number().int().optional(),
-  scheduleImpact: z.boolean().optional(),
-  drawingRef: z.string().max(255).optional(),
-  specSection: z.string().max(100).optional(),
-});
-
-const addItemSchema = z.object({
-  category: z.enum([
-    "labor",
-    "materials",
-    "equipment",
-    "subcontractor",
-    "other",
-  ]),
-  description: z.string().min(1),
-  quantity: z.number().positive().optional(),
-  unitCost: z.number(),
-  budgetItemId: z.string().uuid().optional(),
-  notes: z.string().optional(),
-});
-
-const rejectSchema = z.object({
-  reason: z.string().min(1),
-});
-
-const approveSchema = z.object({
-  approvedCost: z.number().optional(),
-});
-
-const listProjectChangeOrdersQuerySchema = z.object({
-  status: z.string().optional(),
-  changeOrderType: z.string().optional(),
-});
 
 export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -111,7 +48,11 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         query,
       );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
@@ -137,12 +78,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = z
-        .object({
-          itemPage: z.coerce.number().int().min(1).optional(),
-          itemLimit: z.coerce.number().int().min(1).max(100).optional(),
-        })
-        .parse(request.query || {});
+      const query = getChangeOrderQuerySchema.parse(request.query || {});
 
       const result = await ChangeOrderService.getChangeOrderById(
         id,
@@ -164,12 +100,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = z
-        .object({
-          page: z.coerce.number().int().min(1).default(1),
-          limit: z.coerce.number().int().min(1).max(100).default(50),
-        })
-        .parse(request.query || {});
+      const query = getChangeOrderItemsQuerySchema.parse(request.query || {});
 
       const result = await ChangeOrderService.getChangeOrderItems(
         id,
@@ -398,10 +329,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     "/:id/items/:itemId",
     { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
-      const { itemId } = z
-        .object({ itemId: z.string().uuid() })
-        .parse(request.params);
+      const { id, itemId } = changeOrderItemParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await ChangeOrderService.removeChangeOrderItem(

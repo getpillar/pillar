@@ -1,4 +1,5 @@
 import { prisma, runInTransaction } from "@pillar/database";
+import type { Prisma } from "@pillar/database";
 import type {
   CreateToolBoxTalkInput,
   UpdateToolBoxTalkInput,
@@ -6,6 +7,7 @@ import type {
 } from "@pillar/shared";
 import { TOOL_BOX_TALK_TEMPLATES } from "@/modules/compliance/domain/tool-box-talk-templates.data.js";
 import { generateSequence } from "@/common/utils/sequence.util.js";
+import type { ListToolBoxTalksQuery } from "@/modules/compliance/schemas/tool-box-talk.schema.js";
 
 export const getTemplates = async () => {
   return { data: TOOL_BOX_TALK_TEMPLATES };
@@ -14,27 +16,34 @@ export const getTemplates = async () => {
 export const getProjectTalks = async (
   projectId: string,
   tenantId: string,
-  query: { status?: string; topic?: string },
+  query: Partial<ListToolBoxTalksQuery> = {},
 ) => {
   const { status, topic } = query;
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+  const skip = (page - 1) * limit;
 
-  const where: Record<string, unknown> = {
+  const where: Prisma.ToolBoxTalkWhereInput = {
     projectId,
     tenantId,
     isTemplate: false,
     deletedAt: null,
+    ...(status && { status }),
+    ...(topic && { topic }),
   };
-  if (status) where.status = status;
-  if (topic) where.topic = topic;
 
-  const talks = await prisma.toolBoxTalk.findMany({
-    where,
-    include: {
-      _count: { select: { attendees: { where: { deletedAt: null } } } },
-    },
-    orderBy: { scheduledDate: "desc" },
-    take: 50,
-  });
+  const [talks, total] = await Promise.all([
+    prisma.toolBoxTalk.findMany({
+      where,
+      include: {
+        _count: { select: { attendees: { where: { deletedAt: null } } } },
+      },
+      orderBy: { scheduledDate: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.toolBoxTalk.count({ where }),
+  ]);
 
   const enriched = talks.map((talk) => ({
     ...talk,
@@ -42,7 +51,15 @@ export const getProjectTalks = async (
     _count: undefined,
   }));
 
-  return { data: enriched };
+  return {
+    data: enriched,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getTalkById = async (id: string, tenantId: string) => {

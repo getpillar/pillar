@@ -5,6 +5,7 @@ import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
 import { calculateChangeOrderSummary } from "@/modules/change-orders/domain/change-order.rules.js";
 import { notifyUsers } from "@/common/integrations/notifications.js";
+import type { ListProjectChangeOrdersQuery } from "@/modules/change-orders/schemas/change-order.schema.js";
 
 export const validateBudgetItemIds = async (
   tenantId: string,
@@ -32,38 +33,73 @@ export const validateBudgetItemIds = async (
 export const getProjectChangeOrders = async (
   projectId: string,
   tenantId: string,
-  query: { status?: string; changeOrderType?: string },
+  query: Partial<ListProjectChangeOrdersQuery> = {},
 ) => {
-  const { status, changeOrderType } = query;
+  const { status, changeOrderType, search } = query;
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+  const skip = (page - 1) * limit;
 
-  const changeOrders = await prisma.changeOrder.findMany({
-    where: {
-      projectId,
-      tenantId,
-      deletedAt: null,
-      ...(status && { status }),
-      ...(changeOrderType && { changeOrderType }),
-    },
-    include: {
-      requester: { select: { id: true, name: true } },
-      approvedBy: { select: { id: true, name: true } },
-      items: {
-        include: {
-          budgetItem: {
-            select: { id: true, category: true, description: true },
-          },
-        },
-        where: { deletedAt: null },
-        take: 50,
+  const where: Prisma.ChangeOrderWhereInput = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+    ...(status && { status }),
+    ...(changeOrderType && { changeOrderType }),
+    ...(search && {
+      OR: [
+        { title: { contains: search, mode: "insensitive" } },
+        { coNumber: { contains: search, mode: "insensitive" } },
+      ],
+    }),
+  };
+
+  const [allForSummary, changeOrders, total] = await Promise.all([
+    prisma.changeOrder.findMany({
+      where: {
+        projectId,
+        tenantId,
+        deletedAt: null,
       },
+      select: {
+        status: true,
+        estimatedCost: true,
+        approvedCost: true,
+      },
+    }),
+    prisma.changeOrder.findMany({
+      where,
+      include: {
+        requester: { select: { id: true, name: true } },
+        approvedBy: { select: { id: true, name: true } },
+        items: {
+          include: {
+            budgetItem: {
+              select: { id: true, category: true, description: true },
+            },
+          },
+          where: { deletedAt: null },
+          take: 50,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.changeOrder.count({ where }),
+  ]);
+
+  const summary = calculateChangeOrderSummary(allForSummary);
+
+  return {
+    data: { items: changeOrders, summary },
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
     },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
-
-  const summary = calculateChangeOrderSummary(changeOrders);
-
-  return { data: { items: changeOrders, summary } };
+  };
 };
 
 export const getProjectBudgetVariance = async (

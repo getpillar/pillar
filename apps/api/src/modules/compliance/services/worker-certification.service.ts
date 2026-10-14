@@ -1,8 +1,10 @@
 import { prisma } from "@pillar/database";
+import type { Prisma } from "@pillar/database";
 import type {
   CreateWorkerCertificationInput,
   UpdateWorkerCertificationInput,
 } from "@pillar/shared";
+import type { ListWorkerCertificationsQuery } from "@/modules/compliance/schemas/worker-certification.schema.js";
 
 export function enrichCert(cert: Record<string, unknown>) {
   const now = new Date();
@@ -23,14 +25,40 @@ export function enrichCert(cert: Record<string, unknown>) {
 export const getWorkerCertifications = async (
   workerId: string,
   tenantId: string,
+  query: Partial<ListWorkerCertificationsQuery> = {},
 ) => {
-  const certs = await prisma.workerCertification.findMany({
-    where: { workerId, tenantId, deletedAt: null },
-    orderBy: { expiresAt: "asc" },
-    take: 50,
-  });
+  const { status, category } = query;
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+  const skip = (page - 1) * limit;
 
-  return { data: certs.map(enrichCert) };
+  const where: Prisma.WorkerCertificationWhereInput = {
+    workerId,
+    tenantId,
+    deletedAt: null,
+    ...(status && { status }),
+    ...(category && { category }),
+  };
+
+  const [certs, total] = await Promise.all([
+    prisma.workerCertification.findMany({
+      where,
+      orderBy: { expiresAt: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.workerCertification.count({ where }),
+  ]);
+
+  return {
+    data: certs.map(enrichCert),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getCertificationById = async (id: string, tenantId: string) => {
@@ -50,27 +78,48 @@ export const getCertificationById = async (id: string, tenantId: string) => {
   return { data: enrichCert(cert) };
 };
 
-export const getExpiringCertifications = async (tenantId: string) => {
+export const getExpiringCertifications = async (
+  tenantId: string,
+  query: { page?: number | string; limit?: number | string } = {},
+) => {
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+  const skip = (page - 1) * limit;
+
   const now = new Date();
   const ninetyDaysFromNow = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
 
-  const certs = await prisma.workerCertification.findMany({
-    where: {
-      tenantId,
-      status: { in: ["valid", "expiring_soon", "pending_renewal"] },
-      expiresAt: { lte: ninetyDaysFromNow },
-      deletedAt: null,
-    },
-    include: {
-      worker: {
-        select: { id: true, name: true, role: true, trade: true },
-      },
-    },
-    orderBy: { expiresAt: "asc" },
-    take: 50,
-  });
+  const where: Prisma.WorkerCertificationWhereInput = {
+    tenantId,
+    status: { in: ["valid", "expiring_soon", "pending_renewal"] },
+    expiresAt: { lte: ninetyDaysFromNow },
+    deletedAt: null,
+  };
 
-  return { data: certs.map(enrichCert) };
+  const [certs, total] = await Promise.all([
+    prisma.workerCertification.findMany({
+      where,
+      include: {
+        worker: {
+          select: { id: true, name: true, role: true, trade: true },
+        },
+      },
+      orderBy: { expiresAt: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.workerCertification.count({ where }),
+  ]);
+
+  return {
+    data: certs.map(enrichCert),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const createCertification = async (

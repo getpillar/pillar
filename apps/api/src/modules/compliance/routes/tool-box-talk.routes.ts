@@ -1,11 +1,18 @@
 import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
 import * as ToolBoxTalkService from "@/modules/compliance/services/tool-box-talk.service.js";
+import {
+  createTalkSchema,
+  updateTalkSchema,
+  addAttendeeSchema,
+  bulkAttendeeSchema,
+  listToolBoxTalksQuerySchema,
+  attendeeIdParamSchema,
+} from "@/modules/compliance/schemas/tool-box-talk.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
@@ -21,67 +28,6 @@ import {
   sendConflict,
   sendNoContent,
 } from "@/common/utils/response.util.js";
-
-const topicEnum = z.enum([
-  "fall_protection",
-  "scaffolding",
-  "trenching",
-  "electrical_safety",
-  "ppe",
-  "heat_illness",
-  "cold_stress",
-  "crane_safety",
-  "confined_space",
-  "fire_prevention",
-  "housekeeping",
-  "ladder_safety",
-  "hand_tool_safety",
-  "power_tool_safety",
-  "hazard_communication",
-  "lockout_tagout",
-  "silica_exposure",
-  "noise_exposure",
-  "back_injury_prevention",
-  "struck_by_hazards",
-  "caught_in_between",
-  "custom",
-]);
-
-const createTalkSchema = z.object({
-  projectId: z.string().uuid(),
-  title: z.string().min(1),
-  topic: topicEnum,
-  content: z.string().min(1),
-  durationMins: z.number().int().min(1).max(120).optional(),
-  scheduledDate: z.string(),
-  scheduledTime: z.string().optional(),
-  location: z.string().optional(),
-  conductedBy: z.string().uuid().optional(),
-  conductorName: z.string().optional(),
-  notes: z.string().optional(),
-});
-
-const updateTalkSchema = createTalkSchema.partial().omit({ projectId: true });
-
-const addAttendeeSchema = z.object({
-  workerId: z.string().uuid().optional(),
-  attendeeName: z.string().min(1),
-  company: z.string().optional(),
-  trade: z.string().optional(),
-  signatureData: z.string().optional(),
-  acknowledged: z.boolean().optional(),
-});
-
-const bulkAttendeeSchema = z.object({
-  attendees: z.array(addAttendeeSchema).min(1).max(200),
-});
-
-const listToolBoxTalksQuerySchema = z.object({
-  status: z
-    .enum(["scheduled", "in_progress", "completed", "cancelled"])
-    .optional(),
-  topic: topicEnum.optional(),
-});
 
 export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/templates", async (_request, reply) => {
@@ -103,7 +49,11 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         query,
       );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
@@ -378,11 +328,8 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
       ],
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id, attendeeId } = attendeeIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const { attendeeId } = z
-        .object({ attendeeId: z.string().uuid() })
-        .parse(request.params);
 
       const result = await ToolBoxTalkService.removeAttendee(
         id,
