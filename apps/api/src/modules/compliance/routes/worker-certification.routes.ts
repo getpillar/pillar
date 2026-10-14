@@ -1,8 +1,16 @@
 import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
-import { idParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  idParamSchema,
+  paginationQuerySchema,
+} from "@/common/schemas/common.schema.js";
 import * as WorkerCertificationService from "@/modules/compliance/services/worker-certification.service.js";
+import {
+  createCertSchema,
+  updateCertSchema,
+  workerIdParamSchema,
+  listWorkerCertificationsQuerySchema,
+} from "@/modules/compliance/schemas/worker-certification.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
@@ -17,45 +25,6 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const categoryEnum = z.enum([
-  "osha",
-  "crane",
-  "welding",
-  "electrical",
-  "plumbing",
-  "cdl",
-  "first_aid",
-  "forklift",
-  "rigging",
-  "scaffold",
-  "confined_space",
-  "hazmat",
-  "other",
-]);
-
-const createCertSchema = z.object({
-  workerId: z.string().uuid(),
-  certName: z.string().min(1),
-  certNumber: z.string().optional(),
-  issuingBody: z.string().optional(),
-  category: categoryEnum,
-  issuedAt: z.string(),
-  expiresAt: z.string().optional(),
-  documentUrl: z.string().url().optional(),
-  fileName: z.string().optional(),
-  reminderDays: z.number().int().min(1).max(365).optional(),
-  notes: z.string().optional(),
-});
-
-const updateCertSchema = createCertSchema
-  .partial()
-  .omit({ workerId: true })
-  .extend({
-    status: z
-      .enum(["valid", "expiring_soon", "expired", "revoked", "pending_renewal"])
-      .optional(),
-  });
-
 export const workerCertificationRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
@@ -63,17 +32,23 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     "/worker/:workerId",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { workerId } = z
-        .object({ workerId: z.string().uuid() })
-        .parse(request.params);
+      const { workerId } = workerIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = listWorkerCertificationsQuerySchema.parse(
+        request.query ?? {},
+      );
 
       const result = await WorkerCertificationService.getWorkerCertifications(
         workerId,
         tenantId,
+        query,
       );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
@@ -102,11 +77,18 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const query = paginationQuerySchema.parse(request.query ?? {});
 
-      const result =
-        await WorkerCertificationService.getExpiringCertifications(tenantId);
+      const result = await WorkerCertificationService.getExpiringCertifications(
+        tenantId,
+        query,
+      );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 

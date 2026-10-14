@@ -8,3 +8,7 @@ export * as InsuranceCertificateService from "@/modules/compliance/services/insu
 export * as SafetyIntelligenceService from "@/modules/compliance/services/safety-intelligence.service.js";
 export * as ToolBoxTalkService from "@/modules/compliance/services/tool-box-talk.service.js";
 export * as WorkerCertificationService from "@/modules/compliance/services/worker-certification.service.js";
+export * from "@/modules/compliance/schemas/compliance-dashboard.schema.js";
+export * from "@/modules/compliance/schemas/insurance-certificate.schema.js";
+export * from "@/modules/compliance/schemas/tool-box-talk.schema.js";
+export * from "@/modules/compliance/schemas/worker-certification.schema.js";

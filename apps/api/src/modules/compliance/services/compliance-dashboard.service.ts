@@ -1,7 +1,9 @@
 import { prisma } from "@pillar/database";
+import type { Prisma } from "@pillar/database";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import { runComplianceScan } from "@/modules/compliance/domain/compliance-scanner.rules.js";
 import { logger } from "@/common/logger.js";
+import type { ListComplianceAlertsQuery } from "@/modules/compliance/schemas/compliance-dashboard.schema.js";
 
 export interface ComplianceDashboardSummaryData {
   alertsBySeverity: {
@@ -106,30 +108,40 @@ export const getDashboardSummary = async (
 
 export const getAlerts = async (
   tenantId: string,
-  query: {
-    entityType?: string;
-    severity?: string;
-    status?: string;
-    projectId?: string;
-  },
+  query: Partial<ListComplianceAlertsQuery> = {},
 ) => {
   const { entityType, severity, status, projectId } = query;
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+  const skip = (page - 1) * limit;
 
-  const where: Record<string, unknown> = { tenantId };
+  const where: Prisma.ComplianceAlertWhereInput = {
+    tenantId,
+    ...(entityType && { entityType }),
+    ...(severity && { severity }),
+    ...(status ? { status } : { status: { in: ["active", "acknowledged"] } }),
+    ...(projectId && { projectId }),
+  };
 
-  if (entityType) where.entityType = entityType;
-  if (severity) where.severity = severity;
-  if (status) where.status = status;
-  else where.status = { in: ["active", "acknowledged"] };
-  if (projectId) where.projectId = projectId;
+  const [alerts, total] = await Promise.all([
+    prisma.complianceAlert.findMany({
+      where,
+      orderBy: [{ daysUntilExpiry: "asc" }],
+      skip,
+      take: limit,
+    }),
+    prisma.complianceAlert.count({ where }),
+  ]);
 
-  const alerts = await prisma.complianceAlert.findMany({
-    where,
-    orderBy: [{ daysUntilExpiry: "asc" }],
-    take: 50,
-  });
-
-  return { data: alerts };
+  return {
+    data: alerts,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const acknowledgeAlert = async (

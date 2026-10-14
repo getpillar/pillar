@@ -1,8 +1,10 @@
 import { prisma } from "@pillar/database";
+import type { Prisma } from "@pillar/database";
 import type {
   CreateInsuranceCertificateInput,
   UpdateInsuranceCertificateInput,
 } from "@pillar/shared";
+import type { ListInsuranceCertificatesQuery } from "@/modules/compliance/schemas/insurance-certificate.schema.js";
 
 export function enrichCertificate(cert: Record<string, unknown>) {
   const now = new Date();
@@ -26,42 +28,50 @@ export function enrichCertificate(cert: Record<string, unknown>) {
 
 export const getInsuranceCertificates = async (
   tenantId: string,
-  query: {
-    status?: string;
-    certificateType?: string;
-    search?: string;
-  },
+  query: Partial<ListInsuranceCertificatesQuery> = {},
 ) => {
   const { status, certificateType, search } = query;
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+  const skip = (page - 1) * limit;
 
-  const where: Record<string, unknown> = { tenantId, deletedAt: null };
-  if (status) where.status = status;
-  if (certificateType) where.certificateType = certificateType;
-  if (search) {
-    where.OR = [
-      {
-        insurer: { contains: search, mode: "insensitive" as const },
-      },
-      {
-        policyNumber: { contains: search, mode: "insensitive" as const },
-      },
-      {
-        holderName: { contains: search, mode: "insensitive" as const },
-      },
-    ];
-  }
+  const where: Prisma.InsuranceCertificateWhereInput = {
+    tenantId,
+    deletedAt: null,
+    ...(status && { status }),
+    ...(certificateType && { certificateType }),
+    ...(search && {
+      OR: [
+        { insurer: { contains: search, mode: "insensitive" } },
+        { policyNumber: { contains: search, mode: "insensitive" } },
+        { holderName: { contains: search, mode: "insensitive" } },
+      ],
+    }),
+  };
 
-  const certificates = await prisma.insuranceCertificate.findMany({
-    where,
-    include: {
-      subcontractor: { select: { id: true, companyName: true } },
-      project: { select: { id: true, name: true } },
+  const [certificates, total] = await Promise.all([
+    prisma.insuranceCertificate.findMany({
+      where,
+      include: {
+        subcontractor: { select: { id: true, companyName: true } },
+        project: { select: { id: true, name: true } },
+      },
+      orderBy: { expirationDate: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.insuranceCertificate.count({ where }),
+  ]);
+
+  return {
+    data: certificates.map(enrichCertificate),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
     },
-    orderBy: { expirationDate: "asc" },
-    take: 50,
-  });
-
-  return { data: certificates.map(enrichCertificate) };
+  };
 };
 
 export const getInsuranceCertificateById = async (
@@ -86,55 +96,122 @@ export const getInsuranceCertificateById = async (
 export const getProjectInsuranceCertificates = async (
   projectId: string,
   tenantId: string,
+  query: { page?: number | string; limit?: number | string } = {},
 ) => {
-  const certificates = await prisma.insuranceCertificate.findMany({
-    where: { projectId, tenantId, deletedAt: null },
-    include: {
-      subcontractor: { select: { id: true, companyName: true } },
-    },
-    orderBy: { expirationDate: "asc" },
-    take: 50,
-  });
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+  const skip = (page - 1) * limit;
 
-  return { data: certificates.map(enrichCertificate) };
+  const where: Prisma.InsuranceCertificateWhereInput = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+  };
+
+  const [certificates, total] = await Promise.all([
+    prisma.insuranceCertificate.findMany({
+      where,
+      include: {
+        subcontractor: { select: { id: true, companyName: true } },
+      },
+      orderBy: { expirationDate: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.insuranceCertificate.count({ where }),
+  ]);
+
+  return {
+    data: certificates.map(enrichCertificate),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getSubcontractorInsuranceCertificates = async (
   subcontractorId: string,
   tenantId: string,
+  query: { page?: number | string; limit?: number | string } = {},
 ) => {
-  const certificates = await prisma.insuranceCertificate.findMany({
-    where: { subcontractorId, tenantId, deletedAt: null },
-    include: {
-      project: { select: { id: true, name: true } },
-    },
-    orderBy: { expirationDate: "asc" },
-    take: 50,
-  });
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+  const skip = (page - 1) * limit;
 
-  return { data: certificates.map(enrichCertificate) };
+  const where: Prisma.InsuranceCertificateWhereInput = {
+    subcontractorId,
+    tenantId,
+    deletedAt: null,
+  };
+
+  const [certificates, total] = await Promise.all([
+    prisma.insuranceCertificate.findMany({
+      where,
+      include: {
+        project: { select: { id: true, name: true } },
+      },
+      orderBy: { expirationDate: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.insuranceCertificate.count({ where }),
+  ]);
+
+  return {
+    data: certificates.map(enrichCertificate),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
-export const getExpiringInsuranceCertificates = async (tenantId: string) => {
+export const getExpiringInsuranceCertificates = async (
+  tenantId: string,
+  query: { page?: number | string; limit?: number | string } = {},
+) => {
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+  const skip = (page - 1) * limit;
+
   const now = new Date();
   const ninetyDaysFromNow = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
 
-  const expiring = await prisma.insuranceCertificate.findMany({
-    where: {
-      tenantId,
-      status: { in: ["active", "expiring_soon"] },
-      expirationDate: { lte: ninetyDaysFromNow },
-      deletedAt: null,
-    },
-    include: {
-      subcontractor: { select: { id: true, companyName: true } },
-      project: { select: { id: true, name: true } },
-    },
-    orderBy: { expirationDate: "asc" },
-    take: 50,
-  });
+  const where: Prisma.InsuranceCertificateWhereInput = {
+    tenantId,
+    status: { in: ["active", "expiring_soon"] },
+    expirationDate: { lte: ninetyDaysFromNow },
+    deletedAt: null,
+  };
 
-  return { data: expiring.map(enrichCertificate) };
+  const [expiring, total] = await Promise.all([
+    prisma.insuranceCertificate.findMany({
+      where,
+      include: {
+        subcontractor: { select: { id: true, companyName: true } },
+        project: { select: { id: true, name: true } },
+      },
+      orderBy: { expirationDate: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.insuranceCertificate.count({ where }),
+  ]);
+
+  return {
+    data: expiring.map(enrichCertificate),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const createInsuranceCertificate = async (

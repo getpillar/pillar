@@ -1,11 +1,17 @@
 import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
+  paginationQuerySchema,
 } from "@/common/schemas/common.schema.js";
 import * as InsuranceCertificateService from "@/modules/compliance/services/insurance-certificate.service.js";
+import {
+  createCertificateSchema,
+  updateCertificateSchema,
+  subcontractorIdParamSchema,
+  listInsuranceCertificatesQuerySchema,
+} from "@/modules/compliance/schemas/insurance-certificate.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
@@ -21,60 +27,6 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const certificateTypeEnum = z.enum([
-  "general_liability",
-  "workers_comp",
-  "auto_liability",
-  "umbrella",
-  "professional_liability",
-  "builders_risk",
-  "pollution",
-  "other",
-]);
-
-const createCertificateSchema = z.object({
-  subcontractorId: z.string().uuid(),
-  projectId: z.string().uuid().optional(),
-  certificateType: certificateTypeEnum,
-  policyNumber: z.string().min(1),
-  insurer: z.string().min(1),
-  agentName: z.string().optional(),
-  agentPhone: z.string().optional(),
-  agentEmail: z.string().email().optional(),
-  coverageAmount: z.number().optional(),
-  aggregateLimit: z.number().optional(),
-  deductible: z.number().optional(),
-  effectiveDate: z.string(),
-  expirationDate: z.string(),
-  holderName: z.string().optional(),
-  additionalInsured: z.boolean().optional(),
-  certificateUrl: z.string().url().optional(),
-  fileName: z.string().optional(),
-  reminderDays: z.number().int().min(1).max(365).optional(),
-  notes: z.string().optional(),
-});
-
-const updateCertificateSchema = createCertificateSchema
-  .partial()
-  .omit({ subcontractorId: true })
-  .extend({
-    status: z
-      .enum(["active", "expiring_soon", "expired", "renewed", "cancelled"])
-      .optional(),
-  });
-
-const subcontractorIdParamSchema = z.object({
-  subcontractorId: z.string().uuid("Invalid subcontractor ID"),
-});
-
-const listInsuranceCertificatesQuerySchema = z.object({
-  status: z
-    .enum(["active", "expiring_soon", "expired", "renewed", "cancelled"])
-    .optional(),
-  certificateType: certificateTypeEnum.optional(),
-  search: z.string().optional(),
-});
-
 export const insuranceCertificateRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
@@ -89,7 +41,11 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       query,
     );
 
-    return sendSuccess(reply, result.data);
+    return reply.status(200).send({
+      success: true,
+      data: result.data,
+      pagination: result.pagination,
+    });
   });
 
   fastify.get(
@@ -119,14 +75,20 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
   ) => {
     const { projectId } = projectIdParamSchema.parse(request.params);
     const tenantId = requireTenantId(request);
+    const query = paginationQuerySchema.parse(request.query ?? {});
 
     const result =
       await InsuranceCertificateService.getProjectInsuranceCertificates(
         projectId,
         tenantId,
+        query,
       );
 
-    return sendSuccess(reply, result.data);
+    return reply.status(200).send({
+      success: true,
+      data: result.data,
+      pagination: result.pagination,
+    });
   };
 
   fastify.get(
@@ -148,14 +110,20 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       request.params,
     );
     const tenantId = requireTenantId(request);
+    const query = paginationQuerySchema.parse(request.query ?? {});
 
     const result =
       await InsuranceCertificateService.getSubcontractorInsuranceCertificates(
         subcontractorId,
         tenantId,
+        query,
       );
 
-    return sendSuccess(reply, result.data);
+    return reply.status(200).send({
+      success: true,
+      data: result.data,
+      pagination: result.pagination,
+    });
   };
 
   fastify.get(
@@ -174,13 +142,19 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const query = paginationQuerySchema.parse(request.query ?? {});
 
       const result =
         await InsuranceCertificateService.getExpiringInsuranceCertificates(
           tenantId,
+          query,
         );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
