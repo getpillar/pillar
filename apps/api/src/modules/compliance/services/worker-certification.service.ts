@@ -25,7 +25,7 @@ export const getWorkerCertifications = async (
   tenantId: string,
 ) => {
   const certs = await prisma.workerCertification.findMany({
-    where: { workerId, tenantId },
+    where: { workerId, tenantId, deletedAt: null },
     orderBy: { expiresAt: "asc" },
     take: 50,
   });
@@ -35,7 +35,7 @@ export const getWorkerCertifications = async (
 
 export const getCertificationById = async (id: string, tenantId: string) => {
   const cert = await prisma.workerCertification.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       worker: {
         select: { id: true, name: true, role: true, trade: true },
@@ -59,6 +59,7 @@ export const getExpiringCertifications = async (tenantId: string) => {
       tenantId,
       status: { in: ["valid", "expiring_soon", "pending_renewal"] },
       expiresAt: { lte: ninetyDaysFromNow },
+      deletedAt: null,
     },
     include: {
       worker: {
@@ -81,7 +82,7 @@ export const createCertification = async (
   const { tenantId, userId, ...body } = params;
 
   const worker = await prisma.worker.findFirst({
-    where: { id: params.workerId, tenantId },
+    where: { id: params.workerId, tenantId, deletedAt: null },
   });
 
   if (!worker) {
@@ -129,7 +130,7 @@ export const updateCertification = async (
   if (body.expiresAt) updateData.expiresAt = new Date(body.expiresAt);
 
   const result = await prisma.workerCertification.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -138,7 +139,7 @@ export const updateCertification = async (
   }
 
   const updated = await prisma.workerCertification.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
   });
 
   return { data: enrichCert(updated!) };
