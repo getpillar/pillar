@@ -25,6 +25,9 @@ export const budgetApi = {
   getBurndown: (projectId: string) =>
     api.get(`/budget/projects/${projectId}/burndown`),
   getItems: (projectId: string) => api.get(`/budget/projects/${projectId}`),
+  get: (id: string) => api.get(`/budget/${id}`),
+  getSummary: (projectId: string) =>
+    api.get(`/budget/projects/${projectId}/summary`),
   bulkCreate: (data: CreateBudgetItemInput[]) =>
     api.post("/budget/bulk-import", data),
 };
