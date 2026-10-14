@@ -165,6 +165,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {
@@ -250,6 +251,7 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {

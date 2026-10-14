@@ -291,6 +291,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
+        fastify.requireIdempotency,
       ],
     },
     async (request, reply) => {
