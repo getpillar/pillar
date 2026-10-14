@@ -13,6 +13,9 @@ import * as CostCodeService from "@/modules/budget/services/cost-code.service.js
 
 vi.mock("@/modules/budget/services/budget.service.js", () => ({
   getBudgetItems: vi.fn(),
+  getBudgetItemById: vi.fn(),
+  getBudgetSummary: vi.fn(),
+  getBudgetAnalytics: vi.fn(),
   getBudgetBurndown: vi.fn(),
   createBudgetItem: vi.fn(),
   updateBudgetItem: vi.fn(),
@@ -499,6 +502,128 @@ describe("Budget Routes - requireUser Enforcement & Mutation Guards", () => {
       const response = await app.inject({
         method: "DELETE",
         url: "/budget/cost-codes/invalid-uuid",
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error?.code).toBe("VALIDATION_ERROR");
+    });
+  });
+
+  describe("GET /budget/:id - Single Budget Item (Point 5.1)", () => {
+    it("returns 200 with budget item data when item exists", async () => {
+      const mockItem = {
+        id: mockBudgetItemId,
+        tenantId: mockTenantId,
+        projectId: mockProjectId,
+        category: "materials",
+        description: "Structural steel",
+        estimatedCost: "50000.00",
+        actualCost: "12500.00",
+        costCode: {
+          id: "cc-1",
+          code: "05-1000",
+          description: "Structural Metal",
+        },
+        expenses: [],
+        transfersFrom: [],
+        transfersTo: [],
+      };
+      vi.mocked(BudgetService.getBudgetItemById).mockResolvedValueOnce({
+        data: mockItem,
+      } as any);
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/budget/${mockBudgetItemId}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      const json = response.json();
+      expect(json.success).toBe(true);
+      expect(json.data.id).toBe(mockBudgetItemId);
+      expect(json.data.costCode.code).toBe("05-1000");
+      expect(BudgetService.getBudgetItemById).toHaveBeenCalledWith(
+        mockBudgetItemId,
+        mockTenantId,
+      );
+    });
+
+    it("returns 404 when budget item is not found", async () => {
+      vi.mocked(BudgetService.getBudgetItemById).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      } as any);
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/budget/${mockBudgetItemId}`,
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().error?.code).toBe("NOT_FOUND");
+    });
+
+    it("returns 400 when id is not a valid UUID", async () => {
+      const response = await app.inject({
+        method: "GET",
+        url: "/budget/not-a-valid-uuid",
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error?.code).toBe("VALIDATION_ERROR");
+    });
+  });
+
+  describe("GET /budget/projects/:projectId/summary - Lightweight Summary", () => {
+    it("returns 200 with lightweight summary metrics when project exists", async () => {
+      const mockSummary = {
+        currency: "USD",
+        totalBudget: 150000,
+        totalEstimated: 140000,
+        totalActual: 45000,
+        totalVariance: 95000,
+        variancePercent: 67.86,
+        isOverBudget: false,
+        percentSpent: "32.1",
+        itemCount: 8,
+      };
+      vi.mocked(BudgetService.getBudgetSummary).mockResolvedValueOnce({
+        data: mockSummary,
+      } as any);
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/budget/projects/${mockProjectId}/summary`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      const json = response.json();
+      expect(json.success).toBe(true);
+      expect(json.data.totalBudget).toBe(150000);
+      expect(json.data.itemCount).toBe(8);
+      expect(BudgetService.getBudgetSummary).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+      );
+    });
+
+    it("returns 404 when project is not found", async () => {
+      vi.mocked(BudgetService.getBudgetSummary).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      } as any);
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/budget/projects/${mockProjectId}/summary`,
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json().error?.code).toBe("NOT_FOUND");
+    });
+
+    it("returns 400 when projectId is not a valid UUID", async () => {
+      const response = await app.inject({
+        method: "GET",
+        url: "/budget/projects/not-a-uuid/summary",
       });
 
       expect(response.statusCode).toBe(400);

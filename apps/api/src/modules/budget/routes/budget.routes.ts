@@ -450,6 +450,32 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  fastify.get(
+    "/projects/:projectId/summary",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Budget"],
+        params: projectIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { projectId } = request.params as { projectId: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await BudgetService.getBudgetSummary(projectId, tenantId);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
   fastify.post(
     "/bulk-import",
     {
@@ -535,6 +561,32 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/:id",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Budget"],
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await BudgetService.getBudgetItemById(id, tenantId);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Budget item");
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 
