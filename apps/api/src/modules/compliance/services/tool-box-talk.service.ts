@@ -189,6 +189,9 @@ export const updateTalk = async (
   const updated = await prisma.toolBoxTalk.findFirst({
     where: { id, tenantId, deletedAt: null },
   });
+  if (!updated) {
+    return { error: "NOT_FOUND" };
+  }
   return { data: updated };
 };
 
@@ -205,6 +208,9 @@ export const startTalk = async (id: string, tenantId: string) => {
   const updated = await prisma.toolBoxTalk.findFirst({
     where: { id, tenantId, deletedAt: null },
   });
+  if (!updated) {
+    return { error: "NOT_FOUND" };
+  }
   return { data: updated };
 };
 
@@ -237,21 +243,35 @@ export const completeTalk = async (
       _count: { select: { attendees: { where: { deletedAt: null } } } },
     },
   });
+  if (!updated) {
+    return { error: "NOT_FOUND" };
+  }
   return {
-    data: { ...updated, attendeeCount: updated!._count.attendees },
+    data: { ...updated, attendeeCount: updated._count.attendees },
   };
 };
 
 export const deleteTalk = async (id: string, tenantId: string) => {
-  const result = await prisma.toolBoxTalk.deleteMany({
-    where: { id, tenantId },
+  const now = new Date();
+  const result = await prisma.$transaction(async (tx) => {
+    const talkResult = await tx.toolBoxTalk.updateMany({
+      where: { id, tenantId, deletedAt: null },
+      data: { deletedAt: now },
+    });
+
+    if (talkResult.count === 0) {
+      return { error: "NOT_FOUND" as const };
+    }
+
+    await tx.toolBoxTalkAttendee.updateMany({
+      where: { toolBoxTalkId: id, deletedAt: null },
+      data: { deletedAt: now },
+    });
+
+    return { data: true };
   });
 
-  if (result.count === 0) {
-    return { error: "NOT_FOUND" };
-  }
-
-  return { data: true };
+  return result;
 };
 
 export const addAttendee = async (
@@ -322,8 +342,9 @@ export const removeAttendee = async (
     return { error: "NOT_FOUND" };
   }
 
-  const result = await prisma.toolBoxTalkAttendee.deleteMany({
-    where: { id: attendeeId, toolBoxTalkId: id },
+  const result = await prisma.toolBoxTalkAttendee.updateMany({
+    where: { id: attendeeId, toolBoxTalkId: id, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {
