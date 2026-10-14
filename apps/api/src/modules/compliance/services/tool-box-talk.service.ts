@@ -22,6 +22,7 @@ export const getProjectTalks = async (
     projectId,
     tenantId,
     isTemplate: false,
+    deletedAt: null,
   };
   if (status) where.status = status;
   if (topic) where.topic = topic;
@@ -29,7 +30,7 @@ export const getProjectTalks = async (
   const talks = await prisma.toolBoxTalk.findMany({
     where,
     include: {
-      _count: { select: { attendees: true } },
+      _count: { select: { attendees: { where: { deletedAt: null } } } },
     },
     orderBy: { scheduledDate: "desc" },
     take: 50,
@@ -46,7 +47,7 @@ export const getProjectTalks = async (
 
 export const getTalkById = async (id: string, tenantId: string) => {
   const talk = await prisma.toolBoxTalk.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       attendees: {
@@ -72,7 +73,7 @@ export const createTalk = async (
   const { tenantId, userId, ...body } = params;
 
   const project = await prisma.project.findFirst({
-    where: { id: params.projectId, tenantId },
+    where: { id: params.projectId, tenantId, deletedAt: null },
   });
   if (!project) {
     return { error: "NOT_FOUND" };
@@ -132,7 +133,7 @@ export const createTalkFromTemplate = async (params: {
   }
 
   const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
+    where: { id: projectId, tenantId, deletedAt: null },
   });
   if (!project) {
     return { error: "PROJECT_NOT_FOUND" };
@@ -177,7 +178,7 @@ export const updateTalk = async (
     updateData.scheduledDate = new Date(body.scheduledDate);
 
   const result = await prisma.toolBoxTalk.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -186,14 +187,14 @@ export const updateTalk = async (
   }
 
   const updated = await prisma.toolBoxTalk.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
   });
   return { data: updated };
 };
 
 export const startTalk = async (id: string, tenantId: string) => {
   const result = await prisma.toolBoxTalk.updateMany({
-    where: { id, tenantId, status: "scheduled" },
+    where: { id, tenantId, status: "scheduled", deletedAt: null },
     data: { status: "in_progress" },
   });
 
@@ -202,7 +203,7 @@ export const startTalk = async (id: string, tenantId: string) => {
   }
 
   const updated = await prisma.toolBoxTalk.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
   });
   return { data: updated };
 };
@@ -213,7 +214,12 @@ export const completeTalk = async (
   userId: string,
 ) => {
   const result = await prisma.toolBoxTalk.updateMany({
-    where: { id, tenantId, status: { in: ["scheduled", "in_progress"] } },
+    where: {
+      id,
+      tenantId,
+      status: { in: ["scheduled", "in_progress"] },
+      deletedAt: null,
+    },
     data: {
       status: "completed",
       conductedAt: new Date(),
@@ -226,9 +232,9 @@ export const completeTalk = async (
   }
 
   const updated = await prisma.toolBoxTalk.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
-      _count: { select: { attendees: true } },
+      _count: { select: { attendees: { where: { deletedAt: null } } } },
     },
   });
   return {
@@ -254,14 +260,18 @@ export const addAttendee = async (
   body: AddAttendeeInput,
 ) => {
   const talk = await prisma.toolBoxTalk.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
   if (!talk) {
     return { error: "NOT_FOUND" };
   }
 
   const existing = await prisma.toolBoxTalkAttendee.findFirst({
-    where: { toolBoxTalkId: id, attendeeName: body.attendeeName },
+    where: {
+      toolBoxTalkId: id,
+      attendeeName: body.attendeeName,
+      deletedAt: null,
+    },
   });
   if (existing) {
     return { error: "DUPLICATE" };
@@ -283,7 +293,7 @@ export const bulkAddAttendees = async (
   attendees: AddAttendeeInput[],
 ) => {
   const talk = await prisma.toolBoxTalk.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
   if (!talk) {
     return { error: "NOT_FOUND" };
@@ -300,7 +310,18 @@ export const bulkAddAttendees = async (
   return { data: { count: created.count } };
 };
 
-export const removeAttendee = async (id: string, attendeeId: string) => {
+export const removeAttendee = async (
+  id: string,
+  attendeeId: string,
+  tenantId: string,
+) => {
+  const talk = await prisma.toolBoxTalk.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+  if (!talk) {
+    return { error: "NOT_FOUND" };
+  }
+
   const result = await prisma.toolBoxTalkAttendee.deleteMany({
     where: { id: attendeeId, toolBoxTalkId: id },
   });

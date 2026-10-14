@@ -30,7 +30,7 @@ export const getInsuranceCertificates = async (
 ) => {
   const { status, certificateType, search } = query;
 
-  const where: Record<string, unknown> = { tenantId };
+  const where: Record<string, unknown> = { tenantId, deletedAt: null };
   if (status) where.status = status;
   if (certificateType) where.certificateType = certificateType;
   if (search) {
@@ -65,7 +65,7 @@ export const getInsuranceCertificateById = async (
   tenantId: string,
 ) => {
   const certificate = await prisma.insuranceCertificate.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       subcontractor: { select: { id: true, companyName: true } },
       project: { select: { id: true, name: true } },
@@ -84,7 +84,7 @@ export const getProjectInsuranceCertificates = async (
   tenantId: string,
 ) => {
   const certificates = await prisma.insuranceCertificate.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     include: {
       subcontractor: { select: { id: true, companyName: true } },
     },
@@ -100,7 +100,7 @@ export const getSubcontractorInsuranceCertificates = async (
   tenantId: string,
 ) => {
   const certificates = await prisma.insuranceCertificate.findMany({
-    where: { subcontractorId, tenantId },
+    where: { subcontractorId, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
     },
@@ -120,6 +120,7 @@ export const getExpiringInsuranceCertificates = async (tenantId: string) => {
       tenantId,
       status: { in: ["active", "expiring_soon"] },
       expirationDate: { lte: ninetyDaysFromNow },
+      deletedAt: null,
     },
     include: {
       subcontractor: { select: { id: true, companyName: true } },
@@ -149,7 +150,7 @@ export const createInsuranceCertificate = async (
 
   if (body.projectId) {
     const project = await prisma.project.findFirst({
-      where: { id: body.projectId, tenantId },
+      where: { id: body.projectId, tenantId, deletedAt: null },
     });
     if (!project) {
       return { error: "NOT_FOUND", message: "Project not found" };
@@ -198,7 +199,7 @@ export const updateInsuranceCertificate = async (
     updateData.expirationDate = new Date(body.expirationDate as string);
 
   const result = await prisma.insuranceCertificate.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -207,7 +208,7 @@ export const updateInsuranceCertificate = async (
   }
 
   const updated = await prisma.insuranceCertificate.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       subcontractor: { select: { id: true, companyName: true } },
       project: { select: { id: true, name: true } },
@@ -241,6 +242,7 @@ export const requestInsuranceCertificateRenewal = async (
       id,
       tenantId,
       status: { in: ["active", "expiring_soon", "expired"] },
+      deletedAt: null,
     },
     data: { renewalRequestedAt: new Date() },
   });
@@ -250,7 +252,7 @@ export const requestInsuranceCertificateRenewal = async (
   }
 
   const updated = await prisma.insuranceCertificate.findFirst({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     include: {
       subcontractor: { select: { id: true, companyName: true } },
     },
