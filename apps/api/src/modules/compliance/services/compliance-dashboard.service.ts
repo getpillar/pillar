@@ -106,7 +106,12 @@ export const getDashboardSummary = async (
 
 export const getAlerts = async (
   tenantId: string,
-  query: Record<string, string>,
+  query: {
+    entityType?: string;
+    severity?: string;
+    status?: string;
+    projectId?: string;
+  },
 ) => {
   const { entityType, severity, status, projectId } = query;
 
@@ -142,12 +147,16 @@ export const acknowledgeAlert = async (
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const updated = await prisma.complianceAlert.findFirst({
     where: { id, tenantId },
   });
+
+  if (!updated) {
+    return { error: "NOT_FOUND" as const };
+  }
 
   await cacheService.del(`analytics:${tenantId}:compliance:overview`);
   await cacheService.del(`analytics:${tenantId}:compliance:dashboard`);
@@ -164,7 +173,7 @@ export const dismissAlert = async (id: string, tenantId: string) => {
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   await cacheService.del(`analytics:${tenantId}:compliance:overview`);
@@ -181,6 +190,6 @@ export const triggerScan = async (tenantId: string) => {
     return { data: stats };
   } catch (error: unknown) {
     logger.error(error, "Compliance scan failed");
-    return { error: "SCAN_FAILED" };
+    return { error: "SCAN_FAILED" as const };
   }
 };

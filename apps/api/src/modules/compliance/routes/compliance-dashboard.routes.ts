@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import * as ComplianceDashboardService from "@/modules/compliance/services/compliance-dashboard.service.js";
 import {
@@ -15,6 +16,13 @@ import {
   sendBadRequest,
   sendNoContent,
 } from "@/common/utils/response.util.js";
+
+const listComplianceAlertsQuerySchema = z.object({
+  entityType: z.string().optional(),
+  severity: z.string().optional(),
+  status: z.string().optional(),
+  projectId: z.string().uuid().optional(),
+});
 
 export const complianceDashboardRoutes: FastifyPluginAsync = async (
   fastify,
@@ -50,7 +58,7 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = request.query as Record<string, string>;
+      const query = listComplianceAlertsQuerySchema.parse(request.query ?? {});
 
       const result = await ComplianceDashboardService.getAlerts(
         tenantId,

@@ -67,12 +67,22 @@ const subcontractorIdParamSchema = z.object({
   subcontractorId: z.string().uuid("Invalid subcontractor ID"),
 });
 
+const listInsuranceCertificatesQuerySchema = z.object({
+  status: z
+    .enum(["active", "expiring_soon", "expired", "renewed", "cancelled"])
+    .optional(),
+  certificateType: certificateTypeEnum.optional(),
+  search: z.string().optional(),
+});
+
 export const insuranceCertificateRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const query = request.query as Record<string, string>;
+    const query = listInsuranceCertificatesQuerySchema.parse(
+      request.query ?? {},
+    );
 
     const result = await InsuranceCertificateService.getInsuranceCertificates(
       tenantId,

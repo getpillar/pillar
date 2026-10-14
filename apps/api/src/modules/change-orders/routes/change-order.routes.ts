@@ -89,6 +89,11 @@ const approveSchema = z.object({
   approvedCost: z.number().optional(),
 });
 
+const listProjectChangeOrdersQuerySchema = z.object({
+  status: z.string().optional(),
+  changeOrderType: z.string().optional(),
+});
+
 export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
@@ -96,15 +101,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const { status, changeOrderType } = request.query as Record<
-        string,
-        string
-      >;
+      const query = listProjectChangeOrdersQuerySchema.parse(
+        request.query ?? {},
+      );
 
       const result = await ChangeOrderService.getProjectChangeOrders(
         projectId,
         tenantId,
-        { status, changeOrderType },
+        query,
       );
 
       return sendSuccess(reply, result.data);

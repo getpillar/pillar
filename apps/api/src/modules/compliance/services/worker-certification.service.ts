@@ -44,7 +44,7 @@ export const getCertificationById = async (id: string, tenantId: string) => {
   });
 
   if (!cert) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: enrichCert(cert) };
@@ -86,7 +86,7 @@ export const createCertification = async (
   });
 
   if (!worker) {
-    return { error: "WORKER_NOT_FOUND" };
+    return { error: "WORKER_NOT_FOUND" as const };
   }
 
   let status = "valid";
@@ -135,7 +135,7 @@ export const updateCertification = async (
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const updated = await prisma.workerCertification.findFirst({
@@ -143,7 +143,7 @@ export const updateCertification = async (
   });
 
   if (!updated) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: enrichCert(updated) };
@@ -156,7 +156,7 @@ export const deleteCertification = async (id: string, tenantId: string) => {
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: true };
