@@ -150,7 +150,7 @@ export const getChangeOrderById = async (
   });
 
   if (!changeOrder) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: changeOrder };
@@ -220,7 +220,7 @@ export const createChangeOrder = async (
     where: { id: projectId, tenantId },
   });
   if (!project) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const isValidBudgetMapping = await validateBudgetItemIds(
@@ -232,7 +232,7 @@ export const createChangeOrder = async (
   );
 
   if (!isValidBudgetMapping) {
-    return { error: "INVALID_BUDGET_ITEM" };
+    return { error: "INVALID_BUDGET_ITEM" as const };
   }
 
   const changeOrder = await runInTransaction(async (tx) => {
@@ -381,7 +381,7 @@ export const submitChangeOrder = async (id: string, tenantId: string) => {
   });
 
   if (result.count === 0) {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
   }
 
   const updated = await prisma.changeOrder.findFirst({
@@ -433,7 +433,7 @@ export const approveChangeOrder = async (
   });
 
   if (!existing) {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
   }
 
   await runInTransaction(async (tx) => {
@@ -541,7 +541,7 @@ export const rejectChangeOrder = async (
   });
 
   if (result.count === 0) {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
   }
 
   const updated = await prisma.changeOrder.findFirst({
@@ -591,7 +591,7 @@ export const addChangeOrderItem = async (
   });
 
   if (!co) {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
   }
 
   if (data.budgetItemId) {
@@ -602,7 +602,7 @@ export const addChangeOrderItem = async (
     );
 
     if (!isValidBudgetItem) {
-      return { error: "INVALID_BUDGET_ITEM" };
+      return { error: "INVALID_BUDGET_ITEM" as const };
     }
   }
 
@@ -661,7 +661,7 @@ export const removeChangeOrderItem = async (
   });
 
   if (!co) {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
   }
 
   const result = await runInTransaction(async (tx) => {
@@ -698,11 +698,11 @@ export const deleteChangeOrder = async (id: string, tenantId: string) => {
   });
 
   if (!co) {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
   }
 
   if (co.status !== "draft") {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
   }
 
   const now = new Date();

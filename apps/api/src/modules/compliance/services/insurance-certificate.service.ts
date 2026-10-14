@@ -26,7 +26,11 @@ export function enrichCertificate(cert: Record<string, unknown>) {
 
 export const getInsuranceCertificates = async (
   tenantId: string,
-  query: Record<string, string>,
+  query: {
+    status?: string;
+    certificateType?: string;
+    search?: string;
+  },
 ) => {
   const { status, certificateType, search } = query;
 
@@ -73,7 +77,7 @@ export const getInsuranceCertificateById = async (
   });
 
   if (!certificate) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: enrichCertificate(certificate) };
@@ -145,7 +149,7 @@ export const createInsuranceCertificate = async (
     where: { id: String(body.subcontractorId), tenantId },
   });
   if (!subcontractor) {
-    return { error: "NOT_FOUND", message: "Subcontractor not found" };
+    return { error: "NOT_FOUND" as const, message: "Subcontractor not found" };
   }
 
   if (body.projectId) {
@@ -153,7 +157,7 @@ export const createInsuranceCertificate = async (
       where: { id: body.projectId, tenantId, deletedAt: null },
     });
     if (!project) {
-      return { error: "NOT_FOUND", message: "Project not found" };
+      return { error: "NOT_FOUND" as const, message: "Project not found" };
     }
   }
 
@@ -204,7 +208,7 @@ export const updateInsuranceCertificate = async (
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const updated = await prisma.insuranceCertificate.findFirst({
@@ -216,7 +220,7 @@ export const updateInsuranceCertificate = async (
   });
 
   if (!updated) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: enrichCertificate(updated) };
@@ -232,7 +236,7 @@ export const deleteInsuranceCertificate = async (
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: true };
@@ -253,7 +257,7 @@ export const requestInsuranceCertificateRenewal = async (
   });
 
   if (result.count === 0) {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
   }
 
   const updated = await prisma.insuranceCertificate.findFirst({
@@ -264,7 +268,7 @@ export const requestInsuranceCertificateRenewal = async (
   });
 
   if (!updated) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: enrichCertificate(updated) };

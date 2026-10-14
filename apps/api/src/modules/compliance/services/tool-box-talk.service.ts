@@ -14,7 +14,7 @@ export const getTemplates = async () => {
 export const getProjectTalks = async (
   projectId: string,
   tenantId: string,
-  query: Record<string, string>,
+  query: { status?: string; topic?: string },
 ) => {
   const { status, topic } = query;
 
@@ -58,7 +58,7 @@ export const getTalkById = async (id: string, tenantId: string) => {
   });
 
   if (!talk) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: { ...talk, attendeeCount: talk.attendees.length } };
@@ -76,7 +76,7 @@ export const createTalk = async (
     where: { id: params.projectId, tenantId, deletedAt: null },
   });
   if (!project) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const talk = await runInTransaction(async (tx) => {
@@ -129,14 +129,14 @@ export const createTalkFromTemplate = async (params: {
     (t) => t.topic === templateTopic,
   );
   if (!template) {
-    return { error: "TEMPLATE_NOT_FOUND" };
+    return { error: "TEMPLATE_NOT_FOUND" as const };
   }
 
   const project = await prisma.project.findFirst({
     where: { id: projectId, tenantId, deletedAt: null },
   });
   if (!project) {
-    return { error: "PROJECT_NOT_FOUND" };
+    return { error: "PROJECT_NOT_FOUND" as const };
   }
 
   const talk = await runInTransaction(async (tx) => {
@@ -183,14 +183,14 @@ export const updateTalk = async (
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const updated = await prisma.toolBoxTalk.findFirst({
     where: { id, tenantId, deletedAt: null },
   });
   if (!updated) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
   return { data: updated };
 };
@@ -202,14 +202,14 @@ export const startTalk = async (id: string, tenantId: string) => {
   });
 
   if (result.count === 0) {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
   }
 
   const updated = await prisma.toolBoxTalk.findFirst({
     where: { id, tenantId, deletedAt: null },
   });
   if (!updated) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
   return { data: updated };
 };
@@ -234,7 +234,7 @@ export const completeTalk = async (
   });
 
   if (result.count === 0) {
-    return { error: "INVALID_STATE" };
+    return { error: "INVALID_STATE" as const };
   }
 
   const updated = await prisma.toolBoxTalk.findFirst({
@@ -244,7 +244,7 @@ export const completeTalk = async (
     },
   });
   if (!updated) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
   return {
     data: { ...updated, attendeeCount: updated._count.attendees },
@@ -283,7 +283,7 @@ export const addAttendee = async (
     where: { id, tenantId, deletedAt: null },
   });
   if (!talk) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const existing = await prisma.toolBoxTalkAttendee.findFirst({
@@ -294,7 +294,7 @@ export const addAttendee = async (
     },
   });
   if (existing) {
-    return { error: "DUPLICATE" };
+    return { error: "DUPLICATE" as const };
   }
 
   const attendee = await prisma.toolBoxTalkAttendee.create({
@@ -316,7 +316,7 @@ export const bulkAddAttendees = async (
     where: { id, tenantId, deletedAt: null },
   });
   if (!talk) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const created = await prisma.toolBoxTalkAttendee.createMany({
@@ -339,7 +339,7 @@ export const removeAttendee = async (
     where: { id, tenantId, deletedAt: null },
   });
   if (!talk) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const result = await prisma.toolBoxTalkAttendee.updateMany({
@@ -348,7 +348,7 @@ export const removeAttendee = async (
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: true };

@@ -76,6 +76,13 @@ const bulkAttendeeSchema = z.object({
   attendees: z.array(addAttendeeSchema).min(1).max(200),
 });
 
+const listToolBoxTalksQuerySchema = z.object({
+  status: z
+    .enum(["scheduled", "in_progress", "completed", "cancelled"])
+    .optional(),
+  topic: topicEnum.optional(),
+});
+
 export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/templates", async (_request, reply) => {
     const result = await ToolBoxTalkService.getTemplates();
@@ -88,7 +95,7 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = request.query as Record<string, string>;
+      const query = listToolBoxTalksQuerySchema.parse(request.query ?? {});
 
       const result = await ToolBoxTalkService.getProjectTalks(
         projectId,
