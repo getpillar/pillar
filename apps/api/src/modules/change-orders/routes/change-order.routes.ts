@@ -3,6 +3,8 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   idParamSchema,
   projectIdParamSchema,
+  successResponseSchema,
+  paginatedResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import * as ChangeOrderService from "@/modules/change-orders/services/change-order.service.js";
 import {
@@ -34,7 +36,17 @@ import {
 export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Change Orders"],
+        params: projectIdParamSchema,
+        querystring: listProjectChangeOrdersQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -58,7 +70,16 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/projects/:projectId/budget-variance",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Change Orders"],
+        params: projectIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -74,7 +95,17 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Change Orders"],
+        params: idParamSchema,
+        querystring: getChangeOrderQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -96,7 +127,17 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id/items",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Change Orders"],
+        params: idParamSchema,
+        querystring: getChangeOrderItemsQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -125,6 +166,13 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Change Orders"],
+        body: createChangeOrderSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -150,6 +198,16 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          projectId: body.projectId,
+          changeOrderId: result.data?.id,
+        },
+        "[ChangeOrders] Change order created",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -161,6 +219,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
       ],
+      schema: {
+        tags: ["Change Orders"],
+        params: idParamSchema,
+        body: updateChangeOrderSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -185,6 +251,11 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        { tenantId, changeOrderId: id },
+        "[ChangeOrders] Change order updated",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -196,6 +267,13 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
       ],
+      schema: {
+        tags: ["Change Orders"],
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -211,6 +289,11 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        { tenantId, changeOrderId: id },
+        "[ChangeOrders] Change order submitted for review",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -223,6 +306,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
       ],
+      schema: {
+        tags: ["Change Orders"],
+        params: idParamSchema,
+        body: approveSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -246,6 +337,11 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        { tenantId, userId, changeOrderId: id },
+        "[ChangeOrders] Change order approved",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -258,6 +354,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
       ],
+      schema: {
+        tags: ["Change Orders"],
+        params: idParamSchema,
+        body: rejectSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -281,6 +385,11 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        { tenantId, userId, changeOrderId: id, reason: body.reason },
+        "[ChangeOrders] Change order rejected",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -293,6 +402,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.MANAGE_CHANGE_ORDERS]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Change Orders"],
+        params: idParamSchema,
+        body: addItemSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -322,13 +439,24 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        { tenantId, changeOrderId: id, itemId: result.data.id },
+        "[ChangeOrders] Item added to change order",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
 
   fastify.delete(
     "/:id/items/:itemId",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        tags: ["Change Orders"],
+        params: changeOrderItemParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id, itemId } = changeOrderItemParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -351,13 +479,24 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Item");
       }
 
+      request.log.info(
+        { tenantId, changeOrderId: id, itemId },
+        "[ChangeOrders] Item removed from change order",
+      );
+
       return sendNoContent(reply);
     },
   );
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        tags: ["Change Orders"],
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -371,6 +510,11 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
           "Change order not found or not in draft status",
         );
       }
+
+      request.log.info(
+        { tenantId, changeOrderId: id },
+        "[ChangeOrders] Change order deleted",
+      );
 
       return sendNoContent(reply);
     },
