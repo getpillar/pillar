@@ -1,0 +1,259 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import Fastify from "fastify";
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
+import { Role } from "@pillar/shared";
+import { errorHandler } from "@/plugins/error.plugin.js";
+import { crmRoutes } from "@/modules/crm/routes/crm.routes.js";
+
+vi.mock("@pillar/database", () => ({
+  prisma: {},
+}));
+
+const mockService = {
+  createLead: vi.fn(),
+  getLeads: vi.fn(),
+  getLeadById: vi.fn(),
+  getLeadActivities: vi.fn(),
+  updateLead: vi.fn(),
+  deleteLead: vi.fn(),
+  createLeadActivity: vi.fn(),
+  createBooking: vi.fn(),
+  getBookings: vi.fn(),
+  getBookingById: vi.fn(),
+};
+
+vi.mock("@/modules/crm/services/crm.service.js", () => {
+  return {
+    CrmService: class {
+      constructor() {
+        return mockService;
+      }
+    },
+  };
+});
+
+describe("CRM Routes Suite (Idempotency & CRUD)", () => {
+  const mockTenantId = "11111111-1111-1111-1111-111111111111";
+  const mockUserId = "22222222-2222-2222-2222-222222222222";
+  const mockLeadId = "33333333-3333-3333-3333-333333333333";
+  const mockUnitId = "44444444-4444-4444-4444-444444444444";
+  const mockBookingId = "55555555-5555-5555-5555-555555555555";
+
+  let app: any;
+  let currentRole: Role | undefined;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    currentRole = Role.Admin;
+
+    app = Fastify();
+    app.setValidatorCompiler(validatorCompiler);
+    app.setSerializerCompiler(serializerCompiler);
+    await app.register(errorHandler);
+
+    app.decorate("prisma", {} as any);
+    app.decorate(
+      "requireIdempotency",
+      vi.fn(async () => {}),
+    );
+
+    app.decorateRequest("tenantId", undefined);
+    app.decorateRequest("userId", undefined);
+    app.decorateRequest("userRole", undefined);
+    app.decorateRequest("userPermissions", undefined);
+
+    app.addHook("onRequest", async (req: any) => {
+      req.tenantId = mockTenantId;
+      req.userId = mockUserId;
+      req.userRole = currentRole;
+      req.userPermissions = [];
+    });
+
+    await app.register(crmRoutes, { prefix: "/crm" });
+    await app.ready();
+  });
+
+  describe("POST /crm/bookings (Idempotency Verification)", () => {
+    it("should invoke fastify.requireIdempotency and create booking", async () => {
+      mockService.createBooking.mockResolvedValueOnce({
+        data: {
+          id: mockBookingId,
+          tenantId: mockTenantId,
+          leadId: mockLeadId,
+          unitId: mockUnitId,
+          status: "booked",
+        },
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/crm/bookings",
+        headers: {
+          "idempotency-key": "idem-key-12345",
+        },
+        payload: {
+          leadId: mockLeadId,
+          unitId: mockUnitId,
+          agreementValue: 500000,
+          bookingAmount: 50000,
+        },
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(app.requireIdempotency).toHaveBeenCalled();
+      expect(mockService.createBooking).toHaveBeenCalledWith(mockTenantId, {
+        leadId: mockLeadId,
+        unitId: mockUnitId,
+        agreementValue: 500000,
+        bookingAmount: 50000,
+      });
+    });
+
+    it("should return 400 when unit is not available", async () => {
+      mockService.createBooking.mockResolvedValueOnce({
+        error: "UNIT_NOT_AVAILABLE",
+        message: "Unit is already reserved",
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/crm/bookings",
+        headers: {
+          "idempotency-key": "idem-key-12345",
+        },
+        payload: {
+          leadId: mockLeadId,
+          unitId: mockUnitId,
+          agreementValue: 500000,
+          bookingAmount: 50000,
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(app.requireIdempotency).toHaveBeenCalled();
+    });
+
+    it("should return 409 when concurrent conflict occurs", async () => {
+      mockService.createBooking.mockResolvedValueOnce({
+        error: "CONFLICT",
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/crm/bookings",
+        headers: {
+          "idempotency-key": "idem-key-12345",
+        },
+        payload: {
+          leadId: mockLeadId,
+          unitId: mockUnitId,
+          agreementValue: 500000,
+          bookingAmount: 50000,
+        },
+      });
+
+      expect(response.statusCode).toBe(409);
+      expect(app.requireIdempotency).toHaveBeenCalled();
+    });
+  });
+
+  describe("DELETE /crm/leads/:id (CRM-2: RBAC & Soft Delete)", () => {
+    it("should allow Admin to soft-delete a lead", async () => {
+      currentRole = Role.Admin;
+      mockService.deleteLead.mockResolvedValueOnce({
+        data: {
+          id: mockLeadId,
+          tenantId: mockTenantId,
+          deletedAt: new Date().toISOString(),
+        },
+      });
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/crm/leads/${mockLeadId}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockService.deleteLead).toHaveBeenCalledWith(
+        mockTenantId,
+        mockLeadId,
+      );
+    });
+
+    it("should reject Manager with 403 on delete lead", async () => {
+      currentRole = Role.Manager;
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/crm/leads/${mockLeadId}`,
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(mockService.deleteLead).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("GET /crm/bookings & GET /crm/bookings/:id", () => {
+    it("should list bookings with pagination filters", async () => {
+      mockService.getBookings.mockResolvedValueOnce({
+        data: {
+          items: [{ id: mockBookingId }],
+          pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+        },
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/crm/bookings?page=1&limit=20&status=booked",
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockService.getBookings).toHaveBeenCalledWith(
+        mockTenantId,
+        expect.objectContaining({
+          page: 1,
+          limit: 20,
+          status: "booked",
+        }),
+      );
+    });
+
+    it("should get booking by ID", async () => {
+      mockService.getBookingById.mockResolvedValueOnce({
+        data: {
+          id: mockBookingId,
+          tenantId: mockTenantId,
+          leadId: mockLeadId,
+        },
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/crm/bookings/${mockBookingId}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockService.getBookingById).toHaveBeenCalledWith(
+        mockTenantId,
+        mockBookingId,
+      );
+    });
+
+    it("should return 404 when booking is not found", async () => {
+      mockService.getBookingById.mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/crm/bookings/${mockBookingId}`,
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
+  });
+});

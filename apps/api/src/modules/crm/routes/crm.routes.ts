@@ -279,6 +279,7 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/bookings",
     {
+      preHandler: [fastify.requireIdempotency],
       schema: {
         tags: ["CRM"],
         summary: "Create a unit booking for a lead",
