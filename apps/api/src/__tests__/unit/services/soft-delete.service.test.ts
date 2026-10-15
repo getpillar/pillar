@@ -52,6 +52,7 @@ vi.mock("@pillar/database", () => ({
       findFirst: vi.fn(),
       findMany: vi.fn(),
       updateMany: vi.fn(),
+      count: vi.fn().mockResolvedValue(0),
     },
     documentVersion: {
       findFirst: vi.fn(),

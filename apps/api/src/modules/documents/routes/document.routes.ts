@@ -5,6 +5,7 @@ import {
   idParamSchema,
   projectIdParamSchema,
   successResponseSchema,
+  paginatedResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import * as DocumentService from "@/modules/documents/services/document.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -42,7 +43,9 @@ const updateDocumentSchema = z.object({
 });
 
 const listDocumentsQuerySchema = z.object({
-  folderId: z.string().optional(),
+  folderId: z.string().uuid("Invalid folder ID").optional().or(z.literal("")),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
 const documentVersionDownloadParamsSchema = z.object({
@@ -61,22 +64,28 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         params: projectIdParamSchema,
         querystring: listDocumentsQuerySchema,
         response: {
-          200: successResponseSchema(),
+          200: paginatedResponseSchema(),
         },
       },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const { folderId } = request.query as Record<string, string>;
+      const query = listDocumentsQuerySchema.parse(request.query || {});
 
       const result = await DocumentService.getDocuments({
         projectId,
         tenantId,
-        folderId,
+        folderId: query.folderId ? query.folderId : undefined,
+        page: query.page,
+        limit: query.limit,
       });
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
