@@ -275,6 +275,34 @@ export class CrmService {
     return { data: activity, ...activity };
   }
 
+  async deleteLeadActivity(
+    tenantId: string,
+    leadId: string,
+    activityId: string,
+  ) {
+    const lead = await this.prisma.lead.findFirst({
+      where: { id: leadId, tenantId, deletedAt: null },
+    });
+
+    if (!lead) {
+      return { error: "LEAD_NOT_FOUND" as const };
+    }
+
+    const activity = await this.prisma.leadActivity.findFirst({
+      where: { id: activityId, leadId, tenantId },
+    });
+
+    if (!activity) {
+      return { error: "NOT_FOUND" as const };
+    }
+
+    await this.prisma.leadActivity.delete({
+      where: { id: activityId },
+    });
+
+    return { data: { success: true, id: activityId } };
+  }
+
   // BOOKINGS (Conversion)
 
   async createBooking(tenantId: string, data: CreateBookingInput) {
