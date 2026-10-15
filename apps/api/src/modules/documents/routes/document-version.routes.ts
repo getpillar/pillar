@@ -1,6 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { idParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  idParamSchema,
+  successResponseSchema,
+} from "@/common/schemas/common.schema.js";
 import {
   Role,
   createDocumentVersionSchema,
@@ -30,7 +33,17 @@ const documentIdParamSchema = z.object({
 export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/versions/documents/:documentId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Document Versions"],
+        summary: "Get all versions for a document",
+        params: documentIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { documentId } = documentIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -56,6 +69,14 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Document Versions"],
+        summary: "Create new document version",
+        body: createDocumentVersionSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -93,6 +114,14 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Document Versions"],
+        summary: "Check out a document for editing",
+        params: documentIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { documentId } = documentIdParamSchema.parse(request.params);
@@ -129,6 +158,14 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Document Versions"],
+        summary: "Check in a previously checked out document",
+        params: documentIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { documentId } = documentIdParamSchema.parse(request.params);
@@ -165,6 +202,11 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: ["Document Versions"],
+        summary: "Delete document version",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -182,7 +224,17 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/approvals/documents/:documentId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Document Approvals"],
+        summary: "Get approval requests for a document",
+        params: documentIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { documentId } = documentIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -208,6 +260,14 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Document Approvals"],
+        summary: "Request approval for a document version",
+        body: createDocumentApprovalSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -241,6 +301,15 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: ["Document Approvals"],
+        summary: "Update document approval request status",
+        params: idParamSchema,
+        body: updateDocumentApprovalSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

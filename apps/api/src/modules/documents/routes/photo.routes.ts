@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
+  successResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import * as PhotoService from "@/modules/documents/services/photo.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -20,6 +21,14 @@ import {
   sendBadRequest,
   sendNoContent,
 } from "@/common/utils/response.util.js";
+
+const listPhotosQuerySchema = z.object({
+  category: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  page: z.string().optional(),
+  limit: z.string().optional(),
+});
 
 const uploadPhotoSchema = z.object({
   projectId: z.string().uuid(),
@@ -103,7 +112,12 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [requireTenant],
       schema: {
         tags: ["Photos"],
+        summary: "List photos for a project",
         params: projectIdParamSchema,
+        querystring: listPhotosQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -137,7 +151,11 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [requireTenant],
       schema: {
         tags: ["Photos"],
+        summary: "Get photos grouped by date for a project",
         params: projectIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -158,6 +176,9 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
         tags: ["Photos"],
         summary: "Get photo statistics by category for a project",
         params: projectIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -176,7 +197,11 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [requireTenant],
       schema: {
         tags: ["Photos"],
+        summary: "Get photo by ID",
         params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -201,6 +226,14 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Photos"],
+        summary: "Upload a single photo metadata",
+        body: uploadPhotoSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -231,7 +264,12 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
       schema: {
+        tags: ["Photos"],
+        summary: "Bulk upload photos metadata",
         body: bulkUploadPhotoSchema,
+        response: {
+          201: successResponseSchema(),
+        },
       },
     },
     async (request, reply) => {
@@ -275,6 +313,15 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Photos"],
+        summary: "Update photo metadata or annotations",
+        params: idParamSchema,
+        body: updatePhotoSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -299,6 +346,11 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: ["Photos"],
+        summary: "Delete photo",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

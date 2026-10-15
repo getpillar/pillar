@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { successResponseSchema } from "@/common/schemas/common.schema.js";
 import {
   Role,
   createBlueprintPinSchema,
@@ -34,7 +35,17 @@ const pinIdParamSchema = z.object({
 export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Blueprints"],
+        summary: "Get approved blueprints for a project",
+        params: projectIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -50,7 +61,17 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/pins/:documentVersionId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Blueprints"],
+        summary: "Get blueprint pins for a document version",
+        params: documentVersionIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { documentVersionId } = documentVersionIdParamSchema.parse(
         request.params,
@@ -74,6 +95,14 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Blueprints"],
+        summary: "Create blueprint pin",
+        body: createBlueprintPinSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -99,6 +128,15 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Blueprints"],
+        summary: "Update blueprint pin",
+        params: pinIdParamSchema,
+        body: updateBlueprintPinSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = pinIdParamSchema.parse(request.params);
@@ -123,6 +161,11 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: ["Blueprints"],
+        summary: "Delete blueprint pin",
+        params: pinIdParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = pinIdParamSchema.parse(request.params);
