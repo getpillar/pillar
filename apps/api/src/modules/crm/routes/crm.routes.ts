@@ -143,6 +143,17 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const body = CreateLeadSchema.parse(request.body);
       const result = await crmService.createLead(tenantId, body);
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          leadId: result.data?.id,
+          projectId: body.projectId,
+        },
+        "[CRM] Lead created",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -169,6 +180,16 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Lead");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          leadId: id,
+        },
+        "[CRM] Lead updated",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -194,6 +215,16 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Lead");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          leadId: id,
+        },
+        "[CRM] Lead deleted",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -226,6 +257,18 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Lead");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          leadId: id,
+          activityId: result.data?.id,
+          type: body.type,
+        },
+        "[CRM] Lead activity created",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -314,6 +357,17 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
           "Unit is no longer available for booking",
         );
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          bookingId: result.data?.id,
+          leadId: body.leadId,
+          unitId: body.unitId,
+        },
+        "[CRM] Booking created",
+      );
 
       return sendCreated(reply, result.data);
     },
