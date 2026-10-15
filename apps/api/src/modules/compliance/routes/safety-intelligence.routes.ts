@@ -1,5 +1,8 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
-import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  projectIdParamSchema,
+  successResponseSchema,
+} from "@/common/schemas/common.schema.js";
 import * as SafetyIntelligenceService from "@/modules/compliance/services/safety-intelligence.service.js";
 import {
   requireTenant,
@@ -23,7 +26,20 @@ export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
       tenantId,
     );
 
+    request.log.info(
+      { tenantId, projectId },
+      "[SafetyIntelligence] Safety snapshot created",
+    );
+
     return sendSuccess(reply, result.data);
+  };
+
+  const createSnapshotSchema = {
+    tags: ["Safety Intelligence"],
+    params: projectIdParamSchema,
+    response: {
+      200: successResponseSchema(),
+    },
   };
 
   const snapshotPreHandlers = [
@@ -35,12 +51,12 @@ export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/projects/:projectId/snapshot",
-    { preHandler: snapshotPreHandlers },
+    { preHandler: snapshotPreHandlers, schema: createSnapshotSchema },
     handleCreateSnapshot,
   );
   fastify.post(
     "/project/:projectId/snapshot",
-    { preHandler: snapshotPreHandlers },
+    { preHandler: snapshotPreHandlers, schema: createSnapshotSchema },
     handleCreateSnapshot,
   );
 
@@ -59,14 +75,22 @@ export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
     return sendSuccess(reply, result.data);
   };
 
+  const getDashboardSchema = {
+    tags: ["Safety Intelligence"],
+    params: projectIdParamSchema,
+    response: {
+      200: successResponseSchema(),
+    },
+  };
+
   fastify.get(
     "/projects/:projectId/dashboard",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant], schema: getDashboardSchema },
     handleGetDashboard,
   );
   fastify.get(
     "/project/:projectId/dashboard",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant], schema: getDashboardSchema },
     handleGetDashboard,
   );
 
@@ -85,14 +109,22 @@ export const safetyIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
     return sendSuccess(reply, result.data);
   };
 
+  const getTrendsSchema = {
+    tags: ["Safety Intelligence"],
+    params: projectIdParamSchema,
+    response: {
+      200: successResponseSchema(),
+    },
+  };
+
   fastify.get(
     "/projects/:projectId/trends",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant], schema: getTrendsSchema },
     handleGetTrends,
   );
   fastify.get(
     "/project/:projectId/trends",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant], schema: getTrendsSchema },
     handleGetTrends,
   );
 };

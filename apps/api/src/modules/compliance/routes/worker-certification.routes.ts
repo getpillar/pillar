@@ -3,6 +3,8 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   idParamSchema,
   paginationQuerySchema,
+  successResponseSchema,
+  paginatedResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import * as WorkerCertificationService from "@/modules/compliance/services/worker-certification.service.js";
 import {
@@ -30,7 +32,17 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
 ) => {
   fastify.get(
     "/worker/:workerId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Worker Certifications"],
+        params: workerIdParamSchema,
+        querystring: listWorkerCertificationsQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { workerId } = workerIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -54,7 +66,16 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Worker Certifications"],
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -74,7 +95,16 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
 
   fastify.get(
     "/expiring",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Worker Certifications"],
+        querystring: paginationQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const query = paginationQuerySchema.parse(request.query ?? {});
@@ -101,21 +131,39 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Worker Certifications"],
+        body: createCertSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createCertSchema.parse(request.body);
 
       const result = await WorkerCertificationService.createCertification({
         ...body,
         tenantId,
-        userId: requireUserId(request),
+        userId,
       });
 
       if (result.error === "WORKER_NOT_FOUND") {
         return sendNotFound(reply, "Worker");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          certId: result.data.id,
+          workerId: body.workerId,
+        },
+        "[WorkerCertifications] Worker certification created",
+      );
 
       return sendCreated(reply, result.data);
     },
@@ -129,6 +177,14 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: ["Worker Certifications"],
+        params: idParamSchema,
+        body: updateCertSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -145,6 +201,11 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
         return sendNotFound(reply, "Certification");
       }
 
+      request.log.info(
+        { tenantId, certId: id },
+        "[WorkerCertifications] Worker certification updated",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -157,6 +218,10 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: ["Worker Certifications"],
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -170,6 +235,11 @@ export const workerCertificationRoutes: FastifyPluginAsync = async (
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Certification");
       }
+
+      request.log.info(
+        { tenantId, certId: id },
+        "[WorkerCertifications] Worker certification deleted",
+      );
 
       return sendNoContent(reply);
     },

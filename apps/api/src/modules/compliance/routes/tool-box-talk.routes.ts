@@ -3,6 +3,8 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   idParamSchema,
   projectIdParamSchema,
+  successResponseSchema,
+  paginatedResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import * as ToolBoxTalkService from "@/modules/compliance/services/tool-box-talk.service.js";
 import {
@@ -32,14 +34,35 @@ import {
 } from "@/common/utils/response.util.js";
 
 export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/templates", async (_request, reply) => {
-    const result = await ToolBoxTalkService.getTemplates();
-    return sendSuccess(reply, result.data);
-  });
+  fastify.get(
+    "/templates",
+    {
+      schema: {
+        tags: ["Toolbox Talks"],
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
+    async (_request, reply) => {
+      const result = await ToolBoxTalkService.getTemplates();
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Toolbox Talks"],
+        params: projectIdParamSchema,
+        querystring: listToolBoxTalksQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -61,7 +84,16 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Toolbox Talks"],
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -85,21 +117,39 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Toolbox Talks"],
+        body: createTalkSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createTalkSchema.parse(request.body);
 
       const result = await ToolBoxTalkService.createTalk({
         ...body,
         tenantId,
-        userId: requireUserId(request),
+        userId,
       });
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          talkId: result.data.id,
+          projectId: body.projectId,
+        },
+        "[ToolBoxTalks] Toolbox talk created",
+      );
 
       return sendCreated(reply, result.data);
     },
@@ -114,16 +164,25 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Toolbox Talks"],
+        params: templateTopicParamSchema,
+        body: createTalkFromTemplateSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
       const { templateTopic } = templateTopicParamSchema.parse(request.params);
       const { projectId, scheduledDate, scheduledTime, location } =
         createTalkFromTemplateSchema.parse(request.body);
 
       const result = await ToolBoxTalkService.createTalkFromTemplate({
         tenantId,
-        userId: requireUserId(request),
+        userId,
         templateTopic,
         projectId,
         scheduledDate,
@@ -139,6 +198,17 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Project");
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          talkId: result.data.id,
+          templateTopic,
+          projectId,
+        },
+        "[ToolBoxTalks] Toolbox talk created from template",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -151,6 +221,14 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Toolbox Talks"],
+        params: idParamSchema,
+        body: updateTalkSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -162,6 +240,11 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Tool-box talk");
       }
+
+      request.log.info(
+        { tenantId, talkId: id },
+        "[ToolBoxTalks] Toolbox talk updated",
+      );
 
       return sendSuccess(reply, result.data);
     },
@@ -175,6 +258,13 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Toolbox Talks"],
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -190,6 +280,11 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        { tenantId, talkId: id },
+        "[ToolBoxTalks] Toolbox talk started",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -202,15 +297,23 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Toolbox Talks"],
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const result = await ToolBoxTalkService.completeTalk(
         id,
         tenantId,
-        requireUserId(request),
+        userId,
       );
 
       if (result.error === "INVALID_STATE") {
@@ -220,6 +323,11 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
           "Talk not found or already completed/cancelled",
         );
       }
+
+      request.log.info(
+        { tenantId, talkId: id, completedBy: userId },
+        "[ToolBoxTalks] Toolbox talk completed",
+      );
 
       return sendSuccess(reply, result.data);
     },
@@ -233,6 +341,10 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: ["Toolbox Talks"],
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -243,6 +355,11 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Tool-box talk");
       }
+
+      request.log.info(
+        { tenantId, talkId: id },
+        "[ToolBoxTalks] Toolbox talk deleted",
+      );
 
       return sendNoContent(reply);
     },
@@ -257,6 +374,14 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Toolbox Talks"],
+        params: idParamSchema,
+        body: addAttendeeSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -277,6 +402,11 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        { tenantId, talkId: id, workerId: body.workerId },
+        "[ToolBoxTalks] Attendee added to toolbox talk",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -290,6 +420,14 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Toolbox Talks"],
+        params: idParamSchema,
+        body: bulkAttendeeSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -306,6 +444,11 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Tool-box talk");
       }
 
+      request.log.info(
+        { tenantId, talkId: id, count: attendees.length },
+        "[ToolBoxTalks] Bulk attendees added to toolbox talk",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -318,6 +461,10 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: ["Toolbox Talks"],
+        params: attendeeIdParamSchema,
+      },
     },
     async (request, reply) => {
       const { id, attendeeId } = attendeeIdParamSchema.parse(request.params);
@@ -332,6 +479,11 @@ export const toolBoxTalkRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Attendee");
       }
+
+      request.log.info(
+        { tenantId, talkId: id, attendeeId },
+        "[ToolBoxTalks] Attendee removed from toolbox talk",
+      );
 
       return sendNoContent(reply);
     },

@@ -4,6 +4,8 @@ import {
   idParamSchema,
   projectIdParamSchema,
   paginationQuerySchema,
+  successResponseSchema,
+  paginatedResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import * as InsuranceCertificateService from "@/modules/compliance/services/insurance-certificate.service.js";
 import {
@@ -30,27 +32,49 @@ import {
 export const insuranceCertificateRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
-  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
-    const query = listInsuranceCertificatesQuerySchema.parse(
-      request.query ?? {},
-    );
+  fastify.get(
+    "/",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Insurance Certificates"],
+        querystring: listInsuranceCertificatesQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const query = listInsuranceCertificatesQuerySchema.parse(
+        request.query ?? {},
+      );
 
-    const result = await InsuranceCertificateService.getInsuranceCertificates(
-      tenantId,
-      query,
-    );
+      const result = await InsuranceCertificateService.getInsuranceCertificates(
+        tenantId,
+        query,
+      );
 
-    return reply.status(200).send({
-      success: true,
-      data: result.data,
-      pagination: result.pagination,
-    });
-  });
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
+    },
+  );
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Insurance Certificates"],
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -91,14 +115,23 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     });
   };
 
+  const projectCertificatesSchema = {
+    tags: ["Insurance Certificates"],
+    params: projectIdParamSchema,
+    querystring: paginationQuerySchema,
+    response: {
+      200: paginatedResponseSchema(),
+    },
+  };
+
   fastify.get(
     "/project/:projectId",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant], schema: projectCertificatesSchema },
     handleGetProjectCertificates,
   );
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant], schema: projectCertificatesSchema },
     handleGetProjectCertificates,
   );
 
@@ -126,20 +159,38 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
     });
   };
 
+  const subcontractorCertificatesSchema = {
+    tags: ["Insurance Certificates"],
+    params: subcontractorIdParamSchema,
+    querystring: paginationQuerySchema,
+    response: {
+      200: paginatedResponseSchema(),
+    },
+  };
+
   fastify.get(
     "/subcontractor/:subcontractorId",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant], schema: subcontractorCertificatesSchema },
     handleGetSubcontractorCertificates,
   );
   fastify.get(
     "/subcontractors/:subcontractorId",
-    { preHandler: [requireTenant] },
+    { preHandler: [requireTenant], schema: subcontractorCertificatesSchema },
     handleGetSubcontractorCertificates,
   );
 
   fastify.get(
     "/expiring",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Insurance Certificates"],
+        querystring: paginationQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const query = paginationQuerySchema.parse(request.query ?? {});
@@ -167,9 +218,17 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Insurance Certificates"],
+        body: createCertificateSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = createCertificateSchema.parse(request.body);
 
@@ -177,12 +236,22 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         await InsuranceCertificateService.createInsuranceCertificate({
           ...body,
           tenantId,
-          userId: requireUserId(request),
+          userId,
         });
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Insurance certificate");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          certificateId: result.data.id,
+          subcontractorId: body.subcontractorId,
+        },
+        "[InsuranceCertificates] Insurance certificate created",
+      );
 
       return sendCreated(reply, result.data);
     },
@@ -196,6 +265,14 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: ["Insurance Certificates"],
+        params: idParamSchema,
+        body: updateCertificateSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -213,6 +290,11 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         return sendNotFound(reply, "Insurance certificate");
       }
 
+      request.log.info(
+        { tenantId, certificateId: id },
+        "[InsuranceCertificates] Insurance certificate updated",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -225,6 +307,10 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: ["Insurance Certificates"],
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -240,6 +326,11 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         return sendNotFound(reply, "Insurance certificate");
       }
 
+      request.log.info(
+        { tenantId, certificateId: id },
+        "[InsuranceCertificates] Insurance certificate deleted",
+      );
+
       return sendNoContent(reply);
     },
   );
@@ -253,6 +344,13 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Insurance Certificates"],
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -271,6 +369,11 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
           "Certificate not found or not eligible for renewal request",
         );
       }
+
+      request.log.info(
+        { tenantId, certificateId: id },
+        "[InsuranceCertificates] Renewal requested for insurance certificate",
+      );
 
       return sendSuccess(reply, result.data);
     },
