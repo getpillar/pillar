@@ -102,6 +102,18 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          documentId: body.documentId,
+          versionId: (result.data as { id?: string })?.id,
+          versionNumber: (result.data as { versionNumber?: number })
+            ?.versionNumber,
+        },
+        "[DocumentVersions] Document version created",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -145,6 +157,15 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
           `Document is already checked out by ${result.lockedBy}`,
         );
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          documentId,
+        },
+        "[DocumentVersions] Document checked out",
+      );
 
       return sendSuccess(reply, result.data);
     },
@@ -190,6 +211,15 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          documentId,
+        },
+        "[DocumentVersions] Document checked in",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -217,6 +247,15 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Version");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          versionId: id,
+        },
+        "[DocumentVersions] Document version deleted",
+      );
 
       return sendNoContent(reply);
     },
@@ -289,6 +328,17 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, `Version ${body.versionNumber}`);
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          approvalId: result.data?.id,
+          documentId: body.documentId,
+          versionNumber: body.versionNumber,
+        },
+        "[DocumentApprovals] Document approval requested",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -328,6 +378,16 @@ export const documentVersionRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Approval");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          approvalId: id,
+          status: body.status,
+        },
+        "[DocumentApprovals] Document approval status updated",
+      );
 
       return sendSuccess(reply, result.data);
     },

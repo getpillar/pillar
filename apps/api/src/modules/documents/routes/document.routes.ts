@@ -157,6 +157,17 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          documentId: result.data?.id,
+          projectId: body.projectId,
+          name: body.name,
+        },
+        "[Documents] Document metadata created",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -189,6 +200,15 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Document");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          documentId: id,
+        },
+        "[Documents] Document metadata updated",
+      );
 
       return sendSuccess(reply, result.data);
     },
@@ -271,6 +291,17 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          documentId: result.data?.id,
+          projectId,
+          filename: fileData.filename,
+        },
+        "[Documents] Document uploaded",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -329,6 +360,18 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Document");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          documentId: id,
+          versionNumber: (result.data as { versionNumber?: number })
+            ?.versionNumber,
+          filename: fileData.filename,
+        },
+        "[Documents] Document version uploaded",
+      );
 
       return sendCreated(reply, result.data);
     },
@@ -462,6 +505,15 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Document");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          documentId: id,
+        },
+        "[Documents] Document deleted",
+      );
 
       return sendNoContent(reply);
     },
