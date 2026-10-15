@@ -20,6 +20,9 @@ const { mockTx } = vi.hoisted(() => {
       },
       booking: {
         create: vi.fn(),
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
       },
       leadActivity: {
         create: vi.fn(),
@@ -97,6 +100,33 @@ describe("CrmService Unit Suite", () => {
         ...args.data,
       }),
     );
+    mockPrisma.booking.findMany.mockResolvedValue([
+      {
+        id: "booking-301",
+        tenantId: "tenant-101",
+        leadId: "lead-101",
+        unitId: "unit-201",
+        agreementValue: 500000,
+        bookingAmount: 50000,
+        status: "booked",
+        createdAt: new Date(),
+        lead: { id: "lead-101", name: "Alice Johnson" },
+        unit: { id: "unit-201", unitNumber: "A-101" },
+      },
+    ]);
+    mockPrisma.booking.count.mockResolvedValue(1);
+    mockPrisma.booking.findFirst.mockResolvedValue({
+      id: "booking-301",
+      tenantId: "tenant-101",
+      leadId: "lead-101",
+      unitId: "unit-201",
+      agreementValue: 500000,
+      bookingAmount: 50000,
+      status: "booked",
+      createdAt: new Date(),
+      lead: { id: "lead-101", name: "Alice Johnson" },
+      unit: { id: "unit-201", unitNumber: "A-101" },
+    });
 
     mockPrisma.leadActivity.create.mockImplementation((args: any) =>
       Promise.resolve({
@@ -401,6 +431,161 @@ describe("CrmService Unit Suite", () => {
       });
 
       expect(result.error).toBe("CONFLICT");
+    });
+  });
+
+  describe("deleteLead (Soft Delete)", () => {
+    it("should soft delete a lead by setting deletedAt", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue({
+        id: "lead-1",
+        tenantId: "tenant-101",
+        name: "Alice Johnson",
+        deletedAt: null,
+      });
+      mockPrisma.lead.update.mockResolvedValue({
+        id: "lead-1",
+        tenantId: "tenant-101",
+        name: "Alice Johnson",
+        deletedAt: new Date(),
+      });
+
+      const result = await crmService.deleteLead("tenant-101", "lead-1");
+
+      expect("data" in result).toBe(true);
+      if (!("data" in result)) throw new Error("Expected data");
+      expect(result.data.id).toBe("lead-1");
+      expect(mockPrisma.lead.update).toHaveBeenCalledWith({
+        where: { id: "lead-1" },
+        data: { deletedAt: expect.any(Date) },
+      });
+    });
+
+    it("should return NOT_FOUND if lead does not exist in tenant or is already deleted", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue(null);
+
+      const result = await crmService.deleteLead("tenant-101", "non-existent");
+
+      expect(result).toEqual({ error: "NOT_FOUND" });
+      expect(mockPrisma.lead.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("getBookings (Listing & Filtering)", () => {
+    it("should return bookings and pagination metadata", async () => {
+      const result = await crmService.getBookings("tenant-101");
+
+      expect("data" in result).toBe(true);
+      if (!("data" in result)) throw new Error("Expected data");
+      expect(result.data.items).toHaveLength(1);
+      expect(result.data.pagination).toEqual({
+        page: 1,
+        limit: 50,
+        total: 1,
+        totalPages: 1,
+      });
+
+      expect(mockPrisma.booking.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenantId: "tenant-101", deletedAt: null },
+          skip: 0,
+          take: 50,
+          orderBy: { createdAt: "desc" },
+        }),
+      );
+    });
+
+    it("should filter bookings by status, leadId, and unitId", async () => {
+      await crmService.getBookings("tenant-101", {
+        status: "booked",
+        leadId: "lead-101",
+        unitId: "unit-201",
+      });
+
+      expect(mockPrisma.booking.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId: "tenant-101",
+            deletedAt: null,
+            status: "booked",
+            leadId: "lead-101",
+            unitId: "unit-201",
+          }),
+        }),
+      );
+    });
+
+    it("should filter bookings by projectId and search string", async () => {
+      await crmService.getBookings("tenant-101", {
+        projectId: "proj-101",
+        search: "Alice",
+      });
+
+      expect(mockPrisma.booking.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId: "tenant-101",
+            deletedAt: null,
+            AND: expect.arrayContaining([
+              {
+                OR: [
+                  { lead: { projectId: "proj-101" } },
+                  { unit: { floor: { tower: { projectId: "proj-101" } } } },
+                ],
+              },
+              {
+                OR: [
+                  {
+                    lead: { name: { contains: "Alice", mode: "insensitive" } },
+                  },
+                  {
+                    lead: { email: { contains: "Alice", mode: "insensitive" } },
+                  },
+                  {
+                    lead: { phone: { contains: "Alice", mode: "insensitive" } },
+                  },
+                  {
+                    unit: {
+                      unitNumber: { contains: "Alice", mode: "insensitive" },
+                    },
+                  },
+                ],
+              },
+            ]),
+          }),
+        }),
+      );
+    });
+  });
+
+  describe("getBookingById", () => {
+    it("should return booking by ID when found in tenant", async () => {
+      const result = await crmService.getBookingById(
+        "tenant-101",
+        "booking-301",
+      );
+
+      expect("data" in result).toBe(true);
+      if (!("data" in result)) throw new Error("Expected data");
+      expect(result.data.id).toBe("booking-301");
+      expect(mockPrisma.booking.findFirst).toHaveBeenCalledWith({
+        where: { id: "booking-301", tenantId: "tenant-101", deletedAt: null },
+        include: expect.objectContaining({
+          lead: expect.any(Object),
+          unit: expect.any(Object),
+          customerBooking: true,
+        }),
+      });
+    });
+
+    it("should return NOT_FOUND error when booking does not exist in tenant", async () => {
+      mockPrisma.booking.findFirst.mockResolvedValue(null);
+
+      const result = await crmService.getBookingById(
+        "tenant-101",
+        "missing-id",
+      );
+
+      expect(result).toEqual({ error: "NOT_FOUND" });
     });
   });
 });
