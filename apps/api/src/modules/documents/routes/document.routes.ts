@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
+  successResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import * as DocumentService from "@/modules/documents/services/document.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -40,10 +41,30 @@ const updateDocumentSchema = z.object({
   version: z.number().int().optional(),
 });
 
+const listDocumentsQuerySchema = z.object({
+  folderId: z.string().optional(),
+});
+
+const documentVersionDownloadParamsSchema = z.object({
+  id: z.string().uuid("Invalid resource ID"),
+  versionNumber: z.coerce.number().int(),
+});
+
 export const documentRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Documents"],
+        summary: "List documents in a project",
+        params: projectIdParamSchema,
+        querystring: listDocumentsQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -61,7 +82,17 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Documents"],
+        summary: "Get document by ID",
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -84,6 +115,14 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Documents"],
+        summary: "Create document metadata",
+        body: createDocumentSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -121,6 +160,15 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Documents"],
+        summary: "Update document metadata",
+        params: idParamSchema,
+        body: updateDocumentSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -145,6 +193,14 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Documents"],
+        summary: "Upload document file with metadata",
+        consumes: ["multipart/form-data"],
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -218,6 +274,15 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Documents"],
+        summary: "Upload a new version file for a document",
+        params: idParamSchema,
+        consumes: ["multipart/form-data"],
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -262,7 +327,15 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id/download",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Documents"],
+        summary: "Download current document file",
+        params: idParamSchema,
+        produces: ["application/octet-stream"],
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -303,7 +376,15 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id/versions/:versionNumber/download",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Documents"],
+        summary: "Download specific document version file",
+        params: documentVersionDownloadParamsSchema,
+        produces: ["application/octet-stream"],
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const { versionNumber } = z
@@ -357,6 +438,11 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: ["Documents"],
+        summary: "Soft delete document",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

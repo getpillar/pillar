@@ -1,5 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
+import { z } from "zod";
 import { Role } from "@pillar/shared";
+import { successResponseSchema } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
@@ -12,15 +14,29 @@ import {
 } from "@/modules/documents/services/document-approval-bottleneck.service.js";
 import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
 
+const bottleneckQuerySchema = z.object({
+  projectId: z.string().uuid("Invalid project ID").optional(),
+});
+
 export const documentApprovalBottleneckRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
   fastify.get(
     "/approvals/bottlenecks",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Document Approvals"],
+        summary: "Get document approval bottleneck summary",
+        querystring: bottleneckQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = request.query as { projectId?: string };
+      const query = bottleneckQuerySchema.parse(request.query || {});
 
       const result = await getDocumentApprovalBottleneckSummary(
         tenantId,
@@ -38,10 +54,18 @@ export const documentApprovalBottleneckRoutes: FastifyPluginAsync = async (
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: ["Document Approvals"],
+        summary: "Trigger reminders for pending document approvals",
+        querystring: bottleneckQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = request.query as { projectId?: string };
+      const query = bottleneckQuerySchema.parse(request.query || {});
 
       try {
         const result = await remindPendingApprovals(tenantId, query.projectId);
