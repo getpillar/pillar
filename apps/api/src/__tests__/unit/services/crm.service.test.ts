@@ -26,6 +26,8 @@ const { mockTx } = vi.hoisted(() => {
       },
       leadActivity: {
         create: vi.fn(),
+        findFirst: vi.fn(),
+        delete: vi.fn(),
       },
     },
   };
@@ -586,6 +588,70 @@ describe("CrmService Unit Suite", () => {
       );
 
       expect(result).toEqual({ error: "NOT_FOUND" });
+    });
+  });
+
+  describe("deleteLeadActivity", () => {
+    it("should successfully delete activity when lead and activity exist in tenant", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValueOnce({
+        id: "lead-101",
+        tenantId: "tenant-101",
+      });
+      mockPrisma.leadActivity.findFirst.mockResolvedValueOnce({
+        id: "act-101",
+        leadId: "lead-101",
+        tenantId: "tenant-101",
+      });
+      mockPrisma.leadActivity.delete.mockResolvedValueOnce({
+        id: "act-101",
+      });
+
+      const result = await crmService.deleteLeadActivity(
+        "tenant-101",
+        "lead-101",
+        "act-101",
+      );
+
+      expect(result).toEqual({ data: { success: true, id: "act-101" } });
+      expect(mockPrisma.lead.findFirst).toHaveBeenCalledWith({
+        where: { id: "lead-101", tenantId: "tenant-101", deletedAt: null },
+      });
+      expect(mockPrisma.leadActivity.findFirst).toHaveBeenCalledWith({
+        where: { id: "act-101", leadId: "lead-101", tenantId: "tenant-101" },
+      });
+      expect(mockPrisma.leadActivity.delete).toHaveBeenCalledWith({
+        where: { id: "act-101" },
+      });
+    });
+
+    it("should return LEAD_NOT_FOUND when lead does not exist in tenant", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValueOnce(null);
+
+      const result = await crmService.deleteLeadActivity(
+        "tenant-101",
+        "missing-lead",
+        "act-101",
+      );
+
+      expect(result).toEqual({ error: "LEAD_NOT_FOUND" });
+      expect(mockPrisma.leadActivity.delete).not.toHaveBeenCalled();
+    });
+
+    it("should return NOT_FOUND when activity does not exist or belongs to another lead/tenant", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValueOnce({
+        id: "lead-101",
+        tenantId: "tenant-101",
+      });
+      mockPrisma.leadActivity.findFirst.mockResolvedValueOnce(null);
+
+      const result = await crmService.deleteLeadActivity(
+        "tenant-101",
+        "lead-101",
+        "missing-act",
+      );
+
+      expect(result).toEqual({ error: "NOT_FOUND" });
+      expect(mockPrisma.leadActivity.delete).not.toHaveBeenCalled();
     });
   });
 });

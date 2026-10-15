@@ -24,6 +24,7 @@ const mockService = {
   createBooking: vi.fn(),
   getBookings: vi.fn(),
   getBookingById: vi.fn(),
+  deleteLeadActivity: vi.fn(),
 };
 
 vi.mock("@/modules/crm/services/crm.service.js", () => {
@@ -42,9 +43,11 @@ describe("CRM Routes Suite (Idempotency & CRUD)", () => {
   const mockLeadId = "33333333-3333-3333-3333-333333333333";
   const mockUnitId = "44444444-4444-4444-4444-444444444444";
   const mockBookingId = "55555555-5555-5555-5555-555555555555";
+  const mockActivityId = "66666666-6666-6666-6666-666666666666";
 
   let app: any;
   let currentRole: Role | undefined;
+  let lastReq: any;
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -71,6 +74,8 @@ describe("CRM Routes Suite (Idempotency & CRUD)", () => {
       req.userId = mockUserId;
       req.userRole = currentRole;
       req.userPermissions = [];
+      vi.spyOn(req.log, "info");
+      lastReq = req;
     });
 
     await app.register(crmRoutes, { prefix: "/crm" });
@@ -254,6 +259,91 @@ describe("CRM Routes Suite (Idempotency & CRUD)", () => {
       });
 
       expect(response.statusCode).toBe(404);
+    });
+  });
+
+  describe("DELETE /crm/leads/:id/activities/:activityId", () => {
+    it("should allow Admin to delete a lead activity", async () => {
+      currentRole = Role.Admin;
+      mockService.deleteLeadActivity.mockResolvedValueOnce({
+        data: {
+          success: true,
+          id: mockActivityId,
+        },
+      });
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/crm/leads/${mockLeadId}/activities/${mockActivityId}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockService.deleteLeadActivity).toHaveBeenCalledWith(
+        mockTenantId,
+        mockLeadId,
+        mockActivityId,
+      );
+      expect(lastReq.log.info).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: mockTenantId,
+          userId: mockUserId,
+          leadId: mockLeadId,
+          activityId: mockActivityId,
+        }),
+        "[CRM] Lead activity deleted",
+      );
+    });
+
+    it("should reject Manager with 403 on delete lead activity", async () => {
+      currentRole = Role.Manager;
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/crm/leads/${mockLeadId}/activities/${mockActivityId}`,
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(mockService.deleteLeadActivity).not.toHaveBeenCalled();
+    });
+
+    it("should return 404 when lead is not found", async () => {
+      currentRole = Role.Admin;
+      mockService.deleteLeadActivity.mockResolvedValueOnce({
+        error: "LEAD_NOT_FOUND",
+      });
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/crm/leads/${mockLeadId}/activities/${mockActivityId}`,
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
+
+    it("should return 404 when activity is not found", async () => {
+      currentRole = Role.Admin;
+      mockService.deleteLeadActivity.mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      });
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/crm/leads/${mockLeadId}/activities/${mockActivityId}`,
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
+
+    it("should return 400 when activityId is not a valid UUID", async () => {
+      currentRole = Role.Admin;
+
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/crm/leads/${mockLeadId}/activities/invalid-uuid`,
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(mockService.deleteLeadActivity).not.toHaveBeenCalled();
     });
   });
 });

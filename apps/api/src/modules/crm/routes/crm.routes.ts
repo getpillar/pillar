@@ -39,6 +39,11 @@ const leadActivitiesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+const leadActivityParamSchema = z.object({
+  id: z.string().uuid("Invalid lead ID"),
+  activityId: z.string().uuid("Invalid activity ID"),
+});
+
 export const crmRoutes: FastifyPluginAsync = async (fastify) => {
   const crmService = new CrmService(fastify.prisma);
 
@@ -270,6 +275,50 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       return sendCreated(reply, result.data);
+    },
+  );
+
+  // DELETE /crm/leads/:id/activities/:activityId (CRM-4)
+  fastify.delete(
+    "/leads/:id/activities/:activityId",
+    {
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        tags: ["CRM"],
+        summary: "Delete an activity from a lead",
+        params: leadActivityParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { id, activityId } = leadActivityParamSchema.parse(request.params);
+      const result = await crmService.deleteLeadActivity(
+        tenantId,
+        id,
+        activityId,
+      );
+
+      if (result.error === "LEAD_NOT_FOUND") {
+        return sendNotFound(reply, "Lead");
+      }
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Activity");
+      }
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          leadId: id,
+          activityId,
+        },
+        "[CRM] Lead activity deleted",
+      );
+
+      return sendSuccess(reply, result.data);
     },
   );
 
