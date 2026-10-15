@@ -12,7 +12,7 @@ export class CrmService {
   // LEADS
 
   async createLead(tenantId: string, data: CreateLeadInput) {
-    return this.prisma.lead.create({
+    const lead = await this.prisma.lead.create({
       data: {
         ...data,
         tenantId,
@@ -21,6 +21,7 @@ export class CrmService {
         assignedTo: { select: { id: true, name: true, avatarUrl: true } },
       },
     });
+    return { data: lead, ...lead };
   }
 
   async getLeads(
@@ -73,20 +74,28 @@ export class CrmService {
       this.prisma.lead.count({ where }),
     ]);
 
+    const pagination = {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    };
+    const meta = {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    };
+
     return {
+      data: {
+        items,
+        pagination,
+        meta,
+      },
       items,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
+      pagination,
+      meta,
     };
   }
 
@@ -142,14 +151,10 @@ export class CrmService {
     });
 
     if (!lead) {
-      const err = new Error("Lead not found");
-      (err as unknown as { statusCode: number; code: string }).statusCode = 404;
-      (err as unknown as { statusCode: number; code: string }).code =
-        "NOT_FOUND";
-      throw err;
+      return { error: "NOT_FOUND" as const };
     }
 
-    return lead;
+    return { data: lead, ...lead };
   }
 
   async getLeadActivities(
@@ -163,11 +168,7 @@ export class CrmService {
     });
 
     if (!lead) {
-      const err = new Error("Lead not found");
-      (err as unknown as { statusCode: number; code: string }).statusCode = 404;
-      (err as unknown as { statusCode: number; code: string }).code =
-        "NOT_FOUND";
-      throw err;
+      return { error: "NOT_FOUND" as const };
     }
 
     const page = Math.max(1, options?.page ?? 1);
@@ -194,14 +195,20 @@ export class CrmService {
       this.prisma.leadActivity.count({ where }),
     ]);
 
+    const pagination = {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    };
+
     return {
-      items,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
+      data: {
+        items,
+        pagination,
       },
+      items,
+      pagination,
     };
   }
 
@@ -211,17 +218,15 @@ export class CrmService {
     });
 
     if (!existing) {
-      const err = new Error("Lead not found");
-      (err as unknown as { statusCode: number; code: string }).statusCode = 404;
-      (err as unknown as { statusCode: number; code: string }).code =
-        "NOT_FOUND";
-      throw err;
+      return { error: "NOT_FOUND" as const };
     }
 
-    return this.prisma.lead.update({
+    const updated = await this.prisma.lead.update({
       where: { id: leadId },
       data,
     });
+
+    return { data: updated, ...updated };
   }
 
   // ACTIVITIES
@@ -237,14 +242,10 @@ export class CrmService {
     });
 
     if (!lead) {
-      const err = new Error("Lead not found");
-      (err as unknown as { statusCode: number; code: string }).statusCode = 404;
-      (err as unknown as { statusCode: number; code: string }).code =
-        "NOT_FOUND";
-      throw err;
+      return { error: "NOT_FOUND" as const };
     }
 
-    return this.prisma.leadActivity.create({
+    const activity = await this.prisma.leadActivity.create({
       data: {
         tenantId,
         leadId,
@@ -253,6 +254,8 @@ export class CrmService {
         summary: data.summary,
       },
     });
+
+    return { data: activity, ...activity };
   }
 
   // BOOKINGS (Conversion)
@@ -264,12 +267,7 @@ export class CrmService {
         where: { id: data.leadId, tenantId, deletedAt: null },
       });
       if (!lead) {
-        const err = new Error("Lead not found");
-        (err as unknown as { statusCode: number; code: string }).statusCode =
-          404;
-        (err as unknown as { statusCode: number; code: string }).code =
-          "NOT_FOUND";
-        throw err;
+        return { error: "LEAD_NOT_FOUND" as const };
       }
 
       // 2. Verify Unit belongs to this tenant and is not deleted
@@ -277,24 +275,15 @@ export class CrmService {
         where: { id: data.unitId, tenantId, deletedAt: null },
       });
       if (!unit) {
-        const err = new Error("Unit not found");
-        (err as unknown as { statusCode: number; code: string }).statusCode =
-          404;
-        (err as unknown as { statusCode: number; code: string }).code =
-          "NOT_FOUND";
-        throw err;
+        return { error: "UNIT_NOT_FOUND" as const };
       }
 
       // 3. Verify Unit availability
       if (unit.status !== "available") {
-        const err = new Error(
-          `Unit is not available for booking (current status: ${unit.status})`,
-        );
-        (err as unknown as { statusCode: number; code: string }).statusCode =
-          400;
-        (err as unknown as { statusCode: number; code: string }).code =
-          "UNIT_NOT_AVAILABLE";
-        throw err;
+        return {
+          error: "UNIT_NOT_AVAILABLE" as const,
+          message: `Unit is not available for booking (current status: ${unit.status})`,
+        };
       }
 
       // 4. Atomically update unit status to booked with tenantId scoping
@@ -308,12 +297,7 @@ export class CrmService {
         data: { status: "booked" },
       });
       if (unitUpdateResult.count === 0) {
-        const err = new Error("Unit is no longer available for booking");
-        (err as unknown as { statusCode: number; code: string }).statusCode =
-          409;
-        (err as unknown as { statusCode: number; code: string }).code =
-          "CONFLICT";
-        throw err;
+        return { error: "CONFLICT" as const };
       }
 
       // 5. Atomically update lead status to booked with tenantId scoping
@@ -326,12 +310,7 @@ export class CrmService {
         data: { status: "booked" },
       });
       if (leadUpdateResult.count === 0) {
-        const err = new Error("Lead not found");
-        (err as unknown as { statusCode: number; code: string }).statusCode =
-          404;
-        (err as unknown as { statusCode: number; code: string }).code =
-          "NOT_FOUND";
-        throw err;
+        return { error: "LEAD_NOT_FOUND" as const };
       }
 
       // 6. Create the booking with tenantId scoping
@@ -346,7 +325,7 @@ export class CrmService {
         },
       });
 
-      return booking;
+      return { data: booking, ...booking };
     });
   }
 }

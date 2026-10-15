@@ -224,15 +224,47 @@ describe("CrmService Unit Suite", () => {
   });
 
   describe("getLeadById & updateLead", () => {
-    it("should throw 404 when lead is not found in tenant", async () => {
+    it("should return NOT_FOUND error when lead is not found in tenant", async () => {
       mockPrisma.lead.findFirst.mockResolvedValue(null);
 
-      await expect(
-        crmService.getLeadById("tenant-101", "non-existent-lead"),
-      ).rejects.toMatchObject({
-        statusCode: 404,
-        code: "NOT_FOUND",
-      });
+      const result = await crmService.getLeadById(
+        "tenant-101",
+        "non-existent-lead",
+      );
+      expect(result).toEqual({ error: "NOT_FOUND" });
+    });
+
+    it("should return NOT_FOUND error when updating lead that is not in tenant", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue(null);
+
+      const result = await crmService.updateLead(
+        "tenant-101",
+        "non-existent-lead",
+        { name: "New Name" },
+      );
+      expect(result).toEqual({ error: "NOT_FOUND" });
+    });
+
+    it("should return NOT_FOUND error when fetching activities for non-existent lead", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue(null);
+
+      const result = await crmService.getLeadActivities(
+        "tenant-101",
+        "non-existent-lead",
+      );
+      expect(result).toEqual({ error: "NOT_FOUND" });
+    });
+
+    it("should return NOT_FOUND error when creating activity for non-existent lead", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValue(null);
+
+      const result = await crmService.createLeadActivity(
+        "tenant-101",
+        "non-existent-lead",
+        "user-1",
+        { type: "call", summary: "intro" },
+      );
+      expect(result).toEqual({ error: "NOT_FOUND" });
     });
 
     it("should update lead when found in tenant", async () => {
@@ -246,7 +278,9 @@ describe("CrmService Unit Suite", () => {
         name: "Alice J. Smith",
       });
 
-      expect(updated.name).toBe("Alice J. Smith");
+      expect("data" in updated).toBe(true);
+      if (!("data" in updated)) throw new Error("Expected data");
+      expect(updated.data.name).toBe("Alice J. Smith");
       expect(mockPrisma.lead.update).toHaveBeenCalledWith({
         where: { id: "lead-1" },
         data: { name: "Alice J. Smith" },
@@ -265,9 +299,10 @@ describe("CrmService Unit Suite", () => {
 
       const result = await crmService.createBooking("tenant-101", bookingData);
 
-      expect(result).toBeDefined();
-      expect(result.status).toBe("booked");
-      expect(result.tenantId).toBe("tenant-101");
+      expect("data" in result).toBe(true);
+      if (!("data" in result)) throw new Error("Expected data");
+      expect(result.data.status).toBe("booked");
+      expect(result.data.tenantId).toBe("tenant-101");
       expect(mockPrisma.booking.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           tenantId: "tenant-101",
@@ -298,17 +333,14 @@ describe("CrmService Unit Suite", () => {
     it("should reject booking if lead does not belong to tenant", async () => {
       mockPrisma.lead.findFirst.mockResolvedValue(null);
 
-      await expect(
-        crmService.createBooking("tenant-101", {
-          leadId: "cross-tenant-lead",
-          unitId: "unit-201",
-          agreementValue: 500000,
-          bookingAmount: 50000,
-        }),
-      ).rejects.toMatchObject({
-        statusCode: 404,
-        code: "NOT_FOUND",
+      const result = await crmService.createBooking("tenant-101", {
+        leadId: "cross-tenant-lead",
+        unitId: "unit-201",
+        agreementValue: 500000,
+        bookingAmount: 50000,
       });
+
+      expect(result.error).toBe("LEAD_NOT_FOUND");
     });
 
     it("should reject booking if unit does not belong to tenant", async () => {
@@ -318,17 +350,14 @@ describe("CrmService Unit Suite", () => {
       });
       mockPrisma.unit.findFirst.mockResolvedValue(null);
 
-      await expect(
-        crmService.createBooking("tenant-101", {
-          leadId: "lead-101",
-          unitId: "cross-tenant-unit",
-          agreementValue: 500000,
-          bookingAmount: 50000,
-        }),
-      ).rejects.toMatchObject({
-        statusCode: 404,
-        code: "NOT_FOUND",
+      const result = await crmService.createBooking("tenant-101", {
+        leadId: "lead-101",
+        unitId: "cross-tenant-unit",
+        agreementValue: 500000,
+        bookingAmount: 50000,
       });
+
+      expect(result.error).toBe("UNIT_NOT_FOUND");
     });
 
     it("should reject booking if unit is not in available status", async () => {
@@ -342,17 +371,14 @@ describe("CrmService Unit Suite", () => {
         status: "booked", // Already booked!
       });
 
-      await expect(
-        crmService.createBooking("tenant-101", {
-          leadId: "lead-101",
-          unitId: "unit-201",
-          agreementValue: 500000,
-          bookingAmount: 50000,
-        }),
-      ).rejects.toMatchObject({
-        statusCode: 400,
-        code: "UNIT_NOT_AVAILABLE",
+      const result = await crmService.createBooking("tenant-101", {
+        leadId: "lead-101",
+        unitId: "unit-201",
+        agreementValue: 500000,
+        bookingAmount: 50000,
       });
+
+      expect(result.error).toBe("UNIT_NOT_AVAILABLE");
     });
 
     it("should reject booking on race condition where unit becomes unavailable during update", async () => {
@@ -367,17 +393,14 @@ describe("CrmService Unit Suite", () => {
       });
       mockPrisma.unit.updateMany.mockResolvedValue({ count: 0 }); // Concurrent transaction took it!
 
-      await expect(
-        crmService.createBooking("tenant-101", {
-          leadId: "lead-101",
-          unitId: "unit-201",
-          agreementValue: 500000,
-          bookingAmount: 50000,
-        }),
-      ).rejects.toMatchObject({
-        statusCode: 409,
-        code: "CONFLICT",
+      const result = await crmService.createBooking("tenant-101", {
+        leadId: "lead-101",
+        unitId: "unit-201",
+        agreementValue: 500000,
+        bookingAmount: 50000,
       });
+
+      expect(result.error).toBe("CONFLICT");
     });
   });
 });
