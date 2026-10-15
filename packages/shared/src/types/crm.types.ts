@@ -75,6 +75,66 @@ export const LeadFilterQuerySchema = z.object({
 export type LeadFilterQuery = z.input<typeof LeadFilterQuerySchema>;
 export type ParsedLeadFilterQuery = z.infer<typeof LeadFilterQuerySchema>;
 
+export const BookingFilterQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  status: z.string().optional(),
+  projectId: z.string().uuid().optional(),
+  leadId: z.string().uuid().optional(),
+  unitId: z.string().uuid().optional(),
+  search: z.string().optional(),
+});
+export type BookingFilterQuery = z.input<typeof BookingFilterQuerySchema>;
+export type ParsedBookingFilterQuery = z.infer<typeof BookingFilterQuerySchema>;
+
+export interface PaginatedBookingsResponse {
+  items: BookingItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface BookingItem {
+  id: string;
+  tenantId: string;
+  leadId: string;
+  unitId: string;
+  bookingDate: Date;
+  agreementValue: number | string;
+  bookingAmount: number | string;
+  paymentPlan: unknown;
+  status: string;
+  cancellationReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  lead?: {
+    id: string;
+    name: string;
+    email: string | null;
+    phone: string | null;
+    status: string;
+  };
+  unit?: {
+    id: string;
+    unitNumber: string;
+    unitType: string;
+    status: string;
+    carpetArea: number | null;
+    floor?: {
+      id: string;
+      floorNumber: number;
+      tower?: {
+        id: string;
+        name: string;
+        projectId: string;
+      };
+    };
+  };
+}
+
 export interface PaginatedLeadsResponse {
   items: Lead[];
   pagination: {
