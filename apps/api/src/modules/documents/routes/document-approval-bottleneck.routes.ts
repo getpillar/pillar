@@ -69,6 +69,18 @@ export const documentApprovalBottleneckRoutes: FastifyPluginAsync = async (
 
       try {
         const result = await remindPendingApprovals(tenantId, query.projectId);
+
+        request.log.info(
+          {
+            tenantId,
+            userId: request.userId,
+            projectId: query.projectId,
+            remindedCount: result.data.remindedCount,
+            totalPendingStalled: result.data.totalPendingStalled,
+          },
+          "[DocumentApprovals] Approval reminders triggered",
+        );
+
         return sendSuccess(reply, result.data);
       } catch (error: unknown) {
         return sendBadRequest(

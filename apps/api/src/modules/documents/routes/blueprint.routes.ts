@@ -116,6 +116,16 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       });
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          pinId: result.data?.id,
+          documentVersionId: data.documentVersionId,
+        },
+        "[Blueprints] Blueprint pin created",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -149,6 +159,15 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
         data,
       );
 
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          pinId: id,
+        },
+        "[Blueprints] Blueprint pin updated",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -172,6 +191,15 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
 
       await BlueprintService.deleteBlueprintPin(id, tenantId);
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          pinId: id,
+        },
+        "[Blueprints] Blueprint pin deleted",
+      );
 
       return sendNoContent(reply);
     },

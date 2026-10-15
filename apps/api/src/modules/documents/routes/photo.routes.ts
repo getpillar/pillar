@@ -251,6 +251,17 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Project");
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          photoId: result.data?.id,
+          projectId: body.projectId,
+          category: body.category,
+        },
+        "[Photos] Photo created",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -301,6 +312,16 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Project");
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          projectId,
+          count: Array.isArray(result.data) ? result.data.length : undefined,
+        },
+        "[Photos] Bulk photos created",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -334,6 +355,15 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Photo");
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          photoId: id,
+        },
+        "[Photos] Photo updated",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -361,6 +391,15 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Photo");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          photoId: id,
+        },
+        "[Photos] Photo deleted",
+      );
 
       return sendNoContent(reply);
     },
