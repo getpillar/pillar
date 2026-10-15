@@ -8,8 +8,13 @@ export const getDocuments = async (params: {
   projectId: string;
   tenantId: string;
   folderId?: string;
+  page?: number;
+  limit?: number;
 }) => {
   const { projectId, tenantId, folderId } = params;
+  const page = Math.max(1, params.page ?? 1);
+  const limit = Math.min(100, Math.max(1, params.limit ?? 50));
+  const skip = (page - 1) * limit;
 
   const where: Record<string, unknown> = {
     projectId,
@@ -23,25 +28,47 @@ export const getDocuments = async (params: {
 
   const cacheKey = cacheService.generateListCacheKey("documents", tenantId, {
     projectId,
-    folderId: where.folderId as string,
+    folderId: (where.folderId as string) || "",
+    page: String(page),
+    limit: String(limit),
   });
   const cached = await cacheService.get(cacheKey);
   if (cached) {
-    return { data: cached as Record<string, unknown> };
+    return cached as {
+      data: Array<Record<string, unknown>>;
+      pagination: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+      };
+    };
   }
 
-  const documents = await prisma.document.findMany({
-    where,
-    orderBy: [{ type: "asc" }, { name: "asc" }],
-    include: {
-      uploader: { select: { id: true, name: true } },
-    },
-    take: 50,
-  });
+  const [documents, total] = await Promise.all([
+    prisma.document.findMany({
+      where,
+      orderBy: [{ type: "asc" }, { name: "asc" }],
+      include: {
+        uploader: { select: { id: true, name: true } },
+      },
+      skip,
+      take: limit,
+    }),
+    prisma.document.count({ where }),
+  ]);
 
-  await cacheService.set(cacheKey, documents, 60);
+  const pagination = {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
 
-  return { data: documents };
+  const result = { data: documents, pagination };
+  await cacheService.set(cacheKey, result, 60);
+
+  return result;
 };
 
 export const getDocumentById = async (id: string, tenantId: string) => {
