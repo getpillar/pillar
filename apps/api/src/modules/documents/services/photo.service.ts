@@ -22,6 +22,7 @@ export const getPhotos = async (params: {
   const where = {
     projectId,
     tenantId,
+    deletedAt: null,
     ...(category && { category }),
     ...(startDate &&
       endDate && {
@@ -58,7 +59,7 @@ export const getPhotos = async (params: {
 
 export const getPhotosByDate = async (projectId: string, tenantId: string) => {
   const photos = await prisma.photo.findMany({
-    where: { projectId, tenantId },
+    where: { projectId, tenantId, deletedAt: null },
     orderBy: { takenAt: "desc" },
     select: {
       id: true,
@@ -92,7 +93,7 @@ export const getPhotosByDate = async (projectId: string, tenantId: string) => {
 
 export const getPhotoById = async (id: string, tenantId: string) => {
   const photo = await prisma.photo.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       uploader: { select: { id: true, name: true } },
@@ -184,7 +185,7 @@ export const updatePhoto = async (
   data: Record<string, unknown>,
 ) => {
   const result = await prisma.photo.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data,
   });
 
@@ -192,7 +193,9 @@ export const updatePhoto = async (
     return { error: "NOT_FOUND" };
   }
 
-  const updated = await prisma.photo.findFirst({ where: { id, tenantId } });
+  const updated = await prisma.photo.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
   return { data: updated };
 };
 
@@ -210,10 +213,10 @@ export const deletePhoto = async (id: string, tenantId: string) => {
 
 export const getPhotoStats = async (projectId: string, tenantId: string) => {
   const [total, byCategory] = await Promise.all([
-    prisma.photo.count({ where: { projectId, tenantId } }),
+    prisma.photo.count({ where: { projectId, tenantId, deletedAt: null } }),
     prisma.photo.groupBy({
       by: ["category"],
-      where: { projectId, tenantId },
+      where: { projectId, tenantId, deletedAt: null },
       _count: true,
     }),
   ]);
