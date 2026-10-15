@@ -11,7 +11,13 @@ import {
   requireUserId,
 } from "@/plugins/tenant.plugin.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
-import { sendSuccess, sendCreated } from "@/common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendCreated,
+  sendNotFound,
+  sendBadRequest,
+  sendConflict,
+} from "@/common/utils/response.util.js";
 import { CrmService } from "@/modules/crm/services/crm.service.js";
 import {
   Role,
@@ -61,7 +67,7 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const filters = LeadFilterQuerySchema.parse(request.query);
       const leads = await crmService.getLeads(tenantId, filters);
-      return sendSuccess(reply, leads);
+      return sendSuccess(reply, leads.data);
     },
   );
 
@@ -84,8 +90,11 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const query = leadIdQuerySchema.parse(request.query || {});
 
-      const lead = await crmService.getLeadById(tenantId, id, query);
-      return sendSuccess(reply, lead);
+      const result = await crmService.getLeadById(tenantId, id, query);
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lead");
+      }
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -108,12 +117,11 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const query = leadActivitiesQuerySchema.parse(request.query || {});
 
-      const activities = await crmService.getLeadActivities(
-        tenantId,
-        id,
-        query,
-      );
-      return sendSuccess(reply, activities);
+      const result = await crmService.getLeadActivities(tenantId, id, query);
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lead");
+      }
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -133,8 +141,8 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const body = CreateLeadSchema.parse(request.body);
-      const lead = await crmService.createLead(tenantId, body);
-      return sendCreated(reply, lead);
+      const result = await crmService.createLead(tenantId, body);
+      return sendCreated(reply, result.data);
     },
   );
 
@@ -156,8 +164,11 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { id } = idParamSchema.parse(request.params);
       const body = UpdateLeadSchema.parse(request.body);
-      const lead = await crmService.updateLead(tenantId, id, body);
-      return sendSuccess(reply, lead);
+      const result = await crmService.updateLead(tenantId, id, body);
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lead");
+      }
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -180,13 +191,16 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = requireUserId(request);
       const { id } = idParamSchema.parse(request.params);
       const body = CreateLeadActivitySchema.parse(request.body);
-      const activity = await crmService.createLeadActivity(
+      const result = await crmService.createLeadActivity(
         tenantId,
         id,
         userId,
         body,
       );
-      return sendCreated(reply, activity);
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lead");
+      }
+      return sendCreated(reply, result.data);
     },
   );
 
@@ -206,8 +220,30 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const body = CreateBookingSchema.parse(request.body);
-      const booking = await crmService.createBooking(tenantId, body);
-      return sendCreated(reply, booking);
+      const result = await crmService.createBooking(tenantId, body);
+
+      if (result.error === "LEAD_NOT_FOUND") {
+        return sendNotFound(reply, "Lead");
+      }
+      if (result.error === "UNIT_NOT_FOUND") {
+        return sendNotFound(reply, "Unit");
+      }
+      if (result.error === "UNIT_NOT_AVAILABLE") {
+        return sendBadRequest(
+          reply,
+          "UNIT_NOT_AVAILABLE",
+          result.message || "Unit is not available for booking",
+        );
+      }
+      if (result.error === "CONFLICT") {
+        return sendConflict(
+          reply,
+          "CONFLICT",
+          "Unit is no longer available for booking",
+        );
+      }
+
+      return sendCreated(reply, result.data);
     },
   );
 };
