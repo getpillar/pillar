@@ -229,6 +229,23 @@ export class CrmService {
     return { data: updated, ...updated };
   }
 
+  async deleteLead(tenantId: string, leadId: string) {
+    const existing = await this.prisma.lead.findFirst({
+      where: { id: leadId, tenantId, deletedAt: null },
+    });
+
+    if (!existing) {
+      return { error: "NOT_FOUND" as const };
+    }
+
+    const updated = await this.prisma.lead.update({
+      where: { id: leadId },
+      data: { deletedAt: new Date() },
+    });
+
+    return { data: updated, ...updated };
+  }
+
   // ACTIVITIES
 
   async createLeadActivity(
@@ -327,5 +344,160 @@ export class CrmService {
 
       return { data: booking, ...booking };
     });
+  }
+
+  async getBookings(
+    tenantId: string,
+    filters?: {
+      page?: number;
+      limit?: number;
+      status?: string;
+      projectId?: string;
+      leadId?: string;
+      unitId?: string;
+      search?: string;
+    },
+  ) {
+    const page = Math.max(1, filters?.page ?? 1);
+    const limit = Math.min(100, Math.max(1, filters?.limit ?? 50));
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.BookingWhereInput = { tenantId, deletedAt: null };
+    if (filters?.status) where.status = filters.status;
+    if (filters?.leadId) where.leadId = filters.leadId;
+    if (filters?.unitId) where.unitId = filters.unitId;
+
+    const conditions: Prisma.BookingWhereInput[] = [];
+
+    if (filters?.projectId) {
+      conditions.push({
+        OR: [
+          { lead: { projectId: filters.projectId } },
+          { unit: { floor: { tower: { projectId: filters.projectId } } } },
+        ],
+      });
+    }
+
+    if (filters?.search) {
+      const search = filters.search.trim();
+      conditions.push({
+        OR: [
+          { lead: { name: { contains: search, mode: "insensitive" } } },
+          { lead: { email: { contains: search, mode: "insensitive" } } },
+          { lead: { phone: { contains: search, mode: "insensitive" } } },
+          { unit: { unitNumber: { contains: search, mode: "insensitive" } } },
+        ],
+      });
+    }
+
+    if (conditions.length > 0) {
+      where.AND = conditions;
+    }
+
+    const [items, total] = await Promise.all([
+      this.prisma.booking.findMany({
+        where,
+        include: {
+          lead: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              phone: true,
+              status: true,
+            },
+          },
+          unit: {
+            select: {
+              id: true,
+              unitNumber: true,
+              unitType: true,
+              status: true,
+              carpetArea: true,
+              floor: {
+                select: {
+                  id: true,
+                  floorNumber: true,
+                  tower: {
+                    select: {
+                      id: true,
+                      name: true,
+                      projectId: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: limit,
+      }),
+      this.prisma.booking.count({ where }),
+    ]);
+
+    const pagination = {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    };
+
+    return {
+      data: {
+        items,
+        pagination,
+      },
+      items,
+      pagination,
+    };
+  }
+
+  async getBookingById(tenantId: string, bookingId: string) {
+    const booking = await this.prisma.booking.findFirst({
+      where: { id: bookingId, tenantId, deletedAt: null },
+      include: {
+        lead: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            status: true,
+            budget: true,
+            source: true,
+          },
+        },
+        unit: {
+          include: {
+            floor: {
+              include: {
+                tower: {
+                  select: {
+                    id: true,
+                    name: true,
+                    projectId: true,
+                    project: {
+                      select: {
+                        id: true,
+                        name: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        customerBooking: true,
+      },
+    });
+
+    if (!booking) {
+      return { error: "NOT_FOUND" as const };
+    }
+
+    return { data: booking, ...booking };
   }
 }

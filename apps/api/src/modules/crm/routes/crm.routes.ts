@@ -26,6 +26,7 @@ import {
   CreateBookingSchema,
   CreateLeadActivitySchema,
   LeadFilterQuerySchema,
+  BookingFilterQuerySchema,
 } from "@pillar/shared";
 
 const leadIdQuerySchema = z.object({
@@ -172,6 +173,31 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // DELETE /crm/leads/:id (CRM-2)
+  fastify.delete(
+    "/leads/:id",
+    {
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        tags: ["CRM"],
+        summary: "Soft delete a lead",
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { id } = idParamSchema.parse(request.params);
+      const result = await crmService.deleteLead(tenantId, id);
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Lead");
+      }
+      return sendSuccess(reply, result.data);
+    },
+  );
+
   // POST /crm/leads/:id/activities
   fastify.post(
     "/leads/:id/activities",
@@ -201,6 +227,51 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Lead");
       }
       return sendCreated(reply, result.data);
+    },
+  );
+
+  // GET /crm/bookings (CRM-3)
+  fastify.get(
+    "/bookings",
+    {
+      schema: {
+        tags: ["CRM"],
+        summary: "List bookings with pagination and filters",
+        querystring: BookingFilterQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const filters = BookingFilterQuerySchema.parse(request.query);
+      const result = await crmService.getBookings(tenantId, filters);
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // GET /crm/bookings/:id (CRM-3)
+  fastify.get(
+    "/bookings/:id",
+    {
+      schema: {
+        tags: ["CRM"],
+        summary: "Get booking by ID with details",
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { id } = idParamSchema.parse(request.params);
+      const result = await crmService.getBookingById(tenantId, id);
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Booking");
+      }
+      return sendSuccess(reply, result.data);
     },
   );
 
