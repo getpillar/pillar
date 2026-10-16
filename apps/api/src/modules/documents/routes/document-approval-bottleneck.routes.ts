@@ -1,6 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
-import { Role } from "@pillar/shared";
+import { Role, bottleneckQuerySchema } from "@pillar/shared";
 import { successResponseSchema } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
@@ -13,10 +12,6 @@ import {
   remindPendingApprovals,
 } from "@/modules/documents/services/document-approval-bottleneck.service.js";
 import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
-
-const bottleneckQuerySchema = z.object({
-  projectId: z.string().uuid("Invalid project ID").optional(),
-});
 
 export const documentApprovalBottleneckRoutes: FastifyPluginAsync = async (
   fastify,

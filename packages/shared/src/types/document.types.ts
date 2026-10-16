@@ -89,3 +89,8 @@ export interface DocumentApprovalBottleneckSummary {
 export interface DocumentApprovalBottleneckResponse {
   summary: DocumentApprovalBottleneckSummary;
 }
+
+export const bottleneckQuerySchema = z.object({
+  projectId: z.string().uuid("Invalid project ID").optional(),
+});
+export type BottleneckQuery = z.infer<typeof bottleneckQuerySchema>;

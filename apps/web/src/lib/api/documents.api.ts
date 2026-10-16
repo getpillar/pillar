@@ -33,15 +33,14 @@ export const documentApi = {
 // Document Version Control & Approval API
 export const documentVersionApi = {
   listVersions: (documentId: string) =>
-    api.get(`/document-versions/versions/documents/${documentId}`),
+    api.get(`/document-versions/documents/${documentId}`),
   createVersion: (data: CreateDocumentVersionInput) =>
-    api.post("/document-versions/versions", data),
+    api.post("/document-versions", data),
   checkout: (documentId: string) =>
-    api.post(`/document-versions/versions/checkout/${documentId}`),
+    api.post(`/document-versions/checkout/${documentId}`),
   checkin: (documentId: string) =>
-    api.post(`/document-versions/versions/checkin/${documentId}`),
-  deleteVersion: (id: string) =>
-    api.delete(`/document-versions/versions/${id}`),
+    api.post(`/document-versions/checkin/${documentId}`),
+  deleteVersion: (id: string) => api.delete(`/document-versions/${id}`),
   listApprovals: (documentId: string) =>
     api.get(`/document-versions/approvals/documents/${documentId}`),
   createApproval: (data: CreateDocumentApprovalInput) =>
