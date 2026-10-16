@@ -147,7 +147,7 @@ export const uploadPhoto = async (params: {
   const { tenantId, userId, ...body } = params;
 
   const project = await prisma.project.findFirst({
-    where: { id: body.projectId, tenantId },
+    where: { id: body.projectId, tenantId, deletedAt: null },
   });
   if (!project) {
     return { error: "NOT_FOUND" };
@@ -182,7 +182,7 @@ export const bulkUploadPhotos = async (params: {
   }
 
   const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
+    where: { id: projectId, tenantId, deletedAt: null },
   });
   if (!project) {
     return { error: "NOT_FOUND" };

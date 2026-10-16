@@ -67,7 +67,7 @@ export const getDocuments = async (params: {
   };
 
   const result = { data: documents, pagination };
-  await cacheService.set(cacheKey, result, 60);
+  await cacheService.set(cacheKey, result, 300);
 
   return result;
 };

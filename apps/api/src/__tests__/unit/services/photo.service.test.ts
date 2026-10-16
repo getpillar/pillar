@@ -4,6 +4,8 @@ import {
   getPhotos,
   getPhotosByDate,
   getPhotoById,
+  uploadPhoto,
+  bulkUploadPhotos,
   updatePhoto,
   deletePhoto,
   getPhotoStats,
@@ -18,6 +20,8 @@ vi.mock("@pillar/database", () => ({
       count: vi.fn(),
       updateMany: vi.fn(),
       groupBy: vi.fn(),
+      create: vi.fn(),
+      createMany: vi.fn(),
     },
     project: {
       findFirst: vi.fn(),
@@ -213,6 +217,86 @@ describe("PhotoService - Soft Delete & deletedAt Filter Suite (DOC-4)", () => {
       const result = await deletePhoto(photoId, tenantId);
 
       expect(result).toEqual({ error: "NOT_FOUND" });
+    });
+  });
+
+  describe("uploadPhoto & bulkUploadPhotos Project Validation", () => {
+    it("uploadPhoto scopes project lookup with deletedAt: null", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce({
+        id: projectId,
+        tenantId,
+        deletedAt: null,
+      } as any);
+      vi.mocked(prisma.photo.create).mockResolvedValueOnce({
+        id: photoId,
+        projectId,
+        tenantId,
+        url: "https://example.com/p.jpg",
+      } as any);
+
+      const result = await uploadPhoto({
+        tenantId,
+        userId: "user-1",
+        projectId,
+        url: "https://example.com/p.jpg",
+      });
+
+      expect(result).toHaveProperty("data");
+      expect(prisma.project.findFirst).toHaveBeenCalledWith({
+        where: { id: projectId, tenantId, deletedAt: null },
+      });
+    });
+
+    it("uploadPhoto returns NOT_FOUND when project is soft-deleted or does not exist", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce(null);
+
+      const result = await uploadPhoto({
+        tenantId,
+        userId: "user-1",
+        projectId,
+        url: "https://example.com/p.jpg",
+      });
+
+      expect(result).toEqual({ error: "NOT_FOUND" });
+      expect(prisma.photo.create).not.toHaveBeenCalled();
+    });
+
+    it("bulkUploadPhotos scopes project lookup with deletedAt: null", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce({
+        id: projectId,
+        tenantId,
+        deletedAt: null,
+      } as any);
+      vi.mocked(prisma.photo.createMany).mockResolvedValueOnce({ count: 2 });
+
+      const result = await bulkUploadPhotos({
+        tenantId,
+        userId: "user-1",
+        projectId,
+        photos: [
+          { url: "https://example.com/p1.jpg" },
+          { url: "https://example.com/p2.jpg" },
+        ],
+      });
+
+      expect(result).toEqual({ data: { count: 2 } });
+      expect(prisma.project.findFirst).toHaveBeenCalledWith({
+        where: { id: projectId, tenantId, deletedAt: null },
+      });
+    });
+
+    it("bulkUploadPhotos returns NOT_FOUND when project is soft-deleted", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce(null);
+
+      const result = await bulkUploadPhotos({
+        tenantId,
+        userId: "user-1",
+        projectId,
+        photos: [{ url: "https://example.com/p1.jpg" }],
+      });
+
+      expect(result).toEqual({ error: "NOT_FOUND" });
+      expect(prisma.photo.createMany).not.toHaveBeenCalled();
     });
   });
 });
