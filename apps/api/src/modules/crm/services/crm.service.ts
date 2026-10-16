@@ -82,22 +82,14 @@ export class CrmService {
       total,
       totalPages: Math.ceil(total / limit),
     };
-    const meta = {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-    };
 
     return {
       data: {
         items,
         pagination,
-        meta,
       },
       items,
       pagination,
-      meta,
     };
   }
 

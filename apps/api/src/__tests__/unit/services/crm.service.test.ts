@@ -154,6 +154,8 @@ describe("CrmService Unit Suite", () => {
 
       expect(result).toHaveProperty("items");
       expect(result).toHaveProperty("pagination");
+      expect((result as any).meta).toBeUndefined();
+      expect((result.data as any).meta).toBeUndefined();
       expect(result.pagination).toEqual({
         page: 1,
         limit: 50,
