@@ -1,4 +1,4 @@
-import { Role } from "@pillar/shared";
+import { Role, updateDocumentSchema } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -33,13 +33,6 @@ const createDocumentSchema = z.object({
   storagePath: z.string().optional().nullable(),
   version: z.number().int().default(1),
   tags: z.array(z.string()).default([]),
-});
-
-const updateDocumentSchema = z.object({
-  name: z.string().min(1).optional(),
-  folderId: z.string().uuid().optional().nullable(),
-  tags: z.array(z.string()).optional(),
-  version: z.number().int().optional(),
 });
 
 const listDocumentsQuerySchema = z.object({

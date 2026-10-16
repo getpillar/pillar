@@ -1,4 +1,5 @@
 import type { Readable } from "node:stream";
+import type { UpdateDocumentInput } from "@pillar/shared";
 import { prisma } from "@pillar/database";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import { storageService } from "@/common/services/storage.service.js";
@@ -444,7 +445,7 @@ export const getDocumentFileStream = async (params: {
 export const updateDocument = async (
   id: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: UpdateDocumentInput,
 ) => {
   const existing = await prisma.document.findFirst({
     where: { id, tenantId, deletedAt: null },

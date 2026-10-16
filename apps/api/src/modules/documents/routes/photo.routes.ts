@@ -1,4 +1,8 @@
-import { Role } from "@pillar/shared";
+import {
+  Role,
+  updatePhotoSchema,
+  getPhotosByDateQuerySchema,
+} from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -81,30 +85,6 @@ const bulkUploadPhotoSchema = z.object({
     .max(50, "Maximum 50 photos per request"),
 });
 
-const updatePhotoSchema = z.object({
-  caption: z.string().optional(),
-  category: z.string().optional(),
-  location: z.string().optional(),
-  annotations: z
-    .array(
-      z
-        .object({
-          id: z.string().optional(),
-          type: z
-            .enum(["text", "circle", "arrow", "rectangle", "path"])
-            .optional(),
-          x: z.number().optional(),
-          y: z.number().optional(),
-          width: z.number().optional(),
-          height: z.number().optional(),
-          text: z.string().optional(),
-          color: z.string().optional(),
-        })
-        .catchall(z.unknown()),
-    )
-    .optional(),
-});
-
 export const photoRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
@@ -153,6 +133,7 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
         tags: ["Photos"],
         summary: "Get photos grouped by date for a project",
         params: projectIdParamSchema,
+        querystring: getPhotosByDateQuerySchema,
         response: {
           200: successResponseSchema(),
         },
@@ -161,8 +142,13 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = getPhotosByDateQuerySchema.parse(request.query || {});
 
-      const result = await PhotoService.getPhotosByDate(projectId, tenantId);
+      const result = await PhotoService.getPhotosByDate(
+        projectId,
+        tenantId,
+        query,
+      );
 
       return sendSuccess(reply, result.data);
     },

@@ -1,4 +1,6 @@
 import { prisma } from "@pillar/database";
+import type { Prisma } from "@pillar/database";
+import type { UpdatePhotoInput, GetPhotosByDateQuery } from "@pillar/shared";
 
 export const getPhotos = async (params: {
   projectId: string;
@@ -57,10 +59,32 @@ export const getPhotos = async (params: {
   };
 };
 
-export const getPhotosByDate = async (projectId: string, tenantId: string) => {
+export const getPhotosByDate = async (
+  projectId: string,
+  tenantId: string,
+  options?: GetPhotosByDateQuery,
+) => {
+  const limit = options?.limit ?? 500;
+  const where: Prisma.PhotoWhereInput = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+  };
+
+  if (options?.startDate || options?.endDate) {
+    where.takenAt = {};
+    if (options?.startDate) {
+      where.takenAt.gte = new Date(options.startDate);
+    }
+    if (options?.endDate) {
+      where.takenAt.lte = new Date(options.endDate);
+    }
+  }
+
   const photos = await prisma.photo.findMany({
-    where: { projectId, tenantId, deletedAt: null },
+    where,
     orderBy: { takenAt: "desc" },
+    take: limit,
     select: {
       id: true,
       url: true,
@@ -182,11 +206,20 @@ export const bulkUploadPhotos = async (params: {
 export const updatePhoto = async (
   id: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: UpdatePhotoInput,
 ) => {
+  const updateData: Prisma.PhotoUpdateManyMutationInput = {};
+  if (data.caption !== undefined) updateData.caption = data.caption;
+  if (data.category !== undefined) updateData.category = data.category;
+  if (data.location !== undefined) updateData.location = data.location;
+  if (data.annotations !== undefined) {
+    updateData.annotations =
+      data.annotations as unknown as Prisma.InputJsonValue;
+  }
+
   const result = await prisma.photo.updateMany({
     where: { id, tenantId, deletedAt: null },
-    data,
+    data: updateData,
   });
 
   if (result.count === 0) {
