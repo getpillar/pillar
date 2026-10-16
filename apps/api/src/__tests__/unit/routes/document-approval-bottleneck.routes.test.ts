@@ -187,5 +187,20 @@ describe("Document Approval Bottleneck Routes Suites", () => {
       expect(res.statusCode).toBe(403);
       expect(BottleneckService.remindPendingApprovals).not.toHaveBeenCalled();
     });
+
+    it("bubbles unexpected errors to global error handler instead of returning 400", async () => {
+      vi.mocked(BottleneckService.remindPendingApprovals).mockRejectedValueOnce(
+        new Error("Database connection lost"),
+      );
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/documents/approvals/remind?projectId=${mockProjectId}`,
+      });
+
+      expect(res.statusCode).toBe(500);
+      const body = res.json();
+      expect(body.error?.code).toBe("INTERNAL_SERVER_ERROR");
+    });
   });
 });

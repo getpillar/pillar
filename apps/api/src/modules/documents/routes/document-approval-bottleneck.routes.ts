@@ -11,7 +11,7 @@ import {
   getDocumentApprovalBottleneckSummary,
   remindPendingApprovals,
 } from "@/modules/documents/services/document-approval-bottleneck.service.js";
-import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
+import { sendSuccess } from "@/common/utils/response.util.js";
 
 export const documentApprovalBottleneckRoutes: FastifyPluginAsync = async (
   fastify,
@@ -62,30 +62,20 @@ export const documentApprovalBottleneckRoutes: FastifyPluginAsync = async (
       const tenantId = requireTenantId(request);
       const query = bottleneckQuerySchema.parse(request.query || {});
 
-      try {
-        const result = await remindPendingApprovals(tenantId, query.projectId);
+      const result = await remindPendingApprovals(tenantId, query.projectId);
 
-        request.log.info(
-          {
-            tenantId,
-            userId: request.userId,
-            projectId: query.projectId,
-            remindedCount: result.data.remindedCount,
-            totalPendingStalled: result.data.totalPendingStalled,
-          },
-          "[DocumentApprovals] Approval reminders triggered",
-        );
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          projectId: query.projectId,
+          remindedCount: result.data.remindedCount,
+          totalPendingStalled: result.data.totalPendingStalled,
+        },
+        "[DocumentApprovals] Approval reminders triggered",
+      );
 
-        return sendSuccess(reply, result.data);
-      } catch (error: unknown) {
-        return sendBadRequest(
-          reply,
-          "REMINDER_FAILED",
-          error instanceof Error
-            ? error.message
-            : "Failed to trigger approval reminders",
-        );
-      }
+      return sendSuccess(reply, result.data);
     },
   );
 };

@@ -2,6 +2,7 @@ import {
   Role,
   updatePhotoSchema,
   getPhotosByDateQuerySchema,
+  listPhotosQuerySchema,
 } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
@@ -25,14 +26,6 @@ import {
   sendBadRequest,
   sendNoContent,
 } from "@/common/utils/response.util.js";
-
-const listPhotosQuerySchema = z.object({
-  category: z.string().optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
-  page: z.string().optional(),
-  limit: z.string().optional(),
-});
 
 const uploadPhotoSchema = z.object({
   projectId: z.string().uuid(),
@@ -103,22 +96,16 @@ export const photoRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const {
-        category,
-        startDate,
-        endDate,
-        page = "1",
-        limit = "50",
-      } = request.query as Record<string, string>;
+      const query = listPhotosQuerySchema.parse(request.query || {});
 
       const result = await PhotoService.getPhotos({
         projectId,
         tenantId,
-        category,
-        startDate,
-        endDate,
-        page,
-        limit,
+        category: query.category,
+        startDate: query.startDate,
+        endDate: query.endDate,
+        page: query.page,
+        limit: query.limit,
       });
 
       return sendSuccess(reply, result);

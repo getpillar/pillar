@@ -8,8 +8,8 @@ export const getPhotos = async (params: {
   category?: string;
   startDate?: string;
   endDate?: string;
-  page?: string;
-  limit?: string;
+  page?: number | string;
+  limit?: number | string;
 }) => {
   const {
     projectId,
@@ -17,9 +17,15 @@ export const getPhotos = async (params: {
     category,
     startDate,
     endDate,
-    page = "1",
-    limit = "50",
+    page = 1,
+    limit = 50,
   } = params;
+
+  const pageNum = typeof page === "string" ? parseInt(page, 10) : page;
+  const limitNum = typeof limit === "string" ? parseInt(limit, 10) : limit;
+  const safePage = Number.isNaN(pageNum) || pageNum < 1 ? 1 : pageNum;
+  const safeLimit =
+    Number.isNaN(limitNum) || limitNum < 1 ? 50 : Math.min(limitNum, 100);
 
   const where = {
     projectId,
@@ -35,8 +41,8 @@ export const getPhotos = async (params: {
   const [photos, total] = await Promise.all([
     prisma.photo.findMany({
       where,
-      skip: (parseInt(page) - 1) * parseInt(limit),
-      take: Math.min(parseInt(limit), 100),
+      skip: (safePage - 1) * safeLimit,
+      take: safeLimit,
       orderBy: { takenAt: "desc" },
       include: {
         uploader: { select: { id: true, name: true } },
@@ -50,10 +56,10 @@ export const getPhotos = async (params: {
     data: {
       items: photos,
       meta: {
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: safePage,
+        limit: safeLimit,
         total,
-        totalPages: Math.ceil(total / parseInt(limit)),
+        totalPages: Math.ceil(total / safeLimit),
       },
     },
   };
