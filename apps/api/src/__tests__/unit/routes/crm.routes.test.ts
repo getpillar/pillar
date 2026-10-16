@@ -84,6 +84,49 @@ describe("CRM Routes Suite (Idempotency & CRUD)", () => {
     await app.ready();
   });
 
+  describe("GET /crm/leads (Clean Response Structure)", () => {
+    it("returns paginated leads with clean pagination and no duplicate meta", async () => {
+      mockService.getLeads.mockResolvedValueOnce({
+        data: {
+          items: [
+            {
+              id: mockLeadId,
+              name: "Lead 1",
+            },
+          ],
+          pagination: {
+            page: 1,
+            limit: 50,
+            total: 1,
+            totalPages: 1,
+          },
+        },
+      });
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/crm/leads",
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.success).toBe(true);
+      expect(body.data).toHaveProperty("items");
+      expect(body.data).toHaveProperty("pagination");
+      expect(body.data.meta).toBeUndefined();
+      expect(body.data.pagination).toEqual({
+        page: 1,
+        limit: 50,
+        total: 1,
+        totalPages: 1,
+      });
+      expect(mockService.getLeads).toHaveBeenCalledWith(
+        mockTenantId,
+        expect.anything(),
+      );
+    });
+  });
+
   describe("POST /crm/bookings (Idempotency Verification)", () => {
     it("should invoke fastify.requireIdempotency and create booking", async () => {
       mockService.createBooking.mockResolvedValueOnce({
