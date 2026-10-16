@@ -25,6 +25,7 @@ import {
   deleteDocument,
   getDocuments,
 } from "@/modules/documents/services/document.service.js";
+import { cacheService } from "@/plugins/cache.plugin.js";
 import { prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", () => ({
@@ -335,7 +336,7 @@ describe("Soft-Delete Verification Suite (Rank 3 — Auditable Construction Reco
       });
     });
 
-    it("filters out soft-deleted documents when listing documents in project", async () => {
+    it("filters out soft-deleted documents when listing documents in project and caches for 300s", async () => {
       vi.mocked(prisma.document.findMany).mockResolvedValue([]);
 
       await getDocuments({ projectId, tenantId });
@@ -348,6 +349,11 @@ describe("Soft-Delete Verification Suite (Rank 3 — Auditable Construction Reco
             deletedAt: null,
           }),
         }),
+      );
+      expect(cacheService.set).toHaveBeenCalledWith(
+        "cache-key",
+        expect.anything(),
+        300,
       );
     });
   });
