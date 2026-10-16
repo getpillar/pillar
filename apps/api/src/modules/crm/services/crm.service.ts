@@ -4,6 +4,8 @@ import {
   UpdateLeadInput,
   CreateBookingInput,
   CreateLeadActivityInput,
+  CreateSiteVisitInput,
+  SiteVisitFilterQuery,
 } from "@pillar/shared";
 
 export class CrmService {
@@ -125,6 +127,12 @@ export class CrmService {
           take: activityLimit,
         },
         siteVisits: {
+          where: { deletedAt: null },
+          include: {
+            assignedTo: {
+              select: { id: true, name: true, avatarUrl: true },
+            },
+          },
           take: 50,
         },
         bookings: {
@@ -301,6 +309,118 @@ export class CrmService {
     });
 
     return { data: { success: true, id: activityId } };
+  }
+
+  // SITE VISITS
+
+  async createSiteVisit(
+    tenantId: string,
+    leadId: string,
+    data: CreateSiteVisitInput,
+  ) {
+    const lead = await this.prisma.lead.findFirst({
+      where: { id: leadId, tenantId, deletedAt: null },
+    });
+
+    if (!lead) {
+      return { error: "LEAD_NOT_FOUND" as const };
+    }
+
+    const assignedUser = await this.prisma.user.findFirst({
+      where: { id: data.assignedToId },
+    });
+
+    if (!assignedUser) {
+      return { error: "USER_NOT_FOUND" as const };
+    }
+
+    const siteVisit = await this.prisma.siteVisit.create({
+      data: {
+        tenantId,
+        leadId,
+        scheduledAt: new Date(data.scheduledAt),
+        assignedToId: data.assignedToId,
+        unitIds: data.unitIds ?? [],
+        feedback: data.feedback,
+        status: "scheduled",
+      },
+      include: {
+        assignedTo: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    });
+
+    return { data: siteVisit, ...siteVisit };
+  }
+
+  async getLeadSiteVisits(
+    tenantId: string,
+    leadId: string,
+    query?: SiteVisitFilterQuery,
+  ) {
+    const lead = await this.prisma.lead.findFirst({
+      where: { id: leadId, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (!lead) {
+      return { error: "LEAD_NOT_FOUND" as const };
+    }
+
+    const page = Math.max(1, query?.page ?? 1);
+    const limit = Math.min(100, Math.max(1, query?.limit ?? 50));
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.SiteVisitWhereInput = {
+      leadId,
+      tenantId,
+      deletedAt: null,
+      ...(query?.status ? { status: query.status } : {}),
+    };
+
+    const [items, total] = await Promise.all([
+      this.prisma.siteVisit.findMany({
+        where,
+        include: {
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              phone: true,
+              avatarUrl: true,
+            },
+          },
+        },
+        orderBy: { scheduledAt: "desc" },
+        skip,
+        take: limit,
+      }),
+      this.prisma.siteVisit.count({ where }),
+    ]);
+
+    const pagination = {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    };
+
+    return {
+      data: {
+        items,
+        pagination,
+      },
+      items,
+      pagination,
+    };
   }
 
   // BOOKINGS (Conversion)

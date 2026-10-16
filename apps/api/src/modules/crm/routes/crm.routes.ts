@@ -25,6 +25,8 @@ import {
   UpdateLeadSchema,
   CreateBookingSchema,
   CreateLeadActivitySchema,
+  CreateSiteVisitSchema,
+  SiteVisitFilterQuerySchema,
   LeadFilterQuerySchema,
   BookingFilterQuerySchema,
 } from "@pillar/shared";
@@ -319,6 +321,84 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       return sendSuccess(reply, result.data);
+    },
+  );
+
+  // GET /crm/leads/:id/site-visits
+  fastify.get(
+    "/leads/:id/site-visits",
+    {
+      schema: {
+        tags: ["CRM"],
+        summary: "Get site visits for a lead",
+        params: idParamSchema,
+        querystring: SiteVisitFilterQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { id } = idParamSchema.parse(request.params);
+      const query = SiteVisitFilterQuerySchema.parse(request.query || {});
+
+      const result = await crmService.getLeadSiteVisits(tenantId, id, query);
+      if (result.error === "LEAD_NOT_FOUND") {
+        return sendNotFound(reply, "Lead");
+      }
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // POST /crm/leads/:id/site-visits
+  fastify.post(
+    "/leads/:id/site-visits",
+    {
+      schema: {
+        tags: ["CRM"],
+        summary: "Schedule a site visit for a lead",
+        params: idParamSchema,
+        body: CreateSiteVisitSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { id } = idParamSchema.parse(request.params);
+      const body = CreateSiteVisitSchema.parse(request.body);
+
+      if (body.leadId && body.leadId !== id) {
+        return sendBadRequest(
+          reply,
+          "INVALID_LEAD_ID",
+          "leadId in payload must match URL parameter",
+        );
+      }
+
+      const result = await crmService.createSiteVisit(tenantId, id, body);
+      if (result.error === "LEAD_NOT_FOUND") {
+        return sendNotFound(reply, "Lead");
+      }
+      if (result.error === "USER_NOT_FOUND") {
+        return sendNotFound(reply, "Assigned user");
+      }
+
+      request.log.info(
+        {
+          tenantId,
+          userId: request.userId,
+          leadId: id,
+          siteVisitId: result.data?.id,
+          assignedToId: body.assignedToId,
+          scheduledAt: body.scheduledAt,
+        },
+        "[CRM] Site visit scheduled",
+      );
+
+      return sendCreated(reply, result.data);
     },
   );
 

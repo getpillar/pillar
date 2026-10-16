@@ -29,6 +29,14 @@ const { mockTx } = vi.hoisted(() => {
         findFirst: vi.fn(),
         delete: vi.fn(),
       },
+      siteVisit: {
+        create: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
+      },
+      user: {
+        findFirst: vi.fn(),
+      },
     },
   };
 });
@@ -652,6 +660,163 @@ describe("CrmService Unit Suite", () => {
 
       expect(result).toEqual({ error: "NOT_FOUND" });
       expect(mockPrisma.leadActivity.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("createSiteVisit", () => {
+    it("should successfully schedule a site visit when lead and assigned user exist", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValueOnce({
+        id: "lead-101",
+        tenantId: "tenant-101",
+      });
+      mockPrisma.user.findFirst.mockResolvedValueOnce({
+        id: "user-101",
+        name: "Agent Smith",
+      });
+      const scheduledAt = new Date().toISOString();
+      mockPrisma.siteVisit.create.mockResolvedValueOnce({
+        id: "visit-101",
+        tenantId: "tenant-101",
+        leadId: "lead-101",
+        assignedToId: "user-101",
+        scheduledAt: new Date(scheduledAt),
+        unitIds: ["unit-201"],
+        status: "scheduled",
+        assignedTo: {
+          id: "user-101",
+          name: "Agent Smith",
+          email: "agent@example.com",
+          phone: "+15550000",
+          avatarUrl: null,
+        },
+      });
+
+      const result = await crmService.createSiteVisit(
+        "tenant-101",
+        "lead-101",
+        {
+          assignedToId: "user-101",
+          scheduledAt,
+          unitIds: ["unit-201"],
+        },
+      );
+
+      if ("error" in result) {
+        throw new Error(`Unexpected error: ${result.error}`);
+      }
+      expect(result.id).toBe("visit-101");
+      expect(mockPrisma.lead.findFirst).toHaveBeenCalledWith({
+        where: { id: "lead-101", tenantId: "tenant-101", deletedAt: null },
+      });
+      expect(mockPrisma.user.findFirst).toHaveBeenCalledWith({
+        where: { id: "user-101" },
+      });
+      expect(mockPrisma.siteVisit.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenantId: "tenant-101",
+            leadId: "lead-101",
+            assignedToId: "user-101",
+            unitIds: ["unit-201"],
+            status: "scheduled",
+          }),
+        }),
+      );
+    });
+
+    it("should return LEAD_NOT_FOUND when lead does not exist", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValueOnce(null);
+
+      const result = await crmService.createSiteVisit(
+        "tenant-101",
+        "missing-lead",
+        {
+          assignedToId: "user-101",
+          scheduledAt: new Date().toISOString(),
+          unitIds: [],
+        },
+      );
+
+      expect(result).toEqual({ error: "LEAD_NOT_FOUND" });
+      expect(mockPrisma.siteVisit.create).not.toHaveBeenCalled();
+    });
+
+    it("should return USER_NOT_FOUND when assigned user does not exist", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValueOnce({
+        id: "lead-101",
+        tenantId: "tenant-101",
+      });
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+
+      const result = await crmService.createSiteVisit(
+        "tenant-101",
+        "lead-101",
+        {
+          assignedToId: "missing-user",
+          scheduledAt: new Date().toISOString(),
+          unitIds: [],
+        },
+      );
+
+      expect(result).toEqual({ error: "USER_NOT_FOUND" });
+      expect(mockPrisma.siteVisit.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("getLeadSiteVisits (CRM-10)", () => {
+    it("should return paginated site visits for a lead", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValueOnce({ id: "lead-101" });
+      mockPrisma.siteVisit.findMany.mockResolvedValueOnce([
+        {
+          id: "visit-101",
+          tenantId: "tenant-101",
+          leadId: "lead-101",
+          status: "scheduled",
+          assignedTo: { id: "user-101", name: "Agent Smith" },
+        },
+      ]);
+      mockPrisma.siteVisit.count.mockResolvedValueOnce(1);
+
+      const result = await crmService.getLeadSiteVisits(
+        "tenant-101",
+        "lead-101",
+        { page: 1, limit: 10, status: "scheduled" },
+      );
+
+      if ("error" in result) {
+        throw new Error(`Unexpected error: ${result.error}`);
+      }
+      expect(result.data.items).toHaveLength(1);
+      expect(result.data.pagination).toEqual({
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+      });
+      expect(mockPrisma.siteVisit.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            leadId: "lead-101",
+            tenantId: "tenant-101",
+            deletedAt: null,
+            status: "scheduled",
+          },
+          skip: 0,
+          take: 10,
+        }),
+      );
+    });
+
+    it("should return LEAD_NOT_FOUND when lead does not exist", async () => {
+      mockPrisma.lead.findFirst.mockResolvedValueOnce(null);
+
+      const result = await crmService.getLeadSiteVisits(
+        "tenant-101",
+        "missing-lead",
+      );
+
+      expect(result).toEqual({ error: "LEAD_NOT_FOUND" });
+      expect(mockPrisma.siteVisit.findMany).not.toHaveBeenCalled();
     });
   });
 });
