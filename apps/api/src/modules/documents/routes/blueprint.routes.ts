@@ -18,6 +18,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNoContent,
+  sendNotFound,
 } from "@/common/utils/response.util.js";
 
 const projectIdParamSchema = z.object({
@@ -159,6 +160,10 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
         data,
       );
 
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Blueprint pin");
+      }
+
       request.log.info(
         {
           tenantId,
@@ -190,7 +195,11 @@ export const blueprintRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = pinIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      await BlueprintService.deleteBlueprintPin(id, tenantId);
+      const result = await BlueprintService.deleteBlueprintPin(id, tenantId);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Blueprint pin");
+      }
 
       request.log.info(
         {

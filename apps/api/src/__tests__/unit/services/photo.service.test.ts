@@ -5,6 +5,7 @@ import {
   getPhotosByDate,
   getPhotoById,
   updatePhoto,
+  deletePhoto,
   getPhotoStats,
 } from "@/modules/documents/services/photo.service.js";
 import { prisma } from "@pillar/database";
@@ -188,6 +189,30 @@ describe("PhotoService - Soft Delete & deletedAt Filter Suite (DOC-4)", () => {
         where: { projectId, tenantId, deletedAt: null },
         _count: true,
       });
+    });
+  });
+
+  describe("deletePhoto (DOC-3)", () => {
+    it("should soft-delete photo by setting deletedAt and scoping to non-deleted records", async () => {
+      vi.mocked(prisma.photo.updateMany).mockResolvedValueOnce({ count: 1 });
+
+      const result = await deletePhoto(photoId, tenantId);
+
+      expect(result).toEqual({ data: true });
+      expect(prisma.photo.updateMany).toHaveBeenCalledWith({
+        where: { id: photoId, tenantId, deletedAt: null },
+        data: expect.objectContaining({
+          deletedAt: expect.any(Date),
+        }),
+      });
+    });
+
+    it("should return NOT_FOUND if photo does not exist or was already deleted", async () => {
+      vi.mocked(prisma.photo.updateMany).mockResolvedValueOnce({ count: 0 });
+
+      const result = await deletePhoto(photoId, tenantId);
+
+      expect(result).toEqual({ error: "NOT_FOUND" });
     });
   });
 });
