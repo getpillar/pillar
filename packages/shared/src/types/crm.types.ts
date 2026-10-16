@@ -50,12 +50,23 @@ export const CreateBookingSchema = z.object({
 export type CreateBookingInput = z.infer<typeof CreateBookingSchema>;
 
 export const CreateSiteVisitSchema = z.object({
-  leadId: z.string().uuid(),
+  leadId: z.string().uuid().optional(),
   scheduledAt: z.string().datetime(),
   assignedToId: z.string().uuid(),
   unitIds: z.array(z.string().uuid()).default([]),
+  feedback: z.string().optional(),
 });
 export type CreateSiteVisitInput = z.infer<typeof CreateSiteVisitSchema>;
+
+export const SiteVisitFilterQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  status: z.string().optional(),
+});
+export type SiteVisitFilterQuery = z.input<typeof SiteVisitFilterQuerySchema>;
+export type ParsedSiteVisitFilterQuery = z.infer<
+  typeof SiteVisitFilterQuerySchema
+>;
 
 export const CreateLeadActivitySchema = z.object({
   type: z.enum(["call", "email", "whatsapp", "sms", "site_visit", "note"]),

@@ -25,6 +25,8 @@ const mockService = {
   getBookings: vi.fn(),
   getBookingById: vi.fn(),
   deleteLeadActivity: vi.fn(),
+  createSiteVisit: vi.fn(),
+  getLeadSiteVisits: vi.fn(),
 };
 
 vi.mock("@/modules/crm/services/crm.service.js", () => {
@@ -344,6 +346,151 @@ describe("CRM Routes Suite (Idempotency & CRUD)", () => {
 
       expect(response.statusCode).toBe(400);
       expect(mockService.deleteLeadActivity).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Site Visits Routes (CRM-10)", () => {
+    const mockVisitId = "77777777-7777-7777-7777-777777777777";
+    const mockAssignedToId = "88888888-8888-8888-8888-888888888888";
+
+    describe("GET /crm/leads/:id/site-visits", () => {
+      it("should list site visits for a lead", async () => {
+        mockService.getLeadSiteVisits.mockResolvedValueOnce({
+          data: {
+            items: [
+              {
+                id: mockVisitId,
+                leadId: mockLeadId,
+                status: "scheduled",
+              },
+            ],
+            pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+          },
+        });
+
+        const response = await app.inject({
+          method: "GET",
+          url: `/crm/leads/${mockLeadId}/site-visits?page=1&limit=10&status=scheduled`,
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(mockService.getLeadSiteVisits).toHaveBeenCalledWith(
+          mockTenantId,
+          mockLeadId,
+          expect.objectContaining({
+            page: 1,
+            limit: 10,
+            status: "scheduled",
+          }),
+        );
+      });
+
+      it("should return 404 when lead is not found", async () => {
+        mockService.getLeadSiteVisits.mockResolvedValueOnce({
+          error: "LEAD_NOT_FOUND",
+        });
+
+        const response = await app.inject({
+          method: "GET",
+          url: `/crm/leads/${mockLeadId}/site-visits`,
+        });
+
+        expect(response.statusCode).toBe(404);
+      });
+    });
+
+    describe("POST /crm/leads/:id/site-visits", () => {
+      it("should schedule a site visit and log the audit event", async () => {
+        const scheduledAt = new Date().toISOString();
+        mockService.createSiteVisit.mockResolvedValueOnce({
+          data: {
+            id: mockVisitId,
+            leadId: mockLeadId,
+            assignedToId: mockAssignedToId,
+            scheduledAt,
+            status: "scheduled",
+          },
+        });
+
+        const response = await app.inject({
+          method: "POST",
+          url: `/crm/leads/${mockLeadId}/site-visits`,
+          payload: {
+            scheduledAt,
+            assignedToId: mockAssignedToId,
+            unitIds: ["99999999-9999-9999-9999-999999999999"],
+          },
+        });
+
+        expect(response.statusCode).toBe(201);
+        expect(mockService.createSiteVisit).toHaveBeenCalledWith(
+          mockTenantId,
+          mockLeadId,
+          expect.objectContaining({
+            scheduledAt,
+            assignedToId: mockAssignedToId,
+          }),
+        );
+        expect(lastReq.log.info).toHaveBeenCalledWith(
+          expect.objectContaining({
+            tenantId: mockTenantId,
+            userId: mockUserId,
+            leadId: mockLeadId,
+            siteVisitId: mockVisitId,
+            assignedToId: mockAssignedToId,
+          }),
+          "[CRM] Site visit scheduled",
+        );
+      });
+
+      it("should return 400 when payload leadId mismatches URL param id", async () => {
+        const response = await app.inject({
+          method: "POST",
+          url: `/crm/leads/${mockLeadId}/site-visits`,
+          payload: {
+            leadId: "00000000-0000-0000-0000-000000000000",
+            scheduledAt: new Date().toISOString(),
+            assignedToId: mockAssignedToId,
+          },
+        });
+
+        expect(response.statusCode).toBe(400);
+        expect(mockService.createSiteVisit).not.toHaveBeenCalled();
+      });
+
+      it("should return 404 when lead is not found", async () => {
+        mockService.createSiteVisit.mockResolvedValueOnce({
+          error: "LEAD_NOT_FOUND",
+        });
+
+        const response = await app.inject({
+          method: "POST",
+          url: `/crm/leads/${mockLeadId}/site-visits`,
+          payload: {
+            scheduledAt: new Date().toISOString(),
+            assignedToId: mockAssignedToId,
+          },
+        });
+
+        expect(response.statusCode).toBe(404);
+      });
+
+      it("should return 404 when assigned user is not found", async () => {
+        mockService.createSiteVisit.mockResolvedValueOnce({
+          error: "USER_NOT_FOUND",
+        });
+
+        const response = await app.inject({
+          method: "POST",
+          url: `/crm/leads/${mockLeadId}/site-visits`,
+          payload: {
+            scheduledAt: new Date().toISOString(),
+            assignedToId: mockAssignedToId,
+          },
+        });
+
+        expect(response.statusCode).toBe(404);
+      });
     });
   });
 });
