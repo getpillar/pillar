@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
+import type { UpdateDocumentApprovalInput } from "@pillar/shared";
 import { notifyUsers } from "@/common/integrations/notifications.js";
 
 export const getVersions = async (documentId: string, tenantId: string) => {
@@ -266,7 +267,7 @@ export const updateApproval = async (
   id: string,
   tenantId: string,
   userId: string,
-  data: Record<string, unknown>,
+  data: UpdateDocumentApprovalInput,
 ) => {
   const existing = await prisma.documentApproval.findFirst({
     where: { id, tenantId, deletedAt: null },
