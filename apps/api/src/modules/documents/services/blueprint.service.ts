@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import type { UpdateBlueprintPinInput } from "@pillar/shared";
 
 export const getApprovedBlueprints = async (
   projectId: string,
@@ -77,6 +78,7 @@ export const getBlueprintPins = async (
     where: {
       tenantId,
       documentVersionId,
+      deletedAt: null,
     },
     orderBy: {
       createdAt: "desc",
@@ -115,10 +117,18 @@ export const createBlueprintPin = async (params: {
 export const updateBlueprintPin = async (
   id: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: UpdateBlueprintPinInput,
 ) => {
+  const existing = await prisma.blueprintPin.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" as const };
+  }
+
   const pin = await prisma.blueprintPin.update({
-    where: { id, tenantId },
+    where: { id },
     data,
   });
 
@@ -126,8 +136,17 @@ export const updateBlueprintPin = async (
 };
 
 export const deleteBlueprintPin = async (id: string, tenantId: string) => {
-  await prisma.blueprintPin.delete({
-    where: { id, tenantId },
+  const existing = await prisma.blueprintPin.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  await prisma.blueprintPin.update({
+    where: { id },
+    data: { deletedAt: new Date() },
   });
 
   return { data: true };

@@ -363,4 +363,62 @@ describe("Photo Routes — Bulk Upload Validation (P1-9)", () => {
       );
     });
   });
+
+  describe("DELETE /photos/:id", () => {
+    const mockPhotoId = "55555555-5555-5555-5555-555555555555";
+
+    it("successfully soft-deletes a photo and returns 204", async () => {
+      vi.mocked(PhotoService.deletePhoto).mockResolvedValueOnce({
+        data: true,
+      });
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/photos/${mockPhotoId}`,
+      });
+
+      expect(res.statusCode).toBe(204);
+      expect(PhotoService.deletePhoto).toHaveBeenCalledWith(
+        mockPhotoId,
+        mockTenantId,
+      );
+    });
+
+    it("returns 404 when photo is not found or already deleted", async () => {
+      vi.mocked(PhotoService.deletePhoto).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      });
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/photos/${mockPhotoId}`,
+      });
+
+      expect(res.statusCode).toBe(404);
+      const body = res.json();
+      expect(body.error?.code).toBe("NOT_FOUND");
+    });
+
+    it("returns 400 when photo id is not a valid UUID", async () => {
+      const res = await app.inject({
+        method: "DELETE",
+        url: "/photos/invalid-uuid",
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(PhotoService.deletePhoto).not.toHaveBeenCalled();
+    });
+
+    it("returns 403 when user lacks Owner or Admin role", async () => {
+      currentRole = Role.Member;
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/photos/${mockPhotoId}`,
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(PhotoService.deletePhoto).not.toHaveBeenCalled();
+    });
+  });
 });

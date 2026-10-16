@@ -200,12 +200,13 @@ export const updatePhoto = async (
 };
 
 export const deletePhoto = async (id: string, tenantId: string) => {
-  const result = await prisma.photo.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.photo.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: true };
