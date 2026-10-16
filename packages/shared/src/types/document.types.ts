@@ -126,3 +126,12 @@ export const getPhotosByDateQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(500),
 });
 export type GetPhotosByDateQuery = z.infer<typeof getPhotosByDateQuerySchema>;
+
+export const listPhotosQuerySchema = z.object({
+  category: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type ListPhotosQuery = z.infer<typeof listPhotosQuerySchema>;
