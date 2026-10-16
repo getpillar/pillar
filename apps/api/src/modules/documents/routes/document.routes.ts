@@ -123,6 +123,7 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
       schema: {
         tags: ["Documents"],
@@ -221,6 +222,7 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
       schema: {
         tags: ["Documents"],
@@ -234,6 +236,14 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
+
+      if (!request.isMultipart()) {
+        return sendBadRequest(
+          reply,
+          "MISSING_FILE",
+          "File is required for upload",
+        );
+      }
 
       const fileData = await request.file();
       if (!fileData) {
@@ -313,6 +323,7 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
       schema: {
         tags: ["Documents"],
@@ -328,6 +339,14 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
+
+      if (!request.isMultipart()) {
+        return sendBadRequest(
+          reply,
+          "MISSING_FILE",
+          "New file version is required",
+        );
+      }
 
       const fileData = await request.file();
       if (!fileData) {
