@@ -9,13 +9,23 @@ import type {
   CheckinEquipmentDTO,
   CreateMaintenanceDTO,
   UpdateMaintenanceDTO,
+  EquipmentQueryDTO,
+  EquipmentHistoryQueryDTO,
 } from "@/modules/equipment/schemas/equipment.schema.js";
 
 export const getEquipmentList = async (
   tenantId: string,
-  query: Record<string, string>,
+  query: Partial<EquipmentQueryDTO> = {},
 ) => {
-  const where: Record<string, unknown> = { tenantId, isActive: true };
+  const page = query.page || 1;
+  const limit = query.limit || 50;
+  const skip = (page - 1) * limit;
+
+  const where: Record<string, unknown> = {
+    tenantId,
+    isActive: true,
+    deletedAt: null,
+  };
   if (query.category) where.category = query.category;
   if (query.status) where.status = query.status;
   if (query.condition) where.condition = query.condition;
@@ -28,15 +38,31 @@ export const getEquipmentList = async (
     ];
   }
 
-  const equipment = await prisma.equipment.findMany({
-    where,
-    include: {
-      currentProject: { select: { id: true, name: true } },
-      _count: { select: { assignments: true, maintenanceRecords: true } },
-    },
-    orderBy: [{ category: "asc" }, { name: "asc" }],
-    take: 50,
-  });
+  const orderBy: Record<string, "asc" | "desc"> = {};
+  if (query.sortBy) {
+    orderBy[query.sortBy] = query.sortOrder || "asc";
+  } else {
+    orderBy.category = "asc";
+  }
+
+  const [equipment, total] = await Promise.all([
+    prisma.equipment.findMany({
+      where,
+      include: {
+        currentProject: { select: { id: true, name: true } },
+        _count: {
+          select: {
+            assignments: { where: { deletedAt: null } },
+            maintenanceRecords: { where: { deletedAt: null } },
+          },
+        },
+      },
+      orderBy,
+      skip,
+      take: limit,
+    }),
+    prisma.equipment.count({ where }),
+  ]);
 
   const now = new Date();
   const enriched = equipment.map((eq: (typeof equipment)[0]) => {
@@ -47,12 +73,20 @@ export const getEquipmentList = async (
     };
   });
 
-  return { data: enriched };
+  return {
+    data: enriched,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getEquipmentById = async (id: string, tenantId: string) => {
   const equipment = await prisma.equipment.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       tenant: { select: { id: true, name: true } },
       currentProject: { select: { id: true, name: true } },
@@ -63,7 +97,7 @@ export const getEquipmentById = async (id: string, tenantId: string) => {
           assignedTo: { select: { id: true, name: true } },
           project: { select: { id: true, name: true } },
         },
-        where: { deletedAt: null },
+        where: { deletedAt: null, tenantId },
       },
       maintenanceRecords: {
         take: 10,
@@ -71,7 +105,7 @@ export const getEquipmentById = async (id: string, tenantId: string) => {
         include: {
           performedBy: { select: { id: true, name: true } },
         },
-        where: { deletedAt: null },
+        where: { deletedAt: null, tenantId },
       },
       documents: {
         orderBy: { createdAt: "desc" },
@@ -99,10 +133,22 @@ export const createEquipment = async (
   const { tenantId, userId, ...body } = params;
 
   const existing = await prisma.equipment.findFirst({
-    where: { tenantId, assetTag: String(body.assetTag) },
+    where: { tenantId, assetTag: String(body.assetTag), deletedAt: null },
   });
   if (existing) {
     return { error: "DUPLICATE" };
+  }
+
+  if (body.currentProjectId) {
+    const project = await prisma.project.findFirst({
+      where: { id: body.currentProjectId, tenantId, deletedAt: null },
+    });
+    if (!project) {
+      return {
+        error: "NOT_FOUND",
+        message: "Project not found in this tenant",
+      };
+    }
   }
 
   const equipment = await prisma.equipment.create({
@@ -171,11 +217,23 @@ export const updateEquipment = async (
   body: UpdateEquipmentDTO,
 ) => {
   const existing = await prisma.equipment.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {
     return { error: "NOT_FOUND" };
+  }
+
+  if (body.currentProjectId) {
+    const project = await prisma.project.findFirst({
+      where: { id: body.currentProjectId, tenantId, deletedAt: null },
+    });
+    if (!project) {
+      return {
+        error: "NOT_FOUND",
+        message: "Project not found in this tenant",
+      };
+    }
   }
 
   const updateData: Record<string, unknown> = { ...body };
@@ -230,7 +288,7 @@ export const updateEquipment = async (
 
 export const deleteEquipment = async (id: string, tenantId: string) => {
   const equipment = await prisma.equipment.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!equipment) {
@@ -239,7 +297,11 @@ export const deleteEquipment = async (id: string, tenantId: string) => {
 
   await prisma.equipment.update({
     where: { id },
-    data: { isActive: false, status: "retired" },
+    data: {
+      isActive: false,
+      status: "retired",
+      deletedAt: new Date(),
+    },
   });
 
   return { data: true };
@@ -252,7 +314,7 @@ export const checkoutEquipment = async (
   body: CheckoutEquipmentDTO,
 ) => {
   const equipment = await prisma.equipment.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!equipment) {
@@ -264,6 +326,18 @@ export const checkoutEquipment = async (
       error: "NOT_AVAILABLE",
       message: `Equipment is currently ${equipment.status}`,
     };
+  }
+
+  if (body.projectId) {
+    const project = await prisma.project.findFirst({
+      where: { id: body.projectId, tenantId, deletedAt: null },
+    });
+    if (!project) {
+      return {
+        error: "NOT_FOUND",
+        message: "Project not found in this tenant",
+      };
+    }
   }
 
   const [assignment] = await prisma.$transaction([
@@ -323,7 +397,7 @@ export const checkinEquipment = async (
   body: CheckinEquipmentDTO,
 ) => {
   const equipment = await prisma.equipment.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!equipment) {
@@ -335,7 +409,7 @@ export const checkinEquipment = async (
   }
 
   const activeAssignment = await prisma.equipmentAssignment.findFirst({
-    where: { equipmentId: id, checkedInAt: null },
+    where: { equipmentId: id, tenantId, checkedInAt: null, deletedAt: null },
     orderBy: { checkedOutAt: "desc" },
   });
 
@@ -386,9 +460,13 @@ export const checkinEquipment = async (
   return { data: assignment };
 };
 
-export const getEquipmentHistory = async (id: string, tenantId: string) => {
+export const getEquipmentHistory = async (
+  id: string,
+  tenantId: string,
+  query?: EquipmentHistoryQueryDTO,
+) => {
   const equipment = await prisma.equipment.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     select: { id: true },
   });
 
@@ -396,19 +474,37 @@ export const getEquipmentHistory = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
-  const history = await prisma.equipmentAssignment.findMany({
-    where: { equipmentId: id },
-    include: {
-      assignedTo: { select: { id: true, name: true } },
-      assignedBy: { select: { id: true, name: true } },
-      checkedInBy: { select: { id: true, name: true } },
-      project: { select: { id: true, name: true } },
-    },
-    orderBy: { checkedOutAt: "desc" },
-    take: 50,
-  });
+  const page = query?.page || 1;
+  const limit = query?.limit || 50;
+  const skip = (page - 1) * limit;
 
-  return { data: history };
+  const where = { equipmentId: id, tenantId, deletedAt: null };
+
+  const [history, total] = await Promise.all([
+    prisma.equipmentAssignment.findMany({
+      where,
+      include: {
+        assignedTo: { select: { id: true, name: true } },
+        assignedBy: { select: { id: true, name: true } },
+        checkedInBy: { select: { id: true, name: true } },
+        project: { select: { id: true, name: true } },
+      },
+      orderBy: { checkedOutAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.equipmentAssignment.count({ where }),
+  ]);
+
+  return {
+    data: history,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const scheduleMaintenance = async (
@@ -420,7 +516,7 @@ export const scheduleMaintenance = async (
   const { tenantId, userId, ...body } = params;
 
   const equipment = await prisma.equipment.findFirst({
-    where: { id: body.equipmentId as string, tenantId },
+    where: { id: body.equipmentId as string, tenantId, deletedAt: null },
   });
 
   if (!equipment) {
@@ -477,9 +573,11 @@ export const updateMaintenanceRecord = async (
   body: UpdateMaintenanceDTO,
 ) => {
   const maintenance = await prisma.equipmentMaintenance.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
-      equipment: { select: { id: true, assetTag: true, name: true } },
+      equipment: {
+        select: { id: true, assetTag: true, name: true, tenantId: true },
+      },
     },
   });
 
@@ -550,8 +648,10 @@ export const getDueMaintenance = async (tenantId: string, days: number) => {
   const dueMaintenance = await prisma.equipmentMaintenance.findMany({
     where: {
       tenantId,
+      deletedAt: null,
       status: { in: ["scheduled", "overdue"] },
       scheduledDate: { lte: futureDate },
+      equipment: { deletedAt: null, isActive: true },
     },
     include: {
       equipment: {
@@ -611,24 +711,25 @@ export const getEquipmentAnalytics = async (
 
   const byStatus = await prisma.equipment.groupBy({
     by: ["status"],
-    where: { tenantId, isActive: true },
+    where: { tenantId, isActive: true, deletedAt: null },
     _count: true,
   });
 
   const byCategory = await prisma.equipment.groupBy({
     by: ["category"],
-    where: { tenantId, isActive: true },
+    where: { tenantId, isActive: true, deletedAt: null },
     _count: true,
   });
 
   const valueResult = await prisma.equipment.aggregate({
-    where: { tenantId, isActive: true },
+    where: { tenantId, isActive: true, deletedAt: null },
     _sum: { currentValue: true, purchasePrice: true },
   });
 
   const assignmentStats = await prisma.equipmentAssignment.findMany({
     where: {
       tenantId,
+      deletedAt: null,
       checkedOutAt: { gte: startDate, lte: endDate },
     },
     select: {
@@ -639,11 +740,11 @@ export const getEquipmentAnalytics = async (
   });
 
   const totalEquipment = await prisma.equipment.count({
-    where: { tenantId, isActive: true },
+    where: { tenantId, isActive: true, deletedAt: null },
   });
 
   const checkedOutNow = await prisma.equipment.count({
-    where: { tenantId, isActive: true, status: "checked_out" },
+    where: { tenantId, isActive: true, status: "checked_out", deletedAt: null },
   });
 
   const utilizationRate =
@@ -652,6 +753,7 @@ export const getEquipmentAnalytics = async (
   const maintenanceCosts = await prisma.equipmentMaintenance.aggregate({
     where: {
       tenantId,
+      deletedAt: null,
       status: "completed",
       completedDate: { gte: startDate, lte: endDate },
     },

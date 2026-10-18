@@ -8,14 +8,14 @@ import type {
   EquipmentStatus,
 } from "@pillar/shared";
 
-const DEFAULT_CATEGORY_DAILY_RATES: Record<string, number> = {
-  heavy_equipment: 500,
-  vehicle: 150,
-  electronics: 100,
-  tool: 50,
-  safety: 40,
-  other: 100,
-};
+const DEFAULT_CATEGORY_DAILY_RATES: ReadonlyMap<string, number> = new Map([
+  ["heavy_equipment", 500],
+  ["vehicle", 150],
+  ["electronics", 100],
+  ["tool", 50],
+  ["safety", 40],
+  ["other", 100],
+]);
 
 function getDailyRate(
   category: string,
@@ -32,7 +32,7 @@ function getDailyRate(
     const calculatedDaily = Math.round((annualDepreciation / 365) * 100) / 100;
     if (calculatedDaily > 0) return calculatedDaily;
   }
-  return DEFAULT_CATEGORY_DAILY_RATES[category] || 100;
+  return DEFAULT_CATEGORY_DAILY_RATES.get(category) ?? 100;
 }
 
 export const getEquipmentUtilizationSummary = async (
@@ -65,6 +65,7 @@ export const getEquipmentUtilizationSummary = async (
       currentProject: { select: { id: true, name: true } },
       assignments: {
         where: {
+          deletedAt: null,
           checkedOutAt: { lte: windowEnd },
           OR: [{ checkedInAt: null }, { checkedInAt: { gte: windowStart } }],
         },

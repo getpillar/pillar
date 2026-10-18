@@ -26,22 +26,58 @@ import {
   checkinEquipmentSchema,
   createMaintenanceSchema,
   updateMaintenanceSchema,
+  equipmentQuerySchema,
+  equipmentHistoryQuerySchema,
+  dueMaintenanceQuerySchema,
+  equipmentAnalyticsQuerySchema,
+  type CreateEquipmentDTO,
+  type UpdateEquipmentDTO,
+  type CheckoutEquipmentDTO,
+  type CheckinEquipmentDTO,
+  type CreateMaintenanceDTO,
+  type UpdateMaintenanceDTO,
+  type EquipmentQueryDTO,
+  type EquipmentHistoryQueryDTO,
+  type DueMaintenanceQueryDTO,
+  type EquipmentAnalyticsQueryDTO,
 } from "@/modules/equipment/schemas/equipment.schema.js";
 
 export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
-    const query = request.query as Record<string, string>;
+  fastify.get(
+    "/",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Equipment"],
+        summary: "List equipment with filters and pagination",
+        querystring: equipmentQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const query = request.query as EquipmentQueryDTO;
 
-    const result = await EquipmentService.getEquipmentList(tenantId, query);
-    return sendSuccess(reply, result.data);
-  });
+      const result = await EquipmentService.getEquipmentList(tenantId, query);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
+    },
+  );
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Get equipment asset details by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
 
       const result = await EquipmentService.getEquipmentById(id, tenantId);
@@ -61,13 +97,18 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Create new equipment asset",
+        body: createEquipmentSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = createEquipmentSchema.parse(request.body);
+      const body = request.body as CreateEquipmentDTO;
 
       const result = await EquipmentService.createEquipment({
         ...body,
@@ -79,9 +120,23 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         return sendConflict(
           reply,
           "DUPLICATE",
-          "Equipment name must be unique within tenant",
+          "Equipment asset tag must be unique within tenant",
         );
       }
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, result.message || "Project");
+      }
+
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          equipmentId: result.data?.id,
+          assetTag: body.assetTag,
+        },
+        "Equipment asset created successfully",
+      );
 
       return sendCreated(reply, result.data);
     },
@@ -95,13 +150,18 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Update equipment asset",
+        params: idParamSchema,
+        body: updateEquipmentSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = updateEquipmentSchema.parse(request.body);
+      const body = request.body as UpdateEquipmentDTO;
 
       const result = await EquipmentService.updateEquipment(
         id,
@@ -111,8 +171,13 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Equipment");
+        return sendNotFound(reply, result.message || "Equipment");
       }
+
+      request.log.info(
+        { tenantId, userId, equipmentId: id },
+        "Equipment asset updated successfully",
+      );
 
       return sendSuccess(reply, result.data);
     },
@@ -126,9 +191,14 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Soft delete equipment asset",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
 
       const result = await EquipmentService.deleteEquipment(id, tenantId);
@@ -136,6 +206,11 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Equipment");
       }
+
+      request.log.info(
+        { tenantId, equipmentId: id },
+        "Equipment asset soft-deleted successfully",
+      );
 
       return sendNoContent(reply);
     },
@@ -148,14 +223,20 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Check out equipment to user or project",
+        params: idParamSchema,
+        body: checkoutEquipmentSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = checkoutEquipmentSchema.parse(request.body);
+      const body = request.body as CheckoutEquipmentDTO;
 
       const result = await EquipmentService.checkoutEquipment(
         id,
@@ -165,7 +246,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Equipment");
+        return sendNotFound(reply, result.message || "Equipment");
       }
 
       if (result.error === "NOT_AVAILABLE") {
@@ -175,6 +256,11 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
           result.message || "Equipment is not available",
         );
       }
+
+      request.log.info(
+        { tenantId, userId, equipmentId: id, assignmentId: result.data?.id },
+        "Equipment asset checked out successfully",
+      );
 
       return sendCreated(reply, result.data);
     },
@@ -187,14 +273,20 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Check in equipment",
+        params: idParamSchema,
+        body: checkinEquipmentSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = checkinEquipmentSchema.parse(request.body);
+      const body = request.body as CheckinEquipmentDTO;
 
       const result = await EquipmentService.checkinEquipment(
         id,
@@ -223,24 +315,46 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      request.log.info(
+        { tenantId, userId, equipmentId: id, assignmentId: result.data?.id },
+        "Equipment asset checked in successfully",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
 
   fastify.get(
     "/:id/history",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Get equipment assignment history",
+        params: idParamSchema,
+        querystring: equipmentHistoryQuerySchema,
+      },
+    },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
+      const query = request.query as EquipmentHistoryQueryDTO;
 
-      const result = await EquipmentService.getEquipmentHistory(id, tenantId);
+      const result = await EquipmentService.getEquipmentHistory(
+        id,
+        tenantId,
+        query,
+      );
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Equipment");
       }
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
@@ -251,13 +365,18 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Schedule maintenance for equipment",
+        body: createMaintenanceSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = createMaintenanceSchema.parse(request.body);
+      const body = request.body as CreateMaintenanceDTO;
 
       const result = await EquipmentService.scheduleMaintenance({
         ...body,
@@ -268,6 +387,16 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Equipment");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          equipmentId: body.equipmentId,
+          maintenanceId: result.data?.id,
+        },
+        "Equipment maintenance scheduled successfully",
+      );
 
       return sendCreated(reply, result.data);
     },
@@ -281,13 +410,18 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Update equipment maintenance record",
+        params: idParamSchema,
+        body: updateMaintenanceSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = updateMaintenanceSchema.parse(request.body);
+      const body = request.body as UpdateMaintenanceDTO;
 
       const result = await EquipmentService.updateMaintenanceRecord(
         id,
@@ -300,17 +434,29 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Maintenance record");
       }
 
+      request.log.info(
+        { tenantId, userId, maintenanceId: id },
+        "Equipment maintenance record updated successfully",
+      );
+
       return sendSuccess(reply, result.data);
     },
   );
 
   fastify.get(
     "/due-maintenance",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Get upcoming or overdue equipment maintenance",
+        querystring: dueMaintenanceQuerySchema,
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = request.query as { days?: string };
-      const days = parseInt(query.days || "30", 10);
+      const query = request.query as DueMaintenanceQueryDTO;
+      const days = query.days ?? 30;
 
       const result = await EquipmentService.getDueMaintenance(tenantId, days);
 
@@ -320,10 +466,17 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/analytics",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Get equipment fleet analytics summary",
+        querystring: equipmentAnalyticsQuerySchema,
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = request.query as { startDate?: string; endDate?: string };
+      const query = request.query as EquipmentAnalyticsQueryDTO;
 
       const startDate = query.startDate
         ? new Date(query.startDate)

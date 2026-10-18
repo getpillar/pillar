@@ -146,12 +146,18 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Create mileage log entry",
+        body: createMileageLogSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-      const body = createMileageLogSchema.parse(request.body);
+      const body = request.body as z.infer<typeof createMileageLogSchema>;
 
       const result = await MileageLogService.createMileageLog({
         ...body,
@@ -171,6 +177,16 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
         );
       }
 
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          equipmentId: body.equipmentId,
+          mileageLogId: result.data?.id,
+        },
+        "Mileage log created successfully",
+      );
+
       return sendCreated(reply, result.data);
     },
   );
@@ -183,12 +199,17 @@ export async function mileageLogRoutes(fastify: FastifyInstance) {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
-      schema: { params: z.object({ id: z.string().uuid() }) },
+      schema: {
+        tags: ["Equipment"],
+        summary: "Update mileage log entry",
+        params: z.object({ id: z.string().uuid() }),
+        body: updateMileageLogSchema,
+      },
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
-      const body = updateMileageLogSchema.parse(request.body);
+      const body = request.body as z.infer<typeof updateMileageLogSchema>;
 
       const result = await MileageLogService.updateMileageLog(
         id,
