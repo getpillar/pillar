@@ -4,9 +4,13 @@ import { createErpAdapter } from "@/modules/erp/adapters/adapter-factory.js";
 export class ErpSyncEngine {
   constructor(private prisma: PrismaClient) {}
 
-  async syncConnection(connectionId: string): Promise<void> {
-    const connection = await this.prisma.erpConnection.findUnique({
-      where: { id: connectionId },
+  async syncConnection(connectionId: string, tenantId?: string): Promise<void> {
+    const connection = await this.prisma.erpConnection.findFirst({
+      where: {
+        id: connectionId,
+        ...(tenantId ? { tenantId } : {}),
+        deletedAt: null,
+      },
     });
 
     if (!connection) {
