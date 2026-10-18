@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 
@@ -30,6 +31,9 @@ import {
   equipmentHistoryQuerySchema,
   dueMaintenanceQuerySchema,
   equipmentAnalyticsQuerySchema,
+  equipmentMaintenanceQuerySchema,
+  createEquipmentDocumentSchema,
+  equipmentDocumentQuerySchema,
   type CreateEquipmentDTO,
   type UpdateEquipmentDTO,
   type CheckoutEquipmentDTO,
@@ -40,7 +44,14 @@ import {
   type EquipmentHistoryQueryDTO,
   type DueMaintenanceQueryDTO,
   type EquipmentAnalyticsQueryDTO,
+  type EquipmentMaintenanceQueryDTO,
+  type CreateEquipmentDocumentDTO,
+  type EquipmentDocumentQueryDTO,
 } from "@/modules/equipment/schemas/equipment.schema.js";
+
+const documentIdParamSchema = z.object({
+  documentId: z.string().uuid(),
+});
 
 export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -200,15 +211,20 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
-      const result = await EquipmentService.deleteEquipment(id, tenantId);
+      const result = await EquipmentService.deleteEquipment(
+        id,
+        tenantId,
+        userId,
+      );
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Equipment");
       }
 
       request.log.info(
-        { tenantId, equipmentId: id },
+        { tenantId, userId, equipmentId: id },
         "Equipment asset soft-deleted successfully",
       );
 
@@ -358,6 +374,140 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  fastify.get(
+    "/:id/documents",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Get equipment documents",
+        params: idParamSchema,
+        querystring: equipmentDocumentQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+      const query = request.query as EquipmentDocumentQueryDTO;
+
+      const result = await EquipmentService.getEquipmentDocuments(
+        id,
+        tenantId,
+        query,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Equipment");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/:id/documents",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
+      ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Upload or attach document to equipment asset",
+        params: idParamSchema,
+        body: createEquipmentDocumentSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+      const body = request.body as CreateEquipmentDocumentDTO;
+
+      const result = await EquipmentService.addEquipmentDocument(
+        id,
+        tenantId,
+        userId,
+        body,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Equipment");
+      }
+
+      request.log.info(
+        { tenantId, userId, equipmentId: id, documentId: result.data?.id },
+        "Equipment document attached successfully",
+      );
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.delete(
+    "/documents/:documentId",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Soft delete equipment document",
+        params: documentIdParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { documentId } = request.params as { documentId: string };
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const result = await EquipmentService.deleteEquipmentDocument(
+        documentId,
+        tenantId,
+        userId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Equipment document");
+      }
+
+      request.log.info(
+        { tenantId, userId, documentId },
+        "Equipment document soft-deleted successfully",
+      );
+
+      return sendNoContent(reply);
+    },
+  );
+
+  fastify.get(
+    "/maintenance",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Equipment"],
+        summary:
+          "List equipment maintenance records with filters and pagination",
+        querystring: equipmentMaintenanceQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const query = request.query as EquipmentMaintenanceQueryDTO;
+
+      const result = await EquipmentService.getMaintenanceList(tenantId, query);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
+    },
+  );
+
   fastify.post(
     "/maintenance",
     {
@@ -440,6 +590,68 @@ export const equipmentRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/maintenance/:id",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Get equipment maintenance record by ID",
+        params: idParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+
+      const result = await EquipmentService.getMaintenanceById(id, tenantId);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Maintenance record");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.delete(
+    "/maintenance/:id",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Cancel and soft-delete equipment maintenance record",
+        params: idParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const result = await EquipmentService.deleteMaintenanceRecord(
+        id,
+        tenantId,
+        userId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Maintenance record");
+      }
+
+      request.log.info(
+        { tenantId, userId, maintenanceId: id },
+        "Equipment maintenance record cancelled and soft-deleted",
+      );
+
+      return sendNoContent(reply);
     },
   );
 
