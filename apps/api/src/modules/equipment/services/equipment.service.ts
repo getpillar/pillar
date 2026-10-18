@@ -11,12 +11,56 @@ import type {
   UpdateMaintenanceDTO,
   EquipmentQueryDTO,
   EquipmentHistoryQueryDTO,
+  EquipmentMaintenanceQueryDTO,
+  CreateEquipmentDocumentDTO,
+  EquipmentDocumentQueryDTO,
 } from "@/modules/equipment/schemas/equipment.schema.js";
+
+export const invalidateEquipmentCaches = async (
+  tenantId: string,
+  equipmentId?: string,
+) => {
+  if (equipmentId) {
+    await cacheService.del(`equipment:${tenantId}:${equipmentId}`);
+  }
+  await Promise.all([
+    cacheService.invalidateByTenantAndPattern(tenantId, "equipment:*"),
+    cacheService.invalidateByTenantAndPattern(
+      tenantId,
+      "equipment-utilization:*",
+    ),
+    cacheService.invalidateByTenantAndPattern(
+      tenantId,
+      "equipment-maintenance:*",
+    ),
+    cacheService.invalidateByTenantAndPattern(tenantId, "analytics:*"),
+  ]);
+};
 
 export const getEquipmentList = async (
   tenantId: string,
   query: Partial<EquipmentQueryDTO> = {},
 ) => {
+  const cacheKey = cacheService.generateListCacheKey(
+    "equipment",
+    tenantId,
+    query as Record<string, unknown>,
+  );
+
+  const cached = await cacheService.get<{
+    data: unknown[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  }>(cacheKey);
+
+  if (cached) {
+    return cached;
+  }
+
   const page = query.page || 1;
   const limit = query.limit || 50;
   const skip = (page - 1) * limit;
@@ -73,7 +117,7 @@ export const getEquipmentList = async (
     };
   });
 
-  return {
+  const result = {
     data: enriched,
     pagination: {
       page,
@@ -82,9 +126,19 @@ export const getEquipmentList = async (
       totalPages: Math.ceil(total / limit),
     },
   };
+
+  await cacheService.set(cacheKey, result, 300);
+
+  return result;
 };
 
 export const getEquipmentById = async (id: string, tenantId: string) => {
+  const cacheKey = `equipment:${tenantId}:${id}`;
+  const cached = await cacheService.get<Record<string, unknown>>(cacheKey);
+  if (cached) {
+    return { data: cached };
+  }
+
   const equipment = await prisma.equipment.findFirst({
     where: { id, tenantId, deletedAt: null },
     include: {
@@ -120,6 +174,8 @@ export const getEquipmentById = async (id: string, tenantId: string) => {
   if (!equipment) {
     return { error: "NOT_FOUND" };
   }
+
+  await cacheService.set(cacheKey, equipment, 300);
 
   return { data: equipment };
 };
@@ -207,6 +263,8 @@ export const createEquipment = async (
     },
   });
 
+  await invalidateEquipmentCaches(tenantId);
+
   return { data: equipment };
 };
 
@@ -283,10 +341,16 @@ export const updateEquipment = async (
     }
   }
 
+  await invalidateEquipmentCaches(tenantId, id);
+
   return { data: updated };
 };
 
-export const deleteEquipment = async (id: string, tenantId: string) => {
+export const deleteEquipment = async (
+  id: string,
+  tenantId: string,
+  userId?: string,
+) => {
   const equipment = await prisma.equipment.findFirst({
     where: { id, tenantId, deletedAt: null },
   });
@@ -303,6 +367,21 @@ export const deleteEquipment = async (id: string, tenantId: string) => {
       deletedAt: new Date(),
     },
   });
+
+  if (userId) {
+    await prisma.activityLog.create({
+      data: {
+        tenantId,
+        userId,
+        action: "deleted",
+        entityType: "equipment",
+        entityId: id,
+        entityName: `${equipment.assetTag}: ${equipment.name}`,
+      },
+    });
+  }
+
+  await invalidateEquipmentCaches(tenantId, id);
 
   return { data: true };
 };
@@ -387,6 +466,8 @@ export const checkoutEquipment = async (
     },
   });
 
+  await invalidateEquipmentCaches(tenantId, id);
+
   return { data: assignment };
 };
 
@@ -456,6 +537,8 @@ export const checkinEquipment = async (
       entityName: `${equipment.assetTag}: ${equipment.name}`,
     },
   });
+
+  await invalidateEquipmentCaches(tenantId, id);
 
   return { data: assignment };
 };
@@ -563,6 +646,8 @@ export const scheduleMaintenance = async (
     },
   });
 
+  await invalidateEquipmentCaches(tenantId, String(body.equipmentId));
+
   return { data: maintenance };
 };
 
@@ -637,6 +722,8 @@ export const updateMaintenanceRecord = async (
       },
     });
   }
+
+  await invalidateEquipmentCaches(tenantId, maintenance.equipmentId);
 
   return { data: updated };
 };
@@ -786,4 +873,254 @@ export const getEquipmentAnalytics = async (
   return {
     data: resultData,
   };
+};
+
+export const getMaintenanceList = async (
+  tenantId: string,
+  query: Partial<EquipmentMaintenanceQueryDTO> = {},
+) => {
+  const cacheKey = cacheService.generateListCacheKey(
+    "equipment-maintenance",
+    tenantId,
+    query as Record<string, unknown>,
+  );
+
+  const cached = await cacheService.get<{
+    data: unknown[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  }>(cacheKey);
+
+  if (cached) {
+    return cached;
+  }
+
+  const page = query.page || 1;
+  const limit = query.limit || 50;
+  const skip = (page - 1) * limit;
+
+  const where: Record<string, unknown> = {
+    tenantId,
+    deletedAt: null,
+  };
+  if (query.equipmentId) where.equipmentId = query.equipmentId;
+  if (query.type) where.type = query.type;
+  if (query.status) where.status = query.status;
+  if (query.priority) where.priority = query.priority;
+  if (query.from || query.to) {
+    const dateFilter: Record<string, Date> = {};
+    if (query.from) dateFilter.gte = new Date(query.from);
+    if (query.to) dateFilter.lte = new Date(query.to);
+    where.scheduledDate = dateFilter;
+  }
+
+  const [maintenance, total] = await Promise.all([
+    prisma.equipmentMaintenance.findMany({
+      where,
+      include: {
+        equipment: {
+          select: { id: true, assetTag: true, name: true, category: true },
+        },
+        performedBy: { select: { id: true, name: true } },
+      },
+      orderBy: { scheduledDate: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.equipmentMaintenance.count({ where }),
+  ]);
+
+  const result = {
+    data: maintenance,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+
+  await cacheService.set(cacheKey, result, 300);
+
+  return result;
+};
+
+export const getMaintenanceById = async (id: string, tenantId: string) => {
+  const maintenance = await prisma.equipmentMaintenance.findFirst({
+    where: { id, tenantId, deletedAt: null },
+    include: {
+      equipment: {
+        select: { id: true, assetTag: true, name: true, category: true },
+      },
+      performedBy: { select: { id: true, name: true } },
+    },
+  });
+
+  if (!maintenance) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  return { data: maintenance };
+};
+
+export const deleteMaintenanceRecord = async (
+  id: string,
+  tenantId: string,
+  userId: string,
+) => {
+  const maintenance = await prisma.equipmentMaintenance.findFirst({
+    where: { id, tenantId, deletedAt: null },
+    include: { equipment: { select: { assetTag: true, name: true } } },
+  });
+
+  if (!maintenance) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  await prisma.equipmentMaintenance.update({
+    where: { id },
+    data: {
+      deletedAt: new Date(),
+      status: "cancelled",
+    },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      userId,
+      action: "cancelled",
+      entityType: "equipment_maintenance",
+      entityId: id,
+      entityName: `${maintenance.equipment.assetTag}: ${maintenance.title}`,
+    },
+  });
+
+  await invalidateEquipmentCaches(tenantId, maintenance.equipmentId);
+
+  return { success: true };
+};
+
+export const getEquipmentDocuments = async (
+  equipmentId: string,
+  tenantId: string,
+  query?: Partial<EquipmentDocumentQueryDTO>,
+) => {
+  const equipment = await prisma.equipment.findFirst({
+    where: { id: equipmentId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!equipment) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const where: Record<string, unknown> = {
+    equipmentId,
+    deletedAt: null,
+  };
+  if (query?.type) where.type = query.type;
+
+  const documents = await prisma.equipmentDocument.findMany({
+    where,
+    include: {
+      uploadedBy: { select: { id: true, name: true, email: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return { data: documents };
+};
+
+export const addEquipmentDocument = async (
+  equipmentId: string,
+  tenantId: string,
+  userId: string,
+  body: CreateEquipmentDocumentDTO,
+) => {
+  const equipment = await prisma.equipment.findFirst({
+    where: { id: equipmentId, tenantId, deletedAt: null },
+    select: { id: true, assetTag: true, name: true },
+  });
+
+  if (!equipment) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const document = await prisma.equipmentDocument.create({
+    data: {
+      equipmentId,
+      name: body.name,
+      type: body.type,
+      fileUrl: body.fileUrl,
+      fileSize: body.fileSize,
+      mimeType: body.mimeType,
+      expiresAt: body.expiresAt ? new Date(body.expiresAt) : undefined,
+      reminderDays: body.reminderDays,
+      uploadedById: userId,
+    },
+    include: {
+      uploadedBy: { select: { id: true, name: true, email: true } },
+    },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      userId,
+      action: "uploaded_document",
+      entityType: "equipment",
+      entityId: equipmentId,
+      entityName: `${equipment.assetTag}: ${body.name}`,
+    },
+  });
+
+  await invalidateEquipmentCaches(tenantId, equipmentId);
+
+  return { data: document };
+};
+
+export const deleteEquipmentDocument = async (
+  documentId: string,
+  tenantId: string,
+  userId: string,
+) => {
+  const document = await prisma.equipmentDocument.findFirst({
+    where: {
+      id: documentId,
+      deletedAt: null,
+      equipment: { tenantId, deletedAt: null },
+    },
+    include: {
+      equipment: { select: { id: true, assetTag: true, name: true } },
+    },
+  });
+
+  if (!document) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  await prisma.equipmentDocument.update({
+    where: { id: documentId },
+    data: { deletedAt: new Date() },
+  });
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      userId,
+      action: "deleted_document",
+      entityType: "equipment",
+      entityId: document.equipment.id,
+      entityName: `${document.equipment.assetTag}: ${document.name}`,
+    },
+  });
+
+  await invalidateEquipmentCaches(tenantId, document.equipment.id);
+
+  return { success: true };
 };

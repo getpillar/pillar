@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 import type {
   EquipmentUtilizationSummaryResponse,
   EquipmentIdleCostItem,
@@ -39,6 +40,18 @@ export const getEquipmentUtilizationSummary = async (
   tenantId: string,
   query?: { projectId?: string; days?: number; category?: string },
 ): Promise<{ data: EquipmentUtilizationSummaryResponse }> => {
+  const cacheKey = cacheService.generateListCacheKey(
+    "equipment-utilization",
+    tenantId,
+    query as Record<string, unknown> | undefined,
+  );
+
+  const cached =
+    await cacheService.get<EquipmentUtilizationSummaryResponse>(cacheKey);
+  if (cached) {
+    return { data: cached };
+  }
+
   const lookbackDays = query?.days && query.days > 0 ? Number(query.days) : 30;
   const now = new Date();
   const windowStart = new Date(
@@ -189,5 +202,8 @@ export const getEquipmentUtilizationSummary = async (
     categoryBreakdown,
   };
 
-  return { data: { summary, items } };
+  const resultData = { summary, items };
+  await cacheService.set(cacheKey, resultData, 300);
+
+  return { data: resultData };
 };
