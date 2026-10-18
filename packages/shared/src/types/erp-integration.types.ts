@@ -87,3 +87,77 @@ export interface ErpSyncLog {
   startedAt: Date | string;
   completedAt: Date | string | null;
 }
+
+export interface ErpEntityMapping {
+  id: string;
+  tenantId: string;
+  erpConnectionId: string;
+  entityType: string;
+  internalId: string;
+  externalId: string;
+  externalRef?: string | null;
+  lastSyncedAt?: Date | string | null;
+  syncHash?: string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+export interface CreateErpConnectionInput {
+  provider: ErpProvider;
+  displayName: string;
+  credentials?: string;
+  refreshToken?: string;
+  webhookSecret?: string;
+  syncConfig?: Partial<ErpSyncConfig>;
+}
+
+export interface UpdateErpConnectionInput {
+  displayName?: string;
+  status?: ErpConnectionStatus;
+  credentials?: string;
+  refreshToken?: string;
+  webhookSecret?: string;
+  syncConfig?: Partial<ErpSyncConfig>;
+}
+
+export interface CreateErpEntityMappingInput {
+  entityType: string;
+  internalId: string;
+  externalId: string;
+  externalRef?: string;
+}
+
+export interface UpdateErpEntityMappingInput {
+  externalId?: string;
+  externalRef?: string;
+}
+
+export interface ResolveErpConflictInput {
+  resolutionAction: "use_pillar" | "use_erp" | "manual_override";
+  resolutionNotes: string;
+}
+
+export interface ErpSyncLogsQuery {
+  page?: number;
+  limit?: number;
+  status?: string;
+  entityType?: string;
+  syncType?: "manual" | "scheduled" | "webhook" | "retry";
+  direction?: "push" | "pull";
+  from?: string;
+  to?: string;
+}
+
+export interface ErpConnectionsQuery {
+  page?: number;
+  limit?: number;
+  provider?: ErpProvider;
+  status?: ErpConnectionStatus;
+}
+
+export interface ErpEntityMappingsQuery {
+  page?: number;
+  limit?: number;
+  entityType?: string;
+  search?: string;
+}

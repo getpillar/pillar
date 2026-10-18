@@ -148,3 +148,166 @@ export interface EquipmentUtilizationSummaryResponse {
   summary: EquipmentUtilizationSummary;
   items: EquipmentIdleCostItem[];
 }
+
+export type MaintenanceType =
+  | "scheduled"
+  | "preventive"
+  | "repair"
+  | "inspection"
+  | "calibration"
+  | "emergency";
+
+export type MaintenanceStatus =
+  | "scheduled"
+  | "in_progress"
+  | "completed"
+  | "cancelled"
+  | "overdue";
+
+export type MaintenancePriority = "low" | "normal" | "high" | "urgent";
+
+export type EquipmentDocumentType =
+  | "manual"
+  | "warranty"
+  | "certificate"
+  | "inspection_report"
+  | "invoice"
+  | "insurance"
+  | "license";
+
+export interface EquipmentMaintenance {
+  id: string;
+  tenantId: string;
+  equipmentId: string;
+  type: MaintenanceType;
+  title: string;
+  description?: string | null;
+  priority: MaintenancePriority;
+  scheduledDate: Date | string;
+  dueDate?: Date | string | null;
+  completedDate?: Date | string | null;
+  status: MaintenanceStatus;
+  performedById?: string | null;
+  vendor?: string | null;
+  workOrderNumber?: string | null;
+  laborHours?: number | null;
+  partsCost?: number | null;
+  laborCost?: number | null;
+  otherCost?: number | null;
+  totalCost?: number | null;
+  meterReading?: number | null;
+  findings?: string | null;
+  actionsTaken?: string | null;
+  partsUsed?: Array<{ name: string; quantity: number; cost?: number }>;
+  receiptUrl?: string | null;
+  followUpRequired: boolean;
+  followUpNotes?: string | null;
+  nextScheduledDate?: Date | string | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  equipment?: {
+    id: string;
+    assetTag: string;
+    name: string;
+    category?: string;
+  } | null;
+  performedBy?: { id: string; name: string } | null;
+}
+
+export interface EquipmentDocument {
+  id: string;
+  equipmentId: string;
+  name: string;
+  type: EquipmentDocumentType;
+  fileUrl: string;
+  fileSize?: number | null;
+  mimeType?: string | null;
+  expiresAt?: Date | string | null;
+  reminderDays?: number | null;
+  uploadedById: string;
+  createdAt: Date | string;
+  equipment?: { id: string; assetTag: string; name: string } | null;
+  uploadedBy?: { id: string; name: string } | null;
+}
+
+export interface CreateEquipmentMaintenanceInput {
+  equipmentId: string;
+  type: MaintenanceType;
+  title: string;
+  description?: string;
+  priority?: MaintenancePriority;
+  scheduledDate: string;
+  dueDate?: string;
+  vendor?: string;
+  workOrderNumber?: string;
+}
+
+export interface UpdateEquipmentMaintenanceInput {
+  type?: MaintenanceType;
+  title?: string;
+  description?: string;
+  priority?: MaintenancePriority;
+  scheduledDate?: string;
+  dueDate?: string;
+  completedDate?: string;
+  status?: MaintenanceStatus;
+  performedById?: string;
+  vendor?: string;
+  workOrderNumber?: string;
+  laborHours?: number;
+  partsCost?: number;
+  laborCost?: number;
+  otherCost?: number;
+  meterReading?: number;
+  findings?: string;
+  actionsTaken?: string;
+  partsUsed?: Array<{ name: string; quantity: number; cost?: number }>;
+  receiptUrl?: string;
+  followUpRequired?: boolean;
+  followUpNotes?: string;
+  nextScheduledDate?: string;
+}
+
+export interface CreateEquipmentDocumentInput {
+  name: string;
+  type: EquipmentDocumentType;
+  fileUrl: string;
+  fileSize?: number;
+  mimeType?: string;
+  expiresAt?: string;
+  reminderDays?: number;
+}
+
+export interface EquipmentListQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  category?: EquipmentCategory;
+  status?: EquipmentStatus;
+  condition?: EquipmentCondition;
+  projectId?: string;
+  sortBy?:
+    | "name"
+    | "assetTag"
+    | "category"
+    | "status"
+    | "createdAt"
+    | "purchasePrice";
+  sortOrder?: "asc" | "desc";
+}
+
+export interface EquipmentMaintenanceQuery {
+  page?: number;
+  limit?: number;
+  equipmentId?: string;
+  type?: MaintenanceType;
+  status?: MaintenanceStatus;
+  priority?: MaintenancePriority;
+  from?: string;
+  to?: string;
+}
+
+export interface EquipmentHistoryQuery {
+  page?: number;
+  limit?: number;
+}
