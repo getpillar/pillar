@@ -152,12 +152,18 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: ["Equipment"],
+        summary: "Create fuel log entry",
+        body: createFuelLogSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-      const body = createFuelLogSchema.parse(request.body);
+      const body = request.body as z.infer<typeof createFuelLogSchema>;
 
       const result = await FuelLogService.createFuelLog({
         ...body,
@@ -168,6 +174,16 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Equipment");
       }
+
+      request.log.info(
+        {
+          tenantId,
+          userId,
+          equipmentId: body.equipmentId,
+          fuelLogId: result.data?.id,
+        },
+        "Fuel log created successfully",
+      );
 
       return sendCreated(reply, result.data);
     },
@@ -181,12 +197,17 @@ export async function fuelLogRoutes(fastify: FastifyInstance) {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
-      schema: { params: z.object({ id: z.string().uuid() }) },
+      schema: {
+        tags: ["Equipment"],
+        summary: "Update fuel log entry",
+        params: z.object({ id: z.string().uuid() }),
+        body: updateFuelLogSchema,
+      },
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const tenantId = requireTenantId(request);
-      const body = updateFuelLogSchema.parse(request.body);
+      const body = request.body as z.infer<typeof updateFuelLogSchema>;
 
       const result = await FuelLogService.updateFuelLog(id, tenantId, body);
 
