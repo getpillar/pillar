@@ -290,7 +290,11 @@ export const deleteConnection = async (
   return { data: true };
 };
 
-export const testConnection = async (id: string, tenantId: string) => {
+export const testConnection = async (
+  id: string,
+  tenantId: string,
+  userId?: string,
+) => {
   const connection = await prisma.erpConnection.findFirst({
     where: { id, tenantId, deletedAt: null },
   });
@@ -309,6 +313,20 @@ export const testConnection = async (id: string, tenantId: string) => {
         data: { status: "connected" },
       });
       await invalidateErpCaches(tenantId, id);
+    }
+
+    if (userId) {
+      await prisma.activityLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: "tested_connection",
+          entityType: "erp_connection",
+          entityId: id,
+          entityName: `${connection.provider}: ${connection.displayName}`,
+          metadata: { status: isConnected ? "connected" : "disconnected" },
+        },
+      });
     }
 
     return {
@@ -333,6 +351,20 @@ export const testConnection = async (id: string, tenantId: string) => {
     });
     await invalidateErpCaches(tenantId, id);
 
+    if (userId) {
+      await prisma.activityLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: "tested_connection",
+          entityType: "erp_connection",
+          entityId: id,
+          entityName: `${connection.provider}: ${connection.displayName}`,
+          metadata: { status: "error", error: message },
+        },
+      });
+    }
+
     return {
       error: "CONNECTION_FAILED" as const,
       message,
@@ -340,7 +372,11 @@ export const testConnection = async (id: string, tenantId: string) => {
   }
 };
 
-export const syncConnection = async (id: string, tenantId: string) => {
+export const syncConnection = async (
+  id: string,
+  tenantId: string,
+  userId?: string,
+) => {
   const connection = await prisma.erpConnection.findFirst({
     where: { id, tenantId, deletedAt: null },
   });
@@ -352,6 +388,20 @@ export const syncConnection = async (id: string, tenantId: string) => {
   try {
     await engine.syncConnection(id, tenantId);
     await invalidateErpCaches(tenantId, id);
+
+    if (userId) {
+      await prisma.activityLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: "triggered_sync",
+          entityType: "erp_connection",
+          entityId: id,
+          entityName: `${connection.provider}: ${connection.displayName}`,
+        },
+      });
+    }
+
     return { data: true };
   } catch (err: unknown) {
     logger.error(err, "ERP connection sync failed");
@@ -442,7 +492,11 @@ export const getSyncLogById = async (logId: string, tenantId: string) => {
   return { data: syncLog };
 };
 
-export const retrySyncLog = async (logId: string, tenantId: string) => {
+export const retrySyncLog = async (
+  logId: string,
+  tenantId: string,
+  userId?: string,
+) => {
   const syncLog = await prisma.erpSyncLog.findFirst({
     where: { id: logId, tenantId, deletedAt: null },
     include: { erpConnection: true },
@@ -455,6 +509,20 @@ export const retrySyncLog = async (logId: string, tenantId: string) => {
   try {
     await engine.syncConnection(syncLog.erpConnectionId, tenantId);
     await invalidateErpCaches(tenantId, syncLog.erpConnectionId);
+
+    if (userId) {
+      await prisma.activityLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: "retried",
+          entityType: "erp_sync_log",
+          entityId: logId,
+          entityName: `Sync Log Retry: ${syncLog.entityType || logId}`,
+        },
+      });
+    }
+
     const updated = await prisma.erpSyncLog.findFirst({
       where: { id: logId, tenantId, deletedAt: null },
     });
