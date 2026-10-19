@@ -4,6 +4,8 @@ import * as ErpWebhookService from "@/modules/erp/services/erp-webhook.service.j
 import {
   sendSuccess,
   sendTooManyRequests,
+  sendUnauthorized,
+  sendBadRequest,
 } from "@/common/utils/response.util.js";
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
@@ -115,17 +117,25 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
         );
         const errorMessage = (err as Error).message;
         if (errorMessage === "UNAUTHORIZED") {
-          throw fastify.httpErrors.unauthorized(
+          return sendUnauthorized(
+            reply,
+            "UNAUTHORIZED",
             "Invalid webhook signature or unconfigured secret",
           );
         }
         if (errorMessage === "REPLAY_ATTACK") {
-          throw fastify.httpErrors.badRequest(
+          return sendBadRequest(
+            reply,
+            "REPLAY_ATTACK",
             "Webhook request expired (replay protection)",
           );
         }
         if (errorMessage === "INVALID_PROVIDER") {
-          throw fastify.httpErrors.badRequest("Unsupported ERP provider");
+          return sendBadRequest(
+            reply,
+            "INVALID_PROVIDER",
+            "Unsupported ERP provider",
+          );
         }
         throw err;
       }
