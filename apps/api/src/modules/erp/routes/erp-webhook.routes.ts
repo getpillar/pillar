@@ -19,7 +19,10 @@ const webhookQuerySchema = z.object({
 const erpWebhookRateLimiter = new RateLimiter(60, 60 * 1000, "rl:erp-webhook:");
 
 export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post(
+  fastify.post<{
+    Params: z.infer<typeof webhookParamSchema>;
+    Querystring: z.infer<typeof webhookQuerySchema>;
+  }>(
     "/:provider",
     {
       config: {
@@ -29,9 +32,16 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
           timeWindow: "1 minute",
         },
       },
+      schema: {
+        tags: ["ERP Webhooks"],
+        summary: "Process inbound ERP webhook event",
+        params: webhookParamSchema,
+        querystring: webhookQuerySchema,
+      },
     },
     async (request, reply) => {
       if (!(await erpWebhookRateLimiter.check(request.ip))) {
+        request.log.warn({ ip: request.ip }, "ERP webhook rate limit exceeded");
         return sendTooManyRequests(
           reply,
           "TOO_MANY_REQUESTS",
@@ -74,6 +84,11 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
         (request.headers["x-connection-id"] as string | undefined) ||
         query.connectionId;
 
+      request.log.info(
+        { provider, tenantId, connectionId, deliveryId },
+        "Inbound ERP webhook received",
+      );
+
       try {
         const result = await ErpWebhookService.processWebhook({
           provider,
@@ -84,11 +99,20 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
           connectionId,
           body: request.body,
           rawBody: request.rawBody,
-          logger: fastify.log,
+          logger: request.log,
         });
+
+        request.log.info(
+          { provider, tenantId, connectionId, deliveryId, result: result.data },
+          "Inbound ERP webhook processed successfully",
+        );
 
         return sendSuccess(reply, result.data);
       } catch (err: unknown) {
+        request.log.warn(
+          { provider, tenantId, connectionId, deliveryId, err },
+          "Inbound ERP webhook processing failed",
+        );
         const errorMessage = (err as Error).message;
         if (errorMessage === "UNAUTHORIZED") {
           throw fastify.httpErrors.unauthorized(

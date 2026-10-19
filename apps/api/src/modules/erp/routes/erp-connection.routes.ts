@@ -166,7 +166,11 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = requireUserId(request);
       const { logId } = request.params as { logId: string };
 
-      const result = await ErpConnectionService.retrySyncLog(logId, tenantId);
+      const result = await ErpConnectionService.retrySyncLog(
+        logId,
+        tenantId,
+        userId,
+      );
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Sync Log");
@@ -399,7 +403,11 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = requireUserId(request);
       const { id } = request.params as { id: string };
 
-      const result = await ErpConnectionService.testConnection(id, tenantId);
+      const result = await ErpConnectionService.testConnection(
+        id,
+        tenantId,
+        userId,
+      );
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Connection");
@@ -443,7 +451,11 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
       const userId = requireUserId(request);
       const { id } = request.params as { id: string };
 
-      const result = await ErpConnectionService.syncConnection(id, tenantId);
+      const result = await ErpConnectionService.syncConnection(
+        id,
+        tenantId,
+        userId,
+      );
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Connection");
