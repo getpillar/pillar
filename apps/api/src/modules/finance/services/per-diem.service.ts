@@ -12,6 +12,10 @@ export const calculatePerDiem = async (data: Record<string, unknown>) => {
   const start = new Date(data.startDate as string);
   const end = new Date(data.endDate as string);
 
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) {
+    return { error: "BAD_REQUEST" };
+  }
+
   const diffTime = Math.abs(end.getTime() - start.getTime());
   const totalDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
@@ -56,7 +60,7 @@ export const getProjectPerDiemRecords = async (
   const skip = (page - 1) * limit;
 
   const records = await prisma.perDiemRecord.findMany({
-    where: { tenantId, projectId },
+    where: { tenantId, projectId, deletedAt: null },
     orderBy: { startDate: "desc" },
     take: limit,
     skip,
@@ -124,8 +128,8 @@ export const createPerDiemRecord = async (params: {
 };
 
 export const submitPerDiemRecord = async (id: string, tenantId: string) => {
-  const record = await prisma.perDiemRecord.findUnique({
-    where: { id, tenantId },
+  const record = await prisma.perDiemRecord.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!record) {
@@ -133,7 +137,7 @@ export const submitPerDiemRecord = async (id: string, tenantId: string) => {
   }
 
   const updatedRecord = await prisma.perDiemRecord.update({
-    where: { id, tenantId },
+    where: { id },
     data: {
       status: "submitted",
       submittedAt: new Date(),
@@ -148,8 +152,8 @@ export const approvePerDiemRecord = async (
   tenantId: string,
   userId: string,
 ) => {
-  const record = await prisma.perDiemRecord.findUnique({
-    where: { id, tenantId },
+  const record = await prisma.perDiemRecord.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!record) {
@@ -157,7 +161,7 @@ export const approvePerDiemRecord = async (
   }
 
   const updatedRecord = await prisma.perDiemRecord.update({
-    where: { id, tenantId },
+    where: { id },
     data: {
       status: "approved",
       approvedBy: userId,
@@ -169,16 +173,19 @@ export const approvePerDiemRecord = async (
 };
 
 export const deletePerDiemRecord = async (id: string, tenantId: string) => {
-  const record = await prisma.perDiemRecord.findUnique({
-    where: { id, tenantId },
+  const record = await prisma.perDiemRecord.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!record) {
     return { error: "NOT_FOUND" };
   }
 
-  await prisma.perDiemRecord.delete({
-    where: { id, tenantId },
+  await prisma.perDiemRecord.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: {
+      deletedAt: new Date(),
+    },
   });
 
   return { data: true };
