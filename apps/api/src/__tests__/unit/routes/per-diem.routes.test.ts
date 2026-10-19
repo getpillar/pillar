@@ -101,6 +101,18 @@ describe("Per-Diem Routes — Tenant Guard & Protection", () => {
       expect(res.json().data).toEqual(mockRate);
       expect(PerDiemService.getGsaRates).toHaveBeenCalledWith("10001");
     });
+
+    it("rejects invalid zip code format (400 BAD_REQUEST)", async () => {
+      currentTenantId = mockTenantId;
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/per-diem/rates/invalid-zip",
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(PerDiemService.getGsaRates).not.toHaveBeenCalled();
+    });
   });
 
   describe("POST /per-diem/calculate", () => {
@@ -177,20 +189,20 @@ describe("Per-Diem Routes — Tenant Guard & Protection", () => {
     });
   });
 
-  describe("GET /per-diem/project/:projectId", () => {
+  describe("GET /per-diem/projects/:projectId", () => {
     it("rejects request without tenant context", async () => {
       currentTenantId = undefined;
 
       const res = await app.inject({
         method: "GET",
-        url: `/per-diem/project/${mockProjectId}`,
+        url: `/per-diem/projects/${mockProjectId}`,
       });
 
       expect(res.statusCode).toBe(400);
       expect(res.json().error.code).toBe("NO_TENANT");
     });
 
-    it("returns project per diem records with valid tenant", async () => {
+    it("returns project per diem records with valid tenant using default pagination", async () => {
       currentTenantId = mockTenantId;
       vi.mocked(PerDiemService.getProjectPerDiemRecords).mockResolvedValueOnce({
         data: [{ id: mockRecordId }] as any,
@@ -198,14 +210,33 @@ describe("Per-Diem Routes — Tenant Guard & Protection", () => {
 
       const res = await app.inject({
         method: "GET",
-        url: `/per-diem/project/${mockProjectId}`,
+        url: `/per-diem/projects/${mockProjectId}`,
       });
 
       expect(res.statusCode).toBe(200);
       expect(PerDiemService.getProjectPerDiemRecords).toHaveBeenCalledWith(
         mockProjectId,
         mockTenantId,
-        { page: undefined, limit: undefined },
+        { page: 1, limit: 20 },
+      );
+    });
+
+    it("supports legacy /project/:projectId route alias", async () => {
+      currentTenantId = mockTenantId;
+      vi.mocked(PerDiemService.getProjectPerDiemRecords).mockResolvedValueOnce({
+        data: [{ id: mockRecordId }] as any,
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/per-diem/project/${mockProjectId}?page=2&limit=10`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(PerDiemService.getProjectPerDiemRecords).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+        { page: 2, limit: 10 },
       );
     });
   });
@@ -347,6 +378,21 @@ describe("Per-Diem Routes — Tenant Guard & Protection", () => {
   });
 
   describe("DELETE /per-diem/:id", () => {
+    it("rejects delete request without authenticated user (401 UNAUTHORIZED)", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = undefined;
+      currentRole = Role.Admin;
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/per-diem/${mockRecordId}`,
+      });
+
+      expect(res.statusCode).toBe(401);
+      expect(res.json().error.code).toBe("UNAUTHORIZED");
+      expect(PerDiemService.deletePerDiemRecord).not.toHaveBeenCalled();
+    });
+
     it("rejects delete request when user is Manager", async () => {
       currentTenantId = mockTenantId;
       currentUserId = mockUserId;
@@ -358,6 +404,38 @@ describe("Per-Diem Routes — Tenant Guard & Protection", () => {
       });
 
       expect(res.statusCode).toBe(403);
+    });
+
+    it("rejects delete request when id is not a valid UUID", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentRole = Role.Admin;
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: "/per-diem/not-a-uuid",
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(PerDiemService.deletePerDiemRecord).not.toHaveBeenCalled();
+    });
+
+    it("returns 404 when record to delete is not found", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentRole = Role.Admin;
+
+      vi.mocked(PerDiemService.deletePerDiemRecord).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      } as any);
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/per-diem/${mockRecordId}`,
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json().error.code).toBe("NOT_FOUND");
     });
 
     it("deletes per diem record when user is Admin", async () => {

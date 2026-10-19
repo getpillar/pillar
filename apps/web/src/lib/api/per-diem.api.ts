@@ -24,7 +24,7 @@ export const perDiemApi = {
 
   getRecords: async (projectId: string) => {
     const { data } = await api.get<{ data: PerDiemRecordDTO[] }>(
-      `/per-diem/project/${projectId}`,
+      `/per-diem/projects/${projectId}`,
     );
     return data;
   },
