@@ -611,6 +611,38 @@ describe("Rank 11: Missing Soft-Delete Filter on findMany and Aggregate Queries"
           }),
         }),
       );
+
+      await SafetyIncidentService.getSafetyIncidentsByProject(
+        "proj-1",
+        "tenant-1",
+        {
+          type: "near_miss",
+        },
+      );
+      expect(prisma.safetyIncident.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+            incidentType: "near_miss",
+          }),
+        }),
+      );
+
+      await SafetyIncidentService.deleteSafetyIncident("inc-1", "tenant-1");
+      expect(prisma.safetyIncident.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: "inc-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+          data: expect.objectContaining({
+            deletedAt: expect.any(Date),
+          }),
+        }),
+      );
     });
   });
 });
