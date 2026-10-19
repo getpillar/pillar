@@ -89,48 +89,49 @@ const getSafetyIncidentsQuerySchema = z.object({
 });
 
 export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
+  fastify.get(
+    "/",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Field Operations", "Safety Incidents"],
+        summary: "Get Safety Incidents",
+        querystring: getSafetyIncidentsQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const query = getSafetyIncidentsQuerySchema.parse(request.query);
 
-    const queryResult = getSafetyIncidentsQuerySchema.safeParse(request.query);
-    if (!queryResult.success) {
-      return sendBadRequest(
-        reply,
-        "VALIDATION_ERROR",
-        "Invalid query parameters",
+      const result = await SafetyIncidentService.getSafetyIncidents(
+        tenantId,
+        query,
       );
-    }
 
-    const result = await SafetyIncidentService.getSafetyIncidents(
-      tenantId,
-      queryResult.data,
-    );
-
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Field Operations", "Safety Incidents"],
+        summary: "Get Safety Incidents for a Project",
+        params: projectIdParamSchema,
+        querystring: getSafetyIncidentsQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-
-      const queryResult = getSafetyIncidentsQuerySchema.safeParse(
-        request.query,
-      );
-      if (!queryResult.success) {
-        return sendBadRequest(
-          reply,
-          "VALIDATION_ERROR",
-          "Invalid query parameters",
-        );
-      }
+      const query = getSafetyIncidentsQuerySchema.parse(request.query);
 
       const result = await SafetyIncidentService.getSafetyIncidentsByProject(
         projectId,
         tenantId,
-        queryResult.data,
+        query,
       );
 
       return sendSuccess(reply, result.data);
@@ -139,7 +140,14 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["Field Operations", "Safety Incidents"],
+        summary: "Get a Safety Incident by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -165,11 +173,15 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Field Operations", "Safety Incidents"],
+        summary: "Create a Safety Incident",
+        body: createIncidentSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
       const body = createIncidentSchema.parse(request.body);
 
       const result = await SafetyIncidentService.createSafetyIncident({
@@ -194,6 +206,12 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: ["Field Operations", "Safety Incidents"],
+        summary: "Update a Safety Incident",
+        params: idParamSchema,
+        body: updateIncidentSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -222,6 +240,11 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: ["Field Operations", "Safety Incidents"],
+        summary: "Investigate a Safety Incident",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -252,6 +275,12 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: ["Field Operations", "Safety Incidents"],
+        summary: "Resolve a Safety Incident",
+        params: idParamSchema,
+        body: resolveIncidentSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -284,6 +313,11 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: ["Field Operations", "Safety Incidents"],
+        summary: "Delete a Safety Incident",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

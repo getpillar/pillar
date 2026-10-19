@@ -30,9 +30,9 @@ export const getSafetyIncidents = async (
 export const getSafetyIncidentsByProject = async (
   projectId: string,
   tenantId: string,
-  params: { status?: string; severity?: string },
+  params: { status?: string; severity?: string; type?: string },
 ) => {
-  const { status, severity } = params;
+  const { status, severity, type } = params;
 
   const incidents = await prisma.safetyIncident.findMany({
     where: {
@@ -41,6 +41,7 @@ export const getSafetyIncidentsByProject = async (
       deletedAt: null,
       ...(status && { status }),
       ...(severity && { severity }),
+      ...(type && { incidentType: type }),
     },
     include: {
       reporter: { select: { id: true, name: true } },
@@ -81,7 +82,7 @@ export const createSafetyIncident = async (params: {
   const { tenantId, userId, incidentDate: incidentDateStr, ...body } = params;
 
   const project = await prisma.project.findFirst({
-    where: { id: body.projectId, tenantId },
+    where: { id: body.projectId, tenantId, deletedAt: null },
   });
   if (!project) {
     return { error: "NOT_FOUND" };
@@ -258,8 +259,9 @@ export const resolveSafetyIncident = async (
 };
 
 export const deleteSafetyIncident = async (id: string, tenantId: string) => {
-  const result = await prisma.safetyIncident.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.safetyIncident.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {
