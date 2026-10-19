@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { cacheService } from "@/plugins/cache.plugin.js";
 import type {
   CreateConnectionDTO,
   UpdateConnectionDTO,
@@ -14,10 +15,44 @@ import { logger } from "@/common/logger.js";
 
 const engine = new ErpSyncEngine(prisma);
 
+export const invalidateErpCaches = async (
+  tenantId: string,
+  connectionId?: string,
+) => {
+  if (connectionId) {
+    await cacheService.del(`erp-connection:${tenantId}:${connectionId}`);
+  }
+  await Promise.all([
+    cacheService.invalidateByTenantAndPattern(tenantId, "erp-connections:*"),
+    cacheService.invalidateByTenantAndPattern(tenantId, "erp-connection:*"),
+    cacheService.invalidateByTenantAndPattern(tenantId, "erp-mappings:*"),
+  ]);
+};
+
 export const getConnections = async (
   tenantId: string,
   query: Partial<ErpConnectionsQueryDTO> = {},
 ) => {
+  const cacheKey = cacheService.generateListCacheKey(
+    "erp-connections",
+    tenantId,
+    query as Record<string, unknown>,
+  );
+
+  const cached = await cacheService.get<{
+    data: unknown[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  }>(cacheKey);
+
+  if (cached) {
+    return cached;
+  }
+
   const page = query.page || 1;
   const limit = query.limit || 50;
   const skip = (page - 1) * limit;
@@ -39,7 +74,7 @@ export const getConnections = async (
     prisma.erpConnection.count({ where }),
   ]);
 
-  return {
+  const result = {
     data: connections,
     pagination: {
       page,
@@ -48,6 +83,10 @@ export const getConnections = async (
       totalPages: Math.ceil(total / limit),
     },
   };
+
+  await cacheService.set(cacheKey, result, 300);
+
+  return result;
 };
 
 export const createConnection = async (
@@ -56,11 +95,45 @@ export const createConnection = async (
   body: CreateConnectionDTO,
 ) => {
   const existing = await prisma.erpConnection.findFirst({
-    where: { tenantId, provider: body.provider, deletedAt: null },
+    where: { tenantId, provider: body.provider },
   });
 
-  if (existing) {
+  if (existing && existing.deletedAt === null) {
     return { error: "ALREADY_CONNECTED" as const };
+  }
+
+  if (existing && existing.deletedAt !== null) {
+    const reactivated = await prisma.erpConnection.update({
+      where: { id: existing.id },
+      data: {
+        displayName: body.displayName,
+        status: "disconnected",
+        credentials: body.credentials,
+        refreshToken: body.refreshToken,
+        webhookSecret: body.webhookSecret,
+        syncConfig: body.syncConfig
+          ? JSON.parse(JSON.stringify(body.syncConfig))
+          : {},
+        connectedBy: userId,
+        connectedAt: new Date(),
+        deletedAt: null,
+      },
+    });
+
+    await prisma.activityLog.create({
+      data: {
+        tenantId,
+        userId,
+        action: "created",
+        entityType: "erp_connection",
+        entityId: reactivated.id,
+        entityName: `${reactivated.provider}: ${reactivated.displayName}`,
+      },
+    });
+
+    await invalidateErpCaches(tenantId, reactivated.id);
+
+    return { data: reactivated };
   }
 
   const connection = await prisma.erpConnection.create({
@@ -91,10 +164,18 @@ export const createConnection = async (
     },
   });
 
+  await invalidateErpCaches(tenantId, connection.id);
+
   return { data: connection };
 };
 
 export const getConnectionById = async (id: string, tenantId: string) => {
+  const cacheKey = `erp-connection:${tenantId}:${id}`;
+  const cached = await cacheService.get<Record<string, unknown>>(cacheKey);
+  if (cached) {
+    return { data: cached };
+  }
+
   const connection = await prisma.erpConnection.findFirst({
     where: { id, tenantId, deletedAt: null },
     include: {
@@ -109,6 +190,8 @@ export const getConnectionById = async (id: string, tenantId: string) => {
   if (!connection) {
     return { error: "NOT_FOUND" as const };
   }
+
+  await cacheService.set(cacheKey, connection, 300);
 
   return { data: connection };
 };
@@ -156,6 +239,8 @@ export const updateConnection = async (
     },
   });
 
+  await invalidateErpCaches(tenantId, id);
+
   return { data: updated };
 };
 
@@ -172,13 +257,20 @@ export const deleteConnection = async (
     return { error: "NOT_FOUND" as const };
   }
 
-  await prisma.erpConnection.update({
-    where: { id },
-    data: {
-      deletedAt: new Date(),
-      status: "disconnected",
-    },
-  });
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.erpConnection.update({
+      where: { id },
+      data: {
+        deletedAt: now,
+        status: "disconnected",
+      },
+    }),
+    prisma.erpEntityMapping.updateMany({
+      where: { erpConnectionId: id, tenantId, deletedAt: null },
+      data: { deletedAt: now },
+    }),
+  ]);
 
   if (userId) {
     await prisma.activityLog.create({
@@ -192,6 +284,8 @@ export const deleteConnection = async (
       },
     });
   }
+
+  await invalidateErpCaches(tenantId, id);
 
   return { data: true };
 };
@@ -214,6 +308,7 @@ export const testConnection = async (id: string, tenantId: string) => {
         where: { id },
         data: { status: "connected" },
       });
+      await invalidateErpCaches(tenantId, id);
     }
 
     return {
@@ -236,6 +331,7 @@ export const testConnection = async (id: string, tenantId: string) => {
       where: { id },
       data: { status: "error" },
     });
+    await invalidateErpCaches(tenantId, id);
 
     return {
       error: "CONNECTION_FAILED" as const,
@@ -255,9 +351,11 @@ export const syncConnection = async (id: string, tenantId: string) => {
 
   try {
     await engine.syncConnection(id, tenantId);
+    await invalidateErpCaches(tenantId, id);
     return { data: true };
   } catch (err: unknown) {
     logger.error(err, "ERP connection sync failed");
+    await invalidateErpCaches(tenantId, id);
     const msg = err instanceof Error ? err.message : "Sync failed";
     return { error: msg };
   }
@@ -356,12 +454,14 @@ export const retrySyncLog = async (logId: string, tenantId: string) => {
 
   try {
     await engine.syncConnection(syncLog.erpConnectionId, tenantId);
+    await invalidateErpCaches(tenantId, syncLog.erpConnectionId);
     const updated = await prisma.erpSyncLog.findFirst({
       where: { id: logId, tenantId, deletedAt: null },
     });
     return { data: updated || syncLog };
   } catch (err: unknown) {
     logger.error(err, "ERP sync log retry failed");
+    await invalidateErpCaches(tenantId, syncLog.erpConnectionId);
     const errorMessage = err instanceof Error ? err.message : "Retry failed";
     return { error: errorMessage };
   }
@@ -421,20 +521,58 @@ export const resolveSyncConflict = async (
     },
   });
 
+  await invalidateErpCaches(tenantId, syncLog.erpConnectionId);
+
   return { data: updated };
 };
+
+export type GetEntityMappingsResult =
+  | {
+      error: "NOT_FOUND";
+      data?: never;
+      pagination?: never;
+    }
+  | {
+      error?: never;
+      data: unknown[];
+      pagination: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+      };
+    };
 
 export const getEntityMappings = async (
   connectionId: string,
   tenantId: string,
   query: Partial<EntityMappingsQueryDTO> = {},
-) => {
+): Promise<GetEntityMappingsResult> => {
   const connection = await prisma.erpConnection.findFirst({
     where: { id: connectionId, tenantId, deletedAt: null },
   });
 
   if (!connection) {
-    return { error: "NOT_FOUND" as const };
+    return { error: "NOT_FOUND" };
+  }
+
+  const cacheKey = cacheService.generateListCacheKey("erp-mappings", tenantId, {
+    connectionId,
+    ...query,
+  } as Record<string, unknown>);
+
+  const cached = await cacheService.get<{
+    data: unknown[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  }>(cacheKey);
+
+  if (cached) {
+    return cached;
   }
 
   const page = query.page || 1;
@@ -467,7 +605,7 @@ export const getEntityMappings = async (
     prisma.erpEntityMapping.count({ where }),
   ]);
 
-  return {
+  const result = {
     data: items,
     pagination: {
       page,
@@ -476,6 +614,10 @@ export const getEntityMappings = async (
       totalPages: Math.ceil(total / limit),
     },
   };
+
+  await cacheService.set(cacheKey, result, 300);
+
+  return result;
 };
 
 export const createEntityMapping = async (
@@ -532,6 +674,8 @@ export const createEntityMapping = async (
     },
   });
 
+  await invalidateErpCaches(tenantId, connectionId);
+
   return { data: mapping };
 };
 
@@ -565,6 +709,8 @@ export const deleteEntityMapping = async (
       },
     });
   }
+
+  await invalidateErpCaches(tenantId, existing.erpConnectionId);
 
   return { data: true };
 };
