@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { z } from "zod";
 import {
   Role,
   CreateCheckRunSchema,
@@ -19,22 +20,69 @@ import {
   sendConflict,
   sendBadRequest,
 } from "@/common/utils/response.util.js";
+import {
+  idParamSchema,
+  paginationQuerySchema,
+} from "@/common/schemas/common.schema.js";
+
+const checkRunTags = ["Finance", "Check Runs"];
+
+const checkRunItemParamSchema = z.object({
+  id: z.string().uuid("Invalid check run ID"),
+  itemId: z.string().uuid("Invalid check run item ID"),
+});
 
 export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
-    const query = (request.query as { page?: number; limit?: number }) || {};
+  fastify.get(
+    "/",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: checkRunTags,
+        summary: "Get Check Runs",
+        querystring: paginationQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const query = paginationQuerySchema.parse(request.query ?? {});
 
-    const result = await CheckRunService.getCheckRuns(tenantId, query);
+      const result = await CheckRunService.getCheckRuns(tenantId, query);
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/pending-payables",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: checkRunTags,
+        summary: "Get Pending Payables for Check Runs",
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+
+      const result = await CheckRunService.getPendingPayables(tenantId);
+
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: checkRunTags,
+        summary: "Get a Check Run by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await CheckRunService.getCheckRunById(id, tenantId);
@@ -56,6 +104,11 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: checkRunTags,
+        summary: "Create a Check Run",
+        body: CreateCheckRunSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -89,9 +142,15 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: checkRunTags,
+        summary: "Add an Item to a Check Run",
+        params: idParamSchema,
+        body: AddCheckRunItemSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const body = AddCheckRunItemSchema.parse(request.body);
@@ -114,9 +173,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: checkRunTags,
+        summary: "Approve a Check Run",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
@@ -142,9 +206,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: checkRunTags,
+        summary: "Process a Check Run",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await CheckRunService.processCheckRun(id, tenantId);
@@ -173,9 +242,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: checkRunTags,
+        summary: "Clear an Individual Check Run Item",
+        params: checkRunItemParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id, itemId } = request.params as { id: string; itemId: string };
+      const { id, itemId } = checkRunItemParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await CheckRunService.clearCheckRunItem(
@@ -210,9 +284,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: checkRunTags,
+        summary: "Clear All Items in a Check Run",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await CheckRunService.clearAllCheckRunItems(id, tenantId);
@@ -227,9 +306,20 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id/items/:itemId",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+      schema: {
+        tags: checkRunTags,
+        summary: "Delete an Item from a Check Run",
+        params: checkRunItemParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { id, itemId } = request.params as { id: string; itemId: string };
+      const { id, itemId } = checkRunItemParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await CheckRunService.deleteCheckRunItem(
@@ -243,18 +333,6 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendSuccess(reply, null);
-    },
-  );
-
-  fastify.get(
-    "/pending-payables",
-    { preHandler: [requireTenant] },
-    async (request, reply) => {
-      const tenantId = requireTenantId(request);
-
-      const result = await CheckRunService.getPendingPayables(tenantId);
-
-      return sendSuccess(reply, result.data);
     },
   );
 };

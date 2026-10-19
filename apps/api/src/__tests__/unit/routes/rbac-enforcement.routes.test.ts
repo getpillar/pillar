@@ -101,6 +101,7 @@ vi.mock("@/modules/finance/services/check-run.service.js", () => ({
   clearAllCheckRunItems: vi
     .fn()
     .mockResolvedValue({ data: { id: "mock-cr-id", status: "completed" } }),
+  deleteCheckRunItem: vi.fn().mockResolvedValue({ data: true }),
 }));
 
 describe("Route-Level RBAC Enforcement Suite", () => {
@@ -381,7 +382,7 @@ describe("Route-Level RBAC Enforcement Suite", () => {
       currentRole = Role.Viewer;
       const res = await app.inject({
         method: "POST",
-        url: "/check-runs/mock-cr-id/items/mock-item-id/clear",
+        url: `/check-runs/${mockItemId}/items/${mockItemId}/clear`,
       });
 
       expect(res.statusCode).toBe(403);
@@ -391,7 +392,7 @@ describe("Route-Level RBAC Enforcement Suite", () => {
       currentRole = Role.Manager;
       const res = await app.inject({
         method: "POST",
-        url: "/check-runs/mock-cr-id/items/mock-item-id/clear",
+        url: `/check-runs/${mockItemId}/items/${mockItemId}/clear`,
       });
 
       expect(res.statusCode).toBe(200);
@@ -402,7 +403,7 @@ describe("Route-Level RBAC Enforcement Suite", () => {
       currentRole = Role.Viewer;
       const res = await app.inject({
         method: "POST",
-        url: "/check-runs/mock-cr-id/clear-all",
+        url: `/check-runs/${mockItemId}/clear-all`,
       });
 
       expect(res.statusCode).toBe(403);
@@ -412,11 +413,31 @@ describe("Route-Level RBAC Enforcement Suite", () => {
       currentRole = Role.Admin;
       const res = await app.inject({
         method: "POST",
-        url: "/check-runs/mock-cr-id/clear-all",
+        url: `/check-runs/${mockItemId}/clear-all`,
       });
 
       expect(res.statusCode).toBe(200);
       expect(res.json().data.status).toBe("completed");
+    });
+
+    it("rejects Manager from deleting a check run item (requires Owner, Admin) with 403", async () => {
+      currentRole = Role.Manager;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/check-runs/${mockItemId}/items/${mockItemId}`,
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("allows Admin to delete a check run item with 200", async () => {
+      currentRole = Role.Admin;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/check-runs/${mockItemId}/items/${mockItemId}`,
+      });
+
+      expect(res.statusCode).toBe(200);
     });
   });
 });
