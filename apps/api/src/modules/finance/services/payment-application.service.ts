@@ -3,6 +3,7 @@ import type {
   CreatePaymentApplication,
   PaymentApplicationStatus,
 } from "@pillar/shared";
+import PdfPrinter from "pdfmake";
 import { generateSequenceInt } from "@/common/utils/sequence.util.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 import { reportsQueue } from "@/common/queues.js";
@@ -445,6 +446,191 @@ export const seedNextPaymentApplication = async (
         workCompletedThisPeriod: 0,
         materialsPresentlyStored: 0,
       })),
+    },
+  };
+};
+
+export const generatePaymentApplicationPdf = async (
+  id: string,
+  tenantId: string,
+) => {
+  const payApp = await prisma.paymentApplication.findUnique({
+    where: { id, tenantId },
+    include: {
+      project: {
+        include: {
+          tenant: { select: { name: true } },
+          contacts: {
+            where: {
+              deletedAt: null,
+              role: {
+                in: [
+                  "Owner",
+                  "owner",
+                  "Client",
+                  "client",
+                  "Developer",
+                  "developer",
+                ],
+              },
+            },
+            orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+          },
+        },
+      },
+      subcontractor: true,
+      lineItems: true,
+    },
+  });
+
+  if (!payApp || payApp.deletedAt) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  // Resolve dynamic owner name from project directory contacts, tenant name, or fallback
+  const ownerContact = payApp.project.contacts?.[0];
+  const ownerName =
+    ownerContact?.company ||
+    ownerContact?.name ||
+    payApp.project.tenant?.name ||
+    "Project Owner";
+
+  // Resolve dynamic submitting contractor name from subcontractor profile, tenant name, or fallback
+  const contractorName =
+    payApp.subcontractor?.companyName ||
+    payApp.subcontractor?.contactName ||
+    payApp.project.tenant?.name ||
+    "General Contractor";
+
+  // Setup basic standard fonts for pdfmake
+  const fonts = {
+    Helvetica: {
+      normal: "Helvetica",
+      bold: "Helvetica-Bold",
+      italics: "Helvetica-Oblique",
+      bolditalics: "Helvetica-BoldOblique",
+    },
+  };
+  const printer = new (PdfPrinter as unknown as new (fonts: unknown) => {
+    createPdfKitDocument: (docDefinition: unknown) => NodeJS.ReadableStream;
+  })(fonts);
+
+  const docDefinition: Record<string, unknown> = {
+    defaultStyle: { font: "Helvetica", fontSize: 10 },
+    content: [
+      {
+        text: "APPLICATION AND CERTIFICATE FOR PAYMENT",
+        style: "header",
+        alignment: "center",
+        margin: [0, 0, 0, 20],
+      },
+      {
+        columns: [
+          {
+            width: "50%",
+            text: `TO OWNER: ${ownerName}\nPROJECT: ${payApp.project.name}\nAPPLICATION NO: ${payApp.applicationNumber}`,
+          },
+          {
+            width: "50%",
+            text: `FROM CONTRACTOR: ${contractorName}\nPERIOD TO: ${payApp.periodEnd.toISOString().split("T")[0]}\nPROJECT NOS: ${payApp.projectId.slice(0, 8)}`,
+          },
+        ],
+        margin: [0, 0, 0, 20],
+      },
+      {
+        text: "CONTRACTOR'S APPLICATION FOR PAYMENT",
+        style: "subheader",
+        margin: [0, 0, 0, 10],
+      },
+      {
+        table: {
+          widths: ["*", "20%"],
+          body: [
+            [
+              "1. ORIGINAL CONTRACT SUM",
+              `$${toNum(payApp.originalContractSum).toFixed(2)}`,
+            ],
+            [
+              "2. Net change by Change Orders",
+              `$${toNum(payApp.netChangeByChangeOrders).toFixed(2)}`,
+            ],
+            [
+              "3. CONTRACT SUM TO DATE (Line 1 ± 2)",
+              `$${toNum(payApp.contractSumToDate).toFixed(2)}`,
+            ],
+            [
+              "4. TOTAL COMPLETED & STORED TO DATE",
+              `$${toNum(payApp.totalCompletedAndStored).toFixed(2)}`,
+            ],
+            [
+              `5. RETAINAGE (${toNum(payApp.retainagePercentage)}% of Completed Work)`,
+              `$${toNum(payApp.totalRetainage).toFixed(2)}`,
+            ],
+            [
+              "6. TOTAL EARNED LESS RETAINAGE (Line 4 Less Line 5 Total)",
+              `$${toNum(payApp.totalEarnedLessRetainage).toFixed(2)}`,
+            ],
+            [
+              "7. LESS PREVIOUS CERTIFICATES FOR PAYMENT",
+              `$${toNum(payApp.lessPreviousCertificates).toFixed(2)}`,
+            ],
+            [
+              "8. CURRENT PAYMENT DUE",
+              `$${toNum(payApp.currentPaymentDue).toFixed(2)}`,
+            ],
+            [
+              "9. BALANCE TO FINISH, INCLUDING RETAINAGE",
+              `$${toNum(payApp.balanceToFinish).toFixed(2)}`,
+            ],
+          ],
+        },
+      },
+      {
+        text: "\nCONTINUATION SHEET",
+        style: "subheader",
+        margin: [0, 20, 0, 10],
+      },
+      {
+        table: {
+          headerRows: 1,
+          widths: ["*", 60, 60, 60, 60, 50, 60, 60],
+          body: [
+            [
+              "DESCRIPTION OF WORK",
+              "SCHEDULED VALUE",
+              "PREVIOUS COMPLETED",
+              "COMPLETED THIS PERIOD",
+              "PRESENTLY STORED",
+              "% COMP",
+              "BALANCE TO FINISH",
+              "RETAINAGE",
+            ],
+            ...payApp.lineItems.map((li) => [
+              li.description,
+              toNum(li.scheduledValue).toFixed(2),
+              toNum(li.workCompletedFromPrevious).toFixed(2),
+              toNum(li.workCompletedThisPeriod).toFixed(2),
+              toNum(li.materialsPresentlyStored).toFixed(2),
+              toNum(li.percentageComplete).toFixed(1) + "%",
+              toNum(li.balanceToFinish).toFixed(2),
+              toNum(li.retainage).toFixed(2),
+            ]),
+          ],
+        },
+      },
+    ],
+    styles: {
+      header: { fontSize: 18, bold: true },
+      subheader: { fontSize: 14, bold: true },
+    },
+  };
+
+  const pdfDoc = printer.createPdfKitDocument(docDefinition);
+
+  return {
+    data: {
+      pdfDoc,
+      filename: `Payment_Application_${payApp.applicationNumber}.pdf`,
     },
   };
 };
