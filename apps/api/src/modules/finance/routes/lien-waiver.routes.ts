@@ -27,7 +27,7 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const filterQuerySchema = z.object({
+export const lienWaiverFilterQuerySchema = z.object({
   status: z.string().optional(),
   type: z.string().optional(),
   vendorId: z.string().uuid().optional(),
@@ -35,15 +35,27 @@ const filterQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
+const lienWaiverTags = ["Finance", "Lien Waivers"];
+
 export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
-  // GET /finance/projects/:projectId/lien-waivers
+  // 1. GET /projects/:projectId/lien-waivers
   fastify.get(
     "/projects/:projectId/lien-waivers",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: lienWaiverTags,
+        summary: "Get Project Lien Waivers",
+        params: projectIdParamSchema,
+        querystring: lienWaiverFilterQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = filterQuerySchema.parse(request.query || {});
+      const query = (request.query || {}) as z.infer<
+        typeof lienWaiverFilterQuerySchema
+      >;
 
       const result = await LienWaiverService.getProjectLienWaivers(
         projectId,
@@ -55,10 +67,17 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // GET /finance/lien-waivers/:id
+  // 2. GET /lien-waivers/:id
   fastify.get(
     "/lien-waivers/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: lienWaiverTags,
+        summary: "Get Lien Waiver by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -72,7 +91,7 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // POST /finance/projects/:projectId/lien-waivers
+  // 3. POST /projects/:projectId/lien-waivers
   fastify.post(
     "/projects/:projectId/lien-waivers",
     {
@@ -82,6 +101,12 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: lienWaiverTags,
+        summary: "Create Lien Waiver",
+        params: projectIdParamSchema,
+        body: createLienWaiverSchema,
+      },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
@@ -111,7 +136,7 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // POST /finance/lien-waivers/:id/request-signature
+  // 4. POST /lien-waivers/:id/request-signature
   fastify.post(
     "/lien-waivers/:id/request-signature",
     {
@@ -120,6 +145,11 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: lienWaiverTags,
+        summary: "Request Signature for Lien Waiver",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -148,7 +178,7 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // POST /finance/lien-waivers/:id/sign
+  // 5. POST /lien-waivers/:id/sign
   fastify.post(
     "/lien-waivers/:id/sign",
     {
@@ -157,6 +187,12 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: lienWaiverTags,
+        summary: "Sign Lien Waiver",
+        params: idParamSchema,
+        body: signLienWaiverSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -187,7 +223,7 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // POST /finance/lien-waivers/:id/convert-to-unconditional
+  // 6. POST /lien-waivers/:id/convert-to-unconditional
   fastify.post(
     "/lien-waivers/:id/convert-to-unconditional",
     {
@@ -196,12 +232,18 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: lienWaiverTags,
+        summary: "Convert Lien Waiver to Unconditional",
+        params: idParamSchema,
+        body: convertLienWaiverSchema.nullish(),
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-      const body = convertLienWaiverSchema.parse(request.body || {});
+      const body = convertLienWaiverSchema.parse(request.body || {}) ?? {};
 
       const result = await LienWaiverService.convertLienWaiverToUnconditional(
         id,
@@ -226,7 +268,7 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // POST /finance/lien-waivers/:id/reject
+  // 7. POST /lien-waivers/:id/reject
   fastify.post(
     "/lien-waivers/:id/reject",
     {
@@ -235,6 +277,12 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: lienWaiverTags,
+        summary: "Reject Lien Waiver",
+        params: idParamSchema,
+        body: rejectLienWaiverSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -257,15 +305,20 @@ export const lienWaiverRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // DELETE /finance/lien-waivers/:id
+  // 8. DELETE /lien-waivers/:id
   fastify.delete(
     "/lien-waivers/:id",
     {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: lienWaiverTags,
+        summary: "Delete Lien Waiver",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
