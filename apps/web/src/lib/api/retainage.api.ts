@@ -9,11 +9,16 @@ import type {
 } from "@pillar/shared";
 
 export const retainageApi = {
-  getProjectRecords: (projectId: string) =>
-    api.get<RetainageRecordDTO[]>(`/retainage/project/${projectId}`),
+  getProjectRecords: (
+    projectId: string,
+    params?: { page?: number; limit?: number },
+  ) =>
+    api.get<RetainageRecordDTO[]>(`/retainage/projects/${projectId}`, {
+      params,
+    }),
 
   getProjectSummary: (projectId: string) =>
-    api.get<RetainageSummary>(`/retainage/project/${projectId}/summary`),
+    api.get<RetainageSummary>(`/retainage/projects/${projectId}/summary`),
 
   getRecord: (id: string) => api.get<RetainageRecordDTO>(`/retainage/${id}`),
 

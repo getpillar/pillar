@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, RouteHandlerMethod } from "fastify";
 import { z } from "zod";
 import {
   Role,
@@ -15,16 +15,47 @@ import {
   requireUserId,
 } from "@/plugins/tenant.plugin.js";
 import {
+  idParamSchema,
+  projectIdParamSchema,
+  paginationQuerySchema,
+} from "@/common/schemas/common.schema.js";
+import {
   sendSuccess,
   sendCreated,
   sendNotFound,
   sendBadRequest,
 } from "@/common/utils/response.util.js";
 
+export const releaseIdParamSchema = z.object({
+  releaseId: z.string().uuid("Invalid release ID"),
+});
+
+export const approveReleaseBodySchema = z
+  .object({
+    bypassConditions: z.boolean().optional(),
+  })
+  .nullish();
+
+export const markReleasePaidBodySchema = z
+  .object({
+    checkNumber: z.string().optional(),
+  })
+  .nullish();
+
+const retainageTags = ["Finance", "Retainage"];
+
 export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
+  // 1. Retainage Aging Report
   fastify.get(
     "/aging",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: retainageTags,
+        summary: "Get Retainage Aging Report",
+        querystring: RetainageAgingQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const query = RetainageAgingQuerySchema.parse(request.query || {});
@@ -38,45 +69,109 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 2. Project Retainage Records (standard + legacy alias)
+  const getProjectRetainageHandler: RouteHandlerMethod = async (
+    request,
+    reply,
+  ) => {
+    const { projectId } = projectIdParamSchema.parse(request.params);
+    const tenantId = requireTenantId(request);
+    const query = request.query as
+      | { page?: number; limit?: number }
+      | undefined;
+
+    const result = await RetainageService.getProjectRetainageRecords(
+      projectId,
+      tenantId,
+      query,
+    );
+
+    return sendSuccess(reply, result.data);
+  };
+
+  fastify.get(
+    "/projects/:projectId",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: retainageTags,
+        summary: "Get Project Retainage Records",
+        params: projectIdParamSchema,
+        querystring: paginationQuerySchema.optional(),
+      },
+    },
+    getProjectRetainageHandler,
+  );
+
   fastify.get(
     "/project/:projectId",
-    { preHandler: [requireTenant] },
-    async (request, reply) => {
-      const { projectId } = request.params as { projectId: string };
-      const tenantId = requireTenantId(request);
-      const query = (request.query as { page?: number; limit?: number }) || {};
-
-      const result = await RetainageService.getProjectRetainageRecords(
-        projectId,
-        tenantId,
-        query,
-      );
-
-      return sendSuccess(reply, result.data);
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: retainageTags,
+        summary: "Get Project Retainage Records (legacy alias)",
+        params: projectIdParamSchema,
+        querystring: paginationQuerySchema.optional(),
+      },
     },
+    getProjectRetainageHandler,
+  );
+
+  // 3. Project Retainage Summary (standard + legacy alias)
+  const getProjectSummaryHandler: RouteHandlerMethod = async (
+    request,
+    reply,
+  ) => {
+    const { projectId } = projectIdParamSchema.parse(request.params);
+    const tenantId = requireTenantId(request);
+
+    const result = await RetainageService.getProjectRetainageSummary(
+      projectId,
+      tenantId,
+    );
+
+    return sendSuccess(reply, result.data);
+  };
+
+  fastify.get(
+    "/projects/:projectId/summary",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: retainageTags,
+        summary: "Get Project Retainage Summary",
+        params: projectIdParamSchema,
+      },
+    },
+    getProjectSummaryHandler,
   );
 
   fastify.get(
     "/project/:projectId/summary",
-    { preHandler: [requireTenant] },
-    async (request, reply) => {
-      const { projectId } = request.params as { projectId: string };
-      const tenantId = requireTenantId(request);
-
-      const result = await RetainageService.getProjectRetainageSummary(
-        projectId,
-        tenantId,
-      );
-
-      return sendSuccess(reply, result.data);
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: retainageTags,
+        summary: "Get Project Retainage Summary (legacy alias)",
+        params: projectIdParamSchema,
+      },
     },
+    getProjectSummaryHandler,
   );
 
+  // 4. Retainage Record by ID
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: retainageTags,
+        summary: "Get Retainage Record by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await RetainageService.getRetainageRecordById(
@@ -92,6 +187,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 5. Create Retainage Record
   fastify.post(
     "/",
     {
@@ -101,6 +197,11 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: retainageTags,
+        summary: "Create Retainage Record",
+        body: CreateRetainageRecordSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -118,6 +219,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 6. Request Retainage Release
   fastify.post(
     "/:id/releases",
     {
@@ -127,9 +229,15 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
         fastify.requireIdempotency,
       ],
+      schema: {
+        tags: retainageTags,
+        summary: "Request Retainage Release",
+        params: idParamSchema,
+        body: RequestRetainageReleaseSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
@@ -161,6 +269,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 7. Approve Retainage Release
   fastify.post(
     "/releases/:releaseId/approve",
     {
@@ -169,14 +278,19 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: retainageTags,
+        summary: "Approve Retainage Release",
+        params: releaseIdParamSchema,
+        body: approveReleaseBodySchema,
+      },
     },
     async (request, reply) => {
-      const { releaseId } = request.params as { releaseId: string };
+      const { releaseId } = releaseIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const bodySchema = z.object({ bypassConditions: z.boolean().optional() });
-      const body = bodySchema.safeParse(request.body).data || {};
+      const body = approveReleaseBodySchema.safeParse(request.body).data || {};
 
       const result = await RetainageService.approveRetainageRelease(
         releaseId,
@@ -213,6 +327,7 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 8. Mark Retainage Release Paid
   fastify.post(
     "/releases/:releaseId/mark-paid",
     {
@@ -221,13 +336,18 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: retainageTags,
+        summary: "Mark Retainage Release as Paid",
+        params: releaseIdParamSchema,
+        body: markReleasePaidBodySchema,
+      },
     },
     async (request, reply) => {
-      const { releaseId } = request.params as { releaseId: string };
+      const { releaseId } = releaseIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const schema = z.object({ checkNumber: z.string().optional() });
-      const body = schema.parse(request.body);
+      const body = markReleasePaidBodySchema.parse(request.body || {}) ?? {};
 
       const result = await RetainageService.markRetainageReleasePaid(
         releaseId,
