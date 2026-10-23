@@ -181,4 +181,19 @@ export const concretePourService = {
       },
     });
   },
+
+  async deletePour(id: string, tenantId: string) {
+    const existing = await prisma.concretePour.findFirst({
+      where: { id, tenantId, deletedAt: null },
+    });
+
+    if (!existing) {
+      return null;
+    }
+
+    return prisma.concretePour.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+  },
 };

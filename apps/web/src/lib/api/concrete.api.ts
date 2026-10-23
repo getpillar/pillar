@@ -51,6 +51,12 @@ export const concreteApi = {
     );
     return res.data.data;
   },
+  getPourById: async (pourId: string) => {
+    const res = await api.get<{ data: ConcretePour }>(
+      `/concrete-pours/${pourId}`,
+    );
+    return res.data.data;
+  },
   createPour: async (projectId: string, data: CreateConcretePourPayload) => {
     const res = await api.post<{ data: ConcretePour }>(
       `/projects/${projectId}/concrete-pours`,
@@ -59,11 +65,15 @@ export const concreteApi = {
     return res.data.data;
   },
   updatePour: async (pourId: string, data: UpdateConcretePourPayload) => {
-    const res = await api.put<{ data: ConcretePour }>(
+    const res = await api.patch<{ data: ConcretePour }>(
       `/concrete-pours/${pourId}`,
       data,
     );
     return res.data.data;
+  },
+  deletePour: async (pourId: string) => {
+    const res = await api.delete(`/concrete-pours/${pourId}`);
+    return res.data;
   },
 };
 
@@ -73,6 +83,14 @@ export const useConcretePours = (projectId: string) => {
     queryKey: ["projects", projectId, "concrete-pours"],
     queryFn: () => concreteApi.getPours(projectId),
     enabled: !!projectId,
+  });
+};
+
+export const useConcretePour = (pourId: string) => {
+  return useQuery({
+    queryKey: ["concrete-pours", pourId],
+    queryFn: () => concreteApi.getPourById(pourId),
+    enabled: !!pourId,
   });
 };
 
@@ -99,6 +117,18 @@ export const useUpdateConcretePour = (projectId: string) => {
       pourId: string;
       data: UpdateConcretePourPayload;
     }) => concreteApi.updatePour(pourId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["projects", projectId, "concrete-pours"],
+      });
+    },
+  });
+};
+
+export const useDeleteConcretePour = (projectId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (pourId: string) => concreteApi.deletePour(pourId),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["projects", projectId, "concrete-pours"],
