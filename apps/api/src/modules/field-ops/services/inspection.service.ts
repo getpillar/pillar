@@ -242,7 +242,7 @@ export const requestReinspection = async (
   data: { scheduledDate: string; notes?: string },
 ) => {
   const existing = await prisma.inspection.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {

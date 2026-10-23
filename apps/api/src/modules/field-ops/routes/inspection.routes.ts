@@ -113,15 +113,42 @@ const getInspectionsQuerySchema = z.object({
     .optional(),
 });
 
+export const createInspectionFromTemplateSchema = z.object({
+  projectId: z.string().uuid(),
+  templateId: z.string(),
+  scheduledDate: z.string(),
+  location: z.string().optional(),
+  inspectorName: z.string().optional(),
+  inspectorCompany: z.string().optional(),
+});
+
+export const requestReinspectionSchema = z.object({
+  scheduledDate: z.string(),
+  notes: z.string().optional(),
+});
+
+const inspectionTags = ["Field Operations", "Inspections"];
+
 export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
+  // 1. GET /projects/:projectId
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: inspectionTags,
+        summary: "Get Inspections for Project",
+        params: projectIdParamSchema,
+        querystring: getInspectionsQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const queryResult = getInspectionsQuerySchema.safeParse(request.query);
+      const queryResult = getInspectionsQuerySchema.safeParse(
+        request.query || {},
+      );
       if (!queryResult.success) {
         return sendBadRequest(
           reply,
@@ -140,9 +167,17 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 2. GET /:id
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: inspectionTags,
+        summary: "Get Inspection by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -157,6 +192,7 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 3. POST /
   fastify.post(
     "/",
     {
@@ -165,6 +201,11 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: inspectionTags,
+        summary: "Create Inspection",
+        body: createInspectionSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -186,6 +227,7 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 4. PATCH /:id
   fastify.patch(
     "/:id",
     {
@@ -194,6 +236,12 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: inspectionTags,
+        summary: "Update Inspection",
+        params: idParamSchema,
+        body: updateInspectionSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -214,15 +262,23 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 5. GET /templates
   fastify.get(
     "/templates",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: inspectionTags,
+        summary: "Get Inspection Templates",
+      },
+    },
     async (_request, reply) => {
       const result = await InspectionService.getInspectionTemplates();
       return sendSuccess(reply, result.data);
     },
   );
 
+  // 6. POST /from-template
   fastify.post(
     "/from-template",
     {
@@ -231,21 +287,16 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: inspectionTags,
+        summary: "Create Inspection from Template",
+        body: createInspectionFromTemplateSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const schema = z.object({
-        projectId: z.string().uuid(),
-        templateId: z.string(),
-        scheduledDate: z.string(),
-        location: z.string().optional(),
-        inspectorName: z.string().optional(),
-        inspectorCompany: z.string().optional(),
-      });
-
-      const body = schema.parse(request.body);
+      const body = createInspectionFromTemplateSchema.parse(request.body);
 
       const result = await InspectionService.createInspectionFromTemplate({
         ...body,
@@ -261,6 +312,7 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 7. POST /:id/complete
   fastify.post(
     "/:id/complete",
     {
@@ -269,6 +321,12 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: inspectionTags,
+        summary: "Complete Inspection",
+        params: idParamSchema,
+        body: completeInspectionSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -301,9 +359,17 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 8. GET /projects/:projectId/co-readiness
   fastify.get(
     "/projects/:projectId/co-readiness",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: inspectionTags,
+        summary: "Get Certificate of Occupancy Readiness",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -317,9 +383,17 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 9. GET /projects/:projectId/external-inspectors
   fastify.get(
     "/projects/:projectId/external-inspectors",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: inspectionTags,
+        summary: "Get Third-Party Inspector Summary",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -333,6 +407,7 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 10. POST /:id/reinspection
   fastify.post(
     "/:id/reinspection",
     {
@@ -341,18 +416,18 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: inspectionTags,
+        summary: "Request Reinspection",
+        params: idParamSchema,
+        body: requestReinspectionSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const reinspectionSchema = z.object({
-        scheduledDate: z.string(),
-        notes: z.string().optional(),
-      });
-
-      const body = reinspectionSchema.parse(request.body);
+      const body = requestReinspectionSchema.parse(request.body);
 
       const result = await InspectionService.requestReinspection(
         id,
@@ -377,6 +452,7 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 11. DELETE /:id
   fastify.delete(
     "/:id",
     {
@@ -385,6 +461,11 @@ export const inspectionRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: inspectionTags,
+        summary: "Delete Inspection",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

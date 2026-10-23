@@ -599,6 +599,24 @@ describe("Rank 11: Missing Soft-Delete Filter on findMany and Aggregate Queries"
           }),
         }),
       );
+
+      await InspectionService.requestReinspection(
+        "insp-1",
+        "tenant-1",
+        "user-1",
+        {
+          scheduledDate: "2026-03-01T00:00:00.000Z",
+        },
+      );
+      expect(prisma.inspection.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: "insp-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+        }),
+      );
     });
 
     it("should filter deletedAt: null in safety incidents", async () => {

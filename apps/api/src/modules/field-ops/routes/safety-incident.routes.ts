@@ -96,12 +96,12 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         tags: ["Field Operations", "Safety Incidents"],
         summary: "Get Safety Incidents",
-        querystring: getSafetyIncidentsQuerySchema,
+        querystring: getSafetyIncidentsQuerySchema.optional(),
       },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = getSafetyIncidentsQuerySchema.parse(request.query);
+      const query = getSafetyIncidentsQuerySchema.parse(request.query || {});
 
       const result = await SafetyIncidentService.getSafetyIncidents(
         tenantId,
@@ -120,13 +120,13 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
         tags: ["Field Operations", "Safety Incidents"],
         summary: "Get Safety Incidents for a Project",
         params: projectIdParamSchema,
-        querystring: getSafetyIncidentsQuerySchema,
+        querystring: getSafetyIncidentsQuerySchema.optional(),
       },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = getSafetyIncidentsQuerySchema.parse(request.query);
+      const query = getSafetyIncidentsQuerySchema.parse(request.query || {});
 
       const result = await SafetyIncidentService.getSafetyIncidentsByProject(
         projectId,
