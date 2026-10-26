@@ -23,10 +23,19 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
+const resourceBookingTags = ["Field Operations", "Resource Bookings"];
+
 export const resourceBookingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: resourceBookingTags,
+        summary: "Get Resource Bookings for a Project",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -48,11 +57,15 @@ export const resourceBookingRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: resourceBookingTags,
+        summary: "Create a Resource Booking",
+        body: CreateResourceBookingSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
       const body = CreateResourceBookingSchema.parse(request.body);
 
       const result = await ResourceBookingService.createResourceBooking({
@@ -77,6 +90,12 @@ export const resourceBookingRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: resourceBookingTags,
+        summary: "Update a Resource Booking",
+        params: idParamSchema,
+        body: UpdateResourceBookingSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -105,6 +124,11 @@ export const resourceBookingRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: resourceBookingTags,
+        summary: "Delete a Resource Booking",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

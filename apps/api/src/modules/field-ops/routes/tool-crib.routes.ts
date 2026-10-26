@@ -26,10 +26,19 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
+const toolCribTags = ["Field Operations", "Tool Crib"];
+
 export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: toolCribTags,
+        summary: "Get Tool Crib Items for a Project",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -45,7 +54,14 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: toolCribTags,
+        summary: "Get Tool Crib Item by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -68,11 +84,15 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: toolCribTags,
+        summary: "Create a Tool Crib Item",
+        body: CreateToolCribItemSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
       const body = CreateToolCribItemSchema.parse(request.body);
 
       const result = await ToolCribService.createToolCribItem({
@@ -97,6 +117,12 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: toolCribTags,
+        summary: "Update a Tool Crib Item",
+        params: idParamSchema,
+        body: UpdateToolCribItemSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -133,6 +159,11 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: toolCribTags,
+        summary: "Delete a Tool Crib Item",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -164,12 +195,17 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: toolCribTags,
+        summary: "Checkout a Tool Crib Item",
+        params: idParamSchema,
+        body: CreateToolCheckoutSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
       const body = CreateToolCheckoutSchema.parse(request.body);
 
       const result = await ToolCribService.checkoutToolCribItem(
@@ -203,12 +239,17 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: toolCribTags,
+        summary: "Return a Checked Out Tool Crib Item",
+        params: idParamSchema,
+        body: ReturnToolCheckoutSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
       const body = ReturnToolCheckoutSchema.parse(request.body);
 
       const result = await ToolCribService.returnToolCribItem(
@@ -228,7 +269,14 @@ export const toolCribRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id/history",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: toolCribTags,
+        summary: "Get Checkout History for a Tool Crib Item",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

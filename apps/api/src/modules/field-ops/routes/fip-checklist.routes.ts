@@ -6,6 +6,10 @@ import {
   UpdateFipChecklistSchema,
   UpdateFipChecklistItemSchema,
 } from "@pillar/shared";
+import {
+  idParamSchema,
+  projectIdParamSchema,
+} from "@/common/schemas/common.schema.js";
 import * as FipChecklistService from "@/modules/field-ops/services/fip-checklist.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
@@ -21,32 +25,41 @@ import {
   sendBadRequest,
 } from "@/common/utils/response.util.js";
 
-const getFipChecklistsQuerySchema = z.object({
+export const getFipChecklistsQuerySchema = z.object({
   status: z.string().optional(),
   trade: z.string().optional(),
 });
 
+export const fipItemParamSchema = z.object({
+  id: z.string().uuid(),
+  itemId: z.string().uuid(),
+});
+
+const fipChecklistTags = ["Field Operations", "FIP Checklists"];
+
 export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: fipChecklistTags,
+        summary: "Get FIP Checklists for a Project",
+        params: projectIdParamSchema,
+        querystring: getFipChecklistsQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
-      const { projectId } = request.params as { projectId: string };
+      const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const queryResult = getFipChecklistsQuerySchema.safeParse(request.query);
-
-      if (!queryResult.success) {
-        return sendBadRequest(
-          reply,
-          "VALIDATION_ERROR",
-          "Invalid query parameters",
-        );
-      }
+      const query = (request.query || {}) as z.infer<
+        typeof getFipChecklistsQuerySchema
+      >;
 
       const result = await FipChecklistService.getFipChecklists(
         projectId,
         tenantId,
-        queryResult.data,
+        query,
       );
 
       return sendSuccess(reply, result.data);
@@ -55,9 +68,16 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/projects/:projectId/summary",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: fipChecklistTags,
+        summary: "Get FIP Checklists Summary for a Project",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { projectId } = request.params as { projectId: string };
+      const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await FipChecklistService.getFipChecklistSummary(
@@ -71,9 +91,16 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: fipChecklistTags,
+        summary: "Get FIP Checklist by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await FipChecklistService.getFipChecklistById(
@@ -97,26 +124,24 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: fipChecklistTags,
+        summary: "Create a FIP Checklist",
+        body: CreateFipChecklistSchema,
+      },
     },
     async (request, reply) => {
-      try {
-        const body = CreateFipChecklistSchema.parse(request.body);
-        const tenantId = requireTenantId(request);
-        const userId = requireUserId(request);
+      const body = CreateFipChecklistSchema.parse(request.body);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
-        const result = await FipChecklistService.createFipChecklist({
-          ...body,
-          tenantId,
-          userId,
-        });
+      const result = await FipChecklistService.createFipChecklist({
+        ...body,
+        tenantId,
+        userId,
+      });
 
-        return sendCreated(reply, result.data);
-      } catch (error) {
-        if (error instanceof z.ZodError) {
-          return sendBadRequest(reply, "VALIDATION_ERROR", "Validation failed");
-        }
-        throw error;
-      }
+      return sendCreated(reply, result.data);
     },
   );
 
@@ -128,31 +153,29 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: fipChecklistTags,
+        summary: "Update a FIP Checklist",
+        params: idParamSchema,
+        body: UpdateFipChecklistSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const body = UpdateFipChecklistSchema.parse(request.body);
 
-      try {
-        const body = UpdateFipChecklistSchema.parse(request.body);
+      const result = await FipChecklistService.updateFipChecklist(
+        id,
+        tenantId,
+        body,
+      );
 
-        const result = await FipChecklistService.updateFipChecklist(
-          id,
-          tenantId,
-          body,
-        );
-
-        if (result.error === "NOT_FOUND") {
-          return sendNotFound(reply, "FIP Checklist");
-        }
-
-        return sendSuccess(reply, result.data);
-      } catch (error) {
-        if (error instanceof z.ZodError) {
-          return sendBadRequest(reply, "VALIDATION_ERROR", "Validation failed");
-        }
-        throw error;
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "FIP Checklist");
       }
+
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -164,36 +187,34 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: fipChecklistTags,
+        summary: "Update a FIP Checklist Item",
+        params: fipItemParamSchema,
+        body: UpdateFipChecklistItemSchema,
+      },
     },
     async (request, reply) => {
-      const { id, itemId } = request.params as { id: string; itemId: string };
+      const { id, itemId } = fipItemParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const body = UpdateFipChecklistItemSchema.parse(request.body);
 
-      try {
-        const body = UpdateFipChecklistItemSchema.parse(request.body);
+      const result = await FipChecklistService.updateFipChecklistItem(
+        id,
+        itemId,
+        tenantId,
+        body,
+      );
 
-        const result = await FipChecklistService.updateFipChecklistItem(
-          id,
-          itemId,
-          tenantId,
-          body,
-        );
-
-        if (result.error === "NOT_FOUND") {
-          return sendNotFound(reply, "FIP Checklist");
-        }
-
-        if (result.error === "ITEM_NOT_FOUND") {
-          return sendNotFound(reply, "FIP Checklist Item");
-        }
-
-        return sendSuccess(reply, result.data);
-      } catch (error) {
-        if (error instanceof z.ZodError) {
-          return sendBadRequest(reply, "VALIDATION_ERROR", "Validation failed");
-        }
-        throw error;
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "FIP Checklist");
       }
+
+      if (result.error === "ITEM_NOT_FOUND") {
+        return sendNotFound(reply, "FIP Checklist Item");
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -205,9 +226,14 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: fipChecklistTags,
+        summary: "Complete a FIP Checklist",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
@@ -241,9 +267,14 @@ export const fipChecklistRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: fipChecklistTags,
+        summary: "Delete a FIP Checklist",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await FipChecklistService.deleteFipChecklist(id, tenantId);
