@@ -22,10 +22,19 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
+const siteLogisticsTags = ["Field Operations", "Site Logistics"];
+
 export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: siteLogisticsTags,
+        summary: "Get Site Logistics Plans for a Project",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -41,7 +50,14 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: siteLogisticsTags,
+        summary: "Get Site Logistics Plan by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -67,10 +83,14 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: siteLogisticsTags,
+        summary: "Create a Site Logistics Plan",
+        body: CreateSiteLogisticsPlanSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-
       const body = CreateSiteLogisticsPlanSchema.parse(request.body);
 
       const result = await SiteLogisticsService.createSiteLogisticsPlan({
@@ -94,6 +114,12 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: siteLogisticsTags,
+        summary: "Update a Site Logistics Plan",
+        params: idParamSchema,
+        body: UpdateSiteLogisticsPlanSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -122,6 +148,11 @@ export const siteLogisticsRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: siteLogisticsTags,
+        summary: "Delete a Site Logistics Plan",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

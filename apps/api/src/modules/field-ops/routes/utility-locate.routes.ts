@@ -23,10 +23,19 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
+const utilityLocateTags = ["Field Operations", "Utility Locates"];
+
 export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: utilityLocateTags,
+        summary: "Get Utility Locates for a Project",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -42,7 +51,14 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: utilityLocateTags,
+        summary: "Get Utility Locate by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -68,11 +84,15 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: utilityLocateTags,
+        summary: "Create a Utility Locate Ticket",
+        body: CreateUtilityLocateSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
       const body = CreateUtilityLocateSchema.parse(request.body);
 
       const result = await UtilityLocateService.createUtilityLocate({
@@ -97,6 +117,12 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: utilityLocateTags,
+        summary: "Update a Utility Locate Ticket",
+        params: idParamSchema,
+        body: UpdateUtilityLocateSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -125,6 +151,11 @@ export const utilityLocateRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: utilityLocateTags,
+        summary: "Delete a Utility Locate Ticket",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
