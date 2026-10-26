@@ -54,6 +54,8 @@ const createLedgerEntrySchema = z.object({
   metadata: z.record(z.unknown()).optional(),
 });
 
+const ledgerTags = ["Finance", "Ledger"];
+
 export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
   // Get Project Financial Ledger
   fastify.get(
@@ -61,7 +63,7 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant],
       schema: {
-        tags: ["Finance"],
+        tags: ledgerTags,
         summary: "Get Project Financial Ledger",
         params: projectIdParamSchema,
         querystring: ledgerQuerySchema,
@@ -69,7 +71,7 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const query = ledgerQuerySchema.parse(request.query);
+      const query = ledgerQuerySchema.parse(request.query || {});
       const tenantId = requireTenantId(request);
 
       const ledgerData = await ledgerService.getProjectLedger(
@@ -92,7 +94,7 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
       schema: {
-        tags: ["Finance"],
+        tags: ledgerTags,
         summary: "Record Manual Ledger Entry",
         params: projectIdParamSchema,
         body: createLedgerEntrySchema,
@@ -125,9 +127,9 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/ledger/export/csv",
     {
-      preHandler: [requireTenant],
+      preHandler: [requireTenant, requireUser],
       schema: {
-        tags: ["Finance"],
+        tags: ledgerTags,
         summary: "Export Financial Ledger as CSV",
         params: projectIdParamSchema,
         querystring: ledgerQuerySchema,
@@ -135,7 +137,7 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const query = ledgerQuerySchema.parse(request.query);
+      const query = ledgerQuerySchema.parse(request.query || {});
       const tenantId = requireTenantId(request);
 
       // Export up to 5000 records
