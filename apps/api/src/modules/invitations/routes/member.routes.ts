@@ -17,6 +17,8 @@ import {
 } from "@/common/utils/response.util.js";
 import { updateMemberSchema } from "@/modules/invitations/schemas/invitation.schema.js";
 
+const memberTags = ["Team Management", "Members"];
+
 export const memberRoutes: FastifyPluginAsync = async (fastify) => {
   // List all members of current tenant
   fastify.get(
@@ -32,6 +34,10 @@ export const memberRoutes: FastifyPluginAsync = async (fastify) => {
           Role.Viewer,
         ]),
       ],
+      schema: {
+        tags: memberTags,
+        summary: "List all members of current tenant",
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -51,6 +57,12 @@ export const memberRoutes: FastifyPluginAsync = async (fastify) => {
           Permission.MANAGE_USERS,
         ]),
       ],
+      schema: {
+        tags: memberTags,
+        summary: "Update member role and permissions",
+        params: idParamSchema,
+        body: updateMemberSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -96,6 +108,11 @@ export const memberRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireAnyPermission([Permission.MANAGE_USERS]),
       ],
+      schema: {
+        tags: memberTags,
+        summary: "Remove member from tenant",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

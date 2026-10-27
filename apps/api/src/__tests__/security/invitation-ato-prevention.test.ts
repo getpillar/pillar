@@ -2,6 +2,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import Fastify from "fastify";
 import jwt from "@fastify/jwt";
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
 import { invitationRoutes } from "@/modules/invitations/routes/invitation.routes.js";
 import { prisma } from "@pillar/database";
 import * as argon2 from "argon2";
@@ -58,6 +62,8 @@ describe("Invitation Security: Account Takeover (ATO) Prevention (Bug 2)", () =>
 
   const buildApp = async () => {
     const app = Fastify();
+    app.setValidatorCompiler(validatorCompiler);
+    app.setSerializerCompiler(serializerCompiler);
 
     await app.register(jwt, {
       secret: "test-secret-key-at-least-32-characters-long",

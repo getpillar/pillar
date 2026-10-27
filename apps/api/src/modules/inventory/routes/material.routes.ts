@@ -38,10 +38,20 @@ const materialListQuerySchema = paginationQuerySchema.extend({
   status: z.string().optional(),
 });
 
+const materialTags = ["Inventory", "Materials"];
+
 export const materialRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: materialTags,
+        summary: "List project materials with pagination and filters",
+        params: projectIdParamSchema,
+        querystring: materialListQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const query = materialListQuerySchema.parse(request.query ?? {});
@@ -63,7 +73,14 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/projects/:projectId/summary",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: materialTags,
+        summary: "Get inventory summary for a project",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -79,7 +96,15 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/projects/:projectId/reorder-alerts",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: materialTags,
+        summary: "Get reorder alerts for a project",
+        params: projectIdParamSchema,
+        querystring: paginationQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const query = paginationQuerySchema.parse(request.query ?? {});
@@ -101,7 +126,14 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/scan/:qrCode",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: materialTags,
+        summary: "Get material by QR code",
+        params: qrCodeParamSchema,
+      },
+    },
     async (request, reply) => {
       const { qrCode } = qrCodeParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -121,7 +153,14 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: materialTags,
+        summary: "Get material details by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -138,7 +177,14 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post<{ Body: CreateMaterialItemInput }>(
     "/",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: materialTags,
+        summary: "Create a new material item",
+        body: createMaterialItemSchema,
+      },
+    },
     async (request, reply) => {
       const data = createMaterialItemSchema.parse(request.body);
       const tenantId = requireTenantId(request);
@@ -156,7 +202,15 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch<{ Body: UpdateMaterialItemInput }>(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: materialTags,
+        summary: "Update a material item",
+        params: idParamSchema,
+        body: updateMaterialItemSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const data = updateMaterialItemSchema.parse(request.body);
@@ -174,7 +228,14 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/:id",
-    { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
+    {
+      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        tags: materialTags,
+        summary: "Delete a material item",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -193,7 +254,15 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     Body: CreateMaterialTransactionInput;
   }>(
     "/:id/transactions",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: materialTags,
+        summary: "Log a material transaction",
+        params: idParamSchema,
+        body: createMaterialTransactionSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const body = createMaterialTransactionSchema.parse(request.body);
@@ -217,7 +286,15 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/:id/transactions",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: materialTags,
+        summary: "Get transactions for a material item",
+        params: idParamSchema,
+        querystring: paginationQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const query = paginationQuerySchema.parse(request.query ?? {});

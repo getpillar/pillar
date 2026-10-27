@@ -24,6 +24,8 @@ import {
   tokenParamSchema,
 } from "@/modules/invitations/schemas/invitation.schema.js";
 
+const invitationTags = ["Team Management", "Invitations"];
+
 export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
   const authHook = async (request: FastifyRequest, reply: FastifyReply) => {
     try {
@@ -35,7 +37,13 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/",
-    { preHandler: [authHook, requireTenant] },
+    {
+      preHandler: [authHook, requireTenant],
+      schema: {
+        tags: invitationTags,
+        summary: "Get pending invitations for tenant",
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
@@ -53,6 +61,11 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireRoles([Role.Admin, Role.Manager, Role.Owner]),
       ],
+      schema: {
+        tags: invitationTags,
+        summary: "Create a new organization invitation",
+        body: createInvitationSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -95,74 +108,95 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.get("/validate/:token", async (request, reply) => {
-    const { token } = tokenParamSchema.parse(request.params);
+  fastify.get(
+    "/validate/:token",
+    {
+      schema: {
+        tags: invitationTags,
+        summary: "Validate invitation token",
+        params: tokenParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { token } = tokenParamSchema.parse(request.params);
 
-    const result = await InvitationService.validateInvitationToken(token);
+      const result = await InvitationService.validateInvitationToken(token);
 
-    if (result.error === "INVALID_TOKEN") {
-      return sendNotFound(reply, "Invitation");
-    }
-
-    return sendSuccess(reply, result.data);
-  });
-
-  fastify.post("/accept/:token", async (request, reply) => {
-    const { token } = tokenParamSchema.parse(request.params);
-    const body = acceptInvitationSchema.parse(request.body || {});
-
-    let authenticatedUserId: string | undefined;
-    if (request.headers.authorization?.startsWith("Bearer ")) {
-      try {
-        const decoded = await request.jwtVerify<{
-          sub: string;
-          tenantId?: string;
-        }>();
-        authenticatedUserId = decoded?.sub;
-      } catch {
-        // Proceed as unauthenticated if token verification fails
+      if (result.error === "INVALID_TOKEN") {
+        return sendNotFound(reply, "Invitation");
       }
-    }
 
-    const result = await InvitationService.acceptInvitation(
-      token,
-      body,
-      (payload, options) => fastify.jwt.sign(payload, options),
-      authenticatedUserId,
-    );
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-    if (result.error === "INVALID_TOKEN") {
-      return sendNotFound(reply, "Invitation");
-    }
+  fastify.post(
+    "/accept/:token",
+    {
+      schema: {
+        tags: invitationTags,
+        summary: "Accept an invitation",
+        params: tokenParamSchema,
+        body: acceptInvitationSchema,
+      },
+    },
+    async (request, reply) => {
+      const { token } = tokenParamSchema.parse(request.params);
+      const body = acceptInvitationSchema.parse(request.body || {});
 
-    if (result.error === "VALIDATION_ERROR") {
-      return sendBadRequest(
-        reply,
-        "VALIDATION_ERROR",
-        result.message ||
-          "Name (min 2 chars) and password (min 8 chars) required for new user",
+      let authenticatedUserId: string | undefined;
+      if (request.headers.authorization?.startsWith("Bearer ")) {
+        try {
+          const decoded = await request.jwtVerify<{
+            sub: string;
+            tenantId?: string;
+          }>();
+          authenticatedUserId = decoded?.sub;
+        } catch {
+          // Proceed as unauthenticated if token verification fails
+        }
+      }
+
+      const result = await InvitationService.acceptInvitation(
+        token,
+        body,
+        (payload, options) => fastify.jwt.sign(payload, options),
+        authenticatedUserId,
       );
-    }
 
-    if (result.error === "UNAUTHORIZED") {
-      return sendUnauthorized(
-        reply,
-        "UNAUTHORIZED",
-        result.message || "Invalid credentials for existing account",
-      );
-    }
+      if (result.error === "INVALID_TOKEN") {
+        return sendNotFound(reply, "Invitation");
+      }
 
-    if (result.error === "SEAT_LIMIT_REACHED") {
-      return sendBadRequest(
-        reply,
-        "SEAT_LIMIT_REACHED",
-        result.message ||
-          "Tenant seat limit reached. Upgrade your subscription to add team members.",
-      );
-    }
+      if (result.error === "VALIDATION_ERROR") {
+        return sendBadRequest(
+          reply,
+          "VALIDATION_ERROR",
+          result.message ||
+            "Name (min 2 chars) and password (min 8 chars) required for new user",
+        );
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      if (result.error === "UNAUTHORIZED") {
+        return sendUnauthorized(
+          reply,
+          "UNAUTHORIZED",
+          result.message || "Invalid credentials for existing account",
+        );
+      }
+
+      if (result.error === "SEAT_LIMIT_REACHED") {
+        return sendBadRequest(
+          reply,
+          "SEAT_LIMIT_REACHED",
+          result.message ||
+            "Tenant seat limit reached. Upgrade your subscription to add team members.",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
 
   fastify.delete(
     "/:id",
@@ -172,6 +206,11 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireRoles([Role.Admin, Role.Manager, Role.Owner]),
       ],
+      schema: {
+        tags: invitationTags,
+        summary: "Revoke pending invitation",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -195,6 +234,11 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireRoles([Role.Admin, Role.Manager, Role.Owner]),
       ],
+      schema: {
+        tags: invitationTags,
+        summary: "Resend an invitation",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
