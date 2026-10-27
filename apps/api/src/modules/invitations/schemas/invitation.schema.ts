@@ -1,9 +1,15 @@
 import { z } from "zod";
-import { Permission } from "@pillar/shared";
+import { Permission, Role } from "@pillar/shared";
+
+export const invitableRoleSchema = z
+  .nativeEnum(Role)
+  .refine((r) => r !== Role.Owner, {
+    message: "Cannot assign Owner role",
+  });
 
 export const createInvitationSchema = z.object({
   email: z.string().email(),
-  role: z.enum(["admin", "manager", "member", "viewer", "client"]),
+  role: invitableRoleSchema,
 });
 
 export const acceptInvitationSchema = z.object({
@@ -20,7 +26,7 @@ export const tokenParamSchema = z.object({
 });
 
 export const updateMemberSchema = z.object({
-  role: z.enum(["admin", "manager", "member", "viewer", "client"]).optional(),
+  role: invitableRoleSchema.optional(),
   permissions: z.array(z.nativeEnum(Permission)).optional(),
 });
 

@@ -114,7 +114,7 @@ describe("Membership Permissions Service", () => {
       const result = await updateMemberPermissions(
         tenantId,
         memberId,
-        { role: "manager" },
+        { role: Role.Manager },
         Role.Admin,
       );
 
@@ -132,7 +132,7 @@ describe("Membership Permissions Service", () => {
       const result = await updateMemberPermissions(
         tenantId,
         memberId,
-        { role: "member" },
+        { role: Role.Member },
         Role.Owner,
       );
 
@@ -181,7 +181,7 @@ describe("Membership Permissions Service", () => {
         tenantId,
         memberId,
         {
-          role: "manager",
+          role: Role.Manager,
           permissions: [Permission.READ_PROJECTS, Permission.MANAGE_BUDGET],
         },
         Role.Admin,
@@ -255,7 +255,7 @@ describe("Membership Permissions Service", () => {
         Role.Admin,
       );
 
-      expect(result.success).toBe(true);
+      expect(result.data).toBe(true);
       expect(prisma.tenantMembership.delete).toHaveBeenCalledWith({
         where: { id: memberId },
       });
