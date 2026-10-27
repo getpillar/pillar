@@ -181,7 +181,7 @@ export const logMaterialTransaction = async (
   try {
     const transaction = await runInTransaction(async (tx) => {
       const item = await tx.materialItem.findFirst({
-        where: { id, tenantId },
+        where: { id, tenantId, isActive: true },
       });
 
       if (!item) throw new Error("NOT_FOUND");
