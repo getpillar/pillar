@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Permission } from "@pillar/shared";
 
 export const createInvitationSchema = z.object({
   email: z.string().email(),
@@ -20,7 +21,7 @@ export const tokenParamSchema = z.object({
 
 export const updateMemberSchema = z.object({
   role: z.enum(["admin", "manager", "member", "viewer", "client"]).optional(),
-  permissions: z.array(z.string()).optional(),
+  permissions: z.array(z.nativeEnum(Permission)).optional(),
 });
 
 export type CreateInvitationDTO = z.infer<typeof createInvitationSchema>;
