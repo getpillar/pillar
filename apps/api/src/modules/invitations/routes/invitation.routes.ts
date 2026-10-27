@@ -21,6 +21,7 @@ import {
 import {
   createInvitationSchema,
   acceptInvitationSchema,
+  tokenParamSchema,
 } from "@/modules/invitations/schemas/invitation.schema.js";
 
 export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
@@ -95,7 +96,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   fastify.get("/validate/:token", async (request, reply) => {
-    const { token } = request.params as { token: string };
+    const { token } = tokenParamSchema.parse(request.params);
 
     const result = await InvitationService.validateInvitationToken(token);
 
@@ -107,7 +108,7 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.post("/accept/:token", async (request, reply) => {
-    const { token } = request.params as { token: string };
+    const { token } = tokenParamSchema.parse(request.params);
     const body = acceptInvitationSchema.parse(request.body || {});
 
     let authenticatedUserId: string | undefined;
