@@ -7,7 +7,7 @@ import {
 } from "@/modules/invitations/services/invitation.service.js";
 import { registerUser } from "@/modules/auth/services/auth.service.js";
 import { BadRequestError } from "@/common/errors.js";
-import { PlanTier, SubscriptionStatus } from "@pillar/shared";
+import { PlanTier, SubscriptionStatus, Role } from "@pillar/shared";
 
 const { mockTx } = vi.hoisted(() => {
   return {
@@ -171,7 +171,7 @@ describe("Track 2.4 — Tenant Seat Limit Enforcement", () => {
 
       const result = await createInvitation(tenantId, "user-admin", {
         email: "newmember@example.com",
-        role: "member",
+        role: Role.Member,
       });
 
       expect(result).toEqual({
@@ -199,7 +199,7 @@ describe("Track 2.4 — Tenant Seat Limit Enforcement", () => {
 
       const result = await createInvitation(tenantId, "user-admin", {
         email: "newmember@example.com",
-        role: "member",
+        role: Role.Member,
       });
 
       expect(result.data).toBeDefined();

@@ -489,5 +489,5 @@ export const removeTenantMember = async (
 
   invalidateMembershipCache(membership.userId, tenantId);
 
-  return { success: true };
+  return { data: true };
 };
