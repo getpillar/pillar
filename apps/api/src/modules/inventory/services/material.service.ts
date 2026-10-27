@@ -7,26 +7,52 @@ import {
   CreateMaterialTransactionInput,
 } from "@pillar/shared";
 
+export interface PaginationQuery {
+  page?: number;
+  limit?: number;
+}
+
+export interface GetProjectMaterialsQuery extends PaginationQuery {
+  category?: string;
+  status?: string;
+}
+
 export const getProjectMaterials = async (
   projectId: string,
   tenantId: string,
-  query: { category?: string; status?: string },
+  query: GetProjectMaterialsQuery = {},
 ) => {
   const { category, status } = query;
+  const page = Math.max(1, query.page ?? 1);
+  const limit = Math.min(100, Math.max(1, query.limit ?? 20));
+  const skip = (page - 1) * limit;
 
-  const items = await prisma.materialItem.findMany({
-    where: {
-      projectId,
-      tenantId,
-      ...(category && { category }),
-      ...(status && { status }),
-      isActive: true,
-    },
-    orderBy: { name: "asc" },
-    take: 50,
-  });
+  const where = {
+    projectId,
+    tenantId,
+    ...(category && { category }),
+    ...(status && { status }),
+    isActive: true,
+  };
 
-  return { data: items };
+  const [items, total] = await Promise.all([
+    prisma.materialItem.findMany({
+      where,
+      orderBy: { name: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.materialItem.count({ where }),
+  ]);
+
+  const pagination = {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
+
+  return { data: items, pagination };
 };
 
 export const getInventorySummary = async (
@@ -67,18 +93,40 @@ export const getInventorySummary = async (
   };
 };
 
-export const getReorderAlerts = async (projectId: string, tenantId: string) => {
-  const items = await prisma.materialItem.findMany({
-    where: {
-      projectId,
-      tenantId,
-      isActive: true,
-      status: { in: ["low_stock", "out_of_stock"] },
-    },
-    take: 50,
-  });
+export const getReorderAlerts = async (
+  projectId: string,
+  tenantId: string,
+  query: PaginationQuery = {},
+) => {
+  const page = Math.max(1, query.page ?? 1);
+  const limit = Math.min(100, Math.max(1, query.limit ?? 20));
+  const skip = (page - 1) * limit;
 
-  return { data: items };
+  const where = {
+    projectId,
+    tenantId,
+    isActive: true,
+    status: { in: ["low_stock", "out_of_stock"] },
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.materialItem.findMany({
+      where,
+      orderBy: { name: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.materialItem.count({ where }),
+  ]);
+
+  const pagination = {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
+
+  return { data: items, pagination };
 };
 
 export const getMaterialByQrCode = async (qrCode: string, tenantId: string) => {
@@ -243,12 +291,42 @@ export const logMaterialTransaction = async (
   }
 };
 
-export const getMaterialTransactions = async (id: string, tenantId: string) => {
-  const transactions = await prisma.materialTransaction.findMany({
-    where: { materialItemId: id, tenantId },
-    orderBy: { performedAt: "desc" },
-    take: 50,
+export const getMaterialTransactions = async (
+  id: string,
+  tenantId: string,
+  query: PaginationQuery = {},
+) => {
+  const page = Math.max(1, query.page ?? 1);
+  const limit = Math.min(100, Math.max(1, query.limit ?? 20));
+  const skip = (page - 1) * limit;
+
+  const item = await prisma.materialItem.findFirst({
+    where: { id, tenantId, isActive: true },
+    select: { id: true },
   });
 
-  return { data: transactions };
+  if (!item) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const where = { materialItemId: id, tenantId };
+
+  const [transactions, total] = await Promise.all([
+    prisma.materialTransaction.findMany({
+      where,
+      orderBy: { performedAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.materialTransaction.count({ where }),
+  ]);
+
+  const pagination = {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
+
+  return { data: transactions, pagination };
 };
