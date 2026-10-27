@@ -1,4 +1,9 @@
 import { FastifyPluginAsync } from "fastify";
+import { z } from "zod";
+import {
+  idParamSchema,
+  projectIdParamSchema,
+} from "@/common/schemas/common.schema.js";
 import {
   Role,
   createMaterialItemSchema,
@@ -23,15 +28,18 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
+const qrCodeParamSchema = z.object({
+  qrCode: z.string().trim().min(1, "QR code is required").max(255),
+});
+
 export const materialRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{
-    Params: { projectId: string };
     Querystring: { category?: string; status?: string };
   }>(
     "/projects/:projectId",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { projectId } = request.params;
+      const { projectId } = projectIdParamSchema.parse(request.params);
       const { category, status } = request.query;
       const tenantId = requireTenantId(request);
 
@@ -45,11 +53,11 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.get<{ Params: { projectId: string } }>(
+  fastify.get(
     "/projects/:projectId/summary",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { projectId } = request.params;
+      const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getInventorySummary(
@@ -61,11 +69,11 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.get<{ Params: { projectId: string } }>(
+  fastify.get(
     "/projects/:projectId/reorder-alerts",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { projectId } = request.params;
+      const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getReorderAlerts(
@@ -77,11 +85,11 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.get<{ Params: { qrCode: string } }>(
+  fastify.get(
     "/scan/:qrCode",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { qrCode } = request.params;
+      const { qrCode } = qrCodeParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getMaterialByQrCode(
@@ -97,11 +105,11 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.get<{ Params: { id: string } }>(
+  fastify.get(
     "/:id",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { id } = request.params;
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getMaterialById(id, tenantId);
@@ -132,11 +140,11 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.patch<{ Params: { id: string }; Body: UpdateMaterialItemInput }>(
+  fastify.patch<{ Body: UpdateMaterialItemInput }>(
     "/:id",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { id } = request.params;
+      const { id } = idParamSchema.parse(request.params);
       const data = updateMaterialItemSchema.parse(request.body);
       const tenantId = requireTenantId(request);
 
@@ -150,11 +158,11 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.delete<{ Params: { id: string } }>(
+  fastify.delete(
     "/:id",
     { preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])] },
     async (request, reply) => {
-      const { id } = request.params;
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await MaterialService.deleteMaterial(id, tenantId);
@@ -168,13 +176,12 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   fastify.post<{
-    Params: { id: string };
     Body: CreateMaterialTransactionInput;
   }>(
     "/:id/transactions",
     { preHandler: [requireTenant, requireUser] },
     async (request, reply) => {
-      const { id } = request.params;
+      const { id } = idParamSchema.parse(request.params);
       const body = createMaterialTransactionSchema.parse(request.body);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -194,11 +201,11 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.get<{ Params: { id: string } }>(
+  fastify.get(
     "/:id/transactions",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { id } = request.params;
+      const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getMaterialTransactions(
