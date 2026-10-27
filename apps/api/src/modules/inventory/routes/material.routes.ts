@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   idParamSchema,
   projectIdParamSchema,
+  paginationQuerySchema,
 } from "@/common/schemas/common.schema.js";
 import {
   Role,
@@ -32,24 +33,31 @@ const qrCodeParamSchema = z.object({
   qrCode: z.string().trim().min(1, "QR code is required").max(255),
 });
 
+const materialListQuerySchema = paginationQuerySchema.extend({
+  category: z.string().optional(),
+  status: z.string().optional(),
+});
+
 export const materialRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get<{
-    Querystring: { category?: string; status?: string };
-  }>(
+  fastify.get(
     "/projects/:projectId",
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
-      const { category, status } = request.query;
+      const query = materialListQuerySchema.parse(request.query ?? {});
       const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getProjectMaterials(
         projectId,
         tenantId,
-        { category, status },
+        query,
       );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
@@ -74,14 +82,20 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
+      const query = paginationQuerySchema.parse(request.query ?? {});
       const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getReorderAlerts(
         projectId,
         tenantId,
+        query,
       );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
@@ -206,14 +220,24 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
+      const query = paginationQuerySchema.parse(request.query ?? {});
       const tenantId = requireTenantId(request);
 
       const result = await MaterialService.getMaterialTransactions(
         id,
         tenantId,
+        query,
       );
 
-      return sendSuccess(reply, result.data);
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Material");
+      }
+
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 };
