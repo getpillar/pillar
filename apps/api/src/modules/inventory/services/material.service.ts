@@ -1,4 +1,4 @@
-import { runInTransaction, prisma } from "@pillar/database";
+import { runInTransaction, prisma, type Prisma } from "@pillar/database";
 import crypto from "crypto";
 import { logger } from "@/common/logger.js";
 import {
@@ -27,13 +27,19 @@ export const getProjectMaterials = async (
   const limit = Math.min(100, Math.max(1, query.limit ?? 20));
   const skip = (page - 1) * limit;
 
-  const where = {
+  const where: Prisma.MaterialItemWhereInput = {
     projectId,
     tenantId,
-    ...(category && { category }),
-    ...(status && { status }),
     isActive: true,
   };
+
+  if (category && category.trim().length > 0) {
+    where.category = category.trim();
+  }
+
+  if (status && status.trim().length > 0) {
+    where.status = status.trim();
+  }
 
   const [items, total] = await Promise.all([
     prisma.materialItem.findMany({

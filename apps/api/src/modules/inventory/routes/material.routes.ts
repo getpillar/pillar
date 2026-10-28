@@ -7,6 +7,7 @@ import {
 } from "@/common/schemas/common.schema.js";
 import {
   Role,
+  materialItemSchema,
   createMaterialItemSchema,
   updateMaterialItemSchema,
   createMaterialTransactionSchema,
@@ -33,10 +34,14 @@ const qrCodeParamSchema = z.object({
   qrCode: z.string().trim().min(1, "QR code is required").max(255),
 });
 
-const materialListQuerySchema = paginationQuerySchema.extend({
-  category: z.string().optional(),
-  status: z.string().optional(),
+export const materialStatusSchema = materialItemSchema.shape.status;
+export type MaterialStatus = z.infer<typeof materialStatusSchema>;
+
+export const materialListQuerySchema = paginationQuerySchema.extend({
+  category: z.string().trim().min(1).max(100).optional(),
+  status: materialStatusSchema.optional(),
 });
+export type MaterialListQuery = z.infer<typeof materialListQuerySchema>;
 
 const materialTags = ["Inventory", "Materials"];
 

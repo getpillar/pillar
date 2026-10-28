@@ -6,9 +6,15 @@ import { z } from "zod";
  * Pagination query parameters with safe defaults and bounds.
  */
 export const paginationQuerySchema = z.object({
-  page: z.string().default("1").transform(Number).pipe(z.number().int().min(1)),
+  page: z
+    .string()
+    .or(z.number())
+    .default("1")
+    .transform(Number)
+    .pipe(z.number().int().min(1)),
   limit: z
     .string()
+    .or(z.number())
     .default("20")
     .transform(Number)
     .pipe(z.number().int().min(1).max(100)),
