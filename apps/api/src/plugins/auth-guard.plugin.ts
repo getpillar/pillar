@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import fp from "fastify-plugin";
 import {
   sendForbidden,
@@ -11,6 +11,40 @@ import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
 // Allow 2000 JWT verifications per minute per IP (a generous baseline)
 const jwtVerifyLimiter = new RateLimiter(2000, 60 * 1000);
+
+/**
+ * Standalone preHandler hook for verifying JWT authentication and portal token isolation.
+ *
+ * Enforces:
+ *  1. Rate limiting against DoS prior to running cryptographic verify.
+ *  2. JWT signature & expiration check.
+ *  3. Token type validation (blocks subcontractor / customer portal tokens from internal API routes).
+ */
+export const requireAuth = async (
+  request: FastifyRequest,
+  reply: FastifyReply,
+) => {
+  // Explicit DoS protection before entering the cryptographic verify block
+  if (!(await jwtVerifyLimiter.check(request.ip))) {
+    return sendTooManyRequests(reply, "RATE_LIMITED", "Too many requests");
+  }
+
+  try {
+    const decoded = await request.jwtVerify<{ type?: string }>();
+    if (
+      decoded &&
+      (decoded.type === "subcontractor" || decoded.type === "customer")
+    ) {
+      return sendForbidden(
+        reply,
+        "FORBIDDEN",
+        "Portal tokens are not allowed on this route",
+      );
+    }
+  } catch {
+    return sendUnauthorized(reply, "UNAUTHORIZED", "Authentication required");
+  }
+};
 
 /**
  * Shared authentication guard plugin.
@@ -27,28 +61,9 @@ const jwtVerifyLimiter = new RateLimiter(2000, 60 * 1000);
  */
 const authGuardAsync: FastifyPluginAsync = async (fastify) => {
   // Rate limiting is now handled globally in app.ts with tenant awareness.
-  // ── JWT + tenant verification ──
   fastify.addHook("preHandler", async (request, reply) => {
-    // Explicit DoS protection before entering the cryptographic verify block
-    if (!(await jwtVerifyLimiter.check(request.ip))) {
-      return sendTooManyRequests(reply, "RATE_LIMITED", "Too many requests");
-    }
-
-    try {
-      const decoded = await request.jwtVerify<{ type?: string }>();
-      if (
-        decoded &&
-        (decoded.type === "subcontractor" || decoded.type === "customer")
-      ) {
-        return sendForbidden(
-          reply,
-          "FORBIDDEN",
-          "Portal tokens are not allowed on this route",
-        );
-      }
-    } catch {
-      return sendUnauthorized(reply, "UNAUTHORIZED", "Authentication required");
-    }
+    const authFailure = await requireAuth(request, reply);
+    if (authFailure) return authFailure;
 
     if (!request.tenantId) {
       return sendBadRequest(reply, "NO_TENANT", "Tenant context required");
