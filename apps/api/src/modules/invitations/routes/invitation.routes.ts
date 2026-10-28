@@ -1,9 +1,10 @@
 import { Role } from "@pillar/shared";
-import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
+import type { FastifyPluginAsync } from "fastify";
 
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as InvitationService from "@/modules/invitations/services/invitation.service.js";
+import { requireAuth } from "@/plugins/auth-guard.plugin.js";
 import {
   requireTenant,
   requireTenantId,
@@ -27,86 +28,7 @@ import {
 const invitationTags = ["Team Management", "Invitations"];
 
 export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
-  const authHook = async (request: FastifyRequest, reply: FastifyReply) => {
-    try {
-      await request.jwtVerify();
-    } catch {
-      return sendUnauthorized(reply, "UNAUTHORIZED", "Authentication required");
-    }
-  };
-
-  fastify.get(
-    "/",
-    {
-      preHandler: [authHook, requireTenant],
-      schema: {
-        tags: invitationTags,
-        summary: "Get pending invitations for tenant",
-      },
-    },
-    async (request, reply) => {
-      const tenantId = requireTenantId(request);
-
-      const result = await InvitationService.getPendingInvitations(tenantId);
-
-      return sendSuccess(reply, result.data);
-    },
-  );
-
-  fastify.post(
-    "/",
-    {
-      preHandler: [
-        authHook,
-        requireTenant,
-        requireRoles([Role.Admin, Role.Manager, Role.Owner]),
-      ],
-      schema: {
-        tags: invitationTags,
-        summary: "Create a new organization invitation",
-        body: createInvitationSchema,
-      },
-    },
-    async (request, reply) => {
-      const tenantId = requireTenantId(request);
-      const userId = requireUserId(request);
-
-      const body = createInvitationSchema.parse(request.body);
-
-      const result = await InvitationService.createInvitation(
-        tenantId,
-        userId,
-        body,
-      );
-
-      if (result.error === "ALREADY_MEMBER") {
-        return sendConflict(
-          reply,
-          "ALREADY_MEMBER",
-          "User is already a member of this organization",
-        );
-      }
-
-      if (result.error === "ALREADY_INVITED") {
-        return sendConflict(
-          reply,
-          "ALREADY_INVITED",
-          "Invitation already pending for this email",
-        );
-      }
-
-      if (result.error === "SEAT_LIMIT_REACHED") {
-        return sendBadRequest(
-          reply,
-          "SEAT_LIMIT_REACHED",
-          result.message ||
-            "Tenant seat limit reached. Upgrade your subscription to invite additional team members.",
-        );
-      }
-
-      return sendCreated(reply, result.data);
-    },
-  );
+  // ── Public Routes (Unauthenticated) ──
 
   fastify.get(
     "/validate/:token",
@@ -198,59 +120,135 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.delete(
-    "/:id",
-    {
-      preHandler: [
-        authHook,
-        requireTenant,
-        requireRoles([Role.Admin, Role.Manager, Role.Owner]),
-      ],
-      schema: {
-        tags: invitationTags,
-        summary: "Revoke pending invitation",
-        params: idParamSchema,
+  // ── Protected Routes (Scoped with requireAuth & requireTenant) ──
+
+  await fastify.register(async (protectedApp) => {
+    protectedApp.addHook("preHandler", requireAuth);
+
+    protectedApp.get(
+      "/",
+      {
+        preHandler: [requireTenant],
+        schema: {
+          tags: invitationTags,
+          summary: "Get pending invitations for tenant",
+        },
       },
-    },
-    async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
-      const tenantId = requireTenantId(request);
+      async (request, reply) => {
+        const tenantId = requireTenantId(request);
 
-      const result = await InvitationService.revokeInvitation(id, tenantId);
+        const result = await InvitationService.getPendingInvitations(tenantId);
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Invitation");
-      }
-
-      return sendNoContent(reply);
-    },
-  );
-
-  fastify.post(
-    "/:id/resend",
-    {
-      preHandler: [
-        authHook,
-        requireTenant,
-        requireRoles([Role.Admin, Role.Manager, Role.Owner]),
-      ],
-      schema: {
-        tags: invitationTags,
-        summary: "Resend an invitation",
-        params: idParamSchema,
+        return sendSuccess(reply, result.data);
       },
-    },
-    async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
-      const tenantId = requireTenantId(request);
+    );
 
-      const result = await InvitationService.resendInvitation(id, tenantId);
+    protectedApp.post(
+      "/",
+      {
+        preHandler: [
+          requireTenant,
+          requireRoles([Role.Admin, Role.Manager, Role.Owner]),
+        ],
+        schema: {
+          tags: invitationTags,
+          summary: "Create a new organization invitation",
+          body: createInvitationSchema,
+        },
+      },
+      async (request, reply) => {
+        const tenantId = requireTenantId(request);
+        const userId = requireUserId(request);
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Invitation");
-      }
+        const body = createInvitationSchema.parse(request.body);
 
-      return sendSuccess(reply, result.data);
-    },
-  );
+        const result = await InvitationService.createInvitation(
+          tenantId,
+          userId,
+          body,
+        );
+
+        if (result.error === "ALREADY_MEMBER") {
+          return sendConflict(
+            reply,
+            "ALREADY_MEMBER",
+            "User is already a member of this organization",
+          );
+        }
+
+        if (result.error === "ALREADY_INVITED") {
+          return sendConflict(
+            reply,
+            "ALREADY_INVITED",
+            "Invitation already pending for this email",
+          );
+        }
+
+        if (result.error === "SEAT_LIMIT_REACHED") {
+          return sendBadRequest(
+            reply,
+            "SEAT_LIMIT_REACHED",
+            result.message ||
+              "Tenant seat limit reached. Upgrade your subscription to invite additional team members.",
+          );
+        }
+
+        return sendCreated(reply, result.data);
+      },
+    );
+
+    protectedApp.delete(
+      "/:id",
+      {
+        preHandler: [
+          requireTenant,
+          requireRoles([Role.Admin, Role.Manager, Role.Owner]),
+        ],
+        schema: {
+          tags: invitationTags,
+          summary: "Revoke pending invitation",
+          params: idParamSchema,
+        },
+      },
+      async (request, reply) => {
+        const { id } = idParamSchema.parse(request.params);
+        const tenantId = requireTenantId(request);
+
+        const result = await InvitationService.revokeInvitation(id, tenantId);
+
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, "Invitation");
+        }
+
+        return sendNoContent(reply);
+      },
+    );
+
+    protectedApp.post(
+      "/:id/resend",
+      {
+        preHandler: [
+          requireTenant,
+          requireRoles([Role.Admin, Role.Manager, Role.Owner]),
+        ],
+        schema: {
+          tags: invitationTags,
+          summary: "Resend an invitation",
+          params: idParamSchema,
+        },
+      },
+      async (request, reply) => {
+        const { id } = idParamSchema.parse(request.params);
+        const tenantId = requireTenantId(request);
+
+        const result = await InvitationService.resendInvitation(id, tenantId);
+
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, "Invitation");
+        }
+
+        return sendSuccess(reply, result.data);
+      },
+    );
+  });
 };
