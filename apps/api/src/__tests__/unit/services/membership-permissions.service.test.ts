@@ -13,6 +13,7 @@ vi.mock("@pillar/database", () => ({
       findFirst: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
+      count: vi.fn().mockResolvedValue(1),
     },
   },
   runInTransaction: vi.fn((fn) => fn({})),
@@ -68,6 +69,12 @@ describe("Membership Permissions Service", () => {
       const result = await getTenantMembers(tenantId);
 
       expect(result.data).toHaveLength(1);
+      expect(result.pagination).toEqual({
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+      });
       const member = result.data[0]!;
       expect(member).toBeDefined();
       expect(member.role).toBe("member");
@@ -100,6 +107,12 @@ describe("Membership Permissions Service", () => {
       const result = await getTenantMembers(tenantId);
 
       expect(result.data).toHaveLength(1);
+      expect(result.pagination).toEqual({
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+      });
       const member = result.data[0]!;
       expect(member).toBeDefined();
       expect(member.permissions).toEqual([Permission.MANAGE_BUDGET]);
