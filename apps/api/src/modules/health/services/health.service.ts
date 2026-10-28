@@ -29,7 +29,7 @@ const CACHE_TTL_MS = 1000;
 
 interface CachedHealth {
   response: HealthCheckResponse;
-  statusCode: number;
+  statusCode: 200 | 503;
   expiresAt: number;
 }
 
@@ -68,7 +68,7 @@ export const healthService = {
   checkHealth: async (options?: {
     skipCache?: boolean;
     strict?: boolean;
-  }): Promise<{ response: HealthCheckResponse; statusCode: number }> => {
+  }): Promise<{ response: HealthCheckResponse; statusCode: 200 | 503 }> => {
     const now = Date.now();
 
     if (!options?.skipCache && cachedHealth && cachedHealth.expiresAt > now) {
@@ -222,7 +222,7 @@ export const healthService = {
     //   - In strict mode (options?.strict): if any auxiliary dependency (redis, queues, worker) is degraded, return 200 Degraded.
     //   - In standard mode: return 200 OK (ensuring full compatibility with CI/Docker health checks where Redis/workers may not run).
     let overallStatus: "ok" | "degraded" | "unhealthy" = "ok";
-    let statusCode = 200;
+    let statusCode: 200 | 503 = 200;
 
     if (databaseStatus.status === "unhealthy") {
       overallStatus = "unhealthy";
