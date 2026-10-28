@@ -203,7 +203,7 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.patch<{ Body: UpdateMaterialItemInput }>(
     "/:id",
     {
-      preHandler: [requireTenant],
+      preHandler: [requireTenant, requireUser],
       schema: {
         tags: materialTags,
         summary: "Update a material item",
@@ -215,8 +215,14 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const data = updateMaterialItemSchema.parse(request.body);
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
-      const result = await MaterialService.updateMaterial(id, tenantId, data);
+      const result = await MaterialService.updateMaterial(
+        id,
+        tenantId,
+        data,
+        userId,
+      );
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Material");
@@ -229,7 +235,11 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete(
     "/:id",
     {
-      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
       schema: {
         tags: materialTags,
         summary: "Delete a material item",
@@ -239,8 +249,9 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
-      const result = await MaterialService.deleteMaterial(id, tenantId);
+      const result = await MaterialService.deleteMaterial(id, tenantId, userId);
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Material");

@@ -161,21 +161,22 @@ export const getMaterialById = async (id: string, tenantId: string) => {
   return { data: item };
 };
 
-export const createMaterial = async (params: {
+export type CreateMaterialParams = CreateMaterialItemInput & {
   tenantId: string;
   createdBy: string;
-  [key: string]: unknown;
-}) => {
-  const { tenantId, createdBy, ...data } = params;
+};
 
-  const qrCode = (data.qrCode as string) || crypto.randomUUID();
+export const createMaterial = async (params: CreateMaterialParams) => {
+  const { tenantId, createdBy, qrCode, ...rest } = params;
+
+  const resolvedQrCode = qrCode || crypto.randomUUID();
 
   const item = await prisma.materialItem.create({
     data: {
-      ...(data as CreateMaterialItemInput),
+      ...rest,
       tenantId,
       createdBy,
-      qrCode,
+      qrCode: resolvedQrCode,
     },
   });
 
@@ -186,6 +187,7 @@ export const updateMaterial = async (
   id: string,
   tenantId: string,
   data: UpdateMaterialItemInput,
+  userId?: string,
 ) => {
   const existing = await prisma.materialItem.findFirst({
     where: { id, tenantId, isActive: true },
@@ -200,10 +202,19 @@ export const updateMaterial = async (
     data,
   });
 
+  logger.info(
+    { materialId: id, tenantId, userId, changes: Object.keys(data) },
+    "Material item updated",
+  );
+
   return { data: item };
 };
 
-export const deleteMaterial = async (id: string, tenantId: string) => {
+export const deleteMaterial = async (
+  id: string,
+  tenantId: string,
+  userId?: string,
+) => {
   const item = await prisma.materialItem.findFirst({
     where: { id, tenantId, isActive: true },
   });
@@ -216,6 +227,11 @@ export const deleteMaterial = async (id: string, tenantId: string) => {
     where: { id },
     data: { isActive: false },
   });
+
+  logger.info(
+    { materialId: id, tenantId, userId },
+    "Material item soft-deleted",
+  );
 
   return { data: true };
 };
