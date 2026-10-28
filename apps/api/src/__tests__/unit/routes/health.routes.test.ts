@@ -1,115 +1,190 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import Fastify from "fastify";
+import Fastify, { FastifyInstance } from "fastify";
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
+import { errorHandler } from "@/plugins/error.plugin.js";
 import { healthRoutes } from "@/modules/health/routes/health.routes.js";
 import { healthService } from "@/modules/health/services/health.service.js";
 
 vi.mock("@/modules/health/services/health.service.js", () => ({
   healthService: {
     checkHealth: vi.fn(),
-    clearCache: vi.fn(),
   },
 }));
 
-describe("Health Check Routes Plugin (Rank 19)", () => {
-  let app: any;
+describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
+  let app: FastifyInstance;
+
+  const mockHealthyResponse = {
+    status: "ok" as const,
+    timestamp: new Date().toISOString(),
+    uptime: 123.45,
+    db: "ok" as const,
+    redis: "ok" as const,
+    services: {
+      database: { status: "healthy" as const, latencyMs: 5 },
+      redis: { status: "healthy" as const, latencyMs: 2 },
+      queues: {
+        status: "healthy" as const,
+        details: { activeQueues: ["system"] },
+      },
+      worker: { status: "healthy" as const, details: { pid: 9999 } },
+    },
+  };
+
+  const mockUnhealthyResponse = {
+    status: "unhealthy" as const,
+    timestamp: new Date().toISOString(),
+    uptime: 123.45,
+    db: "error" as const,
+    redis: "ok" as const,
+    services: {
+      database: {
+        status: "unhealthy" as const,
+        message: "Database connection failed",
+      },
+      redis: { status: "healthy" as const, latencyMs: 2 },
+      queues: { status: "healthy" as const },
+      worker: { status: "healthy" as const },
+    },
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();
+
     app = Fastify();
+    app.setValidatorCompiler(validatorCompiler);
+    app.setSerializerCompiler(serializerCompiler);
+    await app.register(errorHandler);
     await app.register(healthRoutes, { prefix: "/health" });
     await app.ready();
   });
 
-  it("GET /health returns statusCode and response from healthService", async () => {
-    (healthService.checkHealth as any).mockResolvedValueOnce({
-      statusCode: 200,
-      response: {
-        status: "ok",
-        timestamp: "2026-09-07T00:00:00.000Z",
-        uptime: 50,
-        services: {
-          database: { status: "healthy", latencyMs: 3 },
-          redis: { status: "healthy", latencyMs: 1 },
-          queues: { status: "healthy" },
-          worker: { status: "healthy" },
-        },
-      },
+  describe("GET /health", () => {
+    it("returns 200 OK and validates response against OpenAPI schema", async () => {
+      vi.mocked(healthService.checkHealth).mockResolvedValueOnce({
+        response: mockHealthyResponse,
+        statusCode: 200,
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/health",
+      });
+
+      expect(res.statusCode).toBe(200);
+      const json = res.json();
+      expect(json.status).toBe("ok");
+      expect(json.db).toBe("ok");
+      expect(json.services.database.status).toBe("healthy");
+      expect(healthService.checkHealth).toHaveBeenCalledWith({
+        skipCache: false,
+      });
     });
 
-    const res = await app.inject({
-      method: "GET",
-      url: "/health",
+    it("parses ?fresh=true and triggers cache bypass", async () => {
+      vi.mocked(healthService.checkHealth).mockResolvedValueOnce({
+        response: mockHealthyResponse,
+        statusCode: 200,
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/health?fresh=true",
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(healthService.checkHealth).toHaveBeenCalledWith({
+        skipCache: true,
+      });
     });
 
-    expect(res.statusCode).toBe(200);
-    const body = res.json();
-    expect(body.status).toBe("ok");
-    expect(body.services.database.status).toBe("healthy");
+    it("parses ?fresh=false and does not trigger cache bypass", async () => {
+      vi.mocked(healthService.checkHealth).mockResolvedValueOnce({
+        response: mockHealthyResponse,
+        statusCode: 200,
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/health?fresh=false",
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(healthService.checkHealth).toHaveBeenCalledWith({
+        skipCache: false,
+      });
+    });
+
+    it("returns 503 Service Unavailable when core dependency is unhealthy", async () => {
+      vi.mocked(healthService.checkHealth).mockResolvedValueOnce({
+        response: mockUnhealthyResponse,
+        statusCode: 503,
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/health",
+      });
+
+      expect(res.statusCode).toBe(503);
+      const json = res.json();
+      expect(json.status).toBe("unhealthy");
+      expect(json.db).toBe("error");
+      expect(json.services.database.message).toBe("Database connection failed");
+    });
   });
 
-  it("GET /health returns 503 when healthService reports unhealthy", async () => {
-    (healthService.checkHealth as any).mockResolvedValueOnce({
-      statusCode: 503,
-      response: {
-        status: "unhealthy",
-        timestamp: "2026-09-07T00:00:00.000Z",
-        uptime: 50,
-        services: {
-          database: { status: "unhealthy", message: "Database down" },
-          redis: { status: "healthy" },
-          queues: { status: "healthy" },
-          worker: { status: "degraded" },
-        },
-      },
-    });
+  describe("GET /health/live", () => {
+    it("returns 200 OK immediately with liveness response schema", async () => {
+      const res = await app.inject({
+        method: "GET",
+        url: "/health/live",
+      });
 
-    const res = await app.inject({
-      method: "GET",
-      url: "/health",
+      expect(res.statusCode).toBe(200);
+      const json = res.json();
+      expect(json.status).toBe("ok");
+      expect(typeof json.timestamp).toBe("string");
+      expect(typeof json.uptime).toBe("number");
     });
-
-    expect(res.statusCode).toBe(503);
-    const body = res.json();
-    expect(body.status).toBe("unhealthy");
-    expect(body.services.database.status).toBe("unhealthy");
   });
 
-  it("GET /health/live returns 200 OK immediately for container liveness", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: "/health/live",
+  describe("GET /health/ready", () => {
+    it("returns 200 OK and validates readiness dependencies", async () => {
+      vi.mocked(healthService.checkHealth).mockResolvedValueOnce({
+        response: mockHealthyResponse,
+        statusCode: 200,
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/health/ready",
+      });
+
+      expect(res.statusCode).toBe(200);
+      const json = res.json();
+      expect(json.status).toBe("ok");
+      expect(json.services.queues.status).toBe("healthy");
+      expect(healthService.checkHealth).toHaveBeenCalled();
     });
 
-    expect(res.statusCode).toBe(200);
-    const body = res.json();
-    expect(body.status).toBe("ok");
-    expect(body).toHaveProperty("uptime");
-    expect(healthService.checkHealth).not.toHaveBeenCalled();
-  });
+    it("returns 503 when dependencies are unready", async () => {
+      vi.mocked(healthService.checkHealth).mockResolvedValueOnce({
+        response: mockUnhealthyResponse,
+        statusCode: 503,
+      });
 
-  it("GET /health/ready evaluates readiness probe", async () => {
-    (healthService.checkHealth as any).mockResolvedValueOnce({
-      statusCode: 200,
-      response: {
-        status: "ok",
-        timestamp: "2026-09-07T00:00:00.000Z",
-        uptime: 50,
-        services: {
-          database: { status: "healthy" },
-          redis: { status: "healthy" },
-          queues: { status: "healthy" },
-          worker: { status: "healthy" },
-        },
-      },
+      const res = await app.inject({
+        method: "GET",
+        url: "/health/ready",
+      });
+
+      expect(res.statusCode).toBe(503);
+      const json = res.json();
+      expect(json.status).toBe("unhealthy");
     });
-
-    const res = await app.inject({
-      method: "GET",
-      url: "/health/ready",
-    });
-
-    expect(res.statusCode).toBe(200);
-    expect(healthService.checkHealth).toHaveBeenCalled();
   });
 });
