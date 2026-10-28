@@ -58,6 +58,10 @@ describe("Comprehensive Health Check Service (Rank 19)", () => {
       expect(response.status).toBe("ok");
       expect(response).toHaveProperty("timestamp");
       expect(response).toHaveProperty("uptime");
+      expect(response).toHaveProperty("version");
+      expect(response).toHaveProperty("environment");
+      expect(response).toHaveProperty("nodeVersion");
+      expect(response.nodeVersion).toBe(process.version);
       expect(response.services.database.status).toBe("healthy");
       expect(response.services.database.latencyMs).toBeGreaterThanOrEqual(0);
       expect(response.services.redis.status).toBe("healthy");
@@ -196,6 +200,34 @@ describe("Comprehensive Health Check Service (Rank 19)", () => {
 
       await healthService.checkHealth({ skipCache: true });
       expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("Version, Environment & Build Metadata (Point 1.5)", () => {
+    const originalEnv = { ...process.env };
+
+    beforeEach(() => {
+      process.env = { ...originalEnv };
+      healthService.clearCache();
+    });
+
+    it("includes version, environment, and nodeVersion in health response", async () => {
+      process.env.APP_VERSION = "2.5.0";
+      process.env.NODE_ENV = "staging";
+
+      const { response } = await healthService.checkHealth({ skipCache: true });
+
+      expect(response.version).toBe("2.5.0");
+      expect(response.environment).toBe("staging");
+      expect(response.nodeVersion).toBe(process.version);
+    });
+
+    it("includes commitSha when GIT_COMMIT_SHA is set in process.env", async () => {
+      process.env.GIT_COMMIT_SHA = "a1b2c3d4e5f6";
+
+      const { response } = await healthService.checkHealth({ skipCache: true });
+
+      expect(response.commitSha).toBe("a1b2c3d4e5f6");
     });
   });
 });

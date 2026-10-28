@@ -21,6 +21,10 @@ describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
     status: "ok" as const,
     timestamp: new Date().toISOString(),
     uptime: 123.45,
+    version: "0.0.1",
+    environment: "test",
+    nodeVersion: process.version,
+    commitSha: "mock-sha-12345",
     db: "ok" as const,
     redis: "ok" as const,
     services: {
@@ -38,6 +42,9 @@ describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
     status: "unhealthy" as const,
     timestamp: new Date().toISOString(),
     uptime: 123.45,
+    version: "0.0.1",
+    environment: "test",
+    nodeVersion: process.version,
     db: "error" as const,
     redis: "ok" as const,
     services: {
@@ -78,6 +85,10 @@ describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
       const json = res.json();
       expect(json.status).toBe("ok");
       expect(json.db).toBe("ok");
+      expect(json.version).toBe("0.0.1");
+      expect(json.environment).toBe("test");
+      expect(json.nodeVersion).toBe(process.version);
+      expect(json.commitSha).toBe("mock-sha-12345");
       expect(json.services.database.status).toBe("healthy");
       expect(healthService.checkHealth).toHaveBeenCalledWith({
         skipCache: false,

@@ -2,6 +2,7 @@ import { prisma } from "@pillar/database";
 import { redis } from "@/common/redis.js";
 import { systemQueue, notificationsQueue } from "@/common/queues.js";
 import { logger } from "@/common/logger.js";
+import { serverConfig } from "@pillar/config";
 
 export interface ServiceHealthStatus {
   status: "healthy" | "degraded" | "unhealthy";
@@ -14,6 +15,10 @@ export interface HealthCheckResponse {
   status: "ok" | "degraded" | "unhealthy";
   timestamp: string;
   uptime: number;
+  version: string;
+  environment: string;
+  nodeVersion: string;
+  commitSha?: string;
   db: "ok" | "error";
   redis: "ok" | "error";
   services: {
@@ -244,6 +249,16 @@ export const healthService = {
       status: overallStatus,
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
+      version:
+        process.env.APP_VERSION || process.env.npm_package_version || "0.0.1",
+      environment:
+        process.env.NODE_ENV || serverConfig.nodeEnv || "development",
+      nodeVersion: process.version,
+      ...(process.env.GIT_COMMIT_SHA || process.env.COMMIT_SHA
+        ? {
+            commitSha: process.env.GIT_COMMIT_SHA || process.env.COMMIT_SHA,
+          }
+        : {}),
       db: databaseStatus.status === "healthy" ? "ok" : "error",
       redis: redisStatus.status === "healthy" ? "ok" : "error",
       services: {
