@@ -1,7 +1,10 @@
 import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 
-import { idParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  idParamSchema,
+  paginationQuerySchema,
+} from "@/common/schemas/common.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as InvitationService from "@/modules/invitations/services/invitation.service.js";
 import { requireAuth } from "@/plugins/auth-guard.plugin.js";
@@ -132,14 +135,23 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         schema: {
           tags: invitationTags,
           summary: "Get pending invitations for tenant",
+          querystring: paginationQuerySchema,
         },
       },
       async (request, reply) => {
         const tenantId = requireTenantId(request);
+        const query = paginationQuerySchema.parse(request.query ?? {});
 
-        const result = await InvitationService.getPendingInvitations(tenantId);
+        const result = await InvitationService.getPendingInvitations(
+          tenantId,
+          query,
+        );
 
-        return sendSuccess(reply, result.data);
+        return reply.status(200).send({
+          success: true,
+          data: result.data,
+          pagination: result.pagination,
+        });
       },
     );
 

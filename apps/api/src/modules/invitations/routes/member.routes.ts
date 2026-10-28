@@ -1,7 +1,10 @@
 import { Role, Permission } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 
-import { idParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  idParamSchema,
+  paginationQuerySchema,
+} from "@/common/schemas/common.schema.js";
 import { requireRoles, requireAnyPermission } from "@/plugins/rbac.plugin.js";
 import * as InvitationService from "@/modules/invitations/services/invitation.service.js";
 import {
@@ -37,12 +40,18 @@ export const memberRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         tags: memberTags,
         summary: "List all members of current tenant",
+        querystring: paginationQuerySchema,
       },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const result = await InvitationService.getTenantMembers(tenantId);
-      return sendSuccess(reply, result.data);
+      const query = paginationQuerySchema.parse(request.query ?? {});
+      const result = await InvitationService.getTenantMembers(tenantId, query);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 

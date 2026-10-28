@@ -39,15 +39,46 @@ export async function assertTenantSeatLimit(
   return { allowedSeats, activeMemberCount };
 }
 
-export const getPendingInvitations = async (tenantId: string) => {
-  const invitations = await prisma.invitation.findMany({
-    where: { tenantId, acceptedAt: null, expiresAt: { gt: new Date() } },
-    include: { inviter: { select: { name: true, email: true } } },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+export interface PaginationQuery {
+  page?: number;
+  limit?: number;
+}
 
-  return { data: invitations };
+export const getPendingInvitations = async (
+  tenantId: string,
+  query: PaginationQuery = {},
+) => {
+  const page = Math.max(1, query.page ?? 1);
+  const limit = Math.min(100, Math.max(1, query.limit ?? 20));
+  const skip = (page - 1) * limit;
+
+  const where = {
+    tenantId,
+    acceptedAt: null,
+    expiresAt: { gt: new Date() },
+  };
+
+  const [invitations, total] = await Promise.all([
+    prisma.invitation.findMany({
+      where,
+      include: { inviter: { select: { name: true, email: true } } },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.invitation.count
+      ? prisma.invitation.count({ where })
+      : Promise.resolve(0),
+  ]);
+
+  const pagination = {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
+
+  return { data: invitations, pagination };
 };
 
 export const createInvitation = async (
@@ -335,23 +366,39 @@ export const resendInvitation = async (id: string, tenantId: string) => {
   };
 };
 
-export const getTenantMembers = async (tenantId: string) => {
-  const memberships = await prisma.tenantMembership.findMany({
-    where: { tenantId },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          avatarUrl: true,
-          phone: true,
-          createdAt: true,
+export const getTenantMembers = async (
+  tenantId: string,
+  query: PaginationQuery = {},
+) => {
+  const page = Math.max(1, query.page ?? 1);
+  const limit = Math.min(100, Math.max(1, query.limit ?? 20));
+  const skip = (page - 1) * limit;
+
+  const where = { tenantId };
+
+  const [memberships, total] = await Promise.all([
+    prisma.tenantMembership.findMany({
+      where,
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            avatarUrl: true,
+            phone: true,
+            createdAt: true,
+          },
         },
       },
-    },
-    orderBy: { joinedAt: "asc" },
-  });
+      orderBy: { joinedAt: "asc" },
+      skip,
+      take: limit,
+    }),
+    prisma.tenantMembership.count
+      ? prisma.tenantMembership.count({ where })
+      : Promise.resolve(0),
+  ]);
 
   const members = memberships.map((m) => {
     let parsedPermissions: string[] = [];
@@ -395,7 +442,14 @@ export const getTenantMembers = async (tenantId: string) => {
     };
   });
 
-  return { data: members };
+  const pagination = {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  };
+
+  return { data: members, pagination };
 };
 
 export const updateMemberPermissions = async (

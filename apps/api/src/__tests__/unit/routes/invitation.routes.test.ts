@@ -11,7 +11,10 @@ import { invitationRoutes } from "@/modules/invitations/routes/invitation.routes
 import * as InvitationService from "@/modules/invitations/services/invitation.service.js";
 
 vi.mock("@/modules/invitations/services/invitation.service.js", () => ({
-  getPendingInvitations: vi.fn().mockResolvedValue({ data: [] }),
+  getPendingInvitations: vi.fn().mockResolvedValue({
+    data: [],
+    pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+  }),
   createInvitation: vi
     .fn()
     .mockResolvedValue({ data: { id: "mock-invite-id" } }),
@@ -154,8 +157,31 @@ describe("Invitation Routes — Authentication Guard & Public/Protected Scoping 
       expect(res.statusCode).toBe(200);
       const json = res.json();
       expect(json.success).toBe(true);
+      expect(json.pagination).toBeDefined();
       expect(InvitationService.getPendingInvitations).toHaveBeenCalledWith(
         mockTenantId,
+        expect.objectContaining({ page: 1, limit: 20 }),
+      );
+    });
+
+    it("parses ?page=2&limit=10 and passes them to getPendingInvitations", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentRole = Role.Admin;
+      const token = generateAuthToken();
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/invitations?page=2&limit=10",
+        headers: {
+          authorization: `Bearer ${token}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(InvitationService.getPendingInvitations).toHaveBeenCalledWith(
+        mockTenantId,
+        expect.objectContaining({ page: 2, limit: 10 }),
       );
     });
 
