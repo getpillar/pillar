@@ -32,6 +32,10 @@ export const healthCheckResponseSchema = z.object({
   status: z.enum(["ok", "degraded", "unhealthy"]),
   timestamp: z.string(),
   uptime: z.number(),
+  version: z.string(),
+  environment: z.string(),
+  nodeVersion: z.string(),
+  commitSha: z.string().optional(),
   db: z.enum(["ok", "error"]),
   redis: z.enum(["ok", "error"]),
   services: z.object({
