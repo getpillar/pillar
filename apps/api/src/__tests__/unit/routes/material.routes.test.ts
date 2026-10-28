@@ -192,4 +192,39 @@ describe("Material Routes — Security, requireUser & Audit Context (Point 2.4 &
       });
     });
   });
+
+  describe("GET /materials/projects/:projectId (Point 2.8)", () => {
+    it("accepts valid status enum and category query parameters", async () => {
+      currentTenantId = mockTenantId;
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/materials/projects/${mockProjectId}?status=in_stock&category=lumber&page=1&limit=25`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(MaterialService.getProjectMaterials).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+        expect.objectContaining({
+          status: "in_stock",
+          category: "lumber",
+          page: 1,
+          limit: 25,
+        }),
+      );
+    });
+
+    it("rejects invalid status enum with 400 Bad Request", async () => {
+      currentTenantId = mockTenantId;
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/materials/projects/${mockProjectId}?status=not_a_valid_status`,
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(MaterialService.getProjectMaterials).not.toHaveBeenCalled();
+    });
+  });
 });

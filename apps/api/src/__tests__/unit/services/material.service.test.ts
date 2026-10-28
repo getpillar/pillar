@@ -3,6 +3,7 @@ import {
   createMaterial,
   updateMaterial,
   deleteMaterial,
+  getProjectMaterials,
   CreateMaterialParams,
 } from "@/modules/inventory/services/material.service.js";
 import { logger } from "@/common/logger.js";
@@ -11,6 +12,8 @@ vi.mock("@pillar/database", () => ({
   prisma: {
     materialItem: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
     },
@@ -196,6 +199,54 @@ describe("Material Service Unit Tests", () => {
 
       expect(result.error).toBe("NOT_FOUND");
       expect(prisma.materialItem.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("getProjectMaterials (Point 2.8)", () => {
+    it("applies category and status filters cleanly to Prisma where input", async () => {
+      vi.mocked(prisma.materialItem.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.materialItem.count).mockResolvedValue(0);
+
+      await getProjectMaterials(projectId, tenantId, {
+        category: "lumber",
+        status: "in_stock",
+        page: 1,
+        limit: 10,
+      });
+
+      expect(prisma.materialItem.findMany).toHaveBeenCalledWith({
+        where: {
+          projectId,
+          tenantId,
+          isActive: true,
+          category: "lumber",
+          status: "in_stock",
+        },
+        orderBy: { name: "asc" },
+        skip: 0,
+        take: 10,
+      });
+    });
+
+    it("ignores empty whitespace filter values", async () => {
+      vi.mocked(prisma.materialItem.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.materialItem.count).mockResolvedValue(0);
+
+      await getProjectMaterials(projectId, tenantId, {
+        category: "   ",
+        status: "",
+      });
+
+      expect(prisma.materialItem.findMany).toHaveBeenCalledWith({
+        where: {
+          projectId,
+          tenantId,
+          isActive: true,
+        },
+        orderBy: { name: "asc" },
+        skip: 0,
+        take: 20,
+      });
     });
   });
 });
