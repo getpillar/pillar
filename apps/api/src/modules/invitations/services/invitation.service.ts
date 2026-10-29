@@ -2,7 +2,7 @@ import { runInTransaction, prisma } from "@pillar/database";
 import crypto from "node:crypto";
 import { serverConfig, authConfig } from "@pillar/config";
 import { hashToken, issueRefreshToken } from "@/common/utils/token.util.js";
-import { Role, DEFAULT_ROLE_PERMISSIONS } from "@pillar/shared";
+import { Role, Permission, DEFAULT_ROLE_PERMISSIONS } from "@pillar/shared";
 import { invalidateMembershipCache } from "@/plugins/tenant.plugin.js";
 import { BadRequestError } from "@/common/errors.js";
 import type { Prisma } from "@pillar/database";
@@ -11,6 +11,10 @@ import type {
   AcceptInvitationDTO,
   UpdateMemberDTO,
 } from "@/modules/invitations/schemas/invitation.schema.js";
+
+const DEFAULT_ROLE_PERMISSIONS_MAP = new Map<Role, Permission[]>(
+  Object.entries(DEFAULT_ROLE_PERMISSIONS) as [Role, Permission[]][],
+);
 
 /**
  * Enforces tenant seat limits based on the tenant's active Subscription.
@@ -413,20 +417,7 @@ export const getTenantMembers = async (
     }
 
     const role = m.role as Role;
-    const defaultPerms =
-      role === Role.Owner
-        ? DEFAULT_ROLE_PERMISSIONS[Role.Owner]
-        : role === Role.Admin
-          ? DEFAULT_ROLE_PERMISSIONS[Role.Admin]
-          : role === Role.Manager
-            ? DEFAULT_ROLE_PERMISSIONS[Role.Manager]
-            : role === Role.Member
-              ? DEFAULT_ROLE_PERMISSIONS[Role.Member]
-              : role === Role.Viewer
-                ? DEFAULT_ROLE_PERMISSIONS[Role.Viewer]
-                : role === Role.Client
-                  ? DEFAULT_ROLE_PERMISSIONS[Role.Client]
-                  : [];
+    const defaultPerms = DEFAULT_ROLE_PERMISSIONS_MAP.get(role) ?? [];
     const effectivePermissions =
       parsedPermissions.length > 0 ? parsedPermissions : defaultPerms;
 
