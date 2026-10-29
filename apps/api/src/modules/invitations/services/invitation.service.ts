@@ -1,5 +1,6 @@
 import { runInTransaction, prisma } from "@pillar/database";
 import crypto from "node:crypto";
+import * as argon2 from "argon2";
 import { serverConfig, authConfig } from "@pillar/config";
 import { hashToken, issueRefreshToken } from "@/common/utils/token.util.js";
 import { Role, Permission, DEFAULT_ROLE_PERMISSIONS } from "@pillar/shared";
@@ -218,8 +219,6 @@ export const acceptInvitation = async (
 
   let passwordHash: string | undefined;
   let name: string | undefined;
-
-  const argon2 = await import("argon2");
 
   if (user) {
     // Existing account: Must prove ownership via active session or valid password
