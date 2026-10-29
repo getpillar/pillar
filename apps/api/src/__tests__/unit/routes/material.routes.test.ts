@@ -227,4 +227,120 @@ describe("Material Routes — Security, requireUser & Audit Context (Point 2.4 &
       expect(MaterialService.getProjectMaterials).not.toHaveBeenCalled();
     });
   });
+
+  describe("Mutation Error Logging", () => {
+    it("logs structured error with context and propagates 500 when createMaterial fails", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      const errorSpy = vi.spyOn(app.log, "error");
+      const dbError = new Error("Database connection dropped");
+      vi.mocked(MaterialService.createMaterial).mockRejectedValueOnce(dbError);
+
+      const payload = {
+        projectId: mockProjectId,
+        sku: "ERR-100",
+        name: "Failing Item",
+        category: "steel",
+        unitOfMeasure: "ea",
+      };
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/materials",
+        payload,
+      });
+
+      expect(res.statusCode).toBe(500);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: mockTenantId,
+          createdBy: mockUserId,
+          projectId: mockProjectId,
+          sku: "ERR-100",
+          name: "Failing Item",
+        }),
+        "Failed to create material item",
+      );
+    });
+
+    it("logs structured error with context and propagates 500 when updateMaterial fails", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      const errorSpy = vi.spyOn(app.log, "error");
+      const dbError = new Error("Database transaction conflict");
+      vi.mocked(MaterialService.updateMaterial).mockRejectedValueOnce(dbError);
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/materials/${mockMaterialId}`,
+        payload: { storageLocation: "Bay 9" },
+      });
+
+      expect(res.statusCode).toBe(500);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          materialId: mockMaterialId,
+          tenantId: mockTenantId,
+          userId: mockUserId,
+        }),
+        "Failed to update material item",
+      );
+    });
+
+    it("logs structured error with context and propagates 500 when deleteMaterial fails", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentRole = Role.Admin;
+      const errorSpy = vi.spyOn(app.log, "error");
+      const dbError = new Error("Foreign key constraint violation");
+      vi.mocked(MaterialService.deleteMaterial).mockRejectedValueOnce(dbError);
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/materials/${mockMaterialId}`,
+      });
+
+      expect(res.statusCode).toBe(500);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          materialId: mockMaterialId,
+          tenantId: mockTenantId,
+          userId: mockUserId,
+        }),
+        "Failed to delete material item",
+      );
+    });
+
+    it("logs structured error with context and propagates 500 when logMaterialTransaction fails", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      const errorSpy = vi.spyOn(app.log, "error");
+      const dbError = new Error("Transaction deadlock");
+      vi.mocked(MaterialService.logMaterialTransaction).mockRejectedValueOnce(
+        dbError,
+      );
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/materials/${mockMaterialId}/transactions`,
+        payload: {
+          materialItemId: mockMaterialId,
+          transactionType: "delivery",
+          quantity: 50,
+        },
+      });
+
+      expect(res.statusCode).toBe(500);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          materialId: mockMaterialId,
+          tenantId: mockTenantId,
+          userId: mockUserId,
+          transactionType: "delivery",
+          quantity: 50,
+        }),
+        "Failed to log material transaction",
+      );
+    });
+  });
 });

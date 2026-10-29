@@ -195,13 +195,28 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const createdBy = requireUserId(request);
 
-      const result = await MaterialService.createMaterial({
-        ...data,
-        tenantId,
-        createdBy,
-      });
+      try {
+        const result = await MaterialService.createMaterial({
+          ...data,
+          tenantId,
+          createdBy,
+        });
 
-      return sendCreated(reply, result.data);
+        return sendCreated(reply, result.data);
+      } catch (error) {
+        request.log.error(
+          {
+            err: error,
+            tenantId,
+            createdBy,
+            projectId: data.projectId,
+            sku: data.sku,
+            name: data.name,
+          },
+          "Failed to create material item",
+        );
+        throw error;
+      }
     },
   );
 
@@ -222,18 +237,31 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const result = await MaterialService.updateMaterial(
-        id,
-        tenantId,
-        data,
-        userId,
-      );
+      try {
+        const result = await MaterialService.updateMaterial(
+          id,
+          tenantId,
+          data,
+          userId,
+        );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Material");
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, "Material");
+        }
+
+        return sendSuccess(reply, result.data);
+      } catch (error) {
+        request.log.error(
+          {
+            err: error,
+            materialId: id,
+            tenantId,
+            userId,
+          },
+          "Failed to update material item",
+        );
+        throw error;
       }
-
-      return sendSuccess(reply, result.data);
     },
   );
 
@@ -256,13 +284,30 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const result = await MaterialService.deleteMaterial(id, tenantId, userId);
+      try {
+        const result = await MaterialService.deleteMaterial(
+          id,
+          tenantId,
+          userId,
+        );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Material");
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, "Material");
+        }
+
+        return sendNoContent(reply);
+      } catch (error) {
+        request.log.error(
+          {
+            err: error,
+            materialId: id,
+            tenantId,
+            userId,
+          },
+          "Failed to delete material item",
+        );
+        throw error;
       }
-
-      return sendNoContent(reply);
     },
   );
 
@@ -285,18 +330,33 @@ export const materialRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const result = await MaterialService.logMaterialTransaction(
-        id,
-        tenantId,
-        userId,
-        body,
-      );
+      try {
+        const result = await MaterialService.logMaterialTransaction(
+          id,
+          tenantId,
+          userId,
+          body,
+        );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Material");
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, "Material");
+        }
+
+        return sendCreated(reply, result.data);
+      } catch (error) {
+        request.log.error(
+          {
+            err: error,
+            materialId: id,
+            tenantId,
+            userId,
+            transactionType: body.transactionType,
+            quantity: body.quantity,
+          },
+          "Failed to log material transaction",
+        );
+        throw error;
       }
-
-      return sendCreated(reply, result.data);
     },
   );
 
