@@ -198,6 +198,15 @@ describe("Labor & Workforce API Integration Suite", () => {
         .json()
         .data.some((s: { id: string }) => s.id === createdShiftId),
     ).toBe(false);
+
+    const crossTenantClockOut = await injectAuthenticated(app, otherToken, {
+      method: "POST",
+      url: `/api/v1/timecards/clock-out/${createdTimecardId}`,
+      payload: {
+        clockOut: new Date().toISOString(),
+      },
+    });
+    expect(crossTenantClockOut.statusCode).toBe(404);
   });
 
   it("DELETE /api/v1/workers/:id should soft-delete worker profile", async () => {
