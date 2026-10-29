@@ -52,6 +52,7 @@ export const clockIn = async (params: {
 
   let timecard = await prisma.timecard.findFirst({
     where: {
+      tenantId,
       workerId,
       projectId,
       cardDate: today,
@@ -132,12 +133,17 @@ export const clockOut = async (params: {
 
   const notes = directNotes || summaryNotes;
 
-  const entry = await prisma.timecardEntry.findUnique({
-    where: { id: entryId },
+  const entry = await prisma.timecardEntry.findFirst({
+    where: {
+      id: entryId,
+      tenantId,
+      timecard: { tenantId },
+      deletedAt: null,
+    },
     include: { timecard: { include: { project: true } } },
   });
 
-  if (!entry || entry.timecard.tenantId !== tenantId) {
+  if (!entry) {
     return { error: "NOT_FOUND" };
   }
 
@@ -180,7 +186,12 @@ export const clockOut = async (params: {
   });
 
   const allEntries = await prisma.timecardEntry.findMany({
-    where: { timecardId: entry.timecardId, clockOutAt: { not: null } },
+    where: {
+      timecardId: entry.timecardId,
+      tenantId,
+      clockOutAt: { not: null },
+      deletedAt: null,
+    },
   });
 
   let totalRegular = 0;
