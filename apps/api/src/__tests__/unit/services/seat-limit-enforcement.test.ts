@@ -84,6 +84,7 @@ vi.mock("argon2", () => ({
 }));
 
 import { prisma } from "@pillar/database";
+import * as argon2 from "argon2";
 
 describe("Track 2.4 — Tenant Seat Limit Enforcement", () => {
   const tenantId = "tenant-test-uuid";
@@ -319,6 +320,40 @@ describe("Track 2.4 — Tenant Seat Limit Enforcement", () => {
         },
       });
       expect(mockTx.invitation.update).toHaveBeenCalled();
+    });
+
+    it("hashes new user password via static argon2 import during acceptance (Point 3.8)", async () => {
+      vi.mocked(prisma.invitation.findFirst).mockResolvedValue({
+        id: "inv-point38",
+        tenantId,
+        email: "brandnew@example.com",
+        role: "member",
+        token: "hashed_invite-token-point38",
+        expiresAt: new Date(Date.now() + 86400000),
+      } as any);
+      vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+
+      mockTx.tenantMembership.findUnique.mockResolvedValue(null);
+      mockTx.subscription.findUnique.mockResolvedValue({
+        seatLimit: 5,
+      } as any);
+      mockTx.tenantMembership.count.mockResolvedValue(0);
+      mockTx.user.create.mockResolvedValue({
+        id: "user-point38",
+        email: "brandnew@example.com",
+        name: "Brand New",
+      });
+      mockTx.tenantMembership.create.mockResolvedValue({} as any);
+      mockTx.invitation.update.mockResolvedValue({} as any);
+
+      const result = await acceptInvitation(
+        mockToken,
+        { name: "Brand New", password: "Password123!" },
+        mockJwtSign,
+      );
+
+      expect(result.data).toBeDefined();
+      expect(argon2.hash).toHaveBeenCalledWith("Password123!");
     });
   });
 
