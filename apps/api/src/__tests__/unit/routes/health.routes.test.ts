@@ -160,7 +160,7 @@ describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
   });
 
   describe("GET /health/live", () => {
-    it("returns 200 OK immediately with liveness response schema", async () => {
+    it("returns 200 OK immediately with minimal liveness response schema", async () => {
       const res = await app.inject({
         method: "GET",
         url: "/health/live",
@@ -168,9 +168,11 @@ describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
 
       expect(res.statusCode).toBe(200);
       const json = res.json();
-      expect(json.status).toBe("ok");
-      expect(typeof json.timestamp).toBe("string");
-      expect(typeof json.uptime).toBe("number");
+      expect(json).toEqual({
+        status: "ok",
+      });
+      expect(json.uptime).toBeUndefined();
+      expect(json.timestamp).toBeUndefined();
     });
   });
 
