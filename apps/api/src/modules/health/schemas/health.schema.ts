@@ -50,11 +50,10 @@ export type HealthCheckResponseDto = z.infer<typeof healthCheckResponseSchema>;
 
 /**
  * Lightweight liveness probe response schema (GET /health/live).
+ * Kept minimal to avoid leaking internal server timing information.
  */
 export const livenessResponseSchema = z.object({
   status: z.literal("ok"),
-  timestamp: z.string(),
-  uptime: z.number(),
 });
 
 export type LivenessResponseDto = z.infer<typeof livenessResponseSchema>;

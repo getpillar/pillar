@@ -68,8 +68,6 @@ export const healthRoutes: FastifyPluginAsync = async (app) => {
     async (_request, reply) => {
       return reply.status(200).send({
         status: "ok",
-        timestamp: new Date().toISOString(),
-        uptime: process.uptime(),
       });
     },
   );
