@@ -118,6 +118,54 @@ describe("Membership Permissions Service", () => {
       expect(member.permissions).toEqual([Permission.MANAGE_BUDGET]);
       expect(member.effectivePermissions).toEqual([Permission.MANAGE_BUDGET]);
     });
+
+    it("correctly resolves default permissions for Admin and Client via map lookup (Point 3.4)", async () => {
+      vi.mocked(prisma.tenantMembership.findMany).mockResolvedValue([
+        {
+          id: "m-admin",
+          tenantId,
+          userId: "u-admin",
+          role: Role.Admin,
+          permissions: "[]",
+          joinedAt: new Date("2026-01-01"),
+          user: {
+            id: "u-admin",
+            name: "Admin User",
+            email: "admin@example.com",
+            avatarUrl: null,
+            phone: null,
+            createdAt: new Date("2026-01-01"),
+          },
+        } as unknown as MemberFindManyResult[number],
+        {
+          id: "m-client",
+          tenantId,
+          userId: "u-client",
+          role: Role.Client,
+          permissions: "[]",
+          joinedAt: new Date("2026-01-01"),
+          user: {
+            id: "u-client",
+            name: "Client User",
+            email: "client@example.com",
+            avatarUrl: null,
+            phone: null,
+            createdAt: new Date("2026-01-01"),
+          },
+        } as unknown as MemberFindManyResult[number],
+      ]);
+      vi.mocked(prisma.tenantMembership.count).mockResolvedValue(2);
+
+      const result = await getTenantMembers(tenantId);
+
+      expect(result.data).toHaveLength(2);
+      expect(result.data[0]!.effectivePermissions).toEqual(
+        DEFAULT_ROLE_PERMISSIONS[Role.Admin],
+      );
+      expect(result.data[1]!.effectivePermissions).toEqual(
+        DEFAULT_ROLE_PERMISSIONS[Role.Client],
+      );
+    });
   });
 
   describe("updateMemberPermissions", () => {
