@@ -129,7 +129,8 @@ describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
       });
     });
 
-    it("returns 503 Service Unavailable when core dependency is unhealthy", async () => {
+    it("returns 503 Service Unavailable and emits route-level structured log when core dependency is unhealthy", async () => {
+      const warnSpy = vi.spyOn(app.log, "warn");
       vi.mocked(healthService.checkHealth).mockResolvedValueOnce({
         response: mockUnhealthyResponse,
         statusCode: 503,
@@ -145,6 +146,16 @@ describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
       expect(json.status).toBe("unhealthy");
       expect(json.db).toBe("error");
       expect(json.services.database.message).toBe("Database connection failed");
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusCode: 503,
+          healthStatus: "unhealthy",
+          db: "error",
+        }),
+        expect.stringContaining(
+          "System health check reported non-healthy status",
+        ),
+      );
     });
   });
 
@@ -182,7 +193,8 @@ describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
       expect(healthService.checkHealth).toHaveBeenCalled();
     });
 
-    it("returns 503 when dependencies are unready", async () => {
+    it("returns 503 and emits structured log when dependencies are unready", async () => {
+      const warnSpy = vi.spyOn(app.log, "warn");
       vi.mocked(healthService.checkHealth).mockResolvedValueOnce({
         response: mockUnhealthyResponse,
         statusCode: 503,
@@ -196,6 +208,13 @@ describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
       expect(res.statusCode).toBe(503);
       const json = res.json();
       expect(json.status).toBe("unhealthy");
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusCode: 503,
+          healthStatus: "unhealthy",
+        }),
+        expect.stringContaining("Readiness probe reported non-healthy status"),
+      );
     });
   });
 });

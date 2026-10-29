@@ -35,6 +35,19 @@ export const healthRoutes: FastifyPluginAsync = async (app) => {
         skipCache,
       });
 
+      if (statusCode !== 200 || response.status !== "ok") {
+        request.log.warn(
+          {
+            statusCode,
+            healthStatus: response.status,
+            db: response.db,
+            redis: response.redis,
+            services: response.services,
+          },
+          "[HealthCheck] System health check reported non-healthy status",
+        );
+      }
+
       return reply.status(statusCode).send(response);
     },
   );
@@ -75,8 +88,22 @@ export const healthRoutes: FastifyPluginAsync = async (app) => {
         },
       },
     },
-    async (_request, reply) => {
+    async (request, reply) => {
       const { response, statusCode } = await healthService.checkHealth();
+
+      if (statusCode !== 200 || response.status !== "ok") {
+        request.log.warn(
+          {
+            statusCode,
+            healthStatus: response.status,
+            db: response.db,
+            redis: response.redis,
+            services: response.services,
+          },
+          "[HealthCheck] Readiness probe reported non-healthy status",
+        );
+      }
+
       return reply.status(statusCode).send(response);
     },
   );
