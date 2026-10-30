@@ -1,6 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
-import { entryIdParamSchema } from "@/modules/labor/schemas/labor.schema.js";
+import {
+  entryIdParamSchema,
+  weeklySummaryQuerySchema,
+} from "@/modules/labor/schemas/labor.schema.js";
 import { clockInSchema, clockOutSchema, Role } from "@pillar/shared";
 import * as TimecardService from "@/modules/labor/services/timecard.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -101,7 +104,7 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = request.query as { projectId?: string };
+      const query = weeklySummaryQuerySchema.parse(request.query);
 
       const result = await TimecardService.getWeeklySummary(tenantId, query);
 

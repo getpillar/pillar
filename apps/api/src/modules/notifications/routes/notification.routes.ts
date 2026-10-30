@@ -2,7 +2,10 @@ import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { serverConfig } from "@pillar/config";
 import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
-import { userIdParamSchema } from "@/modules/notifications/schemas/notification.schema.js";
+import {
+  userIdParamSchema,
+  streamQuerySchema,
+} from "@/modules/notifications/schemas/notification.schema.js";
 import * as NotificationService from "@/modules/notifications/services/notification.service.js";
 import { Permission, Role } from "@pillar/shared";
 import { prisma } from "@pillar/database";
@@ -96,10 +99,11 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [requireTenant, requireUser],
       onRequest: async (request) => {
-        const ticket = (request.query as { ticket?: string }).ticket;
-        if (ticket && !request.headers.authorization) {
-          const authHeader =
-            await NotificationService.consumeStreamTicket(ticket);
+        const query = streamQuerySchema.parse(request.query);
+        if (query.ticket && !request.headers.authorization) {
+          const authHeader = await NotificationService.consumeStreamTicket(
+            query.ticket,
+          );
           if (authHeader) {
             request.headers.authorization = authHeader;
           }
@@ -113,9 +117,8 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       const headerLastEventId = request.headers["last-event-id"] as
         | string
         | undefined;
-      const queryLastEventId = (request.query as { lastEventId?: string })
-        .lastEventId;
-      const lastEventId = headerLastEventId || queryLastEventId;
+      const query = streamQuerySchema.parse(request.query);
+      const lastEventId = headerLastEventId || query.lastEventId;
 
       reply.raw.setHeader("Content-Type", "text/event-stream");
       reply.raw.setHeader("Cache-Control", "no-cache, no-transform");
