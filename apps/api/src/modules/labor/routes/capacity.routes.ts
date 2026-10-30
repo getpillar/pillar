@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { capacityQuerySchema } from "@pillar/shared";
+import { availabilityQuerySchema } from "@/modules/labor/schemas/labor.schema.js";
 import * as CapacityService from "@/modules/labor/services/capacity.service.js";
 import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
@@ -36,7 +37,7 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireTenant] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = request.query as { date: string; trade?: string };
+      const query = availabilityQuerySchema.parse(request.query);
 
       const result = await CapacityService.getAvailability(tenantId, query);
 

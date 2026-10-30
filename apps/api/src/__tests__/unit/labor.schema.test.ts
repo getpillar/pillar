@@ -3,9 +3,12 @@ import {
   workerSkillParamsSchema,
   workerIdParamSchema,
   entryIdParamSchema,
+  shiftDateQuerySchema,
+  availabilityQuerySchema,
+  weeklySummaryQuerySchema,
 } from "@/modules/labor/schemas/labor.schema.js";
 
-describe("Labor Route Parameter Schemas", () => {
+describe("Labor Route Parameter & Query Schemas", () => {
   const validUuid1 = "11111111-1111-1111-1111-111111111111";
   const validUuid2 = "22222222-2222-2222-2222-222222222222";
 
@@ -63,7 +66,7 @@ describe("Labor Route Parameter Schemas", () => {
     });
   });
 
-  describe("entryIdParamSchema (Point 3.2)", () => {
+  describe("entryIdParamSchema", () => {
     it("accepts valid UUID entryId", () => {
       const result = entryIdParamSchema.parse({ entryId: validUuid2 });
       expect(result.entryId).toBe(validUuid2);
@@ -77,6 +80,91 @@ describe("Labor Route Parameter Schemas", () => {
 
     it("rejects missing entryId", () => {
       expect(() => entryIdParamSchema.parse({})).toThrow();
+    });
+  });
+
+  describe("shiftDateQuerySchema", () => {
+    it("accepts valid ISO datetime and YYYY-MM-DD date strings", () => {
+      const result1 = shiftDateQuerySchema.parse({
+        startDate: "2026-09-01T08:00:00.000Z",
+        endDate: "2026-09-30T17:00:00.000Z",
+      });
+      expect(result1.startDate).toBe("2026-09-01T08:00:00.000Z");
+      expect(result1.endDate).toBe("2026-09-30T17:00:00.000Z");
+
+      const result2 = shiftDateQuerySchema.parse({
+        startDate: "2026-09-01",
+        endDate: "2026-09-30",
+      });
+      expect(result2.startDate).toBe("2026-09-01");
+      expect(result2.endDate).toBe("2026-09-30");
+    });
+
+    it("accepts empty query parameters as optional", () => {
+      const result = shiftDateQuerySchema.parse({});
+      expect(result.startDate).toBeUndefined();
+      expect(result.endDate).toBeUndefined();
+    });
+
+    it("rejects invalid date strings", () => {
+      expect(() =>
+        shiftDateQuerySchema.parse({ startDate: "invalid-date" }),
+      ).toThrow(/Invalid/);
+      expect(() =>
+        shiftDateQuerySchema.parse({ endDate: "32/13/2026" }),
+      ).toThrow(/Invalid/);
+    });
+  });
+
+  describe("availabilityQuerySchema (Point 4.2)", () => {
+    it("accepts valid date and optional trade", () => {
+      const result = availabilityQuerySchema.parse({
+        date: "2026-10-15",
+        trade: "Carpentry",
+      });
+      expect(result.date).toBe("2026-10-15");
+      expect(result.trade).toBe("Carpentry");
+    });
+
+    it("accepts valid ISO datetime string for date", () => {
+      const result = availabilityQuerySchema.parse({
+        date: "2026-10-15T00:00:00.000Z",
+      });
+      expect(result.date).toBe("2026-10-15T00:00:00.000Z");
+      expect(result.trade).toBeUndefined();
+    });
+
+    it("rejects missing or empty date", () => {
+      expect(() => availabilityQuerySchema.parse({})).toThrow(
+        /date is required/,
+      );
+      expect(() => availabilityQuerySchema.parse({ date: "" })).toThrow(
+        /date is required/,
+      );
+    });
+
+    it("rejects invalid date format", () => {
+      expect(() => availabilityQuerySchema.parse({ date: "tomorrow" })).toThrow(
+        /Invalid/,
+      );
+    });
+  });
+
+  describe("weeklySummaryQuerySchema (Point 3.3)", () => {
+    it("accepts valid UUID projectId", () => {
+      const result = weeklySummaryQuerySchema.parse({ projectId: validUuid1 });
+      expect(result.projectId).toBe(validUuid1);
+    });
+
+    it("accepts empty query (projectId is optional)", () => {
+      const result = weeklySummaryQuerySchema.parse({});
+      expect(result.projectId).toBeUndefined();
+    });
+
+    it("rejects non-UUID projectId", () => {
+      expect(() =>
+        weeklySummaryQuerySchema.parse({ projectId: "invalid-project-id" }),
+      ).toThrow(/Invalid project ID/);
     });
   });
 });
