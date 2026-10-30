@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import { entryIdParamSchema } from "@/modules/labor/schemas/labor.schema.js";
 import { clockInSchema, clockOutSchema, Role } from "@pillar/shared";
 import * as TimecardService from "@/modules/labor/services/timecard.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -57,7 +58,7 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
       ],
     },
     async (request, reply) => {
-      const { entryId } = request.params as { entryId: string };
+      const { entryId } = entryIdParamSchema.parse(request.params);
       const body = clockOutSchema.parse(request.body);
       const tenantId = requireTenantId(request);
 
