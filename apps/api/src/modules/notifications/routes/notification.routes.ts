@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { serverConfig } from "@pillar/config";
 import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
+import { userIdParamSchema } from "@/modules/notifications/schemas/notification.schema.js";
 import * as NotificationService from "@/modules/notifications/services/notification.service.js";
 import { Permission, Role } from "@pillar/shared";
 import { prisma } from "@pillar/database";
@@ -285,9 +286,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   // User-scoped preference routes (self or Permission.MANAGE_USERS)
-  const userIdParam = z.object({
-    userId: z.string().min(1),
-  });
+  const userIdParam = userIdParamSchema;
 
   const checkUserAccess = async (
     request: FastifyRequest,
