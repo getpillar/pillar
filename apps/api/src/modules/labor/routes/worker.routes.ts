@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
+import { workerSkillParamsSchema } from "@/modules/labor/schemas/labor.schema.js";
 import {
   Role,
   createWorkerSchema,
@@ -150,8 +151,7 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
       ],
     },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
-      const { skillId } = request.params as { skillId: string };
+      const { id, skillId } = workerSkillParamsSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await WorkerService.deleteWorkerSkill(

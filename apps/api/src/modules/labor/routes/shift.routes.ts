@@ -3,6 +3,7 @@ import {
   idParamSchema,
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
+import { workerIdParamSchema } from "@/modules/labor/schemas/labor.schema.js";
 import {
   Role,
   createShiftAssignmentSchema,
@@ -49,7 +50,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
     "/workers/:workerId",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { workerId } = request.params as { workerId: string };
+      const { workerId } = workerIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const query = request.query as { startDate?: string; endDate?: string };
