@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import type { BulkCreateShiftInput } from "@pillar/shared";
 
 function timesOverlap(
   start1: string,
@@ -201,16 +202,18 @@ export const deleteShiftAssignment = async (id: string, tenantId: string) => {
   return { data: true };
 };
 
-export const bulkCreateShifts = async (params: {
+export type BulkCreateShiftsParams = Omit<
+  BulkCreateShiftInput,
+  "shiftType" | "hoursScheduled"
+> & {
   tenantId: string;
   userId: string;
-  workerIds: string[];
-  projectId: string;
-  shiftDate: string;
-  startTime: string;
-  endTime: string;
-  [key: string]: unknown;
-}) => {
+  shiftType?: string;
+  hoursScheduled?: number;
+  notes?: string;
+};
+
+export const bulkCreateShifts = async (params: BulkCreateShiftsParams) => {
   const {
     tenantId,
     userId,
@@ -219,29 +222,67 @@ export const bulkCreateShifts = async (params: {
     shiftDate,
     startTime,
     endTime,
-    ...rest
+    hoursScheduled,
+    shiftType = "regular",
+    taskDescription,
+    notes,
   } = params;
-  const shiftsToCreate = [];
+
+  let calculatedHours = Number(hoursScheduled || 0);
+  if (!calculatedHours && startTime && endTime) {
+    const [startH, startM] = startTime.split(":").map(Number);
+    const [endH, endM] = endTime.split(":").map(Number);
+    if (
+      startH !== undefined &&
+      startM !== undefined &&
+      endH !== undefined &&
+      endM !== undefined
+    ) {
+      calculatedHours = Math.max(
+        0.5,
+        (endH * 60 + endM - (startH * 60 + startM)) / 60,
+      );
+    }
+  }
+  if (!calculatedHours) {
+    calculatedHours = 8;
+  }
+
+  const shiftsToCreate: Array<{
+    tenantId: string;
+    workerId: string;
+    projectId: string;
+    shiftDate: Date;
+    startTime: string;
+    endTime: string;
+    hoursScheduled: number;
+    shiftType: string;
+    taskDescription: string | null;
+    status: string;
+    notes: string | null;
+    createdBy: string;
+  }> = [];
 
   for (const workerId of workerIds) {
-    const existing = await prisma.shiftAssignment.findFirst({
+    const existingShifts = await prisma.shiftAssignment.findMany({
       where: {
+        tenantId,
         workerId,
         shiftDate: new Date(shiftDate),
         status: { notIn: ["cancelled"] },
+        deletedAt: null,
+      },
+      select: {
+        startTime: true,
+        endTime: true,
       },
     });
 
-    let skip = false;
-    if (existing) {
-      if (
-        timesOverlap(existing.startTime, existing.endTime, startTime, endTime)
-      ) {
-        skip = true;
-      }
-    }
+    const hasConflict = existingShifts.some((existing) =>
+      timesOverlap(existing.startTime, existing.endTime, startTime, endTime),
+    );
 
-    if (!skip) {
+    if (!hasConflict) {
       shiftsToCreate.push({
         tenantId,
         workerId,
@@ -249,10 +290,12 @@ export const bulkCreateShifts = async (params: {
         shiftDate: new Date(shiftDate),
         startTime,
         endTime,
-        ...rest,
-        hoursScheduled: Number(rest.hoursScheduled || 0),
-        createdBy: userId,
+        hoursScheduled: calculatedHours,
+        shiftType: shiftType || "regular",
+        taskDescription: taskDescription || null,
         status: "scheduled",
+        notes: notes || null,
+        createdBy: userId,
       });
     }
   }
