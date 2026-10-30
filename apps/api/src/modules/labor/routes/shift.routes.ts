@@ -37,7 +37,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const query = shiftDateQuerySchema.parse(request.query);
+      const query = shiftDateQuerySchema.parse(request.query ?? {});
 
       const result = await ShiftService.getProjectShifts(
         projectId,
@@ -45,7 +45,11 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
         query,
       );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
@@ -56,7 +60,7 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
       const { workerId } = workerIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const query = shiftDateQuerySchema.parse(request.query);
+      const query = shiftDateQuerySchema.parse(request.query ?? {});
 
       const result = await ShiftService.getWorkerShifts(
         workerId,
@@ -64,7 +68,11 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
         query,
       );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 

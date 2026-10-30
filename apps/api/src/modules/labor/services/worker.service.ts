@@ -1,16 +1,53 @@
 import { prisma, Prisma } from "@pillar/database";
+import type { ListWorkersQuery } from "@/modules/labor/schemas/labor.schema.js";
 
-export const getWorkers = async (tenantId: string) => {
-  const workers = await prisma.worker.findMany({
-    where: { tenantId, isActive: true },
-    include: {
-      skills: { where: { deletedAt: null } },
+export const getWorkers = async (
+  tenantId: string,
+  query: Partial<ListWorkersQuery> = {},
+) => {
+  const page = Math.max(1, query.page ?? 1);
+  const limit = Math.min(100, Math.max(1, query.limit ?? 20));
+  const skip = (page - 1) * limit;
+
+  const where: Prisma.WorkerWhereInput = {
+    tenantId,
+    isActive: true,
+  };
+
+  if (query.trade) {
+    where.trade = query.trade;
+  }
+
+  if (query.search) {
+    where.OR = [
+      { name: { contains: query.search, mode: "insensitive" } },
+      { employeeId: { contains: query.search, mode: "insensitive" } },
+      { role: { contains: query.search, mode: "insensitive" } },
+    ];
+  }
+
+  const [workers, total] = await Promise.all([
+    prisma.worker.findMany({
+      where,
+      include: {
+        skills: { where: { deletedAt: null } },
+      },
+      orderBy: [{ createdAt: "desc" }],
+      skip,
+      take: limit,
+    }),
+    prisma.worker.count({ where }),
+  ]);
+
+  return {
+    data: workers,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
     },
-    orderBy: [{ createdAt: "desc" }],
-    take: 50,
-  });
-
-  return { data: workers };
+  };
 };
 
 export const getWorkerById = async (id: string, tenantId: string) => {

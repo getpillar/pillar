@@ -3,6 +3,7 @@ import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import {
   entryIdParamSchema,
   weeklySummaryQuerySchema,
+  projectTimecardsQuerySchema,
 } from "@/modules/labor/schemas/labor.schema.js";
 import { clockInSchema, clockOutSchema, Role } from "@pillar/shared";
 import * as TimecardService from "@/modules/labor/services/timecard.service.js";
@@ -89,13 +90,19 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = projectTimecardsQuerySchema.parse(request.query ?? {});
 
       const result = await TimecardService.getProjectTimecards(
         projectId,
         tenantId,
+        query,
       );
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 

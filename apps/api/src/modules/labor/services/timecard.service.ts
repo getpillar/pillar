@@ -1,5 +1,6 @@
-import { prisma } from "@pillar/database";
+import { prisma, type Prisma } from "@pillar/database";
 import { isWithinGeofence } from "@/modules/labor/domain/geofence.rules.js";
+import type { ProjectTimecardsQuery } from "@/modules/labor/schemas/labor.schema.js";
 
 export const clockIn = async (params: {
   tenantId: string;
@@ -225,18 +226,49 @@ export const clockOut = async (params: {
 export const getProjectTimecards = async (
   projectId: string,
   tenantId: string,
+  query: Partial<ProjectTimecardsQuery> = {},
 ) => {
-  const timecards = await prisma.timecard.findMany({
-    where: { projectId, tenantId },
-    include: {
-      worker: true,
-      entries: { orderBy: { clockInAt: "asc" }, where: { deletedAt: null } },
-    },
-    orderBy: { cardDate: "desc" },
-    take: 50,
-  });
+  const page = Math.max(1, query.page ?? 1);
+  const limit = Math.min(100, Math.max(1, query.limit ?? 20));
+  const skip = (page - 1) * limit;
 
-  return { data: timecards };
+  const where: Prisma.TimecardWhereInput = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+  };
+
+  if (query.status) {
+    where.status = query.status;
+  }
+
+  if (query.workerId) {
+    where.workerId = query.workerId;
+  }
+
+  const [timecards, total] = await Promise.all([
+    prisma.timecard.findMany({
+      where,
+      include: {
+        worker: true,
+        entries: { orderBy: { clockInAt: "asc" }, where: { deletedAt: null } },
+      },
+      orderBy: { cardDate: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.timecard.count({ where }),
+  ]);
+
+  return {
+    data: timecards,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getWeeklySummary = async (

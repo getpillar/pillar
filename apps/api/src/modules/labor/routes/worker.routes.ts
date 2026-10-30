@@ -1,6 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
-import { workerSkillParamsSchema } from "@/modules/labor/schemas/labor.schema.js";
+import {
+  workerSkillParamsSchema,
+  listWorkersQuerySchema,
+} from "@/modules/labor/schemas/labor.schema.js";
 import {
   Role,
   createWorkerSchema,
@@ -24,10 +27,15 @@ import {
 export const workerRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
+    const query = listWorkersQuerySchema.parse(request.query ?? {});
 
-    const result = await WorkerService.getWorkers(tenantId);
+    const result = await WorkerService.getWorkers(tenantId, query);
 
-    return sendSuccess(reply, result.data);
+    return reply.status(200).send({
+      success: true,
+      data: result.data,
+      pagination: result.pagination,
+    });
   });
 
   fastify.get(

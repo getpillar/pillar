@@ -6,6 +6,8 @@ import {
   shiftDateQuerySchema,
   availabilityQuerySchema,
   weeklySummaryQuerySchema,
+  listWorkersQuerySchema,
+  projectTimecardsQuerySchema,
 } from "@/modules/labor/schemas/labor.schema.js";
 
 describe("Labor Route Parameter & Query Schemas", () => {
@@ -165,6 +167,54 @@ describe("Labor Route Parameter & Query Schemas", () => {
       expect(() =>
         weeklySummaryQuerySchema.parse({ projectId: "invalid-project-id" }),
       ).toThrow(/Invalid project ID/);
+    });
+  });
+
+  describe("listWorkersQuerySchema", () => {
+    it("provides default page and limit", () => {
+      const result = listWorkersQuerySchema.parse({});
+      expect(result.page).toBe(1);
+      expect(result.limit).toBe(20);
+      expect(result.trade).toBeUndefined();
+      expect(result.search).toBeUndefined();
+    });
+
+    it("parses page and limit from strings and bounds limit", () => {
+      const result = listWorkersQuerySchema.parse({
+        page: "3",
+        limit: "50",
+        trade: "Electrical",
+        search: "Carlos",
+      });
+      expect(result.page).toBe(3);
+      expect(result.limit).toBe(50);
+      expect(result.trade).toBe("Electrical");
+      expect(result.search).toBe("Carlos");
+    });
+
+    it("rejects invalid page or limit", () => {
+      expect(() => listWorkersQuerySchema.parse({ page: "0" })).toThrow();
+      expect(() => listWorkersQuerySchema.parse({ limit: "150" })).toThrow();
+      expect(() => listWorkersQuerySchema.parse({ page: "-1" })).toThrow();
+    });
+  });
+
+  describe("projectTimecardsQuerySchema", () => {
+    it("provides default page and limit and accepts optional status and workerId", () => {
+      const result = projectTimecardsQuerySchema.parse({
+        status: "approved",
+        workerId: validUuid1,
+      });
+      expect(result.page).toBe(1);
+      expect(result.limit).toBe(20);
+      expect(result.status).toBe("approved");
+      expect(result.workerId).toBe(validUuid1);
+    });
+
+    it("rejects non-UUID workerId", () => {
+      expect(() =>
+        projectTimecardsQuerySchema.parse({ workerId: "invalid-uuid" }),
+      ).toThrow(/Invalid worker ID/);
     });
   });
 });

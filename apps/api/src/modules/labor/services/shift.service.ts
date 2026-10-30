@@ -1,5 +1,6 @@
-import { prisma } from "@pillar/database";
+import { prisma, type Prisma } from "@pillar/database";
 import type { BulkCreateShiftInput } from "@pillar/shared";
+import type { ShiftDateQuery } from "@/modules/labor/schemas/labor.schema.js";
 
 function timesOverlap(
   start1: string,
@@ -13,65 +14,105 @@ function timesOverlap(
 export const getProjectShifts = async (
   projectId: string,
   tenantId: string,
-  params: { startDate?: string; endDate?: string },
+  params: Partial<ShiftDateQuery> = {},
 ) => {
-  const where: Record<string, unknown> = { projectId, tenantId };
+  const page = Math.max(1, params.page ?? 1);
+  const limit = Math.min(100, Math.max(1, params.limit ?? 20));
+  const skip = (page - 1) * limit;
+
+  const where: Prisma.ShiftAssignmentWhereInput = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+  };
 
   if (params.startDate || params.endDate) {
-    const dateFilter: Record<string, Date> = {};
+    const dateFilter: Prisma.DateTimeFilter = {};
     if (params.startDate) dateFilter.gte = new Date(params.startDate);
     if (params.endDate) dateFilter.lte = new Date(params.endDate);
     where.shiftDate = dateFilter;
   }
 
-  const shifts = await prisma.shiftAssignment.findMany({
-    where,
-    include: {
-      worker: {
-        select: {
-          id: true,
-          name: true,
-          role: true,
-          trade: true,
+  const [shifts, total] = await Promise.all([
+    prisma.shiftAssignment.findMany({
+      where,
+      include: {
+        worker: {
+          select: {
+            id: true,
+            name: true,
+            role: true,
+            trade: true,
+          },
         },
       },
-    },
-    orderBy: [{ shiftDate: "asc" }, { startTime: "asc" }],
-    take: 50,
-  });
+      orderBy: [{ shiftDate: "asc" }, { startTime: "asc" }],
+      skip,
+      take: limit,
+    }),
+    prisma.shiftAssignment.count({ where }),
+  ]);
 
-  return { data: shifts };
+  return {
+    data: shifts,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getWorkerShifts = async (
   workerId: string,
   tenantId: string,
-  params: { startDate?: string; endDate?: string },
+  params: Partial<ShiftDateQuery> = {},
 ) => {
-  const where: Record<string, unknown> = { workerId, tenantId };
+  const page = Math.max(1, params.page ?? 1);
+  const limit = Math.min(100, Math.max(1, params.limit ?? 20));
+  const skip = (page - 1) * limit;
+
+  const where: Prisma.ShiftAssignmentWhereInput = {
+    workerId,
+    tenantId,
+    deletedAt: null,
+  };
 
   if (params.startDate || params.endDate) {
-    const dateFilter: Record<string, Date> = {};
+    const dateFilter: Prisma.DateTimeFilter = {};
     if (params.startDate) dateFilter.gte = new Date(params.startDate);
     if (params.endDate) dateFilter.lte = new Date(params.endDate);
     where.shiftDate = dateFilter;
   }
 
-  const shifts = await prisma.shiftAssignment.findMany({
-    where,
-    include: {
-      project: {
-        select: {
-          id: true,
-          name: true,
+  const [shifts, total] = await Promise.all([
+    prisma.shiftAssignment.findMany({
+      where,
+      include: {
+        project: {
+          select: {
+            id: true,
+            name: true,
+          },
         },
       },
-    },
-    orderBy: [{ shiftDate: "asc" }, { startTime: "asc" }],
-    take: 50,
-  });
+      orderBy: [{ shiftDate: "asc" }, { startTime: "asc" }],
+      skip,
+      take: limit,
+    }),
+    prisma.shiftAssignment.count({ where }),
+  ]);
 
-  return { data: shifts };
+  return {
+    data: shifts,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const createShiftAssignment = async (params: {

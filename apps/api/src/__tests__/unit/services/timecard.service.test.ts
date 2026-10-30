@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { clockOut } from "@/modules/labor/services/timecard.service.js";
+import {
+  clockOut,
+  getProjectTimecards,
+} from "@/modules/labor/services/timecard.service.js";
 
 vi.mock("@pillar/database", () => ({
   prisma: {
@@ -8,6 +11,8 @@ vi.mock("@pillar/database", () => ({
     },
     timecard: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
     },
@@ -163,6 +168,65 @@ describe("Timecard Service — Tenant Isolation Unit Tests", () => {
       });
 
       expect(result).toEqual({ error: "BAD_REQUEST" });
+    });
+  });
+
+  describe("getProjectTimecards pagination (Point 3.4)", () => {
+    it("returns paginated timecards with worker and entries relations", async () => {
+      const mockTimecards = [
+        {
+          id: timecardId,
+          projectId,
+          tenantId,
+          cardDate: new Date("2026-10-29"),
+          worker: { id: "worker-1", name: "Worker 1" },
+          entries: [],
+        },
+      ];
+      vi.mocked(prisma.timecard.findMany).mockResolvedValue(
+        mockTimecards as never,
+      );
+      vi.mocked(prisma.timecard.count).mockResolvedValue(30);
+
+      const result = await getProjectTimecards(projectId, tenantId, {
+        page: 2,
+        limit: 15,
+        status: "open",
+      });
+
+      expect(prisma.timecard.findMany).toHaveBeenCalledWith({
+        where: {
+          projectId,
+          tenantId,
+          deletedAt: null,
+          status: "open",
+        },
+        include: {
+          worker: true,
+          entries: {
+            orderBy: { clockInAt: "asc" },
+            where: { deletedAt: null },
+          },
+        },
+        orderBy: { cardDate: "desc" },
+        skip: 15,
+        take: 15,
+      });
+      expect(prisma.timecard.count).toHaveBeenCalledWith({
+        where: {
+          projectId,
+          tenantId,
+          deletedAt: null,
+          status: "open",
+        },
+      });
+      expect(result.data).toEqual(mockTimecards);
+      expect(result.pagination).toEqual({
+        page: 2,
+        limit: 15,
+        total: 30,
+        totalPages: 2,
+      });
     });
   });
 });
