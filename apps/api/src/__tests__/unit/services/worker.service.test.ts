@@ -18,6 +18,7 @@ vi.mock("@pillar/database", () => ({
     },
     workerSkill: {
       create: vi.fn(),
+      updateMany: vi.fn(),
       deleteMany: vi.fn(),
     },
   },
@@ -390,13 +391,13 @@ describe("Worker Service — worker skill isActive checks (Point 1.6)", () => {
     expect(result).toEqual({ error: "NOT_FOUND" });
   });
 
-  it("checks isActive: true in deleteWorkerSkill worker lookup", async () => {
+  it("checks isActive: true and soft-deletes via updateMany with deletedAt (Point 1.6 & 1.7)", async () => {
     vi.mocked(prisma.worker.findFirst).mockResolvedValue({
       id: workerId,
       tenantId,
       isActive: true,
     } as never);
-    vi.mocked(prisma.workerSkill.deleteMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.workerSkill.updateMany).mockResolvedValue({ count: 1 });
 
     const result = await deleteWorkerSkill(workerId, skillId, tenantId);
 
@@ -407,16 +408,43 @@ describe("Worker Service — worker skill isActive checks (Point 1.6)", () => {
         isActive: true,
       },
     });
-    expect(prisma.workerSkill.deleteMany).toHaveBeenCalledWith({
+    expect(prisma.workerSkill.updateMany).toHaveBeenCalledWith({
       where: {
         id: skillId,
         workerId,
+        deletedAt: null,
+      },
+      data: {
+        deletedAt: expect.any(Date),
       },
     });
     expect(result).toEqual({ data: true });
   });
 
-  it("rejects deleteWorkerSkill with NOT_FOUND if worker is soft-deleted or inactive", async () => {
+  it("returns NOT_FOUND if skill does not exist or was already soft-deleted (Point 1.7)", async () => {
+    vi.mocked(prisma.worker.findFirst).mockResolvedValue({
+      id: workerId,
+      tenantId,
+      isActive: true,
+    } as never);
+    vi.mocked(prisma.workerSkill.updateMany).mockResolvedValue({ count: 0 });
+
+    const result = await deleteWorkerSkill(workerId, skillId, tenantId);
+
+    expect(prisma.workerSkill.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: skillId,
+        workerId,
+        deletedAt: null,
+      },
+      data: {
+        deletedAt: expect.any(Date),
+      },
+    });
+    expect(result).toEqual({ error: "NOT_FOUND" });
+  });
+
+  it("rejects deleteWorkerSkill with NOT_FOUND if worker is soft-deleted or inactive (Point 1.6)", async () => {
     vi.mocked(prisma.worker.findFirst).mockResolvedValue(null);
 
     const result = await deleteWorkerSkill(workerId, skillId, tenantId);
@@ -428,7 +456,7 @@ describe("Worker Service — worker skill isActive checks (Point 1.6)", () => {
         isActive: true,
       },
     });
-    expect(prisma.workerSkill.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.workerSkill.updateMany).not.toHaveBeenCalled();
     expect(result).toEqual({ error: "NOT_FOUND" });
   });
 });
