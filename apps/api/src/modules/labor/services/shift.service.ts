@@ -1,6 +1,18 @@
+import type { z } from "zod";
 import { prisma, type Prisma } from "@pillar/database";
-import type { BulkCreateShiftInput } from "@pillar/shared";
+import {
+  createShiftAssignmentSchema,
+  type BulkCreateShiftInput,
+  type UpdateShiftAssignmentInput,
+} from "@pillar/shared";
 import type { ShiftDateQuery } from "@/modules/labor/schemas/labor.schema.js";
+
+export type CreateShiftAssignmentServiceInput = z.input<
+  typeof createShiftAssignmentSchema
+> & {
+  tenantId: string;
+  userId: string;
+};
 
 function timesOverlap(
   start1: string,
@@ -115,16 +127,9 @@ export const getWorkerShifts = async (
   };
 };
 
-export const createShiftAssignment = async (params: {
-  tenantId: string;
-  userId: string;
-  workerId: string;
-  projectId: string;
-  shiftDate: string;
-  startTime: string;
-  endTime: string;
-  [key: string]: unknown;
-}) => {
+export const createShiftAssignment = async (
+  params: CreateShiftAssignmentServiceInput,
+) => {
   const {
     tenantId,
     userId,
@@ -133,7 +138,11 @@ export const createShiftAssignment = async (params: {
     shiftDate,
     startTime,
     endTime,
-    ...rest
+    shiftType,
+    status,
+    notes,
+    role,
+    taskDescription: rawTaskDescription,
   } = params;
 
   const existing = await prisma.shiftAssignment.findFirst({
@@ -152,7 +161,7 @@ export const createShiftAssignment = async (params: {
     }
   }
 
-  let hoursScheduled = Number(rest.hoursScheduled || 0);
+  let hoursScheduled = Number(params.hoursScheduled || 0);
   if (!hoursScheduled && startTime && endTime) {
     const [startH, startM] = startTime.split(":").map(Number);
     const [endH, endM] = endTime.split(":").map(Number);
@@ -172,9 +181,7 @@ export const createShiftAssignment = async (params: {
     hoursScheduled = 8;
   }
 
-  const taskDescription =
-    (rest.taskDescription as string | undefined) ||
-    (rest.role as string | undefined);
+  const taskDescription = rawTaskDescription || role;
 
   const shift = await prisma.shiftAssignment.create({
     data: {
@@ -184,10 +191,10 @@ export const createShiftAssignment = async (params: {
       shiftDate: new Date(shiftDate),
       startTime,
       endTime,
-      shiftType: (rest.shiftType as string) || "regular",
-      status: (rest.status as string) || "scheduled",
-      notes: rest.notes as string | undefined,
-      taskDescription,
+      shiftType: shiftType ?? "regular",
+      status: status ?? "scheduled",
+      notes: notes ?? null,
+      taskDescription: taskDescription ?? null,
       hoursScheduled,
       createdBy: userId,
     },
@@ -203,16 +210,33 @@ export const createShiftAssignment = async (params: {
 export const updateShiftAssignment = async (
   id: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: UpdateShiftAssignmentInput,
 ) => {
-  const updateData: Record<string, unknown> = { ...data };
-  if (typeof data.shiftDate === "string") {
-    updateData.shiftDate = new Date(data.shiftDate);
+  const prismaData: Prisma.ShiftAssignmentUncheckedUpdateManyInput = {};
+
+  if (data.workerId !== undefined) prismaData.workerId = data.workerId;
+  if (data.projectId !== undefined) prismaData.projectId = data.projectId;
+  if (data.shiftDate !== undefined) {
+    prismaData.shiftDate = new Date(data.shiftDate);
+  }
+  if (data.startTime !== undefined) prismaData.startTime = data.startTime;
+  if (data.endTime !== undefined) prismaData.endTime = data.endTime;
+  if (data.hoursScheduled !== undefined) {
+    prismaData.hoursScheduled = data.hoursScheduled;
+  }
+  if (data.shiftType !== undefined) prismaData.shiftType = data.shiftType;
+  if (data.status !== undefined) prismaData.status = data.status;
+  if (data.hoursActual !== undefined) prismaData.hoursActual = data.hoursActual;
+  if (data.notes !== undefined) prismaData.notes = data.notes ?? null;
+
+  const taskDescription = data.taskDescription || data.role;
+  if (taskDescription !== undefined) {
+    prismaData.taskDescription = taskDescription;
   }
 
   const result = await prisma.shiftAssignment.updateMany({
     where: { id, tenantId },
-    data: updateData,
+    data: prismaData,
   });
 
   if (result.count === 0) {
@@ -220,7 +244,7 @@ export const updateShiftAssignment = async (
   }
 
   const updated = await prisma.shiftAssignment.findFirst({
-    where: { id },
+    where: { id, tenantId },
     include: {
       worker: true,
       project: { select: { id: true, name: true } },

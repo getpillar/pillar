@@ -3,13 +3,18 @@ import {
   bulkCreateShifts,
   getProjectShifts,
   getWorkerShifts,
+  createShiftAssignment,
+  updateShiftAssignment,
 } from "@/modules/labor/services/shift.service.js";
 
 vi.mock("@pillar/database", () => ({
   prisma: {
     shiftAssignment: {
       findMany: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
       createMany: vi.fn(),
+      updateMany: vi.fn(),
       count: vi.fn(),
     },
   },
@@ -256,6 +261,161 @@ describe("Shift Service — bulkCreateShifts", () => {
         total: 1,
         totalPages: 1,
       });
+    });
+  });
+
+  describe("createShiftAssignment type safety & explicit mapping (Point 2.5)", () => {
+    it("creates shift assignment with explicit mapped attributes and defaults", async () => {
+      vi.mocked(prisma.shiftAssignment.findFirst).mockResolvedValue(null);
+      const createdShift = {
+        id: "shift-single-1",
+        tenantId,
+        workerId: worker1,
+        projectId,
+        shiftDate: new Date("2026-11-05"),
+        startTime: "07:00",
+        endTime: "15:30",
+        hoursScheduled: 8.5,
+        shiftType: "regular",
+        status: "scheduled",
+        notes: null,
+        taskDescription: "Drywall installation",
+        createdBy: userId,
+      };
+      vi.mocked(prisma.shiftAssignment.create).mockResolvedValue(
+        createdShift as never,
+      );
+
+      const result = await createShiftAssignment({
+        tenantId,
+        userId,
+        workerId: worker1,
+        projectId,
+        shiftDate: "2026-11-05",
+        startTime: "07:00",
+        endTime: "15:30",
+        taskDescription: "Drywall installation",
+      });
+
+      expect(prisma.shiftAssignment.findFirst).toHaveBeenCalledWith({
+        where: {
+          workerId: worker1,
+          shiftDate: new Date("2026-11-05"),
+          status: { notIn: ["cancelled"] },
+        },
+      });
+
+      expect(prisma.shiftAssignment.create).toHaveBeenCalledWith({
+        data: {
+          tenantId,
+          workerId: worker1,
+          projectId,
+          shiftDate: new Date("2026-11-05"),
+          startTime: "07:00",
+          endTime: "15:30",
+          shiftType: "regular",
+          status: "scheduled",
+          notes: null,
+          taskDescription: "Drywall installation",
+          hoursScheduled: 8.5,
+          createdBy: userId,
+        },
+        include: {
+          worker: true,
+          project: { select: { id: true, name: true } },
+        },
+      });
+
+      expect(result).toEqual({ data: createdShift });
+    });
+
+    it("returns CONFLICT when an overlapping shift already exists for the worker", async () => {
+      vi.mocked(prisma.shiftAssignment.findFirst).mockResolvedValue({
+        id: "existing-shift",
+        startTime: "08:00",
+        endTime: "16:00",
+      } as never);
+
+      const result = await createShiftAssignment({
+        tenantId,
+        userId,
+        workerId: worker1,
+        projectId,
+        shiftDate: "2026-11-05",
+        startTime: "12:00",
+        endTime: "18:00",
+      });
+
+      expect(result).toEqual({ error: "CONFLICT" });
+      expect(prisma.shiftAssignment.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("updateShiftAssignment type safety (Point 2.6)", () => {
+    const shiftId = "shift-edit-1";
+
+    it("updates shift assignment with explicit mapped attributes and tenant scope", async () => {
+      vi.mocked(prisma.shiftAssignment.updateMany).mockResolvedValue({
+        count: 1,
+      });
+      const updatedShift = {
+        id: shiftId,
+        tenantId,
+        workerId: worker1,
+        projectId,
+        startTime: "09:00",
+        endTime: "17:30",
+        status: "confirmed",
+      };
+      vi.mocked(prisma.shiftAssignment.findFirst).mockResolvedValue(
+        updatedShift as never,
+      );
+
+      const result = await updateShiftAssignment(shiftId, tenantId, {
+        startTime: "09:00",
+        endTime: "17:30",
+        status: "confirmed",
+        hoursScheduled: 8.5,
+      });
+
+      expect(prisma.shiftAssignment.updateMany).toHaveBeenCalledWith({
+        where: { id: shiftId, tenantId },
+        data: {
+          startTime: "09:00",
+          endTime: "17:30",
+          status: "confirmed",
+          hoursScheduled: 8.5,
+        },
+      });
+
+      expect(prisma.shiftAssignment.findFirst).toHaveBeenCalledWith({
+        where: { id: shiftId, tenantId },
+        include: {
+          worker: true,
+          project: { select: { id: true, name: true } },
+        },
+      });
+
+      expect(result).toEqual({ data: updatedShift });
+    });
+
+    it("returns NOT_FOUND if shift assignment does not exist for the tenant", async () => {
+      vi.mocked(prisma.shiftAssignment.updateMany).mockResolvedValue({
+        count: 0,
+      });
+
+      const result = await updateShiftAssignment(shiftId, tenantId, {
+        status: "cancelled",
+      });
+
+      expect(prisma.shiftAssignment.updateMany).toHaveBeenCalledWith({
+        where: { id: shiftId, tenantId },
+        data: {
+          status: "cancelled",
+        },
+      });
+      expect(prisma.shiftAssignment.findFirst).not.toHaveBeenCalled();
+      expect(result).toEqual({ error: "NOT_FOUND" });
     });
   });
 });
