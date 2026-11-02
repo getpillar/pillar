@@ -1,4 +1,5 @@
 import { prisma, Prisma } from "@pillar/database";
+import type { CreateWorkerInput, UpdateWorkerInput } from "@pillar/shared";
 import type { ListWorkersQuery } from "@/modules/labor/schemas/labor.schema.js";
 
 export const getWorkers = async (
@@ -74,13 +75,49 @@ export const getWorkerById = async (id: string, tenantId: string) => {
 };
 
 export const createWorker = async (
-  params: Prisma.WorkerUncheckedCreateInput & {
-    hourlyRate?: number | string;
-  },
+  params: CreateWorkerInput & { tenantId: string },
 ) => {
-  const { hourlyRate, ...prismaData } = params;
+  const {
+    tenantId,
+    name,
+    role,
+    employeeId,
+    email,
+    phone,
+    userId,
+    classification,
+    trade,
+    unionLocal,
+    certifications,
+    status,
+    hourlyRate,
+    maxHoursPerWeek,
+    overtimeAllowed,
+    homeProjectId,
+    notes,
+  } = params;
+
+  const prismaData: Prisma.WorkerUncheckedCreateInput = {
+    tenantId,
+    name,
+    role,
+    employeeId: employeeId ?? null,
+    email: email ? email : null,
+    phone: phone ?? null,
+    userId: userId ?? null,
+    classification: classification ?? "journeyman",
+    trade: trade ?? null,
+    unionLocal: unionLocal ?? null,
+    certifications: (certifications ?? []) as Prisma.InputJsonValue,
+    status: status ?? "active",
+    maxHoursPerWeek: maxHoursPerWeek ?? 40,
+    overtimeAllowed: overtimeAllowed ?? true,
+    homeProjectId: homeProjectId ?? null,
+    notes: notes ?? null,
+  };
+
   const worker = await prisma.worker.create({
-    data: prismaData as Prisma.WorkerUncheckedCreateInput,
+    data: prismaData,
   });
 
   return {
@@ -94,9 +131,42 @@ export const createWorker = async (
 export const updateWorker = async (
   id: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: UpdateWorkerInput,
 ) => {
-  const { hourlyRate, ...prismaData } = data;
+  const { hourlyRate, ...updateFields } = data;
+
+  const prismaData: Prisma.WorkerUpdateManyMutationInput = {};
+
+  if (updateFields.name !== undefined) prismaData.name = updateFields.name;
+  if (updateFields.employeeId !== undefined)
+    prismaData.employeeId = updateFields.employeeId;
+  if (updateFields.email !== undefined)
+    prismaData.email = updateFields.email ? updateFields.email : null;
+  if (updateFields.phone !== undefined) prismaData.phone = updateFields.phone;
+  if (updateFields.userId !== undefined)
+    prismaData.userId = updateFields.userId;
+  if (updateFields.role !== undefined) prismaData.role = updateFields.role;
+  if (updateFields.classification !== undefined)
+    prismaData.classification = updateFields.classification;
+  if (updateFields.trade !== undefined) prismaData.trade = updateFields.trade;
+  if (updateFields.unionLocal !== undefined)
+    prismaData.unionLocal = updateFields.unionLocal;
+  if (updateFields.certifications !== undefined) {
+    prismaData.certifications =
+      updateFields.certifications as Prisma.InputJsonValue;
+  }
+  if (updateFields.status !== undefined)
+    prismaData.status = updateFields.status;
+  if (updateFields.maxHoursPerWeek !== undefined)
+    prismaData.maxHoursPerWeek = updateFields.maxHoursPerWeek;
+  if (updateFields.overtimeAllowed !== undefined)
+    prismaData.overtimeAllowed = updateFields.overtimeAllowed;
+  if (updateFields.homeProjectId !== undefined)
+    prismaData.homeProjectId = updateFields.homeProjectId;
+  if (updateFields.notes !== undefined) prismaData.notes = updateFields.notes;
+  if (updateFields.isActive !== undefined)
+    prismaData.isActive = updateFields.isActive;
+
   const result = await prisma.worker.updateMany({
     where: { id, tenantId, isActive: true },
     data: prismaData,
