@@ -1,11 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { bulkCreateShifts } from "@/modules/labor/services/shift.service.js";
+import {
+  bulkCreateShifts,
+  getProjectShifts,
+  getWorkerShifts,
+} from "@/modules/labor/services/shift.service.js";
 
 vi.mock("@pillar/database", () => ({
   prisma: {
     shiftAssignment: {
       findMany: vi.fn(),
       createMany: vi.fn(),
+      count: vi.fn(),
     },
   },
 }));
@@ -177,5 +182,80 @@ describe("Shift Service — bulkCreateShifts", () => {
 
     expect(prisma.shiftAssignment.createMany).toHaveBeenCalledTimes(1);
     expect(result.data.created).toBe(1);
+  });
+
+  describe("getProjectShifts pagination (Point 2.4)", () => {
+    it("returns paginated results with default skip and take", async () => {
+      const mockShifts = [{ id: "shift-1" }, { id: "shift-2" }];
+      vi.mocked(prisma.shiftAssignment.findMany).mockResolvedValue(
+        mockShifts as never,
+      );
+      vi.mocked(prisma.shiftAssignment.count).mockResolvedValue(45);
+
+      const result = await getProjectShifts(projectId, tenantId, {
+        page: 2,
+        limit: 10,
+      });
+
+      expect(prisma.shiftAssignment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            projectId,
+            tenantId,
+            deletedAt: null,
+          },
+          skip: 10,
+          take: 10,
+        }),
+      );
+      expect(prisma.shiftAssignment.count).toHaveBeenCalledWith({
+        where: {
+          projectId,
+          tenantId,
+          deletedAt: null,
+        },
+      });
+      expect(result.data).toEqual(mockShifts);
+      expect(result.pagination).toEqual({
+        page: 2,
+        limit: 10,
+        total: 45,
+        totalPages: 5,
+      });
+    });
+  });
+
+  describe("getWorkerShifts pagination (Point 2.4)", () => {
+    it("returns paginated shifts for a worker", async () => {
+      const mockShifts = [{ id: "shift-worker-1" }];
+      vi.mocked(prisma.shiftAssignment.findMany).mockResolvedValue(
+        mockShifts as never,
+      );
+      vi.mocked(prisma.shiftAssignment.count).mockResolvedValue(1);
+
+      const result = await getWorkerShifts(worker1, tenantId, {
+        page: 1,
+        limit: 20,
+      });
+
+      expect(prisma.shiftAssignment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            workerId: worker1,
+            tenantId,
+            deletedAt: null,
+          },
+          skip: 0,
+          take: 20,
+        }),
+      );
+      expect(result.data).toEqual(mockShifts);
+      expect(result.pagination).toEqual({
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+      });
+    });
   });
 });

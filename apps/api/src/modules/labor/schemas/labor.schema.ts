@@ -1,4 +1,14 @@
 import { z } from "zod";
+import { paginationQuerySchema } from "@/common/schemas/common.schema.js";
+
+/**
+ * Query schema for listing workers with pagination and filters.
+ */
+export const listWorkersQuerySchema = paginationQuerySchema.extend({
+  trade: z.string().optional(),
+  search: z.string().optional(),
+});
+export type ListWorkersQuery = z.infer<typeof listWorkersQuerySchema>;
 
 /**
  * Worker skill route parameter validation schema for compound /:id/skills/:skillId.
@@ -26,35 +36,58 @@ export const entryIdParamSchema = z.object({
 export type EntryIdParam = z.infer<typeof entryIdParamSchema>;
 
 /**
- * Query schema for date-filtered shift endpoints.
+ * Query schema for date-filtered and paginated shift endpoints.
  */
-export const shiftDateQuerySchema = z.object({
-  startDate: z
-    .string()
-    .datetime()
-    .or(
-      z
-        .string()
-        .regex(
-          /^\d{4}-\d{2}-\d{2}$/,
-          "Invalid start date format (expected YYYY-MM-DD or ISO datetime)",
-        ),
-    )
-    .optional(),
-  endDate: z
-    .string()
-    .datetime()
-    .or(
-      z
-        .string()
-        .regex(
-          /^\d{4}-\d{2}-\d{2}$/,
-          "Invalid end date format (expected YYYY-MM-DD or ISO datetime)",
-        ),
-    )
-    .optional(),
-});
+export const shiftDateQuerySchema = paginationQuerySchema
+  .extend({
+    startDate: z
+      .string()
+      .datetime()
+      .or(
+        z
+          .string()
+          .regex(
+            /^\d{4}-\d{2}-\d{2}$/,
+            "Invalid start date format (expected YYYY-MM-DD or ISO datetime)",
+          ),
+      )
+      .optional(),
+    endDate: z
+      .string()
+      .datetime()
+      .or(
+        z
+          .string()
+          .regex(
+            /^\d{4}-\d{2}-\d{2}$/,
+            "Invalid end date format (expected YYYY-MM-DD or ISO datetime)",
+          ),
+      )
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.startDate && data.endDate) {
+      const start = new Date(data.startDate).getTime();
+      const end = new Date(data.endDate).getTime();
+      if (!Number.isNaN(start) && !Number.isNaN(end) && start > end) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "startDate must be before or equal to endDate",
+          path: ["startDate"],
+        });
+      }
+    }
+  });
 export type ShiftDateQuery = z.infer<typeof shiftDateQuerySchema>;
+
+/**
+ * Query schema for project-scoped timecards with pagination and filters.
+ */
+export const projectTimecardsQuerySchema = paginationQuerySchema.extend({
+  status: z.string().optional(),
+  workerId: z.string().uuid("Invalid worker ID").optional(),
+});
+export type ProjectTimecardsQuery = z.infer<typeof projectTimecardsQuerySchema>;
 
 /**
  * Query schema for labor availability endpoint.

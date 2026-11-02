@@ -1,6 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
-import { idParamSchema } from "@/common/schemas/common.schema.js";
-import { workerSkillParamsSchema } from "@/modules/labor/schemas/labor.schema.js";
+import {
+  idParamSchema,
+  successResponseSchema,
+  paginatedResponseSchema,
+} from "@/common/schemas/common.schema.js";
+import {
+  workerSkillParamsSchema,
+  listWorkersQuerySchema,
+} from "@/modules/labor/schemas/labor.schema.js";
 import {
   Role,
   createWorkerSchema,
@@ -21,18 +28,49 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
+const workerTags = ["Labor", "Workers"];
+
 export const workerRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
+  fastify.get(
+    "/",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: workerTags,
+        summary: "List workers with pagination and filters",
+        querystring: listWorkersQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const query = listWorkersQuerySchema.parse(request.query ?? {});
 
-    const result = await WorkerService.getWorkers(tenantId);
+      const result = await WorkerService.getWorkers(tenantId, query);
 
-    return sendSuccess(reply, result.data);
-  });
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
+    },
+  );
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: workerTags,
+        summary: "Get worker by ID",
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -55,6 +93,14 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: workerTags,
+        summary: "Create a new worker profile",
+        body: createWorkerSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -78,6 +124,15 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: workerTags,
+        summary: "Update worker profile by ID",
+        params: idParamSchema,
+        body: updateWorkerSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -102,6 +157,11 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: workerTags,
+        summary: "Soft delete a worker profile",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -125,6 +185,15 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: workerTags,
+        summary: "Add a skill to a worker",
+        params: idParamSchema,
+        body: createWorkerSkillSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -149,6 +218,11 @@ export const workerRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: workerTags,
+        summary: "Remove a skill from a worker",
+        params: workerSkillParamsSchema,
+      },
     },
     async (request, reply) => {
       const { id, skillId } = workerSkillParamsSchema.parse(request.params);
