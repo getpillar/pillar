@@ -215,7 +215,7 @@ export const createWorkerSkill = async (
   },
 ) => {
   const worker = await prisma.worker.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, isActive: true },
   });
 
   if (!worker) {
@@ -240,7 +240,7 @@ export const deleteWorkerSkill = async (
   tenantId: string,
 ) => {
   const worker = await prisma.worker.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, isActive: true },
   });
 
   if (!worker) {
