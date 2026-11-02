@@ -2,6 +2,8 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   idParamSchema,
   projectIdParamSchema,
+  successResponseSchema,
+  paginatedResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import {
   workerIdParamSchema,
@@ -29,10 +31,23 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
+const shiftTags = ["Labor", "Shifts"];
+
 export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: shiftTags,
+        summary: "List project shifts with date filters and pagination",
+        params: projectIdParamSchema,
+        querystring: shiftDateQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -55,7 +70,18 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/workers/:workerId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: shiftTags,
+        summary: "List worker shifts with date filters and pagination",
+        params: workerIdParamSchema,
+        querystring: shiftDateQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { workerId } = workerIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -84,6 +110,14 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: shiftTags,
+        summary: "Create a shift assignment",
+        body: createShiftAssignmentSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -117,6 +151,15 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: shiftTags,
+        summary: "Update a shift assignment",
+        params: idParamSchema,
+        body: updateShiftAssignmentSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -145,6 +188,11 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: shiftTags,
+        summary: "Delete a shift assignment",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -168,6 +216,14 @@ export const shiftRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: shiftTags,
+        summary: "Bulk create shift assignments",
+        body: bulkCreateShiftSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);

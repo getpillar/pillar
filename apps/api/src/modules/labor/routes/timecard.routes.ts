@@ -1,5 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
-import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  projectIdParamSchema,
+  successResponseSchema,
+  paginatedResponseSchema,
+} from "@/common/schemas/common.schema.js";
 import {
   entryIdParamSchema,
   weeklySummaryQuerySchema,
@@ -20,6 +24,8 @@ import {
   sendBadRequest,
 } from "@/common/utils/response.util.js";
 
+const timecardTags = ["Labor", "Timecards"];
+
 export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/clock-in",
@@ -29,6 +35,14 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: timecardTags,
+        summary: "Clock in a worker with geolocation",
+        body: clockInSchema,
+        response: {
+          201: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -60,6 +74,15 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: timecardTags,
+        summary: "Clock out a worker from an active entry",
+        params: entryIdParamSchema,
+        body: clockOutSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
     },
     async (request, reply) => {
       const { entryId } = entryIdParamSchema.parse(request.params);
@@ -86,7 +109,18 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: timecardTags,
+        summary: "Get timecards for a project with pagination",
+        params: projectIdParamSchema,
+        querystring: projectTimecardsQuerySchema,
+        response: {
+          200: paginatedResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -108,7 +142,17 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/summary/weekly",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: timecardTags,
+        summary: "Get weekly labor timecard summary",
+        querystring: weeklySummaryQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const query = weeklySummaryQuerySchema.parse(request.query);

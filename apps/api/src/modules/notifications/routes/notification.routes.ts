@@ -1,10 +1,14 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { serverConfig } from "@pillar/config";
-import { z } from "zod";
-import { idParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  idParamSchema,
+  successResponseSchema,
+} from "@/common/schemas/common.schema.js";
 import {
   userIdParamSchema,
   streamQuerySchema,
+  listQuerySchema,
+  preferenceSchema,
 } from "@/modules/notifications/schemas/notification.schema.js";
 import * as NotificationService from "@/modules/notifications/services/notification.service.js";
 import { Permission, Role } from "@pillar/shared";
@@ -22,27 +26,24 @@ import {
   sendForbidden,
 } from "@/common/utils/response.util.js";
 
-const listQuerySchema = z.object({
-  status: z.enum(["all", "unread", "read"]).optional(),
-  priority: z.enum(["low", "normal", "high", "urgent"]).optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-});
-
-const preferenceSchema = z.object({
-  inAppEnabled: z.boolean().optional(),
-  emailEnabled: z.boolean().optional(),
-  digestFrequency: z.enum(["immediate", "daily", "weekly", "none"]).optional(),
-  notifyTaskAssigned: z.boolean().optional(),
-  notifyRfiAssigned: z.boolean().optional(),
-  notifyRfiResponse: z.boolean().optional(),
-  notifyProjectUpdates: z.boolean().optional(),
-});
+const notificationTags = ["Notifications"];
+const preferenceTags = ["Notifications", "Preferences"];
 
 export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: notificationTags,
+        summary:
+          "List notifications for current user with filters and pagination",
+        querystring: listQuerySchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -63,7 +64,16 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/unread-count",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: notificationTags,
+        summary: "Get unread notification count for current user",
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -76,7 +86,16 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/stream/ticket",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: notificationTags,
+        summary: "Generate short-lived SSE stream ticket",
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const authHeader = request.headers.authorization;
       if (!authHeader) {
@@ -98,6 +117,11 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     "/stream",
     {
       preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: notificationTags,
+        summary: "Server-Sent Events real-time notification stream",
+        querystring: streamQuerySchema,
+      },
       onRequest: async (request) => {
         const query = streamQuerySchema.parse(request.query);
         if (query.ticket && !request.headers.authorization) {
@@ -191,7 +215,17 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/:id/read",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: notificationTags,
+        summary: "Mark a notification as read",
+        params: idParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -209,7 +243,16 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     "/read-all",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: notificationTags,
+        summary: "Mark all notifications as read for current user",
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -223,7 +266,16 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
   // Current user preference routes
   fastify.get(
     "/preferences",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: preferenceTags,
+        summary: "Get current user notification preferences",
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -236,7 +288,17 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.put(
     "/preferences",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: preferenceTags,
+        summary: "Replace current user notification preferences",
+        body: preferenceSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -255,7 +317,17 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/preferences",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: preferenceTags,
+        summary: "Update current user notification preferences",
+        body: preferenceSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -274,7 +346,16 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/preferences",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: preferenceTags,
+        summary: "Reset current user notification preferences to default",
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
@@ -327,7 +408,17 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/preferences/:userId",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: preferenceTags,
+        summary: "Get notification preferences for a user",
+        params: userIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { userId: targetUserId } = userIdParam.parse(request.params);
@@ -351,7 +442,18 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.put(
     "/preferences/:userId",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: preferenceTags,
+        summary: "Replace notification preferences for a user",
+        params: userIdParamSchema,
+        body: preferenceSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { userId: targetUserId } = userIdParam.parse(request.params);
@@ -378,7 +480,18 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.patch(
     "/preferences/:userId",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: preferenceTags,
+        summary: "Update notification preferences for a user",
+        params: userIdParamSchema,
+        body: preferenceSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { userId: targetUserId } = userIdParam.parse(request.params);
@@ -405,7 +518,17 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.delete(
     "/preferences/:userId",
-    { preHandler: [requireTenant, requireUser] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: preferenceTags,
+        summary: "Reset notification preferences for a user to default",
+        params: userIdParamSchema,
+        response: {
+          200: successResponseSchema(),
+        },
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const { userId: targetUserId } = userIdParam.parse(request.params);
