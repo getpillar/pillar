@@ -1,11 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { getWorkers } from "@/modules/labor/services/worker.service.js";
+import {
+  getWorkers,
+  createWorker,
+  updateWorker,
+} from "@/modules/labor/services/worker.service.js";
 
 vi.mock("@pillar/database", () => ({
   prisma: {
     worker: {
       findMany: vi.fn(),
       count: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
     },
   },
 }));
@@ -103,5 +110,210 @@ describe("Worker Service — getWorkers pagination (Point 1.2)", () => {
       total: 55,
       totalPages: 6,
     });
+  });
+});
+
+describe("Worker Service — createWorker type safety & explicit mapping (Point 1.5)", () => {
+  const tenantId = "11111111-1111-1111-1111-111111111111";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("creates worker with explicit fields mapped to prisma.worker.create and parses hourlyRate", async () => {
+    const createdRecord = {
+      id: "worker-new-1",
+      tenantId,
+      name: "Alice Smith",
+      role: "Electrician",
+      classification: "journeyman",
+      trade: "Electrical",
+      unionLocal: "Local 103",
+      employeeId: "EMP-001",
+      email: "alice@example.com",
+      phone: "555-1234",
+      userId: null,
+      certifications: [],
+      status: "active",
+      maxHoursPerWeek: 40,
+      overtimeAllowed: true,
+      homeProjectId: null,
+      notes: "First class",
+      isActive: true,
+    };
+    vi.mocked(prisma.worker.create).mockResolvedValue(createdRecord as never);
+
+    const result = await createWorker({
+      tenantId,
+      name: "Alice Smith",
+      role: "Electrician",
+      trade: "Electrical",
+      unionLocal: "Local 103",
+      employeeId: "EMP-001",
+      email: "alice@example.com",
+      phone: "555-1234",
+      notes: "First class",
+      hourlyRate: "65.50",
+    });
+
+    expect(prisma.worker.create).toHaveBeenCalledWith({
+      data: {
+        tenantId,
+        name: "Alice Smith",
+        role: "Electrician",
+        classification: "journeyman",
+        trade: "Electrical",
+        unionLocal: "Local 103",
+        employeeId: "EMP-001",
+        email: "alice@example.com",
+        phone: "555-1234",
+        userId: null,
+        certifications: [],
+        status: "active",
+        maxHoursPerWeek: 40,
+        overtimeAllowed: true,
+        homeProjectId: null,
+        notes: "First class",
+      },
+    });
+
+    expect(result.data).toEqual({
+      ...createdRecord,
+      hourlyRate: 65.5,
+    });
+  });
+
+  it("converts empty string email to null and sets default values", async () => {
+    const createdRecord = {
+      id: "worker-new-2",
+      tenantId,
+      name: "Bob Jones",
+      role: "Carpenter",
+      classification: "apprentice",
+      trade: null,
+      unionLocal: null,
+      employeeId: null,
+      email: null,
+      phone: null,
+      userId: null,
+      certifications: [],
+      status: "active",
+      maxHoursPerWeek: 35,
+      overtimeAllowed: false,
+      homeProjectId: null,
+      notes: null,
+      isActive: true,
+    };
+    vi.mocked(prisma.worker.create).mockResolvedValue(createdRecord as never);
+
+    const result = await createWorker({
+      tenantId,
+      name: "Bob Jones",
+      role: "Carpenter",
+      classification: "apprentice",
+      email: "",
+      maxHoursPerWeek: 35,
+      overtimeAllowed: false,
+    });
+
+    expect(prisma.worker.create).toHaveBeenCalledWith({
+      data: {
+        tenantId,
+        name: "Bob Jones",
+        role: "Carpenter",
+        classification: "apprentice",
+        trade: null,
+        unionLocal: null,
+        employeeId: null,
+        email: null,
+        phone: null,
+        userId: null,
+        certifications: [],
+        status: "active",
+        maxHoursPerWeek: 35,
+        overtimeAllowed: false,
+        homeProjectId: null,
+        notes: null,
+      },
+    });
+
+    expect(result.data.hourlyRate).toBeUndefined();
+  });
+});
+
+describe("Worker Service — updateWorker type safety (Point 1.4)", () => {
+  const tenantId = "11111111-1111-1111-1111-111111111111";
+  const workerId = "22222222-2222-2222-2222-222222222222";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("updates worker with explicit mapped fields and scoped tenantId + isActive", async () => {
+    vi.mocked(prisma.worker.updateMany).mockResolvedValue({ count: 1 });
+    const updatedWorker = {
+      id: workerId,
+      tenantId,
+      name: "Alice Updated",
+      role: "Lead Electrician",
+      classification: "foreman",
+      skills: [],
+    };
+    vi.mocked(prisma.worker.findFirst).mockResolvedValue(
+      updatedWorker as never,
+    );
+
+    const result = await updateWorker(workerId, tenantId, {
+      name: "Alice Updated",
+      role: "Lead Electrician",
+      classification: "foreman",
+      hourlyRate: 75,
+    });
+
+    expect(prisma.worker.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: workerId,
+        tenantId,
+        isActive: true,
+      },
+      data: {
+        name: "Alice Updated",
+        role: "Lead Electrician",
+        classification: "foreman",
+      },
+    });
+
+    expect(prisma.worker.findFirst).toHaveBeenCalledWith({
+      where: { id: workerId, tenantId },
+      include: { skills: { where: { deletedAt: null } } },
+    });
+
+    expect(result).toEqual({
+      data: {
+        ...updatedWorker,
+        hourlyRate: 75,
+      },
+    });
+  });
+
+  it("returns error NOT_FOUND when worker does not exist or belongs to another tenant", async () => {
+    vi.mocked(prisma.worker.updateMany).mockResolvedValue({ count: 0 });
+
+    const result = await updateWorker(workerId, tenantId, {
+      name: "Unknown Worker",
+    });
+
+    expect(prisma.worker.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: workerId,
+        tenantId,
+        isActive: true,
+      },
+      data: {
+        name: "Unknown Worker",
+      },
+    });
+    expect(prisma.worker.findFirst).not.toHaveBeenCalled();
+    expect(result).toEqual({ error: "NOT_FOUND" });
   });
 });
