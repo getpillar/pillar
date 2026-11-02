@@ -3,6 +3,8 @@ import {
   getWorkers,
   createWorker,
   updateWorker,
+  createWorkerSkill,
+  deleteWorkerSkill,
 } from "@/modules/labor/services/worker.service.js";
 
 vi.mock("@pillar/database", () => ({
@@ -13,6 +15,10 @@ vi.mock("@pillar/database", () => ({
       findFirst: vi.fn(),
       create: vi.fn(),
       updateMany: vi.fn(),
+    },
+    workerSkill: {
+      create: vi.fn(),
+      deleteMany: vi.fn(),
     },
   },
 }));
@@ -314,6 +320,115 @@ describe("Worker Service — updateWorker type safety", () => {
       },
     });
     expect(prisma.worker.findFirst).not.toHaveBeenCalled();
+    expect(result).toEqual({ error: "NOT_FOUND" });
+  });
+});
+
+describe("Worker Service — worker skill isActive checks (Point 1.6)", () => {
+  const tenantId = "11111111-1111-1111-1111-111111111111";
+  const workerId = "22222222-2222-2222-2222-222222222222";
+  const skillId = "33333333-3333-3333-3333-333333333333";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("checks isActive: true in createWorkerSkill worker lookup", async () => {
+    vi.mocked(prisma.worker.findFirst).mockResolvedValue({
+      id: workerId,
+      tenantId,
+      isActive: true,
+    } as never);
+    const mockSkill = {
+      id: skillId,
+      workerId,
+      skillName: "Welding",
+      proficiency: "expert",
+      certRequired: true,
+    };
+    vi.mocked(prisma.workerSkill.create).mockResolvedValue(mockSkill as never);
+
+    const result = await createWorkerSkill(workerId, tenantId, {
+      skillName: "Welding",
+      proficiency: "expert",
+      certRequired: true,
+    });
+
+    expect(prisma.worker.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: workerId,
+        tenantId,
+        isActive: true,
+      },
+    });
+    expect(prisma.workerSkill.create).toHaveBeenCalledWith({
+      data: {
+        workerId,
+        skillName: "Welding",
+        proficiency: "expert",
+        certRequired: true,
+      },
+    });
+    expect(result).toEqual({ data: mockSkill });
+  });
+
+  it("rejects createWorkerSkill with NOT_FOUND if worker is soft-deleted or inactive", async () => {
+    vi.mocked(prisma.worker.findFirst).mockResolvedValue(null);
+
+    const result = await createWorkerSkill(workerId, tenantId, {
+      skillName: "Carpentry",
+    });
+
+    expect(prisma.worker.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: workerId,
+        tenantId,
+        isActive: true,
+      },
+    });
+    expect(prisma.workerSkill.create).not.toHaveBeenCalled();
+    expect(result).toEqual({ error: "NOT_FOUND" });
+  });
+
+  it("checks isActive: true in deleteWorkerSkill worker lookup", async () => {
+    vi.mocked(prisma.worker.findFirst).mockResolvedValue({
+      id: workerId,
+      tenantId,
+      isActive: true,
+    } as never);
+    vi.mocked(prisma.workerSkill.deleteMany).mockResolvedValue({ count: 1 });
+
+    const result = await deleteWorkerSkill(workerId, skillId, tenantId);
+
+    expect(prisma.worker.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: workerId,
+        tenantId,
+        isActive: true,
+      },
+    });
+    expect(prisma.workerSkill.deleteMany).toHaveBeenCalledWith({
+      where: {
+        id: skillId,
+        workerId,
+      },
+    });
+    expect(result).toEqual({ data: true });
+  });
+
+  it("rejects deleteWorkerSkill with NOT_FOUND if worker is soft-deleted or inactive", async () => {
+    vi.mocked(prisma.worker.findFirst).mockResolvedValue(null);
+
+    const result = await deleteWorkerSkill(workerId, skillId, tenantId);
+
+    expect(prisma.worker.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: workerId,
+        tenantId,
+        isActive: true,
+      },
+    });
+    expect(prisma.workerSkill.deleteMany).not.toHaveBeenCalled();
     expect(result).toEqual({ error: "NOT_FOUND" });
   });
 });
