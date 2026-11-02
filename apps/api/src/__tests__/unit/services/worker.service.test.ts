@@ -19,7 +19,7 @@ vi.mock("@pillar/database", () => ({
 
 import { prisma } from "@pillar/database";
 
-describe("Worker Service — getWorkers pagination (Point 1.2)", () => {
+describe("Worker Service — getWorkers pagination", () => {
   const tenantId = "11111111-1111-1111-1111-111111111111";
 
   beforeEach(() => {
@@ -113,7 +113,7 @@ describe("Worker Service — getWorkers pagination (Point 1.2)", () => {
   });
 });
 
-describe("Worker Service — createWorker type safety & explicit mapping (Point 1.5)", () => {
+describe("Worker Service — createWorker type safety & explicit mapping", () => {
   const tenantId = "11111111-1111-1111-1111-111111111111";
 
   beforeEach(() => {
@@ -241,7 +241,7 @@ describe("Worker Service — createWorker type safety & explicit mapping (Point 
   });
 });
 
-describe("Worker Service — updateWorker type safety (Point 1.4)", () => {
+describe("Worker Service — updateWorker type safety", () => {
   const tenantId = "11111111-1111-1111-1111-111111111111";
   const workerId = "22222222-2222-2222-2222-222222222222";
 
