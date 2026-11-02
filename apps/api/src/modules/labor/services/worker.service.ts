@@ -1,6 +1,11 @@
+import type { z } from "zod";
 import { prisma, Prisma } from "@pillar/database";
-import type { CreateWorkerInput, UpdateWorkerInput } from "@pillar/shared";
+import { createWorkerSchema, type UpdateWorkerInput } from "@pillar/shared";
 import type { ListWorkersQuery } from "@/modules/labor/schemas/labor.schema.js";
+
+export type CreateWorkerServiceInput = z.input<typeof createWorkerSchema> & {
+  tenantId: string;
+};
 
 export const getWorkers = async (
   tenantId: string,
@@ -74,9 +79,7 @@ export const getWorkerById = async (id: string, tenantId: string) => {
   return { data: worker };
 };
 
-export const createWorker = async (
-  params: CreateWorkerInput & { tenantId: string },
-) => {
+export const createWorker = async (params: CreateWorkerServiceInput) => {
   const {
     tenantId,
     name,
