@@ -247,9 +247,14 @@ export const deleteWorkerSkill = async (
     return { error: "NOT_FOUND" };
   }
 
-  await prisma.workerSkill.deleteMany({
-    where: { id: skillId, workerId: id },
+  const result = await prisma.workerSkill.updateMany({
+    where: { id: skillId, workerId: id, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" };
+  }
 
   return { data: true };
 };
