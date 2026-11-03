@@ -51,6 +51,24 @@ export const replaceNotificationPreferenceSchema = z.object({
   notifyProjectUpdates: z.boolean({
     required_error: "notifyProjectUpdates is required",
   }),
+  notifyBudgetAlerts: z.boolean({
+    required_error: "notifyBudgetAlerts is required",
+  }),
+  notifyDocumentApproval: z.boolean({
+    required_error: "notifyDocumentApproval is required",
+  }),
+  notifyChangeOrder: z.boolean({
+    required_error: "notifyChangeOrder is required",
+  }),
+  notifySafetyIncident: z.boolean({
+    required_error: "notifySafetyIncident is required",
+  }),
+  notifyEquipmentStatus: z.boolean({
+    required_error: "notifyEquipmentStatus is required",
+  }),
+  notifySubmittalWorkflow: z.boolean({
+    required_error: "notifySubmittalWorkflow is required",
+  }),
 });
 export type ReplaceNotificationPreference = z.infer<
   typeof replaceNotificationPreferenceSchema
@@ -69,6 +87,12 @@ export const patchNotificationPreferenceSchema = z.object({
   notifyRfiAssigned: z.boolean().optional(),
   notifyRfiResponse: z.boolean().optional(),
   notifyProjectUpdates: z.boolean().optional(),
+  notifyBudgetAlerts: z.boolean().optional(),
+  notifyDocumentApproval: z.boolean().optional(),
+  notifyChangeOrder: z.boolean().optional(),
+  notifySafetyIncident: z.boolean().optional(),
+  notifyEquipmentStatus: z.boolean().optional(),
+  notifySubmittalWorkflow: z.boolean().optional(),
 });
 export type PatchNotificationPreference = z.infer<
   typeof patchNotificationPreferenceSchema

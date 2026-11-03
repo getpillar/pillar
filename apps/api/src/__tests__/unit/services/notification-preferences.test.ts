@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   getPreferences,
@@ -6,7 +5,6 @@ import {
   replacePreferences,
   resetPreferences,
 } from "@/modules/notifications/services/notification.service.js";
-import { prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", () => ({
   prisma: {
@@ -17,18 +15,16 @@ vi.mock("@pillar/database", () => ({
       create: vi.fn(),
       update: vi.fn(),
     },
-    tenantMembership: {
-      findFirst: vi.fn(),
-      findUnique: vi.fn(),
-    },
   },
 }));
+
+import { prisma, type NotificationPreference } from "@pillar/database";
 
 vi.mock("@/common/integrations/notifications.js", () => ({
   ensureNotificationPreference: vi
     .fn()
     .mockImplementation(
-      async (_prisma: any, tenantId: string, userId: string) => ({
+      async (_prisma: unknown, tenantId: string, userId: string) => ({
         id: "pref-1",
         tenantId,
         userId,
@@ -39,13 +35,47 @@ vi.mock("@/common/integrations/notifications.js", () => ({
         notifyRfiAssigned: true,
         notifyRfiResponse: true,
         notifyProjectUpdates: true,
+        notifyBudgetAlerts: true,
+        notifyDocumentApproval: true,
+        notifyChangeOrder: true,
+        notifySafetyIncident: true,
+        notifyEquipmentStatus: true,
+        notifySubmittalWorkflow: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        deletedAt: null,
       }),
     ),
 }));
 
-describe("Notification Preferences Service & API (Rank 17)", () => {
+describe("Notification Preferences Service & API", () => {
   const tenantId = "tenant-pref-123";
   const userId = "user-pref-456";
+
+  const createMockPreference = (
+    overrides: Partial<NotificationPreference> = {},
+  ): NotificationPreference => ({
+    id: "pref-1",
+    tenantId,
+    userId,
+    inAppEnabled: true,
+    emailEnabled: false,
+    digestFrequency: "immediate",
+    notifyTaskAssigned: true,
+    notifyRfiAssigned: true,
+    notifyRfiResponse: true,
+    notifyProjectUpdates: true,
+    notifyBudgetAlerts: true,
+    notifyDocumentApproval: true,
+    notifyChangeOrder: true,
+    notifySafetyIncident: true,
+    notifyEquipmentStatus: true,
+    notifySubmittalWorkflow: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    deletedAt: null,
+    ...overrides,
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -75,21 +105,14 @@ describe("Notification Preferences Service & API (Rank 17)", () => {
         notifyProjectUpdates: false,
       };
 
-      const updatedRecord = {
-        id: "pref-1",
-        tenantId,
-        userId,
-        inAppEnabled: true,
+      const updatedRecord = createMockPreference({
         emailEnabled: true,
         digestFrequency: "daily",
-        notifyTaskAssigned: true,
-        notifyRfiAssigned: true,
-        notifyRfiResponse: true,
         notifyProjectUpdates: false,
-      };
+      });
 
       vi.mocked(prisma.notificationPreference.upsert).mockResolvedValue(
-        updatedRecord as any,
+        updatedRecord as never,
       );
 
       const result = await updatePreferences(tenantId, userId, updates);
@@ -109,18 +132,52 @@ describe("Notification Preferences Service & API (Rank 17)", () => {
         digestFrequency: "none" as const,
       };
 
-      vi.mocked(prisma.notificationPreference.upsert).mockResolvedValue({
-        id: "pref-1",
-        tenantId,
-        userId,
-        ...updates,
-      } as any);
+      const updatedRecord = createMockPreference({
+        inAppEnabled: false,
+        emailEnabled: false,
+        digestFrequency: "none",
+      });
+
+      vi.mocked(prisma.notificationPreference.upsert).mockResolvedValue(
+        updatedRecord as never,
+      );
 
       const result = await updatePreferences(tenantId, userId, updates);
 
       expect(result.data.inAppEnabled).toBe(false);
       expect(result.data.emailEnabled).toBe(false);
       expect(result.data.digestFrequency).toBe("none");
+    });
+
+    it("supports updating the 6 modular preference flags (Point 5.6)", async () => {
+      const updates = {
+        notifyBudgetAlerts: false,
+        notifyDocumentApproval: true,
+        notifyChangeOrder: false,
+        notifySafetyIncident: true,
+        notifyEquipmentStatus: false,
+        notifySubmittalWorkflow: true,
+      };
+
+      const updatedRecord = createMockPreference(updates);
+
+      vi.mocked(prisma.notificationPreference.upsert).mockResolvedValue(
+        updatedRecord as never,
+      );
+
+      const result = await updatePreferences(tenantId, userId, updates);
+
+      expect(prisma.notificationPreference.upsert).toHaveBeenCalledWith({
+        where: { tenantId_userId: { tenantId, userId } },
+        create: { tenantId, userId, ...updates },
+        update: updates,
+      });
+      expect(result.data.notifyBudgetAlerts).toBe(false);
+      expect(result.data.notifyDocumentApproval).toBe(true);
+      expect(result.data.notifyChangeOrder).toBe(false);
+      expect(result.data.notifySafetyIncident).toBe(true);
+      expect(result.data.notifyEquipmentStatus).toBe(false);
+      expect(result.data.notifySubmittalWorkflow).toBe(true);
     });
   });
 
@@ -134,17 +191,21 @@ describe("Notification Preferences Service & API (Rank 17)", () => {
         notifyRfiAssigned: true,
         notifyRfiResponse: false,
         notifyProjectUpdates: true,
+        notifyBudgetAlerts: true,
+        notifyDocumentApproval: false,
+        notifyChangeOrder: true,
+        notifySafetyIncident: false,
+        notifyEquipmentStatus: true,
+        notifySubmittalWorkflow: false,
       };
 
-      const replacedRecord = {
+      const replacedRecord = createMockPreference({
         id: "pref-replaced-1",
-        tenantId,
-        userId,
         ...fullPreferences,
-      };
+      });
 
       vi.mocked(prisma.notificationPreference.upsert).mockResolvedValue(
-        replacedRecord as any,
+        replacedRecord as never,
       );
 
       const result = await replacePreferences(
@@ -172,14 +233,19 @@ describe("Notification Preferences Service & API (Rank 17)", () => {
         notifyRfiAssigned: true,
         notifyRfiResponse: true,
         notifyProjectUpdates: true,
+        notifyBudgetAlerts: true,
+        notifyDocumentApproval: true,
+        notifyChangeOrder: true,
+        notifySafetyIncident: true,
+        notifyEquipmentStatus: true,
+        notifySubmittalWorkflow: true,
       };
 
-      vi.mocked(prisma.notificationPreference.upsert).mockResolvedValue({
-        id: "pref-1",
-        tenantId,
-        userId,
-        ...expectedDefaults,
-      } as any);
+      const resetRecord = createMockPreference(expectedDefaults);
+
+      vi.mocked(prisma.notificationPreference.upsert).mockResolvedValue(
+        resetRecord as never,
+      );
 
       const result = await resetPreferences(tenantId, userId);
 

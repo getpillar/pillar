@@ -15,6 +15,12 @@ export interface NotificationPreference {
   notifyRfiAssigned: boolean;
   notifyRfiResponse: boolean;
   notifyProjectUpdates: boolean;
+  notifyBudgetAlerts: boolean;
+  notifyDocumentApproval: boolean;
+  notifyChangeOrder: boolean;
+  notifySafetyIncident: boolean;
+  notifyEquipmentStatus: boolean;
+  notifySubmittalWorkflow: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
