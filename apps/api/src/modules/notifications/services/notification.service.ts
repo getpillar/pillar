@@ -2,6 +2,10 @@ import { prisma } from "@pillar/database";
 import { ensureNotificationPreference } from "@/common/integrations/notifications.js";
 import { randomBytes } from "node:crypto";
 import { redis, createRedisConnection } from "@/common/redis.js";
+import type {
+  ReplaceNotificationPreference,
+  PatchNotificationPreference,
+} from "../schemas/notification.schema.js";
 
 export const getNotifications = async (
   tenantId: string,
@@ -93,20 +97,26 @@ export const getPreferences = async (tenantId: string, userId: string) => {
 export const updatePreferences = async (
   tenantId: string,
   userId: string,
-  updates: {
-    inAppEnabled?: boolean;
-    emailEnabled?: boolean;
-    digestFrequency?: "immediate" | "daily" | "weekly" | "none";
-    notifyTaskAssigned?: boolean;
-    notifyRfiAssigned?: boolean;
-    notifyRfiResponse?: boolean;
-    notifyProjectUpdates?: boolean;
-  },
+  updates: PatchNotificationPreference,
 ) => {
   const preference = await prisma.notificationPreference.upsert({
     where: { tenantId_userId: { tenantId, userId } },
     create: { tenantId, userId, ...updates },
     update: updates,
+  });
+
+  return { data: preference };
+};
+
+export const replacePreferences = async (
+  tenantId: string,
+  userId: string,
+  preferences: ReplaceNotificationPreference,
+) => {
+  const preference = await prisma.notificationPreference.upsert({
+    where: { tenantId_userId: { tenantId, userId } },
+    create: { tenantId, userId, ...preferences },
+    update: preferences,
   });
 
   return { data: preference };

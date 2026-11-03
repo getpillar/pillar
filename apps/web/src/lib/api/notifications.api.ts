@@ -1,5 +1,8 @@
 import { api } from "@/lib/api/core";
-import type { UpdateNotificationPreferenceInput } from "@pillar/shared";
+import type {
+  UpdateNotificationPreferenceInput,
+  ReplaceNotificationPreferenceInput,
+} from "@pillar/shared";
 
 // Notifications API
 export const notificationsApi = {
@@ -16,6 +19,16 @@ export const notificationsApi = {
     ),
   updatePreferences: (
     data: UpdateNotificationPreferenceInput,
+    userId?: string,
+  ) =>
+    api.patch(
+      userId
+        ? `/notifications/preferences/${userId}`
+        : "/notifications/preferences",
+      data,
+    ),
+  replacePreferences: (
+    data: ReplaceNotificationPreferenceInput,
     userId?: string,
   ) =>
     api.put(

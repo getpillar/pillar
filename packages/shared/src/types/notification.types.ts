@@ -26,6 +26,11 @@ export type UpdateNotificationPreferenceInput = Partial<
   >
 >;
 
+export type ReplaceNotificationPreferenceInput = Omit<
+  NotificationPreference,
+  "id" | "tenantId" | "userId" | "createdAt" | "updatedAt"
+>;
+
 export interface NotificationItem {
   id: string;
   type: string;
