@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { serverConfig } from "@pillar/config";
 import {
   idParamSchema,
@@ -23,11 +23,44 @@ import {
   sendSuccess,
   sendNotFound,
   sendUnauthorized,
-  sendForbidden,
 } from "@/common/utils/response.util.js";
+import { ForbiddenError, NotFoundError } from "@/common/errors.js";
 
 const notificationTags = ["Notifications"];
 const preferenceTags = ["Notifications", "Preferences"];
+
+/**
+ * Access control check for user-scoped notification preferences.
+ * Throws ForbiddenError if caller lacks permission (self or Permission.MANAGE_USERS / admin / owner).
+ * Throws NotFoundError if target user is not a member of the current tenant.
+ */
+export const checkUserAccess = async (
+  request: FastifyRequest,
+  targetUserId: string,
+  tenantId: string,
+): Promise<void> => {
+  const currentUserId = requireUserId(request);
+  const hasPermission =
+    currentUserId === targetUserId ||
+    request.userPermissions?.includes(Permission.MANAGE_USERS) ||
+    request.userRole === Role.Admin ||
+    request.userRole === Role.Owner;
+
+  if (!hasPermission) {
+    throw new ForbiddenError(
+      "You do not have permission to manage this user's notification preferences",
+    );
+  }
+
+  const hasMembership = await NotificationService.verifyUserMembership(
+    tenantId,
+    targetUserId,
+  );
+
+  if (!hasMembership) {
+    throw new NotFoundError("User");
+  }
+};
 
 export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -370,41 +403,6 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   // User-scoped preference routes (self or Permission.MANAGE_USERS)
-  const checkUserAccess = async (
-    request: FastifyRequest,
-    reply: FastifyReply,
-    targetUserId: string,
-    tenantId: string,
-  ) => {
-    const currentUserId = requireUserId(request);
-    const hasPermission =
-      currentUserId === targetUserId ||
-      request.userPermissions?.includes(Permission.MANAGE_USERS) ||
-      request.userRole === Role.Admin ||
-      request.userRole === Role.Owner;
-
-    if (!hasPermission) {
-      sendForbidden(
-        reply,
-        "FORBIDDEN",
-        "You do not have permission to manage this user's notification preferences",
-      );
-      return false;
-    }
-
-    const hasMembership = await NotificationService.verifyUserMembership(
-      tenantId,
-      targetUserId,
-    );
-
-    if (!hasMembership) {
-      sendNotFound(reply, "User");
-      return false;
-    }
-
-    return true;
-  };
-
   fastify.get(
     "/preferences/:userId",
     {
@@ -422,13 +420,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { userId: targetUserId } = userIdParamSchema.parse(request.params);
 
-      const allowed = await checkUserAccess(
-        request,
-        reply,
-        targetUserId,
-        tenantId,
-      );
-      if (!allowed) return;
+      await checkUserAccess(request, targetUserId, tenantId);
 
       const result = await NotificationService.getPreferences(
         tenantId,
@@ -457,13 +449,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { userId: targetUserId } = userIdParamSchema.parse(request.params);
 
-      const allowed = await checkUserAccess(
-        request,
-        reply,
-        targetUserId,
-        tenantId,
-      );
-      if (!allowed) return;
+      await checkUserAccess(request, targetUserId, tenantId);
 
       const preferences = replacePreferenceSchema.parse(request.body);
 
@@ -495,13 +481,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { userId: targetUserId } = userIdParamSchema.parse(request.params);
 
-      const allowed = await checkUserAccess(
-        request,
-        reply,
-        targetUserId,
-        tenantId,
-      );
-      if (!allowed) return;
+      await checkUserAccess(request, targetUserId, tenantId);
 
       const updates = patchPreferenceSchema.parse(request.body);
 
@@ -532,13 +512,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { userId: targetUserId } = userIdParamSchema.parse(request.params);
 
-      const allowed = await checkUserAccess(
-        request,
-        reply,
-        targetUserId,
-        tenantId,
-      );
-      if (!allowed) return;
+      await checkUserAccess(request, targetUserId, tenantId);
 
       const result = await NotificationService.resetPreferences(
         tenantId,
