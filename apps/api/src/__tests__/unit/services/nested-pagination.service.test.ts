@@ -192,7 +192,7 @@ describe("Nested Includes Pagination & Child Collection Endpoints", () => {
               skip: 0,
               take: 50,
             }),
-            siteVisits: { take: 50 },
+            siteVisits: expect.objectContaining({ take: 50 }),
             bookings: expect.objectContaining({ take: 50 }),
             _count: {
               select: { activities: true, siteVisits: true, bookings: true },

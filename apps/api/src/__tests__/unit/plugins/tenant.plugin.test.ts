@@ -228,5 +228,50 @@ describe("tenantPlugin portal authentication & token bypass", () => {
       expect(body.error.code).toBe("FORBIDDEN");
       expect(body.error.message).toBe("No access to the requested tenant");
     });
+
+    it("authenticates internal requests using request.ticketAuth without mutating authorization header", async () => {
+      const app = await buildApp();
+      (prisma.tenantMembership.findUnique as any).mockResolvedValue({
+        id: "membership-ticket",
+        role: Role.Owner,
+        permissions: [],
+      });
+
+      const userToken = app.jwt.sign({
+        sub: userId,
+        tenantId,
+      });
+
+      // Add a route with onRequest hook simulating SSE ticket exchange
+      app.get(
+        "/api/v1/stream-test",
+        {
+          onRequest: async (req) => {
+            req.ticketAuth = `Bearer ${userToken}`;
+          },
+        },
+        async (req) => ({
+          status: "stream_ok",
+          tenantId: req.tenantId,
+          userId: req.userId,
+          userRole: req.userRole,
+          rawAuthHeader: req.headers.authorization,
+        }),
+      );
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/v1/stream-test",
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.payload);
+      expect(body.status).toBe("stream_ok");
+      expect(body.tenantId).toBe(tenantId);
+      expect(body.userId).toBe(userId);
+      expect(body.userRole).toBe(Role.Owner);
+      // Authorization header must NOT be mutated
+      expect(body.rawAuthHeader).toBeUndefined();
+    });
   });
 });

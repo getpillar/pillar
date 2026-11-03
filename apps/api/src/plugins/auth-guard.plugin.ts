@@ -30,7 +30,14 @@ export const requireAuth = async (
   }
 
   try {
-    const decoded = await request.jwtVerify<{ type?: string }>();
+    const rawToken = request.ticketAuth
+      ? request.ticketAuth.replace(/^Bearer\s+/i, "")
+      : undefined;
+
+    const decoded = rawToken
+      ? await request.server.jwt.verify<{ type?: string }>(rawToken)
+      : await request.jwtVerify<{ type?: string }>();
+
     if (
       decoded &&
       (decoded.type === "subcontractor" || decoded.type === "customer")

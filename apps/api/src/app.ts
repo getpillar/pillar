@@ -366,5 +366,6 @@ declare module "fastify" {
     userRole?: Role;
     userPermissions?: Permission[];
     projectId?: string;
+    ticketAuth?: string;
   }
 }

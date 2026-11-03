@@ -52,6 +52,7 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
   fastify.decorateRequest("userId", undefined);
   fastify.decorateRequest("userRole", undefined);
   fastify.decorateRequest("userPermissions", undefined);
+  fastify.decorateRequest("ticketAuth", undefined);
 
   fastify.addHook("preHandler", async (request, reply) => {
     // Skip for public routes — match exact path or path segment boundary
@@ -64,11 +65,21 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
     }
 
     try {
-      const decoded = await request.jwtVerify<{
-        sub: string;
-        tenantId: string;
-        type?: string;
-      }>();
+      const rawToken = request.ticketAuth
+        ? request.ticketAuth.replace(/^Bearer\s+/i, "")
+        : undefined;
+
+      const decoded = rawToken
+        ? await request.server.jwt.verify<{
+            sub: string;
+            tenantId: string;
+            type?: string;
+          }>(rawToken)
+        : await request.jwtVerify<{
+            sub: string;
+            tenantId: string;
+            type?: string;
+          }>();
 
       // Portal tokens (subcontractor or customer) must not grant access to internal routes.
       // Dedicated portal guards handle their authentication, scoping, and data boundaries.
