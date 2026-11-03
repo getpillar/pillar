@@ -169,8 +169,11 @@ describe("RBAC (Role-Based Access Control)", () => {
         payload: {
           projectId,
           subcontractorId: "00000000-0000-0000-0000-000000000001",
-          contractAmount: 50000,
-          retainageRate: 10,
+          retainagePercent: 10,
+          grossAmount: 50000,
+          retainedAmount: 5000,
+          periodFrom: "2026-01-01T00:00:00.000Z",
+          periodTo: "2026-01-31T00:00:00.000Z",
         },
         headers: {
           Authorization: `Bearer ${viewerToken}`,
@@ -185,8 +188,9 @@ describe("RBAC (Role-Based Access Control)", () => {
         method: "POST",
         url: "/api/v1/check-runs",
         payload: {
-          bankAccountId: "00000000-0000-0000-0000-000000000001",
-          paymentDate: new Date().toISOString(),
+          title: "Viewer Check Run Attempt",
+          runDate: new Date().toISOString(),
+          paymentMethod: "check",
         },
         headers: {
           Authorization: `Bearer ${viewerToken}`,
