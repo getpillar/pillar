@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   getPreferences,
   updatePreferences,
+  replacePreferences,
   resetPreferences,
 } from "@/modules/notifications/services/notification.service.js";
 import { prisma } from "@pillar/database";
@@ -120,6 +121,44 @@ describe("Notification Preferences Service & API (Rank 17)", () => {
       expect(result.data.inAppEnabled).toBe(false);
       expect(result.data.emailEnabled).toBe(false);
       expect(result.data.digestFrequency).toBe("none");
+    });
+  });
+
+  describe("replacePreferences", () => {
+    it("upserts full replacement preferences for tenant and user", async () => {
+      const fullPreferences = {
+        inAppEnabled: true,
+        emailEnabled: true,
+        digestFrequency: "weekly" as const,
+        notifyTaskAssigned: false,
+        notifyRfiAssigned: true,
+        notifyRfiResponse: false,
+        notifyProjectUpdates: true,
+      };
+
+      const replacedRecord = {
+        id: "pref-replaced-1",
+        tenantId,
+        userId,
+        ...fullPreferences,
+      };
+
+      vi.mocked(prisma.notificationPreference.upsert).mockResolvedValue(
+        replacedRecord as any,
+      );
+
+      const result = await replacePreferences(
+        tenantId,
+        userId,
+        fullPreferences,
+      );
+
+      expect(prisma.notificationPreference.upsert).toHaveBeenCalledWith({
+        where: { tenantId_userId: { tenantId, userId } },
+        create: { tenantId, userId, ...fullPreferences },
+        update: fullPreferences,
+      });
+      expect(result.data).toEqual(replacedRecord);
     });
   });
 

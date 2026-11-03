@@ -8,7 +8,8 @@ import {
   userIdParamSchema,
   streamQuerySchema,
   listQuerySchema,
-  preferenceSchema,
+  replacePreferenceSchema,
+  patchPreferenceSchema,
 } from "@/modules/notifications/schemas/notification.schema.js";
 import * as NotificationService from "@/modules/notifications/services/notification.service.js";
 import { Permission, Role } from "@pillar/shared";
@@ -293,7 +294,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       schema: {
         tags: preferenceTags,
         summary: "Replace current user notification preferences",
-        body: preferenceSchema,
+        body: replacePreferenceSchema,
         response: {
           200: successResponseSchema(),
         },
@@ -303,12 +304,12 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const updates = preferenceSchema.parse(request.body);
+      const preferences = replacePreferenceSchema.parse(request.body);
 
-      const result = await NotificationService.updatePreferences(
+      const result = await NotificationService.replacePreferences(
         tenantId,
         userId,
-        updates,
+        preferences,
       );
 
       return sendSuccess(reply, result.data);
@@ -321,8 +322,8 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [requireTenant, requireUser],
       schema: {
         tags: preferenceTags,
-        summary: "Update current user notification preferences",
-        body: preferenceSchema,
+        summary: "Partially update current user notification preferences",
+        body: patchPreferenceSchema,
         response: {
           200: successResponseSchema(),
         },
@@ -332,7 +333,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const updates = preferenceSchema.parse(request.body);
+      const updates = patchPreferenceSchema.parse(request.body);
 
       const result = await NotificationService.updatePreferences(
         tenantId,
@@ -448,7 +449,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         tags: preferenceTags,
         summary: "Replace notification preferences for a user",
         params: userIdParamSchema,
-        body: preferenceSchema,
+        body: replacePreferenceSchema,
         response: {
           200: successResponseSchema(),
         },
@@ -466,12 +467,12 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       );
       if (!allowed) return;
 
-      const updates = preferenceSchema.parse(request.body);
+      const preferences = replacePreferenceSchema.parse(request.body);
 
-      const result = await NotificationService.updatePreferences(
+      const result = await NotificationService.replacePreferences(
         tenantId,
         targetUserId,
-        updates,
+        preferences,
       );
 
       return sendSuccess(reply, result.data);
@@ -484,9 +485,9 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [requireTenant, requireUser],
       schema: {
         tags: preferenceTags,
-        summary: "Update notification preferences for a user",
+        summary: "Partially update notification preferences for a user",
         params: userIdParamSchema,
-        body: preferenceSchema,
+        body: patchPreferenceSchema,
         response: {
           200: successResponseSchema(),
         },
@@ -504,7 +505,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       );
       if (!allowed) return;
 
-      const updates = preferenceSchema.parse(request.body);
+      const updates = patchPreferenceSchema.parse(request.body);
 
       const result = await NotificationService.updatePreferences(
         tenantId,

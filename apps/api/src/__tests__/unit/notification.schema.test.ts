@@ -4,6 +4,8 @@ import {
   streamQuerySchema,
   notificationListQuerySchema,
   notificationPreferenceSchema,
+  replaceNotificationPreferenceSchema,
+  patchNotificationPreferenceSchema,
 } from "@/modules/notifications/schemas/notification.schema.js";
 
 describe("Notification Schemas", () => {
@@ -97,9 +99,86 @@ describe("Notification Schemas", () => {
     });
   });
 
-  describe("notificationPreferenceSchema (Point 5.1 & 5.7)", () => {
-    it("accepts valid preference updates", () => {
-      const result = notificationPreferenceSchema.parse({
+  describe("replaceNotificationPreferenceSchema (Point 5.5 - Full Replacement)", () => {
+    const validFullPayload = {
+      inAppEnabled: true,
+      emailEnabled: false,
+      digestFrequency: "daily" as const,
+      notifyTaskAssigned: true,
+      notifyRfiAssigned: false,
+      notifyRfiResponse: true,
+      notifyProjectUpdates: false,
+    };
+
+    it("accepts a complete valid payload", () => {
+      const result =
+        replaceNotificationPreferenceSchema.parse(validFullPayload);
+      expect(result).toEqual(validFullPayload);
+    });
+
+    it("rejects when inAppEnabled is missing", () => {
+      const { inAppEnabled: _, ...rest } = validFullPayload;
+      expect(() => replaceNotificationPreferenceSchema.parse(rest)).toThrow();
+    });
+
+    it("rejects when emailEnabled is missing", () => {
+      const { emailEnabled: _, ...rest } = validFullPayload;
+      expect(() => replaceNotificationPreferenceSchema.parse(rest)).toThrow();
+    });
+
+    it("rejects when digestFrequency is missing", () => {
+      const { digestFrequency: _, ...rest } = validFullPayload;
+      expect(() => replaceNotificationPreferenceSchema.parse(rest)).toThrow();
+    });
+
+    it("rejects when notifyTaskAssigned is missing", () => {
+      const { notifyTaskAssigned: _, ...rest } = validFullPayload;
+      expect(() => replaceNotificationPreferenceSchema.parse(rest)).toThrow();
+    });
+
+    it("rejects when notifyRfiAssigned is missing", () => {
+      const { notifyRfiAssigned: _, ...rest } = validFullPayload;
+      expect(() => replaceNotificationPreferenceSchema.parse(rest)).toThrow();
+    });
+
+    it("rejects when notifyRfiResponse is missing", () => {
+      const { notifyRfiResponse: _, ...rest } = validFullPayload;
+      expect(() => replaceNotificationPreferenceSchema.parse(rest)).toThrow();
+    });
+
+    it("rejects when notifyProjectUpdates is missing", () => {
+      const { notifyProjectUpdates: _, ...rest } = validFullPayload;
+      expect(() => replaceNotificationPreferenceSchema.parse(rest)).toThrow();
+    });
+
+    it("rejects invalid digestFrequency enum in full replacement", () => {
+      expect(() =>
+        replaceNotificationPreferenceSchema.parse({
+          ...validFullPayload,
+          digestFrequency: "hourly",
+        }),
+      ).toThrow();
+    });
+
+    it("rejects non-boolean types", () => {
+      expect(() =>
+        replaceNotificationPreferenceSchema.parse({
+          ...validFullPayload,
+          inAppEnabled: "yes",
+        }),
+      ).toThrow();
+    });
+  });
+
+  describe("patchNotificationPreferenceSchema / notificationPreferenceSchema (Point 5.5 - Partial Update)", () => {
+    it("maintains notificationPreferenceSchema as alias to patchNotificationPreferenceSchema", () => {
+      expect(notificationPreferenceSchema).toBe(
+        patchNotificationPreferenceSchema,
+      );
+    });
+
+    it("accepts valid partial preference updates", () => {
+      const result = patchNotificationPreferenceSchema.parse({
         inAppEnabled: true,
         emailEnabled: false,
         digestFrequency: "daily",
@@ -109,11 +188,24 @@ describe("Notification Schemas", () => {
       expect(result.emailEnabled).toBe(false);
       expect(result.digestFrequency).toBe("daily");
       expect(result.notifyTaskAssigned).toBe(true);
+      expect(result.notifyRfiAssigned).toBeUndefined();
+    });
+
+    it("accepts an empty object for partial updates", () => {
+      const result = patchNotificationPreferenceSchema.parse({});
+      expect(result).toEqual({});
+    });
+
+    it("accepts a single field update", () => {
+      const result = patchNotificationPreferenceSchema.parse({
+        emailEnabled: true,
+      });
+      expect(result).toEqual({ emailEnabled: true });
     });
 
     it("rejects invalid digestFrequency enum", () => {
       expect(() =>
-        notificationPreferenceSchema.parse({ digestFrequency: "hourly" }),
+        patchNotificationPreferenceSchema.parse({ digestFrequency: "hourly" }),
       ).toThrow();
     });
   });
