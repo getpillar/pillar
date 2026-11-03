@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { FastifyRequest } from "fastify";
+import { Permission, Role } from "@pillar/shared";
+import { ForbiddenError, NotFoundError } from "@/common/errors.js";
 import {
   getPreferences,
   updatePreferences,
@@ -6,6 +9,7 @@ import {
   resetPreferences,
   verifyUserMembership,
 } from "@/modules/notifications/services/notification.service.js";
+import { checkUserAccess } from "@/modules/notifications/routes/notification.routes.js";
 
 vi.mock("@pillar/database", () => ({
   prisma: {
@@ -315,33 +319,100 @@ describe("Notification Preferences Service & API", () => {
     });
   });
 
-  describe("Access control & multi-tenant isolation rules", () => {
-    it("allows a user to access their own preferences", () => {
-      const callerId = "user-123";
-      const targetUserId = "user-123";
-      const isSelf = callerId === targetUserId;
-      expect(isSelf).toBe(true);
+  describe("checkUserAccess (Point 5.4)", () => {
+    const mockRequest = (
+      overrides: Partial<{
+        userId: string;
+        userRole: Role;
+        userPermissions: Permission[];
+      }> = {},
+    ): FastifyRequest =>
+      ({
+        userId,
+        userRole: Role.Member,
+        userPermissions: [],
+        ...overrides,
+      }) as unknown as FastifyRequest;
+
+    it("allows a user to access their own preferences when tenant membership exists", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: "membership-1",
+      } as never);
+
+      const request = mockRequest({ userId });
+      await expect(
+        checkUserAccess(request, userId, tenantId),
+      ).resolves.toBeUndefined();
     });
 
-    it("allows an admin with MANAGE_USERS to access any member preferences", () => {
-      const permissions = ["READ_PROJECTS", "MANAGE_USERS"];
-      const hasManageUsers = permissions.includes("MANAGE_USERS");
-      expect(hasManageUsers).toBe(true);
+    it("allows an admin or owner to access any tenant member preferences", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: "membership-2",
+      } as never);
+
+      const adminReq = mockRequest({
+        userId: "admin-user",
+        userRole: Role.Admin,
+      });
+      await expect(
+        checkUserAccess(adminReq, "other-user", tenantId),
+      ).resolves.toBeUndefined();
+
+      const ownerReq = mockRequest({
+        userId: "owner-user",
+        userRole: Role.Owner,
+      });
+      await expect(
+        checkUserAccess(ownerReq, "other-user", tenantId),
+      ).resolves.toBeUndefined();
     });
 
-    it("denies access when caller is not self and lacks MANAGE_USERS permission", () => {
-      const callerId: string = "user-viewer";
-      const targetUserId: string = "user-other";
-      const permissions: string[] = ["READ_PROJECTS"];
-      const role: string = "viewer";
+    it("allows a user with MANAGE_USERS permission to access any member preferences", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: "membership-3",
+      } as never);
 
-      const allowed =
-        callerId === targetUserId ||
-        permissions.includes("MANAGE_USERS") ||
-        role === "admin" ||
-        role === "owner";
+      const managerReq = mockRequest({
+        userId: "manager-user",
+        userRole: Role.Member,
+        userPermissions: [Permission.MANAGE_USERS],
+      });
+      await expect(
+        checkUserAccess(managerReq, "other-user", tenantId),
+      ).resolves.toBeUndefined();
+    });
 
-      expect(allowed).toBe(false);
+    it("throws ForbiddenError when caller is not self and lacks required permissions", async () => {
+      const viewerReq = mockRequest({
+        userId: "viewer-user",
+        userRole: Role.Viewer,
+        userPermissions: [Permission.READ_PROJECTS],
+      });
+
+      await expect(
+        checkUserAccess(viewerReq, "other-user", tenantId),
+      ).rejects.toThrow(ForbiddenError);
+
+      await expect(
+        checkUserAccess(viewerReq, "other-user", tenantId),
+      ).rejects.toThrow(
+        "You do not have permission to manage this user's notification preferences",
+      );
+    });
+
+    it("throws NotFoundError when target user is not a member of current tenant", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue(
+        null as never,
+      );
+
+      const adminReq = mockRequest({
+        userId: "admin-user",
+        userRole: Role.Admin,
+      });
+
+      await expect(
+        checkUserAccess(adminReq, "non-existent-user", tenantId),
+      ).rejects.toThrow(NotFoundError);
     });
   });
 });
