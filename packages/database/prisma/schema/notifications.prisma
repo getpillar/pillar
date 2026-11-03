@@ -48,6 +48,13 @@ model NotificationPreference {
   notifyRfiResponse    Boolean @default(true)
   notifyProjectUpdates Boolean @default(true)
 
+  notifyBudgetAlerts      Boolean @default(true)
+  notifyDocumentApproval  Boolean @default(true)
+  notifyChangeOrder       Boolean @default(true)
+  notifySafetyIncident    Boolean @default(true)
+  notifyEquipmentStatus   Boolean @default(true)
+  notifySubmittalWorkflow Boolean @default(true)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

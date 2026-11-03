@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import type { NotificationPreference } from "@pillar/database";
 import { ensureNotificationPreference } from "@/common/integrations/notifications.js";
 import { randomBytes } from "node:crypto";
 import { redis, createRedisConnection } from "@/common/redis.js";
@@ -85,7 +86,10 @@ export const markAllAsRead = async (tenantId: string, userId: string) => {
   return { data: true };
 };
 
-export const getPreferences = async (tenantId: string, userId: string) => {
+export const getPreferences = async (
+  tenantId: string,
+  userId: string,
+): Promise<{ data: NotificationPreference }> => {
   const preference = await ensureNotificationPreference(
     prisma,
     tenantId,
@@ -98,7 +102,7 @@ export const updatePreferences = async (
   tenantId: string,
   userId: string,
   updates: PatchNotificationPreference,
-) => {
+): Promise<{ data: NotificationPreference }> => {
   const preference = await prisma.notificationPreference.upsert({
     where: { tenantId_userId: { tenantId, userId } },
     create: { tenantId, userId, ...updates },
@@ -112,7 +116,7 @@ export const replacePreferences = async (
   tenantId: string,
   userId: string,
   preferences: ReplaceNotificationPreference,
-) => {
+): Promise<{ data: NotificationPreference }> => {
   const preference = await prisma.notificationPreference.upsert({
     where: { tenantId_userId: { tenantId, userId } },
     create: { tenantId, userId, ...preferences },
@@ -122,7 +126,10 @@ export const replacePreferences = async (
   return { data: preference };
 };
 
-export const resetPreferences = async (tenantId: string, userId: string) => {
+export const resetPreferences = async (
+  tenantId: string,
+  userId: string,
+): Promise<{ data: NotificationPreference }> => {
   const defaults = {
     inAppEnabled: true,
     emailEnabled: false,
@@ -131,6 +138,12 @@ export const resetPreferences = async (tenantId: string, userId: string) => {
     notifyRfiAssigned: true,
     notifyRfiResponse: true,
     notifyProjectUpdates: true,
+    notifyBudgetAlerts: true,
+    notifyDocumentApproval: true,
+    notifyChangeOrder: true,
+    notifySafetyIncident: true,
+    notifyEquipmentStatus: true,
+    notifySubmittalWorkflow: true,
   };
 
   const preference = await prisma.notificationPreference.upsert({
