@@ -2,7 +2,24 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as NotificationService from "@/modules/notifications/services/notification.service";
 import { prisma } from "@pillar/database";
-import { redis } from "@/common/redis";
+import { redis, createRedisConnection } from "@/common/redis";
+
+const { mockSubscriber, subscriberEventHandlers } = vi.hoisted(() => {
+  const handlers = new Map<string, ((...args: any[]) => void)[]>();
+  const sub = {
+    subscribe: vi.fn().mockResolvedValue(1),
+    on: vi.fn((event: string, handler: (...args: any[]) => void) => {
+      const list = handlers.get(event) || [];
+      list.push(handler);
+      handlers.set(event, list);
+      return sub;
+    }),
+    unsubscribe: vi.fn().mockResolvedValue(1),
+    quit: vi.fn().mockResolvedValue("OK"),
+    status: "ready",
+  };
+  return { mockSubscriber: sub, subscriberEventHandlers: handlers };
+});
 
 vi.mock("@pillar/database", () => ({
   prisma: {
@@ -19,12 +36,7 @@ vi.mock("@/common/redis", () => ({
     get: vi.fn(),
     del: vi.fn().mockResolvedValue(1),
   },
-  createRedisConnection: vi.fn().mockReturnValue({
-    subscribe: vi.fn().mockResolvedValue(1),
-    on: vi.fn(),
-    unsubscribe: vi.fn(),
-    quit: vi.fn(),
-  }),
+  createRedisConnection: vi.fn(() => mockSubscriber),
 }));
 
 describe("SSE Notification Stream & Catchup Service", () => {
@@ -33,6 +45,9 @@ describe("SSE Notification Stream & Catchup Service", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    subscriberEventHandlers.clear();
+    NotificationService.notificationSubscriberHub.resetForTesting();
+    NotificationService.sseConnectionManager.reset();
   });
 
   describe("getMissedNotifications", () => {
@@ -122,6 +137,210 @@ describe("SSE Notification Stream & Catchup Service", () => {
 
       expect(consumed).toBe(authHeader);
       expect(redis.del).toHaveBeenCalledWith("ticket:mock-ticket");
+    });
+  });
+
+  describe("NotificationSubscriberHub (Shared Redis Subscriber Multiplexing)", () => {
+    it("should multiplex multiple subscribers over a single Redis client", async () => {
+      const listener1 = vi.fn();
+      const listener2 = vi.fn();
+
+      const unsub1 = await NotificationService.subscribeUserNotifications(
+        "user-A",
+        listener1,
+      );
+      const unsub2 = await NotificationService.subscribeUserNotifications(
+        "user-A",
+        listener2,
+      );
+
+      // Only one Redis connection created across both subscriptions
+      expect(createRedisConnection).toHaveBeenCalledTimes(1);
+
+      // Redis subscribe called only once for the channel
+      expect(mockSubscriber.subscribe).toHaveBeenCalledTimes(1);
+      expect(mockSubscriber.subscribe).toHaveBeenCalledWith(
+        "user:notifications:user-A",
+      );
+
+      // Verify active listener count
+      expect(
+        NotificationService.notificationSubscriberHub.getActiveListenerCount(
+          "user-A",
+        ),
+      ).toBe(2);
+
+      // Simulate incoming Redis pub/sub message
+      const messageHandlers = subscriberEventHandlers.get("message") || [];
+      expect(messageHandlers.length).toBeGreaterThan(0);
+
+      const payload = JSON.stringify({ id: "evt-1", title: "Test Event" });
+      for (const handler of messageHandlers) {
+        handler("user:notifications:user-A", payload);
+      }
+
+      // Both listeners receive the dispatched message
+      expect(listener1).toHaveBeenCalledWith(payload);
+      expect(listener2).toHaveBeenCalledWith(payload);
+
+      // Unsubscribing one listener leaves the channel active
+      await unsub1();
+      expect(mockSubscriber.unsubscribe).not.toHaveBeenCalled();
+      expect(
+        NotificationService.notificationSubscriberHub.getActiveListenerCount(
+          "user-A",
+        ),
+      ).toBe(1);
+
+      // Unsubscribing the final listener unsubscribes the channel in Redis
+      await unsub2();
+      expect(mockSubscriber.unsubscribe).toHaveBeenCalledWith(
+        "user:notifications:user-A",
+      );
+      expect(
+        NotificationService.notificationSubscriberHub.getActiveListenerCount(
+          "user-A",
+        ),
+      ).toBe(0);
+    });
+
+    it("should isolate messages across different user channels", async () => {
+      const listenerUser1 = vi.fn();
+      const listenerUser2 = vi.fn();
+
+      await NotificationService.subscribeUserNotifications(
+        "user-1",
+        listenerUser1,
+      );
+      await NotificationService.subscribeUserNotifications(
+        "user-2",
+        listenerUser2,
+      );
+
+      expect(mockSubscriber.subscribe).toHaveBeenCalledWith(
+        "user:notifications:user-1",
+      );
+      expect(mockSubscriber.subscribe).toHaveBeenCalledWith(
+        "user:notifications:user-2",
+      );
+
+      const messageHandlers = subscriberEventHandlers.get("message") || [];
+      const msgForUser1 = JSON.stringify({ id: "msg-1" });
+
+      for (const handler of messageHandlers) {
+        handler("user:notifications:user-1", msgForUser1);
+      }
+
+      expect(listenerUser1).toHaveBeenCalledWith(msgForUser1);
+      expect(listenerUser2).not.toHaveBeenCalled();
+    });
+
+    it("should resubscribe to active channels when Redis connection recovers", async () => {
+      const listener = vi.fn();
+      await NotificationService.subscribeUserNotifications(
+        "user-reconnect",
+        listener,
+      );
+
+      expect(mockSubscriber.subscribe).toHaveBeenCalledTimes(1);
+
+      // Trigger "ready" reconnect event
+      const readyHandlers = subscriberEventHandlers.get("ready") || [];
+      expect(readyHandlers.length).toBeGreaterThan(0);
+
+      for (const handler of readyHandlers) {
+        await handler();
+      }
+
+      expect(mockSubscriber.subscribe).toHaveBeenCalledTimes(2);
+      expect(mockSubscriber.subscribe).toHaveBeenLastCalledWith(
+        "user:notifications:user-reconnect",
+      );
+    });
+
+    it("should safely close subscriber and clear channels on shutdown", async () => {
+      const listener = vi.fn();
+      await NotificationService.subscribeUserNotifications(
+        "user-close",
+        listener,
+      );
+
+      await NotificationService.notificationSubscriberHub.close();
+
+      expect(mockSubscriber.quit).toHaveBeenCalled();
+      expect(
+        NotificationService.notificationSubscriberHub.getActiveChannelCount(),
+      ).toBe(0);
+    });
+  });
+
+  describe("SSEConnectionManager (Concurrent Connection Limits)", () => {
+    it("should allow connections under the user and global limit", () => {
+      const mgr = new NotificationService.SSEConnectionManager(3, 100);
+
+      const adm1 = mgr.canConnect("u1");
+      expect(adm1.allowed).toBe(true);
+      const rel1 = mgr.trackConnection("u1");
+
+      const adm2 = mgr.canConnect("u1");
+      expect(adm2.allowed).toBe(true);
+      const rel2 = mgr.trackConnection("u1");
+
+      expect(mgr.getUserConnectionCount("u1")).toBe(2);
+      expect(mgr.getTotalConnections()).toBe(2);
+
+      rel1();
+      expect(mgr.getUserConnectionCount("u1")).toBe(1);
+      expect(mgr.getTotalConnections()).toBe(1);
+
+      rel2();
+      expect(mgr.getUserConnectionCount("u1")).toBe(0);
+      expect(mgr.getTotalConnections()).toBe(0);
+    });
+
+    it("should reject connection when user limit is exceeded", () => {
+      const mgr = new NotificationService.SSEConnectionManager(2, 100);
+
+      const rel1 = mgr.trackConnection("u-capped");
+      const rel2 = mgr.trackConnection("u-capped");
+
+      const adm = mgr.canConnect("u-capped");
+      expect(adm.allowed).toBe(false);
+      expect(adm.reason).toBe("USER_LIMIT_EXCEEDED");
+
+      // Another user is still allowed
+      expect(mgr.canConnect("u-other").allowed).toBe(true);
+
+      rel1();
+      // Now allowed again
+      expect(mgr.canConnect("u-capped").allowed).toBe(true);
+      rel2();
+    });
+
+    it("should reject connection when global server capacity is reached", () => {
+      const mgr = new NotificationService.SSEConnectionManager(10, 2);
+
+      mgr.trackConnection("u1");
+      mgr.trackConnection("u2");
+
+      const adm = mgr.canConnect("u3");
+      expect(adm.allowed).toBe(false);
+      expect(adm.reason).toBe("GLOBAL_LIMIT_EXCEEDED");
+    });
+
+    it("should make connection release idempotent", () => {
+      const mgr = new NotificationService.SSEConnectionManager(5, 50);
+
+      const release = mgr.trackConnection("u-idem");
+      expect(mgr.getUserConnectionCount("u-idem")).toBe(1);
+      expect(mgr.getTotalConnections()).toBe(1);
+
+      release();
+      release();
+      release();
+
+      expect(mgr.getUserConnectionCount("u-idem")).toBe(0);
+      expect(mgr.getTotalConnections()).toBe(0);
     });
   });
 });

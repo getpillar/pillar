@@ -2,7 +2,9 @@ import { prisma } from "@pillar/database";
 import type { NotificationPreference } from "@pillar/database";
 import { ensureNotificationPreference } from "@/common/integrations/notifications.js";
 import { randomBytes } from "node:crypto";
+import type { Redis } from "ioredis";
 import { redis, createRedisConnection } from "@/common/redis.js";
+import { logger } from "@/common/logger.js";
 import type {
   ReplaceNotificationPreference,
   PatchNotificationPreference,
@@ -211,6 +213,228 @@ export const consumeStreamTicket = async (ticket: string) => {
   }
   return authHeader;
 };
+
+export type NotificationMessageListener = (message: string) => void;
+
+/**
+ * Shared Redis subscriber that multiplexes user notification channels
+ * across a single Redis connection rather than creating one connection per client.
+ */
+export class NotificationSubscriberHub {
+  private subscriber: Redis | null = null;
+  private channelListeners = new Map<
+    string,
+    Set<NotificationMessageListener>
+  >();
+  private eventHandlersRegistered = false;
+
+  public getSubscriber(): Redis {
+    if (!this.subscriber) {
+      this.subscriber = createRedisConnection();
+      this.attachEvents();
+    }
+    return this.subscriber;
+  }
+
+  private attachEvents(): void {
+    if (!this.subscriber || this.eventHandlersRegistered) return;
+    this.eventHandlersRegistered = true;
+
+    this.subscriber.on("message", (channel: string, message: string) => {
+      const listeners = this.channelListeners.get(channel);
+      if (listeners && listeners.size > 0) {
+        for (const listener of listeners) {
+          try {
+            listener(message);
+          } catch (err) {
+            logger.error(
+              { err, channel },
+              "Error in notification subscriber listener callback",
+            );
+          }
+        }
+      }
+    });
+
+    this.subscriber.on("error", (err: unknown) => {
+      logger.error({ err }, "Redis error on notification subscriber client");
+    });
+
+    this.subscriber.on("ready", async () => {
+      if (this.channelListeners.size > 0 && this.subscriber) {
+        const channels = Array.from(this.channelListeners.keys());
+        try {
+          await this.subscriber.subscribe(...channels);
+          logger.info(
+            { channels: channels.length },
+            "Resubscribed to notification channels on ready",
+          );
+        } catch (err) {
+          logger.error({ err }, "Failed to resubscribe channels on ready");
+        }
+      }
+    });
+  }
+
+  public async subscribeUser(
+    userId: string,
+    listener: NotificationMessageListener,
+  ): Promise<() => Promise<void>> {
+    const channel = `user:notifications:${userId}`;
+    const sub = this.getSubscriber();
+
+    let listeners = this.channelListeners.get(channel);
+    const isFirstListener = !listeners || listeners.size === 0;
+
+    if (!listeners) {
+      listeners = new Set<NotificationMessageListener>();
+      this.channelListeners.set(channel, listeners);
+    }
+    listeners.add(listener);
+
+    if (isFirstListener) {
+      await sub.subscribe(channel);
+    }
+
+    return async () => {
+      await this.unsubscribeUser(userId, listener);
+    };
+  }
+
+  public async unsubscribeUser(
+    userId: string,
+    listener: NotificationMessageListener,
+  ): Promise<void> {
+    const channel = `user:notifications:${userId}`;
+    const listeners = this.channelListeners.get(channel);
+    if (!listeners) return;
+
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      this.channelListeners.delete(channel);
+      if (this.subscriber) {
+        try {
+          await this.subscriber.unsubscribe(channel);
+        } catch (err) {
+          logger.error(
+            { err, channel },
+            "Failed to unsubscribe from Redis channel",
+          );
+        }
+      }
+    }
+  }
+
+  public getActiveChannelCount(): number {
+    return this.channelListeners.size;
+  }
+
+  public getActiveListenerCount(userId?: string): number {
+    if (userId) {
+      const channel = `user:notifications:${userId}`;
+      return this.channelListeners.get(channel)?.size ?? 0;
+    }
+    let total = 0;
+    for (const set of this.channelListeners.values()) {
+      total += set.size;
+    }
+    return total;
+  }
+
+  public async close(): Promise<void> {
+    if (this.subscriber) {
+      try {
+        await this.subscriber.quit();
+      } catch {
+        // ignore
+      }
+      this.subscriber = null;
+      this.eventHandlersRegistered = false;
+      this.channelListeners.clear();
+    }
+  }
+
+  public resetForTesting(): void {
+    this.subscriber = null;
+    this.eventHandlersRegistered = false;
+    this.channelListeners.clear();
+  }
+}
+
+export const notificationSubscriberHub = new NotificationSubscriberHub();
+
+export const subscribeUserNotifications = async (
+  userId: string,
+  listener: NotificationMessageListener,
+) => {
+  return notificationSubscriberHub.subscribeUser(userId, listener);
+};
+
+export interface SSEConnectionAdmission {
+  allowed: boolean;
+  reason?: "USER_LIMIT_EXCEEDED" | "GLOBAL_LIMIT_EXCEEDED";
+}
+
+/**
+ * Tracks and limits concurrent SSE connections per user and across the server
+ * to prevent connection pool and memory exhaustion.
+ */
+export class SSEConnectionManager {
+  private userConnectionCounts = new Map<string, number>();
+  private totalConnections = 0;
+  public readonly maxConnectionsPerUser: number;
+  public readonly maxGlobalConnections: number;
+
+  constructor(maxPerUser = 10, maxGlobal = 5000) {
+    this.maxConnectionsPerUser = maxPerUser;
+    this.maxGlobalConnections = maxGlobal;
+  }
+
+  public canConnect(userId: string): SSEConnectionAdmission {
+    if (this.totalConnections >= this.maxGlobalConnections) {
+      return { allowed: false, reason: "GLOBAL_LIMIT_EXCEEDED" };
+    }
+    const current = this.userConnectionCounts.get(userId) || 0;
+    if (current >= this.maxConnectionsPerUser) {
+      return { allowed: false, reason: "USER_LIMIT_EXCEEDED" };
+    }
+    return { allowed: true };
+  }
+
+  public trackConnection(userId: string): () => void {
+    const current = this.userConnectionCounts.get(userId) || 0;
+    this.userConnectionCounts.set(userId, current + 1);
+    this.totalConnections++;
+
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const count = this.userConnectionCounts.get(userId) || 1;
+      if (count <= 1) {
+        this.userConnectionCounts.delete(userId);
+      } else {
+        this.userConnectionCounts.set(userId, count - 1);
+      }
+      this.totalConnections = Math.max(0, this.totalConnections - 1);
+    };
+  }
+
+  public getUserConnectionCount(userId: string): number {
+    return this.userConnectionCounts.get(userId) || 0;
+  }
+
+  public getTotalConnections(): number {
+    return this.totalConnections;
+  }
+
+  public reset(): void {
+    this.userConnectionCounts.clear();
+    this.totalConnections = 0;
+  }
+}
+
+export const sseConnectionManager = new SSEConnectionManager();
 
 export const createNotificationSubscriber = () => {
   return createRedisConnection();
