@@ -155,6 +155,18 @@ export const resetPreferences = async (
   return { data: preference };
 };
 
+export const verifyUserMembership = async (
+  tenantId: string,
+  userId: string,
+): Promise<boolean> => {
+  const membership = await prisma.tenantMembership.findFirst({
+    where: { tenantId, userId },
+    select: { id: true },
+  });
+
+  return Boolean(membership);
+};
+
 export const getMissedNotifications = async (
   tenantId: string,
   userId: string,

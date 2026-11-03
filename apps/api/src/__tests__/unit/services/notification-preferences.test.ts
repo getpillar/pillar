@@ -4,6 +4,7 @@ import {
   updatePreferences,
   replacePreferences,
   resetPreferences,
+  verifyUserMembership,
 } from "@/modules/notifications/services/notification.service.js";
 
 vi.mock("@pillar/database", () => ({
@@ -14,6 +15,9 @@ vi.mock("@pillar/database", () => ({
       upsert: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+    },
+    tenantMembership: {
+      findFirst: vi.fn(),
     },
   },
 }));
@@ -259,6 +263,53 @@ describe("Notification Preferences Service & API", () => {
           inAppEnabled: true,
           emailEnabled: false,
           digestFrequency: "immediate",
+        }),
+      );
+    });
+  });
+
+  describe("verifyUserMembership (Point 5.8)", () => {
+    it("returns true when tenant membership exists", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: "membership-1",
+      } as never);
+
+      const result = await verifyUserMembership(tenantId, userId);
+
+      expect(prisma.tenantMembership.findFirst).toHaveBeenCalledWith({
+        where: { tenantId, userId },
+        select: { id: true },
+      });
+      expect(result).toBe(true);
+    });
+
+    it("returns false when no tenant membership exists", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue(
+        null as never,
+      );
+
+      const result = await verifyUserMembership(tenantId, userId);
+
+      expect(prisma.tenantMembership.findFirst).toHaveBeenCalledWith({
+        where: { tenantId, userId },
+        select: { id: true },
+      });
+      expect(result).toBe(false);
+    });
+
+    it("strictly isolates query by tenantId to prevent cross-tenant enumeration", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue(
+        null as never,
+      );
+
+      await verifyUserMembership("other-tenant-999", userId);
+
+      expect(prisma.tenantMembership.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId: "other-tenant-999",
+            userId,
+          }),
         }),
       );
     });
