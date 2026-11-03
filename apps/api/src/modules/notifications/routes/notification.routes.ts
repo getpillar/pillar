@@ -371,8 +371,6 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   // User-scoped preference routes (self or Permission.MANAGE_USERS)
-  const userIdParam = userIdParamSchema;
-
   const checkUserAccess = async (
     request: FastifyRequest,
     reply: FastifyReply,
@@ -422,7 +420,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const { userId: targetUserId } = userIdParam.parse(request.params);
+      const { userId: targetUserId } = userIdParamSchema.parse(request.params);
 
       const allowed = await checkUserAccess(
         request,
@@ -457,7 +455,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const { userId: targetUserId } = userIdParam.parse(request.params);
+      const { userId: targetUserId } = userIdParamSchema.parse(request.params);
 
       const allowed = await checkUserAccess(
         request,
@@ -495,7 +493,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const { userId: targetUserId } = userIdParam.parse(request.params);
+      const { userId: targetUserId } = userIdParamSchema.parse(request.params);
 
       const allowed = await checkUserAccess(
         request,
@@ -532,7 +530,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const { userId: targetUserId } = userIdParam.parse(request.params);
+      const { userId: targetUserId } = userIdParamSchema.parse(request.params);
 
       const allowed = await checkUserAccess(
         request,
