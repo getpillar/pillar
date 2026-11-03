@@ -13,7 +13,6 @@ import {
 } from "@/modules/notifications/schemas/notification.schema.js";
 import * as NotificationService from "@/modules/notifications/services/notification.service.js";
 import { Permission, Role } from "@pillar/shared";
-import { prisma } from "@pillar/database";
 import {
   requireTenant,
   requireUser,
@@ -393,11 +392,12 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       return false;
     }
 
-    const membership = await prisma.tenantMembership.findFirst({
-      where: { tenantId, userId: targetUserId },
-    });
+    const hasMembership = await NotificationService.verifyUserMembership(
+      tenantId,
+      targetUserId,
+    );
 
-    if (!membership) {
+    if (!hasMembership) {
       sendNotFound(reply, "User");
       return false;
     }
