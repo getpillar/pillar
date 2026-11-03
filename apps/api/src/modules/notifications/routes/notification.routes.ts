@@ -162,7 +162,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
             query.ticket,
           );
           if (authHeader) {
-            request.headers.authorization = authHeader;
+            request.ticketAuth = authHeader;
           }
         }
       },
