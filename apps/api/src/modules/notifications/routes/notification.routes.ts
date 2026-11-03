@@ -23,6 +23,7 @@ import {
   sendSuccess,
   sendNotFound,
   sendUnauthorized,
+  sendTooManyRequests,
 } from "@/common/utils/response.util.js";
 import { ForbiddenError, NotFoundError } from "@/common/errors.js";
 
@@ -149,6 +150,12 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/stream",
     {
+      config: {
+        rateLimit: {
+          max: 60,
+          timeWindow: "1 minute",
+        },
+      },
       preHandler: [requireTenant, requireUser],
       schema: {
         tags: notificationTags,
@@ -170,6 +177,22 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
+
+      // Enforce connection limits per user and globally
+      const admission =
+        NotificationService.sseConnectionManager.canConnect(userId);
+      if (!admission.allowed) {
+        return sendTooManyRequests(
+          reply,
+          "SSE_CONNECTION_LIMIT_EXCEEDED",
+          admission.reason === "USER_LIMIT_EXCEEDED"
+            ? "Maximum concurrent notification streams exceeded for this user. Please close existing tabs."
+            : "Server notification stream capacity reached. Please try again later.",
+        );
+      }
+
+      const releaseConnection =
+        NotificationService.sseConnectionManager.trackConnection(userId);
 
       const headerLastEventId = request.headers["last-event-id"] as
         | string
@@ -210,14 +233,10 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
-      // Setup Redis Subscriber
-      const subscriber = NotificationService.createNotificationSubscriber();
-      const channel = `user:notifications:${userId}`;
-
-      await subscriber.subscribe(channel);
-
-      subscriber.on("message", (ch, message) => {
-        if (ch === channel) {
+      // Multiplex channel on the shared Redis subscriber hub
+      const unsubscribe = await NotificationService.subscribeUserNotifications(
+        userId,
+        (message) => {
           try {
             const parsed = JSON.parse(message);
             const eventId =
@@ -228,20 +247,58 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
           } catch {
             reply.raw.write(`event: notification\ndata: ${message}\n\n`);
           }
-        }
-      });
+        },
+      );
 
       // Keep connection alive with 15-second structured PING frames
       const keepAlive = setInterval(() => {
-        reply.raw.write(
-          `event: ping\ndata: ${JSON.stringify({ type: "PING", timestamp: new Date().toISOString() })}\n\n`,
-        );
+        try {
+          reply.raw.write(
+            `event: ping\ndata: ${JSON.stringify({ type: "PING", timestamp: new Date().toISOString() })}\n\n`,
+          );
+        } catch {
+          // Socket might have closed
+        }
       }, 15000);
 
-      request.raw.on("close", () => {
+      // Max connection lifetime (30 minutes) to cycle stale / zombie connections gracefully
+      const MAX_CONNECTION_LIFETIME_MS = 30 * 60 * 1000;
+      const maxLifetimeTimer = setTimeout(() => {
+        try {
+          reply.raw.write(
+            `event: reconnect\ndata: ${JSON.stringify({ type: "RECONNECT_REQUESTED", reason: "MAX_LIFETIME_REACHED" })}\n\n`,
+          );
+          reply.raw.end();
+        } catch {
+          // Connection already terminated
+        }
+      }, MAX_CONNECTION_LIFETIME_MS);
+
+      let isClosed = false;
+      const handleClose = async () => {
+        if (isClosed) return;
+        isClosed = true;
+
         clearInterval(keepAlive);
-        subscriber.unsubscribe(channel);
-        subscriber.quit();
+        clearTimeout(maxLifetimeTimer);
+        releaseConnection();
+
+        try {
+          await unsubscribe();
+        } catch (err) {
+          request.log.error(
+            { err, userId },
+            "Error unsubscribing notification SSE stream on close",
+          );
+        }
+
+        if (!reply.raw.writableEnded) {
+          reply.raw.end();
+        }
+      };
+
+      request.raw.on("close", () => {
+        void handleClose();
       });
     },
   );
@@ -522,4 +579,8 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       return sendSuccess(reply, result.data);
     },
   );
+
+  fastify.addHook("onClose", async () => {
+    await NotificationService.notificationSubscriberHub.close();
+  });
 };
