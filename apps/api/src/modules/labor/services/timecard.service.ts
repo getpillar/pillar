@@ -1,4 +1,5 @@
 import { prisma, type Prisma } from "@pillar/database";
+import type { TimecardSummary } from "@pillar/shared";
 import { isWithinGeofence } from "@/modules/labor/domain/geofence.rules.js";
 import type { ProjectTimecardsQuery } from "@/modules/labor/schemas/labor.schema.js";
 
@@ -280,34 +281,39 @@ export const getWeeklySummary = async (
   weekAgo.setDate(today.getDate() - 7);
   weekAgo.setHours(0, 0, 0, 0);
 
+  const where: Prisma.TimecardWhereInput = {
+    tenantId,
+    deletedAt: null,
+    cardDate: { gte: weekAgo },
+  };
+
+  if (query.projectId) {
+    where.projectId = query.projectId;
+  }
+
   const timecards = await prisma.timecard.findMany({
-    where: {
-      tenantId,
-      projectId: query.projectId ? query.projectId : undefined,
-      cardDate: { gte: weekAgo },
-    },
+    where,
     include: { worker: true },
   });
 
-  const summaryMap = new Map<string, Record<string, unknown>>();
+  const summaryMap = new Map<string, TimecardSummary>();
   for (const tc of timecards) {
-    if (!summaryMap.has(tc.workerId)) {
-      summaryMap.set(tc.workerId, {
+    let sum = summaryMap.get(tc.workerId);
+    if (!sum) {
+      sum = {
         workerId: tc.workerId,
         workerName: tc.worker.name,
         totalHours: 0,
         days: {},
-      });
+      };
+      summaryMap.set(tc.workerId, sum);
     }
 
-    const sum = summaryMap.get(tc.workerId);
-    if (sum) {
-      const dateStr = tc.cardDate.toISOString().split("T")[0] ?? "";
-      const daysRecord = sum.days as Record<string, number>;
-      // eslint-disable-next-line security/detect-object-injection
-      daysRecord[dateStr] = (daysRecord[dateStr] || 0) + Number(tc.totalHours);
-      sum.totalHours = (sum.totalHours as number) + Number(tc.totalHours);
-    }
+    const dateStr = tc.cardDate.toISOString().split("T")[0] ?? "";
+    const hours = Number(tc.totalHours);
+    // eslint-disable-next-line security/detect-object-injection
+    sum.days[dateStr] = (sum.days[dateStr] || 0) + hours;
+    sum.totalHours += hours;
   }
 
   return { data: Array.from(summaryMap.values()) };

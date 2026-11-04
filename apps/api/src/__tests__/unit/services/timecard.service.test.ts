@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   clockOut,
   getProjectTimecards,
+  getWeeklySummary,
 } from "@/modules/labor/services/timecard.service.js";
 
 vi.mock("@pillar/database", () => ({
@@ -227,6 +228,97 @@ describe("Timecard Service — Tenant Isolation Unit Tests", () => {
         total: 30,
         totalPages: 2,
       });
+    });
+  });
+
+  describe("getWeeklySummary", () => {
+    it("aggregates weekly summaries typed with TimecardSummary and scopes tenantId and deletedAt: null", async () => {
+      const worker1Id = "worker-1111-1111";
+      const worker2Id = "worker-2222-2222";
+
+      const mockTimecards = [
+        {
+          id: "tc-1",
+          tenantId,
+          projectId,
+          workerId: worker1Id,
+          cardDate: new Date("2026-11-01T00:00:00.000Z"),
+          totalHours: 8,
+          worker: { id: worker1Id, name: "Alice Developer" },
+        },
+        {
+          id: "tc-2",
+          tenantId,
+          projectId,
+          workerId: worker1Id,
+          cardDate: new Date("2026-11-02T00:00:00.000Z"),
+          totalHours: 4.5,
+          worker: { id: worker1Id, name: "Alice Developer" },
+        },
+        {
+          id: "tc-3",
+          tenantId,
+          projectId,
+          workerId: worker2Id,
+          cardDate: new Date("2026-11-01T00:00:00.000Z"),
+          totalHours: 7,
+          worker: { id: worker2Id, name: "Bob Builder" },
+        },
+      ];
+
+      vi.mocked(prisma.timecard.findMany).mockResolvedValue(
+        mockTimecards as never,
+      );
+
+      const result = await getWeeklySummary(tenantId, { projectId });
+
+      expect(prisma.timecard.findMany).toHaveBeenCalledWith({
+        where: {
+          tenantId,
+          deletedAt: null,
+          cardDate: { gte: expect.any(Date) },
+          projectId,
+        },
+        include: { worker: true },
+      });
+
+      expect(result.data).toHaveLength(2);
+      expect(result.data).toEqual([
+        {
+          workerId: worker1Id,
+          workerName: "Alice Developer",
+          totalHours: 12.5,
+          days: {
+            "2026-11-01": 8,
+            "2026-11-02": 4.5,
+          },
+        },
+        {
+          workerId: worker2Id,
+          workerName: "Bob Builder",
+          totalHours: 7,
+          days: {
+            "2026-11-01": 7,
+          },
+        },
+      ]);
+    });
+
+    it("does not include projectId filter when not supplied in query", async () => {
+      vi.mocked(prisma.timecard.findMany).mockResolvedValue([]);
+
+      const result = await getWeeklySummary(tenantId, {});
+
+      expect(prisma.timecard.findMany).toHaveBeenCalledWith({
+        where: {
+          tenantId,
+          deletedAt: null,
+          cardDate: { gte: expect.any(Date) },
+        },
+        include: { worker: true },
+      });
+
+      expect(result.data).toEqual([]);
     });
   });
 });
