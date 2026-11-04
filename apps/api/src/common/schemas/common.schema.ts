@@ -19,6 +19,7 @@ export const paginationQuerySchema = z.object({
     .transform(Number)
     .pipe(z.number().int().min(1).max(100)),
 });
+export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 
 /**
  * Common search + pagination query with optional status filter.
@@ -27,6 +28,7 @@ export const listQuerySchema = paginationQuerySchema.extend({
   search: z.string().optional(),
   status: z.string().optional(),
 });
+export type ListQuery = z.infer<typeof listQuerySchema>;
 
 //  Reusable Param Schemas
 

@@ -90,9 +90,9 @@ export const projectTimecardsQuerySchema = paginationQuerySchema.extend({
 export type ProjectTimecardsQuery = z.infer<typeof projectTimecardsQuerySchema>;
 
 /**
- * Query schema for labor availability endpoint.
+ * Query schema for labor availability endpoint with pagination and trade filter.
  */
-export const availabilityQuerySchema = z.object({
+export const availabilityQuerySchema = paginationQuerySchema.extend({
   date: z
     .string({ required_error: "date is required" })
     .min(1, "date is required")

@@ -1,5 +1,9 @@
 import type { FastifyPluginAsync } from "fastify";
-import { successResponseSchema } from "@/common/schemas/common.schema.js";
+import {
+  paginationQuerySchema,
+  paginatedResponseSchema,
+  successResponseSchema,
+} from "@/common/schemas/common.schema.js";
 import { capacityQuerySchema } from "@pillar/shared";
 import { availabilityQuerySchema } from "@/modules/labor/schemas/labor.schema.js";
 import * as CapacityService from "@/modules/labor/services/capacity.service.js";
@@ -39,18 +43,24 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [requireTenant],
       schema: {
         tags: capacityTags,
-        summary: "Get burnout risk alerts for workers",
+        summary: "Get burnout risk alerts for workers with pagination",
+        querystring: paginationQuerySchema,
         response: {
-          200: successResponseSchema(),
+          200: paginatedResponseSchema(),
         },
       },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const query = paginationQuerySchema.parse(request.query ?? {});
 
-      const result = await CapacityService.getBurnoutAlerts(tenantId);
+      const result = await CapacityService.getBurnoutAlerts(tenantId, query);
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
@@ -60,10 +70,10 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [requireTenant],
       schema: {
         tags: capacityTags,
-        summary: "Check worker availability by date and trade",
+        summary: "Check worker availability by date and trade with pagination",
         querystring: availabilityQuerySchema,
         response: {
-          200: successResponseSchema(),
+          200: paginatedResponseSchema(),
         },
       },
     },
@@ -73,11 +83,15 @@ export const capacityRoutes: FastifyPluginAsync = async (fastify) => {
 
       const result = await CapacityService.getAvailability(tenantId, query);
 
-      if (result.error === "BAD_REQUEST") {
+      if ("error" in result && result.error === "BAD_REQUEST") {
         return sendBadRequest(reply, "BAD_REQUEST", "date is required");
       }
 
-      return sendSuccess(reply, result.data);
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 };

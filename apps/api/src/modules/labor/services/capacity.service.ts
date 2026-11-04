@@ -2,6 +2,8 @@ import { prisma, type Prisma } from "@pillar/database";
 import { calculateCapacitySummary } from "@/modules/labor/domain/capacity.rules.js";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import type { CapacityQuery } from "@pillar/shared";
+import type { PaginationQuery } from "@/common/schemas/common.schema.js";
+import type { AvailabilityQuery } from "@/modules/labor/schemas/labor.schema.js";
 
 export const getCapacitySummary = async (
   tenantId: string,
@@ -79,7 +81,14 @@ export const getCapacitySummary = async (
   return { data: summary };
 };
 
-export const getBurnoutAlerts = async (tenantId: string) => {
+export const getBurnoutAlerts = async (
+  tenantId: string,
+  params: Partial<PaginationQuery> = {},
+) => {
+  const page = Math.max(1, params.page ?? 1);
+  const limit = Math.min(100, Math.max(1, params.limit ?? 20));
+  const skip = (page - 1) * limit;
+
   const today = new Date();
   const dayOfWeek = today.getDay() || 7;
   const monday = new Date(today);
@@ -141,16 +150,31 @@ export const getBurnoutAlerts = async (tenantId: string) => {
 
   alerts.sort((a, b) => b.utilizationPercentage - a.utilizationPercentage);
 
-  return { data: alerts };
+  const total = alerts.length;
+  const paginatedAlerts = alerts.slice(skip, skip + limit);
+
+  return {
+    data: paginatedAlerts,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getAvailability = async (
   tenantId: string,
-  query: { date: string; trade?: string },
+  query: Partial<AvailabilityQuery> & { date: string },
 ) => {
   if (!query.date) {
-    return { error: "BAD_REQUEST" };
+    return { error: "BAD_REQUEST" as const };
   }
+
+  const page = Math.max(1, query.page ?? 1);
+  const limit = Math.min(100, Math.max(1, query.limit ?? 20));
+  const skip = (page - 1) * limit;
 
   const shiftDate = new Date(query.date);
   const workersWhere: Prisma.WorkerWhereInput = {
@@ -162,20 +186,34 @@ export const getAvailability = async (
     workersWhere.trade = query.trade;
   }
 
-  const workers = await prisma.worker.findMany({
-    where: workersWhere,
-  });
+  const [workers, total] = await Promise.all([
+    prisma.worker.findMany({
+      where: workersWhere,
+      skip,
+      take: limit,
+      orderBy: [{ name: "asc" }],
+    }),
+    prisma.worker.count({
+      where: workersWhere,
+    }),
+  ]);
+
+  const workerIds = workers.map((w) => w.id);
 
   const shiftWhere: Prisma.ShiftAssignmentWhereInput = {
     tenantId,
     shiftDate,
+    workerId: { in: workerIds },
     status: { notIn: ["cancelled"] },
     deletedAt: null,
   };
 
-  const shifts = await prisma.shiftAssignment.findMany({
-    where: shiftWhere,
-  });
+  const shifts =
+    workerIds.length > 0
+      ? await prisma.shiftAssignment.findMany({
+          where: shiftWhere,
+        })
+      : [];
 
   const workerShifts = new Map<string, typeof shifts>();
   for (const shift of shifts) {
@@ -205,5 +243,13 @@ export const getAvailability = async (
     };
   });
 
-  return { data: availableWorkers };
+  return {
+    data: availableWorkers,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };

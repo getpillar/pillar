@@ -142,16 +142,34 @@ export const capacityApi = {
     return res.data.data;
   },
 
-  getBurnoutAlerts: async () => {
-    const res = await api.get<{ data: BurnoutAlert[] }>(
-      "/capacity/burnout-alerts",
-    );
+  getBurnoutAlerts: async (params?: { page?: number; limit?: number }) => {
+    const res = await api.get<{
+      data: BurnoutAlert[];
+      pagination?: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+      };
+    }>("/capacity/burnout-alerts", { params });
     return res.data.data;
   },
 
-  getAvailability: async (date: string, trade?: string) => {
-    const res = await api.get<{ data: unknown[] }>("/capacity/availability", {
-      params: { date, trade },
+  getAvailability: async (
+    date: string,
+    trade?: string,
+    pagination?: { page?: number; limit?: number },
+  ) => {
+    const res = await api.get<{
+      data: unknown[];
+      pagination?: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+      };
+    }>("/capacity/availability", {
+      params: { date, trade, ...pagination },
     });
     return res.data.data;
   },

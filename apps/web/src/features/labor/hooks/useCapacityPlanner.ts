@@ -28,7 +28,7 @@ export function useCapacityPlanner() {
 
   const { data: alerts, isLoading: isLoadingAlerts } = useQuery({
     queryKey: laborKeys.burnoutAlerts(),
-    queryFn: capacityApi.getBurnoutAlerts,
+    queryFn: () => capacityApi.getBurnoutAlerts(),
   });
 
   const { data: shifts, isLoading: isLoadingShifts } = useQuery({
