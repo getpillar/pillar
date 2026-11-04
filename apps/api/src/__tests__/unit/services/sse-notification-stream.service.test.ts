@@ -104,6 +104,7 @@ describe("SSE Notification Stream & Catchup Service", () => {
           tenantId,
           userId,
           createdAt: { gt: refDate },
+          deletedAt: null,
         },
         orderBy: { createdAt: "asc" },
         take: 50,
