@@ -5,6 +5,7 @@ import {
   getWorkerShifts,
   createShiftAssignment,
   updateShiftAssignment,
+  deleteShiftAssignment,
 } from "@/modules/labor/services/shift.service.js";
 
 vi.mock("@pillar/database", () => ({
@@ -189,7 +190,7 @@ describe("Shift Service — bulkCreateShifts", () => {
     expect(result.data.created).toBe(1);
   });
 
-  describe("getProjectShifts pagination (Point 2.4)", () => {
+  describe("getProjectShifts pagination", () => {
     it("returns paginated results with default skip and take", async () => {
       const mockShifts = [{ id: "shift-1" }, { id: "shift-2" }];
       vi.mocked(prisma.shiftAssignment.findMany).mockResolvedValue(
@@ -228,9 +229,38 @@ describe("Shift Service — bulkCreateShifts", () => {
         totalPages: 5,
       });
     });
+
+    it("applies startDate and endDate to Prisma.ShiftAssignmentWhereInput", async () => {
+      vi.mocked(prisma.shiftAssignment.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.shiftAssignment.count).mockResolvedValue(0);
+
+      await getProjectShifts(projectId, tenantId, {
+        startDate: "2026-11-01",
+        endDate: "2026-11-30",
+      });
+
+      const expectedWhere = {
+        projectId,
+        tenantId,
+        deletedAt: null,
+        shiftDate: {
+          gte: new Date("2026-11-01"),
+          lte: new Date("2026-11-30"),
+        },
+      };
+
+      expect(prisma.shiftAssignment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expectedWhere,
+        }),
+      );
+      expect(prisma.shiftAssignment.count).toHaveBeenCalledWith({
+        where: expectedWhere,
+      });
+    });
   });
 
-  describe("getWorkerShifts pagination (Point 2.4)", () => {
+  describe("getWorkerShifts pagination & date filters", () => {
     it("returns paginated shifts for a worker", async () => {
       const mockShifts = [{ id: "shift-worker-1" }];
       vi.mocked(prisma.shiftAssignment.findMany).mockResolvedValue(
@@ -260,6 +290,33 @@ describe("Shift Service — bulkCreateShifts", () => {
         limit: 20,
         total: 1,
         totalPages: 1,
+      });
+    });
+
+    it("applies date filters to Prisma.ShiftAssignmentWhereInput for worker shifts (Point 2.8)", async () => {
+      vi.mocked(prisma.shiftAssignment.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.shiftAssignment.count).mockResolvedValue(0);
+
+      await getWorkerShifts(worker1, tenantId, {
+        startDate: "2026-11-10",
+      });
+
+      const expectedWhere = {
+        workerId: worker1,
+        tenantId,
+        deletedAt: null,
+        shiftDate: {
+          gte: new Date("2026-11-10"),
+        },
+      };
+
+      expect(prisma.shiftAssignment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expectedWhere,
+        }),
+      );
+      expect(prisma.shiftAssignment.count).toHaveBeenCalledWith({
+        where: expectedWhere,
       });
     });
   });
@@ -299,9 +356,11 @@ describe("Shift Service — bulkCreateShifts", () => {
 
       expect(prisma.shiftAssignment.findFirst).toHaveBeenCalledWith({
         where: {
+          tenantId,
           workerId: worker1,
           shiftDate: new Date("2026-11-05"),
           status: { notIn: ["cancelled"] },
+          deletedAt: null,
         },
       });
 
@@ -379,7 +438,7 @@ describe("Shift Service — bulkCreateShifts", () => {
       });
 
       expect(prisma.shiftAssignment.updateMany).toHaveBeenCalledWith({
-        where: { id: shiftId, tenantId },
+        where: { id: shiftId, tenantId, deletedAt: null },
         data: {
           startTime: "09:00",
           endTime: "17:30",
@@ -389,7 +448,7 @@ describe("Shift Service — bulkCreateShifts", () => {
       });
 
       expect(prisma.shiftAssignment.findFirst).toHaveBeenCalledWith({
-        where: { id: shiftId, tenantId },
+        where: { id: shiftId, tenantId, deletedAt: null },
         include: {
           worker: true,
           project: { select: { id: true, name: true } },
@@ -409,12 +468,50 @@ describe("Shift Service — bulkCreateShifts", () => {
       });
 
       expect(prisma.shiftAssignment.updateMany).toHaveBeenCalledWith({
-        where: { id: shiftId, tenantId },
+        where: { id: shiftId, tenantId, deletedAt: null },
         data: {
           status: "cancelled",
         },
       });
       expect(prisma.shiftAssignment.findFirst).not.toHaveBeenCalled();
+      expect(result).toEqual({ error: "NOT_FOUND" });
+    });
+  });
+
+  describe("deleteShiftAssignment soft-delete & tenant isolation", () => {
+    const shiftId = "shift-del-1";
+
+    it("soft-deletes shift assignment with tenant scope and cancellation status", async () => {
+      vi.mocked(prisma.shiftAssignment.updateMany).mockResolvedValue({
+        count: 1,
+      });
+
+      const result = await deleteShiftAssignment(shiftId, tenantId);
+
+      expect(prisma.shiftAssignment.updateMany).toHaveBeenCalledWith({
+        where: { id: shiftId, tenantId, deletedAt: null },
+        data: {
+          status: "cancelled",
+          deletedAt: expect.any(Date),
+        },
+      });
+      expect(result).toEqual({ data: true });
+    });
+
+    it("returns NOT_FOUND if shift does not exist or was already deleted", async () => {
+      vi.mocked(prisma.shiftAssignment.updateMany).mockResolvedValue({
+        count: 0,
+      });
+
+      const result = await deleteShiftAssignment(shiftId, tenantId);
+
+      expect(prisma.shiftAssignment.updateMany).toHaveBeenCalledWith({
+        where: { id: shiftId, tenantId, deletedAt: null },
+        data: {
+          status: "cancelled",
+          deletedAt: expect.any(Date),
+        },
+      });
       expect(result).toEqual({ error: "NOT_FOUND" });
     });
   });
