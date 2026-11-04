@@ -145,12 +145,16 @@ export const createShiftAssignment = async (
     taskDescription: rawTaskDescription,
   } = params;
 
+  const existingWhere: Prisma.ShiftAssignmentWhereInput = {
+    tenantId,
+    workerId,
+    shiftDate: new Date(shiftDate),
+    status: { notIn: ["cancelled"] },
+    deletedAt: null,
+  };
+
   const existing = await prisma.shiftAssignment.findFirst({
-    where: {
-      workerId,
-      shiftDate: new Date(shiftDate),
-      status: { notIn: ["cancelled"] },
-    },
+    where: existingWhere,
   });
 
   if (existing) {
@@ -234,8 +238,14 @@ export const updateShiftAssignment = async (
     prismaData.taskDescription = taskDescription;
   }
 
+  const where: Prisma.ShiftAssignmentWhereInput = {
+    id,
+    tenantId,
+    deletedAt: null,
+  };
+
   const result = await prisma.shiftAssignment.updateMany({
-    where: { id, tenantId },
+    where,
     data: prismaData,
   });
 
@@ -244,7 +254,7 @@ export const updateShiftAssignment = async (
   }
 
   const updated = await prisma.shiftAssignment.findFirst({
-    where: { id, tenantId },
+    where,
     include: {
       worker: true,
       project: { select: { id: true, name: true } },
@@ -255,9 +265,18 @@ export const updateShiftAssignment = async (
 };
 
 export const deleteShiftAssignment = async (id: string, tenantId: string) => {
+  const where: Prisma.ShiftAssignmentWhereInput = {
+    id,
+    tenantId,
+    deletedAt: null,
+  };
+
   const result = await prisma.shiftAssignment.updateMany({
-    where: { id, tenantId },
-    data: { status: "cancelled" },
+    where,
+    data: {
+      status: "cancelled",
+      deletedAt: new Date(),
+    },
   });
 
   if (result.count === 0) {
@@ -329,14 +348,16 @@ export const bulkCreateShifts = async (params: BulkCreateShiftsParams) => {
   }> = [];
 
   for (const workerId of workerIds) {
+    const existingWhere: Prisma.ShiftAssignmentWhereInput = {
+      tenantId,
+      workerId,
+      shiftDate: new Date(shiftDate),
+      status: { notIn: ["cancelled"] },
+      deletedAt: null,
+    };
+
     const existingShifts = await prisma.shiftAssignment.findMany({
-      where: {
-        tenantId,
-        workerId,
-        shiftDate: new Date(shiftDate),
-        status: { notIn: ["cancelled"] },
-        deletedAt: null,
-      },
+      where: existingWhere,
       select: {
         startTime: true,
         endTime: true,
