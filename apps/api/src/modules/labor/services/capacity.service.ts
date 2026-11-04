@@ -1,15 +1,11 @@
-import { prisma } from "@pillar/database";
+import { prisma, type Prisma } from "@pillar/database";
 import { calculateCapacitySummary } from "@/modules/labor/domain/capacity.rules.js";
 import { cacheService } from "@/plugins/cache.plugin.js";
+import type { CapacityQuery } from "@pillar/shared";
 
 export const getCapacitySummary = async (
   tenantId: string,
-  query: {
-    startDate: string;
-    endDate: string;
-    trade?: string;
-    projectId?: string;
-  },
+  query: CapacityQuery,
 ) => {
   const queryHash = Buffer.from(JSON.stringify(query)).toString("base64");
   const cacheKey = `tenant:${tenantId}:labor:capacity_summary:${queryHash}`;
@@ -21,7 +17,11 @@ export const getCapacitySummary = async (
   const startDate = new Date(query.startDate);
   const endDate = new Date(query.endDate);
 
-  const workersWhere: Record<string, unknown> = { tenantId, isActive: true };
+  const workersWhere: Prisma.WorkerWhereInput = {
+    tenantId,
+    isActive: true,
+    deletedAt: null,
+  };
   if (query.trade) {
     workersWhere.trade = query.trade;
   }
@@ -30,13 +30,14 @@ export const getCapacitySummary = async (
     where: workersWhere,
   });
 
-  const shiftWhere: Record<string, unknown> = {
+  const shiftWhere: Prisma.ShiftAssignmentWhereInput = {
     tenantId,
     shiftDate: {
       gte: startDate,
       lte: endDate,
     },
     status: { notIn: ["cancelled"] },
+    deletedAt: null,
   };
 
   if (query.projectId) {
@@ -89,19 +90,28 @@ export const getBurnoutAlerts = async (tenantId: string) => {
   sunday.setDate(monday.getDate() + 6);
   sunday.setHours(23, 59, 59, 999);
 
+  const workersWhere: Prisma.WorkerWhereInput = {
+    tenantId,
+    isActive: true,
+    deletedAt: null,
+  };
+
   const workers = await prisma.worker.findMany({
-    where: { tenantId, isActive: true },
+    where: workersWhere,
   });
 
-  const shifts = await prisma.shiftAssignment.findMany({
-    where: {
-      tenantId,
-      shiftDate: {
-        gte: monday,
-        lte: sunday,
-      },
-      status: { notIn: ["cancelled"] },
+  const shiftWhere: Prisma.ShiftAssignmentWhereInput = {
+    tenantId,
+    shiftDate: {
+      gte: monday,
+      lte: sunday,
     },
+    status: { notIn: ["cancelled"] },
+    deletedAt: null,
+  };
+
+  const shifts = await prisma.shiftAssignment.findMany({
+    where: shiftWhere,
   });
 
   const workerHours = new Map<string, number>();
@@ -143,7 +153,11 @@ export const getAvailability = async (
   }
 
   const shiftDate = new Date(query.date);
-  const workersWhere: Record<string, unknown> = { tenantId, isActive: true };
+  const workersWhere: Prisma.WorkerWhereInput = {
+    tenantId,
+    isActive: true,
+    deletedAt: null,
+  };
   if (query.trade) {
     workersWhere.trade = query.trade;
   }
@@ -152,20 +166,22 @@ export const getAvailability = async (
     where: workersWhere,
   });
 
+  const shiftWhere: Prisma.ShiftAssignmentWhereInput = {
+    tenantId,
+    shiftDate,
+    status: { notIn: ["cancelled"] },
+    deletedAt: null,
+  };
+
   const shifts = await prisma.shiftAssignment.findMany({
-    where: {
-      tenantId,
-      shiftDate,
-      status: { notIn: ["cancelled"] },
-    },
+    where: shiftWhere,
   });
 
-  const workerShifts = new Map<string, Record<string, unknown>[]>();
+  const workerShifts = new Map<string, typeof shifts>();
   for (const shift of shifts) {
-    if (!workerShifts.has(shift.workerId)) {
-      workerShifts.set(shift.workerId, []);
-    }
-    workerShifts.get(shift.workerId)!.push(shift);
+    const current = workerShifts.get(shift.workerId) || [];
+    current.push(shift);
+    workerShifts.set(shift.workerId, current);
   }
 
   const availableWorkers = workers.map((worker) => {

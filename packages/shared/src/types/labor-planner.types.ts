@@ -166,6 +166,7 @@ export const capacityQuerySchema = z.object({
   projectId: z.string().optional(),
   trade: z.string().optional(),
 });
+export type CapacityQuery = z.infer<typeof capacityQuerySchema>;
 
 export const capacitySummarySchema = z.object({
   date: z.string(),
