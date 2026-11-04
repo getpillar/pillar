@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { prisma, type Prisma } from "@pillar/database";
 import type { NotificationPreference } from "@pillar/database";
 import { ensureNotificationPreference } from "@/common/integrations/notifications.js";
 import { randomBytes } from "node:crypto";
@@ -17,7 +17,11 @@ export const getNotifications = async (
 ) => {
   const { status, priority, page, limit } = query;
 
-  const where: Record<string, unknown> = { tenantId, userId };
+  const where: Prisma.NotificationWhereInput = {
+    tenantId,
+    userId,
+    deletedAt: null,
+  };
   if (status === "unread") where.isRead = false;
   if (status === "read") where.isRead = true;
   if (priority) where.priority = priority;
@@ -46,8 +50,15 @@ export const getNotifications = async (
 };
 
 export const getUnreadCount = async (tenantId: string, userId: string) => {
+  const where: Prisma.NotificationWhereInput = {
+    tenantId,
+    userId,
+    isRead: false,
+    deletedAt: null,
+  };
+
   const count = await prisma.notification.count({
-    where: { tenantId, userId, isRead: false },
+    where,
   });
 
   return { data: { count } };
@@ -58,14 +69,22 @@ export const markAsRead = async (
   tenantId: string,
   userId: string,
 ) => {
+  const where: Prisma.NotificationWhereInput = {
+    id,
+    tenantId,
+    userId,
+    isRead: false,
+    deletedAt: null,
+  };
+
   const result = await prisma.notification.updateMany({
-    where: { id, tenantId, userId, isRead: false },
+    where,
     data: { isRead: true, readAt: new Date() },
   });
 
   if (result.count === 0) {
     const existing = await prisma.notification.findFirst({
-      where: { id, tenantId, userId },
+      where: { id, tenantId, userId, deletedAt: null },
       select: { id: true, isRead: true },
     });
 
@@ -80,8 +99,15 @@ export const markAsRead = async (
 };
 
 export const markAllAsRead = async (tenantId: string, userId: string) => {
+  const where: Prisma.NotificationWhereInput = {
+    tenantId,
+    userId,
+    isRead: false,
+    deletedAt: null,
+  };
+
   await prisma.notification.updateMany({
-    where: { tenantId, userId, isRead: false },
+    where,
     data: { isRead: true, readAt: new Date() },
   });
 
@@ -179,7 +205,7 @@ export const getMissedNotifications = async (
   }
 
   const lastNotification = await prisma.notification.findFirst({
-    where: { id: lastEventId, tenantId, userId },
+    where: { id: lastEventId, tenantId, userId, deletedAt: null },
     select: { createdAt: true },
   });
 
@@ -187,12 +213,15 @@ export const getMissedNotifications = async (
     return [];
   }
 
+  const missedWhere: Prisma.NotificationWhereInput = {
+    tenantId,
+    userId,
+    createdAt: { gt: lastNotification.createdAt },
+    deletedAt: null,
+  };
+
   const missed = await prisma.notification.findMany({
-    where: {
-      tenantId,
-      userId,
-      createdAt: { gt: lastNotification.createdAt },
-    },
+    where: missedWhere,
     orderBy: { createdAt: "asc" },
     take: 50,
   });
