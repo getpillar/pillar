@@ -16,7 +16,9 @@ vi.mock(
     const actual = await importOriginal<typeof NotificationService>();
     return {
       ...actual,
-      getMissedNotifications: vi.fn().mockResolvedValue([]),
+      getMissedNotifications: vi
+        .fn()
+        .mockResolvedValue({ notifications: [], hasMore: false }),
       subscribeUserNotifications: vi.fn().mockResolvedValue(async () => {}),
       consumeStreamTicket: vi.fn().mockResolvedValue(null),
     };
@@ -142,7 +144,7 @@ describe("Notification Routes — SSE Stream Connection Management", () => {
       ];
       vi.mocked(
         NotificationService.getMissedNotifications,
-      ).mockResolvedValueOnce(missed as any);
+      ).mockResolvedValueOnce({ notifications: missed as any, hasMore: false });
 
       vi.mocked(
         NotificationService.subscribeUserNotifications,
@@ -163,6 +165,36 @@ describe("Notification Routes — SSE Stream Connection Management", () => {
       expect(res.statusCode).toBe(200);
       expect(res.body).toContain("id: evt-missed-1");
       expect(res.body).toContain("NEW_NOTIFICATION");
+    });
+
+    it("should emit missed_truncated event when hasMore is true", async () => {
+      const missed = [
+        { id: "evt-missed-1", title: "Missed 1", createdAt: new Date() },
+      ];
+      vi.mocked(
+        NotificationService.getMissedNotifications,
+      ).mockResolvedValueOnce({ notifications: missed as any, hasMore: true });
+
+      vi.mocked(
+        NotificationService.subscribeUserNotifications,
+      ).mockImplementationOnce(async () => {
+        setTimeout(() => {
+          if (lastReply && !lastReply.raw.writableEnded) {
+            lastReply.raw.end();
+          }
+        }, 20);
+        return async () => {};
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/notifications/stream?lastEventId=evt-0",
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toContain("id: evt-missed-1");
+      expect(res.body).toContain("event: missed_truncated");
+      expect(res.body).toContain("MISSED_NOTIFICATIONS_TRUNCATED");
     });
   });
 });

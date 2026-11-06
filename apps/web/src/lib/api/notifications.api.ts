@@ -43,11 +43,12 @@ export const notificationsApi = {
         ? `/notifications/preferences/${userId}`
         : "/notifications/preferences",
     ),
-  getStreamUrl: async (lastEventId?: string) => {
+  getStreamUrl: async (lastEventId?: string, limit?: number) => {
     const res = await api.post("/notifications/stream/ticket");
     const ticket = res.data.data.ticket;
-    return lastEventId
-      ? `/api/v1/notifications/stream?ticket=${ticket}&lastEventId=${encodeURIComponent(lastEventId)}`
-      : `/api/v1/notifications/stream?ticket=${ticket}`;
+    const params = new URLSearchParams({ ticket });
+    if (lastEventId) params.append("lastEventId", lastEventId);
+    if (limit) params.append("limit", limit.toString());
+    return `/api/v1/notifications/stream?${params.toString()}`;
   },
 };
