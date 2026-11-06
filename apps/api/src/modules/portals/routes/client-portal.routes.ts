@@ -1,6 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
-import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  tokenParamSchema,
+  projectIdParamSchema,
+  clientPortalPhotosQuerySchema,
+  clientPortalUpdatesQuerySchema,
+} from "@/modules/portals/schemas/client-portal.schema.js";
 import * as ClientPortalService from "@/modules/portals/services/client-portal.service.js";
 import { Role } from "@pillar/shared";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -9,13 +13,29 @@ import {
   requireUser,
   requireTenantId,
 } from "@/plugins/tenant.plugin.js";
-import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
+import {
+  sendSuccess,
+  sendNotFound,
+  sendTooManyRequests,
+} from "@/common/utils/response.util.js";
+import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
-const tokenParamSchema = z.object({
-  token: z.string().min(1, "Token is required"),
-});
+const clientPortalTags = ["Client Portal"];
+
+// Rate limiter for unauthenticated public portal links (60 requests per minute per IP)
+const clientViewLimiter = new RateLimiter(60, 60 * 1000, "rl:client-view:");
+
+const clientViewRateLimitConfig = {
+  config: {
+    rateLimit: {
+      max: 60,
+      timeWindow: "1 minute",
+    },
+  },
+};
 
 export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
+  // 1. Enable client access link for a project
   fastify.post(
     "/projects/:projectId/enable",
     {
@@ -24,6 +44,12 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: clientPortalTags,
+        summary:
+          "Enable public view link access for a project and generate access token",
+        params: projectIdParamSchema,
+      },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
@@ -42,6 +68,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 2. Disable client access link for a project
   fastify.post(
     "/projects/:projectId/disable",
     {
@@ -50,6 +77,11 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: clientPortalTags,
+        summary: "Revoke public client access link for a project",
+        params: projectIdParamSchema,
+      },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
@@ -61,6 +93,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 3. Regenerate access token for a project
   fastify.post(
     "/projects/:projectId/regenerate",
     {
@@ -69,6 +102,11 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: clientPortalTags,
+        summary: "Regenerate client access token and invalidate previous link",
+        params: projectIdParamSchema,
+      },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
@@ -87,89 +125,203 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  fastify.get("/view/:token", async (request, reply) => {
-    const { token } = tokenParamSchema.parse(request.params);
+  // 4. Public View: Project Overview
+  fastify.get(
+    "/view/:token",
+    {
+      ...clientViewRateLimitConfig,
+      schema: {
+        tags: clientPortalTags,
+        summary: "Public read-only overview of a project by access token",
+        params: tokenParamSchema,
+      },
+    },
+    async (request, reply) => {
+      if (!(await clientViewLimiter.check(request.ip))) {
+        return sendTooManyRequests(
+          reply,
+          "RATE_LIMITED",
+          "Too many requests to client portal. Please try again later.",
+        );
+      }
 
-    const result = await ClientPortalService.getProjectOverview(token);
+      const { token } = tokenParamSchema.parse(request.params);
+      const result = await ClientPortalService.getProjectOverview(token);
 
-    if (result.error === "INVALID_TOKEN") {
-      return sendNotFound(reply, "Access link");
-    }
+      if (result.error === "INVALID_TOKEN") {
+        return sendNotFound(reply, "Access link");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/view/:token/progress", async (request, reply) => {
-    const { token } = tokenParamSchema.parse(request.params);
+  // 5. Public View: Project Progress & Milestones
+  fastify.get(
+    "/view/:token/progress",
+    {
+      ...clientViewRateLimitConfig,
+      schema: {
+        tags: clientPortalTags,
+        summary:
+          "Public read-only progress metrics and task milestones by access token",
+        params: tokenParamSchema,
+      },
+    },
+    async (request, reply) => {
+      if (!(await clientViewLimiter.check(request.ip))) {
+        return sendTooManyRequests(
+          reply,
+          "RATE_LIMITED",
+          "Too many requests to client portal. Please try again later.",
+        );
+      }
 
-    const result = await ClientPortalService.getProjectProgress(token);
+      const { token } = tokenParamSchema.parse(request.params);
+      const result = await ClientPortalService.getProjectProgress(token);
 
-    if (result.error === "INVALID_TOKEN") {
-      return sendNotFound(reply, "Access link");
-    }
+      if (result.error === "INVALID_TOKEN") {
+        return sendNotFound(reply, "Access link");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/view/:token/photos", async (request, reply) => {
-    const { token } = tokenParamSchema.parse(request.params);
-    const { category, limit: rawLimit = "20" } = request.query as Record<
-      string,
-      string
-    >;
+  // 6. Public View: Photos
+  fastify.get(
+    "/view/:token/photos",
+    {
+      ...clientViewRateLimitConfig,
+      schema: {
+        tags: clientPortalTags,
+        summary: "Public project progress and completion photos",
+        params: tokenParamSchema,
+        querystring: clientPortalPhotosQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      if (!(await clientViewLimiter.check(request.ip))) {
+        return sendTooManyRequests(
+          reply,
+          "RATE_LIMITED",
+          "Too many requests to client portal. Please try again later.",
+        );
+      }
 
-    const parsedLimit = parseInt(rawLimit, 10);
+      const { token } = tokenParamSchema.parse(request.params);
+      const query = clientPortalPhotosQuerySchema.parse(request.query ?? {});
 
-    const result = await ClientPortalService.getProjectPhotos(
-      token,
-      category,
-      parsedLimit,
-    );
+      const result = await ClientPortalService.getProjectPhotos(
+        token,
+        query.category,
+        query.limit,
+      );
 
-    if (result.error === "INVALID_TOKEN") {
-      return sendNotFound(reply, "Access link");
-    }
+      if (result.error === "INVALID_TOKEN") {
+        return sendNotFound(reply, "Access link");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/view/:token/timeline", async (request, reply) => {
-    const { token } = tokenParamSchema.parse(request.params);
+  // 7. Public View: Timeline
+  fastify.get(
+    "/view/:token/timeline",
+    {
+      ...clientViewRateLimitConfig,
+      schema: {
+        tags: clientPortalTags,
+        summary: "Public high-level project timeline and major task schedule",
+        params: tokenParamSchema,
+      },
+    },
+    async (request, reply) => {
+      if (!(await clientViewLimiter.check(request.ip))) {
+        return sendTooManyRequests(
+          reply,
+          "RATE_LIMITED",
+          "Too many requests to client portal. Please try again later.",
+        );
+      }
 
-    const result = await ClientPortalService.getProjectTimeline(token);
+      const { token } = tokenParamSchema.parse(request.params);
+      const result = await ClientPortalService.getProjectTimeline(token);
 
-    if (result.error === "INVALID_TOKEN") {
-      return sendNotFound(reply, "Access link");
-    }
+      if (result.error === "INVALID_TOKEN") {
+        return sendNotFound(reply, "Access link");
+      }
 
-    return sendSuccess(reply, result.data);
-  });
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-  fastify.get("/view/:token/updates", async (request, reply) => {
-    const { token } = tokenParamSchema.parse(request.params);
-    const { limit = "20" } = request.query as Record<string, string>;
+  // 8. Public View: Project Updates
+  fastify.get(
+    "/view/:token/updates",
+    {
+      ...clientViewRateLimitConfig,
+      schema: {
+        tags: clientPortalTags,
+        summary: "Public client-facing project status announcements",
+        params: tokenParamSchema,
+        querystring: clientPortalUpdatesQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      if (!(await clientViewLimiter.check(request.ip))) {
+        return sendTooManyRequests(
+          reply,
+          "RATE_LIMITED",
+          "Too many requests to client portal. Please try again later.",
+        );
+      }
 
-    const result = await ClientPortalService.getProjectUpdates(
-      token,
-      parseInt(limit, 10),
-    );
+      const { token } = tokenParamSchema.parse(request.params);
+      const query = clientPortalUpdatesQuerySchema.parse(request.query ?? {});
 
-    if (result.error === "INVALID_TOKEN") {
-      return sendNotFound(reply, "Access link");
-    }
+      const result = await ClientPortalService.getProjectUpdates(
+        token,
+        query.limit,
+      );
 
-    return sendSuccess(reply, result.data);
-  });
+      if (result.error === "INVALID_TOKEN") {
+        return sendNotFound(reply, "Access link");
+      }
 
-  fastify.get("/view/:token/budget", async (request, reply) => {
-    const { token } = tokenParamSchema.parse(request.params);
+      return sendSuccess(reply, result.data);
+    },
+  );
 
-    const result = await ClientPortalService.getProjectBudget(token);
+  // 9. Public View: High-level Budget Summary
+  fastify.get(
+    "/view/:token/budget",
+    {
+      ...clientViewRateLimitConfig,
+      schema: {
+        tags: clientPortalTags,
+        summary: "Public aggregate project budget and overall spend percentage",
+        params: tokenParamSchema,
+      },
+    },
+    async (request, reply) => {
+      if (!(await clientViewLimiter.check(request.ip))) {
+        return sendTooManyRequests(
+          reply,
+          "RATE_LIMITED",
+          "Too many requests to client portal. Please try again later.",
+        );
+      }
 
-    if (result.error === "INVALID_TOKEN") {
-      return sendNotFound(reply, "Access link");
-    }
+      const { token } = tokenParamSchema.parse(request.params);
+      const result = await ClientPortalService.getProjectBudget(token);
 
-    return sendSuccess(reply, result.data);
-  });
+      if (result.error === "INVALID_TOKEN") {
+        return sendNotFound(reply, "Access link");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
 };

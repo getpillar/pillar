@@ -3,6 +3,10 @@ import crypto from "node:crypto";
 import { serverConfig } from "@pillar/config";
 import { hashToken } from "@/common/utils/token.util.js";
 
+const isValidTokenFormat = (token: string): boolean => {
+  return typeof token === "string" && /^[a-f0-9]{64}$/i.test(token.trim());
+};
+
 export const enableClientAccess = async (
   projectId: string,
   tenantId: string,
@@ -12,7 +16,7 @@ export const enableClientAccess = async (
   });
 
   if (!project) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const accessToken = crypto.randomBytes(32).toString("hex");
@@ -26,7 +30,7 @@ export const enableClientAccess = async (
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const portalUrl = `${serverConfig.frontendUrl}/client/${accessToken}`;
@@ -65,7 +69,7 @@ export const regenerateAccessToken = async (
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const portalUrl = `${serverConfig.frontendUrl}/client/${newToken}`;
@@ -81,6 +85,10 @@ export const regenerateAccessToken = async (
 };
 
 export const getProjectOverview = async (token: string) => {
+  if (!isValidTokenFormat(token)) {
+    return { error: "INVALID_TOKEN" as const };
+  }
+
   const project = await prisma.project.findFirst({
     where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
     select: {
@@ -102,7 +110,7 @@ export const getProjectOverview = async (token: string) => {
   });
 
   if (!project) {
-    return { error: "INVALID_TOKEN" };
+    return { error: "INVALID_TOKEN" as const };
   }
 
   const tasks = project.tasks || [];
@@ -125,6 +133,10 @@ export const getProjectOverview = async (token: string) => {
 };
 
 export const getProjectProgress = async (token: string) => {
+  if (!isValidTokenFormat(token)) {
+    return { error: "INVALID_TOKEN" as const };
+  }
+
   const project = await prisma.project.findFirst({
     where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
     include: {
@@ -142,7 +154,7 @@ export const getProjectProgress = async (token: string) => {
   });
 
   if (!project) {
-    return { error: "INVALID_TOKEN" };
+    return { error: "INVALID_TOKEN" as const };
   }
 
   const tasks = project.tasks;
@@ -185,6 +197,10 @@ export const getProjectPhotos = async (
   category?: string,
   limit: number = 20,
 ) => {
+  if (!isValidTokenFormat(token)) {
+    return { error: "INVALID_TOKEN" as const };
+  }
+
   const safeLimit = Math.min(
     Number.isNaN(limit) || limit <= 0 ? 20 : limit,
     100,
@@ -196,7 +212,7 @@ export const getProjectPhotos = async (
   });
 
   if (!project) {
-    return { error: "INVALID_TOKEN" };
+    return { error: "INVALID_TOKEN" as const };
   }
 
   const ALLOWED_CATEGORIES = ["progress", "completion"];
@@ -224,13 +240,17 @@ export const getProjectPhotos = async (
 };
 
 export const getProjectTimeline = async (token: string) => {
+  if (!isValidTokenFormat(token)) {
+    return { error: "INVALID_TOKEN" as const };
+  }
+
   const project = await prisma.project.findFirst({
     where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
     select: { id: true },
   });
 
   if (!project) {
-    return { error: "INVALID_TOKEN" };
+    return { error: "INVALID_TOKEN" as const };
   }
 
   const tasks = await prisma.task.findMany({
@@ -252,13 +272,17 @@ export const getProjectTimeline = async (token: string) => {
 };
 
 export const getProjectUpdates = async (token: string, limit: number = 20) => {
+  if (!isValidTokenFormat(token)) {
+    return { error: "INVALID_TOKEN" as const };
+  }
+
   const project = await prisma.project.findFirst({
     where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
     select: { id: true, tenantId: true },
   });
 
   if (!project) {
-    return { error: "INVALID_TOKEN" };
+    return { error: "INVALID_TOKEN" as const };
   }
 
   const parsedLimit = Math.min(Math.max(limit, 1), 50);
@@ -284,13 +308,17 @@ export const getProjectUpdates = async (token: string, limit: number = 20) => {
 };
 
 export const getProjectBudget = async (token: string) => {
+  if (!isValidTokenFormat(token)) {
+    return { error: "INVALID_TOKEN" as const };
+  }
+
   const project = await prisma.project.findFirst({
     where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
     select: { id: true, budget: true, currency: true },
   });
 
   if (!project) {
-    return { error: "INVALID_TOKEN" };
+    return { error: "INVALID_TOKEN" as const };
   }
 
   const budgetItems = await prisma.budgetItem.findMany({
