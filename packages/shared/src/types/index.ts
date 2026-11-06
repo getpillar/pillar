@@ -48,6 +48,7 @@ export * from "./property.types";
 export * from "./crm.types";
 export * from "./customer.types";
 export * from "./customer-portal.types";
+export * from "./client-portal.types";
 export * from "./pillar-ai.types";
 export * from "./audit.types.js";
 export * from "./ledger.types";
