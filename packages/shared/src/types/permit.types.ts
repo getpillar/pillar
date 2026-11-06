@@ -1,9 +1,5 @@
 import { z } from "zod";
 
-// ==========================================
-// PERMIT TYPES & ENUMS
-// ==========================================
-
 export type PermitStatus =
   | "pending"
   | "submitted"
@@ -22,10 +18,6 @@ export const PERMIT_STATUSES: [PermitStatus, ...PermitStatus[]] = [
 ];
 
 export const PermitStatusSchema = z.enum(PERMIT_STATUSES);
-
-// ==========================================
-// PERMIT ZOD SCHEMAS
-// ==========================================
 
 export const CreatePermitSchema = z.object({
   projectId: z.string().uuid("Invalid project ID"),
@@ -78,14 +70,10 @@ export const ExpiringPermitQuerySchema = z.object({
 export type CreatePermitInput = z.infer<typeof CreatePermitSchema>;
 export type UpdatePermitInput = z.infer<typeof UpdatePermitSchema>;
 export type ApprovePermitInput = z.infer<typeof ApprovePermitSchema>;
-export type PermitQueryInput = z.infer<typeof PermitQuerySchema>;
-export type ExpiringPermitQueryInput = z.infer<
+export type PermitQueryInput = z.input<typeof PermitQuerySchema>;
+export type ExpiringPermitQueryInput = z.input<
   typeof ExpiringPermitQuerySchema
 >;
-
-// ==========================================
-// PERMIT INTERFACES
-// ==========================================
 
 export interface Permit {
   id: string;
@@ -116,10 +104,6 @@ export interface Permit {
   updatedAt: Date | string;
   deletedAt?: Date | string | null;
 }
-
-// ==========================================
-// COMMUNICATION TYPES
-// ==========================================
 
 export type NotificationPriority = "low" | "normal" | "high" | "urgent";
 
