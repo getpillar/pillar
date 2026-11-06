@@ -212,8 +212,11 @@ export const notificationKeys = {
 
 export const permitKeys = {
   all: ["permits"] as const,
-  list: (projectId?: string) =>
-    [...permitKeys.all, projectId ?? "all"] as const,
+  list: (projectId?: string, query?: Record<string, unknown>) =>
+    [...permitKeys.all, "list", projectId ?? "all", query ?? {}] as const,
+  detail: (id: string) => [...permitKeys.all, "detail", id] as const,
+  expiring: (params?: Record<string, unknown>) =>
+    [...permitKeys.all, "expiring", params ?? {}] as const,
 };
 
 export const portalKeys = {

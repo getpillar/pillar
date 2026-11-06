@@ -19,6 +19,7 @@ export * from "@/lib/api/procurement.api";
 export * from "@/lib/api/labor.api";
 export * from "@/lib/api/timecards.api";
 export * from "@/lib/api/payment-applications.api";
+export * from "@/lib/api/permits.api";
 
 export * from "@/lib/api/materials.api";
 export * from "@/lib/api/concrete.api";
