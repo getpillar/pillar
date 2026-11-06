@@ -1,10 +1,14 @@
 import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import {
+  createPermitSchema,
+  updatePermitSchema,
+  approvePermitSchema,
+  permitQuerySchema,
+  expiringPermitQuerySchema,
   idParamSchema,
   projectIdParamSchema,
-} from "@/common/schemas/common.schema.js";
+} from "@/modules/permits/schemas/permit.schema.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import * as PermitService from "@/modules/permits/services/permit.service.js";
 import {
@@ -20,45 +24,26 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const createPermitSchema = z.object({
-  projectId: z.string().uuid(),
-  permitType: z.string().min(1),
-  permitNumber: z.string().optional(),
-  issuingAgency: z.string().optional(),
-  submittedAt: z.string().optional(),
-  expiresAt: z.string().optional(),
-  fees: z.number().optional(),
-  notes: z.string().optional(),
-  applicationUrl: z.string().url().optional(),
-  reminderDays: z.number().int().min(1).max(365).optional(),
-});
-
-const updatePermitSchema = createPermitSchema
-  .partial()
-  .omit({ projectId: true })
-  .extend({
-    status: z
-      .enum([
-        "pending",
-        "submitted",
-        "under_review",
-        "approved",
-        "rejected",
-        "expired",
-      ])
-      .optional(),
-    approvedAt: z.string().optional(),
-    approvalUrl: z.string().url().optional(),
-  });
+const permitTags = ["Permits"];
 
 export const permitRoutes: FastifyPluginAsync = async (fastify) => {
+  // 1. List permits for a project with query filtering & pagination
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: permitTags,
+        summary:
+          "List permits for a project with optional filters and pagination",
+        params: projectIdParamSchema,
+        querystring: permitQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = request.query as Record<string, string>;
+      const query = permitQuerySchema.parse(request.query ?? {});
 
       const result = await PermitService.getProjectPermits(
         projectId,
@@ -66,13 +51,61 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
         query,
       );
 
-      return sendSuccess(reply, result.data);
+      reply.header("X-Total-Count", String(result.pagination.total));
+      reply.header("X-Page", String(result.pagination.page));
+      reply.header("X-Limit", String(result.pagination.limit));
+      reply.header("X-Total-Pages", String(result.pagination.totalPages));
+
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
     },
   );
 
+  // 2. List expiring permits (Mounted BEFORE /:id to prevent route shadowing)
+  fastify.get(
+    "/expiring",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: permitTags,
+        summary:
+          "List approved permits expiring within a designated threshold window",
+        querystring: expiringPermitQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const query = expiringPermitQuerySchema.parse(request.query ?? {});
+
+      const result = await PermitService.getExpiringPermits(tenantId, query);
+
+      reply.header("X-Total-Count", String(result.pagination.total));
+      reply.header("X-Page", String(result.pagination.page));
+      reply.header("X-Limit", String(result.pagination.limit));
+      reply.header("X-Total-Pages", String(result.pagination.totalPages));
+
+      return reply.status(200).send({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+      });
+    },
+  );
+
+  // 3. Get single permit by ID
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: permitTags,
+        summary: "Get a permit by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -87,6 +120,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 4. Create a new permit
   fastify.post(
     "/",
     {
@@ -95,10 +129,14 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: permitTags,
+        summary: "Create a new permit for a project",
+        body: createPermitSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-
       const body = createPermitSchema.parse(request.body);
 
       const result = await PermitService.createPermit({
@@ -114,6 +152,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 5. Update permit details
   fastify.patch(
     "/:id",
     {
@@ -122,6 +161,12 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: permitTags,
+        summary: "Update permit fields, lifecycle status, or dates",
+        params: idParamSchema,
+        body: updatePermitSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -138,6 +183,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 6. Submit permit for review (lifecycle transition: pending -> submitted)
   fastify.post(
     "/:id/submit",
     {
@@ -146,6 +192,11 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: permitTags,
+        summary: "Submit permit to municipal authority (pending -> submitted)",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -165,6 +216,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 7. Approve permit (lifecycle transition: submitted/under_review -> approved)
   fastify.post(
     "/:id/approve",
     {
@@ -173,14 +225,18 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: permitTags,
+        summary:
+          "Approve permit and optionally record permit number and expiration date",
+        params: idParamSchema,
+        body: approvePermitSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const body = request.body as {
-        permitNumber?: string;
-        expiresAt?: string;
-      };
+      const body = approvePermitSchema.parse(request.body ?? {});
 
       const result = await PermitService.approvePermit(id, tenantId, body);
 
@@ -196,6 +252,7 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 8. Soft-delete a permit
   fastify.delete(
     "/:id",
     {
@@ -204,6 +261,11 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: permitTags,
+        summary: "Soft-delete a permit",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -216,18 +278,6 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendNoContent(reply);
-    },
-  );
-
-  fastify.get(
-    "/expiring",
-    { preHandler: [requireTenant] },
-    async (request, reply) => {
-      const tenantId = requireTenantId(request);
-
-      const result = await PermitService.getExpiringPermits(tenantId);
-
-      return sendSuccess(reply, result.data);
     },
   );
 };
