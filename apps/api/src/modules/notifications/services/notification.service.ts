@@ -1,5 +1,9 @@
-import { prisma, type Prisma } from "@pillar/database";
-import type { NotificationPreference } from "@pillar/database";
+import {
+  prisma,
+  type Prisma,
+  type Notification,
+  type NotificationPreference,
+} from "@pillar/database";
 import { ensureNotificationPreference } from "@/common/integrations/notifications.js";
 import { randomBytes } from "node:crypto";
 import type { Redis } from "ioredis";
@@ -195,13 +199,19 @@ export const verifyUserMembership = async (
   return Boolean(membership);
 };
 
+export interface MissedNotificationsResult {
+  notifications: Notification[];
+  hasMore: boolean;
+}
+
 export const getMissedNotifications = async (
   tenantId: string,
   userId: string,
   lastEventId?: string,
-) => {
+  limit = 50,
+): Promise<MissedNotificationsResult> => {
   if (!lastEventId) {
-    return [];
+    return { notifications: [], hasMore: false };
   }
 
   const lastNotification = await prisma.notification.findFirst({
@@ -210,8 +220,10 @@ export const getMissedNotifications = async (
   });
 
   if (!lastNotification) {
-    return [];
+    return { notifications: [], hasMore: false };
   }
+
+  const safeLimit = Math.min(100, Math.max(1, limit ?? 50));
 
   const missedWhere: Prisma.NotificationWhereInput = {
     tenantId,
@@ -220,13 +232,19 @@ export const getMissedNotifications = async (
     deletedAt: null,
   };
 
-  const missed = await prisma.notification.findMany({
+  const items = await prisma.notification.findMany({
     where: missedWhere,
     orderBy: { createdAt: "asc" },
-    take: 50,
+    take: safeLimit + 1,
   });
 
-  return missed;
+  const hasMore = items.length > safeLimit;
+  const notifications = hasMore ? items.slice(0, safeLimit) : items;
+
+  return {
+    notifications,
+    hasMore,
+  };
 };
 
 export const generateStreamTicket = async (authHeader: string) => {

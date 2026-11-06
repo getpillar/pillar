@@ -62,6 +62,11 @@ export function useNotificationStream() {
           }
         });
 
+        eventSource.addEventListener("missed_truncated", () => {
+          queryClient.invalidateQueries({ queryKey: notificationKeys.count() });
+          queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
+        });
+
         eventSource.onerror = () => {
           if (eventSource) {
             eventSource.close();

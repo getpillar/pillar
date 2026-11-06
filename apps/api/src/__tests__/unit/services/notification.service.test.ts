@@ -226,13 +226,13 @@ describe("Notification Service — Where Clause Typing & Tenant Scoping (Point 5
   });
 
   describe("getMissedNotifications", () => {
-    it("returns empty array when lastEventId is not provided", async () => {
+    it("returns empty notifications and hasMore=false when lastEventId is not provided", async () => {
       const result = await getMissedNotifications(tenantId, userId);
-      expect(result).toEqual([]);
+      expect(result).toEqual({ notifications: [], hasMore: false });
       expect(prisma.notification.findFirst).not.toHaveBeenCalled();
     });
 
-    it("returns empty array when lastEventId is not found", async () => {
+    it("returns empty notifications and hasMore=false when lastEventId is not found", async () => {
       vi.mocked(prisma.notification.findFirst).mockResolvedValue(null);
 
       const result = await getMissedNotifications(
@@ -250,10 +250,10 @@ describe("Notification Service — Where Clause Typing & Tenant Scoping (Point 5
         },
         select: { createdAt: true },
       });
-      expect(result).toEqual([]);
+      expect(result).toEqual({ notifications: [], hasMore: false });
     });
 
-    it("queries missed notifications after last notification timestamp with soft-delete check", async () => {
+    it("queries missed notifications after last notification timestamp with soft-delete check and take: 51", async () => {
       const lastCreatedAt = new Date("2026-11-01T10:00:00Z");
       vi.mocked(prisma.notification.findFirst).mockResolvedValue({
         createdAt: lastCreatedAt,
@@ -284,9 +284,57 @@ describe("Notification Service — Where Clause Typing & Tenant Scoping (Point 5
           deletedAt: null,
         },
         orderBy: { createdAt: "asc" },
-        take: 50,
+        take: 51,
       });
-      expect(result).toEqual(missed);
+      expect(result).toEqual({ notifications: missed, hasMore: false });
+    });
+
+    it("returns hasMore=true and slices extra item when query returns limit + 1 items", async () => {
+      const lastCreatedAt = new Date("2026-11-01T10:00:00Z");
+      vi.mocked(prisma.notification.findFirst).mockResolvedValue({
+        createdAt: lastCreatedAt,
+      } as never);
+
+      // Custom limit: 2, returns 3 items
+      const items = [
+        {
+          id: "notif-1",
+          title: "N1",
+          createdAt: new Date("2026-11-01T10:01:00Z"),
+        },
+        {
+          id: "notif-2",
+          title: "N2",
+          createdAt: new Date("2026-11-01T10:02:00Z"),
+        },
+        {
+          id: "notif-3",
+          title: "N3",
+          createdAt: new Date("2026-11-01T10:03:00Z"),
+        },
+      ];
+      vi.mocked(prisma.notification.findMany).mockResolvedValue(items as never);
+
+      const result = await getMissedNotifications(
+        tenantId,
+        userId,
+        notificationId,
+        2,
+      );
+
+      expect(prisma.notification.findMany).toHaveBeenCalledWith({
+        where: {
+          tenantId,
+          userId,
+          createdAt: { gt: lastCreatedAt },
+          deletedAt: null,
+        },
+        orderBy: { createdAt: "asc" },
+        take: 3,
+      });
+      expect(result.hasMore).toBe(true);
+      expect(result.notifications).toHaveLength(2);
+      expect(result.notifications).toEqual(items.slice(0, 2));
     });
   });
 });

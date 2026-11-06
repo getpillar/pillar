@@ -51,16 +51,16 @@ describe("SSE Notification Stream & Catchup Service", () => {
   });
 
   describe("getMissedNotifications", () => {
-    it("should return empty array when lastEventId is omitted", async () => {
+    it("should return empty notifications and hasMore=false when lastEventId is omitted", async () => {
       const res = await NotificationService.getMissedNotifications(
         tenantId,
         userId,
       );
-      expect(res).toEqual([]);
+      expect(res).toEqual({ notifications: [], hasMore: false });
       expect(prisma.notification.findFirst).not.toHaveBeenCalled();
     });
 
-    it("should return empty array if lastEventId is not found", async () => {
+    it("should return empty notifications and hasMore=false if lastEventId is not found", async () => {
       vi.mocked(prisma.notification.findFirst).mockResolvedValue(null);
 
       const res = await NotificationService.getMissedNotifications(
@@ -68,7 +68,7 @@ describe("SSE Notification Stream & Catchup Service", () => {
         userId,
         "nonexistent-id",
       );
-      expect(res).toEqual([]);
+      expect(res).toEqual({ notifications: [], hasMore: false });
     });
 
     it("should return missed notifications created after lastEventId timestamp", async () => {
@@ -107,9 +107,9 @@ describe("SSE Notification Stream & Catchup Service", () => {
           deletedAt: null,
         },
         orderBy: { createdAt: "asc" },
-        take: 50,
+        take: 51,
       });
-      expect(res).toEqual(missedItems);
+      expect(res).toEqual({ notifications: missedItems, hasMore: false });
     });
   });
 

@@ -9,11 +9,12 @@ export const userIdParamSchema = z.object({
 export type UserIdParam = z.infer<typeof userIdParamSchema>;
 
 /**
- * Query schema for SSE notification stream (/stream) .
+ * Query schema for SSE notification stream (/stream) with optional pagination limit.
  */
 export const streamQuerySchema = z.object({
   ticket: z.string().min(1).max(128).optional(),
   lastEventId: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50).optional(),
 });
 export type StreamQuery = z.infer<typeof streamQuerySchema>;
 

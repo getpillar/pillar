@@ -215,12 +215,19 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
       // Check and stream missed notifications if client reconnected with lastEventId
       if (lastEventId) {
-        const missedNotifications =
-          await NotificationService.getMissedNotifications(
-            tenantId,
-            userId,
-            lastEventId,
-          );
+        const missedResult = await NotificationService.getMissedNotifications(
+          tenantId,
+          userId,
+          lastEventId,
+          query.limit,
+        );
+
+        const missedNotifications = Array.isArray(missedResult)
+          ? missedResult
+          : missedResult.notifications;
+        const hasMore = Array.isArray(missedResult)
+          ? false
+          : Boolean(missedResult.hasMore);
 
         for (const item of missedNotifications) {
           const payload = JSON.stringify({
@@ -230,6 +237,15 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
           reply.raw.write(
             `id: ${item.id}\nevent: notification\ndata: ${payload}\n\n`,
           );
+        }
+
+        if (hasMore) {
+          const payload = JSON.stringify({
+            type: "MISSED_NOTIFICATIONS_TRUNCATED",
+            hasMore: true,
+            count: missedNotifications.length,
+          });
+          reply.raw.write(`event: missed_truncated\ndata: ${payload}\n\n`);
         }
       }
 
