@@ -3,6 +3,12 @@ import { z } from "zod";
 import { prisma } from "@pillar/database";
 import * as CustomerService from "@/modules/portals/services/customer.service.js";
 import { CustomerLoginSchema, CustomerRegisterSchema } from "@pillar/shared";
+import { requireCustomer } from "@/common/middleware/customer-auth.guard.js";
+import {
+  customerLoginRouteSchema,
+  customerRegisterRouteSchema,
+  customerMeRouteSchema,
+} from "@/modules/portals/schemas/customer-auth.schema.js";
 import {
   sendSuccess,
   sendBadRequest,
@@ -167,7 +173,32 @@ export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
     });
   };
 
+  const meHandler = async (request: FastifyRequest, reply: FastifyReply) => {
+    const customerId = request.customerId;
+    const tenantId = request.tenantId;
+
+    if (!customerId || !tenantId) {
+      return sendUnauthorized(
+        reply,
+        "UNAUTHORIZED",
+        "Customer authentication required",
+      );
+    }
+
+    const result = await CustomerService.getCurrentCustomer(
+      tenantId,
+      customerId,
+    );
+
+    if (result.error === "NOT_FOUND") {
+      return sendNotFound(reply, "Customer");
+    }
+
+    return sendSuccess(reply, result.data);
+  };
+
   const loginOpts = {
+    schema: customerLoginRouteSchema,
     config: {
       rateLimit: {
         max: 5,
@@ -177,12 +208,18 @@ export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
   };
 
   const registerOpts = {
+    schema: customerRegisterRouteSchema,
     config: {
       rateLimit: {
         max: 10,
         timeWindow: "1 minute",
       },
     },
+  };
+
+  const meOpts = {
+    preHandler: [requireCustomer],
+    schema: customerMeRouteSchema,
   };
 
   // Support both /login and /auth/login under prefix /customer/auth
@@ -192,4 +229,8 @@ export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
   // Support both /register and /auth/register under prefix /customer/auth
   fastify.post("/register", registerOpts, registerHandler);
   fastify.post("/auth/register", registerOpts, registerHandler);
+
+  // Support both /me and /auth/me under prefix /customer/auth
+  fastify.get("/me", meOpts, meHandler);
+  fastify.get("/auth/me", meOpts, meHandler);
 };
