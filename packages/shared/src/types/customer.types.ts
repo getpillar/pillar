@@ -83,7 +83,7 @@ export const CustomerTicketQuerySchema = z.object({
   status: z.enum(CUSTOMER_TICKET_STATUSES).optional(),
   category: z.string().optional(),
 });
-export type CustomerTicketQueryInput = z.infer<
+export type CustomerTicketQueryInput = z.input<
   typeof CustomerTicketQuerySchema
 >;
 
@@ -118,6 +118,6 @@ export const CustomerWarrantyClaimQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   status: z.enum(WARRANTY_CLAIM_STATUSES).optional(),
 });
-export type CustomerWarrantyClaimQueryInput = z.infer<
+export type CustomerWarrantyClaimQueryInput = z.input<
   typeof CustomerWarrantyClaimQuerySchema
 >;
