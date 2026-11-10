@@ -26,10 +26,13 @@ export interface CustomerTicketMessage {
 
 export interface CustomerTicket {
   id: string;
-  title: string;
+  title?: string;
   subject?: string;
+  category?: string;
+  priority?: string;
   status: string;
   messages: CustomerTicketMessage[];
+  createdAt?: string | Date;
   updatedAt: string | Date;
 }
 
@@ -44,6 +47,11 @@ export interface CustomerWarrantyClaim {
 }
 
 export interface CustomerDashboardData {
+  customer: {
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
   bookings: CustomerBooking[];
   upcomingMilestones: CustomerMilestone[];
 }
