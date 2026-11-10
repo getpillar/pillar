@@ -3,6 +3,7 @@ import {
   useCustomerTickets,
   useCreateCustomerTicket,
   useReplyCustomerTicket,
+  useCloseCustomerTicket,
 } from "@/features/portals/customer/hooks/useCustomerPortal";
 import { LoadingSpinner } from "@/components/ui";
 import {
@@ -21,6 +22,7 @@ export function SupportPage() {
   const { data: tickets, isLoading } = useCustomerTickets();
   const createMutation = useCreateCustomerTicket();
   const replyMutation = useReplyCustomerTicket();
+  const closeMutation = useCloseCustomerTicket();
 
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -55,6 +57,14 @@ export function SupportPage() {
       { id: activeTicketId, data: { message: newMessage } },
       { onSuccess: () => setNewMessage("") },
     );
+  };
+
+  const handleClose = () => {
+    if (!activeTicketId) return;
+    closeMutation.mutate({
+      id: activeTicketId,
+      data: { reason: "Closed by customer" },
+    });
   };
 
   return (
@@ -203,11 +213,29 @@ export function SupportPage() {
                   <span className="capitalize">{activeTicket.category}</span>
                 </div>
               </div>
-              <span
-                className={`px-3 py-1 text-xs font-medium rounded-full ${activeTicket.status === "open" ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"}`}
-              >
-                {activeTicket.status}
-              </span>
+              <div className="flex items-center gap-3">
+                <span
+                  className={`px-3 py-1 text-xs font-medium rounded-full ${
+                    activeTicket.status === "open"
+                      ? "bg-amber-100 text-amber-700"
+                      : activeTicket.status === "closed"
+                        ? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        : "bg-emerald-100 text-emerald-700"
+                  }`}
+                >
+                  {activeTicket.status}
+                </span>
+                {activeTicket.status !== "closed" && (
+                  <button
+                    type="button"
+                    disabled={closeMutation.isPending}
+                    onClick={handleClose}
+                    className="px-3 py-1 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+                  >
+                    {closeMutation.isPending ? "Closing..." : "Close Ticket"}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -238,28 +266,38 @@ export function SupportPage() {
             </div>
 
             <div className="p-4 border-t dark:border-slate-800">
-              <form onSubmit={handleReply} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className="p-3 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+              {activeTicket.status === "closed" ? (
+                <div className="p-2 text-center text-sm text-slate-500">
+                  This ticket is closed. Open a new ticket if you need further
+                  assistance.
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleReply}
+                  className="flex items-center gap-2"
                 >
-                  <Paperclip className="h-5 w-5" />
-                </button>
-                <input
-                  type="text"
-                  placeholder="Type your reply..."
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  className="flex-1 p-3 bg-slate-50 border rounded-xl dark:bg-slate-800 dark:border-slate-700 focus:outline-none focus:border-blue-500"
-                />
-                <button
-                  type="submit"
-                  disabled={replyMutation.isPending || !newMessage.trim()}
-                  className="p-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50"
-                >
-                  <Send className="h-5 w-5" />
-                </button>
-              </form>
+                  <button
+                    type="button"
+                    className="p-3 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                  >
+                    <Paperclip className="h-5 w-5" />
+                  </button>
+                  <input
+                    type="text"
+                    placeholder="Type your reply..."
+                    value={newMessage}
+                    onChange={(e) => setNewMessage(e.target.value)}
+                    className="flex-1 p-3 bg-slate-50 border rounded-xl dark:bg-slate-800 dark:border-slate-700 focus:outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={replyMutation.isPending || !newMessage.trim()}
+                    className="p-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50"
+                  >
+                    <Send className="h-5 w-5" />
+                  </button>
+                </form>
+              )}
             </div>
           </div>
         )}

@@ -222,6 +222,34 @@ export const permitKeys = {
 export const portalKeys = {
   all: ["portals"] as const,
   client: (token: string) => [...portalKeys.all, "client", token] as const,
+  clientOverview: (token: string) =>
+    [...portalKeys.all, "client", token, "overview"] as const,
+  clientProgress: (token: string) =>
+    [...portalKeys.all, "client", token, "progress"] as const,
+  clientPhotos: (token: string, category?: string) =>
+    [...portalKeys.all, "client", token, "photos", category ?? "all"] as const,
+  clientTimeline: (token: string) =>
+    [...portalKeys.all, "client", token, "timeline"] as const,
+  clientUpdates: (token: string) =>
+    [...portalKeys.all, "client", token, "updates"] as const,
+  clientBudget: (token: string) =>
+    [...portalKeys.all, "client", token, "budget"] as const,
+};
+
+export const customerKeys = {
+  all: ["customer"] as const,
+  profile: () => [...customerKeys.all, "profile"] as const,
+  dashboard: () => [...customerKeys.all, "dashboard"] as const,
+  tickets: () => [...customerKeys.all, "tickets"] as const,
+  ticketList: (query?: Record<string, unknown>) =>
+    [...customerKeys.all, "tickets", "list", query ?? {}] as const,
+  ticketDetail: (id: string) =>
+    [...customerKeys.all, "tickets", "detail", id] as const,
+  warrantyClaims: () => [...customerKeys.all, "warranty-claims"] as const,
+  warrantyClaimList: (query?: Record<string, unknown>) =>
+    [...customerKeys.all, "warranty-claims", "list", query ?? {}] as const,
+  warrantyClaimDetail: (id: string) =>
+    [...customerKeys.all, "warranty-claims", "detail", id] as const,
 };
 
 export const procurementKeys = {

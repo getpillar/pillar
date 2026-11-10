@@ -2,6 +2,7 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
 import { portalKeys } from "@/lib/query-keys";
+import { clientPortalApi } from "@/lib/api/portals.api";
 import {
   Loader2,
   Calendar,
@@ -10,79 +11,15 @@ import {
   FileText,
   CheckCircle2,
 } from "lucide-react";
-import { formatDate, formatCurrency } from "@pillar/shared";
-
-type PortalOverview = {
-  id: string;
-  name: string;
-  description?: string | null;
-  status: string;
-  city?: string | null;
-  state?: string | null;
-  startDate?: string | null;
-  estimatedEnd?: string | null;
-  coverImage?: string | null;
-  tenant: {
-    name: string;
-    logoUrl?: string | null;
-  };
-};
-
-type PortalProgress = {
-  overallProgress: number;
-  totalTasks: number;
-  completedTasks: number;
-  statusBreakdown: {
-    pending: number;
-    in_progress: number;
-    completed: number;
-  };
-  milestones: Array<{
-    title: string;
-    dueDate?: string | null;
-    status: string;
-    progress?: number | null;
-  }>;
-};
-
-type PortalPhoto = {
-  id: string;
-  url: string;
-  thumbnailUrl?: string | null;
-  caption?: string | null;
-  takenAt?: string | null;
-};
-
-type PortalUpdate = {
-  id: string;
-  title: string;
-  body: string;
-  createdAt: string;
-  author?: { name: string };
-};
-
-type PortalBudget = {
-  totalBudget: number;
-  percentSpent: number;
-  isOnBudget: boolean;
-  currency: string;
-};
-
-async function readJson<T>(input: string): Promise<T> {
-  const response = await fetch(input);
-  const payload = (await response.json()) as
-    | T
-    | { error?: { message?: string } };
-
-  if (!response.ok) {
-    throw new Error(
-      (payload as { error?: { message?: string } }).error?.message ||
-        "Request failed",
-    );
-  }
-
-  return payload as T;
-}
+import {
+  formatDate,
+  formatCurrency,
+  type ClientPortalProjectOverview,
+  type ClientPortalProgress,
+  type ClientPortalPhoto,
+  type ClientPortalUpdate,
+  type ClientPortalBudget,
+} from "@pillar/shared";
 
 export function ClientPortalPage() {
   const { token } = useParams<{ token: string }>();
@@ -92,27 +29,22 @@ export function ClientPortalPage() {
     enabled: !!token,
     queryFn: async () => {
       const [overview, progress, photos, updates, budget] = await Promise.all([
-        readJson<{ data: PortalOverview }>(`/api/v1/client/view/${token}`),
-        readJson<{ data: PortalProgress }>(
-          `/api/v1/client/view/${token}/progress`,
-        ),
-        readJson<{ data: PortalPhoto[] }>(
-          `/api/v1/client/view/${token}/photos?limit=8`,
-        ),
-        readJson<{ data: PortalUpdate[] }>(
-          `/api/v1/client/view/${token}/updates?limit=6`,
-        ),
-        readJson<{ data: PortalBudget }>(
-          `/api/v1/client/view/${token}/budget`,
-        ).catch(() => ({ data: null })),
+        clientPortalApi.getOverview(token!).then((r) => r.data),
+        clientPortalApi.getProgress(token!).then((r) => r.data),
+        clientPortalApi.getPhotos(token!, { limit: 8 }).then((r) => r.data),
+        clientPortalApi.getUpdates(token!, { limit: 6 }).then((r) => r.data),
+        clientPortalApi
+          .getBudget(token!)
+          .then((r) => r.data)
+          .catch(() => ({ data: null })),
       ]);
 
       return {
-        overview: overview.data,
-        progress: progress.data,
-        photos: photos.data,
-        updates: updates.data,
-        budget: budget.data,
+        overview: overview.data as ClientPortalProjectOverview,
+        progress: progress.data as ClientPortalProgress,
+        photos: photos.data as ClientPortalPhoto[],
+        updates: updates.data as ClientPortalUpdate[],
+        budget: budget.data as ClientPortalBudget | null,
       };
     },
   });
@@ -149,7 +81,7 @@ export function ClientPortalPage() {
       <section className="relative overflow-hidden border-b border-[#D8CDBB] bg-[radial-gradient(circle_at_top_left,_rgba(166,139,91,0.18),_transparent_35%),linear-gradient(135deg,_#F6F0E4,_#EFE5D3)]">
         <div className="max-w-6xl mx-auto px-6 py-12 md:py-16">
           <p className="text-xs tracking-[0.35em] text-[#8A7048] uppercase mb-4">
-            {overview.tenant.name}
+            {overview.tenant?.name || "Project Portal"}
           </p>
           <div className="grid md:grid-cols-[1.3fr_0.7fr] gap-8 items-start">
             <div>
