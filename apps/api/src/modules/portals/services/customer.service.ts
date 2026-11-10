@@ -1,6 +1,10 @@
 import { prisma, type ConstructionMilestone } from "@pillar/database";
 import * as argon2 from "argon2";
-import type { CustomerLoginInput, CustomerRegisterInput } from "@pillar/shared";
+import type {
+  CustomerLoginInput,
+  CustomerRegisterInput,
+  CustomerProfile,
+} from "@pillar/shared";
 
 export const login = async (
   tenantId: string,
@@ -79,6 +83,50 @@ export const register = async (
   });
 
   return { data: customer };
+};
+
+export const getCurrentCustomer = async (
+  tenantId: string,
+  customerId: string,
+) => {
+  const customer = await prisma.customerAccount.findFirst({
+    where: {
+      id: customerId,
+      tenantId,
+      isActive: true,
+    },
+    include: {
+      tenant: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+        },
+      },
+    },
+  });
+
+  if (!customer) {
+    return { error: "NOT_FOUND" as const, message: "Customer not found" };
+  }
+
+  const profile: CustomerProfile = {
+    id: customer.id,
+    email: customer.email,
+    firstName: customer.firstName,
+    lastName: customer.lastName,
+    phone: customer.phone,
+    profilePicture: customer.profilePicture,
+    tenantId: customer.tenantId,
+    tenantName: customer.tenant?.name,
+    tenantSlug: customer.tenant?.slug,
+    isActive: customer.isActive,
+    lastLoginAt: customer.lastLoginAt,
+    createdAt: customer.createdAt,
+    updatedAt: customer.updatedAt,
+  };
+
+  return { data: profile };
 };
 
 export const getDashboardData = async (
