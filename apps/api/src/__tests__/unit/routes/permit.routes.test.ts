@@ -264,6 +264,131 @@ describe("Permit Routes — Enterprise Schema Validation, Routing & Lifecycles",
     });
   });
 
+  describe("PATCH /api/v1/permits/:id", () => {
+    it("updates permit fields and returns 200", async () => {
+      setAuthContext(Role.Manager);
+      const updatePayload = {
+        status: "under_review",
+        notes: "Architectural drawings under review",
+      };
+      (PermitService.updatePermit as any).mockResolvedValue({
+        data: {
+          id: mockPermitId,
+          status: "under_review",
+          notes: "Architectural drawings under review",
+        },
+      });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/permits/${mockPermitId}`,
+        payload: updatePayload,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const json = JSON.parse(res.payload);
+      expect(json.success).toBe(true);
+      expect(json.data.status).toBe("under_review");
+      expect(PermitService.updatePermit).toHaveBeenCalledWith(
+        mockPermitId,
+        mockTenantId,
+        updatePayload,
+      );
+    });
+
+    it("returns 404 when permit is not found", async () => {
+      setAuthContext(Role.Manager);
+      (PermitService.updatePermit as any).mockResolvedValue({
+        error: "NOT_FOUND",
+      });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/permits/${mockPermitId}`,
+        payload: { notes: "Updated notes" },
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it("returns 400 on invalid update payload", async () => {
+      setAuthContext(Role.Manager);
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/permits/${mockPermitId}`,
+        payload: { reminderDays: 500 },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(PermitService.updatePermit).not.toHaveBeenCalled();
+    });
+
+    it("returns 403 when viewer attempts to update permit", async () => {
+      setAuthContext(Role.Viewer);
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/permits/${mockPermitId}`,
+        payload: { notes: "Attempt" },
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+  });
+
+  describe("POST /api/v1/permits/:id/submit", () => {
+    it("submits pending permit and returns 200", async () => {
+      setAuthContext(Role.Manager);
+      (PermitService.submitPermit as any).mockResolvedValue({
+        data: {
+          id: mockPermitId,
+          status: "submitted",
+        },
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/v1/permits/${mockPermitId}/submit`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const json = JSON.parse(res.payload);
+      expect(json.data.status).toBe("submitted");
+      expect(PermitService.submitPermit).toHaveBeenCalledWith(
+        mockPermitId,
+        mockTenantId,
+      );
+    });
+
+    it("returns 400 INVALID_STATE when permit is missing or not pending", async () => {
+      setAuthContext(Role.Manager);
+      (PermitService.submitPermit as any).mockResolvedValue({
+        error: "INVALID_STATE",
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/v1/permits/${mockPermitId}/submit`,
+      });
+
+      expect(res.statusCode).toBe(400);
+      const json = JSON.parse(res.payload);
+      expect(json.error.code).toBe("INVALID_STATE");
+    });
+
+    it("returns 403 when viewer attempts to submit permit", async () => {
+      setAuthContext(Role.Viewer);
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/v1/permits/${mockPermitId}/submit`,
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+  });
+
   describe("POST /api/v1/permits/:id/approve", () => {
     it("validates body and transitions status to approved", async () => {
       setAuthContext(Role.Admin);

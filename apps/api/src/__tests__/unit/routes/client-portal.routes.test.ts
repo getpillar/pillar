@@ -120,6 +120,90 @@ describe("Client Portal Routes — Security, Rate Limiting & OpenAPI Schemas", (
     });
   });
 
+  describe("POST /api/v1/client/projects/:projectId/disable", () => {
+    it("disables client access for Manager and scopes by tenantId", async () => {
+      setAuthContext(Role.Manager);
+      (ClientPortalService.disableClientAccess as any).mockResolvedValue({
+        data: true,
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/v1/client/projects/${mockProjectId}/disable`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const json = JSON.parse(res.payload);
+      expect(json.success).toBe(true);
+      expect(json.data.message).toBe("Client access disabled");
+      expect(ClientPortalService.disableClientAccess).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+      );
+    });
+
+    it("forbids viewers from disabling client portal", async () => {
+      setAuthContext(Role.Viewer);
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/v1/client/projects/${mockProjectId}/disable`,
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+  });
+
+  describe("POST /api/v1/client/projects/:projectId/regenerate", () => {
+    it("regenerates client access token for Admin", async () => {
+      setAuthContext(Role.Admin);
+      (ClientPortalService.regenerateAccessToken as any).mockResolvedValue({
+        data: {
+          clientAccessEnabled: true,
+          clientAccessToken: mockValidHexToken,
+          accessToken: mockValidHexToken,
+          portalUrl: `https://app.pillar.test/client/${mockValidHexToken}`,
+        },
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/v1/client/projects/${mockProjectId}/regenerate`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const json = JSON.parse(res.payload);
+      expect(json.data.accessToken).toBe(mockValidHexToken);
+      expect(ClientPortalService.regenerateAccessToken).toHaveBeenCalledWith(
+        mockProjectId,
+        mockTenantId,
+      );
+    });
+
+    it("returns 404 when project or client access is not enabled", async () => {
+      setAuthContext(Role.Admin);
+      (ClientPortalService.regenerateAccessToken as any).mockResolvedValue({
+        error: "NOT_FOUND",
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/v1/client/projects/${mockProjectId}/regenerate`,
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it("forbids viewers from regenerating access token", async () => {
+      setAuthContext(Role.Viewer);
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/v1/client/projects/${mockProjectId}/regenerate`,
+      });
+
+      expect(res.statusCode).toBe(403);
+    });
+  });
+
   describe("GET /api/v1/client/view/:token (Public View)", () => {
     it("returns project overview without requiring Bearer authentication", async () => {
       (ClientPortalService.getProjectOverview as any).mockResolvedValue({
@@ -225,6 +309,93 @@ describe("Client Portal Routes — Security, Rate Limiting & OpenAPI Schemas", (
       expect(res.statusCode).toBe(200);
       const json = JSON.parse(res.payload);
       expect(json.data.isOnBudget).toBe(true);
+    });
+
+    it("returns project progress and milestones for /progress", async () => {
+      (ClientPortalService.getProjectProgress as any).mockResolvedValue({
+        data: {
+          overallProgress: 60,
+          totalTasks: 5,
+          completedTasks: 3,
+          statusBreakdown: { pending: 1, in_progress: 1, completed: 3 },
+          milestones: [
+            {
+              title: "Framing",
+              dueDate: "2026-05-01T00:00:00.000Z",
+              status: "completed",
+              progress: 100,
+            },
+          ],
+        },
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/v1/client/view/${mockValidHexToken}/progress`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const json = JSON.parse(res.payload);
+      expect(json.data.overallProgress).toBe(60);
+      expect(json.data.milestones).toHaveLength(1);
+      expect(ClientPortalService.getProjectProgress).toHaveBeenCalledWith(
+        mockValidHexToken,
+      );
+    });
+
+    it("returns 404 for /progress when token is invalid or disabled", async () => {
+      (ClientPortalService.getProjectProgress as any).mockResolvedValue({
+        error: "INVALID_TOKEN",
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/v1/client/view/${mockValidHexToken}/progress`,
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it("returns project timeline for /timeline", async () => {
+      (ClientPortalService.getProjectTimeline as any).mockResolvedValue({
+        data: [
+          {
+            id: "task-1",
+            title: "Site Preparation",
+            status: "completed",
+            startDate: "2026-01-10T00:00:00.000Z",
+            dueDate: "2026-02-15T00:00:00.000Z",
+            progressPercent: 100,
+            color: "#10b981",
+          },
+        ],
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/v1/client/view/${mockValidHexToken}/timeline`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const json = JSON.parse(res.payload);
+      expect(json.data).toHaveLength(1);
+      expect(json.data[0].title).toBe("Site Preparation");
+      expect(ClientPortalService.getProjectTimeline).toHaveBeenCalledWith(
+        mockValidHexToken,
+      );
+    });
+
+    it("returns 404 for /timeline when token is invalid or disabled", async () => {
+      (ClientPortalService.getProjectTimeline as any).mockResolvedValue({
+        error: "INVALID_TOKEN",
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/v1/client/view/${mockValidHexToken}/timeline`,
+      });
+
+      expect(res.statusCode).toBe(404);
     });
   });
 });
