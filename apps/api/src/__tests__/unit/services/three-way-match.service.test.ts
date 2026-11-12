@@ -1,12 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import * as ThreeWayMatchService from "@/modules/procurement/services/three-way-match.service";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@pillar/database";
+import { ledgerService } from "@/modules/finance/services/ledger.service.js";
+import * as ThreeWayMatchService from "@/modules/procurement/services/three-way-match.service";
 
 vi.mock("@pillar/database", () => {
   return {
     prisma: {
       purchaseOrder: {
+        findFirst: vi.fn(),
+      },
+      vendor: {
         findFirst: vi.fn(),
       },
       vendorInvoice: {
@@ -15,6 +19,7 @@ vi.mock("@pillar/database", () => {
         findFirst: vi.fn(),
         update: vi.fn(),
         updateMany: vi.fn(),
+        count: vi.fn(),
       },
       receivingDiscrepancy: {
         createMany: vi.fn(),
@@ -48,10 +53,11 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
   });
 
   describe("createVendorInvoice", () => {
-    it("should create vendor invoice with line items", async () => {
+    it("should create vendor invoice with line items on an invoiceable PO", async () => {
       vi.mocked(prisma.purchaseOrder.findFirst).mockResolvedValue({
         id: "po-1",
         vendorId: "v-1",
+        status: "received",
         items: [],
       } as any);
 
@@ -75,8 +81,124 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
         ],
       });
 
-      expect(result.data).toBeDefined();
+      expect("data" in result && result.data).toBeDefined();
       expect(prisma.vendorInvoice.create).toHaveBeenCalled();
+    });
+
+    it("rejects creating invoice when PO is in draft or void status", async () => {
+      vi.mocked(prisma.purchaseOrder.findFirst).mockResolvedValue({
+        id: "po-1",
+        vendorId: "v-1",
+        status: "draft",
+        items: [],
+      } as any);
+
+      const result = await ThreeWayMatchService.createVendorInvoice(tenantId, {
+        projectId,
+        purchaseOrderId: "po-1",
+        invoiceNumber: "INV-1002",
+        invoiceDate: "2026-08-01",
+        lineItems: [
+          {
+            description: "Concrete Bags",
+            quantityInvoiced: 5,
+            unitCostInvoiced: 50,
+          },
+        ],
+      });
+
+      expect(result).toEqual({
+        error: "INVALID_STATE",
+        message: "Purchase order in 'draft' status cannot be invoiced",
+      });
+      expect(prisma.vendorInvoice.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects cross-PO poItemId and invalid vendorId", async () => {
+      vi.mocked(prisma.purchaseOrder.findFirst).mockResolvedValue({
+        id: "po-1",
+        vendorId: "v-1",
+        status: "sent",
+        items: [{ id: "item-1" }],
+      } as any);
+      vi.mocked(prisma.vendor.findFirst).mockResolvedValue(null);
+
+      const badVendor = await ThreeWayMatchService.createVendorInvoice(
+        tenantId,
+        {
+          projectId,
+          purchaseOrderId: "po-1",
+          vendorId: "vendor-other-tenant",
+          invoiceNumber: "INV-1003",
+          invoiceDate: "2026-08-01",
+          lineItems: [
+            {
+              description: "Rebar",
+              quantityInvoiced: 1,
+              unitCostInvoiced: 10,
+            },
+          ],
+        },
+      );
+      expect(badVendor).toEqual({
+        error: "BAD_REQUEST",
+        message: "Referenced vendor was not found in this tenant",
+      });
+
+      const badPoItem = await ThreeWayMatchService.createVendorInvoice(
+        tenantId,
+        {
+          projectId,
+          purchaseOrderId: "po-1",
+          invoiceNumber: "INV-1004",
+          invoiceDate: "2026-08-01",
+          lineItems: [
+            {
+              poItemId: "item-foreign-po",
+              description: "Rebar",
+              quantityInvoiced: 1,
+              unitCostInvoiced: 10,
+            },
+          ],
+        },
+      );
+      expect(badPoItem).toEqual({
+        error: "BAD_REQUEST",
+        message:
+          "Purchase order item 'item-foreign-po' does not belong to this purchase order",
+      });
+    });
+
+    it("maps Prisma P2002 duplicate invoice number to CONFLICT", async () => {
+      vi.mocked(prisma.purchaseOrder.findFirst).mockResolvedValue({
+        id: "po-1",
+        vendorId: "v-1",
+        status: "received",
+        items: [],
+      } as any);
+      vi.mocked(prisma.vendorInvoice.create).mockRejectedValue({
+        code: "P2002",
+      });
+
+      const result = await ThreeWayMatchService.createVendorInvoice(tenantId, {
+        projectId,
+        purchaseOrderId: "po-1",
+        invoiceNumber: "INV-DUP",
+        invoiceDate: "2026-08-01",
+        lineItems: [
+          {
+            description: "Steel",
+            quantityInvoiced: 1,
+            unitCostInvoiced: 100,
+          },
+        ],
+      });
+
+      expect(result).toEqual({
+        error: "CONFLICT",
+        message:
+          "Invoice number 'INV-DUP' already exists for this purchase order",
+      });
     });
   });
 
@@ -86,23 +208,28 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
         id: "inv-1",
         tenantId,
         projectId,
+        purchaseOrderId: "po-1",
         vendorId: "v-1",
         invoiceNumber: "INV-1001",
+        totalAmount: 600,
+        matchStatus: "PENDING",
         lineItems: [
           {
-            poItemId: "poi-1",
+            id: "li-1",
+            poItemId: "po-item-1",
             description: "Concrete Bags",
             quantityInvoiced: 10,
-            unitCostInvoiced: 60, // Higher than PO cost ($50)
+            unitCostInvoiced: 60,
             totalInvoiced: 600,
           },
         ],
         purchaseOrder: {
           id: "po-1",
           poNumber: "PO-001",
+          deletedAt: null,
           items: [
             {
-              id: "poi-1",
+              id: "po-item-1",
               description: "Concrete Bags",
               unitCost: 50,
               quantityReceived: 10,
@@ -111,12 +238,14 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
         },
       };
 
-      vi.mocked(prisma.vendorInvoice.findFirst).mockResolvedValue(
-        mockInvoice as any,
-      );
-      vi.mocked(prisma.vendorInvoice.update).mockResolvedValue({
-        ...mockInvoice,
-        matchStatus: "DISCREPANCY_FLAGGED",
+      vi.mocked(prisma.vendorInvoice.findFirst)
+        .mockResolvedValueOnce(mockInvoice as any)
+        .mockResolvedValueOnce({
+          ...mockInvoice,
+          matchStatus: "DISCREPANCY_FLAGGED",
+        } as any);
+      vi.mocked(prisma.vendorInvoice.updateMany).mockResolvedValue({
+        count: 1,
       } as any);
 
       const result = await ThreeWayMatchService.performThreeWayMatch(
@@ -138,7 +267,162 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
       );
 
       expect(prisma.vendorPerformanceLog.createMany).toHaveBeenCalled();
-      expect(result.data?.matchStatus).toBe("DISCREPANCY_FLAGGED");
+      if (!("data" in result) || !result.data) {
+        throw new Error("Expected match result data");
+      }
+      expect(result.data.matchStatus).toBe("DISCREPANCY_FLAGGED");
+    });
+
+    it("rejects mismatched expectedPurchaseOrderId (IDOR) and non-PENDING re-matching", async () => {
+      const baseInvoice = {
+        id: "inv-1",
+        tenantId,
+        projectId,
+        purchaseOrderId: "po-1",
+        matchStatus: "PENDING",
+        lineItems: [],
+        purchaseOrder: { id: "po-1", deletedAt: null, items: [] },
+      };
+
+      vi.mocked(prisma.vendorInvoice.findFirst).mockResolvedValueOnce(
+        baseInvoice as any,
+      );
+      const idorRes = await ThreeWayMatchService.performThreeWayMatch(
+        "inv-1",
+        tenantId,
+        userId,
+        "po-other",
+      );
+      expect(idorRes).toEqual({ error: "NOT_FOUND" });
+
+      vi.mocked(prisma.vendorInvoice.findFirst).mockResolvedValueOnce({
+        ...baseInvoice,
+        matchStatus: "MATCHED",
+      } as any);
+      const duplicateMatch = await ThreeWayMatchService.performThreeWayMatch(
+        "inv-1",
+        tenantId,
+        userId,
+      );
+      expect(duplicateMatch).toEqual({
+        error: "INVALID_STATE",
+        message: "Three-way match already ran for invoice in 'MATCHED' status",
+      });
+    });
+
+    it("handles zero-price PO item without NaN/Infinity score and records ledger debit when matched", async () => {
+      const zeroPriceInvoice = {
+        id: "inv-2",
+        tenantId,
+        projectId,
+        purchaseOrderId: "po-1",
+        vendorId: "v-1",
+        invoiceNumber: "INV-ZERO",
+        totalAmount: 25,
+        matchStatus: "PENDING",
+        lineItems: [
+          {
+            id: "li-1",
+            poItemId: "po-item-1",
+            description: "Free Sample",
+            quantityInvoiced: 1,
+            unitCostInvoiced: 25,
+            totalInvoiced: 25,
+          },
+        ],
+        purchaseOrder: {
+          id: "po-1",
+          poNumber: "PO-001",
+          deletedAt: null,
+          items: [
+            {
+              id: "po-item-1",
+              description: "Free Sample",
+              unitCost: 0,
+              quantityReceived: 1,
+            },
+          ],
+        },
+      };
+
+      vi.mocked(prisma.vendorInvoice.findFirst)
+        .mockResolvedValueOnce(zeroPriceInvoice as any)
+        .mockResolvedValueOnce({
+          ...zeroPriceInvoice,
+          matchStatus: "DISCREPANCY_FLAGGED",
+        } as any);
+      vi.mocked(prisma.vendorInvoice.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+
+      await ThreeWayMatchService.performThreeWayMatch(
+        "inv-2",
+        tenantId,
+        userId,
+      );
+
+      expect(prisma.vendorPerformanceLog.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            category: "price_variance",
+            score: 0,
+          }),
+        ],
+      });
+
+      const cleanInvoice = {
+        id: "inv-3",
+        tenantId,
+        projectId,
+        purchaseOrderId: "po-1",
+        vendorId: "v-1",
+        invoiceNumber: "INV-OK",
+        totalAmount: 500,
+        matchStatus: "PENDING",
+        lineItems: [
+          {
+            id: "li-1",
+            poItemId: "po-item-1",
+            description: "Concrete Bags",
+            quantityInvoiced: 10,
+            unitCostInvoiced: 50,
+            totalInvoiced: 500,
+          },
+        ],
+        purchaseOrder: {
+          id: "po-1",
+          poNumber: "PO-001",
+          deletedAt: null,
+          items: [
+            {
+              id: "po-item-1",
+              description: "Concrete Bags",
+              unitCost: 50,
+              quantityReceived: 10,
+            },
+          ],
+        },
+      };
+
+      vi.mocked(prisma.vendorInvoice.findFirst)
+        .mockResolvedValueOnce(cleanInvoice as any)
+        .mockResolvedValueOnce({
+          ...cleanInvoice,
+          matchStatus: "MATCHED",
+        } as any);
+      vi.mocked(prisma.vendorInvoice.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+
+      const matched = await ThreeWayMatchService.performThreeWayMatch(
+        "inv-3",
+        tenantId,
+        userId,
+        "po-1",
+      );
+
+      expect("data" in matched && matched.data?.matchStatus).toBe("MATCHED");
+      expect(ledgerService.recordEntry).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -174,15 +458,79 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
         },
       );
 
-      expect(result.data?.status).toBe("RESOLVED");
+      if (!("data" in result) || !result.data) {
+        throw new Error("Expected resolved discrepancy data");
+      }
+      expect(result.data.status).toBe("RESOLVED");
       expect(prisma.receivingDiscrepancy.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "disc-1", tenantId, deletedAt: null },
         }),
       );
       expect(prisma.vendorInvoice.updateMany).toHaveBeenCalledWith({
-        where: { id: "inv-1", tenantId, deletedAt: null },
+        where: {
+          id: "inv-1",
+          tenantId,
+          deletedAt: null,
+          matchStatus: "DISCREPANCY_FLAGGED",
+        },
         data: { matchStatus: "APPROVED_WITH_VARIANCE" },
+      });
+    });
+
+    it("rejects already resolved discrepancy with INVALID_STATE", async () => {
+      vi.mocked(prisma.receivingDiscrepancy.findFirst).mockResolvedValue({
+        id: "disc-1",
+        status: "WAIVED",
+      } as any);
+
+      const result = await ThreeWayMatchService.resolveDiscrepancy(
+        "disc-1",
+        tenantId,
+        userId,
+        { status: "RESOLVED" },
+      );
+
+      expect(result).toEqual({
+        error: "INVALID_STATE",
+        message: "Discrepancy is already in 'WAIVED' status",
+      });
+      expect(prisma.receivingDiscrepancy.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("paginated list queries", () => {
+    it("paginates vendor invoices and discrepancies with tenant & deletedAt filters", async () => {
+      vi.mocked(prisma.vendorInvoice.findMany).mockResolvedValue([
+        { id: "inv-1" },
+      ] as any);
+      vi.mocked(prisma.vendorInvoice.count).mockResolvedValue(30);
+
+      const invRes = await ThreeWayMatchService.getVendorInvoices(
+        projectId,
+        tenantId,
+        { matchStatus: "PENDING", page: 2, limit: 10 },
+      );
+      expect(invRes.pagination).toEqual({
+        total: 30,
+        page: 2,
+        limit: 10,
+        totalPages: 3,
+      });
+
+      vi.mocked(prisma.receivingDiscrepancy.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.receivingDiscrepancy.count).mockResolvedValue(0);
+
+      const discRes = await ThreeWayMatchService.getDiscrepancies(
+        projectId,
+        tenantId,
+        { status: "OPEN", severity: "HIGH", page: 1, limit: 25 },
+      );
+      expect(discRes.pagination).toEqual({
+        total: 0,
+        page: 1,
+        limit: 25,
+        totalPages: 0,
       });
     });
   });

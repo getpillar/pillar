@@ -1,17 +1,77 @@
 import { prisma, runInTransaction } from "@pillar/database";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
+import {
+  calculateLineItemTotal,
+  calculatePriceVarianceScore,
+  isPurchaseOrderInvoiceable,
+} from "@/modules/procurement/domain/purchase-order.rules.js";
+
+type ThreeWayMatchErrorCode =
+  | "NOT_FOUND"
+  | "PO_NOT_FOUND"
+  | "INVALID_STATE"
+  | "CONFLICT"
+  | "BAD_REQUEST";
+
+class ThreeWayMatchTxError extends Error {
+  constructor(
+    public readonly code: ThreeWayMatchErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ThreeWayMatchTxError";
+  }
+}
 
 function toNum(val: unknown): number {
   if (val === null || val === undefined) return 0;
-  if (typeof val === "number") return val;
+  if (typeof val === "number") return Number.isFinite(val) ? val : 0;
   if (
     typeof val === "object" &&
     "toNumber" in val &&
     typeof (val as { toNumber: () => number }).toNumber === "function"
   ) {
-    return (val as { toNumber: () => number }).toNumber();
+    const parsed = (val as { toNumber: () => number }).toNumber();
+    return Number.isFinite(parsed) ? parsed : 0;
   }
-  return Number(val) || 0;
+  const parsed = Number(val);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function roundCurrency(amount: number): number {
+  return Math.round((amount + Number.EPSILON) * 100) / 100;
+}
+
+function normalizePagination(query?: { page?: number; limit?: number }) {
+  const rawPage = Number(query?.page ?? 1);
+  const rawLimit = Number(query?.limit ?? 25);
+  const page =
+    Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit >= 1
+      ? Math.min(Math.floor(rawLimit), 100)
+      : 25;
+  return {
+    page,
+    limit,
+    skip: (page - 1) * limit,
+  };
+}
+
+function isPrismaUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: unknown }).code === "P2002"
+  );
+}
+
+function formatTxError(err: unknown) {
+  if (err instanceof ThreeWayMatchTxError) {
+    return { error: err.code, message: err.message };
+  }
+  throw err;
 }
 
 export interface CreateVendorInvoiceInput {
@@ -30,85 +90,194 @@ export interface CreateVendorInvoiceInput {
   }[];
 }
 
+/**
+ * Creates a vendor invoice against an invoiceable purchase order with tenant FK checks and line-item totals.
+ */
 export const createVendorInvoice = async (
   tenantId: string,
   data: CreateVendorInvoiceInput,
 ) => {
+  if (!data.lineItems || data.lineItems.length === 0) {
+    return {
+      error: "BAD_REQUEST" as const,
+      message: "At least one invoice line item is required",
+    };
+  }
+
   const po = await prisma.purchaseOrder.findFirst({
-    where: { id: data.purchaseOrderId, tenantId, projectId: data.projectId },
-    include: { items: true },
+    where: {
+      id: data.purchaseOrderId,
+      tenantId,
+      projectId: data.projectId,
+      deletedAt: null,
+    },
+    include: {
+      items: { where: { deletedAt: null } },
+    },
   });
 
   if (!po) {
-    return { error: "PO_NOT_FOUND" };
+    return { error: "PO_NOT_FOUND" as const };
   }
 
-  const subtotal = data.lineItems.reduce(
-    (acc, li) => acc + li.quantityInvoiced * li.unitCostInvoiced,
-    0,
-  );
-  const taxAmount = data.taxAmount || 0;
-  const totalAmount = subtotal + taxAmount;
+  if (!isPurchaseOrderInvoiceable(po.status)) {
+    return {
+      error: "INVALID_STATE" as const,
+      message: `Purchase order in '${po.status}' status cannot be invoiced`,
+    };
+  }
 
-  const invoice = await prisma.vendorInvoice.create({
-    data: {
+  if (data.vendorId) {
+    const vendor = await prisma.vendor.findFirst({
+      where: { id: data.vendorId, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (!vendor) {
+      return {
+        error: "BAD_REQUEST" as const,
+        message: "Referenced vendor was not found in this tenant",
+      };
+    }
+  }
+
+  const activePoItemIds = new Set(po.items.map((item) => item.id));
+  for (const li of data.lineItems) {
+    if (li.poItemId && !activePoItemIds.has(li.poItemId)) {
+      return {
+        error: "BAD_REQUEST" as const,
+        message: `Purchase order item '${li.poItemId}' does not belong to this purchase order`,
+      };
+    }
+  }
+
+  const preparedLineItems = data.lineItems.map((li) => {
+    const totalInvoiced = calculateLineItemTotal(
+      li.quantityInvoiced,
+      li.unitCostInvoiced,
+    );
+    return {
       tenantId,
-      projectId: data.projectId,
-      purchaseOrderId: data.purchaseOrderId,
-      vendorId: data.vendorId || po.vendorId,
-      invoiceNumber: data.invoiceNumber,
-      invoiceDate: new Date(data.invoiceDate),
-      dueDate: data.dueDate ? new Date(data.dueDate) : null,
-      subtotal,
-      taxAmount,
-      totalAmount,
-      matchStatus: "PENDING",
-      lineItems: {
-        create: data.lineItems.map((li) => ({
-          tenantId,
-          poItemId: li.poItemId || null,
-          description: li.description,
-          quantityInvoiced: li.quantityInvoiced,
-          unitCostInvoiced: li.unitCostInvoiced,
-          totalInvoiced: li.quantityInvoiced * li.unitCostInvoiced,
-        })),
-      },
-    },
-    include: { lineItems: true, purchaseOrder: true, vendor: true },
+      poItemId: li.poItemId || null,
+      description: li.description,
+      quantityInvoiced: li.quantityInvoiced,
+      unitCostInvoiced: li.unitCostInvoiced,
+      totalInvoiced,
+    };
   });
 
-  return { data: invoice };
+  const subtotal = roundCurrency(
+    preparedLineItems.reduce((acc, li) => acc + li.totalInvoiced, 0),
+  );
+  const taxAmount = roundCurrency(Math.max(0, Number(data.taxAmount ?? 0)));
+  const totalAmount = roundCurrency(subtotal + taxAmount);
+
+  try {
+    const invoice = await prisma.vendorInvoice.create({
+      data: {
+        tenantId,
+        projectId: data.projectId,
+        purchaseOrderId: data.purchaseOrderId,
+        vendorId: data.vendorId || po.vendorId,
+        invoiceNumber: data.invoiceNumber,
+        invoiceDate: new Date(data.invoiceDate),
+        dueDate: data.dueDate ? new Date(data.dueDate) : null,
+        subtotal,
+        taxAmount,
+        totalAmount,
+        matchStatus: "PENDING",
+        lineItems: {
+          create: preparedLineItems,
+        },
+      },
+      include: {
+        lineItems: true,
+        purchaseOrder: true,
+        vendor: true,
+      },
+    });
+
+    return { data: invoice };
+  } catch (err) {
+    if (isPrismaUniqueViolation(err)) {
+      return {
+        error: "CONFLICT" as const,
+        message: `Invoice number '${data.invoiceNumber}' already exists for this purchase order`,
+      };
+    }
+    throw err;
+  }
 };
 
+/**
+ * Lists vendor invoices for a project with tenant scoping, filtering, and pagination.
+ */
 export const getVendorInvoices = async (
   projectId: string,
   tenantId: string,
-  query?: { purchaseOrderId?: string },
+  query?: {
+    purchaseOrderId?: string;
+    matchStatus?: string;
+    page?: number;
+    limit?: number;
+  },
 ) => {
-  const invoices = await prisma.vendorInvoice.findMany({
-    where: {
-      projectId,
-      tenantId,
-      deletedAt: null,
-      ...(query?.purchaseOrderId
-        ? { purchaseOrderId: query.purchaseOrderId }
-        : {}),
-    },
-    include: {
-      lineItems: true,
-      purchaseOrder: { select: { id: true, poNumber: true, title: true } },
-      vendor: { select: { id: true, companyName: true } },
-      discrepancies: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const { page, limit, skip } = normalizePagination(query);
 
-  return { data: invoices };
+  const where: Record<string, unknown> = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+  };
+
+  if (query?.purchaseOrderId) {
+    where.purchaseOrderId = query.purchaseOrderId;
+  }
+
+  if (query?.matchStatus) {
+    where.matchStatus = query.matchStatus;
+  }
+
+  const [invoices, totalRaw] = await Promise.all([
+    prisma.vendorInvoice.findMany({
+      where,
+      include: {
+        lineItems: true,
+        purchaseOrder: { select: { id: true, poNumber: true, title: true } },
+        vendor: { select: { id: true, companyName: true } },
+        discrepancies: { where: { deletedAt: null } },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.vendorInvoice.count({ where }),
+  ]);
+
+  const total = typeof totalRaw === "number" ? totalRaw : invoices.length;
+
+  return {
+    data: invoices,
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    },
+  };
 };
 
+/**
+ * Lists vendor invoices attached to a specific purchase order within the tenant.
+ */
 export const getVendorInvoicesByPO = async (
   purchaseOrderId: string,
   tenantId: string,
+  query?: {
+    matchStatus?: string;
+    page?: number;
+    limit?: number;
+  },
 ) => {
   const po = await prisma.purchaseOrder.findFirst({
     where: { id: purchaseOrderId, tenantId, deletedAt: null },
@@ -119,53 +288,112 @@ export const getVendorInvoicesByPO = async (
     return { error: "NOT_FOUND" as const };
   }
 
-  const invoices = await prisma.vendorInvoice.findMany({
-    where: { purchaseOrderId, tenantId, deletedAt: null },
-    include: {
-      lineItems: true,
-      purchaseOrder: { select: { id: true, poNumber: true, title: true } },
-      vendor: { select: { id: true, companyName: true } },
-      discrepancies: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const { page, limit, skip } = normalizePagination(query);
 
-  return { data: invoices };
+  const where: Record<string, unknown> = {
+    purchaseOrderId,
+    tenantId,
+    deletedAt: null,
+  };
+
+  if (query?.matchStatus) {
+    where.matchStatus = query.matchStatus;
+  }
+
+  const [invoices, totalRaw] = await Promise.all([
+    prisma.vendorInvoice.findMany({
+      where,
+      include: {
+        lineItems: true,
+        purchaseOrder: { select: { id: true, poNumber: true, title: true } },
+        vendor: { select: { id: true, companyName: true } },
+        discrepancies: { where: { deletedAt: null } },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.vendorInvoice.count({ where }),
+  ]);
+
+  const total = typeof totalRaw === "number" ? totalRaw : invoices.length;
+
+  return {
+    data: invoices,
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    },
+  };
 };
 
+/**
+ * Fetches a single vendor invoice by ID within the tenant with active children.
+ */
 export const getVendorInvoiceById = async (id: string, tenantId: string) => {
   const invoice = await prisma.vendorInvoice.findFirst({
     where: { id, tenantId, deletedAt: null },
     include: {
       lineItems: true,
-      purchaseOrder: { include: { items: true } },
+      purchaseOrder: {
+        include: {
+          items: {
+            where: { deletedAt: null },
+            orderBy: { sortOrder: "asc" },
+          },
+        },
+      },
       vendor: true,
-      discrepancies: true,
+      discrepancies: { where: { deletedAt: null } },
     },
   });
 
   if (!invoice) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: invoice };
 };
 
+/**
+ * Performs 3-way match verification against PO line items and receiving logs with atomic state transitions.
+ */
 export const performThreeWayMatch = async (
   vendorInvoiceId: string,
   tenantId: string,
   userId: string,
+  expectedPurchaseOrderId?: string,
 ) => {
   const invoice = await prisma.vendorInvoice.findFirst({
     where: { id: vendorInvoiceId, tenantId, deletedAt: null },
     include: {
       lineItems: true,
-      purchaseOrder: { include: { items: true } },
+      purchaseOrder: {
+        include: {
+          items: { where: { deletedAt: null } },
+        },
+      },
     },
   });
 
-  if (!invoice) {
-    return { error: "NOT_FOUND" };
+  if (!invoice || !invoice.purchaseOrder || invoice.purchaseOrder.deletedAt) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (
+    expectedPurchaseOrderId &&
+    invoice.purchaseOrderId !== expectedPurchaseOrderId
+  ) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (invoice.matchStatus !== "PENDING") {
+    return {
+      error: "INVALID_STATE" as const,
+      message: `Three-way match already ran for invoice in '${invoice.matchStatus}' status`,
+    };
   }
 
   const po = invoice.purchaseOrder;
@@ -194,7 +422,6 @@ export const performThreeWayMatch = async (
     loggedBy: string;
   }> = [];
 
-  // Compare each invoice line item against PO line items & receiving logs
   for (const invItem of invoice.lineItems) {
     const matchedPoItem = invItem.poItemId
       ? po.items.find((i) => i.id === invItem.poItemId)
@@ -205,8 +432,7 @@ export const performThreeWayMatch = async (
         );
 
     if (!matchedPoItem) {
-      // Unapproved line item on invoice
-      const varianceAmount = toNum(invItem.totalInvoiced);
+      const varianceAmount = roundCurrency(toNum(invItem.totalInvoiced));
       discrepanciesToCreate.push({
         tenantId,
         projectId: invoice.projectId,
@@ -236,20 +462,21 @@ export const performThreeWayMatch = async (
       continue;
     }
 
-    // 1. Price Variance Check (Invoiced Unit Price vs PO Unit Price)
     const expectedUnitPrice = toNum(matchedPoItem.unitCost);
     const actualUnitPrice = toNum(invItem.unitCostInvoiced);
     const priceDiff = actualUnitPrice - expectedUnitPrice;
 
     if (Math.abs(priceDiff) > 0.01) {
-      const totalVariance = priceDiff * toNum(invItem.quantityInvoiced);
+      const totalVariance = roundCurrency(
+        priceDiff * toNum(invItem.quantityInvoiced),
+      );
       discrepanciesToCreate.push({
         tenantId,
         projectId: invoice.projectId,
         purchaseOrderId: po.id,
         vendorInvoiceId: invoice.id,
         discrepancyType: "PRICE_VARIANCE",
-        severity: totalVariance > 500 ? "HIGH" : "MEDIUM",
+        severity: Math.abs(totalVariance) > 500 ? "HIGH" : "MEDIUM",
         status: "OPEN",
         expectedValue: expectedUnitPrice,
         actualValue: actualUnitPrice,
@@ -262,9 +489,9 @@ export const performThreeWayMatch = async (
           vendorId: invoice.vendorId,
           purchaseOrderId: po.id,
           category: "price_variance",
-          score: Math.max(
-            0,
-            100 - Math.round((priceDiff / expectedUnitPrice) * 100),
+          score: calculatePriceVarianceScore(
+            expectedUnitPrice,
+            actualUnitPrice,
           ),
           weight: 1.0,
           notes: `Unit price variance on invoice ${invoice.invoiceNumber}: expected $${expectedUnitPrice}, got $${actualUnitPrice}`,
@@ -274,20 +501,19 @@ export const performThreeWayMatch = async (
       }
     }
 
-    // 2. Quantity Mismatch Check (Invoiced Quantity vs Goods Received)
-    const qtyReceived = toNum(matchedPoItem.quantityReceived || 0);
+    const qtyReceived = toNum(matchedPoItem.quantityReceived);
     const qtyInvoiced = toNum(invItem.quantityInvoiced);
     const qtyDiff = qtyInvoiced - qtyReceived;
 
     if (qtyDiff > 0.001) {
-      const totalVariance = qtyDiff * expectedUnitPrice;
+      const totalVariance = roundCurrency(qtyDiff * expectedUnitPrice);
       discrepanciesToCreate.push({
         tenantId,
         projectId: invoice.projectId,
         purchaseOrderId: po.id,
         vendorInvoiceId: invoice.id,
         discrepancyType: "QUANTITY_MISMATCH",
-        severity: totalVariance > 1000 ? "HIGH" : "MEDIUM",
+        severity: Math.abs(totalVariance) > 1000 ? "HIGH" : "MEDIUM",
         status: "OPEN",
         expectedValue: qtyReceived,
         actualValue: qtyInvoiced,
@@ -302,7 +528,7 @@ export const performThreeWayMatch = async (
           category: "quantity_mismatch",
           score: Math.max(
             0,
-            100 - Math.round((qtyDiff / (qtyReceived || 1)) * 50),
+            100 - Math.round((qtyDiff / Math.max(qtyReceived, 1)) * 50),
           ),
           weight: 1.2,
           notes: `Quantity invoiced exceeds received quantity on invoice ${invoice.invoiceNumber}`,
@@ -313,58 +539,87 @@ export const performThreeWayMatch = async (
     }
   }
 
-  // Execute inside transaction
-  const result = await runInTransaction(async (tx) => {
-    if (discrepanciesToCreate.length > 0) {
-      await tx.receivingDiscrepancy.createMany({
-        data: discrepanciesToCreate,
+  try {
+    const result = await runInTransaction(async (tx) => {
+      const finalMatchStatus =
+        discrepanciesToCreate.length > 0 ? "DISCREPANCY_FLAGGED" : "MATCHED";
+
+      const invoiceUpdate = await tx.vendorInvoice.updateMany({
+        where: {
+          id: vendorInvoiceId,
+          tenantId,
+          deletedAt: null,
+          matchStatus: "PENDING",
+        },
+        data: {
+          matchStatus: finalMatchStatus,
+          discrepancyReason:
+            discrepanciesToCreate.length > 0
+              ? `${discrepanciesToCreate.length} 3-way match discrepancy/discrepancies flagged.`
+              : null,
+        },
       });
-    }
 
-    if (performanceLogsToCreate.length > 0) {
-      await tx.vendorPerformanceLog.createMany({
-        data: performanceLogsToCreate,
+      if (invoiceUpdate.count === 0) {
+        throw new ThreeWayMatchTxError(
+          "CONFLICT",
+          "Vendor invoice match status was modified concurrently",
+        );
+      }
+
+      if (discrepanciesToCreate.length > 0) {
+        await tx.receivingDiscrepancy.createMany({
+          data: discrepanciesToCreate,
+        });
+      }
+
+      if (performanceLogsToCreate.length > 0) {
+        await tx.vendorPerformanceLog.createMany({
+          data: performanceLogsToCreate,
+        });
+      }
+
+      if (finalMatchStatus === "MATCHED") {
+        await ledgerService.recordEntry(
+          {
+            tenantId,
+            projectId: invoice.projectId,
+            amount: toNum(invoice.totalAmount),
+            entryType: "DEBIT",
+            sourceCategory: "PURCHASE_ORDER",
+            sourceId: po.id,
+            description: `3-Way Match Verified Vendor Invoice ${invoice.invoiceNumber} for PO #${po.poNumber}`,
+            recordedBy: userId,
+          },
+          tx,
+        );
+      }
+
+      const updatedInvoice = await tx.vendorInvoice.findFirst({
+        where: { id: vendorInvoiceId, tenantId, deletedAt: null },
+        include: {
+          discrepancies: { where: { deletedAt: null } },
+          lineItems: true,
+          purchaseOrder: true,
+        },
       });
-    }
 
-    const finalMatchStatus =
-      discrepanciesToCreate.length > 0 ? "DISCREPANCY_FLAGGED" : "MATCHED";
+      if (!updatedInvoice) {
+        throw new ThreeWayMatchTxError("NOT_FOUND", "Vendor invoice not found");
+      }
 
-    const updatedInvoice = await tx.vendorInvoice.update({
-      where: { id: vendorInvoiceId },
-      data: {
-        matchStatus: finalMatchStatus,
-        discrepancyReason:
-          discrepanciesToCreate.length > 0
-            ? `${discrepanciesToCreate.length} 3-way match discrepancy/discrepancies flagged.`
-            : null,
-      },
-      include: { discrepancies: true, lineItems: true, purchaseOrder: true },
+      return updatedInvoice;
     });
 
-    if (finalMatchStatus === "MATCHED") {
-      // Record Financial Ledger DEBIT entry on 3-way matched approval
-      await ledgerService.recordEntry(
-        {
-          tenantId,
-          projectId: invoice.projectId,
-          amount: invoice.totalAmount,
-          entryType: "DEBIT",
-          sourceCategory: "PURCHASE_ORDER",
-          sourceId: po.id,
-          description: `3-Way Match Verified Vendor Invoice ${invoice.invoiceNumber} for PO #${po.poNumber}`,
-          recordedBy: userId,
-        },
-        tx,
-      );
-    }
-
-    return updatedInvoice;
-  });
-
-  return { data: result };
+    return { data: result };
+  } catch (err) {
+    return formatTxError(err);
+  }
 };
 
+/**
+ * Resolves or waives an open receiving discrepancy and auto-approves the parent invoice when all discrepancies close.
+ */
 export const resolveDiscrepancy = async (
   discrepancyId: string,
   tenantId: string,
@@ -376,71 +631,142 @@ export const resolveDiscrepancy = async (
   });
 
   if (!discrepancy) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  const updated = await runInTransaction(async (tx) => {
-    await tx.receivingDiscrepancy.updateMany({
-      where: { id: discrepancyId, tenantId, deletedAt: null },
-      data: {
-        status: resolution.status,
-        resolutionNotes: resolution.notes || null,
-        resolvedBy: userId,
-        resolvedAt: new Date(),
-      },
-    });
+  if (discrepancy.status === "RESOLVED" || discrepancy.status === "WAIVED") {
+    return {
+      error: "INVALID_STATE" as const,
+      message: `Discrepancy is already in '${discrepancy.status}' status`,
+    };
+  }
 
-    const updatedRecord = await tx.receivingDiscrepancy.findFirst({
-      where: { id: discrepancyId, tenantId, deletedAt: null },
-    });
-
-    // Check if all discrepancies for the invoice are resolved
-    if (discrepancy.vendorInvoiceId) {
-      const openRemaining = await tx.receivingDiscrepancy.count({
+  try {
+    const updated = await runInTransaction(async (tx) => {
+      const updateResult = await tx.receivingDiscrepancy.updateMany({
         where: {
-          vendorInvoiceId: discrepancy.vendorInvoiceId,
+          id: discrepancyId,
           tenantId,
           deletedAt: null,
-          status: { in: ["OPEN", "UNDER_REVIEW"] },
+          ...(discrepancy.status ? { status: discrepancy.status } : {}),
+        },
+        data: {
+          status: resolution.status,
+          resolutionNotes: resolution.notes || null,
+          resolvedBy: userId,
+          resolvedAt: new Date(),
         },
       });
 
-      if (openRemaining === 0) {
-        await tx.vendorInvoice.updateMany({
+      if (updateResult.count === 0) {
+        throw new ThreeWayMatchTxError(
+          "CONFLICT",
+          "Discrepancy was already resolved or modified concurrently",
+        );
+      }
+
+      const updatedRecord = await tx.receivingDiscrepancy.findFirst({
+        where: { id: discrepancyId, tenantId, deletedAt: null },
+      });
+
+      if (!updatedRecord) {
+        throw new ThreeWayMatchTxError("NOT_FOUND", "Discrepancy not found");
+      }
+
+      if (discrepancy.vendorInvoiceId) {
+        const openRemaining = await tx.receivingDiscrepancy.count({
           where: {
-            id: discrepancy.vendorInvoiceId,
+            vendorInvoiceId: discrepancy.vendorInvoiceId,
             tenantId,
             deletedAt: null,
+            status: { in: ["OPEN", "UNDER_REVIEW"] },
           },
-          data: { matchStatus: "APPROVED_WITH_VARIANCE" },
         });
+
+        if (openRemaining === 0) {
+          await tx.vendorInvoice.updateMany({
+            where: {
+              id: discrepancy.vendorInvoiceId,
+              tenantId,
+              deletedAt: null,
+              matchStatus: "DISCREPANCY_FLAGGED",
+            },
+            data: { matchStatus: "APPROVED_WITH_VARIANCE" },
+          });
+        }
       }
-    }
 
-    return updatedRecord;
-  });
+      return updatedRecord;
+    });
 
-  return { data: updated };
+    return { data: updated };
+  } catch (err) {
+    return formatTxError(err);
+  }
 };
 
+/**
+ * Lists receiving discrepancies for a project with tenant scoping, filtering, and pagination.
+ */
 export const getDiscrepancies = async (
   projectId: string,
   tenantId: string,
-  query: { status?: string },
+  query: {
+    status?: string;
+    severity?: string;
+    discrepancyType?: string;
+    purchaseOrderId?: string;
+    page?: number;
+    limit?: number;
+  },
 ) => {
-  const discrepancies = await prisma.receivingDiscrepancy.findMany({
-    where: {
-      projectId,
-      tenantId,
-      deletedAt: null,
-      ...(query.status && { status: query.status }),
-    },
-    include: {
-      purchaseOrder: { select: { id: true, poNumber: true, title: true } },
-      vendorInvoice: { select: { id: true, invoiceNumber: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const { page, limit, skip } = normalizePagination(query);
 
-  return { data: discrepancies };
+  const where: Record<string, unknown> = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+  };
+
+  if (query.status) {
+    where.status = query.status;
+  }
+
+  if (query.severity) {
+    where.severity = query.severity;
+  }
+
+  if (query.discrepancyType) {
+    where.discrepancyType = query.discrepancyType;
+  }
+
+  if (query.purchaseOrderId) {
+    where.purchaseOrderId = query.purchaseOrderId;
+  }
+
+  const [discrepancies, totalRaw] = await Promise.all([
+    prisma.receivingDiscrepancy.findMany({
+      where,
+      include: {
+        purchaseOrder: { select: { id: true, poNumber: true, title: true } },
+        vendorInvoice: { select: { id: true, invoiceNumber: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.receivingDiscrepancy.count({ where }),
+  ]);
+
+  const total = typeof totalRaw === "number" ? totalRaw : discrepancies.length;
+
+  return {
+    data: discrepancies,
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    },
+  };
 };
