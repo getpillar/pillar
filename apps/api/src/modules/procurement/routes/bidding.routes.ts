@@ -40,11 +40,14 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
 
-      const packages = await bidPackageService.getBidPackages(
+      const result = await bidPackageService.getBidPackages(
         tenantId,
         projectId,
       );
-      return sendSuccess(reply, packages);
+      if (!("data" in result)) {
+        return sendNotFound(reply, "Project");
+      }
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -82,12 +85,18 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId } = request.params as { projectId: string };
       const tenantId = requireTenantId(request);
 
-      const pkg = await bidPackageService.createBidPackage(
+      const result = await bidPackageService.createBidPackage(
         tenantId,
         projectId,
         request.body as CreateBidPackageData,
       );
-      return sendCreated(reply, pkg);
+      if (!("data" in result)) {
+        if (result.error === "BAD_REQUEST") {
+          return sendBadRequest(reply, "BAD_REQUEST", result.message);
+        }
+        return sendNotFound(reply, "Project");
+      }
+      return sendCreated(reply, result.data);
     },
   );
 
@@ -105,15 +114,22 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const { id } = request.params as { id: string };
+      const { projectId, id } = request.params as {
+        projectId: string;
+        id: string;
+      };
       const tenantId = requireTenantId(request);
 
-      const matrix = await bidLevelingService.getLevelingMatrix(id, tenantId);
-      if (!matrix) {
+      const result = await bidLevelingService.getLevelingMatrix(
+        id,
+        tenantId,
+        projectId,
+      );
+      if (!("data" in result)) {
         return sendNotFound(reply, "Bid package");
       }
 
-      return sendSuccess(reply, matrix);
+      return sendSuccess(reply, result.data);
     },
   );
 

@@ -11,7 +11,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
-  sendBadRequest,
+  sendConflict,
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
@@ -61,12 +61,8 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
         email: body.email === null ? undefined : body.email,
       });
 
-      if (result.error === "BAD_REQUEST") {
-        return sendBadRequest(
-          reply,
-          "BAD_REQUEST",
-          "Vendor with this email already exists",
-        );
+      if (!("data" in result)) {
+        return sendConflict(reply, "CONFLICT", result.message);
       }
 
       return sendCreated(reply, result.data);
@@ -89,7 +85,10 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
 
       const result = await VendorService.updateVendor(id, tenantId, body);
 
-      if (result.error === "NOT_FOUND") {
+      if (!("data" in result)) {
+        if (result.error === "CONFLICT") {
+          return sendConflict(reply, "CONFLICT", result.message);
+        }
         return sendNotFound(reply, "Vendor");
       }
 
@@ -112,7 +111,10 @@ export const vendorRoutes: FastifyPluginAsync = async (fastify) => {
 
       const result = await VendorService.deleteVendor(id, tenantId);
 
-      if (result.error === "NOT_FOUND") {
+      if (!("data" in result)) {
+        if (result.error === "CONFLICT") {
+          return sendConflict(reply, "CONFLICT", result.message);
+        }
         return sendNotFound(reply, "Vendor");
       }
 
