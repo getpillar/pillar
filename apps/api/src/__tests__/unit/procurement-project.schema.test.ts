@@ -433,6 +433,8 @@ describe("Projects Module Schemas", () => {
 
     expect(taskIdParamSchema.safeParse({ taskId: uuid1 }).success).toBe(true);
     expect(timelineQuerySchema.parse({ includeCompleted: "false" })).toEqual({
+      page: 1,
+      limit: 50,
       includeCompleted: false,
     });
     expect(updateTaskDatesSchema.safeParse({}).success).toBe(false);

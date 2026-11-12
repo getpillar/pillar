@@ -146,10 +146,15 @@ export type ProjectActivityQueryDTO = z.infer<
   typeof projectActivityQuerySchema
 >;
 
-export const recentActivityQuerySchema = z.object({
+export const recentActivityQuerySchema = paginationQuerySchema.extend({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type RecentActivityQueryDTO = z.infer<typeof recentActivityQuerySchema>;
+
+export const entityActivityQuerySchema = paginationQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type EntityActivityQueryDTO = z.infer<typeof entityActivityQuerySchema>;
 
 export const activityStatsQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(365).default(7),
@@ -166,7 +171,9 @@ export const DIRECTORY_FILTER_TYPES = [
 ] as const;
 
 export const projectDirectoryQuerySchema = paginationQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
   type: z.enum(DIRECTORY_FILTER_TYPES).optional(),
+  search: z.string().trim().max(200).optional(),
 });
 export type ProjectDirectoryQueryDTO = z.infer<
   typeof projectDirectoryQuerySchema
@@ -310,7 +317,8 @@ export const taskIdParamSchema = z.object({
 });
 export type TaskIdParam = z.infer<typeof taskIdParamSchema>;
 
-export const timelineQuerySchema = z.object({
+export const timelineQuerySchema = paginationQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
   includeCompleted: booleanQuerySchema.optional(),
   status: z.string().trim().max(50).optional(),
 });

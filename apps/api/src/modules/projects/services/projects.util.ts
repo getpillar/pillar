@@ -1,3 +1,4 @@
+import type { FastifyReply } from "fastify";
 import { prisma } from "@pillar/database";
 
 export interface PaginationOptions {
@@ -71,4 +72,26 @@ export async function findActiveProject(projectId: string, tenantId: string) {
     where: { id: projectId, tenantId, deletedAt: null },
     select: { id: true },
   });
+}
+
+/**
+ * Sets standardized pagination headers on list responses when metadata is available.
+ */
+export function setPaginationHeaders(
+  reply: FastifyReply,
+  pagination?: Partial<PaginationMeta> | null,
+): void {
+  if (!pagination) return;
+  if (pagination.total !== undefined) {
+    reply.header("X-Total-Count", String(pagination.total));
+  }
+  if (pagination.page !== undefined) {
+    reply.header("X-Page", String(pagination.page));
+  }
+  if (pagination.limit !== undefined) {
+    reply.header("X-Limit", String(pagination.limit));
+  }
+  if (pagination.totalPages !== undefined) {
+    reply.header("X-Total-Pages", String(pagination.totalPages));
+  }
 }

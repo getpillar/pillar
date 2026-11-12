@@ -389,6 +389,19 @@ export const createProjectContact = async (params: {
   return { data: contact };
 };
 
+export const getProjectContactById = async (id: string, tenantId: string) => {
+  const contact = await prisma.projectContact.findFirst({
+    where: { id, tenantId, deletedAt: null },
+    select: { id: true, projectId: true },
+  });
+
+  if (!contact) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  return { data: contact };
+};
+
 export const updateProjectContact = async (
   id: string,
   tenantId: string,

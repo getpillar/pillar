@@ -1,12 +1,24 @@
 import { Role } from "@pillar/shared";
-import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import {
   idParamSchema,
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
+import {
+  createActionItemSchema,
+  createMeetingSchema,
+  meetingActionParamSchema,
+  meetingListQuerySchema,
+  updateActionItemSchema,
+  updateMeetingSchema,
+} from "@/modules/projects/schemas/project.schema.js";
 import * as MeetingMinutesService from "@/modules/projects/services/meeting-minutes.service.js";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { setPaginationHeaders } from "@/modules/projects/services/projects.util.js";
+import {
+  requireProjectAccess,
+  requireRoles,
+  verifyUserProjectAccess,
+} from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -21,100 +33,95 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const attendeeSchema = z.object({
-  name: z.string(),
-  company: z.string().optional(),
-  role: z.string().optional(),
-  email: z.string().email().optional().or(z.literal("")),
-  isPresent: z.boolean().default(true),
-});
+const meetingTags = ["Projects", "Meeting Minutes"];
 
-const createMeetingSchema = z.object({
-  projectId: z.string().uuid(),
-  title: z.string().min(1),
-  meetingType: z.enum([
-    "oac",
-    "progress",
-    "safety",
-    "preconstruction",
-    "coordination",
-    "other",
-  ]),
-  date: z.string().refine((val) => !isNaN(Date.parse(val)), {
-    message: "Invalid date string",
-  }),
-  startTime: z.string().optional(),
-  endTime: z.string().optional(),
-  location: z.string().optional(),
-  attendees: z.array(attendeeSchema).optional(),
-  agenda: z.string().optional(),
-  notes: z.string().optional(),
-  status: z.enum(["draft", "published", "approved"]).default("draft"),
-});
+async function verifyMeetingAccess(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  id: string,
+  tenantId: string,
+) {
+  const result = await MeetingMinutesService.getMeetingById(id, tenantId);
+  if ("error" in result && result.error === "NOT_FOUND") {
+    sendNotFound(reply, "Meeting");
+    return null;
+  }
 
-const updateMeetingSchema = createMeetingSchema
-  .partial()
-  .omit({ projectId: true });
+  const meeting = "data" in result ? result.data : undefined;
+  if (!meeting) {
+    sendNotFound(reply, "Meeting");
+    return null;
+  }
 
-const createActionItemSchema = z.object({
-  description: z.string().min(1),
-  assignedTo: z.string().uuid().optional(),
-  assigneeName: z.string().optional(),
-  dueDate: z
-    .string()
-    .refine((val) => !isNaN(Date.parse(val)), {
-      message: "Invalid date string",
-    })
-    .optional(),
-  status: z
-    .enum(["open", "in_progress", "completed", "cancelled"])
-    .default("open"),
-  priority: z.enum(["low", "medium", "high"]).default("medium"),
-  notes: z.string().optional(),
-});
+  const hasAccess = await verifyUserProjectAccess(
+    request,
+    reply,
+    meeting.projectId,
+  );
+  if (!hasAccess) {
+    return null;
+  }
 
-const updateActionItemSchema = createActionItemSchema.partial();
-
-const meetingActionIdParamSchema = z.object({
-  id: z.string().uuid(),
-  actionId: z.string().uuid(),
-});
+  return meeting;
+}
 
 export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
+      schema: {
+        tags: meetingTags,
+        summary: "List Project Meetings",
+        params: projectIdParamSchema,
+        querystring: meetingListQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = meetingListQuerySchema.parse(request.query ?? {});
 
       const result = await MeetingMinutesService.getMeetings(
         projectId,
         tenantId,
+        query,
       );
 
       if ("error" in result) {
         return sendNotFound(reply, "Project");
       }
 
-      return sendSuccess(reply, result.data);
+      setPaginationHeaders(reply, result.data.meta);
+      return reply.status(200).send({
+        success: true as const,
+        data: result.data.items,
+        pagination: result.data.meta,
+        meta: result.data.meta,
+      });
     },
   );
 
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: meetingTags,
+        summary: "Get Meeting Minutes by ID",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const result = await MeetingMinutesService.getMeetingById(id, tenantId);
-
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Meeting");
+      const meeting = await verifyMeetingAccess(request, reply, id, tenantId);
+      if (!meeting) {
+        return;
       }
 
-      return sendSuccess(reply, result.data);
+      return sendSuccess(reply, meeting);
     },
   );
 
@@ -126,12 +133,25 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: meetingTags,
+        summary: "Create Meeting Minutes",
+        body: createMeetingSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
       const body = createMeetingSchema.parse(request.body);
+
+      const hasAccess = await verifyUserProjectAccess(
+        request,
+        reply,
+        body.projectId,
+      );
+      if (!hasAccess) {
+        return;
+      }
 
       const result = await MeetingMinutesService.createMeeting({
         ...body,
@@ -155,11 +175,22 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: meetingTags,
+        summary: "Update Meeting Minutes",
+        params: idParamSchema,
+        body: updateMeetingSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const body = updateMeetingSchema.parse(request.body);
+
+      const existing = await verifyMeetingAccess(request, reply, id, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await MeetingMinutesService.updateMeeting(
         id,
@@ -183,10 +214,20 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: meetingTags,
+        summary: "Delete Meeting Minutes",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+
+      const existing = await verifyMeetingAccess(request, reply, id, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await MeetingMinutesService.deleteMeeting(id, tenantId);
 
@@ -205,11 +246,22 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: meetingTags,
+        summary: "Publish Meeting Minutes",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+
+      const existing = await verifyMeetingAccess(request, reply, id, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await MeetingMinutesService.publishMeeting(id, tenantId);
 
@@ -233,11 +285,22 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: meetingTags,
+        summary: "Create Meeting Action Item",
+        params: idParamSchema,
+        body: createActionItemSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const body = createActionItemSchema.parse(request.body);
+
+      const existing = await verifyMeetingAccess(request, reply, id, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await MeetingMinutesService.createActionItem(
         id,
@@ -261,11 +324,22 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: meetingTags,
+        summary: "Update Meeting Action Item",
+        params: meetingActionParamSchema,
+        body: updateActionItemSchema,
+      },
     },
     async (request, reply) => {
-      const { id, actionId } = meetingActionIdParamSchema.parse(request.params);
+      const { id, actionId } = meetingActionParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const body = updateActionItemSchema.parse(request.body);
+
+      const existing = await verifyMeetingAccess(request, reply, id, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await MeetingMinutesService.updateActionItem(
         actionId,
@@ -290,10 +364,20 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: meetingTags,
+        summary: "Delete Meeting Action Item",
+        params: meetingActionParamSchema,
+      },
     },
     async (request, reply) => {
-      const { id, actionId } = meetingActionIdParamSchema.parse(request.params);
+      const { id, actionId } = meetingActionParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+
+      const existing = await verifyMeetingAccess(request, reply, id, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await MeetingMinutesService.deleteActionItem(
         actionId,

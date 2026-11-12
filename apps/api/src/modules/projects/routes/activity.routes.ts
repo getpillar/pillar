@@ -1,28 +1,41 @@
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  activityEntityParamSchema,
+  activityStatsQuerySchema,
+  entityActivityQuerySchema,
+  projectActivityQuerySchema,
+  recentActivityQuerySchema,
+} from "@/modules/projects/schemas/project.schema.js";
 import * as ActivityService from "@/modules/projects/services/activity.service.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import { setPaginationHeaders } from "@/modules/projects/services/projects.util.js";
+import { requireProjectAccess } from "@/plugins/rbac.plugin.js";
+import {
+  requireTenant,
+  requireTenantId,
+  requireUser,
+} from "@/plugins/tenant.plugin.js";
 import { sendNotFound, sendSuccess } from "@/common/utils/response.util.js";
 
-const entityParamSchema = z.object({
-  entityType: z.string().min(1),
-  entityId: z.string().uuid("Invalid entity ID"),
-});
+const activityTags = ["Projects", "Activity"];
 
 export const activityRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
+      schema: {
+        tags: activityTags,
+        summary: "Get Project Activity Log",
+        params: projectIdParamSchema,
+        querystring: projectActivityQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const {
-        entityType,
-        action,
-        page = "1",
-        limit = "50",
-      } = request.query as Record<string, string>;
+      const { entityType, action, page, limit } =
+        projectActivityQuerySchema.parse(request.query ?? {});
 
       const result = await ActivityService.getProjectActivity({
         projectId,
@@ -37,53 +50,86 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Project");
       }
 
+      setPaginationHeaders(reply, result.data.meta);
       return sendSuccess(reply, result.data);
     },
   );
 
   fastify.get(
     "/recent",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: activityTags,
+        summary: "Get Recent Tenant Activity",
+        querystring: recentActivityQuerySchema,
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const { limit = "20" } = request.query as Record<string, string>;
-
-      const result = await ActivityService.getRecentTenantActivity(
-        tenantId,
-        limit,
+      const { page, limit } = recentActivityQuerySchema.parse(
+        request.query ?? {},
       );
 
-      return sendSuccess(reply, result.data || result);
+      const result = await ActivityService.getRecentTenantActivity(tenantId, {
+        page,
+        limit,
+      });
+
+      setPaginationHeaders(reply, result.data.meta);
+      return sendSuccess(reply, result.data);
     },
   );
 
   fastify.get(
     "/entity/:entityType/:entityId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: activityTags,
+        summary: "Get Entity Activity Log",
+        params: activityEntityParamSchema,
+        querystring: entityActivityQuerySchema,
+      },
+    },
     async (request, reply) => {
-      const { entityType, entityId } = entityParamSchema.parse(request.params);
+      const { entityType, entityId } = activityEntityParamSchema.parse(
+        request.params,
+      );
+      const { page, limit } = entityActivityQuerySchema.parse(
+        request.query ?? {},
+      );
       const tenantId = requireTenantId(request);
 
       const result = await ActivityService.getEntityActivity(
         entityType,
         entityId,
         tenantId,
+        { page, limit },
       );
 
-      return sendSuccess(reply, result.data || result);
+      setPaginationHeaders(reply, result.data.meta);
+      return sendSuccess(reply, result.data);
     },
   );
 
   fastify.get(
     "/stats",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: activityTags,
+        summary: "Get Tenant Activity Statistics",
+        querystring: activityStatsQuerySchema,
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const { days = "7" } = request.query as { days?: string };
+      const { days } = activityStatsQuerySchema.parse(request.query ?? {});
 
       const result = await ActivityService.getActivityStats(tenantId, days);
 
-      return sendSuccess(reply, result.data || result);
+      return sendSuccess(reply, result.data);
     },
   );
 };
