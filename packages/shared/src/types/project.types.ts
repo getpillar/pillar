@@ -41,6 +41,38 @@ export interface Project {
   clientAccessEnabled?: boolean;
 }
 
+export const PROJECT_TYPES = [
+  "residential",
+  "commercial",
+  "renovation",
+  "land_development",
+  "mixed_use",
+] as const;
+
+export const PROJECT_STATUSES = [
+  "planning",
+  "active",
+  "on_hold",
+  "completed",
+  "cancelled",
+  "archived",
+] as const;
+
+export const PROJECT_UNARCHIVE_STATUSES = [
+  "planning",
+  "active",
+  "on_hold",
+] as const;
+
+export const PROJECT_MEMBER_ROLES = [
+  "lead",
+  "manager",
+  "member",
+  "viewer",
+] as const;
+
+export type ProjectMemberRole = (typeof PROJECT_MEMBER_ROLES)[number];
+
 export interface CreateProjectInput {
   name: string;
   description?: string;
@@ -52,10 +84,15 @@ export interface CreateProjectInput {
   country?: string;
   startDate?: string;
   targetEndDate?: string;
+  estimatedEnd?: string;
   budget?: number;
+  currency?: string;
 }
 
-export type UpdateProjectInput = Partial<CreateProjectInput>;
+export interface UpdateProjectInput extends Partial<CreateProjectInput> {
+  actualEnd?: string;
+  status?: ProjectStatus;
+}
 
 export interface CreateProjectUpdateInput {
   title: string;
@@ -71,6 +108,7 @@ export interface ProjectSummary {
   budgetSpent: number;
   budgetTotal: number;
   tasksCompleted: number;
+  tasksTotal: number;
 }
 
 export interface ScopeCreepData {

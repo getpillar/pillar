@@ -10,3 +10,7 @@ export * as MeetingMinutesService from "@/modules/projects/services/meeting-minu
 export * as ProjectUpdatesService from "@/modules/projects/services/project-updates.service.js";
 export * as ProjectService from "@/modules/projects/services/project.service.js";
 export * as TimelineService from "@/modules/projects/services/timeline.service.js";
+export * as ProjectHealthService from "@/modules/projects/services/project-health.service.js";
+export * as ScopeCreepService from "@/modules/projects/services/scope-creep.service.js";
+export * from "@/modules/projects/domain/timeline.rules.js";
+export * from "@/modules/projects/schemas/project.schema.js";

@@ -155,3 +155,46 @@ export const extractCriticalPath = (
     dependsOn: t.dependsOn,
   }));
 };
+
+export interface DependencyGraphTask {
+  id: string;
+  dependsOn?: readonly string[];
+}
+
+/**
+ * Checks whether assigning `proposedDependsOn` to `targetTaskId` creates a dependency cycle.
+ * Returns true if a direct self-dependency or transitive cycle is detected.
+ */
+export const detectDependencyCycle = (
+  tasks: readonly DependencyGraphTask[],
+  targetTaskId: string,
+  proposedDependsOn: readonly string[],
+): boolean => {
+  const dependencyMap = new Map<string, readonly string[]>();
+  for (const task of tasks) {
+    dependencyMap.set(task.id, task.dependsOn ?? []);
+  }
+  dependencyMap.set(targetTaskId, proposedDependsOn);
+
+  const visited = new Set<string>();
+  const stack = [...proposedDependsOn];
+
+  while (stack.length > 0) {
+    const currentId = stack.pop();
+    if (!currentId) {
+      continue;
+    }
+    if (currentId === targetTaskId) {
+      return true;
+    }
+    if (!visited.has(currentId)) {
+      visited.add(currentId);
+      const upstream = dependencyMap.get(currentId) ?? [];
+      for (const depId of upstream) {
+        stack.push(depId);
+      }
+    }
+  }
+
+  return false;
+};

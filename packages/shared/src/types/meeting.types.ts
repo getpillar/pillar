@@ -6,15 +6,18 @@ export interface MeetingAttendee {
   isPresent: boolean;
 }
 
-export type MeetingStatus = "draft" | "published" | "approved";
+export const MEETING_STATUSES = ["draft", "published", "approved"] as const;
+export type MeetingStatus = (typeof MEETING_STATUSES)[number];
 
-export type MeetingType =
-  | "oac"
-  | "progress"
-  | "safety"
-  | "preconstruction"
-  | "coordination"
-  | "other";
+export const MEETING_TYPES = [
+  "oac",
+  "progress",
+  "safety",
+  "preconstruction",
+  "coordination",
+  "other",
+] as const;
+export type MeetingType = (typeof MEETING_TYPES)[number];
 
 export interface MeetingMinutes {
   id: string;
@@ -38,12 +41,16 @@ export interface MeetingMinutes {
   actionItems?: MeetingActionItem[];
 }
 
-export type ActionItemStatus =
-  | "open"
-  | "in_progress"
-  | "completed"
-  | "cancelled";
-export type ActionItemPriority = "low" | "medium" | "high";
+export const ACTION_ITEM_STATUSES = [
+  "open",
+  "in_progress",
+  "completed",
+  "cancelled",
+] as const;
+export type ActionItemStatus = (typeof ACTION_ITEM_STATUSES)[number];
+
+export const ACTION_ITEM_PRIORITIES = ["low", "medium", "high"] as const;
+export type ActionItemPriority = (typeof ACTION_ITEM_PRIORITIES)[number];
 
 export interface MeetingActionItem {
   id: string;

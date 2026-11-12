@@ -24,9 +24,13 @@ export const vendorPerformanceLogSchema = z.object({
   purchaseOrderId: z.string().uuid().nullable().optional(),
   category: performanceCategorySchema,
   score: z.number().int().min(0).max(100),
-  weight: z.number().or(z.string().transform(Number)),
-  notes: z.string().nullable().optional(),
-  daysVariance: z.number().int().nullable().optional(),
+  weight: z
+    .number()
+    .min(0.1)
+    .max(10)
+    .or(z.string().transform(Number).pipe(z.number().min(0.1).max(10))),
+  notes: z.string().trim().max(5000).nullable().optional(),
+  daysVariance: z.number().int().min(-3650).max(3650).nullable().optional(),
   amountVariance: z
     .number()
     .or(z.string().transform(Number))
