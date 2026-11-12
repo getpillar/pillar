@@ -1,14 +1,18 @@
-import { Permission } from "@pillar/shared";
+import { Permission, Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import {
   requirePermissions,
   requireProjectAccess,
+  requireRoles,
 } from "@/plugins/rbac.plugin.js";
 import * as ProjectService from "@/modules/projects/services/project.service.js";
 import * as ProjectHealthService from "@/modules/projects/services/project-health.service.js";
 import * as ScopeCreepService from "@/modules/projects/services/scope-creep.service.js";
+import {
+  setPaginationHeaders,
+  type PaginationMeta,
+} from "@/modules/projects/services/projects.util.js";
 import {
   requireTenant,
   requireUser,
@@ -23,31 +27,50 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 import {
+  bulkImportProjectsSchema,
   createProjectSchema,
   updateProjectSchema,
   projectListQuerySchema,
   unarchiveProjectSchema,
 } from "@/modules/projects/schemas/project.schema.js";
 
+const projectTags = ["Projects"];
+
 export const projectRoutes: FastifyPluginAsync = async (fastify) => {
   // List projects
-  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
+  fastify.get(
+    "/",
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: projectTags,
+        summary: "List Projects",
+        querystring: projectListQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const { status, search, page, limit, includeArchived } =
+        projectListQuerySchema.parse(request.query ?? {});
 
-    const { status, search, page, limit, includeArchived } =
-      projectListQuerySchema.parse(request.query);
+      const result = await ProjectService.getProjects({
+        tenantId,
+        status,
+        search,
+        includeArchived,
+        page,
+        limit,
+      });
 
-    const result = await ProjectService.getProjects({
-      tenantId,
-      status,
-      search,
-      includeArchived,
-      page,
-      limit,
-    });
+      const paginationMeta =
+        result && typeof result === "object" && "meta" in result
+          ? (result.meta as Partial<PaginationMeta>)
+          : undefined;
+      setPaginationHeaders(reply, paginationMeta);
 
-    return sendSuccess(reply, result);
-  });
+      return sendSuccess(reply, result);
+    },
+  );
 
   // Get single project
   fastify.get(
@@ -58,12 +81,17 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireProjectAccess({ paramName: "id" }),
       ],
+      schema: {
+        tags: projectTags,
+        summary: "Get Project by ID",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const project = await ProjectService.getProjectById(id, tenantId!);
+      const project = await ProjectService.getProjectById(id, tenantId);
 
       if (!project) {
         return sendNotFound(reply, "Project");
@@ -82,6 +110,11 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireProjectAccess({ paramName: "id" }),
       ],
+      schema: {
+        tags: projectTags,
+        summary: "Get Project Scope Creep Analysis",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -105,13 +138,19 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requirePermissions([Permission.WRITE_PROJECTS]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: projectTags,
+        summary: "Bulk Import Projects",
+        body: bulkImportProjectsSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const body = z.array(createProjectSchema).parse(request.body);
+      const body = bulkImportProjectsSchema.parse(request.body);
 
       const result = await ProjectService.bulkCreateProjects(
         tenantId,
@@ -131,7 +170,13 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requirePermissions([Permission.WRITE_PROJECTS]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: projectTags,
+        summary: "Create Project",
+        body: createProjectSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
@@ -159,6 +204,12 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.WRITE_PROJECTS]),
         requireProjectAccess({ paramName: "id" }),
       ],
+      schema: {
+        tags: projectTags,
+        summary: "Update Project",
+        params: idParamSchema,
+        body: updateProjectSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -166,7 +217,7 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
 
       const body = updateProjectSchema.parse(request.body);
 
-      const result = await ProjectService.updateProject(id, tenantId!, body);
+      const result = await ProjectService.updateProject(id, tenantId, body);
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
@@ -192,15 +243,21 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
         requirePermissions([Permission.DELETE_PROJECTS]),
         requireProjectAccess({ paramName: "id" }),
       ],
+      schema: {
+        tags: projectTags,
+        summary: "Delete Project",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const result = await ProjectService.deleteProject(id, tenantId!);
+      const result = await ProjectService.deleteProject(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
@@ -229,12 +286,17 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.WRITE_PROJECTS]),
         requireProjectAccess({ paramName: "id" }),
       ],
+      schema: {
+        tags: projectTags,
+        summary: "Archive Project",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const result = await ProjectService.archiveProject(id, tenantId!);
+      const result = await ProjectService.archiveProject(id, tenantId);
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
@@ -254,17 +316,22 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requirePermissions([Permission.WRITE_PROJECTS]),
         requireProjectAccess({ paramName: "id" }),
       ],
+      schema: {
+        tags: projectTags,
+        summary: "Unarchive Project",
+        params: idParamSchema,
+        body: unarchiveProjectSchema.optional(),
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const body = unarchiveProjectSchema.safeParse(request.body);
-      const targetStatus =
-        body.success && body.data.status ? body.data.status : "active";
+      const body = unarchiveProjectSchema.parse(request.body ?? {});
+      const targetStatus = body.status ?? "active";
 
       const result = await ProjectService.unarchiveProject(
         id,
-        tenantId!,
+        tenantId,
         targetStatus,
       );
 
@@ -285,6 +352,11 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireProjectAccess({ paramName: "id" }),
       ],
+      schema: {
+        tags: projectTags,
+        summary: "Get Project Dashboard Summary",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -309,6 +381,11 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireProjectAccess({ paramName: "id" }),
       ],
+      schema: {
+        tags: projectTags,
+        summary: "Get Project Health Score",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);

@@ -1,12 +1,24 @@
 import { Role } from "@pillar/shared";
-import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import {
   idParamSchema,
   projectIdParamSchema,
 } from "@/common/schemas/common.schema.js";
+import {
+  addProjectMemberSchema,
+  createProjectContactSchema,
+  projectDirectoryQuerySchema,
+  projectMemberListQuerySchema,
+  projectMemberParamSchema,
+  updateProjectContactSchema,
+} from "@/modules/projects/schemas/project.schema.js";
 import * as DirectoryService from "@/modules/projects/services/directory.service.js";
-import { requireRoles, requireProjectAccess } from "@/plugins/rbac.plugin.js";
+import { setPaginationHeaders } from "@/modules/projects/services/projects.util.js";
+import {
+  requireRoles,
+  requireProjectAccess,
+  verifyUserProjectAccess,
+} from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -21,51 +33,51 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const createContactSchema = z.object({
-  projectId: z.string().uuid(),
-  name: z.string().min(1),
-  company: z.string().optional().nullable(),
-  role: z.string().min(1),
-  email: z.preprocess(
-    (val) => (val === "" ? null : val),
-    z.string().email().optional().nullable(),
-  ),
-  phone: z.string().optional().nullable(),
-  address: z.string().optional().nullable(),
-  notes: z.string().optional().nullable(),
-  isPrimary: z.boolean().default(false),
-});
+const directoryTags = ["Projects", "Directory"];
 
-const updateContactSchema = z.object({
-  name: z.string().min(1).optional(),
-  company: z.string().optional().nullable(),
-  role: z.string().min(1).optional(),
-  email: z.preprocess(
-    (val) => (val === "" ? null : val),
-    z.string().email().optional().nullable(),
-  ),
-  phone: z.string().optional().nullable(),
-  address: z.string().optional().nullable(),
-  notes: z.string().optional().nullable(),
-  isPrimary: z.boolean().optional(),
-});
+async function verifyContactAccess(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  id: string,
+  tenantId: string,
+) {
+  const contactResult = await DirectoryService.getProjectContactById(
+    id,
+    tenantId,
+  );
+  if ("error" in contactResult) {
+    sendNotFound(reply, "Contact");
+    return null;
+  }
+
+  const hasAccess = await verifyUserProjectAccess(
+    request,
+    reply,
+    contactResult.data.projectId,
+  );
+  if (!hasAccess) {
+    return null;
+  }
+
+  return contactResult.data;
+}
 
 export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant, requireUser, requireProjectAccess()] },
+    {
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
+      schema: {
+        tags: directoryTags,
+        summary: "Get Project Directory",
+        params: projectIdParamSchema,
+        querystring: projectDirectoryQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = z
-        .object({
-          page: z.coerce.number().int().min(1).optional(),
-          limit: z.coerce.number().int().min(1).max(100).optional(),
-          type: z
-            .enum(["all", "project_contact", "subcontractor", "team_member"])
-            .optional(),
-        })
-        .parse(request.query || {});
+      const query = projectDirectoryQuerySchema.parse(request.query ?? {});
 
       const result = await DirectoryService.getProjectDirectory(
         projectId,
@@ -73,26 +85,35 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
         query,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result) {
         return sendNotFound(reply, "Project");
       }
 
-      return sendSuccess(reply, result);
+      setPaginationHeaders(reply, result.pagination);
+      return reply.status(200).send({
+        success: true as const,
+        data: result.data,
+        pagination: result.pagination,
+        meta: result.pagination,
+      });
     },
   );
 
   fastify.get(
     "/projects/:projectId/members",
-    { preHandler: [requireTenant, requireUser, requireProjectAccess()] },
+    {
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
+      schema: {
+        tags: directoryTags,
+        summary: "Get Project Members",
+        params: projectIdParamSchema,
+        querystring: projectMemberListQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = z
-        .object({
-          page: z.coerce.number().int().min(1).default(1),
-          limit: z.coerce.number().int().min(1).max(100).default(50),
-        })
-        .parse(request.query || {});
+      const query = projectMemberListQuerySchema.parse(request.query ?? {});
 
       const result = await DirectoryService.getProjectMembers(
         projectId,
@@ -100,10 +121,11 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
         query,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result) {
         return sendNotFound(reply, "Project");
       }
 
+      setPaginationHeaders(reply, result.data.pagination);
       return sendSuccess(reply, result.data);
     },
   );
@@ -117,16 +139,17 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
         requireProjectAccess(),
       ],
+      schema: {
+        tags: directoryTags,
+        summary: "Add Project Member",
+        params: projectIdParamSchema,
+        body: addProjectMemberSchema,
+      },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const body = z
-        .object({
-          userId: z.string().uuid(),
-          role: z.string().min(1).default("member"),
-        })
-        .parse(request.body);
+      const body = addProjectMemberSchema.parse(request.body);
 
       const result = await DirectoryService.addProjectMember({
         tenantId,
@@ -139,7 +162,11 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, result.message ?? "Project");
       }
       if (result.error === "BAD_REQUEST") {
-        return sendBadRequest(reply, "BAD_REQUEST", result.message);
+        return sendBadRequest(
+          reply,
+          "BAD_REQUEST",
+          result.message ?? "Invalid member request",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -152,15 +179,19 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requireRoles([Role.Owner, Role.Admin]),
         requireProjectAccess(),
       ],
+      schema: {
+        tags: directoryTags,
+        summary: "Remove Project Member",
+        params: projectMemberParamSchema,
+      },
     },
     async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
-      const { userId } = z
-        .object({ userId: z.string().uuid() })
-        .parse(request.params);
+      const { projectId, userId } = projectMemberParamSchema.parse(
+        request.params,
+      );
       const tenantId = requireTenantId(request);
 
       const result = await DirectoryService.removeProjectMember({
@@ -173,7 +204,11 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, result.message ?? "Project Member");
       }
       if (result.error === "BAD_REQUEST") {
-        return sendBadRequest(reply, "BAD_REQUEST", result.message);
+        return sendBadRequest(
+          reply,
+          "BAD_REQUEST",
+          result.message ?? "Cannot remove member",
+        );
       }
 
       return sendNoContent(reply);
@@ -188,12 +223,25 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: directoryTags,
+        summary: "Create Project Contact",
+        body: createProjectContactSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
+      const body = createProjectContactSchema.parse(request.body);
 
-      const body = createContactSchema.parse(request.body);
+      const hasAccess = await verifyUserProjectAccess(
+        request,
+        reply,
+        body.projectId,
+      );
+      if (!hasAccess) {
+        return;
+      }
 
       const result = await DirectoryService.createProjectContact({
         ...body,
@@ -217,11 +265,22 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
       ],
+      schema: {
+        tags: directoryTags,
+        summary: "Update Project Contact",
+        params: idParamSchema,
+        body: updateProjectContactSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const body = updateContactSchema.parse(request.body);
+      const body = updateProjectContactSchema.parse(request.body);
+
+      const existing = await verifyContactAccess(request, reply, id, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await DirectoryService.updateProjectContact(
         id,
@@ -245,10 +304,20 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin]),
       ],
+      schema: {
+        tags: directoryTags,
+        summary: "Delete Project Contact",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+
+      const existing = await verifyContactAccess(request, reply, id, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await DirectoryService.deleteProjectContact(id, tenantId);
 

@@ -1,9 +1,20 @@
-import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Role } from "@pillar/shared";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  taskIdParamSchema,
+  timelineQuerySchema,
+  updateTaskDatesSchema,
+  updateTaskDependenciesSchema,
+  updateTaskProgressSchema,
+} from "@/modules/projects/schemas/project.schema.js";
 import * as TimelineService from "@/modules/projects/services/timeline.service.js";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { setPaginationHeaders } from "@/modules/projects/services/projects.util.js";
+import {
+  requireProjectAccess,
+  requireRoles,
+  verifyUserProjectAccess,
+} from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -13,49 +24,63 @@ import {
   sendSuccess,
   sendNotFound,
   sendBadRequest,
+  sendConflict,
 } from "@/common/utils/response.util.js";
 
-const taskIdParamSchema = z.object({
-  taskId: z.string().uuid("Invalid task ID"),
-});
+const timelineTags = ["Projects", "Timeline"];
 
-const updateTaskDatesSchema = z
-  .object({
-    startDate: z.string().optional(),
-    dueDate: z.string().optional(),
-  })
-  .refine(
-    (data) => data.startDate !== undefined || data.dueDate !== undefined,
-    {
-      message: "Provide startDate or dueDate",
-    },
+async function verifyTaskAccess(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  taskId: string,
+  tenantId: string,
+) {
+  const taskResult = await TimelineService.getTaskById(taskId, tenantId);
+  if ("error" in taskResult) {
+    sendNotFound(reply, "Task");
+    return null;
+  }
+
+  const hasAccess = await verifyUserProjectAccess(
+    request,
+    reply,
+    taskResult.data.projectId,
   );
+  if (!hasAccess) {
+    return null;
+  }
 
-const updateTaskDependenciesSchema = z.object({
-  dependsOn: z.array(z.string().uuid("Invalid dependency task ID")),
-});
-
-const updateTaskProgressSchema = z.object({
-  progress: z
-    .number({ required_error: "Progress is required" })
-    .min(0, "Progress must be at least 0")
-    .max(100, "Progress cannot exceed 100"),
-});
+  return taskResult.data;
+}
 
 export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
+      schema: {
+        tags: timelineTags,
+        summary: "Get Project Timeline Data",
+        params: projectIdParamSchema,
+        querystring: timelineQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = timelineQuerySchema.parse(request.query ?? {});
 
-      const result = await TimelineService.getTimelineData(projectId, tenantId);
+      const result = await TimelineService.getTimelineData(
+        projectId,
+        tenantId,
+        query,
+      );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result) {
         return sendNotFound(reply, "Project");
       }
 
+      setPaginationHeaders(reply, result.data.meta);
       return sendSuccess(reply, result.data);
     },
   );
@@ -68,11 +93,22 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: timelineTags,
+        summary: "Update Task Timeline Dates",
+        params: taskIdParamSchema,
+        body: updateTaskDatesSchema,
+      },
     },
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const body = updateTaskDatesSchema.parse(request.body);
+
+      const existing = await verifyTaskAccess(request, reply, taskId, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await TimelineService.updateTaskDates({
         taskId,
@@ -105,11 +141,22 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: timelineTags,
+        summary: "Update Task Dependencies",
+        params: taskIdParamSchema,
+        body: updateTaskDependenciesSchema,
+      },
     },
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const body = updateTaskDependenciesSchema.parse(request.body);
+
+      const existing = await verifyTaskAccess(request, reply, taskId, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await TimelineService.updateTaskDependencies({
         taskId,
@@ -126,18 +173,18 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (result.error === "INVALID_DEPENDENCIES") {
-        return sendBadRequest(
+        return sendConflict(
           reply,
           "INVALID_DEPENDENCIES",
-          "Some dependency IDs are invalid",
+          "Some dependency IDs are invalid or belong to another project",
         );
       }
 
       if (result.error === "CIRCULAR_DEPENDENCY") {
-        return sendBadRequest(
+        return sendConflict(
           reply,
           "CIRCULAR_DEPENDENCY",
-          result.message || "Task cannot depend on itself",
+          result.message || "Dependency assignment creates a cycle",
         );
       }
 
@@ -157,11 +204,22 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: timelineTags,
+        summary: "Update Task Progress",
+        params: taskIdParamSchema,
+        body: updateTaskProgressSchema,
+      },
     },
     async (request, reply) => {
       const { taskId } = taskIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const body = updateTaskProgressSchema.parse(request.body);
+
+      const existing = await verifyTaskAccess(request, reply, taskId, tenantId);
+      if (!existing) {
+        return;
+      }
 
       const result = await TimelineService.updateTaskProgress({
         taskId,
@@ -183,7 +241,14 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/projects/:projectId/critical-path",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
+      schema: {
+        tags: timelineTags,
+        summary: "Get Project Critical Path",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -200,7 +265,14 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/projects/:projectId/overdue",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
+      schema: {
+        tags: timelineTags,
+        summary: "Get Project Overdue Tasks",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);

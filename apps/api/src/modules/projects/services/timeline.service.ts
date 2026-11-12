@@ -90,6 +90,19 @@ export const getTimelineData = async (
   };
 };
 
+export const getTaskById = async (taskId: string, tenantId: string) => {
+  const task = await prisma.task.findFirst({
+    where: { id: taskId, tenantId, deletedAt: null },
+    select: { id: true, projectId: true },
+  });
+
+  if (!task) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  return { data: task };
+};
+
 export const updateTaskDates = async (params: {
   taskId: string;
   tenantId: string;

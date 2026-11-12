@@ -1,9 +1,17 @@
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import { Role } from "@pillar/shared";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  createProjectUpdateSchema,
+  projectUpdatesQuerySchema,
+} from "@/modules/projects/schemas/project.schema.js";
 import * as ProjectUpdatesService from "@/modules/projects/services/project-updates.service.js";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { setPaginationHeaders } from "@/modules/projects/services/projects.util.js";
+import {
+  requireProjectAccess,
+  requireRoles,
+  verifyUserProjectAccess,
+} from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -11,45 +19,49 @@ import {
   requireUserId,
 } from "@/plugins/tenant.plugin.js";
 import {
-  sendSuccess,
   sendCreated,
   sendNotFound,
-  sendBadRequest,
+  sendForbidden,
 } from "@/common/utils/response.util.js";
 
-const createUpdateSchema = z.object({
-  title: z.string().min(3),
-  body: z.string().min(3),
-  audience: z.enum(["internal", "client"]).optional(),
-});
-
-const listQuerySchema = z.object({
-  audience: z.enum(["internal", "client"]).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-});
+const projectUpdateTags = ["Projects", "Project Updates"];
 
 export const projectUpdateRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/updates",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
+      schema: {
+        tags: projectUpdateTags,
+        summary: "List Project Updates",
+        params: projectIdParamSchema,
+        querystring: projectUpdatesQuerySchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-
-      const query = listQuerySchema.parse(request.query);
+      const query = projectUpdatesQuerySchema.parse(request.query ?? {});
 
       const result = await ProjectUpdatesService.getProjectUpdates({
         projectId,
         tenantId,
         audience: query.audience,
+        page: query.page,
         limit: query.limit,
       });
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result) {
         return sendNotFound(reply, "Project");
       }
 
-      return sendSuccess(reply, result.data);
+      setPaginationHeaders(reply, result.data.meta);
+      return reply.status(200).send({
+        success: true as const,
+        data: result.data.items,
+        pagination: result.data.meta,
+        meta: result.data.meta,
+      });
     },
   );
 
@@ -59,15 +71,30 @@ export const projectUpdateRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         requireTenant,
         requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requireProjectAccess(),
       ],
+      schema: {
+        tags: projectUpdateTags,
+        summary: "Create Project Update",
+        params: projectIdParamSchema,
+        body: createProjectUpdateSchema,
+      },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
+      const body = createProjectUpdateSchema.parse(request.body);
 
-      const body = createUpdateSchema.parse(request.body);
+      const hasAccess = await verifyUserProjectAccess(
+        request,
+        reply,
+        projectId,
+      );
+      if (!hasAccess) {
+        return;
+      }
 
       const result = await ProjectUpdatesService.createProjectUpdate({
         projectId,
@@ -79,7 +106,7 @@ export const projectUpdateRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       if (result.error === "FORBIDDEN") {
-        return sendBadRequest(reply, "FORBIDDEN", "Insufficient permissions");
+        return sendForbidden(reply, "FORBIDDEN", "Insufficient permissions");
       }
 
       if (result.error === "NOT_FOUND") {
