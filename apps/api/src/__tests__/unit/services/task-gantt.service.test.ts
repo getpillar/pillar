@@ -172,6 +172,9 @@ describe("Task Gantt & Progress Tracking Service", () => {
 
   describe("Timeline & Critical Path", () => {
     it("should extract critical path tasks connected by dependencies", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+      } as any);
       vi.mocked(prisma.task.findMany).mockResolvedValue([
         {
           id: "t1",
@@ -198,8 +201,11 @@ describe("Task Gantt & Progress Tracking Service", () => {
 
       const result = await TimelineService.getCriticalPath(projectId, tenantId);
 
-      expect(result.data.criticalPath).toBeDefined();
-      expect(result.data.criticalPath.length).toBeGreaterThan(0);
+      expect("data" in result && result.data).toBeTruthy();
+      if ("data" in result && result.data) {
+        expect(result.data.criticalPath).toBeDefined();
+        expect(result.data.criticalPath.length).toBeGreaterThan(0);
+      }
     });
   });
 
@@ -221,7 +227,7 @@ describe("Task Gantt & Progress Tracking Service", () => {
 
       expect(result.data).toBeDefined();
       expect(prisma.task.updateMany).toHaveBeenCalledWith({
-        where: { id: "task-completed", tenantId },
+        where: { id: "task-completed", tenantId, deletedAt: null },
         data: {
           progressPercent: 50,
           status: "in_progress",
@@ -229,7 +235,7 @@ describe("Task Gantt & Progress Tracking Service", () => {
         },
       });
       expect(prisma.task.findFirst).toHaveBeenCalledWith({
-        where: { id: "task-completed", tenantId },
+        where: { id: "task-completed", tenantId, deletedAt: null },
       });
     });
 
@@ -250,7 +256,7 @@ describe("Task Gantt & Progress Tracking Service", () => {
 
       expect(result.data).toBeDefined();
       expect(prisma.task.updateMany).toHaveBeenCalledWith({
-        where: { id: "task-100", tenantId },
+        where: { id: "task-100", tenantId, deletedAt: null },
         data: expect.objectContaining({
           progressPercent: 100,
           status: "completed",
@@ -259,13 +265,19 @@ describe("Task Gantt & Progress Tracking Service", () => {
     });
 
     it("should scope updateTaskDates findFirst and updateMany to tenantId", async () => {
+      vi.mocked(prisma.task.findFirst)
+        .mockResolvedValueOnce({
+          id: "task-dates",
+          startDate: new Date("2026-08-25"),
+          dueDate: new Date("2026-09-20"),
+        } as any)
+        .mockResolvedValueOnce({
+          id: "task-dates",
+          tenantId,
+          startDate: new Date("2026-09-01"),
+          dueDate: new Date("2026-09-10"),
+        } as any);
       vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 });
-      vi.mocked(prisma.task.findFirst).mockResolvedValue({
-        id: "task-dates",
-        tenantId,
-        startDate: new Date("2026-09-01"),
-        dueDate: new Date("2026-09-10"),
-      } as any);
 
       const result = await TimelineService.updateTaskDates({
         taskId: "task-dates",
@@ -276,14 +288,14 @@ describe("Task Gantt & Progress Tracking Service", () => {
 
       expect(result.data).toBeDefined();
       expect(prisma.task.updateMany).toHaveBeenCalledWith({
-        where: { id: "task-dates", tenantId },
+        where: { id: "task-dates", tenantId, deletedAt: null },
         data: {
           startDate: expect.any(Date),
           dueDate: expect.any(Date),
         },
       });
-      expect(prisma.task.findFirst).toHaveBeenCalledWith({
-        where: { id: "task-dates", tenantId },
+      expect(prisma.task.findFirst).toHaveBeenLastCalledWith({
+        where: { id: "task-dates", tenantId, deletedAt: null },
       });
     });
   });

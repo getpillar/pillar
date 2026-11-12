@@ -14,6 +14,7 @@ import {
   requireUserId,
 } from "@/plugins/tenant.plugin.js";
 import {
+  sendBadRequest,
   sendSuccess,
   sendCreated,
   sendNotFound,
@@ -91,6 +92,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
         projectId,
         tenantId,
       );
+
+      if ("error" in result) {
+        return sendNotFound(reply, "Project");
+      }
 
       return sendSuccess(reply, result.data);
     },
@@ -210,6 +215,10 @@ export const meetingMinutesRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Meeting");
+      }
+
+      if (result.error === "INVALID_STATE") {
+        return sendBadRequest(reply, "INVALID_STATE", result.message);
       }
 
       return sendSuccess(reply, result.data);

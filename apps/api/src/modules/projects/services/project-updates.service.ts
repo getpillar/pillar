@@ -1,39 +1,60 @@
 import { prisma } from "@pillar/database";
+import { Role } from "@pillar/shared";
 import { notifyUsers } from "@/common/integrations/notifications.js";
+import {
+  buildPaginationMeta,
+  findActiveProject,
+  normalizePagination,
+} from "@/modules/projects/services/projects.util.js";
 
-const allowedRoles = new Set(["owner", "admin", "manager"]);
+const allowedRoles = new Set<string>([Role.Owner, Role.Admin, Role.Manager]);
 
 export const getProjectUpdates = async (params: {
   projectId: string;
   tenantId: string;
   audience?: string;
+  page?: number;
   limit?: number;
 }) => {
-  const { projectId, tenantId, audience, limit = 50 } = params;
+  const { projectId, tenantId, audience } = params;
 
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
-    select: { id: true },
-  });
+  const project = await findActiveProject(projectId, tenantId);
 
   if (!project) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  const updates = await prisma.projectUpdate.findMany({
-    where: {
-      projectId,
-      tenantId,
-      ...(audience ? { audience } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    include: {
-      author: { select: { id: true, name: true, avatarUrl: true } },
-    },
-  });
+  const { page, limit, skip } = normalizePagination(
+    { page: params.page, limit: params.limit },
+    { limit: 20 },
+  );
 
-  return { data: updates };
+  const where = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+    ...(audience ? { audience } : {}),
+  };
+
+  const [updates, total] = await Promise.all([
+    prisma.projectUpdate.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+      include: {
+        author: { select: { id: true, name: true, avatarUrl: true } },
+      },
+    }),
+    prisma.projectUpdate.count({ where }),
+  ]);
+
+  return {
+    data: {
+      items: updates,
+      meta: buildPaginationMeta(page, limit, total),
+    },
+  };
 };
 
 export const createProjectUpdate = async (params: {
@@ -59,16 +80,16 @@ export const createProjectUpdate = async (params: {
   });
 
   if (!membership || !allowedRoles.has(membership.role)) {
-    return { error: "FORBIDDEN" };
+    return { error: "FORBIDDEN" as const };
   }
 
   const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
+    where: { id: projectId, tenantId, deletedAt: null },
     select: { id: true, name: true, createdBy: true },
   });
 
   if (!project) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const update = await prisma.projectUpdate.create({

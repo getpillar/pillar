@@ -1,38 +1,71 @@
 import { prisma } from "@pillar/database";
+import type { Prisma } from "@pillar/database";
 import {
+  detectDependencyCycle,
   generateTimelineData,
   extractCriticalPath,
 } from "@/modules/projects/domain/timeline.rules.js";
+import {
+  buildPaginationMeta,
+  findActiveProject,
+  normalizePagination,
+} from "@/modules/projects/services/projects.util.js";
 
-export const getTimelineData = async (projectId: string, tenantId: string) => {
+export const getTimelineData = async (
+  projectId: string,
+  tenantId: string,
+  options?: {
+    page?: number;
+    limit?: number;
+    includeCompleted?: boolean;
+    status?: string;
+  },
+) => {
   const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
+    where: { id: projectId, tenantId, deletedAt: null },
     select: { id: true, name: true, startDate: true, estimatedEnd: true },
   });
 
   if (!project) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  const tasks = await prisma.task.findMany({
-    where: { projectId, tenantId },
-    select: {
-      id: true,
-      parentId: true,
-      title: true,
-      status: true,
-      startDate: true,
-      dueDate: true,
-      progressPercent: true,
-      dependsOn: true,
-      color: true,
-      assignee: { select: { id: true, name: true } },
-      subcontractor: { select: { id: true, companyName: true } },
-      subtasks: { select: { id: true }, where: { deletedAt: null } },
-    },
-    orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }],
-    take: 50,
-  });
+  const { page, limit, skip } = normalizePagination(options, { limit: 50 });
+
+  const where: Prisma.TaskWhereInput = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+    ...(options?.status
+      ? { status: options.status }
+      : options?.includeCompleted === false
+        ? { status: { not: "completed" } }
+        : {}),
+  };
+
+  const [tasks, total] = await Promise.all([
+    prisma.task.findMany({
+      where,
+      select: {
+        id: true,
+        parentId: true,
+        title: true,
+        status: true,
+        startDate: true,
+        dueDate: true,
+        progressPercent: true,
+        dependsOn: true,
+        color: true,
+        assignee: { select: { id: true, name: true } },
+        subcontractor: { select: { id: true, companyName: true } },
+        subtasks: { select: { id: true }, where: { deletedAt: null } },
+      },
+      orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }],
+      skip,
+      take: limit,
+    }),
+    prisma.task.count({ where }),
+  ]);
 
   const formattedTasks = tasks.map((t) => ({
     id: t.id,
@@ -42,7 +75,7 @@ export const getTimelineData = async (projectId: string, tenantId: string) => {
     startDate: t.startDate,
     dueDate: t.dueDate,
     progressPercent: t.progressPercent,
-    dependsOn: t.dependsOn as string[],
+    dependsOn: Array.isArray(t.dependsOn) ? (t.dependsOn as string[]) : [],
     color: t.color,
     assigneeName: t.assignee?.name || null,
     subcontractorName: t.subcontractor?.companyName || null,
@@ -50,7 +83,10 @@ export const getTimelineData = async (projectId: string, tenantId: string) => {
   }));
 
   return {
-    data: generateTimelineData(project, formattedTasks),
+    data: {
+      ...generateTimelineData(project, formattedTasks),
+      meta: buildPaginationMeta(page, limit, total),
+    },
   };
 };
 
@@ -63,11 +99,37 @@ export const updateTaskDates = async (params: {
   const { taskId, tenantId, startDate, dueDate } = params;
 
   if (!startDate && !dueDate) {
-    return { error: "INVALID_INPUT" };
+    return {
+      error: "INVALID_INPUT" as const,
+      message: "Provide startDate or dueDate",
+    };
+  }
+
+  const existing = await prisma.task.findFirst({
+    where: { id: taskId, tenantId, deletedAt: null },
+    select: { id: true, startDate: true, dueDate: true },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const effectiveStart = startDate ? new Date(startDate) : existing.startDate;
+  const effectiveDue = dueDate ? new Date(dueDate) : existing.dueDate;
+
+  if (
+    effectiveStart &&
+    effectiveDue &&
+    effectiveDue.getTime() < effectiveStart.getTime()
+  ) {
+    return {
+      error: "INVALID_INPUT" as const,
+      message: "Due date cannot be earlier than start date",
+    };
   }
 
   const result = await prisma.task.updateMany({
-    where: { id: taskId, tenantId },
+    where: { id: taskId, tenantId, deletedAt: null },
     data: {
       ...(startDate && { startDate: new Date(startDate) }),
       ...(dueDate && { dueDate: new Date(dueDate) }),
@@ -75,11 +137,11 @@ export const updateTaskDates = async (params: {
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const updated = await prisma.task.findFirst({
-    where: { id: taskId, tenantId },
+    where: { id: taskId, tenantId, deletedAt: null },
   });
 
   return { data: updated };
@@ -93,35 +155,75 @@ export const updateTaskDependencies = async (params: {
   const { taskId, tenantId, dependsOn } = params;
 
   if (!Array.isArray(dependsOn)) {
-    return { error: "INVALID_INPUT" };
+    return { error: "INVALID_INPUT" as const };
   }
 
-  if (dependsOn.length > 0) {
+  const uniqueDependsOn = Array.from(new Set(dependsOn));
+
+  const task = await prisma.task.findFirst({
+    where: { id: taskId, tenantId, deletedAt: null },
+    select: { id: true, projectId: true },
+  });
+
+  if (!task) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (uniqueDependsOn.includes(taskId)) {
+    return {
+      error: "CIRCULAR_DEPENDENCY" as const,
+      message: "Task cannot depend on itself",
+    };
+  }
+
+  if (uniqueDependsOn.length > 0) {
     const existing = await prisma.task.findMany({
-      where: { id: { in: dependsOn }, tenantId },
+      where: {
+        id: { in: uniqueDependsOn },
+        projectId: task.projectId,
+        tenantId,
+        deletedAt: null,
+      },
       select: { id: true },
     });
 
-    if (existing.length !== dependsOn.length) {
-      return { error: "INVALID_DEPENDENCIES" };
+    if (existing.length !== uniqueDependsOn.length) {
+      return { error: "INVALID_DEPENDENCIES" as const };
     }
 
-    if (dependsOn.includes(taskId)) {
-      return { error: "CIRCULAR_DEPENDENCY" };
+    const projectTasks = await prisma.task.findMany({
+      where: {
+        projectId: task.projectId,
+        tenantId,
+        deletedAt: null,
+      },
+      select: { id: true, dependsOn: true },
+    });
+
+    const graphTasks = projectTasks.map((t) => ({
+      id: t.id,
+      dependsOn: Array.isArray(t.dependsOn) ? (t.dependsOn as string[]) : [],
+    }));
+
+    if (detectDependencyCycle(graphTasks, taskId, uniqueDependsOn)) {
+      return {
+        error: "CIRCULAR_DEPENDENCY" as const,
+        message: "Dependency assignment creates a cycle",
+      };
     }
   }
 
   const result = await prisma.task.updateMany({
-    where: { id: taskId, tenantId },
-    data: { dependsOn },
+    where: { id: taskId, tenantId, deletedAt: null },
+    data: { dependsOn: uniqueDependsOn },
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const updated = await prisma.task.findFirst({
-    where: { id: taskId, tenantId },
+    where: { id: taskId, tenantId, deletedAt: null },
   });
 
   return { data: updated };
@@ -134,11 +236,18 @@ export const updateTaskProgress = async (params: {
 }) => {
   const { taskId, tenantId, progress } = params;
 
-  if (typeof progress !== "number" || progress < 0 || progress > 100) {
-    return { error: "INVALID_INPUT" };
+  if (
+    typeof progress !== "number" ||
+    !Number.isFinite(progress) ||
+    progress < 0 ||
+    progress > 100
+  ) {
+    return { error: "INVALID_INPUT" as const };
   }
 
-  const updateData: Record<string, unknown> = { progressPercent: progress };
+  const updateData: Prisma.TaskUpdateManyMutationInput = {
+    progressPercent: progress,
+  };
 
   if (progress === 100) {
     updateData.status = "completed";
@@ -152,24 +261,34 @@ export const updateTaskProgress = async (params: {
   }
 
   const result = await prisma.task.updateMany({
-    where: { id: taskId, tenantId },
+    where: { id: taskId, tenantId, deletedAt: null },
     data: updateData,
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const updated = await prisma.task.findFirst({
-    where: { id: taskId, tenantId },
+    where: { id: taskId, tenantId, deletedAt: null },
   });
 
   return { data: updated };
 };
 
 export const getCriticalPath = async (projectId: string, tenantId: string) => {
+  const project = await findActiveProject(projectId, tenantId);
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
   const tasks = await prisma.task.findMany({
-    where: { projectId, tenantId, status: { not: "completed" } },
+    where: {
+      projectId,
+      tenantId,
+      deletedAt: null,
+      status: { not: "completed" },
+    },
     select: {
       id: true,
       title: true,
@@ -185,7 +304,7 @@ export const getCriticalPath = async (projectId: string, tenantId: string) => {
     id: t.id,
     title: t.title,
     dueDate: t.dueDate,
-    dependsOn: t.dependsOn as string[],
+    dependsOn: Array.isArray(t.dependsOn) ? (t.dependsOn as string[]) : [],
     status: t.status,
   }));
 
@@ -197,12 +316,18 @@ export const getCriticalPath = async (projectId: string, tenantId: string) => {
 };
 
 export const getOverdueTasks = async (projectId: string, tenantId: string) => {
+  const project = await findActiveProject(projectId, tenantId);
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
   const now = new Date();
 
   const overdue = await prisma.task.findMany({
     where: {
       projectId,
       tenantId,
+      deletedAt: null,
       status: { not: "completed" },
       dueDate: { lt: now },
     },

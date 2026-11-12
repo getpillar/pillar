@@ -1,6 +1,14 @@
 import { prisma } from "@pillar/database";
+import { PROJECT_MEMBER_ROLES } from "@pillar/shared";
 import { logger } from "@/common/logger.js";
 import { invalidateProjectAccessCache } from "@/plugins/rbac.plugin.js";
+import {
+  buildPaginationMeta,
+  findActiveProject,
+  normalizePagination,
+} from "@/modules/projects/services/projects.util.js";
+
+const VALID_MEMBER_ROLES = new Set<string>(PROJECT_MEMBER_ROLES);
 
 export const getProjectDirectory = async (
   projectId: string,
@@ -9,23 +17,22 @@ export const getProjectDirectory = async (
     page?: number;
     limit?: number;
     type?: "all" | "project_contact" | "subcontractor" | "team_member";
+    search?: string;
   },
 ) => {
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
-  });
+  const project = await findActiveProject(projectId, tenantId);
 
   if (!project) {
     logger.warn(
       { projectId, tenantId },
       "Project not found when fetching directory",
     );
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  const page = Math.max(1, options?.page ?? 1);
-  const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
+  const { page, limit, skip } = normalizePagination(options, { limit: 50 });
   const type = options?.type ?? "all";
+  const search = options?.search?.trim().toLowerCase();
 
   const fetchContacts = type === "all" || type === "project_contact";
   const fetchSubcontractors = type === "all" || type === "subcontractor";
@@ -36,14 +43,12 @@ export const getProjectDirectory = async (
       ? prisma.projectContact.findMany({
           where: { projectId, tenantId, deletedAt: null },
           orderBy: { name: "asc" },
-          take: 100,
         })
       : Promise.resolve([]),
     fetchSubcontractors
       ? prisma.subcontractor.findMany({
-          where: { tenantId, isActive: true },
+          where: { tenantId, isActive: true, deletedAt: null },
           orderBy: { companyName: "asc" },
-          take: 100,
         })
       : Promise.resolve([]),
     fetchMembers
@@ -55,7 +60,6 @@ export const getProjectDirectory = async (
             },
           },
           orderBy: { user: { name: "asc" } },
-          take: 100,
         })
       : Promise.resolve([]),
   ]);
@@ -63,7 +67,7 @@ export const getProjectDirectory = async (
   const allDirectory = [
     ...projectContacts.map((c) => ({
       id: c.id,
-      type: "project_contact",
+      type: "project_contact" as const,
       name: c.name,
       company: c.company,
       role: c.role,
@@ -75,7 +79,7 @@ export const getProjectDirectory = async (
     })),
     ...subcontractors.map((s) => ({
       id: s.id,
-      type: "subcontractor",
+      type: "subcontractor" as const,
       name: s.contactName || s.companyName,
       company: s.companyName,
       role: s.trade || "Subcontractor",
@@ -87,7 +91,7 @@ export const getProjectDirectory = async (
     })),
     ...members.map((m) => ({
       id: m.userId,
-      type: "team_member",
+      type: "team_member" as const,
       name: m.user.name,
       company: "Internal",
       role: m.role,
@@ -99,18 +103,20 @@ export const getProjectDirectory = async (
     })),
   ];
 
-  const total = allDirectory.length;
-  const skip = (page - 1) * limit;
-  const paginatedDirectory = allDirectory.slice(skip, skip + limit);
+  const filteredDirectory = search
+    ? allDirectory.filter((entry) =>
+        [entry.name, entry.company, entry.role, entry.email]
+          .filter(Boolean)
+          .some((val) => String(val).toLowerCase().includes(search)),
+      )
+    : allDirectory;
+
+  const total = filteredDirectory.length;
+  const paginatedDirectory = filteredDirectory.slice(skip, skip + limit);
 
   return {
     data: paginatedDirectory,
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-    },
+    pagination: buildPaginationMeta(page, limit, total),
   };
 };
 
@@ -120,7 +126,7 @@ export const getProjectMembers = async (
   options?: { page?: number; limit?: number },
 ) => {
   const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
+    where: { id: projectId, tenantId, deletedAt: null },
     select: { id: true, createdBy: true },
   });
 
@@ -132,9 +138,7 @@ export const getProjectMembers = async (
     return { error: "NOT_FOUND" as const };
   }
 
-  const page = Math.max(1, options?.page ?? 1);
-  const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = normalizePagination(options, { limit: 50 });
 
   const where = { projectId, tenantId, deletedAt: null };
 
@@ -230,10 +234,14 @@ export const addProjectMember = async (params: {
 }) => {
   const { tenantId, projectId, userId, role = "member" } = params;
 
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId, deletedAt: null },
-    select: { id: true },
-  });
+  if (!VALID_MEMBER_ROLES.has(role)) {
+    return {
+      error: "BAD_REQUEST" as const,
+      message: `Invalid member role. Must be one of: ${PROJECT_MEMBER_ROLES.join(", ")}`,
+    };
+  }
+
+  const project = await findActiveProject(projectId, tenantId);
 
   if (!project) {
     return { error: "NOT_FOUND" as const, message: "Project not found" };
@@ -299,6 +307,11 @@ export const removeProjectMember = async (params: {
 }) => {
   const { tenantId, projectId, userId } = params;
 
+  const project = await findActiveProject(projectId, tenantId);
+  if (!project) {
+    return { error: "NOT_FOUND" as const, message: "Project not found" };
+  }
+
   const existing = await prisma.projectMember.findFirst({
     where: { projectId, tenantId, userId, deletedAt: null },
   });
@@ -307,8 +320,26 @@ export const removeProjectMember = async (params: {
     return { error: "NOT_FOUND" as const, message: "Project member not found" };
   }
 
-  await prisma.projectMember.update({
-    where: { id: existing.id },
+  if (existing.role === "lead") {
+    const otherLeadCount = await prisma.projectMember.count({
+      where: {
+        projectId,
+        tenantId,
+        role: "lead",
+        deletedAt: null,
+        userId: { not: userId },
+      },
+    });
+    if (otherLeadCount === 0) {
+      return {
+        error: "BAD_REQUEST" as const,
+        message: "Cannot remove the last project lead",
+      };
+    }
+  }
+
+  await prisma.projectMember.updateMany({
+    where: { id: existing.id, tenantId, deletedAt: null },
     data: { deletedAt: new Date() },
   });
 
@@ -333,16 +364,14 @@ export const createProjectContact = async (params: {
 }) => {
   const { tenantId, userId, ...data } = params;
 
-  const project = await prisma.project.findFirst({
-    where: { id: data.projectId, tenantId },
-  });
+  const project = await findActiveProject(data.projectId, tenantId);
 
   if (!project) {
     logger.warn(
       { projectId: data.projectId, tenantId },
       "Project not found when creating project contact",
     );
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const contact = await prisma.projectContact.create({
@@ -365,21 +394,21 @@ export const updateProjectContact = async (
   tenantId: string,
   data: Record<string, unknown>,
 ) => {
-  const existing = await prisma.projectContact.findFirst({
-    where: { id, tenantId },
+  const result = await prisma.projectContact.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data,
   });
 
-  if (!existing) {
+  if (result.count === 0) {
     logger.warn(
       { contactId: id, tenantId },
       "Project contact not found when updating",
     );
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  const contact = await prisma.projectContact.update({
-    where: { id },
-    data,
+  const contact = await prisma.projectContact.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
   logger.info({ contactId: id }, "Project contact updated");
@@ -387,8 +416,9 @@ export const updateProjectContact = async (
 };
 
 export const deleteProjectContact = async (id: string, tenantId: string) => {
-  const result = await prisma.projectContact.deleteMany({
-    where: { id, tenantId },
+  const result = await prisma.projectContact.updateMany({
+    where: { id, tenantId, deletedAt: null },
+    data: { deletedAt: new Date() },
   });
 
   if (result.count === 0) {
@@ -396,7 +426,7 @@ export const deleteProjectContact = async (id: string, tenantId: string) => {
       { contactId: id, tenantId },
       "Project contact not found when deleting",
     );
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   logger.info({ contactId: id }, "Project contact deleted");

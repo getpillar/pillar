@@ -1,6 +1,11 @@
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
 import { logger } from "@/common/logger.js";
+import {
+  buildPaginationMeta,
+  findActiveProject,
+  normalizePagination,
+} from "@/modules/projects/services/projects.util.js";
 export function formatActivityDescription(
   action: string,
   entityType: string,
@@ -36,21 +41,25 @@ export const getProjectActivity = async (params: {
   tenantId: string;
   entityType?: string;
   action?: string;
-  page?: string;
-  limit?: string;
+  page?: string | number;
+  limit?: string | number;
 }) => {
-  const {
-    projectId,
-    tenantId,
-    entityType,
-    action,
-    page = "1",
-    limit = "50",
-  } = params;
+  const { projectId, tenantId, entityType, action } = params;
 
-  const where = {
+  const project = await findActiveProject(projectId, tenantId);
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const { page, limit, skip } = normalizePagination(
+    { page: params.page, limit: params.limit },
+    { page: 1, limit: 50 },
+  );
+
+  const where: Prisma.ActivityLogWhereInput = {
     projectId,
     tenantId,
+    deletedAt: null,
     ...(entityType && { entityType }),
     ...(action && { action }),
   };
@@ -58,8 +67,8 @@ export const getProjectActivity = async (params: {
   const [activities, total] = await Promise.all([
     prisma.activityLog.findMany({
       where,
-      skip: (parseInt(page) - 1) * parseInt(limit),
-      take: Math.min(parseInt(limit), 100),
+      skip,
+      take: limit,
       orderBy: { createdAt: "desc" },
       include: {
         user: { select: { id: true, name: true, avatarUrl: true } },
@@ -75,41 +84,59 @@ export const getProjectActivity = async (params: {
         changes: a.changes as Record<string, unknown>,
         metadata: a.metadata as Record<string, unknown>,
       })),
-      meta: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        total,
-        totalPages: Math.ceil(total / parseInt(limit)),
-      },
+      meta: buildPaginationMeta(page, limit, total),
     },
   };
 };
 
 export const getRecentTenantActivity = async (
   tenantId: string,
-  limit = "20",
+  limitOrOptions:
+    | string
+    | number
+    | { page?: string | number; limit?: string | number } = "20",
 ) => {
-  const activities = await prisma.activityLog.findMany({
-    where: { tenantId },
-    take: Math.min(parseInt(limit), 100),
-    orderBy: { createdAt: "desc" },
-    include: {
-      user: { select: { id: true, name: true, avatarUrl: true } },
-      project: { select: { id: true, name: true } },
-    },
+  const paginationInput =
+    typeof limitOrOptions === "object" && limitOrOptions !== null
+      ? limitOrOptions
+      : { page: 1, limit: limitOrOptions };
+  const { page, limit, skip } = normalizePagination(paginationInput, {
+    limit: 20,
   });
 
+  const where: Prisma.ActivityLogWhereInput = {
+    tenantId,
+    deletedAt: null,
+  };
+
+  const [activities, total] = await Promise.all([
+    prisma.activityLog.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: { select: { id: true, name: true, avatarUrl: true } },
+        project: { select: { id: true, name: true } },
+      },
+    }),
+    prisma.activityLog.count({ where }),
+  ]);
+
   return {
-    data: activities.map((a) => ({
-      ...a,
-      changes: a.changes as Record<string, unknown>,
-      description: formatActivityDescription(
-        a.action,
-        a.entityType,
-        a.entityName,
-        (a.changes as Record<string, object>) || {},
-      ),
-    })),
+    data: {
+      items: activities.map((a) => ({
+        ...a,
+        changes: a.changes as Record<string, unknown>,
+        description: formatActivityDescription(
+          a.action,
+          a.entityType,
+          a.entityName,
+          (a.changes as Record<string, object>) || {},
+        ),
+      })),
+      meta: buildPaginationMeta(page, limit, total),
+    },
   };
 };
 
@@ -117,54 +144,88 @@ export const getEntityActivity = async (
   entityType: string,
   entityId: string,
   tenantId: string,
+  options?: { page?: string | number; limit?: string | number },
 ) => {
-  const activities = await prisma.activityLog.findMany({
-    where: { entityType, entityId, tenantId },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
-  });
+  const { page, limit, skip } = normalizePagination(options, { limit: 50 });
+
+  const where: Prisma.ActivityLogWhereInput = {
+    entityType,
+    entityId,
+    tenantId,
+    deletedAt: null,
+  };
+
+  const [activities, total] = await Promise.all([
+    prisma.activityLog.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+      include: { user: { select: { id: true, name: true, avatarUrl: true } } },
+    }),
+    prisma.activityLog.count({ where }),
+  ]);
 
   return {
-    data: activities.map((a) => ({
-      ...a,
-      changes: a.changes as Record<string, unknown>,
-    })),
+    data: {
+      items: activities.map((a) => ({
+        ...a,
+        changes: a.changes as Record<string, unknown>,
+      })),
+      meta: buildPaginationMeta(page, limit, total),
+    },
   };
 };
 
-export const getActivityStats = async (tenantId: string, days = "7") => {
+export const getActivityStats = async (
+  tenantId: string,
+  days: string | number = "7",
+) => {
+  const parsedDays =
+    typeof days === "number" ? days : Number.parseInt(String(days), 10);
+  const clampedDays =
+    Number.isFinite(parsedDays) && parsedDays > 0
+      ? Math.min(365, Math.floor(parsedDays))
+      : 7;
+
   const startDate = new Date();
-  startDate.setDate(startDate.getDate() - parseInt(days));
+  startDate.setDate(startDate.getDate() - clampedDays);
+
+  const where: Prisma.ActivityLogWhereInput = {
+    tenantId,
+    deletedAt: null,
+    createdAt: { gte: startDate },
+  };
 
   const [byAction, byEntityType, byUser, total] = await Promise.all([
     prisma.activityLog.groupBy({
       by: ["action"],
-      where: { tenantId, createdAt: { gte: startDate } },
+      where,
       _count: true,
     }),
     prisma.activityLog.groupBy({
       by: ["entityType"],
-      where: { tenantId, createdAt: { gte: startDate } },
+      where,
       _count: true,
     }),
     prisma.activityLog.groupBy({
       by: ["userId"],
-      where: { tenantId, createdAt: { gte: startDate } },
+      where,
       _count: true,
       orderBy: { _count: { userId: "desc" } },
       take: 10,
     }),
-    prisma.activityLog.count({
-      where: { tenantId, createdAt: { gte: startDate } },
-    }),
+    prisma.activityLog.count({ where }),
   ]);
 
   const userIds = byUser.map((u) => u.userId);
-  const users = await prisma.user.findMany({
-    where: { id: { in: userIds } },
-    select: { id: true, name: true },
-  });
+  const users =
+    userIds.length > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, name: true },
+        })
+      : [];
   const userMap = new Map(users.map((u) => [u.id, u.name]));
 
   return {

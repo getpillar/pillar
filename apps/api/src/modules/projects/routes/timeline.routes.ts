@@ -85,7 +85,7 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
         return sendBadRequest(
           reply,
           "INVALID_INPUT",
-          "Provide startDate or dueDate",
+          result.message || "Provide startDate or dueDate",
         );
       }
 
@@ -137,7 +137,7 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
         return sendBadRequest(
           reply,
           "CIRCULAR_DEPENDENCY",
-          "Task cannot depend on itself",
+          result.message || "Task cannot depend on itself",
         );
       }
 
@@ -190,6 +190,10 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
 
       const result = await TimelineService.getCriticalPath(projectId, tenantId);
 
+      if ("error" in result) {
+        return sendNotFound(reply, "Project");
+      }
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -202,6 +206,10 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
 
       const result = await TimelineService.getOverdueTasks(projectId, tenantId);
+
+      if ("error" in result) {
+        return sendNotFound(reply, "Project");
+      }
 
       return sendSuccess(reply, result.data);
     },
