@@ -16,6 +16,7 @@ test.describe("Task Management", () => {
       headers: {
         Authorization: `Bearer ${authState.accessToken}`,
         "X-Tenant-ID": authState.currentTenantId,
+        "Idempotency-Key": crypto.randomUUID(),
       },
     });
     expect(
