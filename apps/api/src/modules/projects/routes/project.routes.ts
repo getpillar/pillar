@@ -87,15 +87,13 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      try {
-        const data = await ScopeCreepService.getScopeCreepData(id, tenantId);
-        return sendSuccess(reply, data);
-      } catch (error: unknown) {
-        if (error instanceof Error && error.message === "Project not found") {
-          return sendNotFound(reply, "Project");
-        }
-        throw error;
+      const result = await ScopeCreepService.getScopeCreepData(id, tenantId);
+
+      if ("error" in result) {
+        return sendNotFound(reply, "Project");
       }
+
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -172,6 +170,15 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
+      }
+
+      if (result.error === "INVALID_DATE_RANGE") {
+        return sendBadRequest(
+          reply,
+          "INVALID_DATE_RANGE",
+          result.message ||
+            "Estimated end date cannot be earlier than start date",
+        );
       }
 
       return sendSuccess(reply, result.data);

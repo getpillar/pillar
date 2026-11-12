@@ -102,7 +102,7 @@ describe("Project Archive & Unarchive Functionality (Rank 16)", () => {
       const result = await archiveProject(projectId, tenantId);
 
       expect(prisma.project.update).toHaveBeenCalledWith({
-        where: { id: projectId },
+        where: { id: projectId, tenantId, deletedAt: null },
         data: { status: "archived" },
       });
       expect(result).toEqual({ data: archivedProject });
@@ -111,7 +111,13 @@ describe("Project Archive & Unarchive Functionality (Rank 16)", () => {
         `project:${tenantId}:${projectId}`,
       );
       expect(cacheService.del).toHaveBeenCalledWith(
+        `tenant:${tenantId}:project:${projectId}`,
+      );
+      expect(cacheService.del).toHaveBeenCalledWith(
         `tenant:${tenantId}:project:${projectId}:dashboard`,
+      );
+      expect(cacheService.del).toHaveBeenCalledWith(
+        `tenant:${tenantId}:project:${projectId}:health`,
       );
       expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
         tenantId,
@@ -173,7 +179,7 @@ describe("Project Archive & Unarchive Functionality (Rank 16)", () => {
       const result = await unarchiveProject(projectId, tenantId);
 
       expect(prisma.project.update).toHaveBeenCalledWith({
-        where: { id: projectId },
+        where: { id: projectId, tenantId, deletedAt: null },
         data: { status: "active" },
       });
       expect(result).toEqual({ data: restoredProject });
@@ -182,7 +188,13 @@ describe("Project Archive & Unarchive Functionality (Rank 16)", () => {
         `project:${tenantId}:${projectId}`,
       );
       expect(cacheService.del).toHaveBeenCalledWith(
+        `tenant:${tenantId}:project:${projectId}`,
+      );
+      expect(cacheService.del).toHaveBeenCalledWith(
         `tenant:${tenantId}:project:${projectId}:dashboard`,
+      );
+      expect(cacheService.del).toHaveBeenCalledWith(
+        `tenant:${tenantId}:project:${projectId}:health`,
       );
       expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
         tenantId,
@@ -212,7 +224,7 @@ describe("Project Archive & Unarchive Functionality (Rank 16)", () => {
       const result = await unarchiveProject(projectId, tenantId, "planning");
 
       expect(prisma.project.update).toHaveBeenCalledWith({
-        where: { id: projectId },
+        where: { id: projectId, tenantId, deletedAt: null },
         data: { status: "planning" },
       });
       expect(result).toEqual({ data: restoredProject });
