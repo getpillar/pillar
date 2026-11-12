@@ -1,33 +1,80 @@
 import { runInTransaction, prisma, Prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
-import { logger } from "@/common/logger.js";
+import {
+  buildPaginationMeta,
+  findActiveProject,
+  normalizePagination,
+} from "@/modules/projects/services/projects.util.js";
 
-export const getMeetings = async (projectId: string, tenantId: string) => {
-  const meetings = await prisma.meetingMinutes.findMany({
-    where: { projectId, tenantId },
-    include: {
-      creator: { select: { id: true, name: true, avatarUrl: true } },
-      _count: {
-        select: { actionItems: true },
-      },
-      actionItems: {
-        where: {
-          status: { notIn: ["completed", "cancelled"] },
-          deletedAt: null,
+export const getMeetings = async (
+  projectId: string,
+  tenantId: string,
+  options?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    meetingType?: string;
+    search?: string;
+  },
+) => {
+  const project = await findActiveProject(projectId, tenantId);
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const { page, limit, skip } = normalizePagination(options, { limit: 20 });
+  const search = options?.search?.trim();
+
+  const where: Prisma.MeetingMinutesWhereInput = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+    ...(options?.status && { status: options.status }),
+    ...(options?.meetingType && { meetingType: options.meetingType }),
+    ...(search && {
+      OR: [
+        { title: { contains: search, mode: "insensitive" } },
+        { meetingNumber: { contains: search, mode: "insensitive" } },
+      ],
+    }),
+  };
+
+  const [meetings, total] = await Promise.all([
+    prisma.meetingMinutes.findMany({
+      where,
+      include: {
+        creator: { select: { id: true, name: true, avatarUrl: true } },
+        _count: {
+          select: {
+            actionItems: { where: { deletedAt: null } },
+          },
         },
-        select: { id: true },
+        actionItems: {
+          where: {
+            status: { notIn: ["completed", "cancelled"] },
+            deletedAt: null,
+          },
+          select: { id: true },
+        },
       },
-    },
-    orderBy: { date: "desc" },
-    take: 50,
-  });
+      orderBy: { date: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.meetingMinutes.count({ where }),
+  ]);
 
-  return { data: meetings };
+  return {
+    data: {
+      items: meetings,
+      meta: buildPaginationMeta(page, limit, total),
+    },
+  };
 };
 
 export const getMeetingById = async (id: string, tenantId: string) => {
   const meeting = await prisma.meetingMinutes.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       project: { select: { id: true, name: true } },
       creator: { select: { id: true, name: true, avatarUrl: true } },
@@ -42,7 +89,7 @@ export const getMeetingById = async (id: string, tenantId: string) => {
   });
 
   if (!meeting) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: meeting };
@@ -71,12 +118,10 @@ export const createMeeting = async (params: {
 }) => {
   const { tenantId, userId, projectId, attendees = [], ...rest } = params;
 
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
-  });
+  const project = await findActiveProject(projectId, tenantId);
 
   if (!project) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const meeting = await runInTransaction(async (tx) => {
@@ -113,20 +158,30 @@ export const updateMeeting = async (
   tenantId: string,
   data: Record<string, unknown>,
 ) => {
-  const updateData: Record<string, unknown> = { ...data };
+  const {
+    status: _blockedStatus,
+    projectId: _blockedProjectId,
+    tenantId: _blockedTenantId,
+    id: _blockedId,
+    createdBy: _blockedCreatedBy,
+    deletedAt: _blockedDeletedAt,
+    ...rest
+  } = data;
+
+  const updateData: Record<string, unknown> = { ...rest };
   if (typeof data.date === "string") updateData.date = new Date(data.date);
 
   const result = await prisma.meetingMinutes.updateMany({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     data: updateData,
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const updated = await prisma.meetingMinutes.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
     include: {
       creator: { select: { id: true, name: true } },
       actionItems: {
@@ -143,30 +198,63 @@ export const updateMeeting = async (
 };
 
 export const deleteMeeting = async (id: string, tenantId: string) => {
-  const result = await prisma.meetingMinutes.updateMany({
-    where: { id, tenantId, deletedAt: null },
-    data: { deletedAt: new Date() },
+  const deleted = await runInTransaction(async (tx) => {
+    const now = new Date();
+    const result = await tx.meetingMinutes.updateMany({
+      where: { id, tenantId, deletedAt: null },
+      data: { deletedAt: now },
+    });
+
+    if (result.count === 0) {
+      return false;
+    }
+
+    await tx.meetingActionItem.updateMany({
+      where: { meetingId: id, deletedAt: null },
+      data: { deletedAt: now },
+    });
+
+    return true;
   });
 
-  if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+  if (!deleted) {
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: true };
 };
 
 export const publishMeeting = async (id: string, tenantId: string) => {
+  const existing = await prisma.meetingMinutes.findFirst({
+    where: { id, tenantId, deletedAt: null },
+    select: { id: true, status: true },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (existing.status !== "draft") {
+    return {
+      error: "INVALID_STATE" as const,
+      message: "Only draft meetings can be published",
+    };
+  }
+
   const result = await prisma.meetingMinutes.updateMany({
-    where: { id, tenantId, status: "draft" },
+    where: { id, tenantId, deletedAt: null, status: "draft" },
     data: { status: "published" },
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return {
+      error: "INVALID_STATE" as const,
+      message: "Only draft meetings can be published",
+    };
   }
 
   const updated = await prisma.meetingMinutes.findFirst({
-    where: { id, tenantId },
+    where: { id, tenantId, deletedAt: null },
   });
 
   return { data: updated };
@@ -178,11 +266,12 @@ export const createActionItem = async (
   data: { description: string; [key: string]: unknown },
 ) => {
   const meeting = await prisma.meetingMinutes.findFirst({
-    where: { id: meetingId, tenantId },
+    where: { id: meetingId, tenantId, deletedAt: null },
+    select: { id: true },
   });
 
   if (!meeting) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const actionItem = await prisma.meetingActionItem.create({
@@ -207,15 +296,22 @@ export const updateActionItem = async (
   data: Record<string, unknown>,
 ) => {
   const meeting = await prisma.meetingMinutes.findFirst({
-    where: { id: meetingId, tenantId },
+    where: { id: meetingId, tenantId, deletedAt: null },
     select: { id: true },
   });
 
   if (!meeting) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  const updateData: Record<string, unknown> = { ...data };
+  const {
+    id: _blockedId,
+    meetingId: _blockedMeetingId,
+    deletedAt: _blockedDeletedAt,
+    ...rest
+  } = data;
+
+  const updateData: Record<string, unknown> = { ...rest };
   if (typeof data.dueDate === "string")
     updateData.dueDate = new Date(data.dueDate);
 
@@ -225,19 +321,23 @@ export const updateActionItem = async (
     updateData.completedAt = null;
   }
 
-  try {
-    const updated = await prisma.meetingActionItem.update({
-      where: { id: actionId, meetingId },
-      data: updateData,
-      include: {
-        assignee: { select: { id: true, name: true } },
-      },
-    });
-    return { data: updated };
-  } catch (e) {
-    logger.error(e, "Failed to update action item");
-    return { error: "NOT_FOUND" };
+  const result = await prisma.meetingActionItem.updateMany({
+    where: { id: actionId, meetingId, deletedAt: null },
+    data: updateData,
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" as const };
   }
+
+  const updated = await prisma.meetingActionItem.findFirst({
+    where: { id: actionId, meetingId, deletedAt: null },
+    include: {
+      assignee: { select: { id: true, name: true } },
+    },
+  });
+
+  return { data: updated };
 };
 
 export const deleteActionItem = async (
@@ -246,21 +346,22 @@ export const deleteActionItem = async (
   tenantId: string,
 ) => {
   const meeting = await prisma.meetingMinutes.findFirst({
-    where: { id: meetingId, tenantId },
+    where: { id: meetingId, tenantId, deletedAt: null },
     select: { id: true },
   });
 
   if (!meeting) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  try {
-    await prisma.meetingActionItem.delete({
-      where: { id: actionId, meetingId },
-    });
-    return { data: true };
-  } catch (e) {
-    logger.error(e, "Failed to delete action item");
-    return { error: "NOT_FOUND" };
+  const result = await prisma.meetingActionItem.updateMany({
+    where: { id: actionId, meetingId, deletedAt: null },
+    data: { deletedAt: new Date() },
+  });
+
+  if (result.count === 0) {
+    return { error: "NOT_FOUND" as const };
   }
+
+  return { data: true };
 };

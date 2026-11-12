@@ -3,7 +3,7 @@ import { z } from "zod";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as ActivityService from "@/modules/projects/services/activity.service.js";
 import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
-import { sendSuccess } from "@/common/utils/response.util.js";
+import { sendNotFound, sendSuccess } from "@/common/utils/response.util.js";
 
 const entityParamSchema = z.object({
   entityType: z.string().min(1),
@@ -33,7 +33,11 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
         limit,
       });
 
-      return sendSuccess(reply, result.data || result);
+      if ("error" in result) {
+        return sendNotFound(reply, "Project");
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 

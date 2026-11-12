@@ -172,6 +172,9 @@ export const directoryRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, result.message ?? "Project Member");
       }
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(reply, "BAD_REQUEST", result.message);
+      }
 
       return sendNoContent(reply);
     },
