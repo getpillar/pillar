@@ -7,3 +7,8 @@ export * as VendorRiskService from "@/modules/procurement/services/vendor-risk.s
 export * as VendorService from "@/modules/procurement/services/vendor.service.js";
 export * as BidPackageService from "@/modules/procurement/services/bid-package.service.js";
 export * as BidLevelingService from "@/modules/procurement/services/bid-leveling.service.js";
+export * as ThreeWayMatchService from "@/modules/procurement/services/three-way-match.service.js";
+export * from "@/modules/procurement/domain/purchase-order.rules.js";
+export * from "@/modules/procurement/domain/vendor-risk.rules.js";
+export * from "@/modules/procurement/domain/bid-leveling.rules.js";
+export * from "@/modules/procurement/schemas/procurement.schema.js";
