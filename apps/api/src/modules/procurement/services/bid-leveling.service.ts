@@ -1,6 +1,8 @@
 import { prisma } from "@pillar/database";
 import { generateLevelingMatrix } from "@/modules/procurement/domain/bid-leveling.rules.js";
 
+const LOCKED_BID_PACKAGE_STATUSES = ["CLOSED", "AWARDED"];
+
 export interface AddAdjustmentData {
   bidPackageItemId?: string;
   amount: number;
@@ -8,9 +10,32 @@ export interface AddAdjustmentData {
 }
 
 export const bidLevelingService = {
-  async getLevelingMatrix(bidPackageId: string, tenantId: string) {
-    const pkg = await prisma.bidPackage.findUnique({
-      where: { id: bidPackageId, tenantId },
+  /**
+   * Builds a bid leveling matrix scoped strictly by tenant, project, and active project status.
+   */
+  async getLevelingMatrix(
+    bidPackageId: string,
+    tenantId: string,
+    projectId?: string,
+  ) {
+    if (projectId) {
+      const project = await prisma.project.findFirst({
+        where: { id: projectId, tenantId, deletedAt: null },
+        select: { id: true },
+      });
+
+      if (!project) {
+        return { error: "NOT_FOUND" as const };
+      }
+    }
+
+    const pkg = await prisma.bidPackage.findFirst({
+      where: {
+        id: bidPackageId,
+        tenantId,
+        ...(projectId ? { projectId } : {}),
+        project: { deletedAt: null },
+      },
       include: {
         items: true,
         bids: {
@@ -26,7 +51,9 @@ export const bidLevelingService = {
       },
     });
 
-    if (!pkg) return null;
+    if (!pkg) {
+      return { error: "NOT_FOUND" as const };
+    }
 
     const formattedPkg = {
       id: pkg.id,
@@ -58,16 +85,18 @@ export const bidLevelingService = {
       })),
     };
 
-    return generateLevelingMatrix(formattedPkg);
+    return { data: generateLevelingMatrix(formattedPkg) };
   },
 
+  /**
+   * Adds a leveling adjustment (plug) after verifying tenant ownership and package/bid state.
+   */
   async addAdjustment(
     bidId: string,
     tenantId: string,
     userId: string,
     data: AddAdjustmentData,
   ) {
-    // Validate bid exists and belongs to this tenant via its parent bidPackage
     const bid = await prisma.bid.findFirst({
       where: {
         id: bidId,
@@ -93,7 +122,13 @@ export const bidLevelingService = {
       };
     }
 
-    // If a specific line item is targeted, verify it exists and belongs to the same bid package
+    if (LOCKED_BID_PACKAGE_STATUSES.includes(bid.bidPackage.status)) {
+      return {
+        error: "BAD_REQUEST" as const,
+        message: `Cannot add leveling adjustments when bid package is in '${bid.bidPackage.status}' status`,
+      };
+    }
+
     if (data.bidPackageItemId) {
       const packageItem = await prisma.bidPackageItem.findFirst({
         where: {
@@ -121,5 +156,69 @@ export const bidLevelingService = {
     });
 
     return { data: adjustment };
+  },
+
+  /**
+   * Deletes a leveling adjustment after verifying tenant ownership and mutable package/bid state.
+   */
+  async deleteAdjustment(adjustmentId: string, tenantId: string) {
+    const adjustment = await prisma.bidLevelingAdjustment.findFirst({
+      where: {
+        id: adjustmentId,
+        bid: {
+          bidPackage: {
+            tenantId,
+          },
+        },
+      },
+      include: {
+        bid: {
+          select: {
+            status: true,
+            bidPackage: {
+              select: { id: true, status: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!adjustment) {
+      return {
+        error: "NOT_FOUND" as const,
+        message: "Bid leveling adjustment not found",
+      };
+    }
+
+    if (
+      adjustment.bid.status === "REJECTED" ||
+      LOCKED_BID_PACKAGE_STATUSES.includes(adjustment.bid.bidPackage.status)
+    ) {
+      return {
+        error: "BAD_REQUEST" as const,
+        message:
+          "Cannot remove leveling adjustments from a rejected bid or locked bid package",
+      };
+    }
+
+    const result = await prisma.bidLevelingAdjustment.deleteMany({
+      where: {
+        id: adjustmentId,
+        bid: {
+          bidPackage: {
+            tenantId,
+          },
+        },
+      },
+    });
+
+    if (result.count === 0) {
+      return {
+        error: "NOT_FOUND" as const,
+        message: "Bid leveling adjustment not found",
+      };
+    }
+
+    return { data: true };
   },
 };

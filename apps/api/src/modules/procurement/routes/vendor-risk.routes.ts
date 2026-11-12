@@ -13,6 +13,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendBadRequest,
 } from "@/common/utils/response.util.js";
 
 export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
@@ -69,6 +70,10 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
         query,
       );
 
+      if ("error" in result) {
+        return sendNotFound(reply, "Vendor");
+      }
+
       return sendSuccess(reply, result);
     },
   );
@@ -96,7 +101,10 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       });
 
-      if (result.error === "NOT_FOUND") {
+      if (!("data" in result)) {
+        if (result.error === "BAD_REQUEST") {
+          return sendBadRequest(reply, "BAD_REQUEST", result.message);
+        }
         return sendNotFound(reply, "Vendor");
       }
 
@@ -141,6 +149,10 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
         projectId,
         tenantId,
       );
+
+      if (!("data" in result)) {
+        return sendNotFound(reply, "Project");
+      }
 
       return sendSuccess(reply, result.data);
     },
