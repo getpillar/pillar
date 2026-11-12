@@ -1,7 +1,85 @@
 import { prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
-import type { UpdateProjectDTO } from "@/modules/projects/schemas/project.schema.js";
+import { BadRequestError } from "@/common/errors.js";
+import type {
+  CreateProjectDTO,
+  UpdateProjectDTO,
+} from "@/modules/projects/schemas/project.schema.js";
 import { cacheService } from "@/plugins/cache.plugin.js";
+
+const TERMINAL_PO_STATUSES = ["closed", "void"];
+
+export interface ProjectDashboardSummary {
+  id: string;
+  name: string;
+  status: string;
+  progress: number;
+  budgetSpent: number;
+  budgetTotal: number;
+  tasksCompleted: number;
+  tasksTotal: number;
+}
+
+const toValidDate = (value: Date | string | null | undefined): Date | null => {
+  if (!value) return null;
+  return value instanceof Date ? value : new Date(value);
+};
+
+const hasInvalidDateRange = (
+  startDate?: Date | string | null,
+  estimatedEnd?: Date | string | null,
+): boolean => {
+  const start = toValidDate(startDate);
+  const end = toValidDate(estimatedEnd);
+  return Boolean(start && end && end.getTime() < start.getTime());
+};
+
+const buildProjectCreateData = (params: {
+  tenantId: string;
+  userId?: string;
+  data: CreateProjectDTO;
+}) => {
+  const { tenantId, userId, data } = params;
+  const { startDate, estimatedEnd, ...rest } = data;
+  return {
+    ...rest,
+    tenantId,
+    createdBy: userId,
+    startDate: startDate ? new Date(startDate) : undefined,
+    estimatedEnd: estimatedEnd ? new Date(estimatedEnd) : undefined,
+    ...(userId && {
+      members: {
+        create: {
+          userId,
+          role: "lead",
+        },
+      },
+    }),
+  };
+};
+
+const invalidateProjectListAndDashboardCaches = async (tenantId: string) => {
+  await Promise.all([
+    cacheService.invalidateByTenantAndPattern(
+      tenantId,
+      `projects:${tenantId}:*`,
+    ),
+    cacheService.invalidateByTenantAndPattern(
+      tenantId,
+      `dashboard:*:${tenantId}:*`,
+    ),
+  ]);
+};
+
+const invalidateProjectCaches = async (tenantId: string, projectId: string) => {
+  await Promise.all([
+    cacheService.del(`project:${tenantId}:${projectId}`),
+    cacheService.del(`tenant:${tenantId}:project:${projectId}`),
+    cacheService.del(`tenant:${tenantId}:project:${projectId}:dashboard`),
+    cacheService.del(`tenant:${tenantId}:project:${projectId}:health`),
+    invalidateProjectListAndDashboardCaches(tenantId),
+  ]);
+};
 
 export const getProjects = async (params: {
   tenantId: string;
@@ -78,7 +156,13 @@ export const getProjectById = async (id: string, tenantId: string) => {
         orderBy: { sortOrder: "asc" },
         take: 50,
       },
-      _count: { select: { tasks: true, documents: true, permits: true } },
+      _count: {
+        select: {
+          tasks: { where: { deletedAt: null } },
+          documents: { where: { deletedAt: null } },
+          permits: { where: { deletedAt: null } },
+        },
+      },
     },
   });
 
@@ -105,30 +189,24 @@ export const createProject = async (params: {
   budget?: number;
   currency?: string;
 }) => {
-  const { tenantId, userId, startDate, estimatedEnd, ...rest } = params;
+  const { tenantId, userId, ...data } = params;
+
+  if (hasInvalidDateRange(data.startDate, data.estimatedEnd)) {
+    throw new BadRequestError(
+      "Estimated end date cannot be earlier than start date",
+      "INVALID_DATE_RANGE",
+    );
+  }
 
   const project = await prisma.project.create({
-    data: {
-      ...rest,
+    data: buildProjectCreateData({
       tenantId,
-      createdBy: userId,
-      startDate: startDate ? new Date(startDate) : undefined,
-      estimatedEnd: estimatedEnd ? new Date(estimatedEnd) : undefined,
-      ...(userId && {
-        members: {
-          create: {
-            userId,
-            role: "lead",
-          },
-        },
-      }),
-    },
+      userId,
+      data: data as CreateProjectDTO,
+    }),
   });
 
-  await cacheService.invalidateByTenantAndPattern(
-    tenantId,
-    `projects:${tenantId}:list:*`,
-  );
+  await invalidateProjectListAndDashboardCaches(tenantId);
 
   return project;
 };
@@ -147,22 +225,28 @@ export const updateProject = async (
   }
 
   const { startDate, estimatedEnd, ...rest } = data;
+  const effectiveStart =
+    startDate !== undefined ? new Date(startDate) : existing.startDate;
+  const effectiveEnd =
+    estimatedEnd !== undefined ? new Date(estimatedEnd) : existing.estimatedEnd;
+
+  if (hasInvalidDateRange(effectiveStart, effectiveEnd)) {
+    return {
+      error: "INVALID_DATE_RANGE" as const,
+      message: "Estimated end date cannot be earlier than start date",
+    };
+  }
 
   const project = await prisma.project.update({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     data: {
       ...rest,
-      startDate: startDate ? new Date(startDate as string) : undefined,
-      estimatedEnd: estimatedEnd ? new Date(estimatedEnd as string) : undefined,
+      startDate: startDate ? new Date(startDate) : undefined,
+      estimatedEnd: estimatedEnd ? new Date(estimatedEnd) : undefined,
     },
   });
 
-  await cacheService.del(`project:${tenantId}:${id}`);
-  await cacheService.del(`tenant:${tenantId}:project:${id}:dashboard`);
-  await cacheService.invalidateByTenantAndPattern(
-    tenantId,
-    `projects:${tenantId}:list:*`,
-  );
+  await invalidateProjectCaches(tenantId, id);
 
   return { data: project };
 };
@@ -177,95 +261,131 @@ export const deleteProject = async (id: string, tenantId: string) => {
   }
 
   // Safeguards: Check for active financial or contractual commitments
-  const [approvedPayApps, activeRetainage, approvedChangeOrders] =
-    await Promise.all([
-      prisma.paymentApplication.count({
-        where: {
-          projectId: id,
-          tenantId,
-          deletedAt: null,
-          status: { in: ["approved", "paid"] },
-        },
-      }),
-      prisma.retainageRecord.count({
-        where: {
-          projectId: id,
-          tenantId,
-          deletedAt: null,
-          balanceHeld: { gt: 0 },
-        },
-      }),
-      prisma.changeOrder.count({
-        where: {
-          projectId: id,
-          tenantId,
-          deletedAt: null,
-          status: "approved",
-        },
-      }),
-    ]);
+  const [
+    approvedPayApps,
+    activeRetainage,
+    approvedChangeOrders,
+    openPurchaseOrders,
+  ] = await Promise.all([
+    prisma.paymentApplication.count({
+      where: {
+        projectId: id,
+        tenantId,
+        deletedAt: null,
+        status: { in: ["approved", "paid"] },
+      },
+    }),
+    prisma.retainageRecord.count({
+      where: {
+        projectId: id,
+        tenantId,
+        deletedAt: null,
+        balanceHeld: { gt: 0 },
+      },
+    }),
+    prisma.changeOrder.count({
+      where: {
+        projectId: id,
+        tenantId,
+        deletedAt: null,
+        status: "approved",
+      },
+    }),
+    prisma.purchaseOrder.count({
+      where: {
+        projectId: id,
+        tenantId,
+        deletedAt: null,
+        status: { notIn: TERMINAL_PO_STATUSES },
+      },
+    }),
+  ]);
 
-  if (approvedPayApps > 0 || activeRetainage > 0 || approvedChangeOrders > 0) {
+  if (
+    approvedPayApps > 0 ||
+    activeRetainage > 0 ||
+    approvedChangeOrders > 0 ||
+    openPurchaseOrders > 0
+  ) {
     return {
       error: "ACTIVE_FINANCIAL_OBLIGATIONS" as const,
       message:
-        "Cannot delete project with approved payment applications, active retainage balances, or approved change orders. Please archive or void them first.",
+        "Cannot delete project with approved payment applications, active retainage balances, approved change orders, or open purchase orders. Please archive or void them first.",
     };
   }
 
   const now = new Date();
+  const childWhere = { projectId: id, tenantId, deletedAt: null };
+  const softDeleteData = { deletedAt: now };
+
   await prisma.$transaction(async (tx) => {
     await tx.project.updateMany({
       where: { id, tenantId, deletedAt: null },
-      data: { deletedAt: now },
+      data: softDeleteData,
     });
 
     await Promise.all([
-      tx.budgetItem.updateMany({
-        where: { projectId: id, tenantId, deletedAt: null },
-        data: { deletedAt: now },
-      }),
-      tx.expense.updateMany({
-        where: { projectId: id, tenantId, deletedAt: null },
-        data: { deletedAt: now },
-      }),
-      tx.task.updateMany({
-        where: { projectId: id, tenantId, deletedAt: null },
-        data: { deletedAt: now },
-      }),
-      tx.changeOrder.updateMany({
-        where: { projectId: id, tenantId, deletedAt: null },
-        data: { deletedAt: now },
-      }),
+      tx.budgetItem.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.budgetTransfer.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.expense.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.task.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.changeOrder.updateMany({ where: childWhere, data: softDeleteData }),
       tx.paymentApplication.updateMany({
-        where: { projectId: id, tenantId, deletedAt: null },
-        data: { deletedAt: now },
+        where: childWhere,
+        data: softDeleteData,
       }),
       tx.retainageRecord.updateMany({
-        where: { projectId: id, tenantId, deletedAt: null },
-        data: { deletedAt: now },
+        where: childWhere,
+        data: softDeleteData,
       }),
-      tx.rFI.updateMany({
-        where: { projectId: id, tenantId, deletedAt: null },
-        data: { deletedAt: now },
+      tx.rFI.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.dailyReport.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.permit.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.document.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.photo.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.inspection.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.punchListItem.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.safetyIncident.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.submittal.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.purchaseOrder.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.vendorInvoice.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.receivingDiscrepancy.updateMany({
+        where: childWhere,
+        data: softDeleteData,
       }),
-      tx.dailyReport.updateMany({
-        where: { projectId: id, tenantId, deletedAt: null },
-        data: { deletedAt: now },
+      tx.projectUpdate.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.projectContact.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.weatherDelay.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.projectMember.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.meetingMinutes.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.scheduleBaseline.updateMany({
+        where: childWhere,
+        data: softDeleteData,
       }),
-      tx.permit.updateMany({
-        where: { projectId: id, tenantId, deletedAt: null },
-        data: { deletedAt: now },
+      tx.fipChecklist.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.utilityLocate.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.siteLogisticsPlan.updateMany({
+        where: childWhere,
+        data: softDeleteData,
       }),
+      tx.concretePour.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.bimModel.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.timecard.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.shiftAssignment.updateMany({
+        where: childWhere,
+        data: softDeleteData,
+      }),
+      tx.perDiemRecord.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.lienWaiver.updateMany({ where: childWhere, data: softDeleteData }),
+      tx.ownerWeeklyReport.updateMany({
+        where: childWhere,
+        data: softDeleteData,
+      }),
+      tx.toolBoxTalk.updateMany({ where: childWhere, data: softDeleteData }),
     ]);
   });
 
-  await cacheService.del(`project:${tenantId}:${id}`);
-  await cacheService.del(`tenant:${tenantId}:project:${id}:dashboard`);
-  await cacheService.invalidateByTenantAndPattern(
-    tenantId,
-    `projects:${tenantId}:list:*`,
-  );
+  await invalidateProjectCaches(tenantId, id);
 
   return { data: true };
 };
@@ -284,20 +404,11 @@ export const archiveProject = async (id: string, tenantId: string) => {
   }
 
   const project = await prisma.project.update({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     data: { status: "archived" },
   });
 
-  await cacheService.del(`project:${tenantId}:${id}`);
-  await cacheService.del(`tenant:${tenantId}:project:${id}:dashboard`);
-  await cacheService.invalidateByTenantAndPattern(
-    tenantId,
-    `projects:${tenantId}:*`,
-  );
-  await cacheService.invalidateByTenantAndPattern(
-    tenantId,
-    `dashboard:*:${tenantId}:*`,
-  );
+  await invalidateProjectCaches(tenantId, id);
 
   return { data: project };
 };
@@ -320,43 +431,37 @@ export const unarchiveProject = async (
   }
 
   const project = await prisma.project.update({
-    where: { id },
+    where: { id, tenantId, deletedAt: null },
     data: { status: targetStatus },
   });
 
-  await cacheService.del(`project:${tenantId}:${id}`);
-  await cacheService.del(`tenant:${tenantId}:project:${id}:dashboard`);
-  await cacheService.invalidateByTenantAndPattern(
-    tenantId,
-    `projects:${tenantId}:*`,
-  );
-  await cacheService.invalidateByTenantAndPattern(
-    tenantId,
-    `dashboard:*:${tenantId}:*`,
-  );
+  await invalidateProjectCaches(tenantId, id);
 
   return { data: project };
 };
 
-export const getProjectDashboard = async (id: string, tenantId: string) => {
+export const getProjectDashboard = async (
+  id: string,
+  tenantId: string,
+): Promise<ProjectDashboardSummary | null> => {
   const cacheKey = `tenant:${tenantId}:project:${id}:dashboard`;
-  const cached = await cacheService.get(cacheKey);
+  const cached = await cacheService.get<ProjectDashboardSummary>(cacheKey);
   if (cached) {
-    return cached as Record<string, unknown>[];
+    return cached;
   }
 
   const [project, totalTasks, completedTasks, budgetAgg] = await Promise.all([
     prisma.project.findFirst({
-      where: { id, tenantId },
+      where: { id, tenantId, deletedAt: null },
     }),
     prisma.task.count({
-      where: { projectId: id, tenantId },
+      where: { projectId: id, tenantId, deletedAt: null },
     }),
     prisma.task.count({
-      where: { projectId: id, tenantId, status: "completed" },
+      where: { projectId: id, tenantId, deletedAt: null, status: "completed" },
     }),
     prisma.budgetItem.aggregate({
-      where: { projectId: id, tenantId },
+      where: { projectId: id, tenantId, deletedAt: null },
       _sum: { estimatedCost: true, actualCost: true },
     }),
   ]);
@@ -368,7 +473,7 @@ export const getProjectDashboard = async (id: string, tenantId: string) => {
   const budgetSpent = Number(budgetAgg._sum.actualCost || 0);
   const budgetTotal = Number(budgetAgg._sum.estimatedCost || 0);
 
-  const summary = {
+  const summary: ProjectDashboardSummary = {
     id: project.id,
     name: project.name,
     status: project.status,
@@ -388,28 +493,33 @@ export const getProjectDashboard = async (id: string, tenantId: string) => {
 export const bulkCreateProjects = async (
   tenantId: string,
   userId: string | undefined,
-  projects: Record<string, unknown>[],
+  projects: CreateProjectDTO[],
 ) => {
-  const data = projects.map((p) => ({
-    tenantId,
-    createdBy: userId,
-    name: String(p.name || ""),
-    description: p.description ? String(p.description) : null,
-    status: p.status ? String(p.status) : "planning",
-    startDate: p.startDate ? new Date(p.startDate as string) : undefined,
-    estimatedEnd: p.estimatedEnd
-      ? new Date(p.estimatedEnd as string)
-      : undefined,
-  }));
-  const result = await prisma.project.createMany({
-    data,
-    skipDuplicates: true,
+  for (const item of projects) {
+    if (hasInvalidDateRange(item.startDate, item.estimatedEnd)) {
+      throw new BadRequestError(
+        "Estimated end date cannot be earlier than start date",
+        "INVALID_DATE_RANGE",
+      );
+    }
+  }
+
+  const created = await prisma.$transaction(async (tx) => {
+    const results = [];
+    for (const item of projects) {
+      const createdProject = await tx.project.create({
+        data: buildProjectCreateData({
+          tenantId,
+          userId,
+          data: item,
+        }),
+      });
+      results.push(createdProject);
+    }
+    return results;
   });
 
-  await cacheService.invalidateByTenantAndPattern(
-    tenantId,
-    `projects:${tenantId}:*`,
-  );
+  await invalidateProjectListAndDashboardCaches(tenantId);
 
-  return result;
+  return { count: created.length };
 };

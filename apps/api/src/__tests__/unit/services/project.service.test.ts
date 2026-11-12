@@ -13,6 +13,9 @@ import { prisma } from "@pillar/database";
 import { cacheService } from "@/plugins/cache.plugin.js";
 
 vi.mock("@pillar/database", () => {
+  const cascadeModel = () => ({
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+  });
   return {
     prisma: {
       project: {
@@ -32,6 +35,7 @@ vi.mock("@pillar/database", () => {
         aggregate: vi.fn(),
         updateMany: vi.fn(),
       },
+      budgetTransfer: cascadeModel(),
       expense: {
         updateMany: vi.fn(),
       },
@@ -47,6 +51,10 @@ vi.mock("@pillar/database", () => {
         count: vi.fn(),
         updateMany: vi.fn(),
       },
+      purchaseOrder: {
+        count: vi.fn(),
+        updateMany: vi.fn(),
+      },
       rFI: {
         updateMany: vi.fn(),
       },
@@ -56,6 +64,31 @@ vi.mock("@pillar/database", () => {
       permit: {
         updateMany: vi.fn(),
       },
+      document: cascadeModel(),
+      photo: cascadeModel(),
+      inspection: cascadeModel(),
+      punchListItem: cascadeModel(),
+      safetyIncident: cascadeModel(),
+      submittal: cascadeModel(),
+      vendorInvoice: cascadeModel(),
+      receivingDiscrepancy: cascadeModel(),
+      projectUpdate: cascadeModel(),
+      projectContact: cascadeModel(),
+      weatherDelay: cascadeModel(),
+      projectMember: cascadeModel(),
+      meetingMinutes: cascadeModel(),
+      scheduleBaseline: cascadeModel(),
+      fipChecklist: cascadeModel(),
+      utilityLocate: cascadeModel(),
+      siteLogisticsPlan: cascadeModel(),
+      concretePour: cascadeModel(),
+      bimModel: cascadeModel(),
+      timecard: cascadeModel(),
+      shiftAssignment: cascadeModel(),
+      perDiemRecord: cascadeModel(),
+      lienWaiver: cascadeModel(),
+      ownerWeeklyReport: cascadeModel(),
+      toolBoxTalk: cascadeModel(),
       $transaction: vi
         .fn()
         .mockImplementation(async (callback: (tx: any) => Promise<unknown>) => {
@@ -143,7 +176,7 @@ describe("Project Service (Task M-4: updateProject & Core Operations)", () => {
       });
 
       expect(prisma.project.update).toHaveBeenCalledWith({
-        where: { id: projectId },
+        where: { id: projectId, tenantId, deletedAt: null },
         data: expect.objectContaining({
           name: "Updated Tower Phase 2",
           status: "active",
@@ -156,14 +189,45 @@ describe("Project Service (Task M-4: updateProject & Core Operations)", () => {
         `project:${tenantId}:${projectId}`,
       );
       expect(cacheService.del).toHaveBeenCalledWith(
+        `tenant:${tenantId}:project:${projectId}`,
+      );
+      expect(cacheService.del).toHaveBeenCalledWith(
         `tenant:${tenantId}:project:${projectId}:dashboard`,
+      );
+      expect(cacheService.del).toHaveBeenCalledWith(
+        `tenant:${tenantId}:project:${projectId}:health`,
       );
       expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
         tenantId,
-        `projects:${tenantId}:list:*`,
+        `projects:${tenantId}:*`,
+      );
+      expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
+        tenantId,
+        `dashboard:*:${tenantId}:*`,
       );
 
       expect(result).toEqual({ data: updated });
+    });
+
+    it("returns INVALID_DATE_RANGE when updated estimatedEnd is before existing startDate", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+        name: "Test",
+        startDate: new Date("2026-09-01"),
+        estimatedEnd: new Date("2027-12-31"),
+        deletedAt: null,
+      } as any);
+
+      const result = await updateProject(projectId, tenantId, {
+        estimatedEnd: "2026-08-01",
+      });
+
+      expect(result).toEqual({
+        error: "INVALID_DATE_RANGE",
+        message: "Estimated end date cannot be earlier than start date",
+      });
+      expect(prisma.project.update).not.toHaveBeenCalled();
     });
 
     it("propagates unexpected database errors without swallowing them into null", async () => {
@@ -208,7 +272,15 @@ describe("Project Service (Task M-4: updateProject & Core Operations)", () => {
 
       expect(prisma.project.findFirst).toHaveBeenCalledWith({
         where: { id: projectId, tenantId, deletedAt: null },
-        include: expect.any(Object),
+        include: expect.objectContaining({
+          _count: {
+            select: {
+              tasks: { where: { deletedAt: null } },
+              documents: { where: { deletedAt: null } },
+              permits: { where: { deletedAt: null } },
+            },
+          },
+        }),
       });
       expect(cacheService.set).toHaveBeenCalledWith(
         `project:${tenantId}:${projectId}`,
@@ -275,9 +347,25 @@ describe("Project Service (Task M-4: updateProject & Core Operations)", () => {
       });
       expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
         tenantId,
-        `projects:${tenantId}:list:*`,
+        `projects:${tenantId}:*`,
       );
       expect(result).toEqual(created);
+    });
+
+    it("throws INVALID_DATE_RANGE when estimatedEnd is earlier than startDate", async () => {
+      await expect(
+        createProject({
+          tenantId,
+          userId,
+          name: "Invalid Timeline",
+          startDate: "2026-10-01",
+          estimatedEnd: "2026-09-01",
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        code: "INVALID_DATE_RANGE",
+      });
+      expect(prisma.project.create).not.toHaveBeenCalled();
     });
   });
 
@@ -297,6 +385,7 @@ describe("Project Service (Task M-4: updateProject & Core Operations)", () => {
       vi.mocked(prisma.paymentApplication.count).mockResolvedValue(1);
       vi.mocked(prisma.retainageRecord.count).mockResolvedValue(0);
       vi.mocked(prisma.changeOrder.count).mockResolvedValue(0);
+      vi.mocked(prisma.purchaseOrder.count).mockResolvedValue(0);
 
       const result = await deleteProject(projectId, tenantId);
       expect(result).toEqual({
@@ -313,6 +402,7 @@ describe("Project Service (Task M-4: updateProject & Core Operations)", () => {
       vi.mocked(prisma.paymentApplication.count).mockResolvedValue(0);
       vi.mocked(prisma.retainageRecord.count).mockResolvedValue(0);
       vi.mocked(prisma.changeOrder.count).mockResolvedValue(0);
+      vi.mocked(prisma.purchaseOrder.count).mockResolvedValue(0);
 
       const result = await deleteProject(projectId, tenantId);
 
@@ -320,11 +410,17 @@ describe("Project Service (Task M-4: updateProject & Core Operations)", () => {
       expect(cacheService.del).toHaveBeenCalledWith(
         `project:${tenantId}:${projectId}`,
       );
+      expect(cacheService.del).toHaveBeenCalledWith(
+        `tenant:${tenantId}:project:${projectId}`,
+      );
+      expect(cacheService.del).toHaveBeenCalledWith(
+        `tenant:${tenantId}:project:${projectId}:health`,
+      );
     });
   });
 
   describe("getProjectDashboard", () => {
-    it("calculates progress and budget metrics", async () => {
+    it("calculates progress and budget metrics while filtering soft-deleted rows", async () => {
       vi.mocked(cacheService.get).mockResolvedValue(null);
       vi.mocked(prisma.project.findFirst).mockResolvedValue({
         id: projectId,
@@ -344,6 +440,16 @@ describe("Project Service (Task M-4: updateProject & Core Operations)", () => {
 
       const summary = await getProjectDashboard(projectId, tenantId);
 
+      expect(prisma.project.findFirst).toHaveBeenCalledWith({
+        where: { id: projectId, tenantId, deletedAt: null },
+      });
+      expect(prisma.task.count).toHaveBeenCalledWith({
+        where: { projectId, tenantId, deletedAt: null },
+      });
+      expect(prisma.budgetItem.aggregate).toHaveBeenCalledWith({
+        where: { projectId, tenantId, deletedAt: null },
+        _sum: { estimatedCost: true, actualCost: true },
+      });
       expect(summary).toEqual({
         id: projectId,
         name: "Sample Project",
@@ -358,22 +464,62 @@ describe("Project Service (Task M-4: updateProject & Core Operations)", () => {
   });
 
   describe("bulkCreateProjects", () => {
-    it("creates multiple projects and invalidates cache", async () => {
-      vi.mocked(prisma.project.createMany).mockResolvedValue({ count: 2 });
+    it("creates multiple projects with all validated fields and lead member inside a transaction", async () => {
+      vi.mocked(prisma.project.create)
+        .mockResolvedValueOnce({ id: "p-1", name: "Project A" } as any)
+        .mockResolvedValueOnce({ id: "p-2", name: "Project B" } as any);
 
       const result = await bulkCreateProjects(tenantId, userId, [
-        { name: "Project A" },
+        {
+          name: "Project A",
+          projectType: "commercial",
+          city: "Austin",
+          state: "TX",
+          budget: 500000,
+          currency: "USD",
+          startDate: "2026-09-01",
+          estimatedEnd: "2027-06-01",
+        },
         { name: "Project B" },
       ]);
 
-      expect(prisma.project.createMany).toHaveBeenCalledWith({
-        data: expect.arrayContaining([
-          expect.objectContaining({ name: "Project A", tenantId }),
-          expect.objectContaining({ name: "Project B", tenantId }),
-        ]),
-        skipDuplicates: true,
+      expect(prisma.$transaction).toHaveBeenCalled();
+      expect(prisma.project.create).toHaveBeenNthCalledWith(1, {
+        data: expect.objectContaining({
+          name: "Project A",
+          tenantId,
+          createdBy: userId,
+          projectType: "commercial",
+          city: "Austin",
+          state: "TX",
+          budget: 500000,
+          currency: "USD",
+          startDate: new Date("2026-09-01"),
+          estimatedEnd: new Date("2027-06-01"),
+          members: { create: { userId, role: "lead" } },
+        }),
       });
+      expect(cacheService.invalidateByTenantAndPattern).toHaveBeenCalledWith(
+        tenantId,
+        `projects:${tenantId}:*`,
+      );
       expect(result).toEqual({ count: 2 });
+    });
+
+    it("rejects batch when any project has estimatedEnd earlier than startDate", async () => {
+      await expect(
+        bulkCreateProjects(tenantId, userId, [
+          {
+            name: "Bad Dates",
+            startDate: "2026-10-01",
+            estimatedEnd: "2026-09-01",
+          },
+        ]),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        code: "INVALID_DATE_RANGE",
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });

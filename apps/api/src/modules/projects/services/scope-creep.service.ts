@@ -1,19 +1,24 @@
 import { prisma } from "@pillar/database";
 import type { ScopeCreepData } from "@pillar/shared";
 
+export type ScopeCreepResult =
+  | { error: "NOT_FOUND" }
+  | { data: ScopeCreepData };
+
 export const getScopeCreepData = async (
   projectId: string,
   tenantId: string,
-): Promise<ScopeCreepData> => {
-  const project = await prisma.project.findUnique({
-    where: { id: projectId, tenantId },
+): Promise<ScopeCreepResult> => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true, budget: true, startDate: true, estimatedEnd: true },
   });
 
   if (!project) {
-    throw new Error("Project not found");
+    return { error: "NOT_FOUND" as const };
   }
 
-  const baselineBudget = project.budget ? project.budget.toNumber() : null;
+  const baselineBudget = project.budget ? Number(project.budget) : null;
   let baselineScheduleDays: number | null = null;
   if (project.startDate && project.estimatedEnd) {
     const diffTime = Math.abs(
@@ -22,43 +27,45 @@ export const getScopeCreepData = async (
     baselineScheduleDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   }
 
-  // Fetch approved Change Orders
-  const changeOrders = await prisma.changeOrder.findMany({
-    where: {
-      projectId,
-      tenantId,
-      status: "approved",
-    },
-  });
+  // Aggregate approved Change Orders and open impacted RFIs without unbounded row loads
+  const [changeOrderAgg, rfiCostAgg, rfiScheduleAgg] = await Promise.all([
+    prisma.changeOrder.aggregate({
+      where: {
+        projectId,
+        tenantId,
+        deletedAt: null,
+        status: "approved",
+      },
+      _sum: { approvedCost: true, scheduleDays: true },
+    }),
+    prisma.rFI.aggregate({
+      where: {
+        projectId,
+        tenantId,
+        deletedAt: null,
+        status: { in: ["open", "under_review"] },
+        costImpact: true,
+      },
+      _sum: { costAmount: true },
+    }),
+    prisma.rFI.aggregate({
+      where: {
+        projectId,
+        tenantId,
+        deletedAt: null,
+        status: { in: ["open", "under_review"] },
+        scheduleImpact: true,
+      },
+      _sum: { scheduleDays: true },
+    }),
+  ]);
 
-  // Fetch RFIs that are Open/Under Review and have cost/schedule impacts
-  const activeRfis = await prisma.rFI.findMany({
-    where: {
-      projectId,
-      tenantId,
-      status: { in: ["open", "under_review"] },
-      OR: [{ costImpact: true }, { scheduleImpact: true }],
-    },
-  });
-
-  let budgetImpactAmount = 0;
-  let scheduleImpactDays = 0;
-
-  // Add CO impacts
-  for (const co of changeOrders) {
-    if (co.approvedCost) budgetImpactAmount += co.approvedCost.toNumber();
-    if (co.scheduleDays) scheduleImpactDays += co.scheduleDays;
-  }
-
-  // Add RFI impacts
-  for (const rfi of activeRfis) {
-    if (rfi.costImpact && rfi.costAmount) {
-      budgetImpactAmount += rfi.costAmount.toNumber();
-    }
-    if (rfi.scheduleImpact && rfi.scheduleDays) {
-      scheduleImpactDays += rfi.scheduleDays;
-    }
-  }
+  const budgetImpactAmount =
+    Number(changeOrderAgg._sum.approvedCost ?? 0) +
+    Number(rfiCostAgg._sum.costAmount ?? 0);
+  const scheduleImpactDays =
+    Number(changeOrderAgg._sum.scheduleDays ?? 0) +
+    Number(rfiScheduleAgg._sum.scheduleDays ?? 0);
 
   const hasBaseline =
     baselineBudget !== null &&
@@ -84,14 +91,16 @@ export const getScopeCreepData = async (
   else if (scheduleCreepPercentage >= 5) scheduleAlertLevel = "warning";
 
   return {
-    hasBaseline,
-    baselineBudget,
-    baselineScheduleDays,
-    budgetImpactAmount,
-    budgetCreepPercentage,
-    budgetAlertLevel,
-    scheduleImpactDays,
-    scheduleCreepPercentage,
-    scheduleAlertLevel,
+    data: {
+      hasBaseline,
+      baselineBudget,
+      baselineScheduleDays,
+      budgetImpactAmount,
+      budgetCreepPercentage,
+      budgetAlertLevel,
+      scheduleImpactDays,
+      scheduleCreepPercentage,
+      scheduleAlertLevel,
+    },
   };
 };
