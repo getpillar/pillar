@@ -120,6 +120,7 @@ export const vendorListQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().max(200).optional(),
   category: z.string().trim().max(100).optional(),
   isActive: booleanQuerySchema.optional(),
+  includeInactive: booleanQuerySchema.optional(),
 });
 export type VendorListQuery = z.infer<typeof vendorListQuerySchema>;
 
@@ -143,12 +144,35 @@ export const bidPackageListQuerySchema = paginationQuerySchema.extend({
 });
 export type BidPackageListQuery = z.infer<typeof bidPackageListQuerySchema>;
 
-export const vendorInvoiceListQuerySchema = paginationQuerySchema.extend({
+const optionalBoundedPageSchema = z
+  .union([z.string(), z.number()])
+  .transform(Number)
+  .pipe(z.number().int().min(1))
+  .optional();
+
+const optionalBoundedLimitSchema = z
+  .union([z.string(), z.number()])
+  .transform(Number)
+  .pipe(z.number().int().min(1).max(100))
+  .optional();
+
+export const vendorInvoiceListQuerySchema = z.object({
+  page: optionalBoundedPageSchema,
+  limit: optionalBoundedLimitSchema,
   purchaseOrderId: z.string().uuid("Invalid purchase order ID").optional(),
   matchStatus: vendorInvoiceMatchStatusSchema.optional(),
 });
 export type VendorInvoiceListQuery = z.infer<
   typeof vendorInvoiceListQuerySchema
+>;
+
+export const vendorPoInvoiceListQuerySchema = vendorInvoiceListQuerySchema.omit(
+  {
+    purchaseOrderId: true,
+  },
+);
+export type VendorPoInvoiceListQuery = z.infer<
+  typeof vendorPoInvoiceListQuerySchema
 >;
 
 export const discrepancyListQuerySchema = paginationQuerySchema.extend({

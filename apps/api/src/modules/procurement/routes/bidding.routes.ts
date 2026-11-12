@@ -1,15 +1,21 @@
-import { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
-import {
-  bidPackageService,
-  type CreateBidPackageData,
-} from "@/modules/procurement/services/bid-package.service.js";
-import {
-  bidLevelingService,
-  type AddAdjustmentData,
-} from "@/modules/procurement/services/bid-leveling.service.js";
+import type { FastifyPluginAsync } from "fastify";
 import { Role } from "@pillar/shared";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import {
+  addLevelingAdjustmentBodySchema,
+  adjustmentIdParamSchema,
+  bidIdParamSchema,
+  bidPackageIdParamSchema,
+  bidPackageListQuerySchema,
+  createBidPackageBodySchema,
+} from "@/modules/procurement/schemas/procurement.schema.js";
+import { bidPackageService } from "@/modules/procurement/services/bid-package.service.js";
+import { bidLevelingService } from "@/modules/procurement/services/bid-leveling.service.js";
+import {
+  sendProcurementServiceError,
+  setPaginationHeaders,
+} from "@/modules/procurement/services/procurement.util.js";
+import { requireProjectAccess, requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -20,33 +26,68 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
-  sendBadRequest,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
+
+const biddingTags = ["Procurement", "Bidding"];
 
 export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/bid-packages",
     {
-      preHandler: [requireTenant],
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
       schema: {
-        tags: ["Procurement", "Bidding"],
+        tags: biddingTags,
         summary: "Get Bid Packages for a Project",
-        params: z.object({
-          projectId: z.string().uuid(),
-        }),
+        params: projectIdParamSchema,
+        querystring: bidPackageListQuerySchema,
       },
     },
     async (request, reply) => {
-      const { projectId } = request.params as { projectId: string };
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const query = bidPackageListQuerySchema.parse(request.query ?? {});
       const tenantId = requireTenantId(request);
 
       const result = await bidPackageService.getBidPackages(
         tenantId,
         projectId,
+        query,
       );
       if (!("data" in result)) {
         return sendNotFound(reply, "Project");
       }
+
+      setPaginationHeaders(
+        reply,
+        "pagination" in result ? result.pagination : undefined,
+      );
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/projects/:projectId/bid-packages/:id",
+    {
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
+      schema: {
+        tags: biddingTags,
+        summary: "Get Bid Package by ID",
+        params: bidPackageIdParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { projectId, id } = bidPackageIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await bidPackageService.getBidPackage(
+        id,
+        tenantId,
+        projectId,
+      );
+      if (!("data" in result)) {
+        return sendNotFound(reply, "Bid package");
+      }
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -58,44 +99,35 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requireProjectAccess(),
+        fastify.requireIdempotency,
       ],
       schema: {
-        tags: ["Procurement", "Bidding"],
+        tags: biddingTags,
         summary: "Create Bid Package",
-        params: z.object({
-          projectId: z.string().uuid(),
-        }),
-        body: z.object({
-          title: z.string(),
-          scopeOfWork: z.string().optional(),
-          dueDate: z.string().optional(),
-          items: z
-            .array(
-              z.object({
-                description: z.string(),
-                estimatedQuantity: z.number().optional(),
-                unit: z.string().optional(),
-              }),
-            )
-            .min(1),
-        }),
+        params: projectIdParamSchema,
+        body: createBidPackageBodySchema,
       },
     },
     async (request, reply) => {
-      const { projectId } = request.params as { projectId: string };
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const body = createBidPackageBodySchema.parse(request.body);
       const tenantId = requireTenantId(request);
 
       const result = await bidPackageService.createBidPackage(
         tenantId,
         projectId,
-        request.body as CreateBidPackageData,
+        body,
       );
       if (!("data" in result)) {
-        if (result.error === "BAD_REQUEST") {
-          return sendBadRequest(reply, "BAD_REQUEST", result.message);
-        }
-        return sendNotFound(reply, "Project");
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Project",
+        );
       }
+
       return sendCreated(reply, result.data);
     },
   );
@@ -103,21 +135,15 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/bid-packages/:id/leveling-matrix",
     {
-      preHandler: [requireTenant],
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
       schema: {
-        tags: ["Procurement", "Bidding"],
+        tags: biddingTags,
         summary: "Get Bid Leveling Matrix",
-        params: z.object({
-          projectId: z.string().uuid(),
-          id: z.string().uuid(),
-        }),
+        params: bidPackageIdParamSchema,
       },
     },
     async (request, reply) => {
-      const { projectId, id } = request.params as {
-        projectId: string;
-        id: string;
-      };
+      const { projectId, id } = bidPackageIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await bidLevelingService.getLevelingMatrix(
@@ -140,22 +166,18 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
       ],
       schema: {
-        tags: ["Procurement", "Bidding"],
+        tags: biddingTags,
         summary: "Add Bid Leveling Adjustment (Plug)",
-        params: z.object({
-          bidId: z.string().uuid(),
-        }),
-        body: z.object({
-          bidPackageItemId: z.string().uuid().optional(),
-          amount: z.number(),
-          reason: z.string(),
-        }),
+        params: bidIdParamSchema,
+        body: addLevelingAdjustmentBodySchema,
       },
     },
     async (request, reply) => {
-      const { bidId } = request.params as { bidId: string };
+      const { bidId } = bidIdParamSchema.parse(request.params);
+      const body = addLevelingAdjustmentBodySchema.parse(request.body);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
@@ -163,22 +185,56 @@ export const biddingRoutes: FastifyPluginAsync = async (fastify) => {
         bidId,
         tenantId,
         userId,
-        request.body as AddAdjustmentData,
+        body,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Bid");
-      }
-
-      if (result.error === "ITEM_NOT_FOUND") {
-        return sendNotFound(reply, "Bid package item");
-      }
-
-      if (result.error === "BAD_REQUEST") {
-        return sendBadRequest(reply, "BAD_REQUEST", result.message);
+      if ("error" in result && result.error) {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Bid",
+          "Bid package item",
+        );
       }
 
       return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.delete(
+    "/adjustments/:adjustmentId",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+      schema: {
+        tags: biddingTags,
+        summary: "Delete Bid Leveling Adjustment",
+        params: adjustmentIdParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { adjustmentId } = adjustmentIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await bidLevelingService.deleteAdjustment(
+        adjustmentId,
+        tenantId,
+      );
+
+      if ("error" in result && result.error) {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Bid leveling adjustment",
+        );
+      }
+
+      return sendNoContent(reply);
     },
   );
 };

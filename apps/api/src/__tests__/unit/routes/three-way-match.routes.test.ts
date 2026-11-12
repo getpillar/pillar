@@ -28,14 +28,27 @@ vi.mock("@/modules/procurement/services/purchase-order.service.js", () => ({
   createPurchaseOrder: vi.fn().mockResolvedValue({ data: { id: "po-1" } }),
   updatePurchaseOrder: vi.fn().mockResolvedValue({ data: { id: "po-1" } }),
   deletePurchaseOrder: vi.fn().mockResolvedValue({ data: null }),
-  updatePurchaseOrderStatus: vi
+  changePurchaseOrderStatus: vi
     .fn()
     .mockResolvedValue({ data: { id: "po-1" } }),
   addPurchaseOrderItem: vi.fn().mockResolvedValue({ data: { id: "poi-1" } }),
   updatePurchaseOrderItem: vi.fn().mockResolvedValue({ data: { id: "poi-1" } }),
   deletePurchaseOrderItem: vi.fn().mockResolvedValue({ data: null }),
-  receiveItems: vi.fn().mockResolvedValue({ data: { id: "po-1" } }),
+  receivePurchaseOrderItems: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "po-1" } }),
 }));
+
+// Mock project access guards while preserving real role checks
+vi.mock("@/plugins/rbac.plugin.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/plugins/rbac.plugin.js")>();
+  return {
+    ...actual,
+    requireProjectAccess: () => async () => {},
+    verifyUserProjectAccess: vi.fn().mockResolvedValue(true),
+  };
+});
 
 describe("Three-Way Matching & Invoicing Routes", () => {
   let app: any;
@@ -248,6 +261,7 @@ describe("Three-Way Matching & Invoicing Routes", () => {
         mockInvoiceId,
         mockTenantId,
         mockUserId,
+        mockPoId,
       );
     });
 

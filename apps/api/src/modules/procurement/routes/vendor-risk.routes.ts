@@ -1,8 +1,21 @@
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
-import { createVendorPerformanceLogSchema, Role } from "@pillar/shared";
+import { Role } from "@pillar/shared";
+import {
+  paginationQuerySchema,
+  projectIdParamSchema,
+} from "@/common/schemas/common.schema.js";
+import {
+  createVendorLogBodySchema,
+  vendorIdParamSchema,
+  vendorLeaderboardQuerySchema,
+  vendorRiskLogsQuerySchema,
+} from "@/modules/procurement/schemas/procurement.schema.js";
 import * as VendorRiskService from "@/modules/procurement/services/vendor-risk.service.js";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  sendProcurementServiceError,
+  setPaginationHeaders,
+} from "@/modules/procurement/services/procurement.util.js";
+import { requireProjectAccess, requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -13,27 +26,47 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
-  sendBadRequest,
 } from "@/common/utils/response.util.js";
+
+const vendorRiskTags = ["Procurement", "Vendor Risk"];
 
 export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/leaderboard",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: vendorRiskTags,
+        summary: "Get Vendor Risk Leaderboard",
+        querystring: vendorLeaderboardQuerySchema,
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const query = vendorLeaderboardQuerySchema.parse(request.query ?? {});
 
-      const result = await VendorRiskService.getLeaderboard(tenantId);
+      const result = await VendorRiskService.getLeaderboard(tenantId, query);
 
+      setPaginationHeaders(
+        reply,
+        "pagination" in result ? result.pagination : undefined,
+      );
       return sendSuccess(reply, result.data);
     },
   );
 
   fastify.get(
     "/vendors/:vendorId/profile",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: vendorRiskTags,
+        summary: "Get Vendor Risk Profile",
+        params: vendorIdParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { vendorId } = request.params as { vendorId: string };
+      const { vendorId } = vendorIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await VendorRiskService.getVendorProfile(
@@ -51,18 +84,19 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/vendors/:vendorId/logs",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser],
+      schema: {
+        tags: vendorRiskTags,
+        summary: "Get Vendor Performance Logs",
+        params: vendorIdParamSchema,
+        querystring: vendorRiskLogsQuerySchema,
+      },
+    },
     async (request, reply) => {
-      const { vendorId } = request.params as { vendorId: string };
+      const { vendorId } = vendorIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-
-      const schema = z.object({
-        page: z.coerce.number().int().min(1).default(1),
-        limit: z.coerce.number().int().min(1).max(100).default(20),
-        category: z.string().optional(),
-      });
-
-      const query = schema.parse(request.query);
+      const query = vendorRiskLogsQuerySchema.parse(request.query ?? {});
 
       const result = await VendorRiskService.getVendorLogs(
         vendorId,
@@ -74,7 +108,13 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Vendor");
       }
 
-      return sendSuccess(reply, result);
+      setPaginationHeaders(reply, result.meta);
+      return reply.status(200).send({
+        success: true as const,
+        data: result.data,
+        pagination: result.meta,
+        meta: result.meta,
+      });
     },
   );
 
@@ -85,14 +125,20 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: vendorRiskTags,
+        summary: "Create Vendor Performance Log",
+        params: vendorIdParamSchema,
+        body: createVendorLogBodySchema,
+      },
     },
     async (request, reply) => {
-      const { vendorId } = request.params as { vendorId: string };
+      const { vendorId } = vendorIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = createVendorPerformanceLogSchema.parse(request.body);
+      const body = createVendorLogBodySchema.parse(request.body);
 
       const result = await VendorRiskService.createVendorLog({
         ...body,
@@ -102,10 +148,12 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       if (!("data" in result)) {
-        if (result.error === "BAD_REQUEST") {
-          return sendBadRequest(reply, "BAD_REQUEST", result.message);
-        }
-        return sendNotFound(reply, "Vendor");
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Vendor",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -119,10 +167,16 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        fastify.requireIdempotency,
       ],
+      schema: {
+        tags: vendorRiskTags,
+        summary: "Recalculate Vendor Risk Score",
+        params: vendorIdParamSchema,
+      },
     },
     async (request, reply) => {
-      const { vendorId } = request.params as { vendorId: string };
+      const { vendorId } = vendorIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await VendorRiskService.recalculateVendorScore(
@@ -140,20 +194,34 @@ export const vendorRiskRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.get(
     "/concentration/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      preHandler: [requireTenant, requireUser, requireProjectAccess()],
+      schema: {
+        tags: vendorRiskTags,
+        summary: "Get Project Vendor Concentration Risk",
+        params: projectIdParamSchema,
+        querystring: paginationQuerySchema,
+      },
+    },
     async (request, reply) => {
-      const { projectId } = request.params as { projectId: string };
+      const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = paginationQuerySchema.parse(request.query ?? {});
 
       const result = await VendorRiskService.getProjectConcentrationRisk(
         projectId,
         tenantId,
+        query,
       );
 
       if (!("data" in result)) {
         return sendNotFound(reply, "Project");
       }
 
+      setPaginationHeaders(
+        reply,
+        "pagination" in result ? result.pagination : undefined,
+      );
       return sendSuccess(reply, result.data);
     },
   );
