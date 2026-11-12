@@ -13,9 +13,14 @@ import { prisma } from "@pillar/database";
 
 vi.mock("@pillar/database", () => ({
   prisma: {
+    project: {
+      findFirst: vi.fn(),
+    },
     bidPackage: {
       findMany: vi.fn(),
+      findFirst: vi.fn(),
       findUnique: vi.fn(),
+      count: vi.fn(),
       create: vi.fn(),
     },
     bid: {
@@ -25,10 +30,22 @@ vi.mock("@pillar/database", () => ({
       findFirst: vi.fn(),
     },
     bidLevelingAdjustment: {
+      findFirst: vi.fn(),
       create: vi.fn(),
+      deleteMany: vi.fn(),
     },
   },
 }));
+
+vi.mock("@/plugins/rbac.plugin.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/plugins/rbac.plugin.js")>();
+  return {
+    ...actual,
+    requireProjectAccess: () => async () => {},
+    verifyUserProjectAccess: vi.fn().mockResolvedValue(true),
+  };
+});
 
 describe("Bidding Routes & Bid Leveling (P0-4: Tenant Isolation & IDOR Protection)", () => {
   const mockTenantId = "11111111-1111-1111-1111-111111111111";
@@ -49,6 +66,7 @@ describe("Bidding Routes & Bid Leveling (P0-4: Tenant Isolation & IDOR Protectio
     app.setSerializerCompiler(serializerCompiler);
     await app.register(errorHandler);
 
+    app.decorate("requireIdempotency", async () => {});
     app.decorateRequest("tenantId", undefined);
     app.decorateRequest("userId", undefined);
     app.decorateRequest("userRole", undefined);
@@ -286,6 +304,105 @@ describe("Bidding Routes & Bid Leveling (P0-4: Tenant Isolation & IDOR Protectio
           createdBy: mockUserId,
         },
       });
+    });
+  });
+
+  describe("GET /bidding/projects/:projectId/bid-packages & /:id", () => {
+    const mockProjectId = "66666666-6666-6666-6666-666666666666";
+    const mockAdjustmentId = "77777777-7777-7777-7777-777777777777";
+
+    it("lists bid packages with pagination headers", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: mockProjectId,
+      } as any);
+      vi.mocked(prisma.bidPackage.findMany).mockResolvedValue([
+        {
+          id: mockBidPackageId,
+          title: "MEP Package",
+          projectId: mockProjectId,
+        },
+      ] as any);
+      vi.mocked(prisma.bidPackage.count).mockResolvedValue(1);
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/bidding/projects/${mockProjectId}/bid-packages?page=1&limit=10`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["x-total-count"]).toBe("1");
+      expect(res.headers["x-page"]).toBe("1");
+      expect(res.headers["x-limit"]).toBe("10");
+      expect(res.headers["x-total-pages"]).toBe("1");
+      expect(res.json().data).toHaveLength(1);
+    });
+
+    it("fetches single bid package for project via GET /bidding/projects/:projectId/bid-packages/:id", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: mockProjectId,
+      } as any);
+      vi.mocked(prisma.bidPackage.findFirst).mockResolvedValue({
+        id: mockBidPackageId,
+        projectId: mockProjectId,
+        title: "Concrete Package",
+        items: [],
+        bids: [],
+      } as any);
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/bidding/projects/${mockProjectId}/bid-packages/${mockBidPackageId}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data.id).toBe(mockBidPackageId);
+    });
+
+    it("returns 404 when bid package does not exist in project", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: mockProjectId,
+      } as any);
+      vi.mocked(prisma.bidPackage.findFirst).mockResolvedValue(null);
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/bidding/projects/${mockProjectId}/bid-packages/${mockBidPackageId}`,
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json().error.code).toBe("NOT_FOUND");
+    });
+
+    it("restricts DELETE /bidding/adjustments/:adjustmentId to Owner and Admin", async () => {
+      currentRole = Role.Manager;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/bidding/adjustments/${mockAdjustmentId}`,
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe("FORBIDDEN");
+    });
+
+    it("allows Admin to delete leveling adjustment and returns 204", async () => {
+      currentRole = Role.Admin;
+      vi.mocked(prisma.bidLevelingAdjustment.findFirst).mockResolvedValue({
+        id: mockAdjustmentId,
+        bid: {
+          status: "SUBMITTED",
+          bidPackage: { id: mockBidPackageId, status: "OPEN" },
+        },
+      } as any);
+      vi.mocked(prisma.bidLevelingAdjustment.deleteMany).mockResolvedValue({
+        count: 1,
+      });
+
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/bidding/adjustments/${mockAdjustmentId}`,
+      });
+
+      expect(res.statusCode).toBe(204);
     });
   });
 });

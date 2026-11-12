@@ -1,3 +1,10 @@
+import type { FastifyReply } from "fastify";
+import {
+  sendBadRequest,
+  sendConflict,
+  sendNotFound,
+} from "@/common/utils/response.util.js";
+
 export interface PaginationMeta {
   total: number;
   page: number;
@@ -86,4 +93,53 @@ export function isPrismaUniqueViolation(err: unknown): boolean {
     "code" in err &&
     (err as { code?: unknown }).code === "P2002"
   );
+}
+
+/**
+ * Sets standardized pagination headers on list responses when metadata is available.
+ */
+export function setPaginationHeaders(
+  reply: FastifyReply,
+  pagination?: Partial<PaginationMeta> | null,
+): void {
+  if (!pagination) return;
+  if (pagination.total !== undefined) {
+    reply.header("X-Total-Count", String(pagination.total));
+  }
+  if (pagination.page !== undefined) {
+    reply.header("X-Page", String(pagination.page));
+  }
+  if (pagination.limit !== undefined) {
+    reply.header("X-Limit", String(pagination.limit));
+  }
+  if (pagination.totalPages !== undefined) {
+    reply.header("X-Total-Pages", String(pagination.totalPages));
+  }
+}
+
+/**
+ * Maps standardized procurement service error codes to HTTP error responses.
+ */
+export function sendProcurementServiceError(
+  reply: FastifyReply,
+  error: string,
+  message: string | undefined,
+  notFoundResource: string,
+  itemNotFoundResource = "Item",
+) {
+  switch (error) {
+    case "PO_NOT_FOUND":
+      return sendNotFound(reply, "Purchase Order");
+    case "ITEM_NOT_FOUND":
+      return sendNotFound(reply, itemNotFoundResource);
+    case "NOT_FOUND":
+      return sendNotFound(reply, notFoundResource);
+    case "CONFLICT":
+      return sendConflict(reply, "CONFLICT", message ?? "Resource conflict");
+    case "INVALID_STATE":
+    case "BAD_REQUEST":
+      return sendBadRequest(reply, error, message ?? "Invalid request");
+    default:
+      return sendBadRequest(reply, "BAD_REQUEST", message ?? "Invalid request");
+  }
 }
