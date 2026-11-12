@@ -297,7 +297,7 @@ describe("Financial Transaction Boundaries & Atomicity Tests (Rank 2)", () => {
         tenantId,
         projectId,
         poNumber: "PO-001",
-        status: "draft",
+        status: "submitted",
         totalAmount: 2500,
         retainagePercent: 10,
       } as any);

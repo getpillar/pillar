@@ -1,16 +1,288 @@
-import { runInTransaction, prisma } from "@pillar/database";
-import type { CreatePurchaseOrderItemInput } from "@pillar/shared";
-import { generateSequence } from "@/common/utils/sequence.util.js";
+import { prisma, runInTransaction } from "@pillar/database";
+import type {
+  CreatePurchaseOrderInput,
+  CreatePurchaseOrderItemInput,
+  UpdatePurchaseOrderInput,
+  UpdatePurchaseOrderItemInput,
+} from "@pillar/shared";
 import { reportsQueue } from "@/common/queues.js";
-import { ledgerService } from "@/modules/finance/services/ledger.service.js";
+import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemCommittedCost } from "@/modules/budget/services/budget-recalc.service.js";
+import { ledgerService } from "@/modules/finance/services/ledger.service.js";
+import {
+  calculateLineItemTotal,
+  calculatePurchaseOrderTotals,
+  isPurchaseOrderDeletable,
+  isPurchaseOrderEditable,
+  isPurchaseOrderReceivable,
+  validatePurchaseOrderTransition,
+} from "@/modules/procurement/domain/purchase-order.rules.js";
 
+const DEFAULT_PO_RETAINAGE_PERCENT = 10;
+const QUANTITY_EPSILON = 0.0001;
+
+type PoErrorCode =
+  | "NOT_FOUND"
+  | "ITEM_NOT_FOUND"
+  | "INVALID_STATE"
+  | "CONFLICT"
+  | "BAD_REQUEST";
+
+class PurchaseOrderTxError extends Error {
+  constructor(
+    public readonly code: PoErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "PurchaseOrderTxError";
+  }
+}
+
+type PrismaTx = Parameters<Parameters<typeof runInTransaction>[0]>[0];
+
+function toNum(val: unknown): number {
+  if (val === null || val === undefined) return 0;
+  if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+  if (
+    typeof val === "object" &&
+    "toNumber" in val &&
+    typeof (val as { toNumber: () => number }).toNumber === "function"
+  ) {
+    const parsed = (val as { toNumber: () => number }).toNumber();
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  const parsed = Number(val);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function normalizePagination(query?: { page?: number; limit?: number }) {
+  const rawPage = Number(query?.page ?? 1);
+  const rawLimit = Number(query?.limit ?? 25);
+  const page =
+    Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit >= 1
+      ? Math.min(Math.floor(rawLimit), 100)
+      : 25;
+  return {
+    page,
+    limit,
+    skip: (page - 1) * limit,
+  };
+}
+
+function formatPoTxError(err: unknown) {
+  if (err instanceof PurchaseOrderTxError) {
+    return { error: err.code, message: err.message };
+  }
+  throw err;
+}
+
+async function validateRelatedPoEntities(params: {
+  tenantId: string;
+  projectId: string;
+  verifyProject?: boolean;
+  vendorId?: string | null;
+  budgetItemId?: string | null;
+  changeOrderId?: string | null;
+}): Promise<
+  | {
+      ok: false;
+      error: "BAD_REQUEST";
+      message: string;
+    }
+  | {
+      ok: true;
+      vendor: {
+        id: string;
+        companyName: string;
+        email: string | null;
+        phone: string | null;
+        paymentTerms: string;
+      } | null;
+    }
+> {
+  const {
+    tenantId,
+    projectId,
+    verifyProject = false,
+    vendorId,
+    budgetItemId,
+    changeOrderId,
+  } = params;
+
+  if (verifyProject) {
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!project) {
+      return {
+        ok: false,
+        error: "BAD_REQUEST" as const,
+        message: "Referenced project was not found in this tenant",
+      };
+    }
+  }
+
+  let vendor: {
+    id: string;
+    companyName: string;
+    email: string | null;
+    phone: string | null;
+    paymentTerms: string;
+  } | null = null;
+
+  if (vendorId) {
+    vendor = await prisma.vendor.findFirst({
+      where: { id: vendorId, tenantId, deletedAt: null },
+      select: {
+        id: true,
+        companyName: true,
+        email: true,
+        phone: true,
+        paymentTerms: true,
+      },
+    });
+    if (!vendor) {
+      return {
+        ok: false,
+        error: "BAD_REQUEST" as const,
+        message: "Referenced vendor was not found in this tenant",
+      };
+    }
+  }
+
+  if (budgetItemId) {
+    const budgetItem = await prisma.budgetItem.findFirst({
+      where: { id: budgetItemId, tenantId, projectId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!budgetItem) {
+      return {
+        ok: false,
+        error: "BAD_REQUEST" as const,
+        message: "Referenced budget item does not belong to this project",
+      };
+    }
+  }
+
+  if (changeOrderId) {
+    const changeOrder = await prisma.changeOrder.findFirst({
+      where: { id: changeOrderId, tenantId, projectId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!changeOrder) {
+      return {
+        ok: false,
+        error: "BAD_REQUEST" as const,
+        message: "Referenced change order does not belong to this project",
+      };
+    }
+  }
+
+  return { ok: true, vendor };
+}
+
+async function computeLivePoTotalsTx(
+  tx: PrismaTx,
+  purchaseOrderId: string,
+  tenantId: string,
+  taxRate: number,
+  shippingCost: number,
+) {
+  const liveItems = await tx.purchaseOrderItem.findMany({
+    where: { purchaseOrderId, tenantId, deletedAt: null },
+    select: { quantity: true, unitCost: true },
+  });
+
+  return calculatePurchaseOrderTotals({
+    items: liveItems.map((item) => ({
+      quantity: toNum(item.quantity),
+      unitCost: toNum(item.unitCost),
+    })),
+    taxRate,
+    shippingCost,
+  });
+}
+
+function buildWhitelistedPoUpdateData(data: UpdatePurchaseOrderInput) {
+  const updateFields: Record<string, unknown> = {};
+
+  if (data.vendorId !== undefined) updateFields.vendorId = data.vendorId;
+  if (data.vendorName !== undefined) updateFields.vendorName = data.vendorName;
+  if (data.title !== undefined) updateFields.title = data.title;
+  if (data.description !== undefined) {
+    updateFields.description = data.description;
+  }
+  if (data.currency !== undefined) updateFields.currency = data.currency;
+  if (data.budgetItemId !== undefined) {
+    updateFields.budgetItemId = data.budgetItemId;
+  }
+  if (data.changeOrderId !== undefined) {
+    updateFields.changeOrderId = data.changeOrderId;
+  }
+  if (data.taxRate !== undefined) updateFields.taxRate = data.taxRate;
+  if (data.shippingCost !== undefined) {
+    updateFields.shippingCost = data.shippingCost;
+  }
+  if (data.expectedDelivery !== undefined) {
+    updateFields.expectedDelivery = data.expectedDelivery;
+  }
+  if (data.shipToAddress !== undefined) {
+    updateFields.shipToAddress = data.shipToAddress;
+  }
+  if (data.notes !== undefined) updateFields.notes = data.notes;
+
+  return updateFields;
+}
+
+function buildWhitelistedPoItemUpdateData(
+  data: UpdatePurchaseOrderItemInput,
+  existingItem: { quantity: unknown; unitCost: unknown },
+) {
+  const updateFields: Record<string, unknown> = {};
+
+  if (data.description !== undefined) {
+    updateFields.description = data.description;
+  }
+  if (data.category !== undefined) updateFields.category = data.category;
+  if (data.unit !== undefined) updateFields.unit = data.unit;
+  if (data.notes !== undefined) updateFields.notes = data.notes;
+  if (data.sortOrder !== undefined) updateFields.sortOrder = data.sortOrder;
+
+  const quantity =
+    data.quantity !== undefined
+      ? Number(data.quantity)
+      : toNum(existingItem.quantity);
+  const unitCost =
+    data.unitCost !== undefined
+      ? Number(data.unitCost)
+      : toNum(existingItem.unitCost);
+
+  if (data.quantity !== undefined) updateFields.quantity = quantity;
+  if (data.unitCost !== undefined) updateFields.unitCost = unitCost;
+  updateFields.totalCost = calculateLineItemTotal(quantity, unitCost);
+
+  return updateFields;
+}
+
+/**
+ * Lists purchase orders for a project with tenant scoping, filtering, and pagination.
+ */
 export const getPurchaseOrders = async (
   projectId: string,
   tenantId: string,
-  query: { status?: string },
+  query: {
+    status?: string;
+    vendorId?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  },
 ) => {
-  const { status } = query;
+  const { status, vendorId, search } = query;
+  const { page, limit, skip } = normalizePagination(query);
 
   const where: Record<string, unknown> = {
     tenantId,
@@ -22,23 +294,53 @@ export const getPurchaseOrders = async (
     where.status = status;
   }
 
-  const purchaseOrders = await prisma.purchaseOrder.findMany({
-    where,
-    include: {
-      vendor: {
-        select: { id: true, companyName: true, contactName: true },
-      },
-      requester: {
-        select: { id: true, name: true, email: true },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+  if (vendorId) {
+    where.vendorId = vendorId;
+  }
 
-  return { data: purchaseOrders };
+  if (search && search.trim()) {
+    const trimmed = search.trim();
+    where.OR = [
+      { poNumber: { contains: trimmed, mode: "insensitive" } },
+      { title: { contains: trimmed, mode: "insensitive" } },
+      { vendorName: { contains: trimmed, mode: "insensitive" } },
+    ];
+  }
+
+  const [purchaseOrders, totalRaw] = await Promise.all([
+    prisma.purchaseOrder.findMany({
+      where,
+      include: {
+        vendor: {
+          select: { id: true, companyName: true, contactName: true },
+        },
+        requester: {
+          select: { id: true, name: true, email: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.purchaseOrder.count({ where }),
+  ]);
+
+  const total = typeof totalRaw === "number" ? totalRaw : purchaseOrders.length;
+
+  return {
+    data: purchaseOrders,
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    },
+  };
 };
 
+/**
+ * Fetches a single purchase order by ID within the tenant with active child relations.
+ */
 export const getPurchaseOrderById = async (id: string, tenantId: string) => {
   const purchaseOrder = await prisma.purchaseOrder.findFirst({
     where: {
@@ -72,58 +374,105 @@ export const getPurchaseOrderById = async (id: string, tenantId: string) => {
   });
 
   if (!purchaseOrder) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: purchaseOrder };
 };
 
-export const createPurchaseOrder = async (params: {
-  tenantId: string;
-  userId: string;
-  projectId: string;
-  items?: CreatePurchaseOrderItemInput[];
-  [key: string]: unknown;
-}) => {
+/**
+ * Creates a draft purchase order with verified tenant foreign keys and authoritative totals.
+ */
+export const createPurchaseOrder = async (
+  params: CreatePurchaseOrderInput & {
+    tenantId: string;
+    userId: string;
+  },
+) => {
   const { tenantId, userId, items, ...data } = params;
 
-  let subtotal = 0;
-  if (items && items.length > 0) {
-    subtotal = items.reduce(
-      (acc, item) => acc + item.quantity * item.unitCost,
-      0,
-    );
+  const relationCheck = await validateRelatedPoEntities({
+    tenantId,
+    projectId: data.projectId,
+    verifyProject: true,
+    vendorId: data.vendorId,
+    budgetItemId: data.budgetItemId,
+    changeOrderId: data.changeOrderId,
+  });
+
+  if (!relationCheck.ok) {
+    return {
+      error: relationCheck.error,
+      message: relationCheck.message,
+    };
   }
 
-  const taxAmount = subtotal * Number(data.taxRate ?? 0);
-  const totalAmount = subtotal + taxAmount + Number(data.shippingCost ?? 0);
+  const normalizedItems = (items ?? []).map(
+    (item: CreatePurchaseOrderItemInput, index: number) => ({
+      description: String(item.description),
+      category: String(item.category),
+      quantity: Number(item.quantity),
+      unit: String(item.unit),
+      unitCost: Number(item.unitCost),
+      totalCost: calculateLineItemTotal(
+        Number(item.quantity),
+        Number(item.unitCost),
+      ),
+      notes: item.notes ?? null,
+      sortOrder: item.sortOrder ?? index,
+    }),
+  );
+
+  const totals = calculatePurchaseOrderTotals({
+    items: normalizedItems,
+    taxRate: toNum(data.taxRate),
+    shippingCost: toNum(data.shippingCost),
+  });
 
   const purchaseOrder = await runInTransaction(async (tx) => {
     const poNumber = await generateSequence(tx, data.projectId, "PO", "PO", 3);
 
     const po = await tx.purchaseOrder.create({
       data: {
-        ...data,
-        title: String(data.title),
-        poNumber,
         tenantId,
+        projectId: data.projectId,
+        vendorId: data.vendorId ?? null,
+        vendorName:
+          data.vendorName ?? relationCheck.vendor?.companyName ?? null,
+        vendorEmail: relationCheck.vendor?.email ?? null,
+        vendorPhone: relationCheck.vendor?.phone ?? null,
+        title: String(data.title),
+        description: data.description ?? null,
+        currency: data.currency,
+        budgetItemId: data.budgetItemId ?? null,
+        changeOrderId: data.changeOrderId ?? null,
+        taxRate: toNum(data.taxRate),
+        shippingCost: totals.shippingCost,
+        paymentTerms: relationCheck.vendor?.paymentTerms ?? "net_30",
+        expectedDelivery: data.expectedDelivery ?? null,
+        shippingAddress: data.shipToAddress ?? null,
+        notes: data.notes ?? null,
+        poNumber,
         requestedBy: userId,
         status: "draft",
-        subtotal,
-        taxAmount,
-        totalAmount,
-        items: items
-          ? {
-              create: items.map((item) => ({
-                ...item,
-                tenantId,
-                totalCost: item.quantity * item.unitCost,
-              })),
-            }
-          : undefined,
+        subtotal: totals.subtotal,
+        taxAmount: totals.taxAmount,
+        totalAmount: totals.totalAmount,
+        items:
+          normalizedItems.length > 0
+            ? {
+                create: normalizedItems.map((item) => ({
+                  ...item,
+                  tenantId,
+                })),
+              }
+            : undefined,
       },
       include: {
-        items: { where: { deletedAt: null } },
+        items: {
+          where: { deletedAt: null },
+          orderBy: { sortOrder: "asc" },
+        },
       },
     });
 
@@ -147,265 +496,488 @@ export const createPurchaseOrder = async (params: {
   return { data: purchaseOrder };
 };
 
+/**
+ * Updates editable purchase order fields and recalculates totals from live database line items.
+ */
 export const updatePurchaseOrder = async (
   id: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: UpdatePurchaseOrderInput,
 ) => {
-  const existing = await prisma.purchaseOrder.findUnique({
-    where: { id, tenantId },
-    include: { items: { where: { deletedAt: null } } },
+  const existing = await prisma.purchaseOrder.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  const subtotal = existing.subtotal;
-  const taxRate = data.taxRate !== undefined ? data.taxRate : existing.taxRate;
-  const shippingCost =
-    data.shippingCost !== undefined ? data.shippingCost : existing.shippingCost;
+  if (!isPurchaseOrderEditable(existing.status)) {
+    return {
+      error: "INVALID_STATE" as const,
+      message: `Purchase order in '${existing.status}' status cannot be edited`,
+    };
+  }
 
-  const taxAmount = Number(subtotal) * Number(taxRate);
-  const totalAmount = Number(subtotal) + taxAmount + Number(shippingCost);
-
-  const updated = await runInTransaction(async (tx) => {
-    const res = await tx.purchaseOrder.update({
-      where: { id },
-      data: {
-        ...data,
-        taxAmount,
-        totalAmount,
-      },
-    });
-
-    const oldBudgetItemId = existing.budgetItemId;
-    const newBudgetItemId = (
-      data.budgetItemId !== undefined
-        ? data.budgetItemId
-        : existing.budgetItemId
-    ) as string | null;
-
-    if (oldBudgetItemId && oldBudgetItemId !== newBudgetItemId) {
-      await recalculateBudgetItemCommittedCost(tx, oldBudgetItemId, tenantId);
-    }
-    if (newBudgetItemId) {
-      await recalculateBudgetItemCommittedCost(tx, newBudgetItemId, tenantId);
-    }
-
-    return res;
+  const relationCheck = await validateRelatedPoEntities({
+    tenantId,
+    projectId: existing.projectId,
+    vendorId: data.vendorId,
+    budgetItemId: data.budgetItemId,
+    changeOrderId: data.changeOrderId,
   });
 
-  return { data: updated };
-};
-
-export const deletePurchaseOrder = async (id: string, tenantId: string) => {
-  const existing = await prisma.purchaseOrder.findUnique({
-    where: { id, tenantId },
-  });
-
-  if (!existing) {
-    return { error: "NOT_FOUND" };
+  if (!relationCheck.ok) {
+    return {
+      error: relationCheck.error,
+      message: relationCheck.message,
+    };
   }
 
-  if (existing.status !== "draft") {
-    return { error: "BAD_REQUEST" };
-  }
+  const updateFields = buildWhitelistedPoUpdateData(data);
 
-  const result = await runInTransaction(async (tx) => {
-    const res = await tx.purchaseOrder.deleteMany({
-      where: { id, tenantId },
-    });
+  try {
+    const updated = await runInTransaction(async (tx) => {
+      const taxRate =
+        data.taxRate !== undefined
+          ? toNum(data.taxRate)
+          : toNum(existing.taxRate);
+      const shippingCost =
+        data.shippingCost !== undefined
+          ? toNum(data.shippingCost)
+          : toNum(existing.shippingCost);
 
-    if (existing.budgetItemId) {
-      await recalculateBudgetItemCommittedCost(
+      const totals = await computeLivePoTotalsTx(
         tx,
-        existing.budgetItemId,
+        id,
         tenantId,
+        taxRate,
+        shippingCost,
       );
-    }
 
-    return res;
-  });
+      const updateResult = await tx.purchaseOrder.updateMany({
+        where: {
+          id,
+          tenantId,
+          deletedAt: null,
+          status: existing.status,
+        },
+        data: {
+          ...updateFields,
+          subtotal: totals.subtotal,
+          shippingCost: totals.shippingCost,
+          taxAmount: totals.taxAmount,
+          totalAmount: totals.totalAmount,
+        },
+      });
 
-  if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+      if (updateResult.count === 0) {
+        throw new PurchaseOrderTxError(
+          "CONFLICT",
+          "Purchase order was modified concurrently",
+        );
+      }
+
+      const res = await tx.purchaseOrder.findFirst({
+        where: { id, tenantId, deletedAt: null },
+        include: {
+          items: {
+            where: { deletedAt: null },
+            orderBy: { sortOrder: "asc" },
+          },
+        },
+      });
+
+      if (!res) {
+        throw new PurchaseOrderTxError("NOT_FOUND", "Purchase order not found");
+      }
+
+      const oldBudgetItemId = existing.budgetItemId;
+      const newBudgetItemId = res.budgetItemId;
+
+      if (oldBudgetItemId && oldBudgetItemId !== newBudgetItemId) {
+        await recalculateBudgetItemCommittedCost(tx, oldBudgetItemId, tenantId);
+      }
+      if (newBudgetItemId) {
+        await recalculateBudgetItemCommittedCost(tx, newBudgetItemId, tenantId);
+      }
+
+      return res;
+    });
+
+    return { data: updated };
+  } catch (err) {
+    return formatPoTxError(err);
   }
-
-  return { data: true };
 };
 
+/**
+ * Soft-deletes an eligible purchase order and cascades soft-deletion to its line items.
+ */
+export const deletePurchaseOrder = async (id: string, tenantId: string) => {
+  const existing = await prisma.purchaseOrder.findFirst({
+    where: { id, tenantId, deletedAt: null },
+  });
+
+  if (!existing) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (!isPurchaseOrderDeletable(existing.status)) {
+    return {
+      error: "INVALID_STATE" as const,
+      message: `Purchase order in '${existing.status}' status cannot be deleted`,
+    };
+  }
+
+  try {
+    await runInTransaction(async (tx) => {
+      const deletedAt = new Date();
+      const res = await tx.purchaseOrder.updateMany({
+        where: {
+          id,
+          tenantId,
+          deletedAt: null,
+          status: existing.status,
+        },
+        data: { deletedAt },
+      });
+
+      if (res.count === 0) {
+        throw new PurchaseOrderTxError(
+          "CONFLICT",
+          "Purchase order was modified or deleted concurrently",
+        );
+      }
+
+      await tx.purchaseOrderItem.updateMany({
+        where: {
+          purchaseOrderId: id,
+          tenantId,
+          deletedAt: null,
+        },
+        data: { deletedAt },
+      });
+
+      if (existing.budgetItemId) {
+        await recalculateBudgetItemCommittedCost(
+          tx,
+          existing.budgetItemId,
+          tenantId,
+        );
+      }
+    });
+
+    return { data: true };
+  } catch (err) {
+    return formatPoTxError(err);
+  }
+};
+
+/**
+ * Appends a line item to an editable purchase order and recalculates totals atomically.
+ */
 export const addPurchaseOrderItem = async (
   id: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: CreatePurchaseOrderItemInput,
 ) => {
-  const existing = await prisma.purchaseOrder.findUnique({
-    where: { id, tenantId },
+  const existing = await prisma.purchaseOrder.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!existing) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  const totalCost = Number(data.quantity) * Number(data.unitCost);
+  if (!isPurchaseOrderEditable(existing.status)) {
+    return {
+      error: "INVALID_STATE" as const,
+      message: `Cannot add items to a purchase order in '${existing.status}' status`,
+    };
+  }
 
-  const result = await runInTransaction(async (tx) => {
-    const item = await tx.purchaseOrderItem.create({
-      data: {
-        ...data,
-        tenantId,
-        description: String(data.description),
-        category: String(data.category),
-        quantity: Number(data.quantity),
-        unit: String(data.unit),
-        unitCost: Number(data.unitCost),
-        purchaseOrderId: id,
-        totalCost,
-      },
-    });
+  const quantity = Number(data.quantity);
+  const unitCost = Number(data.unitCost);
+  const totalCost = calculateLineItemTotal(quantity, unitCost);
 
-    const newSubtotal = Number(existing.subtotal) + totalCost;
-    const taxAmount = newSubtotal * Number(existing.taxRate);
-    const totalAmount = newSubtotal + taxAmount + Number(existing.shippingCost);
+  try {
+    const result = await runInTransaction(async (tx) => {
+      const item = await tx.purchaseOrderItem.create({
+        data: {
+          tenantId,
+          purchaseOrderId: id,
+          description: String(data.description),
+          category: String(data.category),
+          quantity,
+          unit: String(data.unit),
+          unitCost,
+          totalCost,
+          notes: data.notes ?? null,
+          sortOrder: data.sortOrder ?? 0,
+        },
+      });
 
-    await tx.purchaseOrder.update({
-      where: { id },
-      data: {
-        subtotal: newSubtotal,
-        taxAmount,
-        totalAmount,
-      },
-    });
-
-    if (existing.budgetItemId) {
-      await recalculateBudgetItemCommittedCost(
+      const totals = await computeLivePoTotalsTx(
         tx,
-        existing.budgetItemId,
+        id,
         tenantId,
+        toNum(existing.taxRate),
+        toNum(existing.shippingCost),
       );
-    }
 
-    return item;
-  });
+      const poUpdate = await tx.purchaseOrder.updateMany({
+        where: {
+          id,
+          tenantId,
+          deletedAt: null,
+          status: existing.status,
+        },
+        data: {
+          subtotal: totals.subtotal,
+          taxAmount: totals.taxAmount,
+          totalAmount: totals.totalAmount,
+        },
+      });
 
-  return { data: result };
+      if (poUpdate.count === 0) {
+        throw new PurchaseOrderTxError(
+          "CONFLICT",
+          "Purchase order was modified concurrently",
+        );
+      }
+
+      if (existing.budgetItemId) {
+        await recalculateBudgetItemCommittedCost(
+          tx,
+          existing.budgetItemId,
+          tenantId,
+        );
+      }
+
+      return item;
+    });
+
+    return { data: result };
+  } catch (err) {
+    return formatPoTxError(err);
+  }
 };
 
+/**
+ * Updates an active line item on an editable purchase order and recomputes live totals.
+ */
 export const updatePurchaseOrderItem = async (
   id: string,
   itemId: string,
   tenantId: string,
-  data: Record<string, unknown>,
+  data: UpdatePurchaseOrderItemInput,
 ) => {
-  const po = await prisma.purchaseOrder.findUnique({
-    where: { id, tenantId },
+  const po = await prisma.purchaseOrder.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!po) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  const existingItem = await prisma.purchaseOrderItem.findUnique({
-    where: { id: itemId, purchaseOrderId: id },
+  if (!isPurchaseOrderEditable(po.status)) {
+    return {
+      error: "INVALID_STATE" as const,
+      message: `Cannot update items on a purchase order in '${po.status}' status`,
+    };
+  }
+
+  const existingItem = await prisma.purchaseOrderItem.findFirst({
+    where: {
+      id: itemId,
+      purchaseOrderId: id,
+      tenantId,
+      deletedAt: null,
+    },
   });
 
   if (!existingItem) {
-    return { error: "ITEM_NOT_FOUND" };
+    return { error: "ITEM_NOT_FOUND" as const };
   }
 
-  const result = await runInTransaction(async (tx) => {
-    const quantity =
-      data.quantity !== undefined
-        ? Number(data.quantity)
-        : Number(existingItem.quantity || 0);
-    const unitCost =
-      data.unitCost !== undefined
-        ? Number(data.unitCost)
-        : Number(existingItem.unitCost || 0);
-    const newTotalCost = quantity * unitCost;
-    const costDifference = newTotalCost - Number(existingItem.totalCost);
+  const itemUpdateFields = buildWhitelistedPoItemUpdateData(data, existingItem);
 
-    const item = await tx.purchaseOrderItem.update({
-      where: { id: itemId },
-      data: {
-        ...data,
-        totalCost: newTotalCost,
-      },
-    });
+  try {
+    const result = await runInTransaction(async (tx) => {
+      const itemUpdate = await tx.purchaseOrderItem.updateMany({
+        where: {
+          id: itemId,
+          purchaseOrderId: id,
+          tenantId,
+          deletedAt: null,
+        },
+        data: itemUpdateFields,
+      });
 
-    if (costDifference !== 0) {
-      const newSubtotal = Number(po.subtotal) + costDifference;
-      const taxAmount = newSubtotal * Number(po.taxRate);
-      const totalAmount = newSubtotal + taxAmount + Number(po.shippingCost);
+      if (itemUpdate.count === 0) {
+        throw new PurchaseOrderTxError(
+          "ITEM_NOT_FOUND",
+          "Purchase order item not found",
+        );
+      }
 
-      await tx.purchaseOrder.update({
-        where: { id },
-        data: {
-          subtotal: newSubtotal,
-          taxAmount,
-          totalAmount,
+      const item = await tx.purchaseOrderItem.findFirst({
+        where: {
+          id: itemId,
+          purchaseOrderId: id,
+          tenantId,
+          deletedAt: null,
         },
       });
+
+      if (!item) {
+        throw new PurchaseOrderTxError(
+          "ITEM_NOT_FOUND",
+          "Purchase order item not found",
+        );
+      }
+
+      const totals = await computeLivePoTotalsTx(
+        tx,
+        id,
+        tenantId,
+        toNum(po.taxRate),
+        toNum(po.shippingCost),
+      );
+
+      const poUpdate = await tx.purchaseOrder.updateMany({
+        where: {
+          id,
+          tenantId,
+          deletedAt: null,
+          status: po.status,
+        },
+        data: {
+          subtotal: totals.subtotal,
+          taxAmount: totals.taxAmount,
+          totalAmount: totals.totalAmount,
+        },
+      });
+
+      if (poUpdate.count === 0) {
+        throw new PurchaseOrderTxError(
+          "CONFLICT",
+          "Purchase order was modified concurrently",
+        );
+      }
 
       if (po.budgetItemId) {
         await recalculateBudgetItemCommittedCost(tx, po.budgetItemId, tenantId);
       }
-    }
 
-    return item;
-  });
+      return item;
+    });
 
-  return { data: result };
+    return { data: result };
+  } catch (err) {
+    return formatPoTxError(err);
+  }
 };
 
+/**
+ * Soft-deletes a line item on an editable purchase order and recalculates PO totals.
+ */
 export const deletePurchaseOrderItem = async (
   id: string,
   itemId: string,
   tenantId: string,
 ) => {
-  const po = await prisma.purchaseOrder.findUnique({
-    where: { id, tenantId },
+  const po = await prisma.purchaseOrder.findFirst({
+    where: { id, tenantId, deletedAt: null },
   });
 
   if (!po) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  const existingItem = await prisma.purchaseOrderItem.findUnique({
-    where: { id: itemId, purchaseOrderId: id },
+  if (!isPurchaseOrderEditable(po.status)) {
+    return {
+      error: "INVALID_STATE" as const,
+      message: `Cannot delete items from a purchase order in '${po.status}' status`,
+    };
+  }
+
+  const existingItem = await prisma.purchaseOrderItem.findFirst({
+    where: {
+      id: itemId,
+      purchaseOrderId: id,
+      tenantId,
+      deletedAt: null,
+    },
   });
 
   if (!existingItem) {
-    return { error: "ITEM_NOT_FOUND" };
+    return { error: "ITEM_NOT_FOUND" as const };
   }
 
-  await runInTransaction(async (tx) => {
-    await tx.purchaseOrderItem.delete({
-      where: { id: itemId },
+  try {
+    await runInTransaction(async (tx) => {
+      const deleted = await tx.purchaseOrderItem.updateMany({
+        where: {
+          id: itemId,
+          purchaseOrderId: id,
+          tenantId,
+          deletedAt: null,
+        },
+        data: { deletedAt: new Date() },
+      });
+
+      if (deleted.count === 0) {
+        throw new PurchaseOrderTxError(
+          "ITEM_NOT_FOUND",
+          "Purchase order item not found",
+        );
+      }
+
+      const totals = await computeLivePoTotalsTx(
+        tx,
+        id,
+        tenantId,
+        toNum(po.taxRate),
+        toNum(po.shippingCost),
+      );
+
+      const poUpdate = await tx.purchaseOrder.updateMany({
+        where: {
+          id,
+          tenantId,
+          deletedAt: null,
+          status: po.status,
+        },
+        data: {
+          subtotal: totals.subtotal,
+          taxAmount: totals.taxAmount,
+          totalAmount: totals.totalAmount,
+        },
+      });
+
+      if (poUpdate.count === 0) {
+        throw new PurchaseOrderTxError(
+          "CONFLICT",
+          "Purchase order was modified concurrently",
+        );
+      }
+
+      if (po.budgetItemId) {
+        await recalculateBudgetItemCommittedCost(tx, po.budgetItemId, tenantId);
+      }
     });
 
-    const newSubtotal = Number(po.subtotal) - Number(existingItem.totalCost);
-    const taxAmount = newSubtotal * Number(po.taxRate);
-    const totalAmount = newSubtotal + taxAmount + Number(po.shippingCost);
-
-    await tx.purchaseOrder.update({
-      where: { id },
-      data: {
-        subtotal: newSubtotal,
-        taxAmount,
-        totalAmount,
-      },
-    });
-
-    if (po.budgetItemId) {
-      await recalculateBudgetItemCommittedCost(tx, po.budgetItemId, tenantId);
-    }
-  });
-
-  return { data: true };
+    return { data: true };
+  } catch (err) {
+    return formatPoTxError(err);
+  }
 };
 
+/**
+ * Transitions purchase order status via the PO state machine and triggers approval side effects atomically.
+ */
 export const changePurchaseOrderStatus = async (
   id: string,
   tenantId: string,
@@ -418,12 +990,25 @@ export const changePurchaseOrderStatus = async (
     where: { id, tenantId },
   });
 
-  if (!po) {
-    return { error: "NOT_FOUND" };
+  if (!po || po.deletedAt) {
+    return { error: "NOT_FOUND" as const };
   }
 
   if (po.status === status) {
-    return { data: po };
+    return {
+      error: "INVALID_STATE" as const,
+      message: `Purchase order is already in '${status}' status`,
+    };
+  }
+
+  const transitionCheck = validatePurchaseOrderTransition(po.status, status);
+  if (!transitionCheck.valid) {
+    return {
+      error: "INVALID_STATE" as const,
+      message:
+        transitionCheck.error ??
+        `Invalid purchase order transition from '${po.status}' to '${status}'`,
+    };
   }
 
   const updateData: Record<string, unknown> = { status };
@@ -443,221 +1028,337 @@ export const changePurchaseOrderStatus = async (
     amount: number;
   }> = [];
 
-  const updated = await runInTransaction(async (tx) => {
-    await tx.purchaseOrder.updateMany({
-      where: { id, tenantId, deletedAt: null },
-      data: updateData,
-    });
-
-    const result = await tx.purchaseOrder.findFirst({
-      where: { id, tenantId, deletedAt: null },
-    });
-
-    if (!result) {
-      throw new Error("NOT_FOUND");
-    }
-
-    await tx.purchaseOrderStatusHistory.create({
-      data: {
-        purchaseOrderId: id,
-        fromStatus: po.status,
-        toStatus: status,
-        changedBy: userId,
-        notes,
-      },
-    });
-
-    if (status === "approved" && po.status !== "approved") {
-      await ledgerService.recordEntry(
-        {
+  try {
+    const updated = await runInTransaction(async (tx) => {
+      const updateResult = await tx.purchaseOrder.updateMany({
+        where: {
+          id,
           tenantId,
-          projectId: po.projectId,
-          amount: Number(updateData.totalAmount || po.totalAmount),
-          entryType: "DEBIT",
-          sourceCategory: "PURCHASE_ORDER",
-          sourceId: po.id,
-          description: `Purchase Order ${po.poNumber} approved`,
-          recordedBy: userId,
+          deletedAt: null,
+          status: po.status,
         },
-        tx,
-      );
+        data: updateData,
+      });
 
-      const retainageRate = Number(
-        (po as Record<string, unknown>).retainagePercent || 10,
-      );
-      const gross = Number(updateData.totalAmount || po.totalAmount);
-      const retained = Number((gross * (retainageRate / 100)).toFixed(2));
+      if (updateResult.count === 0) {
+        throw new PurchaseOrderTxError(
+          "CONFLICT",
+          "Purchase order status was modified concurrently",
+        );
+      }
 
-      if (retained > 0) {
-        await tx.retainageRecord.create({
+      const result = await tx.purchaseOrder.findFirst({
+        where: { id, tenantId, deletedAt: null },
+      });
+
+      if (!result) {
+        throw new PurchaseOrderTxError("NOT_FOUND", "Purchase order not found");
+      }
+
+      await tx.purchaseOrderStatusHistory.create({
+        data: {
+          purchaseOrderId: id,
+          fromStatus: po.status,
+          toStatus: status,
+          changedBy: userId,
+          notes,
+        },
+      });
+
+      if (status === "approved") {
+        const grossAmount = toNum(result.totalAmount ?? po.totalAmount);
+
+        await ledgerService.recordEntry(
+          {
+            tenantId,
+            projectId: po.projectId,
+            amount: grossAmount,
+            entryType: "DEBIT",
+            sourceCategory: "PURCHASE_ORDER",
+            sourceId: po.id,
+            description: `Purchase Order ${po.poNumber} approved`,
+            recordedBy: userId,
+          },
+          tx,
+        );
+
+        const retainageRate = DEFAULT_PO_RETAINAGE_PERCENT;
+        const retained = Number(
+          (grossAmount * (retainageRate / 100)).toFixed(2),
+        );
+
+        if (retained > 0) {
+          await tx.retainageRecord.create({
+            data: {
+              tenantId,
+              projectId: po.projectId,
+              vendorId: po.vendorId || undefined,
+              retainagePercent: retainageRate,
+              grossAmount,
+              retainedAmount: retained,
+              balanceHeld: retained,
+              releasedAmount: 0,
+              periodFrom: po.orderDate || new Date(),
+              periodTo: po.expectedDelivery || new Date(),
+              status: "held",
+              createdBy: userId,
+              notes: `Auto-created from PO ${po.poNumber} approval`,
+            },
+          });
+        }
+
+        const waiver = await tx.lienWaiver.create({
           data: {
             tenantId,
             projectId: po.projectId,
-            vendorId: po.vendorId || undefined,
-            retainagePercent: retainageRate,
-            grossAmount: gross,
-            retainedAmount: retained,
-            balanceHeld: retained,
-            releasedAmount: 0,
-            periodFrom: po.orderDate || new Date(),
-            periodTo: po.expectedDelivery || new Date(),
-            status: "held",
-            createdBy: userId,
-            notes: `Auto-created from PO ${po.poNumber} approval`,
+            vendorId: po.vendorId,
+            type: "CONDITIONAL",
+            amount: grossAmount,
+            status: "DRAFT",
           },
+        });
+
+        jobsToEnqueue.push({
+          tenantId,
+          projectId: po.projectId,
+          waiverId: waiver.id,
+          type: "CONDITIONAL",
+          amount: grossAmount,
         });
       }
 
-      const waiver = await tx.lienWaiver.create({
-        data: {
+      if (result.budgetItemId) {
+        await recalculateBudgetItemCommittedCost(
+          tx,
+          result.budgetItemId,
           tenantId,
-          projectId: po.projectId,
-          vendorId: po.vendorId,
-          type: "CONDITIONAL",
-          amount: Number(result.totalAmount),
-          status: "DRAFT",
-        },
-      });
+        );
+      }
 
-      jobsToEnqueue.push({
-        tenantId,
-        projectId: po.projectId,
-        waiverId: waiver.id,
-        type: "CONDITIONAL",
-        amount: Number(result.totalAmount),
-      });
-    }
+      return result;
+    });
 
-    if (result.budgetItemId) {
-      await recalculateBudgetItemCommittedCost(
-        tx,
-        result.budgetItemId,
-        tenantId,
+    if (jobsToEnqueue.length > 0) {
+      await Promise.all(
+        jobsToEnqueue.map((job) =>
+          reportsQueue.add("generate-lien-waiver", job),
+        ),
       );
     }
 
-    return result;
-  });
-
-  if (jobsToEnqueue.length > 0) {
-    await Promise.all(
-      jobsToEnqueue.map((job) => reportsQueue.add("generate-lien-waiver", job)),
-    );
+    return { data: updated };
+  } catch (err) {
+    return formatPoTxError(err);
   }
-
-  return { data: updated };
 };
 
+/**
+ * Records received quantities against PO line items, enforcing ordered bounds and atomic status progression.
+ */
 export const receivePurchaseOrderItems = async (
   id: string,
   tenantId: string,
   userId: string,
   items: Array<{ itemId: string; quantityReceived: number; notes?: string }>,
 ) => {
-  const po = await prisma.purchaseOrder.findUnique({
-    where: { id, tenantId },
+  if (!items || items.length === 0) {
+    return {
+      error: "BAD_REQUEST" as const,
+      message: "At least one item is required for receiving",
+    };
+  }
+
+  const po = await prisma.purchaseOrder.findFirst({
+    where: { id, tenantId, deletedAt: null },
     include: { items: { where: { deletedAt: null } } },
   });
 
   if (!po) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
-  if (!["sent", "partially_received"].includes(po.status)) {
-    return { error: "BAD_REQUEST" };
+  if (!isPurchaseOrderReceivable(po.status)) {
+    return {
+      error: "INVALID_STATE" as const,
+      message: `Purchase order in '${po.status}' status cannot receive items`,
+    };
   }
 
-  const result = await runInTransaction(async (tx) => {
-    let allReceived = true;
-    let anyReceived = false;
+  const poItemsById = new Map(po.items.map((item) => [item.id, item]));
+  const mergedUpdates = new Map<
+    string,
+    { quantityReceived: number; notes: string[] }
+  >();
 
-    for (const itemUpdate of items) {
-      const item = po.items.find((i) => i.id === itemUpdate.itemId);
-      if (!item) continue;
+  for (const itemUpdate of items) {
+    if (
+      !Number.isFinite(itemUpdate.quantityReceived) ||
+      itemUpdate.quantityReceived < 0
+    ) {
+      return {
+        error: "BAD_REQUEST" as const,
+        message: "Received quantity must be a finite non-negative number",
+      };
+    }
 
-      const newQtyReceived =
-        Number(item.quantityReceived) + itemUpdate.quantityReceived;
+    if (!poItemsById.has(itemUpdate.itemId)) {
+      return {
+        error: "ITEM_NOT_FOUND" as const,
+        message: `Purchase order item '${itemUpdate.itemId}' does not belong to this purchase order`,
+      };
+    }
 
-      await tx.purchaseOrderItem.update({
-        where: { id: item.id },
-        data: {
-          quantityReceived: newQtyReceived,
-          receivedAt: new Date(),
-          notes: itemUpdate.notes
-            ? `${item.notes ? item.notes + "\n" : ""}${
-                new Date().toISOString().split("T")[0]
-              }: ${itemUpdate.notes}`
-            : undefined,
+    const existingMerge = mergedUpdates.get(itemUpdate.itemId);
+    if (existingMerge) {
+      existingMerge.quantityReceived += itemUpdate.quantityReceived;
+      if (itemUpdate.notes?.trim()) {
+        existingMerge.notes.push(itemUpdate.notes.trim());
+      }
+    } else {
+      mergedUpdates.set(itemUpdate.itemId, {
+        quantityReceived: itemUpdate.quantityReceived,
+        notes: itemUpdate.notes?.trim() ? [itemUpdate.notes.trim()] : [],
+      });
+    }
+  }
+
+  const projectedQuantities = new Map<string, number>();
+  for (const [itemId, merged] of mergedUpdates.entries()) {
+    const poItem = poItemsById.get(itemId)!;
+    const currentReceived = toNum(poItem.quantityReceived);
+    const nextReceived = currentReceived + merged.quantityReceived;
+    const orderedQuantity = toNum(poItem.quantity);
+
+    if (nextReceived > orderedQuantity + QUANTITY_EPSILON) {
+      return {
+        error: "BAD_REQUEST" as const,
+        message: `Cannot receive more than ordered quantity for item '${poItem.description}' (ordered: ${orderedQuantity}, attempted total: ${nextReceived})`,
+      };
+    }
+
+    projectedQuantities.set(itemId, nextReceived);
+  }
+
+  try {
+    const result = await runInTransaction(async (tx) => {
+      const now = new Date();
+      const datePrefix = now.toISOString().split("T")[0];
+
+      for (const [itemId, merged] of mergedUpdates.entries()) {
+        const poItem = poItemsById.get(itemId)!;
+        const nextReceived = projectedQuantities.get(itemId)!;
+        const combinedNotes =
+          merged.notes.length > 0
+            ? `${poItem.notes ? `${poItem.notes}\n` : ""}${merged.notes
+                .map((note) => `${datePrefix}: ${note}`)
+                .join("\n")}`
+            : undefined;
+
+        const itemUpdateRes = await tx.purchaseOrderItem.updateMany({
+          where: {
+            id: itemId,
+            purchaseOrderId: id,
+            tenantId,
+            deletedAt: null,
+          },
+          data: {
+            quantityReceived: nextReceived,
+            receivedAt: now,
+            ...(combinedNotes !== undefined ? { notes: combinedNotes } : {}),
+          },
+        });
+
+        if (itemUpdateRes.count === 0) {
+          throw new PurchaseOrderTxError(
+            "ITEM_NOT_FOUND",
+            "Purchase order item no longer exists",
+          );
+        }
+      }
+
+      let allReceived = po.items.length > 0;
+      let anyReceived = false;
+
+      for (const item of po.items) {
+        const qtyReceived =
+          projectedQuantities.get(item.id) ?? toNum(item.quantityReceived);
+        const orderedQty = toNum(item.quantity);
+
+        if (qtyReceived + QUANTITY_EPSILON < orderedQty) {
+          allReceived = false;
+        }
+        if (qtyReceived > 0) {
+          anyReceived = true;
+        }
+      }
+
+      let newStatus = po.status;
+      if (allReceived) {
+        newStatus = "received";
+      } else if (anyReceived) {
+        newStatus = "partially_received";
+      }
+
+      const poUpdate = await tx.purchaseOrder.updateMany({
+        where: {
+          id,
+          tenantId,
+          deletedAt: null,
+          status: po.status,
         },
+        data:
+          newStatus !== po.status
+            ? {
+                status: newStatus,
+                actualDelivery: allReceived ? now : null,
+              }
+            : { updatedAt: now },
       });
 
-      if (newQtyReceived >= Number(item.quantity)) {
-        // fully received
-      } else {
-        allReceived = false;
+      if (poUpdate.count === 0) {
+        throw new PurchaseOrderTxError(
+          "CONFLICT",
+          "Purchase order status was modified concurrently",
+        );
       }
 
-      if (newQtyReceived > 0) {
-        anyReceived = true;
+      if (newStatus !== po.status) {
+        await tx.purchaseOrderStatusHistory.create({
+          data: {
+            purchaseOrderId: id,
+            fromStatus: po.status,
+            toStatus: newStatus,
+            changedBy: userId,
+            notes: "Status updated automatically upon receiving items",
+          },
+        });
+
+        if (po.budgetItemId) {
+          await recalculateBudgetItemCommittedCost(
+            tx,
+            po.budgetItemId,
+            tenantId,
+          );
+        }
       }
-    }
 
-    for (const item of po.items) {
-      const update = items.find((i) => i.itemId === item.id);
-      const qtyReceived = update
-        ? Number(item.quantityReceived) + update.quantityReceived
-        : Number(item.quantityReceived);
-
-      if (qtyReceived < Number(item.quantity)) {
-        allReceived = false;
-      }
-      if (qtyReceived > 0) {
-        anyReceived = true;
-      }
-    }
-
-    let newStatus = po.status;
-    if (allReceived) {
-      newStatus = "received";
-    } else if (anyReceived) {
-      newStatus = "partially_received";
-    }
-
-    if (newStatus !== po.status) {
-      await tx.purchaseOrder.update({
-        where: { id },
-        data: {
-          status: newStatus,
-          actualDelivery: allReceived ? new Date() : null,
+      return tx.purchaseOrder.findFirst({
+        where: { id, tenantId, deletedAt: null },
+        include: {
+          items: {
+            where: { deletedAt: null },
+            orderBy: { sortOrder: "asc" },
+          },
+          statusHistory: {
+            orderBy: { createdAt: "desc" },
+            where: { deletedAt: null },
+          },
         },
       });
-
-      await tx.purchaseOrderStatusHistory.create({
-        data: {
-          purchaseOrderId: id,
-          fromStatus: po.status,
-          toStatus: newStatus,
-          changedBy: userId,
-          notes: "Status updated automatically upon receiving items",
-        },
-      });
-
-      if (po.budgetItemId) {
-        await recalculateBudgetItemCommittedCost(tx, po.budgetItemId, tenantId);
-      }
-    }
-
-    return tx.purchaseOrder.findFirst({
-      where: { id, tenantId, deletedAt: null },
-      include: {
-        items: { where: { deletedAt: null } },
-        statusHistory: {
-          orderBy: { createdAt: "desc" },
-          where: { deletedAt: null },
-        },
-      },
     });
-  });
 
-  return { data: result };
+    return { data: result };
+  } catch (err) {
+    return formatPoTxError(err);
+  }
 };

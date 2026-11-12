@@ -83,6 +83,7 @@ describe("Three-Way Matching & Invoicing Routes", () => {
         ThreeWayMatchService.getVendorInvoicesByPO,
       ).mockResolvedValueOnce({
         data: mockInvoices as any,
+        pagination: { total: 1, page: 1, limit: 25, totalPages: 1 },
       });
 
       const res = await app.inject({
@@ -273,6 +274,7 @@ describe("Three-Way Matching & Invoicing Routes", () => {
       currentRole = Role.Member;
       vi.mocked(ThreeWayMatchService.getVendorInvoices).mockResolvedValueOnce({
         data: [] as any,
+        pagination: { total: 0, page: 1, limit: 25, totalPages: 0 },
       });
 
       const res = await app.inject({

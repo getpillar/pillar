@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
   Role,
@@ -21,8 +21,32 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendConflict,
   sendNoContent,
 } from "@/common/utils/response.util.js";
+
+function sendProcurementServiceError(
+  reply: FastifyReply,
+  error: string,
+  message: string | undefined,
+  notFoundResource: string,
+) {
+  switch (error) {
+    case "PO_NOT_FOUND":
+      return sendNotFound(reply, "Purchase Order");
+    case "ITEM_NOT_FOUND":
+      return sendNotFound(reply, "Item");
+    case "NOT_FOUND":
+      return sendNotFound(reply, notFoundResource);
+    case "CONFLICT":
+      return sendConflict(reply, "CONFLICT", message ?? "Resource conflict");
+    case "INVALID_STATE":
+    case "BAD_REQUEST":
+      return sendBadRequest(reply, error, message ?? "Invalid request");
+    default:
+      return sendBadRequest(reply, "BAD_REQUEST", message ?? "Invalid request");
+  }
+}
 
 export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -85,6 +109,15 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       });
 
+      if (!("data" in result)) {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          result.message,
+          "Purchase Order",
+        );
+      }
+
       return sendCreated(reply, result.data);
     },
   );
@@ -109,8 +142,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Purchase Order");
+      if ("error" in result && typeof result.error === "string") {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Purchase Order",
+        );
       }
 
       return sendSuccess(reply, result.data);
@@ -135,15 +173,12 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Purchase Order");
-      }
-
-      if (result.error === "BAD_REQUEST") {
-        return sendBadRequest(
+      if ("error" in result && typeof result.error === "string") {
+        return sendProcurementServiceError(
           reply,
-          "BAD_REQUEST",
-          "Only draft POs can be deleted",
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Purchase Order",
         );
       }
 
@@ -171,8 +206,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Purchase Order");
+      if ("error" in result && typeof result.error === "string") {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Purchase Order",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -200,12 +240,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Purchase Order");
-      }
-
-      if (result.error === "ITEM_NOT_FOUND") {
-        return sendNotFound(reply, "Item");
+      if ("error" in result && typeof result.error === "string") {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Purchase Order",
+        );
       }
 
       return sendSuccess(reply, result.data);
@@ -231,12 +272,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Purchase Order");
-      }
-
-      if (result.error === "ITEM_NOT_FOUND") {
-        return sendNotFound(reply, "Item");
+      if ("error" in result && typeof result.error === "string") {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Purchase Order",
+        );
       }
 
       return sendNoContent(reply);
@@ -281,8 +323,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Purchase Order");
+      if ("error" in result && typeof result.error === "string") {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Purchase Order",
+        );
       }
 
       return sendSuccess(reply, result.data);
@@ -322,15 +369,12 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         body.items,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Purchase Order");
-      }
-
-      if (result.error === "BAD_REQUEST") {
-        return sendBadRequest(
+      if ("error" in result && typeof result.error === "string") {
+        return sendProcurementServiceError(
           reply,
-          "BAD_REQUEST",
-          "PO must be sent before items can be received",
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Purchase Order",
         );
       }
 
@@ -395,8 +439,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         purchaseOrderId: id,
       });
 
-      if (result.error === "PO_NOT_FOUND") {
-        return sendNotFound(reply, "Purchase Order");
+      if ("error" in result && typeof result.error === "string") {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Purchase Order",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -426,8 +475,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Vendor Invoice");
+      if ("error" in result && result.error) {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Vendor Invoice",
+        );
       }
 
       return sendSuccess(reply, result.data);
@@ -471,8 +525,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         data,
       );
 
-      if (result.error === "PO_NOT_FOUND") {
-        return sendNotFound(reply, "Purchase Order");
+      if ("error" in result && typeof result.error === "string") {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Purchase Order",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -509,7 +568,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         id,
         tenantId,
       );
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error) {
         return sendNotFound(reply, "Vendor Invoice");
       }
 
@@ -537,8 +596,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Vendor Invoice");
+      if ("error" in result && result.error) {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Vendor Invoice",
+        );
       }
 
       return sendSuccess(reply, result.data);
@@ -589,8 +653,13 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Discrepancy");
+      if ("error" in result && result.error) {
+        return sendProcurementServiceError(
+          reply,
+          result.error,
+          "message" in result ? result.message : undefined,
+          "Discrepancy",
+        );
       }
 
       return sendSuccess(reply, result.data);
