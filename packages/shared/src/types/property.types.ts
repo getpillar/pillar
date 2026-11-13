@@ -37,10 +37,11 @@ export type UnitType = z.infer<typeof UnitTypeSchema> | string;
 export const UnitStatusSchema = z.enum([
   "available",
   "booked",
+  "reserved",
   "sold",
   "blocked",
 ]);
-export type UnitStatus = z.infer<typeof UnitStatusSchema>;
+export type UnitStatus = z.infer<typeof UnitStatusSchema> | string;
 
 export interface Tower {
   id: string;
@@ -149,7 +150,7 @@ export const CreateUnitSchema = z.object({
   totalArea: z.number().optional(),
   facingDirection: z.string().optional(),
   facing: z.string().optional(),
-  status: UnitStatusSchema.default("available").optional(),
+  status: UnitStatusSchema.or(z.string()).default("available").optional(),
   basePrice: z.number().optional(),
   premiums: z.any().optional(),
 });
@@ -199,7 +200,7 @@ export type FloorQuery = z.infer<typeof FloorQuerySchema>;
 
 export const UnitQuerySchema = z.object({
   unitType: z.string().optional(),
-  status: UnitStatusSchema.optional(),
+  status: UnitStatusSchema.or(z.string()).optional(),
   page: z.coerce.number().int().min(1).default(1).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50).optional(),
 });
@@ -208,7 +209,7 @@ export type UnitQuery = z.infer<typeof UnitQuerySchema>;
 export const UnitAvailabilityQuerySchema = z.object({
   towerId: z.string().uuid("Invalid tower ID").optional(),
   unitType: z.string().optional(),
-  status: UnitStatusSchema.optional(),
+  status: UnitStatusSchema.or(z.string()).optional(),
   page: z.coerce.number().int().min(1).default(1).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50).optional(),
 });

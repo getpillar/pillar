@@ -227,6 +227,36 @@ describe("Property Routes (Point 2 - Route Path & Hierarchy Verification)", () =
         expect.objectContaining({ unitNumber: "201" }),
       );
     });
+
+    it("PATCH /units/:unitId returns 200 with updated unit status including reserved", async () => {
+      const payload = {
+        status: "reserved",
+        facing: "North-East",
+      };
+      const updatedUnit = {
+        id: mockUnitId,
+        unitNumber: "201",
+        status: "reserved",
+        facingDirection: "North-East",
+      };
+      vi.mocked(PropertyService.updateUnit).mockResolvedValueOnce(
+        updatedUnit as any,
+      );
+
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/units/${mockUnitId}`,
+        payload,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ success: true, data: updatedUnit });
+      expect(PropertyService.updateUnit).toHaveBeenCalledWith(
+        mockTenantId,
+        mockUnitId,
+        expect.objectContaining({ status: "reserved", facing: "North-East" }),
+      );
+    });
   });
 
   describe("Unit Pricing Endpoints", () => {

@@ -8,19 +8,42 @@ import type {
   UpdateUnitInput,
   CreateUnitPricingInput,
   UpdateUnitPricingInput,
+  GenerateTowerInput,
+  TowerQuery,
+  FloorQuery,
+  UnitQuery,
+  UnitAvailabilityQuery,
 } from "@pillar/shared";
 
-// --- TOWERS ---
+// ==========================================
+// 1. TOWERS
+// ==========================================
 
-export async function getTowers(tenantId: string, projectId: string) {
+export async function getTowers(
+  tenantId: string,
+  projectId: string,
+  query?: TowerQuery,
+) {
+  const where = {
+    tenantId,
+    projectId,
+    deletedAt: null,
+    ...(query?.status ? { status: query.status } : {}),
+    ...(query?.type ? { type: query.type } : {}),
+  };
+
   return prisma.tower.findMany({
-    where: { tenantId, projectId, deletedAt: null },
+    where,
     orderBy: { createdAt: "asc" },
+    ...(query?.limit ? { take: query.limit } : {}),
+    ...(query?.page && query?.limit
+      ? { skip: (query.page - 1) * query.limit }
+      : {}),
   });
 }
 
 export async function getTower(tenantId: string, towerId: string) {
-  return prisma.tower.findUnique({
+  return prisma.tower.findFirst({
     where: { id: towerId, tenantId, deletedAt: null },
     include: {
       floors: {
@@ -36,6 +59,16 @@ export async function createTower(
   projectId: string,
   data: CreateTowerInput,
 ) {
+  // 1. Verify parent project belongs to tenant and is active
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!project) {
+    return null;
+  }
+
+  // 2. Create tower scoped to tenant and project
   const tower = await prisma.tower.create({
     data: {
       name: data.name,
@@ -46,6 +79,7 @@ export async function createTower(
       projectId,
     },
   });
+
   return {
     ...tower,
     code:
@@ -59,24 +93,74 @@ export async function updateTower(
   towerId: string,
   data: UpdateTowerInput,
 ) {
+  const existing = await prisma.tower.findFirst({
+    where: { id: towerId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!existing) {
+    return null;
+  }
+
   return prisma.tower.update({
-    where: { id: towerId, tenantId },
+    where: { id: towerId },
     data,
   });
 }
 
 export async function deleteTower(tenantId: string, towerId: string) {
-  return prisma.tower.update({
-    where: { id: towerId, tenantId },
-    data: { deletedAt: new Date() },
+  const tower = await prisma.tower.findFirst({
+    where: { id: towerId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!tower) {
+    return null;
+  }
+
+  const now = new Date();
+  return prisma.$transaction(async (tx) => {
+    // 1. Find all active child floors
+    const floors = await tx.floor.findMany({
+      where: { towerId, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+    const floorIds = floors.map((f) => f.id);
+
+    // 2. Cascading soft-delete child units
+    if (floorIds.length > 0) {
+      await tx.unit.updateMany({
+        where: { floorId: { in: floorIds }, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      });
+
+      // 3. Cascading soft-delete child floors
+      await tx.floor.updateMany({
+        where: { id: { in: floorIds }, tenantId, deletedAt: null },
+        data: { deletedAt: now },
+      });
+    }
+
+    // 4. Soft-delete the tower itself
+    return tx.tower.update({
+      where: { id: towerId },
+      data: { deletedAt: now },
+    });
   });
 }
 
 export async function generateTower(
   tenantId: string,
   projectId: string,
-  data: import("@pillar/shared").GenerateTowerInput,
+  data: GenerateTowerInput,
 ) {
+  // 1. Verify parent project belongs to tenant and is active
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!project) {
+    return null;
+  }
+
   const floors = Array.from({ length: data.totalFloors }).map((_, f) => {
     const floorNumber = f + 1;
     const units = Array.from({ length: data.unitsPerFloor }).map((_, u) => {
@@ -124,12 +208,36 @@ export async function generateTower(
   });
 }
 
-// --- FLOORS ---
+// ==========================================
+// 2. FLOORS
+// ==========================================
 
-export async function getFloors(tenantId: string, towerId: string) {
+export async function getFloors(
+  tenantId: string,
+  towerId: string,
+  query?: FloorQuery,
+) {
   return prisma.floor.findMany({
-    where: { tenantId, towerId, deletedAt: null },
+    where: {
+      tenantId,
+      towerId,
+      deletedAt: null,
+      ...(query?.status ? { status: query.status } : {}),
+      ...(query?.type ? { type: query.type } : {}),
+    },
     orderBy: { floorNumber: "asc" },
+  });
+}
+
+export async function getFloor(tenantId: string, floorId: string) {
+  return prisma.floor.findFirst({
+    where: { id: floorId, tenantId, deletedAt: null },
+    include: {
+      units: {
+        where: { deletedAt: null },
+        orderBy: { unitNumber: "asc" },
+      },
+    },
   });
 }
 
@@ -138,6 +246,15 @@ export async function createFloor(
   towerId: string,
   data: CreateFloorInput,
 ) {
+  // Verify target tower belongs to requesting tenant and is active
+  const tower = await prisma.tower.findFirst({
+    where: { id: towerId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!tower) {
+    return null;
+  }
+
   const floor = await prisma.floor.create({
     data: {
       floorNumber: data.floorNumber,
@@ -147,6 +264,7 @@ export async function createFloor(
       towerId,
     },
   });
+
   return {
     ...floor,
     name: (data as Record<string, unknown>).name,
@@ -158,9 +276,20 @@ export async function bulkCreateFloors(
   towerId: string,
   floors: CreateFloorInput[],
 ) {
+  // Verify target tower belongs to requesting tenant and is active
+  const tower = await prisma.tower.findFirst({
+    where: { id: towerId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!tower) {
+    return null;
+  }
+
   return prisma.floor.createMany({
     data: floors.map((f) => ({
-      ...f,
+      floorNumber: f.floorNumber,
+      type: f.type || "typical",
+      status: f.status || "planning",
       tenantId,
       towerId,
     })),
@@ -172,48 +301,107 @@ export async function updateFloor(
   floorId: string,
   data: UpdateFloorInput,
 ) {
+  const existing = await prisma.floor.findFirst({
+    where: { id: floorId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!existing) {
+    return null;
+  }
+
   return prisma.floor.update({
-    where: { id: floorId, tenantId },
+    where: { id: floorId },
     data,
   });
 }
 
 export async function deleteFloor(tenantId: string, floorId: string) {
-  return prisma.floor.update({
-    where: { id: floorId, tenantId },
-    data: { deletedAt: new Date() },
+  const floor = await prisma.floor.findFirst({
+    where: { id: floorId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!floor) {
+    return null;
+  }
+
+  const now = new Date();
+  return prisma.$transaction(async (tx) => {
+    // 1. Cascading soft-delete units under this floor
+    await tx.unit.updateMany({
+      where: { floorId, tenantId, deletedAt: null },
+      data: { deletedAt: now },
+    });
+
+    // 2. Soft-delete the floor
+    return tx.floor.update({
+      where: { id: floorId },
+      data: { deletedAt: now },
+    });
   });
 }
 
-// --- UNITS ---
+// ==========================================
+// 3. UNITS
+// ==========================================
 
-export async function getUnits(tenantId: string, floorId: string) {
+export async function getUnits(
+  tenantId: string,
+  floorId: string,
+  query?: UnitQuery,
+) {
+  const where = {
+    tenantId,
+    floorId,
+    deletedAt: null,
+    ...(query?.status ? { status: query.status } : {}),
+    ...(query?.unitType ? { unitType: query.unitType } : {}),
+  };
+
   return prisma.unit.findMany({
-    where: { tenantId, floorId, deletedAt: null },
+    where,
     include: { pricing: true },
     orderBy: { unitNumber: "asc" },
+    ...(query?.limit ? { take: query.limit } : {}),
+    ...(query?.page && query?.limit
+      ? { skip: (query.page - 1) * query.limit }
+      : {}),
   });
 }
 
-export async function getProjectUnits(tenantId: string, projectId: string) {
-  return prisma.unit.findMany({
-    where: {
-      tenantId,
+export async function getProjectUnits(
+  tenantId: string,
+  projectId: string,
+  query?: UnitAvailabilityQuery,
+) {
+  const where = {
+    tenantId,
+    deletedAt: null,
+    ...(query?.status ? { status: query.status } : {}),
+    ...(query?.unitType ? { unitType: query.unitType } : {}),
+    floor: {
       deletedAt: null,
-      floor: {
-        tower: {
-          projectId,
-          deletedAt: null,
-        },
+      tower: {
+        projectId,
+        tenantId,
         deletedAt: null,
+        ...(query?.towerId ? { id: query.towerId } : {}),
       },
     },
+  };
+
+  return prisma.unit.findMany({
+    where,
     include: {
       floor: {
         include: { tower: true },
       },
       pricing: true,
     },
+    orderBy: { unitNumber: "asc" },
+    ...(query?.limit ? { take: query.limit } : {}),
+    ...(query?.page && query?.limit
+      ? { skip: (query.page - 1) * query.limit }
+      : {}),
   });
 }
 
@@ -234,6 +422,15 @@ export async function createUnit(
   floorId: string,
   data: CreateUnitInput,
 ) {
+  // Verify target floor belongs to tenant and is active
+  const floor = await prisma.floor.findFirst({
+    where: { id: floorId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!floor) {
+    return null;
+  }
+
   return prisma.unit.create({
     data: {
       unitNumber: data.unitNumber,
@@ -263,9 +460,31 @@ export async function bulkCreateUnits(
   floorId: string,
   units: CreateUnitInput[],
 ) {
+  // Verify target floor belongs to tenant and is active
+  const floor = await prisma.floor.findFirst({
+    where: { id: floorId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!floor) {
+    return null;
+  }
+
   return prisma.unit.createMany({
     data: units.map((u) => ({
-      ...u,
+      unitNumber: u.unitNumber,
+      unitType: u.unitType || "2BHK",
+      carpetArea: u.carpetArea,
+      builtUpArea:
+        u.builtUpArea || (u as Record<string, unknown>).totalArea
+          ? Number(u.builtUpArea || (u as Record<string, unknown>).totalArea)
+          : undefined,
+      superBuiltUpArea: u.superBuiltUpArea,
+      facingDirection:
+        u.facingDirection ||
+        ((u as Record<string, unknown>).facing as string | undefined),
+      status: u.status || "available",
+      basePrice: u.basePrice !== undefined ? u.basePrice : undefined,
+      premiums: u.premiums || {},
       tenantId,
       floorId,
     })),
@@ -277,6 +496,14 @@ export async function updateUnit(
   unitId: string,
   data: UpdateUnitInput,
 ) {
+  const existing = await prisma.unit.findFirst({
+    where: { id: unitId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!existing) {
+    return null;
+  }
+
   const updateData: Record<string, unknown> = {};
   if (data.unitNumber !== undefined) updateData.unitNumber = data.unitNumber;
   if (data.unitType !== undefined) updateData.unitType = data.unitType;
@@ -304,25 +531,44 @@ export async function updateUnit(
   if (data.premiums !== undefined) updateData.premiums = data.premiums;
 
   return prisma.unit.update({
-    where: { id: unitId, tenantId },
+    where: { id: unitId },
     data: updateData,
   });
 }
 
 export async function deleteUnit(tenantId: string, unitId: string) {
+  const existing = await prisma.unit.findFirst({
+    where: { id: unitId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!existing) {
+    return null;
+  }
+
   return prisma.unit.update({
-    where: { id: unitId, tenantId },
+    where: { id: unitId },
     data: { deletedAt: new Date() },
   });
 }
 
-// --- UNIT PRICING ---
+// ==========================================
+// 4. UNIT PRICING
+// ==========================================
 
 export async function addUnitPricing(
   tenantId: string,
   unitId: string,
   data: CreateUnitPricingInput,
 ) {
+  // Verify target unit belongs to tenant and is active
+  const unit = await prisma.unit.findFirst({
+    where: { id: unitId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!unit) {
+    return null;
+  }
+
   return prisma.unitPricing.create({
     data: {
       ...data,
@@ -337,14 +583,32 @@ export async function updateUnitPricing(
   pricingId: string,
   data: UpdateUnitPricingInput,
 ) {
-  return prisma.unitPricing.update({
+  const existing = await prisma.unitPricing.findFirst({
     where: { id: pricingId, tenantId },
+    select: { id: true },
+  });
+  if (!existing) {
+    return null;
+  }
+
+  return prisma.unitPricing.update({
+    where: { id: pricingId },
     data,
   });
 }
 
 export async function removeUnitPricing(tenantId: string, pricingId: string) {
-  return prisma.unitPricing.delete({
+  const existing = await prisma.unitPricing.findFirst({
+    where: { id: pricingId, tenantId },
+    select: { id: true },
+  });
+  if (!existing) {
+    return null;
+  }
+
+  const result = await prisma.unitPricing.deleteMany({
     where: { id: pricingId, tenantId },
   });
+
+  return { success: result.count > 0, count: result.count };
 }
