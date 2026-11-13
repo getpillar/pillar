@@ -42,7 +42,10 @@ export function MentionTextarea({
     enabled: mentionState.active && !!projectId,
   });
 
-  const contacts = data?.data || [];
+  const rawContacts = data?.data?.data ?? data?.data;
+  const contacts: ProjectContact[] = Array.isArray(rawContacts)
+    ? rawContacts
+    : [];
   const filteredContacts = contacts.filter((c: ProjectContact) =>
     c.name.toLowerCase().includes(mentionState.query.toLowerCase()),
   );

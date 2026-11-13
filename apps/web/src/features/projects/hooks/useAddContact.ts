@@ -17,7 +17,10 @@ export function useAddContact(projectId: string, onSuccess: () => void) {
 
   const mutation = useMutation({
     mutationFn: (newContact: CreateProjectContactInput) =>
-      api.post(`/directory/projects/${projectId}`, newContact),
+      api.post("/directory", {
+        ...newContact,
+        projectId: newContact.projectId || projectId,
+      }),
     onSuccess: () => {
       onSuccess();
     },

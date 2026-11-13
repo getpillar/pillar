@@ -11,6 +11,12 @@ import { punchListRoutes } from "@/modules/field-ops/routes/punch-list.routes.js
 import { concretePourRoutes } from "@/modules/field-ops/routes/concrete-pour.routes.js";
 import { permitRoutes } from "@/modules/permits/routes/permit.routes.js";
 import { checkRunRoutes } from "@/modules/finance/routes/check-run.routes.js";
+import { purchaseOrderRoutes } from "@/modules/procurement/routes/purchase-order.routes.js";
+import { projectRoutes } from "@/modules/projects/routes/project.routes.js";
+import { directoryRoutes } from "@/modules/projects/routes/directory.routes.js";
+import * as PurchaseOrderService from "@/modules/procurement/services/purchase-order.service.js";
+import * as ProjectService from "@/modules/projects/services/project.service.js";
+import * as DirectoryService from "@/modules/projects/services/directory.service.js";
 
 // Mock database and cache for project access guards
 vi.mock("@pillar/database", () => ({
@@ -104,6 +110,36 @@ vi.mock("@/modules/finance/services/check-run.service.js", () => ({
   deleteCheckRunItem: vi.fn().mockResolvedValue({ data: true }),
 }));
 
+vi.mock("@/modules/procurement/services/purchase-order.service.js", () => ({
+  createPurchaseOrder: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-po-id" } }),
+  deletePurchaseOrder: vi.fn().mockResolvedValue({ success: true }),
+  getPurchaseOrderById: vi.fn().mockResolvedValue({
+    data: {
+      id: "mock-po-id",
+      projectId: "11111111-2222-3333-4444-555555555555",
+    },
+  }),
+}));
+
+vi.mock("@/modules/projects/services/project.service.js", () => ({
+  deleteProject: vi.fn().mockResolvedValue({ data: { id: "mock-project-id" } }),
+  getProjectById: vi.fn().mockResolvedValue({ id: "mock-project-id" }),
+}));
+
+vi.mock("@/modules/projects/services/directory.service.js", () => ({
+  deleteProjectContact: vi
+    .fn()
+    .mockResolvedValue({ data: { id: "mock-contact-id" } }),
+  getProjectContactById: vi.fn().mockResolvedValue({
+    data: {
+      id: "mock-contact-id",
+      projectId: "11111111-2222-3333-4444-555555555555",
+    },
+  }),
+}));
+
 describe("Route-Level RBAC Enforcement Suite", () => {
   let app: any;
   let currentRole: Role | undefined;
@@ -139,6 +175,9 @@ describe("Route-Level RBAC Enforcement Suite", () => {
     await app.register(concretePourRoutes, { prefix: "/concrete" });
     await app.register(permitRoutes, { prefix: "/permits" });
     await app.register(checkRunRoutes, { prefix: "/check-runs" });
+    await app.register(purchaseOrderRoutes, { prefix: "/purchase-orders" });
+    await app.register(projectRoutes, { prefix: "/projects" });
+    await app.register(directoryRoutes, { prefix: "/directory" });
     await app.ready();
   });
 
@@ -438,6 +477,112 @@ describe("Route-Level RBAC Enforcement Suite", () => {
       });
 
       expect(res.statusCode).toBe(200);
+    });
+  });
+
+  describe("Procurement: Purchase Order RBAC", () => {
+    it("rejects Viewer from creating a purchase order with 403", async () => {
+      currentRole = Role.Viewer;
+      const res = await app.inject({
+        method: "POST",
+        url: "/purchase-orders",
+        payload: {
+          title: "Structural Steel",
+          projectId: mockProjectId,
+          vendorId: mockItemId,
+          items: [
+            {
+              description: "Steel",
+              quantity: 1,
+              unitCost: 100,
+              category: "materials",
+              unit: "ton",
+            },
+          ],
+        },
+      });
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("rejects Manager from deleting a purchase order (requires Owner, Admin) with 403", async () => {
+      currentRole = Role.Manager;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/purchase-orders/${mockItemId}`,
+      });
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("allows Admin to delete a purchase order", async () => {
+      currentRole = Role.Admin;
+      vi.mocked(PurchaseOrderService.deletePurchaseOrder).mockResolvedValueOnce(
+        {
+          success: true,
+        } as any,
+      );
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/purchase-orders/${mockItemId}`,
+      });
+      expect(res.statusCode).toBe(204);
+    });
+  });
+
+  describe("Projects: Core Projects RBAC", () => {
+    it("rejects Member from deleting a project with 403", async () => {
+      currentRole = Role.Member;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/projects/${mockProjectId}`,
+      });
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("rejects Manager from deleting a project with 403", async () => {
+      currentRole = Role.Manager;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/projects/${mockProjectId}`,
+      });
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("allows Admin to delete a project", async () => {
+      currentRole = Role.Admin;
+      vi.mocked(ProjectService.deleteProject).mockResolvedValueOnce({
+        data: { id: mockProjectId },
+      } as any);
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/projects/${mockProjectId}`,
+      });
+      expect(res.statusCode).toBe(204);
+    });
+  });
+
+  describe("Projects: Directory RBAC", () => {
+    it("rejects Member from deleting a project contact with 403", async () => {
+      currentRole = Role.Member;
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/directory/${mockItemId}`,
+      });
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("allows Admin to delete a project contact", async () => {
+      currentRole = Role.Admin;
+      vi.mocked(DirectoryService.getProjectContactById).mockResolvedValueOnce({
+        data: { id: mockItemId, projectId: mockProjectId },
+      } as any);
+      vi.mocked(DirectoryService.deleteProjectContact).mockResolvedValueOnce({
+        data: { id: mockItemId },
+      } as any);
+      const res = await app.inject({
+        method: "DELETE",
+        url: `/directory/${mockItemId}`,
+      });
+      expect(res.statusCode).toBe(204);
     });
   });
 });
