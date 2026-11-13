@@ -55,7 +55,10 @@ export function useProjectDirectory() {
 
   const createMutation = useMutation({
     mutationFn: (newContact: CreateProjectContactInput) =>
-      api.post(`/directory/projects/${projectId}`, newContact),
+      api.post("/directory", {
+        ...newContact,
+        projectId: newContact.projectId || projectId,
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: projectKeys.directory(projectId!),
@@ -74,7 +77,8 @@ export function useProjectDirectory() {
     },
   });
 
-  const contacts: Contact[] = data?.data?.data || [];
+  const rawContacts = data?.data?.data ?? data?.data;
+  const contacts: Contact[] = Array.isArray(rawContacts) ? rawContacts : [];
 
   const filteredContacts = contacts.filter((c) => {
     const matchesSearch =

@@ -80,7 +80,8 @@ export function useRfiSettings() {
 
   const rules = rulesData?.data || [];
   // Filter for team members or anyone that can be assigned (we'll just use all for flexibility, or filter by team_member)
-  const contacts: Contact[] = contactsData?.data || [];
+  const rawContacts = contactsData?.data?.data ?? contactsData?.data;
+  const contacts: Contact[] = Array.isArray(rawContacts) ? rawContacts : [];
   const assignableUsers = contacts.filter(
     (c) => c.type === "team_member" || c.type === "project_contact",
   );

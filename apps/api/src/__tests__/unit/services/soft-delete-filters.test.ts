@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { prisma } from "@pillar/database";
 
@@ -24,6 +25,14 @@ import * as ToolCribService from "@/modules/field-ops/services/tool-crib.service
 import * as FipChecklistService from "@/modules/field-ops/services/fip-checklist.service.js";
 import * as InspectionService from "@/modules/field-ops/services/inspection.service.js";
 import * as SafetyIncidentService from "@/modules/field-ops/services/safety-incident.service.js";
+import * as ProjectService from "@/modules/projects/services/project.service.js";
+import * as ProjectHealthService from "@/modules/projects/services/project-health.service.js";
+import * as ScopeCreepService from "@/modules/projects/services/scope-creep.service.js";
+import * as DirectoryService from "@/modules/projects/services/directory.service.js";
+import * as MeetingMinutesService from "@/modules/projects/services/meeting-minutes.service.js";
+import * as ProjectUpdatesService from "@/modules/projects/services/project-updates.service.js";
+import * as TimelineService from "@/modules/projects/services/timeline.service.js";
+import * as ActivityService from "@/modules/projects/services/activity.service.js";
 
 vi.mock("@pillar/database", () => {
   const mockDelegate = () => ({
@@ -72,6 +81,12 @@ vi.mock("@pillar/database", () => {
     tenantMembership: mockDelegate(),
     photo: mockDelegate(),
     rFI: mockDelegate(),
+    projectContact: mockDelegate(),
+    projectMember: mockDelegate(),
+    meetingMinutes: mockDelegate(),
+    meetingActionItem: mockDelegate(),
+    projectUpdate: mockDelegate(),
+    activityLog: mockDelegate(),
     $transaction: vi.fn((cb) => cb(mockPrisma)),
   };
 
@@ -658,6 +673,182 @@ describe("Rank 11: Missing Soft-Delete Filter on findMany and Aggregate Queries"
           }),
           data: expect.objectContaining({
             deletedAt: expect.any(Date),
+          }),
+        }),
+      );
+    });
+  });
+
+  describe("Projects Services: Core, Health, Scope Creep, Directory, Meetings, Updates, Timeline", () => {
+    it("should filter deletedAt: null in ProjectService.getProjects, getProjectById, and getProjectDashboard", async () => {
+      await ProjectService.getProjects({
+        tenantId: "tenant-1",
+        page: 1,
+        limit: 10,
+      });
+      expect(prisma.project.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+        }),
+      );
+
+      await ProjectService.getProjectById("proj-1", "tenant-1");
+      expect(prisma.project.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: "proj-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+        }),
+      );
+
+      await ProjectService.getProjectDashboard("proj-1", "tenant-1");
+      expect(prisma.project.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: "proj-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it("should filter deletedAt: null in ProjectHealthService.getProjectHealth", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce({
+        id: "proj-1",
+        tenantId: "tenant-1",
+        budget: 100000,
+        startDate: new Date(),
+        estimatedEnd: new Date(),
+      } as any);
+
+      await ProjectHealthService.getProjectHealth("proj-1", "tenant-1");
+      expect(prisma.project.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: "proj-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it("should filter deletedAt: null in ScopeCreepService.getScopeCreepData", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce({
+        id: "proj-1",
+        tenantId: "tenant-1",
+        budget: 100000,
+      } as any);
+
+      await ScopeCreepService.getScopeCreepData("proj-1", "tenant-1");
+      expect(prisma.project.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: "proj-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it("should filter deletedAt: null in DirectoryService.getProjectDirectory", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce({
+        id: "proj-1",
+        tenantId: "tenant-1",
+      } as any);
+
+      await DirectoryService.getProjectDirectory("proj-1", "tenant-1", {});
+      expect(prisma.projectContact.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it("should filter deletedAt: null in MeetingMinutesService.getMeetings", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce({
+        id: "proj-1",
+        tenantId: "tenant-1",
+      } as any);
+
+      await MeetingMinutesService.getMeetings("proj-1", "tenant-1", {});
+      expect(prisma.meetingMinutes.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it("should filter deletedAt: null in ProjectUpdatesService.getProjectUpdates", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce({
+        id: "proj-1",
+        tenantId: "tenant-1",
+      } as any);
+
+      await ProjectUpdatesService.getProjectUpdates({
+        projectId: "proj-1",
+        tenantId: "tenant-1",
+      });
+      expect(prisma.projectUpdate.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it("should filter deletedAt: null in TimelineService.getTimelineData", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce({
+        id: "proj-1",
+        tenantId: "tenant-1",
+      } as any);
+
+      await TimelineService.getTimelineData("proj-1", "tenant-1", {});
+      expect(prisma.task.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
+          }),
+        }),
+      );
+    });
+
+    it("should filter deletedAt: null in ActivityService.getProjectActivity", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce({
+        id: "proj-1",
+        tenantId: "tenant-1",
+      } as any);
+
+      await ActivityService.getProjectActivity({
+        projectId: "proj-1",
+        tenantId: "tenant-1",
+      });
+      expect(prisma.activityLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId: "proj-1",
+            tenantId: "tenant-1",
+            deletedAt: null,
           }),
         }),
       );

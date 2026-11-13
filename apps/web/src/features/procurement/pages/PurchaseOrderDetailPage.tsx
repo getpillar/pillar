@@ -907,10 +907,18 @@ export function PurchaseOrderDetailPage() {
                     <Button
                       size="sm"
                       onClick={() => performMatchMutation.mutate(inv.id)}
-                      disabled={performMatchMutation.isPending}
-                      className="text-xs bg-[#A68B5B] hover:bg-[#8A7048]"
+                      disabled={
+                        performMatchMutation.isPending ||
+                        inv.matchStatus === "MATCHED" ||
+                        inv.matchStatus === "APPROVED_WITH_VARIANCE"
+                      }
+                      className="text-xs bg-[#A68B5B] hover:bg-[#8A7048] disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Run 3-Way Match
+                      {inv.matchStatus === "MATCHED"
+                        ? "Matched"
+                        : inv.matchStatus === "APPROVED_WITH_VARIANCE"
+                          ? "Approved"
+                          : "Run 3-Way Match"}
                     </Button>
                   </div>
                 </div>
