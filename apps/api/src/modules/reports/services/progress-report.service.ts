@@ -8,7 +8,7 @@ export async function generateReport(
   period: string,
 ) {
   const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId },
+    where: { id: projectId, tenantId, deletedAt: null },
     select: {
       id: true,
       name: true,
