@@ -19,14 +19,25 @@ export const getDailyReports = async (params: {
     limit = 20,
   } = params;
 
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
   const where = {
     projectId,
     tenantId,
     deletedAt: null,
-    ...(startDate &&
-      endDate && {
-        reportDate: { gte: new Date(startDate), lte: new Date(endDate) },
-      }),
+    ...((startDate || endDate) && {
+      reportDate: {
+        ...(startDate && { gte: new Date(startDate) }),
+        ...(endDate && { lte: new Date(endDate) }),
+      },
+    }),
   };
 
   const [reports, total] = await Promise.all([
@@ -172,16 +183,10 @@ export const signOffDailyReport = async (
   id: string,
   tenantId: string,
   userId: string,
-) => {
-  const membership = await prisma.tenantMembership.findFirst({
-    where: { userId, tenantId },
-    select: { role: true },
-  });
-
-  if (!membership || !["owner", "admin", "manager"].includes(membership.role)) {
-    return { error: "FORBIDDEN" };
-  }
-
+): Promise<
+  | { data: unknown; error?: never }
+  | { data?: never; error: "NOT_FOUND" | "FORBIDDEN" }
+> => {
   const result = await prisma.dailyReport.updateMany({
     where: { id, tenantId, supervisorSignOff: false, deletedAt: null },
     data: {
@@ -192,7 +197,7 @@ export const signOffDailyReport = async (
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   const updated = await prisma.dailyReport.findFirst({
@@ -220,6 +225,15 @@ export const getDailyReportCalendar = async (
   year?: string,
   month?: string,
 ) => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
   const now = new Date();
   const parsedYear = year ? parseInt(year, 10) : now.getFullYear();
   const parsedMonth = month ? parseInt(month, 10) : now.getMonth() + 1;

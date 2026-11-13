@@ -3,9 +3,30 @@ import { prisma } from "@pillar/database";
 export const getWeatherDelays = async (
   projectId: string,
   tenantId: string,
-  params: { weatherType?: string; startDate?: string; endDate?: string },
+  params?: {
+    weatherType?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+  },
 ) => {
-  const { weatherType, startDate, endDate } = params;
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const {
+    weatherType,
+    startDate,
+    endDate,
+    page = 1,
+    limit = 50,
+  } = params || {};
 
   const weatherDelays = await prisma.weatherDelay.findMany({
     where: {
@@ -25,7 +46,8 @@ export const getWeatherDelays = async (
       dailyReport: { select: { id: true, reportDate: true } },
     },
     orderBy: [{ delayDate: "desc" }],
-    take: 50,
+    skip: (page - 1) * limit,
+    take: limit,
   });
 
   return { data: weatherDelays };
@@ -96,15 +118,26 @@ export const createWeatherDelay = async (params: {
   delayDate: string;
   weatherType: string;
   hoursLost: number | string;
+  dailyReportId?: string | null;
   [key: string]: unknown;
 }) => {
   const { tenantId, userId, delayDate: delayDateStr, ...body } = params;
 
   const project = await prisma.project.findFirst({
-    where: { id: body.projectId, tenantId },
+    where: { id: body.projectId, tenantId, deletedAt: null },
   });
   if (!project) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (body.dailyReportId && typeof body.dailyReportId === "string") {
+    const dailyReport = await prisma.dailyReport.findFirst({
+      where: { id: body.dailyReportId, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!dailyReport) {
+      return { error: "DAILY_REPORT_NOT_FOUND" as const };
+    }
   }
 
   const delayDate = new Date(delayDateStr);
@@ -120,6 +153,7 @@ export const createWeatherDelay = async (params: {
     },
     include: {
       documenter: { select: { id: true, name: true } },
+      dailyReport: { select: { id: true, reportDate: true } },
     },
   });
 
