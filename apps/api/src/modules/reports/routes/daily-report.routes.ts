@@ -1,6 +1,13 @@
-import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
+import { Role } from "@pillar/shared";
+import {
+  CreateDailyReportSchema,
+  UpdateDailyReportSchema,
+  DailyReportsQuerySchema,
+  DailyReportCalendarQuerySchema,
+  FieldIntelligenceQuerySchema,
+  ExecutiveSummaryBodySchema,
+} from "@pillar/shared";
 import { generatePdfBuffer } from "@/common/integrations/pdf-generator.js";
 import {
   idParamSchema,
@@ -18,83 +25,68 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
-  sendBadRequest,
   sendConflict,
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const createReportSchema = z.object({
-  projectId: z.string().uuid(),
-  reportDate: z.string().refine((s) => !isNaN(Date.parse(s)), {
-    message: "reportDate must be a valid ISO date string",
-  }),
-  weather: z.string().optional(),
-  temperature: z.number().optional(),
-  humidity: z.number().optional(),
-  workSummary: z.string().optional(),
-  issues: z.string().optional(),
-  safetyNotes: z.string().optional(),
-  workersCount: z.number().int().min(0).optional(),
-  equipmentUsed: z.string().optional(),
-  materialsUsed: z.string().optional(),
-});
-
-const updateReportSchema = createReportSchema
-  .partial()
-  .omit({ projectId: true, reportDate: true });
+const dailyReportTags = ["Reports", "Daily Reports"];
 
 export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireTenant);
+  fastify.addHook("preHandler", requireUser);
+
+  // 1. List daily reports for a project
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: dailyReportTags,
+        summary: "List Daily Reports for a Project",
+        description:
+          "Retrieve paginated daily construction reports with optional date range filters.",
+        params: projectIdParamSchema,
+        querystring: DailyReportsQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const {
-        startDate,
-        endDate,
-        page: rawPage = "1",
-        limit: rawLimit = "20",
-      } = request.query as Record<string, string>;
 
-      const parsedPage = Number(rawPage);
-      const parsedLimit = Number(rawLimit);
-
-      if (!Number.isFinite(parsedPage) || !Number.isFinite(parsedLimit)) {
-        return sendBadRequest(
-          reply,
-          "INVALID_PARAMS",
-          "page and limit must be valid numbers",
-        );
-      }
-
-      if (
-        (startDate && isNaN(Date.parse(startDate))) ||
-        (endDate && isNaN(Date.parse(endDate)))
-      ) {
-        return sendBadRequest(
-          reply,
-          "INVALID_PARAMS",
-          "startDate and endDate must be valid ISO date strings",
-        );
-      }
+      const rawQuery = request.query as Record<string, unknown> | undefined;
+      const query =
+        rawQuery && Object.keys(rawQuery).length > 0
+          ? DailyReportsQuerySchema.parse(rawQuery)
+          : undefined;
 
       const result = await DailyReportService.getDailyReports({
         projectId,
         tenantId,
-        startDate,
-        endDate,
-        page: parsedPage,
-        limit: parsedLimit,
+        startDate: query?.startDate,
+        endDate: query?.endDate,
+        page: query?.page,
+        limit: query?.limit,
       });
+
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
       return sendSuccess(reply, result.data || result);
     },
   );
 
+  // 2. Get daily report by ID
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: dailyReportTags,
+        summary: "Get Daily Report by ID",
+        description:
+          "Retrieve full daily construction report details including weather, photos, and author.",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -109,9 +101,18 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 3. Download daily report as PDF
   fastify.get(
     "/:id/pdf",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: dailyReportTags,
+        summary: "Download Daily Report PDF",
+        description:
+          "Generate and download a branded PDF document for the specified daily report.",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -245,20 +246,24 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 4. Create daily report
   fastify.post(
     "/",
     {
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: dailyReportTags,
+        summary: "Create Daily Report",
+        description: "Create a new daily construction report for a project.",
+        body: CreateDailyReportSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = createReportSchema.parse(request.body);
+      const body = CreateDailyReportSchema.parse(request.body);
 
       const result = await DailyReportService.createDailyReport({
         ...body,
@@ -282,19 +287,25 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 5. Update daily report
   fastify.patch(
     "/:id",
     {
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: dailyReportTags,
+        summary: "Update Daily Report",
+        description: "Update details of an existing daily construction report.",
+        params: idParamSchema,
+        body: UpdateDailyReportSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const body = updateReportSchema.parse(request.body);
+      const body = UpdateDailyReportSchema.parse(request.body);
 
       const result = await DailyReportService.updateDailyReport(
         id,
@@ -310,14 +321,18 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 6. Supervisor sign off on daily report
   fastify.post(
     "/:id/sign-off",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
+      schema: {
+        tags: dailyReportTags,
+        summary: "Sign Off Daily Report",
+        description:
+          "Formally sign off on a daily construction report as a supervisor or manager.",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -330,14 +345,6 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       );
 
-      if (result.error === "FORBIDDEN") {
-        return sendBadRequest(
-          reply,
-          "FORBIDDEN",
-          "Only owners, admins, and managers can sign off reports",
-        );
-      }
-
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Report");
       }
@@ -346,14 +353,17 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 7. Delete daily report
   fastify.delete(
     "/:id",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        tags: dailyReportTags,
+        summary: "Delete Daily Report",
+        description: "Soft-delete an existing daily construction report.",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -369,72 +379,111 @@ export const dailyReportRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 8. Daily report calendar view
   fastify.get(
     "/projects/:projectId/calendar",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: dailyReportTags,
+        summary: "Get Daily Report Calendar View",
+        description:
+          "Retrieve day-by-day report status rollups for a calendar month and year.",
+        params: projectIdParamSchema,
+        querystring: DailyReportCalendarQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const { year, month } = request.query as {
-        year?: string;
-        month?: string;
-      };
+
+      const rawQuery = request.query as Record<string, unknown> | undefined;
+      const query =
+        rawQuery && Object.keys(rawQuery).length > 0
+          ? DailyReportCalendarQuerySchema.parse(rawQuery)
+          : undefined;
 
       const result = await DailyReportService.getDailyReportCalendar(
         projectId,
         tenantId,
-        year,
-        month,
+        query?.year,
+        query?.month,
       );
+
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
       return sendSuccess(reply, result.data);
     },
   );
 
+  // 9. Field intelligence rollup
   fastify.get(
     "/projects/:projectId/field-intelligence",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: dailyReportTags,
+        summary: "Get Field Intelligence Rollup",
+        description:
+          "Aggregates daily reports, weather delays, safety incidents, and concrete pours for site intelligence.",
+        params: projectIdParamSchema,
+        querystring: FieldIntelligenceQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const { startDate, endDate } = request.query as {
-        startDate?: string;
-        endDate?: string;
-      };
+
+      const rawQuery = request.query as Record<string, unknown> | undefined;
+      const query =
+        rawQuery && Object.keys(rawQuery).length > 0
+          ? FieldIntelligenceQuerySchema.parse(rawQuery)
+          : undefined;
 
       const result = await DailyReportService.getProjectFieldIntelligenceRollup(
         projectId,
         tenantId,
-        startDate,
-        endDate,
+        query?.startDate,
+        query?.endDate,
       );
+
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
       return sendSuccess(reply, result.data);
     },
   );
 
+  // 10. Generate executive summary
   fastify.post(
     "/projects/:projectId/executive-summary",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
+      schema: {
+        tags: dailyReportTags,
+        summary: "Generate Field Executive Summary",
+        description:
+          "Synthesizes field intelligence data into an executive summary with risk flags and narrative highlights.",
+        params: projectIdParamSchema,
+        body: ExecutiveSummaryBodySchema.optional(),
+      },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const { startDate, endDate } = (request.body || {}) as {
-        startDate?: string;
-        endDate?: string;
-      };
+
+      const rawBody = request.body as Record<string, unknown> | undefined;
+      const body =
+        rawBody && Object.keys(rawBody).length > 0
+          ? ExecutiveSummaryBodySchema.parse(rawBody)
+          : undefined;
 
       const result = await DailyReportService.generateExecutiveSummary(
         projectId,
         tenantId,
-        startDate,
-        endDate,
+        body?.startDate,
+        body?.endDate,
       );
 
       if (result.error === "NOT_FOUND") {

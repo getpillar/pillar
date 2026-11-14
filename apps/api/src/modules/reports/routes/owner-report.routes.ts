@@ -1,7 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { reportsQueue } from "@/common/queues.js";
 import { Role } from "@pillar/shared";
+import {
+  CreateOwnerReportSchema,
+  OwnerReportsQuerySchema,
+} from "@pillar/shared";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
@@ -12,60 +15,51 @@ import {
   sendSuccess,
   sendAccepted,
   sendNotFound,
+  sendNoContent,
 } from "@/common/utils/response.util.js";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
+import * as OwnerReportService from "@/modules/reports/services/owner-report.service.js";
 
-const createOwnerReportBodySchema = z.object({
-  startDate: z.string().transform((str) => new Date(str)),
-  endDate: z.string().transform((str) => new Date(str)),
-});
+const ownerReportTags = ["Reports", "Owner Reports"];
 
 const reportIdParamSchema = projectIdParamSchema.extend({
-  reportId: z.string().uuid(),
+  reportId: z.string().uuid("Invalid report ID"),
 });
 
 export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireTenant);
+  fastify.addHook("preHandler", requireUser);
+
   // Generate a new Owner Weekly Report
   fastify.post(
     "/projects/:projectId/owner-reports",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
       schema: {
+        tags: ownerReportTags,
+        summary: "Generate Owner Weekly Report",
+        description:
+          "Triggers background generation of an Owner Weekly Report PDF for the specified project and date range.",
         params: projectIdParamSchema,
-        body: z.object({
-          startDate: z.string(),
-          endDate: z.string(),
-        }),
+        body: CreateOwnerReportSchema,
       },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const data = createOwnerReportBodySchema.parse(request.body);
+      const data = CreateOwnerReportSchema.parse(request.body);
 
-      const report = await fastify.prisma.ownerWeeklyReport.create({
-        data: {
-          tenantId,
-          projectId,
-          startDate: data.startDate,
-          endDate: data.endDate,
-          status: "GENERATING",
-        },
-      });
-
-      await reportsQueue.add("generate-owner-report", {
+      const result = await OwnerReportService.createOwnerReport(
         tenantId,
         projectId,
-        reportId: report.id,
-        startDate: data.startDate,
-        endDate: data.endDate,
-      });
+        data,
+      );
 
-      return sendAccepted(reply, { id: report.id, status: "DRAFT_PENDING" });
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
+      return sendAccepted(reply, result.data);
     },
   );
 
@@ -73,21 +67,35 @@ export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/owner-reports",
     {
-      preHandler: [requireTenant],
       schema: {
+        tags: ownerReportTags,
+        summary: "List Owner Weekly Reports",
+        description:
+          "Retrieve all generated and in-progress Owner Weekly Reports for a project.",
         params: projectIdParamSchema,
+        querystring: OwnerReportsQuerySchema.optional(),
       },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const rawQuery = request.query as Record<string, unknown> | undefined;
+      const query =
+        rawQuery && Object.keys(rawQuery).length > 0
+          ? OwnerReportsQuerySchema.parse(rawQuery)
+          : undefined;
 
-      const reports = await fastify.prisma.ownerWeeklyReport.findMany({
-        where: { tenantId, projectId, deletedAt: null },
-        orderBy: { createdAt: "desc" },
-      });
+      const result = await OwnerReportService.getOwnerReports(
+        tenantId,
+        projectId,
+        query,
+      );
 
-      return sendSuccess(reply, reports);
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -95,8 +103,11 @@ export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/projects/:projectId/owner-reports/:reportId",
     {
-      preHandler: [requireTenant],
       schema: {
+        tags: ownerReportTags,
+        summary: "Get Owner Weekly Report",
+        description:
+          "Retrieve metadata and generated document URL for a specific Owner Weekly Report.",
         params: reportIdParamSchema,
       },
     },
@@ -104,15 +115,47 @@ export const ownerReportRoutes: FastifyPluginAsync = async (fastify) => {
       const { projectId, reportId } = reportIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const report = await fastify.prisma.ownerWeeklyReport.findFirst({
-        where: { id: reportId, tenantId, projectId, deletedAt: null },
-      });
+      const result = await OwnerReportService.getOwnerReportById(
+        tenantId,
+        projectId,
+        reportId,
+      );
 
-      if (!report) {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Owner Weekly Report");
       }
 
-      return sendSuccess(reply, report);
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // Soft-delete an Owner Weekly Report
+  fastify.delete(
+    "/projects/:projectId/owner-reports/:reportId",
+    {
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        tags: ownerReportTags,
+        summary: "Delete Owner Weekly Report",
+        description: "Soft-delete a specific Owner Weekly Report.",
+        params: reportIdParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { projectId, reportId } = reportIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await OwnerReportService.deleteOwnerReport(
+        tenantId,
+        projectId,
+        reportId,
+      );
+
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Owner Weekly Report");
+      }
+
+      return sendNoContent(reply);
     },
   );
 };

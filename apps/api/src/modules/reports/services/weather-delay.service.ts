@@ -11,15 +11,6 @@ export const getWeatherDelays = async (
     limit?: number;
   },
 ) => {
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId, deletedAt: null },
-    select: { id: true },
-  });
-
-  if (!project) {
-    return { error: "NOT_FOUND" as const };
-  }
-
   const {
     weatherType,
     startDate,

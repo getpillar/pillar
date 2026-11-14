@@ -1,12 +1,22 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import {
+  WeeklyProgressReportQuerySchema,
+  MonthlyProgressReportQuerySchema,
+} from "@pillar/shared";
 import { generatePdfBuffer } from "@/common/integrations/pdf-generator.js";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import * as ProgressReportService from "@/modules/reports/services/progress-report.service.js";
-import { requireTenant, requireTenantId } from "@/plugins/tenant.plugin.js";
+import {
+  requireTenant,
+  requireUser,
+  requireTenantId,
+} from "@/plugins/tenant.plugin.js";
 import { sendSuccess, sendNotFound } from "@/common/utils/response.util.js";
 
-const weeklyQuerySchema = z.object({
+const progressReportTags = ["Reports", "Progress Reports"];
+
+const weeklyQueryParser = z.object({
   weekStart: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date format, expected YYYY-MM-DD")
@@ -29,7 +39,7 @@ const weeklyQuerySchema = z.object({
     }),
 });
 
-const monthlyQuerySchema = z.object({
+const monthlyQueryParser = z.object({
   month: z
     .string()
     .regex(/^\d{4}-\d{2}$/, "Invalid month format, expected YYYY-MM")
@@ -73,14 +83,27 @@ function getMonthRange(monthStart?: Date) {
 }
 
 export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireTenant);
+  fastify.addHook("preHandler", requireUser);
+
+  // 1. Weekly Progress Report Metrics
   fastify.get(
     "/projects/:projectId/weekly",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: progressReportTags,
+        summary: "Get Weekly Progress Report Metrics",
+        description:
+          "Calculates weekly schedule, financial, task, RFI, and safety rollups for a project.",
+        params: projectIdParamSchema,
+        querystring: WeeklyProgressReportQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const query = weeklyQuerySchema.parse(request.query);
+      const query = weeklyQueryParser.parse(request.query);
       const { start, end } = getWeekRange(query.weekStart);
 
       const result = await ProgressReportService.generateReport(
@@ -99,14 +122,24 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 2. Monthly Progress Report Metrics
   fastify.get(
     "/projects/:projectId/monthly",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: progressReportTags,
+        summary: "Get Monthly Progress Report Metrics",
+        description:
+          "Calculates monthly schedule, financial, task, RFI, and safety rollups for a project.",
+        params: projectIdParamSchema,
+        querystring: MonthlyProgressReportQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const query = monthlyQuerySchema.parse(request.query);
+      const query = monthlyQueryParser.parse(request.query);
       const { start, end } = getMonthRange(query.month);
 
       const result = await ProgressReportService.generateReport(
@@ -214,14 +247,24 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     );
   };
 
+  // 3. Weekly Progress Report PDF Download
   fastify.get(
     "/projects/:projectId/weekly/pdf",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: progressReportTags,
+        summary: "Download Weekly Progress Report PDF",
+        description:
+          "Generates and streams a formatted Weekly Progress Report PDF.",
+        params: projectIdParamSchema,
+        querystring: WeeklyProgressReportQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const query = weeklyQuerySchema.parse(request.query);
+      const query = weeklyQueryParser.parse(request.query);
       const { start, end } = getWeekRange(query.weekStart);
 
       const result = await ProgressReportService.generateReport(
@@ -253,14 +296,24 @@ export const progressReportRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 4. Monthly Progress Report PDF Download
   fastify.get(
     "/projects/:projectId/monthly/pdf",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: progressReportTags,
+        summary: "Download Monthly Progress Report PDF",
+        description:
+          "Generates and streams a formatted Monthly Progress Report PDF.",
+        params: projectIdParamSchema,
+        querystring: MonthlyProgressReportQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const query = monthlyQuerySchema.parse(request.query);
+      const query = monthlyQueryParser.parse(request.query);
       const { start, end } = getMonthRange(query.month);
 
       const result = await ProgressReportService.generateReport(
