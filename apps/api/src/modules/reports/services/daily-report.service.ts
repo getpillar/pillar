@@ -19,15 +19,6 @@ export const getDailyReports = async (params: {
     limit = 20,
   } = params;
 
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId, deletedAt: null },
-    select: { id: true },
-  });
-
-  if (!project) {
-    return { error: "NOT_FOUND" as const };
-  }
-
   const where = {
     projectId,
     tenantId,
@@ -225,15 +216,6 @@ export const getDailyReportCalendar = async (
   year?: string,
   month?: string,
 ) => {
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId, deletedAt: null },
-    select: { id: true },
-  });
-
-  if (!project) {
-    return { error: "NOT_FOUND" as const };
-  }
-
   const now = new Date();
   const parsedYear = year ? parseInt(year, 10) : now.getFullYear();
   const parsedMonth = month ? parseInt(month, 10) : now.getMonth() + 1;
