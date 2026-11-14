@@ -51,6 +51,12 @@ export const getDailyReports = async (params: {
   return {
     data: {
       items: reports,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
       meta: {
         page,
         limit,
