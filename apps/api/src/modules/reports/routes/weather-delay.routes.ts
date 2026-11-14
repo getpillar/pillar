@@ -1,6 +1,10 @@
-import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
+import { Role } from "@pillar/shared";
+import {
+  CreateWeatherDelaySchema,
+  UpdateWeatherDelaySchema,
+  WeatherDelayQuerySchema,
+} from "@pillar/shared";
 import { generatePdfBuffer } from "@/common/integrations/pdf-generator.js";
 import {
   idParamSchema,
@@ -18,87 +22,64 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
-  sendBadRequest,
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const WEATHER_TYPES = [
-  "rain",
-  "snow",
-  "ice",
-  "extreme_heat",
-  "extreme_cold",
-  "wind",
-  "flooding",
-  "lightning",
-  "hurricane",
-  "other",
-] as const;
-
-const createWeatherDelaySchema = z.object({
-  projectId: z.string().uuid(),
-  delayDate: z.string().refine((val) => !isNaN(Date.parse(val)), {
-    message: "Invalid date string",
-  }),
-  weatherType: z.enum(WEATHER_TYPES),
-  hoursLost: z.number().positive().max(24),
-  fullDayLost: z.boolean().optional(),
-  description: z.string().optional(),
-  impactedTrades: z.string().optional(),
-  reportedToOwner: z.boolean().optional(),
-  dailyReportId: z.string().uuid().optional(),
-});
-
-const updateWeatherDelaySchema = createWeatherDelaySchema
-  .partial()
-  .omit({ projectId: true });
-
-const getWeatherDelaysQuerySchema = z.object({
-  weatherType: z.enum(WEATHER_TYPES).optional(),
-  startDate: z
-    .string()
-    .refine((val) => !isNaN(Date.parse(val)), {
-      message: "Invalid date string",
-    })
-    .optional(),
-  endDate: z
-    .string()
-    .refine((val) => !isNaN(Date.parse(val)), {
-      message: "Invalid date string",
-    })
-    .optional(),
-});
+const weatherDelayTags = ["Reports", "Weather Delays"];
 
 export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireTenant);
+  fastify.addHook("preHandler", requireUser);
+
+  // 1. List weather delays for a project
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: weatherDelayTags,
+        summary: "List Weather Delays for a Project",
+        description:
+          "Retrieve weather delays associated with a project, with optional weather type and date range filters.",
+        params: projectIdParamSchema,
+        querystring: WeatherDelayQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const queryResult = getWeatherDelaysQuerySchema.safeParse(request.query);
-      if (!queryResult.success) {
-        return sendBadRequest(
-          reply,
-          "VALIDATION_ERROR",
-          "Invalid query parameters",
-        );
-      }
+      const rawQuery = request.query as Record<string, unknown> | undefined;
+      const query =
+        rawQuery && Object.keys(rawQuery).length > 0
+          ? WeatherDelayQuerySchema.parse(rawQuery)
+          : undefined;
 
       const result = await WeatherDelayService.getWeatherDelays(
         projectId,
         tenantId,
-        queryResult.data,
+        query,
       );
+
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
 
       return sendSuccess(reply, result.data);
     },
   );
 
+  // 2. Weather delay statistics summary
   fastify.get(
     "/projects/:projectId/summary",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: weatherDelayTags,
+        summary: "Get Weather Delay Summary",
+        description:
+          "Calculates aggregate weather delay metrics including total hours lost and breakdown by type.",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -112,9 +93,18 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 3. Download weather delay summary PDF
   fastify.get(
     "/projects/:projectId/summary/pdf",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: weatherDelayTags,
+        summary: "Download Weather Delay Summary PDF",
+        description:
+          "Generates and streams a PDF summary of weather delay statistics for a project.",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -211,9 +201,17 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 4. Get a specific weather delay by ID
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: weatherDelayTags,
+        summary: "Get Weather Delay by ID",
+        description: "Retrieve details of a specific weather delay event.",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -231,20 +229,25 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 5. Log a new weather delay
   fastify.post(
     "/",
     {
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: weatherDelayTags,
+        summary: "Log a Weather Delay",
+        description:
+          "Record a weather delay event with hours lost, weather type, and impacted trades.",
+        body: CreateWeatherDelaySchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = createWeatherDelaySchema.parse(request.body);
+      const body = CreateWeatherDelaySchema.parse(request.body);
 
       const result = await WeatherDelayService.createWeatherDelay({
         ...body,
@@ -256,23 +259,33 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Project");
       }
 
+      if (result.error === "DAILY_REPORT_NOT_FOUND") {
+        return sendNotFound(reply, "Daily report");
+      }
+
       return sendCreated(reply, result.data);
     },
   );
 
+  // 6. Update an existing weather delay
   fastify.patch(
     "/:id",
     {
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: weatherDelayTags,
+        summary: "Update Weather Delay",
+        description: "Update details of an existing weather delay record.",
+        params: idParamSchema,
+        body: UpdateWeatherDelaySchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const body = updateWeatherDelaySchema.parse(request.body);
+      const body = UpdateWeatherDelaySchema.parse(request.body);
 
       const result = await WeatherDelayService.updateWeatherDelay(
         id,
@@ -288,14 +301,17 @@ export const weatherDelayRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // 7. Soft-delete a weather delay
   fastify.delete(
     "/:id",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        tags: weatherDelayTags,
+        summary: "Delete Weather Delay",
+        description: "Soft-delete an existing weather delay record.",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
