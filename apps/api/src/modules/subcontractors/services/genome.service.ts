@@ -1,6 +1,21 @@
 import { prisma } from "@pillar/database";
 import { calculateSubcontractorGenomeRules } from "@/modules/subcontractors/domain/genome.rules.js";
 
+export const getSubcontractorGenome = async (
+  subcontractorId: string,
+  tenantId: string,
+) => {
+  const genome = await prisma.subcontractorGenome.findFirst({
+    where: { subcontractorId, tenantId },
+  });
+
+  if (!genome) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  return { data: genome };
+};
+
 export const calculateSubcontractorGenome = async (
   tenantId: string,
   subcontractorId: string,

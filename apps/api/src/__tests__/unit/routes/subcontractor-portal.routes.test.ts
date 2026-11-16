@@ -2,6 +2,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import Fastify from "fastify";
 import jwt from "@fastify/jwt";
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
 import { errorHandler } from "@/plugins/error.plugin.js";
 import {
   subcontractorPortalRoutes,
@@ -26,6 +30,8 @@ describe("Subcontractor Portal Routes", () => {
 
   const buildApp = async () => {
     const app = Fastify();
+    app.setValidatorCompiler(validatorCompiler);
+    app.setSerializerCompiler(serializerCompiler);
 
     await app.register(errorHandler);
 

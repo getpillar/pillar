@@ -1,5 +1,9 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
-import { z } from "zod";
+import {
+  SubcontractorPortalLoginSchema,
+  SubcontractorTaskProgressSchema,
+  SubcontractorTaskIdParamSchema,
+} from "@pillar/shared";
 import * as SubcontractorPortalService from "@/modules/subcontractors/services/subcontractor-portal.service.js";
 import { requireTenantId } from "@/plugins/tenant.plugin.js";
 import {
@@ -11,22 +15,13 @@ import {
 } from "@/common/utils/response.util.js";
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
+const portalTags = ["Subcontractor Portal"];
+
 export const portalLoginLimiter = new RateLimiter(
   5,
   60 * 1000,
   "rl:sub-portal:login:",
 );
-
-const loginSchema = z.object({
-  tenantId: z.string().uuid(),
-  email: z.string().email(),
-  accessToken: z.string().min(1),
-});
-
-const updateProgressSchema = z.object({
-  progressPercent: z.number().int().min(0).max(100),
-  notes: z.string().optional(),
-});
 
 type SubcontractorPortalJwtPayload = {
   subcontractorId: string;
@@ -37,47 +32,59 @@ type SubcontractorPortalJwtPayload = {
 export const subcontractorPortalRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
-  fastify.post("/auth/login", async (request, reply) => {
-    if (!(await portalLoginLimiter.check(request.ip))) {
-      return sendTooManyRequests(
-        reply,
-        "TOO_MANY_REQUESTS",
-        "Too many login attempts — please try again later",
-      );
-    }
-
-    const body = loginSchema.parse(request.body);
-
-    const result = await SubcontractorPortalService.loginSubcontractor(
-      body.tenantId,
-      body.email,
-      body.accessToken,
-      fastify.jwt.sign.bind(fastify.jwt),
-    );
-
-    if (result.error === "INVALID_CREDENTIALS") {
-      return sendUnauthorized(
-        reply,
-        "INVALID_CREDENTIALS",
-        "Invalid email or access token",
-      );
-    }
-
-    const { subcontractor, token } = result.data!;
-
-    await portalLoginLimiter.reset(request.ip);
-
-    return sendSuccess(reply, {
-      token,
-      subcontractor: {
-        id: subcontractor.id,
-        companyName: subcontractor.companyName,
-        contactName: subcontractor.contactName,
-        email: subcontractor.email,
-        trade: subcontractor.trade,
+  fastify.post(
+    "/auth/login",
+    {
+      schema: {
+        tags: portalTags,
+        summary: "Subcontractor Portal Login",
+        description:
+          "Authenticate a subcontractor using tenant ID, email, and one-time access token to receive a scoped portal JWT.",
+        body: SubcontractorPortalLoginSchema,
       },
-    });
-  });
+    },
+    async (request, reply) => {
+      if (!(await portalLoginLimiter.check(request.ip))) {
+        return sendTooManyRequests(
+          reply,
+          "TOO_MANY_REQUESTS",
+          "Too many login attempts — please try again later",
+        );
+      }
+
+      const body = SubcontractorPortalLoginSchema.parse(request.body);
+
+      const result = await SubcontractorPortalService.loginSubcontractor(
+        body.tenantId,
+        body.email,
+        body.accessToken,
+        fastify.jwt.sign.bind(fastify.jwt),
+      );
+
+      if (result.error === "INVALID_CREDENTIALS") {
+        return sendUnauthorized(
+          reply,
+          "INVALID_CREDENTIALS",
+          "Invalid email or access token",
+        );
+      }
+
+      const { subcontractor, token } = result.data!;
+
+      await portalLoginLimiter.reset(request.ip);
+
+      return sendSuccess(reply, {
+        token,
+        subcontractor: {
+          id: subcontractor.id,
+          companyName: subcontractor.companyName,
+          contactName: subcontractor.contactName,
+          email: subcontractor.email,
+          trade: subcontractor.trade,
+        },
+      });
+    },
+  );
 
   const verifySubToken = async (
     request: FastifyRequest,
@@ -107,7 +114,15 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
 
   fastify.get(
     "/profile",
-    { preHandler: [verifySubToken] },
+    {
+      schema: {
+        tags: portalTags,
+        summary: "Get Subcontractor Profile",
+        description:
+          "Retrieve basic profile information for the authenticated subcontractor.",
+      },
+      preHandler: [verifySubToken],
+    },
     async (request, reply) => {
       const subId = request.subcontractorId!;
       const tenantId = requireTenantId(request);
@@ -127,7 +142,15 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
 
   fastify.get(
     "/tasks",
-    { preHandler: [verifySubToken] },
+    {
+      schema: {
+        tags: portalTags,
+        summary: "List Subcontractor Tasks",
+        description:
+          "Retrieve tasks assigned to the authenticated subcontractor across projects.",
+      },
+      preHandler: [verifySubToken],
+    },
     async (request, reply) => {
       const subId = request.subcontractorId!;
       const tenantId = requireTenantId(request);
@@ -143,14 +166,22 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
 
   fastify.patch(
     "/tasks/:taskId/progress",
-    { preHandler: [verifySubToken] },
+    {
+      schema: {
+        tags: portalTags,
+        summary: "Update Task Progress",
+        description:
+          "Update completion percentage and status notes for an assigned task.",
+        params: SubcontractorTaskIdParamSchema,
+        body: SubcontractorTaskProgressSchema,
+      },
+      preHandler: [verifySubToken],
+    },
     async (request, reply) => {
-      const { taskId } = z
-        .object({ taskId: z.string().uuid() })
-        .parse(request.params);
+      const { taskId } = SubcontractorTaskIdParamSchema.parse(request.params);
       const subId = request.subcontractorId!;
       const tenantId = requireTenantId(request);
-      const body = updateProgressSchema.parse(request.body);
+      const body = SubcontractorTaskProgressSchema.parse(request.body);
 
       const result = await SubcontractorPortalService.updateTaskProgress(
         taskId,

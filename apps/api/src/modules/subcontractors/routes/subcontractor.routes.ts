@@ -1,10 +1,14 @@
-import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
+import {
+  Role,
+  CreateSubcontractorSchema,
+  UpdateSubcontractorSchema,
+  SubcontractorQuerySchema,
+  SubcontractorPrequalificationSchema,
+} from "@pillar/shared";
 import { idParamSchema } from "@/common/schemas/common.schema.js";
 import * as SubcontractorService from "@/modules/subcontractors/services/subcontractor.service.js";
 import * as GenomeService from "@/modules/subcontractors/services/genome.service.js";
-import { prisma } from "@pillar/database";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
@@ -16,102 +20,93 @@ import {
   sendCreated,
   sendNotFound,
   sendNoContent,
+  sendConflict,
 } from "@/common/utils/response.util.js";
 
-const createSubcontractorSchema = z
-  .object({
-    companyName: z.string().optional(),
-    name: z.string().optional(),
-    contactName: z.string().optional(),
-    email: z.string().email().optional().or(z.literal("")),
-    contactEmail: z.string().email().optional().or(z.literal("")),
-    phone: z.string().optional(),
-    contactPhone: z.string().optional(),
-    address: z.string().optional(),
-    trade: z.string().optional(),
-    licenseNumber: z.string().optional(),
-    licenseExpiry: z.string().optional(),
-    insuranceNumber: z.string().optional(),
-    insuranceExpiry: z.string().optional(),
-    notes: z.string().optional(),
-  })
-  .refine((data) => !!(data.companyName || data.name), {
-    message: "Company name or name is required",
-    path: ["companyName"],
-  });
-
-const updateSubcontractorSchema = z.object({
-  companyName: z.string().optional(),
-  name: z.string().optional(),
-  contactName: z.string().optional(),
-  email: z.string().email().optional().or(z.literal("")),
-  contactEmail: z.string().email().optional().or(z.literal("")),
-  phone: z.string().optional(),
-  contactPhone: z.string().optional(),
-  address: z.string().optional(),
-  trade: z.string().optional(),
-  licenseNumber: z.string().optional(),
-  licenseExpiry: z.string().optional(),
-  insuranceNumber: z.string().optional(),
-  insuranceExpiry: z.string().optional(),
-  notes: z.string().optional(),
-  rating: z.number().min(0).max(5).optional(),
-  isActive: z.boolean().optional(),
-  w9Url: z.string().url().optional(),
-  insuranceCertUrl: z.string().url().optional(),
-});
+const subcontractorTags = ["Subcontractors"];
 
 export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/", { preHandler: [requireTenant] }, async (request, reply) => {
-    const tenantId = requireTenantId(request);
-    const {
-      trade,
-      search,
-      active,
-      page: rawPage,
-      limit: rawLimit,
-    } = request.query as Record<string, string>;
-    const page = rawPage ? parseInt(rawPage, 10) : 1;
-    const limit = rawLimit ? parseInt(rawLimit, 10) : 25;
+  fastify.addHook("preHandler", requireTenant);
+  fastify.addHook("preHandler", requireUser);
 
-    const result = await SubcontractorService.getSubcontractors(tenantId, {
-      trade,
-      search,
-      active,
-      page,
-      limit,
-    });
+  // List subcontractors with query filters & pagination
+  fastify.get(
+    "/",
+    {
+      schema: {
+        tags: subcontractorTags,
+        summary: "List Subcontractors",
+        description:
+          "Retrieve subcontractors for the tenant with optional filtering by trade, active status, search term, and pagination.",
+        querystring: SubcontractorQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const query = SubcontractorQuerySchema.parse(request.query || {});
+      const page = query.page ?? 1;
+      const limit = query.limit ?? 25;
 
-    return sendSuccess(reply, result.data);
-  });
+      const result = await SubcontractorService.getSubcontractors(tenantId, {
+        trade: query.trade,
+        search: query.search,
+        active: query.active,
+        page,
+        limit,
+      });
 
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // List distinct trades with subcontractor counts
   fastify.get(
     "/trades/list",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: subcontractorTags,
+        summary: "List Subcontractor Trades",
+        description:
+          "Retrieve distinct trades with subcontractor counts for the tenant.",
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-
       const result = await SubcontractorService.getTradesList(tenantId);
-
       return sendSuccess(reply, result.data);
     },
   );
 
+  // List expiring insurance certificates and licenses
   fastify.get(
     "/compliance/expiring",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: subcontractorTags,
+        summary: "List Expiring Compliance Items",
+        description:
+          "Retrieve subcontractors with insurance certificates or licenses expiring within the next 30 days.",
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-
       const result = await SubcontractorService.getExpiringCompliance(tenantId);
-
       return sendSuccess(reply, result.data);
     },
   );
 
+  // Get subcontractor by ID
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: subcontractorTags,
+        summary: "Get Subcontractor by ID",
+        description:
+          "Retrieve detailed information for a single subcontractor including recent tasks and compliance status.",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -121,7 +116,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
 
@@ -129,42 +124,58 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Create new subcontractor
   fastify.post(
     "/",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      schema: {
+        tags: subcontractorTags,
+        summary: "Create Subcontractor",
+        description:
+          "Create a new subcontractor directory entry for the tenant.",
+        body: CreateSubcontractorSchema,
+      },
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-
-      const body = createSubcontractorSchema.parse(request.body);
+      const body = CreateSubcontractorSchema.parse(request.body);
 
       const result = await SubcontractorService.createSubcontractor({
         ...body,
         tenantId,
       });
 
+      if ("error" in result && result.error === "CONFLICT") {
+        return sendConflict(
+          reply,
+          "EMAIL_CONFLICT",
+          result.message || "A subcontractor with this email already exists",
+        );
+      }
+
       return sendCreated(reply, result.data);
     },
   );
 
+  // Update subcontractor
   fastify.patch(
     "/:id",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      schema: {
+        tags: subcontractorTags,
+        summary: "Update Subcontractor",
+        description:
+          "Update an existing subcontractor profile, compliance dates, or contact details.",
+        params: idParamSchema,
+        body: UpdateSubcontractorSchema,
+      },
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const body = updateSubcontractorSchema.parse(request.body);
+      const body = UpdateSubcontractorSchema.parse(request.body);
 
       const result = await SubcontractorService.updateSubcontractor(
         id,
@@ -172,7 +183,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
 
@@ -180,14 +191,17 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Delete subcontractor (soft delete)
   fastify.delete(
     "/:id",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin]),
-      ],
+      schema: {
+        tags: subcontractorTags,
+        summary: "Delete Subcontractor",
+        description: "Soft delete a subcontractor by ID.",
+        params: idParamSchema,
+      },
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -198,7 +212,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
 
@@ -206,14 +220,18 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Enable portal access
   fastify.post(
     "/:id/portal-access",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      schema: {
+        tags: subcontractorTags,
+        summary: "Generate Portal Access",
+        description:
+          "Generate and hash a new access token allowing the subcontractor to access the vendor portal.",
+        params: idParamSchema,
+      },
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -224,7 +242,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
 
@@ -232,14 +250,18 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Disable portal access
   fastify.delete(
     "/:id/portal-access",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      schema: {
+        tags: subcontractorTags,
+        summary: "Revoke Portal Access",
+        description:
+          "Revoke vendor portal access for a subcontractor by clearing the stored credential hash.",
+        params: idParamSchema,
+      },
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -250,7 +272,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
 
@@ -258,44 +280,51 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Get subcontractor performance genome
   fastify.get(
     "/:id/genome",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: subcontractorTags,
+        summary: "Get Subcontractor Performance Genome",
+        description:
+          "Retrieve multidimensional performance metrics (on-time, quality, safety, compliance, financial scores) for a subcontractor.",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const genome = await prisma.subcontractorGenome.findFirst({
-        where: { subcontractorId: id, tenantId },
-      });
+      const result = await GenomeService.getSubcontractorGenome(id, tenantId);
 
-      // If not found, we can optionally calculate it immediately, but for now just return 404
-      if (!genome) {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "SubcontractorGenome");
       }
 
-      return sendSuccess(reply, genome);
+      return sendSuccess(reply, result.data);
     },
   );
 
+  // Recalculate subcontractor performance genome
   fastify.post(
     "/:id/genome/recalculate",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      schema: {
+        tags: subcontractorTags,
+        summary: "Recalculate Subcontractor Genome",
+        description:
+          "Trigger recalculation of the subcontractor's performance genome based on live task, inspection, safety, and CO data.",
+        params: idParamSchema,
+      },
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      // Check if sub exists
-      const sub = await prisma.subcontractor.findUnique({
-        where: { id, tenantId },
-      });
-      if (!sub) {
+      const sub = await SubcontractorService.getSubcontractorById(id, tenantId);
+      if ("error" in sub && sub.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
 
@@ -308,29 +337,24 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Save prequalification data
   fastify.post(
     "/:id/prequalify",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      schema: {
+        tags: subcontractorTags,
+        summary: "Save Prequalification Data",
+        description:
+          "Evaluate and record subcontractor prequalification criteria (EMR, safety incidents, bonding, working capital).",
+        params: idParamSchema,
+        body: SubcontractorPrequalificationSchema,
+      },
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-
-      const schema = z.object({
-        emrRating: z.number().min(0),
-        safetyIncidentsCount: z.number().min(0),
-        workingCapital: z.number().min(0),
-        singleProjectBondingLimit: z.number().min(0),
-        aggregateBondingLimit: z.number().min(0).optional(),
-        yearsInBusiness: z.number().min(0).optional(),
-      });
-
-      const body = schema.parse(request.body);
+      const body = SubcontractorPrequalificationSchema.parse(request.body);
 
       const result = await SubcontractorService.savePrequalificationData(
         id,
@@ -338,7 +362,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
 
@@ -346,9 +370,18 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Get prequalification status
   fastify.get(
     "/:id/prequalify",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: subcontractorTags,
+        summary: "Get Prequalification Status",
+        description:
+          "Retrieve prequalification score, rating, and status for a subcontractor.",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -358,7 +391,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
 
@@ -366,9 +399,18 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Get vendor scorecard
   fastify.get(
     "/:id/scorecard",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: subcontractorTags,
+        summary: "Get Vendor Scorecard",
+        description:
+          "Retrieve comprehensive vendor scorecard covering ratings, inspection pass rates, safety record, and compliance status.",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -378,7 +420,7 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
       }
 
