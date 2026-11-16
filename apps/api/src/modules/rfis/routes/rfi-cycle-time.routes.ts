@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { Role } from "@pillar/shared";
+import { Role, CycleTimeQuerySchema } from "@pillar/shared";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
@@ -12,13 +12,26 @@ import {
 } from "@/modules/rfis/services/rfi-cycle-time.service.js";
 import { sendSuccess, sendBadRequest } from "@/common/utils/response.util.js";
 
+const cycleTimeTags = ["RFIs", "Cycle Time"];
+
 export const rfiCycleTimeRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireTenant);
+  fastify.addHook("preHandler", requireUser);
+
   fastify.get(
     "/cycle-time",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: cycleTimeTags,
+        summary: "Get RFI & Submittal Cycle Time Intelligence",
+        description:
+          "Retrieve comprehensive cycle time metrics, resolution days, aging distributions, ball-in-court breakdowns, and overall health scores.",
+        querystring: CycleTimeQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const query = request.query as { projectId?: string };
+      const query = CycleTimeQuerySchema.parse(request.query || {});
 
       const result = await getCycleTimeIntelligence(tenantId, query.projectId);
       return sendSuccess(reply, result.data);
@@ -28,11 +41,13 @@ export const rfiCycleTimeRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/cycle-time/escalate",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
+      schema: {
+        tags: cycleTimeTags,
+        summary: "Trigger Overdue RFI Escalations",
+        description:
+          "Scan tenant-scoped open RFIs and Submittals past their due dates and dispatch urgent escalation notifications.",
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);

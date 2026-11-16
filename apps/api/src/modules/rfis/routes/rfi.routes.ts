@@ -1,6 +1,15 @@
-import { Role } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
+import {
+  Role,
+  CreateRfiSchema,
+  UpdateRfiSchema,
+  RespondToRfiSchema,
+  CloseRfiSchema,
+  RfiQuerySchema,
+  RfiDetailQuerySchema,
+  RfiResponseQuerySchema,
+  BallInCourtParamSchema,
+} from "@pillar/shared";
 import {
   idParamSchema,
   projectIdParamSchema,
@@ -22,58 +31,36 @@ import {
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
-const RFI_PRIORITY = ["low", "normal", "high", "urgent"] as const;
-const BALL_IN_COURT = [
-  "contractor",
-  "architect",
-  "engineer",
-  "owner",
-  "consultant",
-] as const;
-
-const createRFISchema = z.object({
-  projectId: z.string().uuid(),
-  subject: z.string().min(1).max(255),
-  question: z.string().min(1),
-  suggestedAnswer: z.string().optional(),
-  drawingRef: z.string().max(255).optional(),
-  specSection: z.string().max(100).optional(),
-  location: z.string().max(255).optional(),
-  priority: z.enum(RFI_PRIORITY).optional(),
-  assignedToId: z.string().uuid().optional(),
-  ballInCourt: z.enum(BALL_IN_COURT).optional(),
-  dateRequired: z.string().refine((s) => !isNaN(Date.parse(s)), {
-    message: "dateRequired must be a valid ISO date string",
-  }),
-  costImpact: z.boolean().optional(),
-  scheduleImpact: z.boolean().optional(),
-  costAmount: z.number().optional(),
-  scheduleDays: z.number().int().optional(),
-  impactNotes: z.string().optional(),
-  distributionUserIds: z.array(z.string().uuid()).optional(),
-});
-
-const updateRFISchema = createRFISchema.partial().omit({ projectId: true });
-
-const respondToRFISchema = z.object({
-  response: z.string().min(1),
-  isOfficial: z.boolean().optional(),
-});
-
-const closeRFISchema = z.object({
-  officialAnswer: z.string().optional(),
-});
+const rfiTags = ["RFIs"];
 
 export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.register(rfiRoutingRoutes);
+  fastify.addHook("preHandler", requireTenant);
+  fastify.addHook("preHandler", requireUser);
 
+  // Register routing rules sub-routes
+  await fastify.register(rfiRoutingRoutes);
+
+  // ==========================================
+  // 1. Project-Scoped & Aggregate Routes
+  // ==========================================
+
+  // List RFIs for a project with filters & pagination
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: rfiTags,
+        summary: "List RFIs for a Project",
+        description:
+          "Retrieve RFIs for a project with optional filtering by status, priority, ballInCourt, assignedToId, search, and pagination.",
+        params: projectIdParamSchema,
+        querystring: RfiQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = request.query as Record<string, string>;
+      const query = RfiQuerySchema.parse(request.query || {});
 
       const result = await RFIService.getRFIs({
         projectId,
@@ -85,66 +72,93 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Project RFI analytics/statistics
   fastify.get(
-    "/:id",
-    { preHandler: [requireTenant] },
+    "/projects/:projectId/stats",
+    {
+      schema: {
+        tags: rfiTags,
+        summary: "Get Project RFI Statistics",
+        description:
+          "Retrieve aggregate RFI metrics for a project including status breakdown, priority breakdown, and average response times.",
+        params: projectIdParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = z
-        .object({
-          responsePage: z.coerce.number().int().min(1).optional(),
-          responseLimit: z.coerce.number().int().min(1).max(100).optional(),
-        })
-        .parse(request.query || {});
 
-      const result = await RFIService.getRFIById(id, tenantId, query);
+      const result = await RFIService.getRFIStats(projectId, tenantId);
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "RFI");
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
       }
+
+      return sendSuccess(reply, result.data || result);
+    },
+  );
+
+  // Overdue RFIs across tenant (STATIC ROUTE - must precede /:id)
+  fastify.get(
+    "/overdue",
+    {
+      schema: {
+        tags: rfiTags,
+        summary: "List Overdue RFIs",
+        description:
+          "Retrieve all open and under-review RFIs past their required response date.",
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+
+      const result = await RFIService.getOverdueRFIs(tenantId);
 
       return sendSuccess(reply, result.data);
     },
   );
 
+  // RFIs filtered by ball-in-court party (STATIC PREFIX - must precede /:id)
   fastify.get(
-    "/:id/responses",
-    { preHandler: [requireTenant] },
+    "/ball-in-court/:party",
+    {
+      schema: {
+        tags: rfiTags,
+        summary: "List RFIs by Ball-in-Court",
+        description:
+          "Retrieve active RFIs currently awaiting action by a specific party role.",
+        params: BallInCourtParamSchema,
+      },
+    },
     async (request, reply) => {
-      const { id } = idParamSchema.parse(request.params);
+      const { party } = BallInCourtParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-      const query = z
-        .object({
-          page: z.coerce.number().int().min(1).default(1),
-          limit: z.coerce.number().int().min(1).max(100).default(50),
-        })
-        .parse(request.query || {});
 
-      const result = await RFIService.getRFIResponses(id, tenantId, query);
-
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "RFI");
-      }
+      const result = await RFIService.getRFIsByBallInCourt(party, tenantId);
 
       return sendSuccess(reply, result.data);
     },
   );
 
+  // Create RFI
   fastify.post(
     "/",
     {
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: rfiTags,
+        summary: "Create an RFI",
+        description:
+          "Create a new Request for Information with auto-numbering, auto-routing rules, and distribution notifications.",
+        body: CreateRfiSchema,
+      },
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = createRFISchema.parse(request.body);
+      const body = CreateRfiSchema.parse(request.body);
 
       const result = await RFIService.createRFI({
         ...body,
@@ -160,20 +174,87 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // ==========================================
+  // 2. Individual RFI Lifecycle Operations
+  // ==========================================
+
+  // Get RFI by ID (WILDCARD ROUTE - placed after static endpoints)
+  fastify.get(
+    "/:id",
+    {
+      schema: {
+        tags: rfiTags,
+        summary: "Get RFI Details",
+        description:
+          "Retrieve full RFI details including creator, assigned reviewer, responses, attachments, and distributions.",
+        params: idParamSchema,
+        querystring: RfiDetailQuerySchema.optional(),
+      },
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const query = RfiDetailQuerySchema.parse(request.query || {});
+
+      const result = await RFIService.getRFIById(id, tenantId, query);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // Get paginated RFI responses
+  fastify.get(
+    "/:id/responses",
+    {
+      schema: {
+        tags: rfiTags,
+        summary: "Get RFI Responses",
+        description:
+          "Retrieve paginated conversation responses and clarifications for an RFI.",
+        params: idParamSchema,
+        querystring: RfiResponseQuerySchema.optional(),
+      },
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const query = RfiResponseQuerySchema.parse(request.query || {});
+
+      const result = await RFIService.getRFIResponses(id, tenantId, query);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // Update RFI
   fastify.patch(
     "/:id",
     {
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: rfiTags,
+        summary: "Update RFI",
+        description:
+          "Modify an RFI's fields or distribution list. Allowed only in draft or open states.",
+        params: idParamSchema,
+        body: UpdateRfiSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-      const body = updateRFISchema.parse(request.body);
+      const body = UpdateRfiSchema.parse(request.body);
 
       const result = await RFIService.updateRFI(id, tenantId, userId, body);
 
@@ -193,14 +274,20 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Submit RFI (draft -> open)
   fastify.post(
     "/:id/submit",
     {
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: rfiTags,
+        summary: "Submit RFI",
+        description:
+          "Transition an RFI from draft to open and transfer ball-in-court to the designated reviewer.",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -225,20 +312,27 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Respond to RFI
   fastify.post(
     "/:id/respond",
     {
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
+      schema: {
+        tags: rfiTags,
+        summary: "Respond to RFI",
+        description:
+          "Post an official response or collaborative comment on an open RFI.",
+        params: idParamSchema,
+        body: RespondToRfiSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-      const body = respondToRFISchema.parse(request.body);
+      const body = RespondToRfiSchema.parse(request.body);
 
       const result = await RFIService.respondToRFI(id, tenantId, userId, body);
 
@@ -258,26 +352,32 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Close RFI
   fastify.post(
     "/:id/close",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
+      schema: {
+        tags: rfiTags,
+        summary: "Close RFI",
+        description: "Mark an answered RFI as officially resolved and closed.",
+        params: idParamSchema,
+        body: CloseRfiSchema.optional(),
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-      const body = closeRFISchema.parse(request.body);
+      const body = request.body
+        ? CloseRfiSchema.parse(request.body)
+        : undefined;
 
       const result = await RFIService.closeRFI(
         id,
         tenantId,
         userId,
-        body.officialAnswer,
+        body?.officialAnswer,
       );
 
       if (result.error === "NOT_FOUND") {
@@ -296,14 +396,17 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Void RFI
   fastify.post(
     "/:id/void",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
+      schema: {
+        tags: rfiTags,
+        summary: "Void RFI",
+        description: "Void an invalid, duplicate, or withdrawn RFI.",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -328,14 +431,18 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Delete RFI (drafts only)
   fastify.delete(
     "/:id",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        tags: rfiTags,
+        summary: "Delete Draft RFI",
+        description:
+          "Permanently soft-delete a draft RFI. Only tenant owners and admins may delete drafts.",
+        params: idParamSchema,
+      },
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -356,52 +463,6 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendNoContent(reply);
-    },
-  );
-
-  fastify.get(
-    "/overdue",
-    { preHandler: [requireTenant] },
-    async (request, reply) => {
-      const tenantId = requireTenantId(request);
-
-      const result = await RFIService.getOverdueRFIs(tenantId);
-
-      return sendSuccess(reply, result.data);
-    },
-  );
-
-  fastify.get(
-    "/ball-in-court/:party",
-    { preHandler: [requireTenant] },
-    async (request, reply) => {
-      const { party } = request.params as { party: string };
-      const tenantId = requireTenantId(request);
-
-      if (!(BALL_IN_COURT as readonly string[]).includes(party)) {
-        return sendBadRequest(
-          reply,
-          "INVALID_PARAM",
-          `Invalid party: ${party}`,
-        );
-      }
-
-      const result = await RFIService.getRFIsByBallInCourt(party, tenantId);
-
-      return sendSuccess(reply, result.data);
-    },
-  );
-
-  fastify.get(
-    "/projects/:projectId/stats",
-    { preHandler: [requireTenant] },
-    async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
-      const tenantId = requireTenantId(request);
-
-      const result = await RFIService.getRFIStats(projectId, tenantId);
-
-      return sendSuccess(reply, result.data || result);
     },
   );
 };
