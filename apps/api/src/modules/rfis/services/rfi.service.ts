@@ -33,8 +33,11 @@ export const getRFIs = async (params: {
   ballInCourt?: string;
   priority?: string;
   assignedToId?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
 }) => {
-  const { projectId, tenantId, ...query } = params;
+  const { projectId, tenantId, page, limit, search, ...query } = params;
 
   const where: Record<string, unknown> = {
     projectId,
@@ -45,17 +48,32 @@ export const getRFIs = async (params: {
   if (query.ballInCourt) where.ballInCourt = query.ballInCourt;
   if (query.priority) where.priority = query.priority;
   if (query.assignedToId) where.assignedToId = query.assignedToId;
+  if (search && search.trim()) {
+    where.OR = [
+      { subject: { contains: search.trim(), mode: "insensitive" } },
+      { question: { contains: search.trim(), mode: "insensitive" } },
+      { rfiNumber: { contains: search.trim(), mode: "insensitive" } },
+    ];
+  }
 
-  const rfis = await prisma.rFI.findMany({
-    where,
-    include: {
-      assignedTo: { select: { id: true, name: true, email: true } },
-      creator: { select: { id: true, name: true } },
-      _count: { select: { responses: true, attachments: true } },
-    },
-    orderBy: [{ status: "asc" }, { dateRequired: "asc" }],
-    take: 50,
-  });
+  const safePage = page && page > 0 ? page : 1;
+  const safeLimit = limit && limit > 0 ? Math.min(limit, 100) : 50;
+  const skip = (safePage - 1) * safeLimit;
+
+  const [rfis, total] = await Promise.all([
+    prisma.rFI.findMany({
+      where,
+      include: {
+        assignedTo: { select: { id: true, name: true, email: true } },
+        creator: { select: { id: true, name: true } },
+        _count: { select: { responses: true, attachments: true } },
+      },
+      orderBy: [{ status: "asc" }, { dateRequired: "asc" }],
+      skip,
+      take: safeLimit,
+    }),
+    prisma.rFI.count({ where }),
+  ]);
 
   const now = new Date();
   const enriched = rfis.map((rfi) => {
@@ -74,7 +92,22 @@ export const getRFIs = async (params: {
     };
   });
 
-  return { data: enriched };
+  return {
+    data: enriched,
+    items: enriched,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.ceil(total / safeLimit),
+    },
+    meta: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.ceil(total / safeLimit),
+    },
+  };
 };
 
 export const getRFIById = async (
@@ -224,6 +257,7 @@ export const createRFI = async (params: {
         const rule = await resolveAssignee(
           body.projectId,
           body.specSection as string,
+          tenantId,
         );
         if (rule) {
           assignedToId = rule.assigneeId;
@@ -659,6 +693,15 @@ export const getRFIsByBallInCourt = async (party: string, tenantId: string) => {
 };
 
 export const getRFIStats = async (projectId: string, tenantId: string) => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
   const [total, byStatus, byPriority, avgResponseTime] = await Promise.all([
     prisma.rFI.count({ where: { projectId, tenantId, deletedAt: null } }),
     prisma.rFI.groupBy({
