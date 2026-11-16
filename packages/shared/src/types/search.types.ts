@@ -27,8 +27,14 @@ export const SearchQuerySchema = z.object({
   type: SearchEntityTypeSchema.or(z.literal("all")).optional().default("all"),
   limit: z.coerce.number().int().min(1).max(50).optional().default(8),
 });
-export type SearchQueryParams = z.infer<typeof SearchQuerySchema>;
+export type SearchQueryOutput = z.infer<typeof SearchQuerySchema>;
 export type SearchQueryInput = z.input<typeof SearchQuerySchema>;
+
+export interface SearchQueryParams {
+  q: string;
+  type?: SearchEntityType | "all";
+  limit?: number;
+}
 
 // ==========================================
 // 2. DTO Interfaces
