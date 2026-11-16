@@ -20,14 +20,6 @@ export const calculateSubcontractorGenome = async (
   tenantId: string,
   subcontractorId: string,
 ) => {
-  const sub = await prisma.subcontractor.findFirst({
-    where: { id: subcontractorId, tenantId, deletedAt: null },
-  });
-
-  if (!sub) {
-    return { error: "NOT_FOUND" as const };
-  }
-
   // 1. On-Time Score (Tasks)
   const tasks = await prisma.task.findMany({
     where: {
@@ -112,5 +104,5 @@ export const calculateSubcontractorGenome = async (
     },
   });
 
-  return { data: genome };
+  return genome;
 };

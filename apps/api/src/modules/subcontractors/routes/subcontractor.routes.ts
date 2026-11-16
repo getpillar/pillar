@@ -323,16 +323,17 @@ export const subcontractorRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
+      const sub = await SubcontractorService.getSubcontractorById(id, tenantId);
+      if ("error" in sub && sub.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
+      }
+
       const result = await GenomeService.calculateSubcontractorGenome(
         tenantId,
         id,
       );
 
-      if ("error" in result && result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Subcontractor");
-      }
-
-      return sendSuccess(reply, result.data);
+      return sendSuccess(reply, result);
     },
   );
 
