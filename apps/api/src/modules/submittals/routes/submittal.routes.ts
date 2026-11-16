@@ -1,5 +1,4 @@
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 
 import {
   idParamSchema,
@@ -7,11 +6,14 @@ import {
 } from "@/common/schemas/common.schema.js";
 import {
   Role,
-  createSubmittalSchema,
-  updateSubmittalSchema,
-  actionApprovalStepSchema,
-  createRevisionSchema,
-  addDistributionSchema,
+  CreateSubmittalSchema,
+  UpdateSubmittalSchema,
+  ActionApprovalStepSchema,
+  CreateRevisionSchema,
+  AddDistributionSchema,
+  SubmittalQuerySchema,
+  SubmittalStepActionParamsSchema,
+  SubmittalDistParamsSchema,
 } from "@pillar/shared";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
@@ -30,39 +32,94 @@ import {
   sendBadRequest,
 } from "@/common/utils/response.util.js";
 
-const stepActionParamsSchema = z.object({
-  id: z.string().uuid(),
-  stepId: z.string().uuid(),
-});
-
-const distParamsSchema = z.object({
-  distId: z.string().uuid(),
-});
+const submittalTags = ["Submittals"];
 
 export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireTenant);
+  fastify.addHook("preHandler", requireUser);
+
+  // List submittals for a project with filters & pagination
   fastify.get(
     "/projects/:projectId",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: submittalTags,
+        summary: "List Project Submittals",
+        description:
+          "Retrieve submittals for a specific project with optional filtering by status, type, priority, ballInCourt, assignedToId, search term, and pagination.",
+        params: projectIdParamSchema,
+        querystring: SubmittalQuerySchema.optional(),
+      },
+    },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = SubmittalQuerySchema.parse(request.query || {});
 
-      const result = await SubmittalService.getSubmittals(projectId, tenantId);
+      const result = await SubmittalService.getSubmittals(
+        projectId,
+        tenantId,
+        query,
+      );
+
+      reply
+        .header("x-total-count", String(result.pagination.total))
+        .header("x-page", String(result.pagination.page))
+        .header("x-limit", String(result.pagination.limit))
+        .header("x-total-pages", String(result.pagination.totalPages));
 
       return sendSuccess(reply, result.data);
     },
   );
 
+  // Project submittal analytics and status statistics
+  fastify.get(
+    "/projects/:projectId/stats",
+    {
+      schema: {
+        tags: submittalTags,
+        summary: "Get Submittal Statistics",
+        description:
+          "Retrieve aggregate counts, approval metrics, average turnaround days, and status breakdowns for project submittals.",
+        params: projectIdParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { projectId } = projectIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await SubmittalService.getSubmittalStats(
+        projectId,
+        tenantId,
+      );
+
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // Get single submittal details
   fastify.get(
     "/:id",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: submittalTags,
+        summary: "Get Submittal by ID",
+        description:
+          "Retrieve detailed information for a single submittal including attachments, approval chain steps, revisions, and distribution entries.",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await SubmittalService.getSubmittalById(id, tenantId);
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Submittal");
       }
 
@@ -70,20 +127,25 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Create new submittal
   fastify.post(
     "/",
     {
+      schema: {
+        tags: submittalTags,
+        summary: "Create Submittal",
+        description:
+          "Create a new submittal under a project with automated sequence numbering (e.g., SUB-001).",
+        body: CreateSubmittalSchema,
+      },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = createSubmittalSchema.parse(request.body);
+      const body = CreateSubmittalSchema.parse(request.body);
 
       const result = await SubmittalService.createSubmittal({
         ...body,
@@ -91,7 +153,7 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       });
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
       }
 
@@ -99,12 +161,19 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Update submittal details
   fastify.patch(
     "/:id",
     {
+      schema: {
+        tags: submittalTags,
+        summary: "Update Submittal",
+        description:
+          "Update submittal fields, assignee, dates, spec section, or review response.",
+        params: idParamSchema,
+        body: UpdateSubmittalSchema,
+      },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
@@ -112,8 +181,7 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = updateSubmittalSchema.parse(request.body);
+      const body = UpdateSubmittalSchema.parse(request.body);
 
       const result = await SubmittalService.updateSubmittal(
         id,
@@ -122,7 +190,7 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Submittal");
       }
 
@@ -130,14 +198,17 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Delete submittal (soft delete)
   fastify.delete(
     "/:id",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin]),
-      ],
+      schema: {
+        tags: submittalTags,
+        summary: "Delete Submittal",
+        description: "Soft delete a submittal by ID.",
+        params: idParamSchema,
+      },
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -145,7 +216,7 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
 
       const result = await SubmittalService.deleteSubmittal(id, tenantId);
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Submittal");
       }
 
@@ -155,12 +226,18 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
 
   // ── Submittal Workflow Routes ─────────────────────────────────────────────
 
+  // Submit draft submittal into review workflow
   fastify.post(
     "/:id/submit",
     {
+      schema: {
+        tags: submittalTags,
+        summary: "Submit Submittal for Review",
+        description:
+          "Transition a draft submittal to submitted status and initialize the approval workflow chain.",
+        params: idParamSchema,
+      },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
@@ -175,11 +252,11 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Submittal");
       }
 
-      if (result.error === "INVALID_STATE") {
+      if ("error" in result && result.error === "INVALID_STATE") {
         return sendBadRequest(
           reply,
           "INVALID_STATE",
@@ -191,21 +268,29 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Take approval action on a step
   fastify.post(
     "/:id/approval-steps/:stepId/action",
     {
+      schema: {
+        tags: submittalTags,
+        summary: "Action Submittal Approval Step",
+        description:
+          "Record approval, rejection, or revision request on an active approval step, advancing the review chain or resolving the submittal.",
+        params: SubmittalStepActionParamsSchema,
+        body: ActionApprovalStepSchema,
+      },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
     async (request, reply) => {
-      const { id, stepId } = stepActionParamsSchema.parse(request.params);
+      const { id, stepId } = SubmittalStepActionParamsSchema.parse(
+        request.params,
+      );
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = actionApprovalStepSchema.parse(request.body);
+      const body = ActionApprovalStepSchema.parse(request.body);
 
       const result = await SubmittalWorkflowService.takeApprovalAction(
         id,
@@ -215,13 +300,13 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Submittal");
       }
-      if (result.error === "STEP_NOT_FOUND") {
+      if ("error" in result && result.error === "STEP_NOT_FOUND") {
         return sendNotFound(reply, "Approval Step");
       }
-      if (result.error === "INVALID_STEP_STATE") {
+      if ("error" in result && result.error === "INVALID_STEP_STATE") {
         return sendBadRequest(
           reply,
           "INVALID_STEP_STATE",
@@ -233,12 +318,19 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Create new submittal revision
   fastify.post(
     "/:id/revisions",
     {
+      schema: {
+        tags: submittalTags,
+        summary: "Create Submittal Revision",
+        description:
+          "Create a new revision (e.g., SUB-001.R2) from a submittal requiring revision or resubmittal.",
+        params: idParamSchema,
+        body: CreateRevisionSchema.optional(),
+      },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
@@ -246,17 +338,16 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
-
-      const body = createRevisionSchema.parse(request.body || {});
+      const body = CreateRevisionSchema.parse(request.body || {});
 
       const result = await SubmittalWorkflowService.createRevision(
         id,
         tenantId,
         userId,
-        body.notes,
+        body?.notes,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Submittal");
       }
 
@@ -264,9 +355,18 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Get revision history
   fastify.get(
     "/:id/history",
-    { preHandler: [requireTenant] },
+    {
+      schema: {
+        tags: submittalTags,
+        summary: "Get Submittal History",
+        description:
+          "Retrieve complete revision history, predecessor submittal, and revision chain.",
+        params: idParamSchema,
+      },
+    },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
@@ -276,7 +376,7 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Submittal");
       }
 
@@ -284,20 +384,26 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Add distribution entry
   fastify.post(
     "/:id/distribution",
     {
+      schema: {
+        tags: submittalTags,
+        summary: "Add Submittal Distribution",
+        description:
+          "Add a team member or external contact to the submittal distribution list.",
+        params: idParamSchema,
+        body: AddDistributionSchema,
+      },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
-
-      const body = addDistributionSchema.parse(request.body);
+      const body = AddDistributionSchema.parse(request.body);
 
       const result = await SubmittalWorkflowService.addDistribution(
         id,
@@ -305,7 +411,7 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Submittal");
       }
 
@@ -313,17 +419,21 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // Remove distribution entry
   fastify.delete(
     "/distribution/:distId",
     {
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      schema: {
+        tags: submittalTags,
+        summary: "Remove Submittal Distribution",
+        description:
+          "Remove an entry from the submittal distribution recipient list.",
+        params: SubmittalDistParamsSchema,
+      },
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
-      const { distId } = distParamsSchema.parse(request.params);
+      const { distId } = SubmittalDistParamsSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
       const result = await SubmittalWorkflowService.removeDistribution(
@@ -331,7 +441,7 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      if (result.error === "NOT_FOUND") {
+      if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Distribution entry");
       }
 

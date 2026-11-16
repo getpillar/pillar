@@ -1,33 +1,207 @@
 import { prisma, runInTransaction } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 
-export const getSubmittals = async (projectId: string, tenantId: string) => {
-  const submittals = await prisma.submittal.findMany({
-    where: {
-      projectId,
-      tenantId,
-      deletedAt: null,
-    },
-    include: {
-      assignedTo: { select: { id: true, name: true, avatarUrl: true } },
-      creator: { select: { id: true, name: true, avatarUrl: true } },
-      reviewedBy: { select: { id: true, name: true, avatarUrl: true } },
-      attachments: { where: { deletedAt: null } },
-      approvalSteps: {
-        orderBy: { stepNumber: "asc" },
-        include: {
-          assignee: { select: { id: true, name: true, avatarUrl: true } },
+export const getSubmittals = async (
+  projectId: string,
+  tenantId: string,
+  options?: {
+    status?: string;
+    type?: string;
+    ballInCourt?: string;
+    priority?: string;
+    assignedToId?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  },
+) => {
+  const page = Math.max(1, options?.page ?? 1);
+  const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
+  const skip = (page - 1) * limit;
+
+  const where = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+    ...(options?.status && { status: options.status }),
+    ...(options?.type && { type: options.type }),
+    ...(options?.ballInCourt && { ballInCourt: options.ballInCourt }),
+    ...(options?.priority && { priority: options.priority }),
+    ...(options?.assignedToId && { assignedToId: options.assignedToId }),
+    ...(options?.search && {
+      OR: [
+        { title: { contains: options.search, mode: "insensitive" as const } },
+        {
+          submittalNumber: {
+            contains: options.search,
+            mode: "insensitive" as const,
+          },
+        },
+        {
+          specSection: {
+            contains: options.search,
+            mode: "insensitive" as const,
+          },
+        },
+      ],
+    }),
+  };
+
+  const [submittals, total] = await Promise.all([
+    prisma.submittal.findMany({
+      where,
+      include: {
+        assignedTo: { select: { id: true, name: true, avatarUrl: true } },
+        creator: { select: { id: true, name: true, avatarUrl: true } },
+        reviewedBy: { select: { id: true, name: true, avatarUrl: true } },
+        attachments: { where: { deletedAt: null } },
+        approvalSteps: {
+          orderBy: { stepNumber: "asc" },
+          include: {
+            assignee: { select: { id: true, name: true, avatarUrl: true } },
+          },
+        },
+        distributions: {
+          include: { user: { select: { id: true, name: true, email: true } } },
         },
       },
-      distributions: {
-        include: { user: { select: { id: true, name: true, email: true } } },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 50,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.submittal.count({ where }),
+  ]);
+
+  const now = new Date();
+  const enriched = submittals.map((sub) => {
+    let daysUntilDue: number | null = null;
+    let isOverdue = false;
+    if (sub.dueDate) {
+      const due = new Date(sub.dueDate);
+      const diffMs = due.getTime() - now.getTime();
+      daysUntilDue = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const closedStatuses = ["approved", "approved_as_noted", "closed"];
+      isOverdue = daysUntilDue < 0 && !closedStatuses.includes(sub.status);
+    }
+    return {
+      ...sub,
+      daysUntilDue,
+      isOverdue,
+    };
   });
 
-  return { data: submittals };
+  const totalPages = Math.ceil(total / limit) || 1;
+
+  return {
+    data: enriched,
+    items: enriched,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages,
+    },
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages,
+    },
+  };
+};
+
+export const getSubmittalStats = async (
+  projectId: string,
+  tenantId: string,
+) => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const submittals = await prisma.submittal.findMany({
+    where: { projectId, tenantId, deletedAt: null },
+    select: {
+      status: true,
+      type: true,
+      ballInCourt: true,
+      dueDate: true,
+      dateSubmitted: true,
+      dateReviewed: true,
+    },
+  });
+
+  const now = new Date();
+  const total = submittals.length;
+  let overdue = 0;
+  const byStatus: Record<string, number> = {};
+  const byType: Record<string, number> = {};
+  const byBallInCourt: Record<string, number> = {};
+
+  let totalReviewDays = 0;
+  let reviewedCount = 0;
+
+  for (const s of submittals) {
+    byStatus[s.status] = (byStatus[s.status] || 0) + 1;
+    byType[s.type] = (byType[s.type] || 0) + 1;
+    if (s.ballInCourt) {
+      byBallInCourt[s.ballInCourt] = (byBallInCourt[s.ballInCourt] || 0) + 1;
+    }
+
+    const closedStatuses = ["approved", "approved_as_noted", "closed"];
+    if (
+      s.dueDate &&
+      new Date(s.dueDate) < now &&
+      !closedStatuses.includes(s.status)
+    ) {
+      overdue++;
+    }
+
+    if (s.dateSubmitted && s.dateReviewed) {
+      const diffDays =
+        (new Date(s.dateReviewed).getTime() -
+          new Date(s.dateSubmitted).getTime()) /
+        (1000 * 60 * 60 * 24);
+      if (diffDays >= 0) {
+        totalReviewDays += diffDays;
+        reviewedCount++;
+      }
+    }
+  }
+
+  const openCount = (byStatus["draft"] || 0) + (byStatus["open"] || 0);
+  const underReviewCount = byStatus["under_review"] || 0;
+  const approvedCount =
+    (byStatus["approved"] || 0) + (byStatus["approved_as_noted"] || 0);
+  const rejectedCount =
+    (byStatus["rejected"] || 0) + (byStatus["revise_and_resubmit"] || 0);
+  const closedCount = byStatus["closed"] || 0;
+  const avgReviewDays =
+    reviewedCount > 0
+      ? Math.round((totalReviewDays / reviewedCount) * 10) / 10
+      : 0;
+
+  return {
+    data: {
+      totalCount: total,
+      openCount,
+      underReviewCount,
+      approvedCount,
+      rejectedCount,
+      overdueCount: overdue,
+      avgReviewDays,
+      total,
+      open: openCount + underReviewCount,
+      closed: closedCount,
+      overdue,
+      byStatus,
+      byType,
+      byBallInCourt,
+    },
+  };
 };
 
 export const getSubmittalById = async (id: string, tenantId: string) => {
