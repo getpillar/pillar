@@ -70,12 +70,31 @@ export const getSubcontractors = async (
   const result = {
     data: {
       items: enriched,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
       meta: {
         page,
         limit,
         total,
         totalPages: Math.ceil(total / limit),
       },
+    },
+    items: enriched,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+    meta: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
     },
   };
 
@@ -126,8 +145,26 @@ export const createSubcontractor = async (params: {
   const { tenantId, name, contactEmail, contactPhone, ...body } = params;
 
   const companyName = (body.companyName || name) as string;
-  const email = (body.email || contactEmail) as string | undefined;
+  const rawEmail = (body.email || contactEmail) as string | undefined;
+  const email = rawEmail && rawEmail.trim() ? rawEmail.trim() : undefined;
   const phone = (body.phone || contactPhone) as string | undefined;
+
+  if (email) {
+    const existing = await prisma.subcontractor.findFirst({
+      where: {
+        tenantId,
+        email,
+        deletedAt: null,
+      },
+    });
+
+    if (existing) {
+      return {
+        error: "CONFLICT",
+        message: "A subcontractor with this email already exists",
+      };
+    }
+  }
 
   const subcontractor = await prisma.subcontractor.create({
     data: {

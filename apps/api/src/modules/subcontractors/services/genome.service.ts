@@ -1,10 +1,33 @@
 import { prisma } from "@pillar/database";
 import { calculateSubcontractorGenomeRules } from "@/modules/subcontractors/domain/genome.rules.js";
 
+export const getSubcontractorGenome = async (
+  subcontractorId: string,
+  tenantId: string,
+) => {
+  const genome = await prisma.subcontractorGenome.findFirst({
+    where: { subcontractorId, tenantId },
+  });
+
+  if (!genome) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  return { data: genome };
+};
+
 export const calculateSubcontractorGenome = async (
   tenantId: string,
   subcontractorId: string,
 ) => {
+  const sub = await prisma.subcontractor.findFirst({
+    where: { id: subcontractorId, tenantId, deletedAt: null },
+  });
+
+  if (!sub) {
+    return { error: "NOT_FOUND" as const };
+  }
+
   // 1. On-Time Score (Tasks)
   const tasks = await prisma.task.findMany({
     where: {
@@ -89,5 +112,5 @@ export const calculateSubcontractorGenome = async (
     },
   });
 
-  return genome;
+  return { data: genome };
 };
