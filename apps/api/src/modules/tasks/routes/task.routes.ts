@@ -3,6 +3,9 @@ import {
   createScheduleBaselineSchema,
   updateTaskDependenciesSchema,
   taskQuerySchema,
+  baselineParamsSchema,
+  taskDelaySimulationParamsSchema,
+  taskDelaySimulationBodySchema,
 } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
@@ -62,6 +65,10 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
 
       const result = await CpmService.getProjectCPM(projectId, tenantId);
 
+      if ("error" in result) {
+        return sendNotFound(reply, result.resource);
+      }
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -78,7 +85,11 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
       );
 
-      return sendSuccess(reply, result);
+      if ("error" in result) {
+        return sendNotFound(reply, result.resource);
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -86,17 +97,12 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/tasks/:taskId/simulate-delay",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { projectId, taskId } = z
-        .object({
-          projectId: z.string().uuid(),
-          taskId: z.string().uuid(),
-        })
-        .parse(request.params);
-      const { additionalDays } = z
-        .object({
-          additionalDays: z.coerce.number().min(0),
-        })
-        .parse(request.body);
+      const { projectId, taskId } = taskDelaySimulationParamsSchema.parse(
+        request.params,
+      );
+      const { additionalDays } = taskDelaySimulationBodySchema.parse(
+        request.body,
+      );
       const tenantId = requireTenantId(request);
 
       const result = await CpmService.simulateTaskDelay(
@@ -106,7 +112,11 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         additionalDays,
       );
 
-      return sendSuccess(reply, result);
+      if ("error" in result) {
+        return sendNotFound(reply, result.resource);
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -118,6 +128,10 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
 
       const result = await CpmService.getScheduleBaselines(projectId, tenantId);
+
+      if ("error" in result) {
+        return sendNotFound(reply, result.resource);
+      }
 
       return sendSuccess(reply, result.data);
     },
@@ -145,7 +159,34 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
+      if ("error" in result) {
+        return sendNotFound(reply, result.resource);
+      }
+
       return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/projects/:projectId/baselines/:baselineId",
+    { preHandler: [requireTenant] },
+    async (request, reply) => {
+      const { projectId, baselineId } = baselineParamsSchema.parse(
+        request.params,
+      );
+      const tenantId = requireTenantId(request);
+
+      const result = await CpmService.getScheduleBaselineById(
+        projectId,
+        tenantId,
+        baselineId,
+      );
+
+      if ("error" in result) {
+        return sendNotFound(reply, result.resource);
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 
@@ -153,8 +194,9 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
     "/projects/:projectId/baselines/:baselineId/compare",
     { preHandler: [requireTenant] },
     async (request, reply) => {
-      const { projectId } = projectIdParamSchema.parse(request.params);
-      const { baselineId } = request.params as { baselineId: string };
+      const { projectId, baselineId } = baselineParamsSchema.parse(
+        request.params,
+      );
       const tenantId = requireTenantId(request);
 
       const result = await CpmService.compareScheduleBaseline(
@@ -163,11 +205,40 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         baselineId,
       );
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Schedule baseline");
+      if ("error" in result) {
+        return sendNotFound(reply, result.resource);
       }
 
       return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.delete(
+    "/projects/:projectId/baselines/:baselineId",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin]),
+      ],
+    },
+    async (request, reply) => {
+      const { projectId, baselineId } = baselineParamsSchema.parse(
+        request.params,
+      );
+      const tenantId = requireTenantId(request);
+
+      const result = await CpmService.deleteScheduleBaseline(
+        projectId,
+        tenantId,
+        baselineId,
+      );
+
+      if ("error" in result) {
+        return sendNotFound(reply, result.resource);
+      }
+
+      return sendNoContent(reply);
     },
   );
 
