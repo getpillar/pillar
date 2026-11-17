@@ -1,23 +1,130 @@
 import { prisma } from "@pillar/database";
+import type { TaskQuery } from "@pillar/shared";
 import { notifyUsers } from "@/common/integrations/notifications.js";
 import { validateNoCyclesRule } from "@/modules/tasks/domain/dependency.rules.js";
 import { dependencyService } from "@/modules/tasks/services/dependency.service.js";
 
-export const getProjectTasks = async (projectId: string, tenantId: string) => {
-  const tasks = await prisma.task.findMany({
-    where: { projectId, tenantId, deletedAt: null },
+export const getProjectTasks = async (
+  projectId: string,
+  tenantId: string,
+  options?: TaskQuery,
+) => {
+  // 1. Verify project exists in the caller's tenant
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" as const, resource: "Project" };
+  }
+
+  const page = Math.max(1, options?.page ?? 1);
+  const limit = Math.min(200, Math.max(1, options?.limit ?? 50));
+  const skip = (page - 1) * limit;
+
+  const where = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+    ...(options?.status && { status: options.status }),
+    ...(options?.priority && { priority: options.priority }),
+    ...(options?.assignedTo && { assignedTo: options.assignedTo }),
+    ...(options?.subcontractorId && {
+      subcontractorId: options.subcontractorId,
+    }),
+    ...(options?.parentId && { parentId: options.parentId }),
+    ...(options?.search && {
+      OR: [
+        { title: { contains: options.search, mode: "insensitive" as const } },
+        {
+          description: {
+            contains: options.search,
+            mode: "insensitive" as const,
+          },
+        },
+      ],
+    }),
+  };
+
+  const sortBy = options?.sortBy || "sortOrder";
+  const sortOrder = options?.sortOrder || "asc";
+  const orderBy: Array<Record<string, "asc" | "desc">> = [
+    { [sortBy]: sortOrder },
+  ];
+  if (sortBy !== "startDate") {
+    orderBy.push({ startDate: "asc" });
+  }
+
+  const [tasks, total] = await Promise.all([
+    prisma.task.findMany({
+      where,
+      skip,
+      take: limit,
+      include: {
+        assignee: { select: { id: true, name: true, avatarUrl: true } },
+        subcontractor: {
+          select: { id: true, companyName: true, trade: true },
+        },
+        parent: { select: { id: true, title: true, status: true } },
+        subtasks: {
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            progressPercent: true,
+          },
+          where: { deletedAt: null },
+        },
+      },
+      orderBy,
+    }),
+    prisma.task.count({ where }),
+  ]);
+
+  const totalPages = Math.ceil(total / limit);
+  const pagination = {
+    page,
+    limit,
+    total,
+    totalPages: totalPages === 0 ? 1 : totalPages,
+  };
+
+  return {
+    data: tasks,
+    items: tasks,
+    pagination,
+    meta: pagination,
+  };
+};
+
+export const getTaskById = async (id: string, tenantId: string) => {
+  const task = await prisma.task.findFirst({
+    where: { id, tenantId, deletedAt: null },
     include: {
       assignee: { select: { id: true, name: true, avatarUrl: true } },
       subcontractor: { select: { id: true, companyName: true, trade: true } },
+      parent: { select: { id: true, title: true, status: true } },
       subtasks: {
-        select: { id: true, title: true, status: true, progressPercent: true },
         where: { deletedAt: null },
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          progressPercent: true,
+          startDate: true,
+          dueDate: true,
+          assignedTo: true,
+        },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       },
     },
-    orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }],
   });
 
-  return { data: tasks };
+  if (!task) {
+    return { error: "NOT_FOUND" as const, resource: "Task" };
+  }
+
+  return { data: task };
 };
 
 /**

@@ -10,6 +10,7 @@ vi.mock("@pillar/database", () => {
       task: {
         findFirst: vi.fn(),
         findMany: vi.fn(),
+        count: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
         updateMany: vi.fn(),
@@ -393,6 +394,93 @@ describe("Task Gantt & Progress Tracking Service", () => {
       expect(prisma.task.findFirst).toHaveBeenLastCalledWith({
         where: { id: "task-dates", tenantId, deletedAt: null },
       });
+    });
+  });
+
+  describe("getTaskById & getProjectTasks", () => {
+    it("getTaskById returns task with relations when found", async () => {
+      vi.mocked(prisma.task.findFirst).mockResolvedValueOnce({
+        id: "task-1",
+        title: "Foundation Footings",
+        status: "in_progress",
+        assignee: { id: "u-1", name: "Alice", avatarUrl: null },
+        subcontractor: {
+          id: "s-1",
+          companyName: "Concrete Co",
+          trade: "Concrete",
+        },
+        parent: null,
+        subtasks: [],
+      } as any);
+
+      const result = await TaskService.getTaskById("task-1", tenantId);
+      expect("data" in result).toBe(true);
+      if ("data" in result && result.data) {
+        expect(result.data.id).toBe("task-1");
+        expect(result.data.title).toBe("Foundation Footings");
+      }
+    });
+
+    it("getTaskById returns NOT_FOUND when task is absent", async () => {
+      vi.mocked(prisma.task.findFirst).mockResolvedValueOnce(null);
+
+      const result = await TaskService.getTaskById("non-existent", tenantId);
+      expect("error" in result && result.error).toBe("NOT_FOUND");
+    });
+
+    it("getProjectTasks returns NOT_FOUND when project is missing", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce(null);
+
+      const result = await TaskService.getProjectTasks(
+        "non-existent-proj",
+        tenantId,
+      );
+      expect("error" in result && result.error).toBe("NOT_FOUND");
+    });
+
+    it("getProjectTasks returns paginated tasks and filters correctly", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce({
+        id: projectId,
+        tenantId,
+      } as any);
+
+      const sampleTasks = [
+        { id: "t1", title: "Site Prep", status: "completed", sortOrder: 1 },
+        { id: "t2", title: "Excavation", status: "in_progress", sortOrder: 2 },
+      ];
+
+      vi.mocked(prisma.task.findMany).mockResolvedValueOnce(sampleTasks as any);
+      vi.mocked(prisma.task.count).mockResolvedValueOnce(2);
+
+      const result = await TaskService.getProjectTasks(projectId, tenantId, {
+        status: "in_progress",
+        search: "Excavation",
+        page: 1,
+        limit: 10,
+      });
+
+      expect("data" in result && result.data).toBeDefined();
+      if ("data" in result) {
+        expect(result.data).toHaveLength(2);
+        expect(result.pagination).toEqual({
+          page: 1,
+          limit: 10,
+          total: 2,
+          totalPages: 1,
+        });
+        expect(prisma.task.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              projectId,
+              tenantId,
+              status: "in_progress",
+              deletedAt: null,
+            }),
+            skip: 0,
+            take: 10,
+          }),
+        );
+      }
     });
   });
 });
