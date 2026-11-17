@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import type { ScheduleBaseline } from "@pillar/database";
 import type {
   CpmAnalysisResult,
   CpmDelaySimulationResult,
@@ -17,7 +18,18 @@ export { calculateCPM, calculateScheduleFloat };
 export const getProjectCPM = async (
   projectId: string,
   tenantId: string,
-): Promise<{ data: CpmAnalysisResult }> => {
+): Promise<
+  { data: CpmAnalysisResult } | { error: "NOT_FOUND"; resource: string }
+> => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND", resource: "Project" };
+  }
+
   const tasks = await prisma.task.findMany({
     where: { projectId, tenantId, deletedAt: null },
     orderBy: { sortOrder: "asc" },
@@ -37,8 +49,11 @@ export const isTaskOnCriticalPath = async (
   tenantId: string,
   taskId: string,
 ): Promise<boolean> => {
-  const { data } = await getProjectCPM(projectId, tenantId);
-  return data.criticalPathTaskIds.includes(taskId);
+  const result = await getProjectCPM(projectId, tenantId);
+  if ("error" in result) {
+    return false;
+  }
+  return result.data.criticalPathTaskIds.includes(taskId);
 };
 
 /**
@@ -47,21 +62,32 @@ export const isTaskOnCriticalPath = async (
 export const getProjectCriticalPath = async (
   projectId: string,
   tenantId: string,
-): Promise<{
-  criticalPathTaskIds: string[];
-  totalDurationDays: number;
-  criticalTasks: CpmTaskMetrics[];
-  projectStartDate: string | null;
-  projectFinishDate: string | null;
-}> => {
-  const { data } = await getProjectCPM(projectId, tenantId);
+): Promise<
+  | {
+      data: {
+        criticalPathTaskIds: string[];
+        totalDurationDays: number;
+        criticalTasks: CpmTaskMetrics[];
+        projectStartDate: string | null;
+        projectFinishDate: string | null;
+      };
+    }
+  | { error: "NOT_FOUND"; resource: string }
+> => {
+  const result = await getProjectCPM(projectId, tenantId);
+  if ("error" in result) {
+    return result;
+  }
+  const { data } = result;
   const criticalTasks = data.tasks.filter((t) => t.isCritical);
   return {
-    criticalPathTaskIds: data.criticalPathTaskIds,
-    totalDurationDays: data.totalDurationDays,
-    criticalTasks,
-    projectStartDate: data.projectStartDate || null,
-    projectFinishDate: data.projectFinishDate || null,
+    data: {
+      criticalPathTaskIds: data.criticalPathTaskIds,
+      totalDurationDays: data.totalDurationDays,
+      criticalTasks,
+      projectStartDate: data.projectStartDate || null,
+      projectFinishDate: data.projectFinishDate || null,
+    },
   };
 };
 
@@ -77,7 +103,27 @@ export const simulateTaskDelay = async (
   tenantId: string,
   taskId: string,
   additionalDays: number,
-): Promise<CpmDelaySimulationResult> => {
+): Promise<
+  { data: CpmDelaySimulationResult } | { error: "NOT_FOUND"; resource: string }
+> => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND", resource: "Project" };
+  }
+
+  const targetTask = await prisma.task.findFirst({
+    where: { id: taskId, projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!targetTask) {
+    return { error: "NOT_FOUND", resource: "Task" };
+  }
+
   const tasks = await prisma.task.findMany({
     where: { projectId, tenantId, deletedAt: null },
     orderBy: { sortOrder: "asc" },
@@ -118,12 +164,14 @@ export const simulateTaskDelay = async (
   );
 
   return {
-    originalDurationDays: baselineAnalysis.totalDurationDays,
-    newDurationDays: simulatedAnalysis.totalDurationDays,
-    projectSlipDays,
-    isCriticalBefore: wasCritical,
-    isCriticalAfter,
-    affectedCriticalTaskIds: simulatedAnalysis.criticalPathTaskIds,
+    data: {
+      originalDurationDays: baselineAnalysis.totalDurationDays,
+      newDurationDays: simulatedAnalysis.totalDurationDays,
+      projectSlipDays,
+      isCriticalBefore: wasCritical,
+      isCriticalAfter,
+      affectedCriticalTaskIds: simulatedAnalysis.criticalPathTaskIds,
+    },
   };
 };
 
@@ -132,7 +180,18 @@ export const captureScheduleBaseline = async (
   tenantId: string,
   userId: string,
   data: CreateScheduleBaselineInput,
-) => {
+): Promise<
+  { data: ScheduleBaseline } | { error: "NOT_FOUND"; resource: string }
+> => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND", resource: "Project" };
+  }
+
   const tasks = await prisma.task.findMany({
     where: { projectId, tenantId, deletedAt: null },
     orderBy: { sortOrder: "asc" },
@@ -141,8 +200,16 @@ export const captureScheduleBaseline = async (
   const snapshot: ScheduleBaselineTaskSnapshot[] = tasks.map((t) => ({
     taskId: t.id,
     title: t.title,
-    startDate: t.startDate ? t.startDate.toISOString() : null,
-    dueDate: t.dueDate ? t.dueDate.toISOString() : null,
+    startDate: t.startDate
+      ? t.startDate instanceof Date
+        ? t.startDate.toISOString()
+        : new Date(t.startDate).toISOString()
+      : null,
+    dueDate: t.dueDate
+      ? t.dueDate instanceof Date
+        ? t.dueDate.toISOString()
+        : new Date(t.dueDate).toISOString()
+      : null,
     estimatedHours: t.estimatedHours,
     progressPercent: t.progressPercent,
   }));
@@ -164,7 +231,18 @@ export const captureScheduleBaseline = async (
 export const getScheduleBaselines = async (
   projectId: string,
   tenantId: string,
-) => {
+): Promise<
+  { data: ScheduleBaseline[] } | { error: "NOT_FOUND"; resource: string }
+> => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND", resource: "Project" };
+  }
+
   const baselines = await prisma.scheduleBaseline.findMany({
     where: { projectId, tenantId, deletedAt: null },
     orderBy: { createdAt: "desc" },
@@ -173,17 +251,86 @@ export const getScheduleBaselines = async (
   return { data: baselines };
 };
 
-export const compareScheduleBaseline = async (
+export const getScheduleBaselineById = async (
   projectId: string,
   tenantId: string,
   baselineId: string,
-) => {
+): Promise<
+  { data: ScheduleBaseline } | { error: "NOT_FOUND"; resource: string }
+> => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND", resource: "Project" };
+  }
+
   const baseline = await prisma.scheduleBaseline.findFirst({
     where: { id: baselineId, projectId, tenantId, deletedAt: null },
   });
 
   if (!baseline) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND", resource: "Schedule baseline" };
+  }
+
+  return { data: baseline };
+};
+
+export const deleteScheduleBaseline = async (
+  projectId: string,
+  tenantId: string,
+  baselineId: string,
+): Promise<{ success: true } | { error: "NOT_FOUND"; resource: string }> => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND", resource: "Project" };
+  }
+
+  const baseline = await prisma.scheduleBaseline.findFirst({
+    where: { id: baselineId, projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!baseline) {
+    return { error: "NOT_FOUND", resource: "Schedule baseline" };
+  }
+
+  await prisma.scheduleBaseline.update({
+    where: { id: baseline.id },
+    data: { deletedAt: new Date() },
+  });
+
+  return { success: true };
+};
+
+export const compareScheduleBaseline = async (
+  projectId: string,
+  tenantId: string,
+  baselineId: string,
+): Promise<
+  { data: ScheduleBaselineDiff } | { error: "NOT_FOUND"; resource: string }
+> => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND", resource: "Project" };
+  }
+
+  const baseline = await prisma.scheduleBaseline.findFirst({
+    where: { id: baselineId, projectId, tenantId, deletedAt: null },
+  });
+
+  if (!baseline) {
+    return { error: "NOT_FOUND", resource: "Schedule baseline" };
   }
 
   const currentTasks = await prisma.task.findMany({
@@ -234,10 +381,18 @@ export const compareScheduleBaseline = async (
       taskId: ct.id,
       title: ct.title,
       baselineStartDate: baseTask?.startDate || null,
-      currentStartDate: ct.startDate ? ct.startDate.toISOString() : null,
+      currentStartDate: ct.startDate
+        ? ct.startDate instanceof Date
+          ? ct.startDate.toISOString()
+          : new Date(ct.startDate).toISOString()
+        : null,
       startVarianceDays,
       baselineDueDate: baseTask?.dueDate || null,
-      currentDueDate: ct.dueDate ? ct.dueDate.toISOString() : null,
+      currentDueDate: ct.dueDate
+        ? ct.dueDate instanceof Date
+          ? ct.dueDate.toISOString()
+          : new Date(ct.dueDate).toISOString()
+        : null,
       finishVarianceDays,
       status,
     };
