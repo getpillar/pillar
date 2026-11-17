@@ -1,5 +1,7 @@
 import { prisma } from "@pillar/database";
 import { notifyUsers } from "@/common/integrations/notifications.js";
+import { validateNoCyclesRule } from "@/modules/tasks/domain/dependency.rules.js";
+import { dependencyService } from "@/modules/tasks/services/dependency.service.js";
 
 export const getProjectTasks = async (projectId: string, tenantId: string) => {
   const tasks = await prisma.task.findMany({
@@ -16,6 +18,87 @@ export const getProjectTasks = async (projectId: string, tenantId: string) => {
   });
 
   return { data: tasks };
+};
+
+/**
+ * Validates dependencies for a task:
+ * 1. Ensures no self-dependency
+ * 2. Ensures all dependency task IDs exist in the same project and tenant
+ * 3. Ensures adding these dependencies does not create a cycle
+ */
+export const validateTaskDependencies = async (
+  tenantId: string,
+  projectId: string,
+  taskId: string | undefined,
+  dependsOn: string[],
+): Promise<
+  | { valid: true }
+  | { valid: false; error: "BAD_REQUEST" | "NOT_FOUND"; message: string }
+> => {
+  if (!dependsOn || dependsOn.length === 0) {
+    return { valid: true };
+  }
+
+  // 1. Self-dependency check
+  if (taskId && dependsOn.includes(taskId)) {
+    return {
+      valid: false,
+      error: "BAD_REQUEST",
+      message: "Task cannot depend on itself",
+    };
+  }
+
+  // 2. Validate all dependency IDs exist in the same project and tenant
+  const uniqueDepIds = Array.from(new Set(dependsOn));
+  const existingDeps = await prisma.task.findMany({
+    where: {
+      id: { in: uniqueDepIds },
+      tenantId,
+      projectId,
+      deletedAt: null,
+    },
+    select: { id: true },
+  });
+
+  if (existingDeps.length !== uniqueDepIds.length) {
+    const foundIds = new Set(existingDeps.map((d) => d.id));
+    const missing = uniqueDepIds.filter((id) => !foundIds.has(id));
+    return {
+      valid: false,
+      error: "NOT_FOUND",
+      message: `Dependency task(s) not found in project: ${missing.join(", ")}`,
+    };
+  }
+
+  // 3. Cycle Detection
+  const projectTasks = await prisma.task.findMany({
+    where: { tenantId, projectId, deletedAt: null },
+    select: { id: true, dependsOn: true },
+  });
+
+  const targetId = taskId || "__new_task__";
+  const tasksForCycleCheck = projectTasks.map((t) =>
+    t.id === targetId ? { id: t.id, dependsOn: uniqueDepIds } : t,
+  );
+  if (!taskId) {
+    tasksForCycleCheck.push({ id: targetId, dependsOn: uniqueDepIds });
+  }
+
+  try {
+    for (const depId of uniqueDepIds) {
+      validateNoCyclesRule(tasksForCycleCheck, targetId, depId);
+    }
+  } catch (err: unknown) {
+    const message =
+      err instanceof Error ? err.message : "Cyclic dependency detected";
+    return {
+      valid: false,
+      error: "BAD_REQUEST",
+      message,
+    };
+  }
+
+  return { valid: true };
 };
 
 export const createTask = async (params: {
@@ -90,6 +173,22 @@ export const createTask = async (params: {
         error: "NOT_FOUND" as const,
         resource: "Parent task not found in project",
       };
+    }
+  }
+
+  // 5. Validate dependencies if specified
+  if (body.dependsOn && body.dependsOn.length > 0) {
+    const validation = await validateTaskDependencies(
+      tenantId,
+      body.projectId,
+      undefined,
+      body.dependsOn,
+    );
+    if (!validation.valid) {
+      if (validation.error === "NOT_FOUND") {
+        return { error: "NOT_FOUND" as const, resource: validation.message };
+      }
+      return { error: "BAD_REQUEST" as const, message: validation.message };
     }
   }
 
@@ -256,6 +355,22 @@ export const updateTask = async (
     }
   }
 
+  // 4. Validate dependencies if updated
+  if (data.dependsOn !== undefined && Array.isArray(data.dependsOn)) {
+    const validation = await validateTaskDependencies(
+      tenantId,
+      existing.projectId,
+      id,
+      data.dependsOn as string[],
+    );
+    if (!validation.valid) {
+      if (validation.error === "NOT_FOUND") {
+        return { error: "NOT_FOUND" as const, resource: validation.message };
+      }
+      return { error: "BAD_REQUEST" as const, message: validation.message };
+    }
+  }
+
   const updateData: Record<string, unknown> = { ...data };
   if (typeof data.startDate === "string")
     updateData.startDate = new Date(data.startDate);
@@ -304,7 +419,65 @@ export const updateTask = async (
     });
   }
 
+  // If dependencies were updated, cascade dates to downstream tasks
+  if (data.dependsOn !== undefined) {
+    try {
+      await dependencyService.calculateCriticalPath(
+        tenantId,
+        existing.projectId,
+      );
+    } catch {
+      // Non-blocking critical path date cascade
+    }
+  }
+
   return { data: task };
+};
+
+export const updateTaskDependencies = async (
+  taskId: string,
+  tenantId: string,
+  _userId: string,
+  dependsOn: string[],
+) => {
+  const task = await prisma.task.findFirst({
+    where: { id: taskId, tenantId, deletedAt: null },
+  });
+
+  if (!task) {
+    return { error: "NOT_FOUND" as const, resource: "Task" };
+  }
+
+  const validation = await validateTaskDependencies(
+    tenantId,
+    task.projectId,
+    taskId,
+    dependsOn,
+  );
+
+  if (!validation.valid) {
+    if (validation.error === "NOT_FOUND") {
+      return { error: "NOT_FOUND" as const, resource: validation.message };
+    }
+    return { error: "BAD_REQUEST" as const, message: validation.message };
+  }
+
+  const updatedTask = await prisma.task.update({
+    where: { id: task.id },
+    data: { dependsOn },
+    include: {
+      assignee: { select: { id: true, name: true, avatarUrl: true } },
+      subcontractor: { select: { id: true, companyName: true } },
+    },
+  });
+
+  try {
+    await dependencyService.calculateCriticalPath(tenantId, task.projectId);
+  } catch {
+    // Non-blocking critical path date cascade
+  }
+
+  return { data: updatedTask };
 };
 
 export const deleteTask = async (id: string, tenantId: string) => {

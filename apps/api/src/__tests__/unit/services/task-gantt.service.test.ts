@@ -170,6 +170,102 @@ describe("Task Gantt & Progress Tracking Service", () => {
     });
   });
 
+  describe("Task Dependencies & Cycle Prevention", () => {
+    it("should reject self-dependency", async () => {
+      const result = await TaskService.validateTaskDependencies(
+        tenantId,
+        projectId,
+        "task-1",
+        ["task-1"],
+      );
+
+      expect(result.valid).toBe(false);
+      if (!result.valid) {
+        expect(result.error).toBe("BAD_REQUEST");
+        expect(result.message).toContain("cannot depend on itself");
+      }
+    });
+
+    it("should return not found when dependency task does not exist in project", async () => {
+      vi.mocked(prisma.task.findMany).mockResolvedValueOnce([
+        { id: "task-1" } as any,
+      ]);
+
+      const result = await TaskService.validateTaskDependencies(
+        tenantId,
+        projectId,
+        "task-3",
+        ["task-1", "task-non-existent"],
+      );
+
+      expect(result.valid).toBe(false);
+      if (!result.valid) {
+        expect(result.error).toBe("NOT_FOUND");
+        expect(result.message).toContain("task-non-existent");
+      }
+    });
+
+    it("should detect direct and deep cycles", async () => {
+      // task-1 depends on task-2. We attempt to make task-2 depend on task-1.
+      vi.mocked(prisma.task.findMany)
+        .mockResolvedValueOnce([
+          { id: "task-1" } as any, // existing deps check
+        ])
+        .mockResolvedValueOnce([
+          { id: "task-1", dependsOn: ["task-2"] } as any, // project tasks for cycle check
+          { id: "task-2", dependsOn: [] } as any,
+        ]);
+
+      const result = await TaskService.validateTaskDependencies(
+        tenantId,
+        projectId,
+        "task-2",
+        ["task-1"],
+      );
+
+      expect(result.valid).toBe(false);
+      if (!result.valid) {
+        expect(result.error).toBe("BAD_REQUEST");
+        expect(result.message).toContain("Cyclic dependency detected");
+      }
+    });
+
+    it("should allow valid acyclic dependencies and update task", async () => {
+      vi.mocked(prisma.task.findFirst).mockResolvedValue({
+        id: "task-2",
+        projectId,
+        tenantId,
+      } as any);
+
+      vi.mocked(prisma.task.findMany)
+        .mockResolvedValueOnce([{ id: "task-1" } as any]) // validate existing deps
+        .mockResolvedValueOnce([
+          { id: "task-1", dependsOn: [] } as any,
+          { id: "task-2", dependsOn: [] } as any,
+        ]); // project tasks
+
+      vi.mocked(prisma.task.update).mockResolvedValue({
+        id: "task-2",
+        dependsOn: ["task-1"],
+      } as any);
+
+      const result = await TaskService.updateTaskDependencies(
+        "task-2",
+        tenantId,
+        userId,
+        ["task-1"],
+      );
+
+      expect(result.data).toBeDefined();
+      expect(prisma.task.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "task-2" },
+          data: { dependsOn: ["task-1"] },
+        }),
+      );
+    });
+  });
+
   describe("Timeline & Critical Path", () => {
     it("should extract critical path tasks connected by dependencies", async () => {
       vi.mocked(prisma.project.findFirst).mockResolvedValue({

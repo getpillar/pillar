@@ -1,4 +1,8 @@
-import { Role, createScheduleBaselineSchema } from "@pillar/shared";
+import {
+  Role,
+  createScheduleBaselineSchema,
+  updateTaskDependenciesSchema,
+} from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -308,6 +312,44 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
           reply,
           "VALIDATION_ERROR",
           result.message || "Invalid update request",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.patch(
+    "/:id/dependencies",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const { dependsOn } = updateTaskDependenciesSchema.parse(request.body);
+
+      const result = await TaskService.updateTaskDependencies(
+        id,
+        tenantId,
+        userId,
+        dependsOn,
+      );
+
+      if ("error" in result) {
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, result.resource || "Task");
+        }
+        return sendBadRequest(
+          reply,
+          "CYCLIC_DEPENDENCY",
+          result.message || "Invalid dependency configuration",
         );
       }
 
