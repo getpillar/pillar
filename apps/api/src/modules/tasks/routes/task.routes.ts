@@ -37,6 +37,9 @@ const taskTags = ["Tasks"];
 const cpmTags = ["Tasks", "CPM & Baselines"];
 
 export const taskRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireTenant);
+  fastify.addHook("preHandler", requireUser);
+
   // --- CPM & SCHEDULE BASELINES ---
   fastify.get(
     "/projects/:projectId/cpm",
@@ -48,7 +51,9 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
           "Performs Critical Path Method analysis on all active tasks within a project to determine critical paths, earliest/latest dates, and total duration.",
         params: projectIdParamSchema,
       },
-      preHandler: [requireTenant],
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
@@ -74,7 +79,9 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
           "Retrieves only tasks on the critical path along with project start, finish, and total duration in days.",
         params: projectIdParamSchema,
       },
-      preHandler: [requireTenant],
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
@@ -104,7 +111,9 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         params: taskDelaySimulationParamsSchema,
         body: taskDelaySimulationBodySchema,
       },
-      preHandler: [requireTenant],
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
     },
     async (request, reply) => {
       const { projectId, taskId } = taskDelaySimulationParamsSchema.parse(
@@ -140,7 +149,9 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
           "Retrieves all captured schedule baselines for a project ordered by creation date descending.",
         params: projectIdParamSchema,
       },
-      preHandler: [requireTenant],
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
@@ -167,11 +178,7 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         params: projectIdParamSchema,
         body: createScheduleBaselineSchema,
       },
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin, Role.Manager])],
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
@@ -204,7 +211,9 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
           "Retrieves a specific schedule baseline including its task schedule snapshot.",
         params: baselineParamsSchema,
       },
-      preHandler: [requireTenant],
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
     },
     async (request, reply) => {
       const { projectId, baselineId } = baselineParamsSchema.parse(
@@ -236,7 +245,9 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
           "Computes schedule variance between a captured baseline and current task dates, identifying delayed, accelerated, and on-schedule tasks.",
         params: baselineParamsSchema,
       },
-      preHandler: [requireTenant],
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
     },
     async (request, reply) => {
       const { projectId, baselineId } = baselineParamsSchema.parse(
@@ -267,11 +278,7 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         description: "Soft-deletes a project schedule baseline.",
         params: baselineParamsSchema,
       },
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
     },
     async (request, reply) => {
       const { projectId, baselineId } = baselineParamsSchema.parse(
@@ -305,7 +312,9 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         params: projectIdParamSchema,
         querystring: taskQuerySchema.optional(),
       },
-      preHandler: [requireTenant],
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
@@ -343,8 +352,6 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         body: bulkCreateTaskSchema,
       },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
@@ -386,8 +393,6 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         body: createTaskSchema,
       },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
@@ -422,8 +427,6 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         params: idParamSchema,
       },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
@@ -453,8 +456,6 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         body: updateTaskSchema,
       },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
@@ -493,8 +494,6 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         body: updateTaskProgressSchema,
       },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
@@ -536,8 +535,6 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         body: updateTaskDependenciesSchema,
       },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
@@ -579,11 +576,7 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         description: "Soft-deletes a task from a project.",
         params: idParamSchema,
       },
-      preHandler: [
-        requireTenant,
-        requireUser,
-        requireRoles([Role.Owner, Role.Admin]),
-      ],
+      preHandler: [requireRoles([Role.Owner, Role.Admin])],
     },
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
@@ -610,8 +603,6 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         params: idParamSchema,
       },
       preHandler: [
-        requireTenant,
-        requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
       ],
     },
