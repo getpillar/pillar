@@ -409,7 +409,17 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       if ("error" in result) {
-        return sendNotFound(reply, result.resource || "Project");
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, result.resource || "Project");
+        }
+        return sendBadRequest(
+          reply,
+          result.message?.includes("cycle") ||
+            result.message?.includes("dependency")
+            ? "CYCLIC_DEPENDENCY"
+            : "VALIDATION_ERROR",
+          result.message || "Invalid task request",
+        );
       }
 
       return sendCreated(reply, result.data);
@@ -474,7 +484,10 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         }
         return sendBadRequest(
           reply,
-          "VALIDATION_ERROR",
+          result.message?.includes("cycle") ||
+            result.message?.includes("dependency")
+            ? "CYCLIC_DEPENDENCY"
+            : "VALIDATION_ERROR",
           result.message || "Invalid update request",
         );
       }

@@ -641,7 +641,8 @@ export const bulkCreateTasks = async (
     title: String(t.title || ""),
     description: t.description ? String(t.description) : null,
     priority: t.priority ? String(t.priority) : "medium",
-    status: t.status ? String(t.status) : "pending",
+    status:
+      t.status === "todo" ? "pending" : t.status ? String(t.status) : "pending",
     progressPercent:
       typeof t.progressPercent === "number" ? t.progressPercent : 0,
     startDate: t.startDate ? new Date(t.startDate as string) : undefined,
