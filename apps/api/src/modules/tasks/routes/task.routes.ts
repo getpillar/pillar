@@ -19,6 +19,7 @@ import {
   sendCreated,
   sendNotFound,
   sendNoContent,
+  sendBadRequest,
 } from "@/common/utils/response.util.js";
 
 const createTaskSchema = z.object({
@@ -208,6 +209,9 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         projectId,
         body,
       );
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, result.resource || "Project");
+      }
       return sendCreated(reply, { count: result.count });
     },
   );
@@ -233,8 +237,8 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         userId,
       });
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Project");
+      if ("error" in result) {
+        return sendNotFound(reply, result.resource || "Project");
       }
 
       return sendCreated(reply, result.data);
@@ -259,8 +263,15 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
 
       const result = await TaskService.updateTask(id, tenantId, userId, body);
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Task");
+      if ("error" in result) {
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, result.resource || "Task");
+        }
+        return sendBadRequest(
+          reply,
+          "VALIDATION_ERROR",
+          result.message || "Invalid update request",
+        );
       }
 
       return sendSuccess(reply, result.data);
@@ -289,8 +300,15 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         progressPercent,
       });
 
-      if (result.error === "NOT_FOUND") {
-        return sendNotFound(reply, "Task");
+      if ("error" in result) {
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, result.resource || "Task");
+        }
+        return sendBadRequest(
+          reply,
+          "VALIDATION_ERROR",
+          result.message || "Invalid update request",
+        );
       }
 
       return sendSuccess(reply, result.data);
