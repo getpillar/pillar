@@ -333,7 +333,8 @@ export const createTask = async (params: {
   }
 
   const initialProgress = body.progressPercent ?? 0;
-  let initialStatus = body.status || "pending";
+  let initialStatus =
+    body.status === "todo" ? "pending" : body.status || "pending";
   let completedAt: Date | undefined;
 
   if (initialProgress === 100 || initialStatus === "completed") {
