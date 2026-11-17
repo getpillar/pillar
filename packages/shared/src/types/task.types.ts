@@ -13,6 +13,11 @@ export const TASK_STATUSES = [
 export const TaskStatusSchema = z.enum(TASK_STATUSES);
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
+export const TaskStatusInputSchema = z
+  .enum(["pending", "in_progress", "completed", "blocked", "todo"])
+  .transform((val) => (val === "todo" ? ("pending" as const) : val));
+export type TaskStatusInput = z.infer<typeof TaskStatusInputSchema>;
+
 export const TASK_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
 export const TaskPrioritySchema = z.enum(TASK_PRIORITIES);
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
@@ -76,7 +81,7 @@ export const baselineParamsSchema = BaselineParamsSchema;
 // ==========================================
 
 export const TaskQuerySchema = z.object({
-  status: TaskStatusSchema.optional(),
+  status: TaskStatusInputSchema.optional(),
   priority: TaskPrioritySchema.optional(),
   assignedTo: z.string().uuid("Invalid user ID").optional(),
   subcontractorId: z.string().uuid("Invalid subcontractor ID").optional(),
@@ -136,7 +141,7 @@ export const createTaskSchema = z.object({
   description: z.string().max(2000, "Description too long").optional(),
   parentId: z.string().uuid("Invalid parent task ID").optional(),
   priority: TaskPrioritySchema.optional(),
-  status: TaskStatusSchema.optional(),
+  status: TaskStatusInputSchema.optional(),
   startDate: z.string().optional(),
   dueDate: z.string().optional(),
   assignedTo: z.string().uuid("Invalid assignee user ID").optional(),
@@ -172,7 +177,7 @@ export const updateTaskSchema = createTaskSchema
   .partial()
   .omit({ projectId: true })
   .extend({
-    status: TaskStatusSchema.optional(),
+    status: TaskStatusInputSchema.optional(),
   });
 
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
