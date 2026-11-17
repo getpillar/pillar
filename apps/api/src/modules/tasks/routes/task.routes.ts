@@ -2,6 +2,7 @@ import {
   Role,
   createScheduleBaselineSchema,
   updateTaskDependenciesSchema,
+  taskQuerySchema,
 } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
@@ -177,8 +178,23 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = taskQuerySchema.parse(request.query || {});
 
-      const result = await TaskService.getProjectTasks(projectId, tenantId);
+      const result = await TaskService.getProjectTasks(
+        projectId,
+        tenantId,
+        query,
+      );
+
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, result.resource || "Project");
+      }
+
+      reply
+        .header("x-total-count", String(result.pagination.total))
+        .header("x-page", String(result.pagination.page))
+        .header("x-limit", String(result.pagination.limit))
+        .header("x-total-pages", String(result.pagination.totalPages));
 
       return sendSuccess(reply, result.data);
     },
@@ -246,6 +262,29 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/:id",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await TaskService.getTaskById(id, tenantId);
+
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, result.resource || "Task");
+      }
+
+      return sendSuccess(reply, result.data);
     },
   );
 
