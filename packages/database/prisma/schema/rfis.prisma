@@ -80,6 +80,7 @@ model RFI {
 
 model RFIResponse {
   id          String   @id @default(uuid())
+  tenantId    String
   rfiId       String
   responderId String
   response    String   @db.Text
@@ -91,6 +92,7 @@ model RFIResponse {
   responder User      @relation(fields: [responderId], references: [id])
   deletedAt DateTime?
 
+  @@index([tenantId])
   @@index([rfiId])
   @@index([responderId])
   @@map("rfi_responses")
@@ -98,6 +100,7 @@ model RFIResponse {
 
 model RFIAttachment {
   id          String   @id @default(uuid())
+  tenantId    String
   rfiId       String
   fileName    String   @db.VarChar(255)
   fileUrl     String   @db.VarChar(500)
@@ -111,12 +114,14 @@ model RFIAttachment {
   uploader  User      @relation(fields: [uploadedBy], references: [id])
   deletedAt DateTime?
 
+  @@index([tenantId])
   @@index([rfiId])
   @@map("rfi_attachments")
 }
 
 model RFIDistribution {
   id         String    @id @default(uuid())
+  tenantId   String
   rfiId      String
   userId     String
   notifiedAt DateTime? // When notification was sent
@@ -127,6 +132,7 @@ model RFIDistribution {
   deletedAt DateTime?
 
   @@unique([rfiId, userId])
+  @@index([tenantId])
   @@index([rfiId])
   @@index([userId])
   @@map("rfi_distributions")
@@ -348,6 +354,7 @@ model EquipmentMaintenance {
 
 model EquipmentDocument {
   id           String    @id @default(uuid())
+  tenantId     String
   equipmentId  String
   name         String    @db.VarChar(255)
   type         String    @db.VarChar(50)
@@ -364,6 +371,7 @@ model EquipmentDocument {
   uploadedBy User?     @relation(fields: [uploadedById], references: [id])
   deletedAt  DateTime?
 
+  @@index([tenantId])
   @@index([equipmentId])
   @@index([type])
   @@index([expiresAt])

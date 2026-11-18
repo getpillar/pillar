@@ -210,7 +210,7 @@ export const deleteMeeting = async (id: string, tenantId: string) => {
     }
 
     await tx.meetingActionItem.updateMany({
-      where: { meetingId: id, deletedAt: null },
+      where: { meetingId: id, tenantId, deletedAt: null },
       data: { deletedAt: now },
     });
 
@@ -277,6 +277,7 @@ export const createActionItem = async (
   const actionItem = await prisma.meetingActionItem.create({
     data: {
       ...data,
+      tenantId,
       meetingId,
       dueDate: data.dueDate ? new Date(data.dueDate as string) : undefined,
       completedAt: data.status === "completed" ? new Date() : undefined,
@@ -306,6 +307,7 @@ export const updateActionItem = async (
 
   const {
     id: _blockedId,
+    tenantId: _blockedTenantId,
     meetingId: _blockedMeetingId,
     deletedAt: _blockedDeletedAt,
     ...rest
@@ -322,7 +324,7 @@ export const updateActionItem = async (
   }
 
   const result = await prisma.meetingActionItem.updateMany({
-    where: { id: actionId, meetingId, deletedAt: null },
+    where: { id: actionId, meetingId, tenantId, deletedAt: null },
     data: updateData,
   });
 
@@ -331,7 +333,7 @@ export const updateActionItem = async (
   }
 
   const updated = await prisma.meetingActionItem.findFirst({
-    where: { id: actionId, meetingId, deletedAt: null },
+    where: { id: actionId, meetingId, tenantId, deletedAt: null },
     include: {
       assignee: { select: { id: true, name: true } },
     },
@@ -355,7 +357,7 @@ export const deleteActionItem = async (
   }
 
   const result = await prisma.meetingActionItem.updateMany({
-    where: { id: actionId, meetingId, deletedAt: null },
+    where: { id: actionId, meetingId, tenantId, deletedAt: null },
     data: { deletedAt: new Date() },
   });
 

@@ -157,6 +157,7 @@ export const bidPackageService = {
         dueDate: dueDate ? new Date(dueDate) : null,
         items: {
           create: items.map((item: CreateBidPackageItemData) => ({
+            tenantId,
             description: item.description,
             estimatedQuantity: item.estimatedQuantity,
             unit: item.unit,

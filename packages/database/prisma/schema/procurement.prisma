@@ -23,6 +23,7 @@ model BidPackage {
 
 model BidPackageItem {
   id                String   @id @default(uuid())
+  tenantId          String
   bidPackageId      String
   description       String   @db.VarChar(500)
   estimatedQuantity Decimal? @db.Decimal(15, 2)
@@ -34,12 +35,14 @@ model BidPackageItem {
   bidItems               BidItem[]
   bidLevelingAdjustments BidLevelingAdjustment[]
 
+  @@index([tenantId])
   @@index([bidPackageId])
   @@map("bid_package_items")
 }
 
 model Bid {
   id              String   @id @default(uuid())
+  tenantId        String
   bidPackageId    String
   subcontractorId String
   status          String   @default("SUBMITTED") @db.VarChar(50) // SUBMITTED, UNDER_REVIEW, REJECTED, AWARDED
@@ -53,6 +56,7 @@ model Bid {
   adjustments   BidLevelingAdjustment[]
 
   @@unique([bidPackageId, subcontractorId])
+  @@index([tenantId])
   @@index([bidPackageId])
   @@index([subcontractorId])
   @@map("bids")
@@ -60,6 +64,7 @@ model Bid {
 
 model BidItem {
   id               String   @id @default(uuid())
+  tenantId         String
   bidId            String
   bidPackageItemId String
   amount           Decimal  @default(0) @db.Decimal(15, 2)
@@ -72,6 +77,7 @@ model BidItem {
   bidPackageItem BidPackageItem @relation(fields: [bidPackageItemId], references: [id], onDelete: Cascade)
 
   @@unique([bidId, bidPackageItemId])
+  @@index([tenantId])
   @@index([bidId])
   @@index([bidPackageItemId])
   @@map("bid_items")
@@ -79,6 +85,7 @@ model BidItem {
 
 model BidLevelingAdjustment {
   id               String   @id @default(uuid())
+  tenantId         String
   bidId            String
   bidPackageItemId String? // Optional, if it applies to a specific line item, else generic plug
   amount           Decimal  @db.Decimal(15, 2) // Can be positive (plug for missing scope) or negative (discount)
@@ -90,6 +97,7 @@ model BidLevelingAdjustment {
   bid            Bid             @relation(fields: [bidId], references: [id], onDelete: Cascade)
   bidPackageItem BidPackageItem? @relation(fields: [bidPackageItemId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId])
   @@index([bidId])
   @@index([bidPackageItemId])
   @@map("bid_leveling_adjustments")

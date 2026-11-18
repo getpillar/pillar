@@ -478,6 +478,7 @@ export const createPurchaseOrder = async (
 
     await tx.purchaseOrderStatusHistory.create({
       data: {
+        tenantId,
         purchaseOrderId: po.id,
         fromStatus: "",
         toStatus: "draft",
@@ -1057,6 +1058,7 @@ export const changePurchaseOrderStatus = async (
 
       await tx.purchaseOrderStatusHistory.create({
         data: {
+          tenantId,
           purchaseOrderId: id,
           fromStatus: po.status,
           toStatus: status,
@@ -1325,6 +1327,7 @@ export const receivePurchaseOrderItems = async (
       if (newStatus !== po.status) {
         await tx.purchaseOrderStatusHistory.create({
           data: {
+            tenantId,
             purchaseOrderId: id,
             fromStatus: po.status,
             toStatus: newStatus,

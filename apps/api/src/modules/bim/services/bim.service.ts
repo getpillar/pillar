@@ -144,6 +144,7 @@ export const createBimClash = async (
   const clash = await prisma.bimClash.create({
     data: {
       ...data,
+      tenantId,
       bimModelId,
       reportedBy: userId,
     },
@@ -306,7 +307,7 @@ export const updateBimClash = async (
   }
 
   const existingClash = await prisma.bimClash.findFirst({
-    where: { id: clashId, bimModelId, deletedAt: null },
+    where: { id: clashId, bimModelId, tenantId, deletedAt: null },
     select: { id: true, title: true },
   });
 
@@ -367,7 +368,7 @@ export const deleteBimClash = async (
   }
 
   const existingClash = await prisma.bimClash.findFirst({
-    where: { id: clashId, bimModelId, deletedAt: null },
+    where: { id: clashId, bimModelId, tenantId, deletedAt: null },
     select: { id: true, title: true },
   });
 

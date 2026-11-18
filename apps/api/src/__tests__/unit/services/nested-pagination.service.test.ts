@@ -325,7 +325,7 @@ describe("Nested Includes Pagination & Child Collection Endpoints", () => {
       });
       expect(prisma.rFIResponse.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { rfiId: "rfi-1", deletedAt: null },
+          where: { rfiId: "rfi-1", tenantId: "tenant-1", deletedAt: null },
           skip: 0,
           take: 5,
         }),

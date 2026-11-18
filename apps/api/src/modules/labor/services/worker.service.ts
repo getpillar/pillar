@@ -224,6 +224,7 @@ export const createWorkerSkill = async (
 
   const skill = await prisma.workerSkill.create({
     data: {
+      tenantId,
       workerId: id,
       skillName: data.skillName,
       proficiency: data.proficiency,
@@ -248,7 +249,7 @@ export const deleteWorkerSkill = async (
   }
 
   const result = await prisma.workerSkill.updateMany({
-    where: { id: skillId, workerId: id, deletedAt: null },
+    where: { id: skillId, workerId: id, tenantId, deletedAt: null },
     data: { deletedAt: new Date() },
   });
 

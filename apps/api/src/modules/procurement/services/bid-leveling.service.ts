@@ -100,6 +100,7 @@ export const bidLevelingService = {
     const bid = await prisma.bid.findFirst({
       where: {
         id: bidId,
+        tenantId,
         bidPackage: {
           tenantId,
         },
@@ -133,6 +134,7 @@ export const bidLevelingService = {
       const packageItem = await prisma.bidPackageItem.findFirst({
         where: {
           id: data.bidPackageItemId,
+          tenantId,
           bidPackageId: bid.bidPackageId,
         },
       });
@@ -147,6 +149,7 @@ export const bidLevelingService = {
 
     const adjustment = await prisma.bidLevelingAdjustment.create({
       data: {
+        tenantId,
         bidId,
         bidPackageItemId: data.bidPackageItemId || null,
         amount: data.amount,
@@ -165,6 +168,7 @@ export const bidLevelingService = {
     const adjustment = await prisma.bidLevelingAdjustment.findFirst({
       where: {
         id: adjustmentId,
+        tenantId,
         bid: {
           bidPackage: {
             tenantId,
@@ -204,6 +208,7 @@ export const bidLevelingService = {
     const result = await prisma.bidLevelingAdjustment.deleteMany({
       where: {
         id: adjustmentId,
+        tenantId,
         bid: {
           bidPackage: {
             tenantId,

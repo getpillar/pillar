@@ -288,6 +288,7 @@ export const createRevision = async (
   // Copy attachments if any
   if (original.attachments.length > 0) {
     const attachmentData = original.attachments.map((att) => ({
+      tenantId,
       submittalId: revision.id,
       fileName: att.fileName,
       fileUrl: att.fileUrl,

@@ -250,6 +250,7 @@ model CustomerAccount {
 
 model CustomerBooking {
   id                String          @id @default(uuid())
+  tenantId          String
   customerAccountId String
   customerAccount   CustomerAccount @relation(fields: [customerAccountId], references: [id], onDelete: Cascade)
   bookingId         String          @unique
@@ -257,6 +258,7 @@ model CustomerBooking {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
+  @@index([tenantId])
   @@index([customerAccountId])
   @@map("customer_bookings")
 }
@@ -287,6 +289,7 @@ model CustomerTicket {
 
 model CustomerTicketMessage {
   id          String         @id @default(uuid())
+  tenantId    String
   ticketId    String
   ticket      CustomerTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   senderType  String         @db.VarChar(50) // "customer" or "staff"
@@ -295,6 +298,7 @@ model CustomerTicketMessage {
   attachments Json           @default("[]")
   createdAt   DateTime       @default(now())
 
+  @@index([tenantId])
   @@index([ticketId])
   @@map("customer_ticket_messages")
 }

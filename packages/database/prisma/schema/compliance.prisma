@@ -185,6 +185,7 @@ model FipChecklist {
 
 model FipChecklistItem {
   id          String @id @default(uuid())
+  tenantId    String
   checklistId String
 
   // Item Details
@@ -203,6 +204,7 @@ model FipChecklistItem {
   checklist FipChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
   deletedAt DateTime?
 
+  @@index([tenantId])
   @@index([checklistId])
   @@index([result])
   @@map("fip_checklist_items")
@@ -285,6 +287,7 @@ model Submittal {
 
 model SubmittalAttachment {
   id          String   @id @default(uuid())
+  tenantId    String
   submittalId String
   fileName    String   @db.VarChar(255)
   fileUrl     String   @db.VarChar(500)
@@ -298,6 +301,7 @@ model SubmittalAttachment {
   uploader  User      @relation(fields: [uploadedBy], references: [id])
   deletedAt DateTime?
 
+  @@index([tenantId])
   @@index([submittalId])
   @@map("submittal_attachments")
 }

@@ -467,7 +467,12 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
         select: { id: true, projectId: true },
       });
       expect(prisma.bimClash.findFirst).toHaveBeenCalledWith({
-        where: { id: mockClashId, bimModelId: mockModelId, deletedAt: null },
+        where: {
+          id: mockClashId,
+          bimModelId: mockModelId,
+          tenantId: mockTenantId,
+          deletedAt: null,
+        },
         select: { id: true, title: true },
       });
       expect(prisma.activityLog.create).toHaveBeenCalledWith({
@@ -540,7 +545,12 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
         select: { id: true, projectId: true },
       });
       expect(prisma.bimClash.findFirst).toHaveBeenCalledWith({
-        where: { id: mockClashId, bimModelId: mockModelId, deletedAt: null },
+        where: {
+          id: mockClashId,
+          bimModelId: mockModelId,
+          tenantId: mockTenantId,
+          deletedAt: null,
+        },
         select: { id: true, title: true },
       });
       expect(prisma.bimClash.update).toHaveBeenCalledWith({
