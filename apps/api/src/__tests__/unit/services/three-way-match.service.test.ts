@@ -427,11 +427,12 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
   });
 
   describe("resolveDiscrepancy", () => {
-    it("should update discrepancy status to RESOLVED and update invoice match status when 0 open remain", async () => {
+    it("should update discrepancy status to RESOLVED, transition invoice to APPROVED_WITH_VARIANCE, and post ledger debit when 0 open remain", async () => {
       vi.mocked(prisma.receivingDiscrepancy.findFirst)
         .mockResolvedValueOnce({
           id: "disc-1",
           vendorInvoiceId: "inv-1",
+          status: "OPEN",
         } as any)
         .mockResolvedValueOnce({
           id: "disc-1",
@@ -446,6 +447,15 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
       vi.mocked(prisma.receivingDiscrepancy.count).mockResolvedValue(0);
       vi.mocked(prisma.vendorInvoice.updateMany).mockResolvedValue({
         count: 1,
+      } as any);
+      vi.mocked(prisma.vendorInvoice.findFirst).mockResolvedValueOnce({
+        id: "inv-1",
+        tenantId,
+        projectId,
+        purchaseOrderId: "po-1",
+        invoiceNumber: "INV-1001",
+        totalAmount: 650.5,
+        purchaseOrder: { id: "po-1", poNumber: "PO-001" },
       } as any);
 
       const result = await ThreeWayMatchService.resolveDiscrepancy(
@@ -464,7 +474,12 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
       expect(result.data.status).toBe("RESOLVED");
       expect(prisma.receivingDiscrepancy.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "disc-1", tenantId, deletedAt: null },
+          where: {
+            id: "disc-1",
+            tenantId,
+            deletedAt: null,
+            status: "OPEN",
+          },
         }),
       );
       expect(prisma.vendorInvoice.updateMany).toHaveBeenCalledWith({
@@ -476,6 +491,189 @@ describe("Three-Way Match & Discrepancy Engine Service", () => {
         },
         data: { matchStatus: "APPROVED_WITH_VARIANCE" },
       });
+      expect(prisma.vendorInvoice.findFirst).toHaveBeenCalledWith({
+        where: { id: "inv-1", tenantId, deletedAt: null },
+        include: {
+          purchaseOrder: {
+            select: { id: true, poNumber: true },
+          },
+        },
+      });
+      expect(ledgerService.recordEntry).toHaveBeenCalledTimes(1);
+      expect(ledgerService.recordEntry).toHaveBeenCalledWith(
+        {
+          tenantId,
+          projectId,
+          amount: 650.5,
+          entryType: "DEBIT",
+          sourceCategory: "PURCHASE_ORDER",
+          sourceId: "po-1",
+          description:
+            "3-Way Match Approved With Variance Vendor Invoice INV-1001 for PO #PO-001",
+          metadata: {
+            vendorInvoiceId: "inv-1",
+            invoiceNumber: "INV-1001",
+            matchStatus: "APPROVED_WITH_VARIANCE",
+            resolvedDiscrepancyId: "disc-1",
+            resolutionStatus: "RESOLVED",
+          },
+          recordedBy: userId,
+        },
+        prisma,
+      );
+    });
+
+    it("posts ledger debit when the final discrepancy is WAIVED", async () => {
+      vi.mocked(prisma.receivingDiscrepancy.findFirst)
+        .mockResolvedValueOnce({
+          id: "disc-2",
+          vendorInvoiceId: "inv-2",
+          status: "UNDER_REVIEW",
+        } as any)
+        .mockResolvedValueOnce({
+          id: "disc-2",
+          vendorInvoiceId: "inv-2",
+          status: "WAIVED",
+        } as any);
+
+      vi.mocked(prisma.receivingDiscrepancy.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+      vi.mocked(prisma.receivingDiscrepancy.count).mockResolvedValue(0);
+      vi.mocked(prisma.vendorInvoice.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+      vi.mocked(prisma.vendorInvoice.findFirst).mockResolvedValueOnce({
+        id: "inv-2",
+        tenantId,
+        projectId,
+        purchaseOrderId: "po-2",
+        invoiceNumber: "INV-2002",
+        totalAmount: { toNumber: () => 1250 },
+        purchaseOrder: { id: "po-2", poNumber: "PO-002" },
+      } as any);
+
+      const result = await ThreeWayMatchService.resolveDiscrepancy(
+        "disc-2",
+        tenantId,
+        userId,
+        { status: "WAIVED", notes: "Minor freight variance waived" },
+      );
+
+      expect("data" in result && result.data?.status).toBe("WAIVED");
+      expect(ledgerService.recordEntry).toHaveBeenCalledTimes(1);
+      expect(ledgerService.recordEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId,
+          projectId,
+          amount: 1250,
+          entryType: "DEBIT",
+          sourceCategory: "PURCHASE_ORDER",
+          sourceId: "po-2",
+          metadata: expect.objectContaining({
+            vendorInvoiceId: "inv-2",
+            matchStatus: "APPROVED_WITH_VARIANCE",
+            resolvedDiscrepancyId: "disc-2",
+            resolutionStatus: "WAIVED",
+          }),
+          recordedBy: userId,
+        }),
+        prisma,
+      );
+    });
+
+    it("does NOT update invoice or post ledger debit when other open discrepancies remain (FIN-02)", async () => {
+      vi.mocked(prisma.receivingDiscrepancy.findFirst)
+        .mockResolvedValueOnce({
+          id: "disc-1",
+          vendorInvoiceId: "inv-1",
+          status: "OPEN",
+        } as any)
+        .mockResolvedValueOnce({
+          id: "disc-1",
+          vendorInvoiceId: "inv-1",
+          status: "RESOLVED",
+        } as any);
+
+      vi.mocked(prisma.receivingDiscrepancy.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+      vi.mocked(prisma.receivingDiscrepancy.count).mockResolvedValue(1);
+
+      const result = await ThreeWayMatchService.resolveDiscrepancy(
+        "disc-1",
+        tenantId,
+        userId,
+        { status: "RESOLVED" },
+      );
+
+      expect("data" in result && result.data?.status).toBe("RESOLVED");
+      expect(prisma.vendorInvoice.updateMany).not.toHaveBeenCalled();
+      expect(ledgerService.recordEntry).not.toHaveBeenCalled();
+    });
+
+    it("does NOT duplicate ledger debit if invoice was already transitioned concurrently (FIN-02)", async () => {
+      vi.mocked(prisma.receivingDiscrepancy.findFirst)
+        .mockResolvedValueOnce({
+          id: "disc-1",
+          vendorInvoiceId: "inv-1",
+          status: "OPEN",
+        } as any)
+        .mockResolvedValueOnce({
+          id: "disc-1",
+          vendorInvoiceId: "inv-1",
+          status: "RESOLVED",
+        } as any);
+
+      vi.mocked(prisma.receivingDiscrepancy.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+      vi.mocked(prisma.receivingDiscrepancy.count).mockResolvedValue(0);
+      // Concurrent tx already flipped DISCREPANCY_FLAGGED -> APPROVED_WITH_VARIANCE
+      vi.mocked(prisma.vendorInvoice.updateMany).mockResolvedValue({
+        count: 0,
+      } as any);
+
+      const result = await ThreeWayMatchService.resolveDiscrepancy(
+        "disc-1",
+        tenantId,
+        userId,
+        { status: "RESOLVED" },
+      );
+
+      expect("data" in result && result.data?.status).toBe("RESOLVED");
+      expect(prisma.vendorInvoice.findFirst).not.toHaveBeenCalled();
+      expect(ledgerService.recordEntry).not.toHaveBeenCalled();
+    });
+
+    it("resolves standalone receiving discrepancy without vendorInvoiceId without touching ledger (FIN-02)", async () => {
+      vi.mocked(prisma.receivingDiscrepancy.findFirst)
+        .mockResolvedValueOnce({
+          id: "disc-standalone",
+          vendorInvoiceId: null,
+          status: "OPEN",
+        } as any)
+        .mockResolvedValueOnce({
+          id: "disc-standalone",
+          vendorInvoiceId: null,
+          status: "RESOLVED",
+        } as any);
+
+      vi.mocked(prisma.receivingDiscrepancy.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+
+      const result = await ThreeWayMatchService.resolveDiscrepancy(
+        "disc-standalone",
+        tenantId,
+        userId,
+        { status: "RESOLVED" },
+      );
+
+      expect("data" in result && result.data?.status).toBe("RESOLVED");
+      expect(prisma.receivingDiscrepancy.count).not.toHaveBeenCalled();
+      expect(prisma.vendorInvoice.updateMany).not.toHaveBeenCalled();
+      expect(ledgerService.recordEntry).not.toHaveBeenCalled();
     });
 
     it("rejects already resolved discrepancy with INVALID_STATE", async () => {

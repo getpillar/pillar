@@ -74,6 +74,62 @@ function formatTxError(err: unknown) {
   throw err;
 }
 
+type ThreeWayMatchTxClient = NonNullable<
+  Parameters<typeof ledgerService.recordEntry>[1]
+>;
+
+/**
+ * Posts a general ledger debit for a vendor invoice approved through 3-way matching
+ * (either cleanly MATCHED or APPROVED_WITH_VARIANCE after all discrepancies close).
+ */
+async function recordVendorInvoiceLedgerDebit(
+  tx: ThreeWayMatchTxClient,
+  params: {
+    tenantId: string;
+    projectId: string;
+    purchaseOrderId: string;
+    poNumber?: string | null;
+    vendorInvoiceId: string;
+    invoiceNumber: string;
+    totalAmount: unknown;
+    matchStatus: "MATCHED" | "APPROVED_WITH_VARIANCE";
+    recordedBy: string;
+    resolvedDiscrepancyId?: string;
+    resolutionStatus?: "RESOLVED" | "WAIVED";
+  },
+) {
+  const poLabel = params.poNumber || params.purchaseOrderId;
+  const description =
+    params.matchStatus === "APPROVED_WITH_VARIANCE"
+      ? `3-Way Match Approved With Variance Vendor Invoice ${params.invoiceNumber} for PO #${poLabel}`
+      : `3-Way Match Verified Vendor Invoice ${params.invoiceNumber} for PO #${poLabel}`;
+
+  await ledgerService.recordEntry(
+    {
+      tenantId: params.tenantId,
+      projectId: params.projectId,
+      amount: toNum(params.totalAmount),
+      entryType: "DEBIT",
+      sourceCategory: "PURCHASE_ORDER",
+      sourceId: params.purchaseOrderId,
+      description,
+      metadata: {
+        vendorInvoiceId: params.vendorInvoiceId,
+        invoiceNumber: params.invoiceNumber,
+        matchStatus: params.matchStatus,
+        ...(params.resolvedDiscrepancyId
+          ? { resolvedDiscrepancyId: params.resolvedDiscrepancyId }
+          : {}),
+        ...(params.resolutionStatus
+          ? { resolutionStatus: params.resolutionStatus }
+          : {}),
+      },
+      recordedBy: params.recordedBy,
+    },
+    tx,
+  );
+}
+
 export interface CreateVendorInvoiceInput {
   projectId: string;
   purchaseOrderId: string;
@@ -580,19 +636,17 @@ export const performThreeWayMatch = async (
       }
 
       if (finalMatchStatus === "MATCHED") {
-        await ledgerService.recordEntry(
-          {
-            tenantId,
-            projectId: invoice.projectId,
-            amount: toNum(invoice.totalAmount),
-            entryType: "DEBIT",
-            sourceCategory: "PURCHASE_ORDER",
-            sourceId: po.id,
-            description: `3-Way Match Verified Vendor Invoice ${invoice.invoiceNumber} for PO #${po.poNumber}`,
-            recordedBy: userId,
-          },
-          tx,
-        );
+        await recordVendorInvoiceLedgerDebit(tx, {
+          tenantId,
+          projectId: invoice.projectId,
+          purchaseOrderId: po.id,
+          poNumber: po.poNumber,
+          vendorInvoiceId: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+          totalAmount: invoice.totalAmount,
+          matchStatus: "MATCHED",
+          recordedBy: userId,
+        });
       }
 
       const updatedInvoice = await tx.vendorInvoice.findFirst({
@@ -684,7 +738,7 @@ export const resolveDiscrepancy = async (
         });
 
         if (openRemaining === 0) {
-          await tx.vendorInvoice.updateMany({
+          const invoiceUpdate = await tx.vendorInvoice.updateMany({
             where: {
               id: discrepancy.vendorInvoiceId,
               tenantId,
@@ -693,6 +747,45 @@ export const resolveDiscrepancy = async (
             },
             data: { matchStatus: "APPROVED_WITH_VARIANCE" },
           });
+
+          // FIN-02: Only the transaction that atomically transitions the invoice from
+          // DISCREPANCY_FLAGGED -> APPROVED_WITH_VARIANCE posts the general ledger debit,
+          // preventing both ledger orphanage and duplicate posting under concurrency.
+          if (invoiceUpdate.count > 0) {
+            const invoice = await tx.vendorInvoice.findFirst({
+              where: {
+                id: discrepancy.vendorInvoiceId,
+                tenantId,
+                deletedAt: null,
+              },
+              include: {
+                purchaseOrder: {
+                  select: { id: true, poNumber: true },
+                },
+              },
+            });
+
+            if (!invoice) {
+              throw new ThreeWayMatchTxError(
+                "NOT_FOUND",
+                "Vendor invoice not found during ledger posting",
+              );
+            }
+
+            await recordVendorInvoiceLedgerDebit(tx, {
+              tenantId,
+              projectId: invoice.projectId,
+              purchaseOrderId: invoice.purchaseOrderId,
+              poNumber: invoice.purchaseOrder?.poNumber,
+              vendorInvoiceId: invoice.id,
+              invoiceNumber: invoice.invoiceNumber,
+              totalAmount: invoice.totalAmount,
+              matchStatus: "APPROVED_WITH_VARIANCE",
+              recordedBy: userId,
+              resolvedDiscrepancyId: discrepancyId,
+              resolutionStatus: resolution.status,
+            });
+          }
         }
       }
 
