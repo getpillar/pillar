@@ -21,7 +21,7 @@ vi.mock("@/plugins/cache.plugin.js", () => ({
   },
 }));
 
-describe("Subcontractor Portal Authentication & Hashing (Plan 1.1)", () => {
+describe("Subcontractor Portal Authentication & Hashing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -243,6 +243,61 @@ describe("Subcontractor Portal Authentication & Hashing (Plan 1.1)", () => {
 
       expect(result).toEqual({ error: "INVALID_CREDENTIALS" });
       expect(mockSignJwt).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("verifyActiveSubcontractor", () => {
+    it("returns true when subcontractor is active, non-deleted, has portal access, and matches tenantId", async () => {
+      vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue({
+        id: "sub-999",
+        tenantId: "tenant-xyz",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.subcontractor.findFirst>
+      >);
+
+      const result = await SubcontractorPortalService.verifyActiveSubcontractor(
+        "sub-999",
+        "tenant-xyz",
+      );
+
+      expect(result).toBe(true);
+      expect(prisma.subcontractor.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: "sub-999",
+          tenantId: "tenant-xyz",
+          isActive: true,
+          deletedAt: null,
+          portalSecretHash: { not: null },
+        },
+        select: { id: true, tenantId: true },
+      });
+    });
+
+    it("returns false when subcontractor is missing, inactive, soft-deleted, or portal access was revoked", async () => {
+      vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue(null);
+
+      const result = await SubcontractorPortalService.verifyActiveSubcontractor(
+        "sub-revoked",
+        "tenant-xyz",
+      );
+
+      expect(result).toBe(false);
+    });
+
+    it("returns false when returned subcontractor tenantId does not match claimed tenantId", async () => {
+      vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue({
+        id: "sub-999",
+        tenantId: "tenant-other",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.subcontractor.findFirst>
+      >);
+
+      const result = await SubcontractorPortalService.verifyActiveSubcontractor(
+        "sub-999",
+        "tenant-xyz",
+      );
+
+      expect(result).toBe(false);
     });
   });
 });
