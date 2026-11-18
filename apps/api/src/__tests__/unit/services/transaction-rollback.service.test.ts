@@ -41,6 +41,7 @@ vi.mock("@pillar/database", () => {
       count: vi.fn(),
     },
     vendorInvoice: {
+      findFirst: vi.fn(),
       updateMany: vi.fn(),
     },
     paymentApplication: {
@@ -227,6 +228,55 @@ describe("Financial Transaction Boundaries & Atomicity Tests (Rank 2)", () => {
       ).rejects.toThrow("Deadlock detected during invoice status update");
 
       expect(runInTransaction).toHaveBeenCalled();
+    });
+
+    it("resolveDiscrepancy should rollback transaction if ledgerService.recordEntry fails when auto-approving with variance", async () => {
+      vi.mocked(prisma.receivingDiscrepancy.findFirst)
+        .mockResolvedValueOnce({
+          id: "disc-1",
+          tenantId,
+          vendorInvoiceId: "inv-1",
+          status: "OPEN",
+        } as any)
+        .mockResolvedValueOnce({
+          id: "disc-1",
+          tenantId,
+          vendorInvoiceId: "inv-1",
+          status: "RESOLVED",
+        } as any);
+
+      vi.mocked(prisma.receivingDiscrepancy.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+      vi.mocked(prisma.receivingDiscrepancy.count).mockResolvedValue(0);
+      vi.mocked(prisma.vendorInvoice.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+      vi.mocked(prisma.vendorInvoice.findFirst).mockResolvedValueOnce({
+        id: "inv-1",
+        tenantId,
+        projectId,
+        purchaseOrderId: "po-1",
+        invoiceNumber: "INV-1001",
+        totalAmount: 1000,
+        purchaseOrder: { id: "po-1", poNumber: "PO-001" },
+      } as any);
+
+      const { ledgerService } =
+        await import("@/modules/finance/services/ledger.service.js");
+      vi.mocked(ledgerService.recordEntry).mockRejectedValueOnce(
+        new Error("Ledger write failure during variance approval"),
+      );
+
+      await expect(
+        ThreeWayMatchService.resolveDiscrepancy("disc-1", tenantId, userId, {
+          status: "RESOLVED",
+          notes: "Approved with variance",
+        }),
+      ).rejects.toThrow("Ledger write failure during variance approval");
+
+      expect(runInTransaction).toHaveBeenCalled();
+      expect(ledgerService.recordEntry).toHaveBeenCalledTimes(1);
     });
   });
 
