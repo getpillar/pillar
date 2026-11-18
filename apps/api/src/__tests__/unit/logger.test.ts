@@ -3,7 +3,7 @@ import { resolveLogLevel as resolveApiLogLevel } from "@/common/logger.js";
 import Fastify from "fastify";
 import { tenantContext } from "@pillar/database";
 
-describe("OBS-1: Production Logging & Log Level Resolution", () => {
+describe("Production Logging & Log Level Resolution", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -71,20 +71,23 @@ describe("OBS-1: Production Logging & Log Level Resolution", () => {
       const warnSpy = vi.fn();
       const infoSpy = vi.fn();
 
-      app.addHook("onRequest", async (request) => {
+      app.addHook("onRequest", (request, _reply, done) => {
         request.log.debug = debugSpy;
         request.log.warn = warnSpy;
         request.log.info = infoSpy;
 
-        tenantContext.enterWith({
-          tenantId: "tenant-1",
-          userId: "user-1",
-          telemetry: {
-            queryCount: 4,
-            slowQueries: 0,
-            querySignatures: {},
+        tenantContext.run(
+          {
+            tenantId: "tenant-1",
+            userId: "user-1",
+            telemetry: {
+              queryCount: 4,
+              slowQueries: 0,
+              querySignatures: {},
+            },
           },
-        });
+          done,
+        );
       });
 
       app.addHook("onResponse", (request, _reply, done) => {
@@ -132,19 +135,22 @@ describe("OBS-1: Production Logging & Log Level Resolution", () => {
       const debugSpy = vi.fn();
       const warnSpy = vi.fn();
 
-      app.addHook("onRequest", async (request) => {
+      app.addHook("onRequest", (request, _reply, done) => {
         request.log.debug = debugSpy;
         request.log.warn = warnSpy;
 
-        tenantContext.enterWith({
-          tenantId: "tenant-1",
-          userId: "user-1",
-          telemetry: {
-            queryCount: 5,
-            slowQueries: 2,
-            querySignatures: {},
+        tenantContext.run(
+          {
+            tenantId: "tenant-1",
+            userId: "user-1",
+            telemetry: {
+              queryCount: 5,
+              slowQueries: 2,
+              querySignatures: {},
+            },
           },
-        });
+          done,
+        );
       });
 
       app.addHook("onResponse", (request, _reply, done) => {
@@ -189,19 +195,22 @@ describe("OBS-1: Production Logging & Log Level Resolution", () => {
       const debugSpy = vi.fn();
       const warnSpy = vi.fn();
 
-      app.addHook("onRequest", async (request) => {
+      app.addHook("onRequest", (request, _reply, done) => {
         request.log.debug = debugSpy;
         request.log.warn = warnSpy;
 
-        tenantContext.enterWith({
-          tenantId: "tenant-1",
-          userId: "user-1",
-          telemetry: {
-            queryCount: 0,
-            slowQueries: 0,
-            querySignatures: {},
+        tenantContext.run(
+          {
+            tenantId: "tenant-1",
+            userId: "user-1",
+            telemetry: {
+              queryCount: 0,
+              slowQueries: 0,
+              querySignatures: {},
+            },
           },
-        });
+          done,
+        );
       });
 
       app.addHook("onResponse", (request, _reply, done) => {
