@@ -86,6 +86,24 @@ export const loginSubcontractor = async (
   return { data: { token, subcontractor } };
 };
 
+export const verifyActiveSubcontractor = async (
+  subId: string,
+  tenantId: string,
+): Promise<boolean> => {
+  const sub = await prisma.subcontractor.findFirst({
+    where: {
+      id: subId,
+      tenantId,
+      isActive: true,
+      deletedAt: null,
+      portalSecretHash: { not: null },
+    },
+    select: { id: true, tenantId: true },
+  });
+
+  return Boolean(sub && sub.tenantId === tenantId);
+};
+
 export const getSubcontractorProfile = async (
   subId: string,
   tenantId: string,

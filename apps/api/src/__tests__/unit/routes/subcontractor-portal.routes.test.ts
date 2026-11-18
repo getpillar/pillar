@@ -7,6 +7,7 @@ import {
   validatorCompiler,
 } from "fastify-type-provider-zod";
 import { errorHandler } from "@/plugins/error.plugin.js";
+import { tenantContext } from "@pillar/database";
 import {
   subcontractorPortalRoutes,
   portalLoginLimiter,
@@ -17,6 +18,7 @@ vi.mock(
   "@/modules/subcontractors/services/subcontractor-portal.service.js",
   () => ({
     loginSubcontractor: vi.fn(),
+    verifyActiveSubcontractor: vi.fn(),
     getSubcontractorProfile: vi.fn(),
     getSubcontractorTasks: vi.fn(),
     updateTaskProgress: vi.fn(),
@@ -32,6 +34,17 @@ describe("Subcontractor Portal Routes", () => {
     const app = Fastify();
     app.setValidatorCompiler(validatorCompiler);
     app.setSerializerCompiler(serializerCompiler);
+
+    app.addHook("onRequest", (_request, _reply, done) => {
+      tenantContext.run(
+        {
+          tenantId: undefined,
+          userId: undefined,
+          telemetry: { queryCount: 0, slowQueries: 0, querySignatures: {} },
+        },
+        done,
+      );
+    });
 
     await app.register(errorHandler);
 
@@ -277,14 +290,27 @@ describe("Subcontractor Portal Routes", () => {
       expect(res.json().error?.code).toBe("FORBIDDEN");
     });
 
-    it("allows access with valid subcontractor token", async () => {
+    it("allows access with valid subcontractor token and syncs tenantContext ALS store", async () => {
+      let alsTenantDuringActiveCheck: string | undefined;
+      let alsTenantDuringProfileFetch: string | undefined;
+
+      vi.mocked(
+        SubcontractorPortalService.verifyActiveSubcontractor,
+      ).mockImplementation(async () => {
+        alsTenantDuringActiveCheck = tenantContext.getStore()?.tenantId;
+        return true;
+      });
+
       vi.mocked(
         SubcontractorPortalService.getSubcontractorProfile,
-      ).mockResolvedValue({
-        data: {
-          id: subcontractorId,
-          companyName: "Acme Concrete",
-        } as any,
+      ).mockImplementation(async () => {
+        alsTenantDuringProfileFetch = tenantContext.getStore()?.tenantId;
+        return {
+          data: {
+            id: subcontractorId,
+            companyName: "Acme Concrete",
+          } as any,
+        };
       });
 
       const app = await buildApp();
@@ -304,9 +330,150 @@ describe("Subcontractor Portal Routes", () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json().data.id).toBe(subcontractorId);
+      expect(alsTenantDuringActiveCheck).toBe(tenantId);
+      expect(alsTenantDuringProfileFetch).toBe(tenantId);
+      expect(
+        SubcontractorPortalService.verifyActiveSubcontractor,
+      ).toHaveBeenCalledWith(subcontractorId, tenantId);
       expect(
         SubcontractorPortalService.getSubcontractorProfile,
       ).toHaveBeenCalledWith(subcontractorId, tenantId);
+      expect(tenantContext.getStore()).toBeUndefined();
+    });
+
+    it("awaits async JWT verification when jwtVerify resolves asynchronously", async () => {
+      vi.mocked(
+        SubcontractorPortalService.verifyActiveSubcontractor,
+      ).mockResolvedValue(true);
+      vi.mocked(
+        SubcontractorPortalService.getSubcontractorProfile,
+      ).mockResolvedValue({
+        data: { id: subcontractorId, companyName: "Async Concrete" } as any,
+      });
+
+      const app = await buildApp();
+      app.addHook("onRequest", async (request) => {
+        (request as any).jwtVerify = async () => ({
+          subcontractorId,
+          tenantId,
+          type: "subcontractor",
+        });
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/subcontractor/portal/profile",
+        headers: {
+          authorization: "Bearer async-verified-token",
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data.companyName).toBe("Async Concrete");
+    });
+
+    it("returns 401 and clears tenantContext when subcontractor is inactive or portal access is revoked", async () => {
+      let alsTenantOnResponse: string | undefined = "sentinel";
+
+      vi.mocked(
+        SubcontractorPortalService.verifyActiveSubcontractor,
+      ).mockResolvedValue(false);
+
+      const app = await buildApp();
+      app.addHook("onResponse", (_request, _reply, done) => {
+        alsTenantOnResponse = tenantContext.getStore()?.tenantId;
+        done();
+      });
+
+      const validToken = app.jwt.sign({
+        subcontractorId,
+        tenantId,
+        type: "subcontractor",
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/subcontractor/portal/profile",
+        headers: {
+          authorization: `Bearer ${validToken}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(401);
+      expect(res.json().error?.code).toBe("UNAUTHORIZED");
+      expect(alsTenantOnResponse).toBeUndefined();
+      expect(
+        SubcontractorPortalService.getSubcontractorProfile,
+      ).not.toHaveBeenCalled();
+    });
+
+    it("returns 401 when token payload is missing subcontractorId or has non-UUID tenantId", async () => {
+      const app = await buildApp();
+      const malformedToken = app.jwt.sign({
+        subcontractorId: "",
+        tenantId: "not-a-uuid",
+        type: "subcontractor",
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/subcontractor/portal/profile",
+        headers: {
+          authorization: `Bearer ${malformedToken}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(401);
+      expect(res.json().error?.code).toBe("UNAUTHORIZED");
+      expect(
+        SubcontractorPortalService.verifyActiveSubcontractor,
+      ).not.toHaveBeenCalled();
+    });
+
+    it("returns 401 for malformed or invalid JWT signatures", async () => {
+      const app = await buildApp();
+      const res = await app.inject({
+        method: "GET",
+        url: "/subcontractor/portal/profile",
+        headers: {
+          authorization: "Bearer invalid.jwt.signature",
+        },
+      });
+
+      expect(res.statusCode).toBe(401);
+      expect(res.json().error?.code).toBe("UNAUTHORIZED");
+    });
+
+    it("syncs tenantId into tenantContext during login and clears it on invalid credentials", async () => {
+      let alsTenantDuringLogin: string | undefined;
+      let alsTenantAfterFailedLogin: string | undefined = "sentinel";
+
+      vi.mocked(
+        SubcontractorPortalService.loginSubcontractor,
+      ).mockImplementation(async () => {
+        alsTenantDuringLogin = tenantContext.getStore()?.tenantId;
+        return { error: "INVALID_CREDENTIALS" };
+      });
+
+      const app = await buildApp();
+      app.addHook("onResponse", (_request, _reply, done) => {
+        alsTenantAfterFailedLogin = tenantContext.getStore()?.tenantId;
+        done();
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/subcontractor/portal/auth/login",
+        payload: {
+          tenantId,
+          email: "acme@example.com",
+          accessToken: "wrong-token",
+        },
+      });
+
+      expect(res.statusCode).toBe(401);
+      expect(alsTenantDuringLogin).toBe(tenantId);
+      expect(alsTenantAfterFailedLogin).toBeUndefined();
     });
   });
 });

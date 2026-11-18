@@ -1,4 +1,6 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
+import { z } from "zod";
+import { tenantContext } from "@pillar/database";
 import {
   SubcontractorPortalLoginSchema,
   SubcontractorTaskProgressSchema,
@@ -54,6 +56,11 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
 
       const body = SubcontractorPortalLoginSchema.parse(request.body);
 
+      const store = tenantContext.getStore();
+      if (store) {
+        store.tenantId = body.tenantId;
+      }
+
       const result = await SubcontractorPortalService.loginSubcontractor(
         body.tenantId,
         body.email,
@@ -62,6 +69,9 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
       );
 
       if (result.error === "INVALID_CREDENTIALS") {
+        if (store) {
+          store.tenantId = undefined;
+        }
         return sendUnauthorized(
           reply,
           "INVALID_CREDENTIALS",
@@ -95,15 +105,53 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
       return sendUnauthorized(reply, "UNAUTHORIZED", "Access token required");
     }
 
+    const store = tenantContext.getStore();
+
     try {
-      const token = authHeader.slice(7);
-      const decoded = fastify.jwt.verify<SubcontractorPortalJwtPayload>(token);
-      if (decoded.type !== "subcontractor") {
+      const decoded = await request.jwtVerify<SubcontractorPortalJwtPayload>();
+      if (!decoded || decoded.type !== "subcontractor") {
         return sendForbidden(reply, "FORBIDDEN", "Invalid token type");
       }
+
+      if (
+        !decoded.subcontractorId ||
+        typeof decoded.subcontractorId !== "string" ||
+        !decoded.tenantId ||
+        typeof decoded.tenantId !== "string" ||
+        !z.string().uuid().safeParse(decoded.tenantId).success
+      ) {
+        return sendUnauthorized(reply, "UNAUTHORIZED", "Invalid token payload");
+      }
+
+      // Sync verified tenantId into Prisma AsyncLocalStorage before querying DB
+      // so tenantMiddleware and PostgreSQL FORCE ROW LEVEL SECURITY scope queries.
+      if (store) {
+        store.tenantId = decoded.tenantId;
+      }
+
+      const isActive =
+        await SubcontractorPortalService.verifyActiveSubcontractor(
+          decoded.subcontractorId,
+          decoded.tenantId,
+        );
+
+      if (!isActive) {
+        if (store) {
+          store.tenantId = undefined;
+        }
+        return sendUnauthorized(
+          reply,
+          "UNAUTHORIZED",
+          "Subcontractor account inactive, portal access revoked, or tenant mismatch",
+        );
+      }
+
       request.subcontractorId = decoded.subcontractorId;
       request.tenantId = decoded.tenantId;
     } catch {
+      if (store) {
+        store.tenantId = undefined;
+      }
       return sendUnauthorized(
         reply,
         "UNAUTHORIZED",
