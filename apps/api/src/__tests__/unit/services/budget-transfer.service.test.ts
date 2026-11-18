@@ -65,7 +65,7 @@ vi.mock("@/modules/budget/services/budget-recalc.service.js", () => ({
   recalculateBudgetItemActualCost: vi.fn().mockResolvedValue(true),
 }));
 
-describe("Budget Transfer Service & Concurrency (Phase 2)", () => {
+describe("Budget Transfer Service & Concurrency", () => {
   const tenantId = "tenant-1";
   const userId = "user-1";
   const projectId = "proj-1";
@@ -417,7 +417,7 @@ describe("Budget Transfer Service & Concurrency (Phase 2)", () => {
     });
   });
 
-  describe("calculateAvailableBudgetItemBalance (Phase 4.1: True Line-Item Available Balance)", () => {
+  describe("calculateAvailableBudgetItemBalance (True Line-Item Available Balance)", () => {
     it("returns null if budget item does not exist or is soft-deleted", async () => {
       mockTx.budgetItem.findFirst.mockResolvedValueOnce(null);
 
@@ -457,6 +457,7 @@ describe("Budget Transfer Service & Concurrency (Phase 2)", () => {
 
       expect(result).toEqual({
         estimatedCost: 10000,
+        revisedCost: 10000,
         actualCost: 2000,
         committedCost: 6000,
         pendingTransfersOut: 1000,
@@ -500,10 +501,46 @@ describe("Budget Transfer Service & Concurrency (Phase 2)", () => {
 
       expect(result).toEqual({
         estimatedCost: 10000,
+        revisedCost: 10000,
         actualCost: 7000,
         committedCost: 4000,
         pendingTransfersOut: 500,
         availableBalance: 2500,
+      });
+    });
+
+    it("computes availableBalance against revisedCost when approved COs adjust the line ", async () => {
+      // estimatedCost: 10,000, revisedCost: 15,000 (+5k CO), actualCost: 7,000, committedCost: 4,000, pendingTransfers: 500
+      // Available = 15,000 - max(7,000, 4,000) - 500 = 7,500
+      mockTx.budgetItem.findFirst.mockResolvedValueOnce({
+        id: "item-1",
+        estimatedCost: 10000,
+        revisedCost: 15000,
+        actualCost: 7000,
+      } as unknown as Awaited<ReturnType<typeof prisma.budgetItem.findFirst>>);
+
+      mockTx.purchaseOrder.aggregate.mockResolvedValueOnce({
+        _sum: { totalAmount: 4000 },
+      });
+
+      mockTx.budgetTransfer.aggregate.mockResolvedValueOnce({
+        _sum: { amount: 500 },
+      });
+
+      const result =
+        await BudgetTransferService.calculateAvailableBudgetItemBalance(
+          mockTx as unknown as BudgetTransferService.DbClient,
+          "item-1",
+          tenantId,
+        );
+
+      expect(result).toEqual({
+        estimatedCost: 10000,
+        revisedCost: 15000,
+        actualCost: 7000,
+        committedCost: 4000,
+        pendingTransfersOut: 500,
+        availableBalance: 7500,
       });
     });
 
