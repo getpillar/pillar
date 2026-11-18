@@ -140,6 +140,7 @@ export const createFipChecklist = async (params: {
         createdBy: userId,
         items: {
           create: items.map((item, index) => ({
+            tenantId,
             title: item.title,
             description: item.description,
             sortOrder: index,
@@ -206,14 +207,23 @@ export const updateFipChecklistItem = async (
     });
   }
 
+  const {
+    id: _blockedId,
+    tenantId: _blockedTenantId,
+    checklistId: _blockedChecklistId,
+    deletedAt: _blockedDeletedAt,
+    ...safeData
+  } = data;
+
   const result = await prisma.fipChecklistItem.updateMany({
     where: {
       id: itemId,
       checklistId: id,
+      tenantId,
     },
     data: {
-      ...data,
-      ...(data.notes !== undefined ? { notes: data.notes } : {}),
+      ...safeData,
+      ...(safeData.notes !== undefined ? { notes: safeData.notes } : {}),
     },
   });
 
@@ -222,7 +232,7 @@ export const updateFipChecklistItem = async (
   }
 
   const updatedItem = await prisma.fipChecklistItem.findFirst({
-    where: { id: itemId },
+    where: { id: itemId, tenantId },
   });
 
   return { data: updatedItem };

@@ -196,6 +196,7 @@ export const getRFIResponses = async (
 
   const where = {
     rfiId,
+    tenantId,
     deletedAt: null,
   };
 
@@ -276,7 +277,10 @@ export const createRFI = async (params: {
           ballInCourt: ballInCourt || "contractor",
           distributions: distributionUserIds?.length
             ? {
-                create: distributionUserIds.map((uid) => ({ userId: uid })),
+                create: distributionUserIds.map((uid) => ({
+                  tenantId,
+                  userId: uid,
+                })),
               }
             : undefined,
         },
@@ -351,10 +355,11 @@ export const updateRFI = async (
 
   const updated = await runInTransaction(async (tx) => {
     if (distributionUserIds !== undefined) {
-      await tx.rFIDistribution.deleteMany({ where: { rfiId: id } });
+      await tx.rFIDistribution.deleteMany({ where: { rfiId: id, tenantId } });
       if (distributionUserIds?.length) {
         await tx.rFIDistribution.createMany({
           data: distributionUserIds.map((uid: string) => ({
+            tenantId,
             rfiId: id,
             userId: uid,
           })),
@@ -457,6 +462,7 @@ export const respondToRFI = async (
 
   const response = await prisma.rFIResponse.create({
     data: {
+      tenantId,
       rfiId: id,
       responderId: userId,
       response: params.response,

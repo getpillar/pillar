@@ -38,6 +38,7 @@ model MeetingMinutes {
 
 model MeetingActionItem {
   id        String @id @default(uuid())
+  tenantId  String
   meetingId String
 
   description String @db.Text
@@ -60,6 +61,7 @@ model MeetingActionItem {
   assignee  User?          @relation("ActionItemAssignee", fields: [assignedTo], references: [id])
   deletedAt DateTime?
 
+  @@index([tenantId])
   @@index([meetingId])
   @@index([assignedTo])
   @@index([status])

@@ -1020,6 +1020,7 @@ export const getEquipmentDocuments = async (
   }
 
   const where: Record<string, unknown> = {
+    tenantId,
     equipmentId,
     deletedAt: null,
   };
@@ -1053,6 +1054,7 @@ export const addEquipmentDocument = async (
 
   const document = await prisma.equipmentDocument.create({
     data: {
+      tenantId,
       equipmentId,
       name: body.name,
       type: body.type,
@@ -1092,6 +1094,7 @@ export const deleteEquipmentDocument = async (
   const document = await prisma.equipmentDocument.findFirst({
     where: {
       id: documentId,
+      tenantId,
       deletedAt: null,
       equipment: { tenantId, deletedAt: null },
     },

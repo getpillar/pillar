@@ -227,6 +227,7 @@ export async function runComplianceScan(
   // 4. Scan Equipment Documents
   const equipmentDocs = await prisma.equipmentDocument.findMany({
     where: {
+      tenantId,
       expiresAt: { not: null, lte: cutoff90Days },
       deletedAt: null,
       equipment: { tenantId, deletedAt: null },

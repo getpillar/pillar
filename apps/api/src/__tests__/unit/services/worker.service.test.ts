@@ -364,6 +364,7 @@ describe("Worker Service — worker skill isActive checks (Point 1.6)", () => {
     });
     expect(prisma.workerSkill.create).toHaveBeenCalledWith({
       data: {
+        tenantId,
         workerId,
         skillName: "Welding",
         proficiency: "expert",
@@ -412,6 +413,7 @@ describe("Worker Service — worker skill isActive checks (Point 1.6)", () => {
       where: {
         id: skillId,
         workerId,
+        tenantId,
         deletedAt: null,
       },
       data: {
@@ -435,6 +437,7 @@ describe("Worker Service — worker skill isActive checks (Point 1.6)", () => {
       where: {
         id: skillId,
         workerId,
+        tenantId,
         deletedAt: null,
       },
       data: {

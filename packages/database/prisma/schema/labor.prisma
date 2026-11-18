@@ -219,6 +219,7 @@ model TimecardEntry {
 
 model PurchaseOrderStatusHistory {
   id              String   @id @default(uuid())
+  tenantId        String
   purchaseOrderId String
   fromStatus      String   @db.VarChar(50)
   toStatus        String   @db.VarChar(50)
@@ -229,6 +230,7 @@ model PurchaseOrderStatusHistory {
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   deletedAt     DateTime?
 
+  @@index([tenantId])
   @@index([purchaseOrderId])
   @@index([createdAt])
   @@map("purchase_order_status_history")

@@ -26,6 +26,7 @@ model BimModel {
 
 model BimClash {
   id         String @id @default(uuid())
+  tenantId   String
   bimModelId String
 
   title       String  @db.VarChar(255)
@@ -45,6 +46,7 @@ model BimClash {
   reporter  User      @relation("ClashReporter", fields: [reportedBy], references: [id])
   deletedAt DateTime?
 
+  @@index([tenantId])
   @@index([bimModelId])
   @@index([status])
   @@map("bim_clashes")

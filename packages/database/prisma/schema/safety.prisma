@@ -59,6 +59,7 @@ model ToolBoxTalk {
 
 model ToolBoxTalkAttendee {
   id            String @id @default(uuid())
+  tenantId      String
   toolBoxTalkId String
 
   // Attendee Info
@@ -81,6 +82,7 @@ model ToolBoxTalkAttendee {
   deletedAt   DateTime?
 
   @@unique([toolBoxTalkId, attendeeName])
+  @@index([tenantId])
   @@index([toolBoxTalkId])
   @@index([workerId])
   @@map("tool_box_talk_attendees")

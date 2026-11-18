@@ -276,6 +276,7 @@ model ComplianceAlert {
 
 model WorkerSkill {
   id           String    @id @default(uuid())
+  tenantId     String
   workerId     String
   skillName    String    @db.VarChar(100) // welding, concrete_finishing, crane_operation, etc.
   proficiency  String    @default("intermediate") @db.VarChar(50)
@@ -289,6 +290,7 @@ model WorkerSkill {
   deletedAt DateTime?
 
   @@unique([workerId, skillName])
+  @@index([tenantId])
   @@index([workerId])
   @@index([skillName])
   @@map("worker_skills")

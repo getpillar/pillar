@@ -274,6 +274,7 @@ describe("BidPackageService & BidLevelingService (Hardened)", () => {
       expect(prisma.bidLevelingAdjustment.deleteMany).toHaveBeenCalledWith({
         where: {
           id: "adj-1",
+          tenantId,
           bid: {
             bidPackage: { tenantId },
           },

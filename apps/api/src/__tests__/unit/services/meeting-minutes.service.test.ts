@@ -131,7 +131,7 @@ describe("Meeting Minutes Service", () => {
         data: { deletedAt: expect.any(Date) },
       });
       expect(prisma.meetingActionItem.updateMany).toHaveBeenCalledWith({
-        where: { meetingId, deletedAt: null },
+        where: { meetingId, tenantId, deletedAt: null },
         data: { deletedAt: expect.any(Date) },
       });
       expect(result).toEqual({ data: true });
@@ -180,7 +180,7 @@ describe("Meeting Minutes Service", () => {
       const result = await deleteActionItem("act-item-1", meetingId, tenantId);
 
       expect(prisma.meetingActionItem.updateMany).toHaveBeenCalledWith({
-        where: { id: "act-item-1", meetingId, deletedAt: null },
+        where: { id: "act-item-1", meetingId, tenantId, deletedAt: null },
         data: { deletedAt: expect.any(Date) },
       });
       expect(result).toEqual({ data: true });

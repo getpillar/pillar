@@ -117,6 +117,7 @@ describe("Bidding Routes & Bid Leveling (P0-4: Tenant Isolation & IDOR Protectio
       expect(prisma.bid.findFirst).toHaveBeenCalledWith({
         where: {
           id: mockBidId,
+          tenantId: mockTenantId,
           bidPackage: {
             tenantId: mockTenantId,
           },
@@ -159,6 +160,7 @@ describe("Bidding Routes & Bid Leveling (P0-4: Tenant Isolation & IDOR Protectio
       expect(prisma.bidPackageItem.findFirst).toHaveBeenCalledWith({
         where: {
           id: mockItemId,
+          tenantId: mockTenantId,
           bidPackageId: mockBidPackageId,
         },
       });
@@ -237,6 +239,7 @@ describe("Bidding Routes & Bid Leveling (P0-4: Tenant Isolation & IDOR Protectio
       expect(body.data.amount).toBe(3200);
       expect(prisma.bidLevelingAdjustment.create).toHaveBeenCalledWith({
         data: {
+          tenantId: mockTenantId,
           bidId: mockBidId,
           bidPackageItemId: mockItemId,
           amount: 3200,
@@ -297,6 +300,7 @@ describe("Bidding Routes & Bid Leveling (P0-4: Tenant Isolation & IDOR Protectio
       expect(prisma.bidPackageItem.findFirst).not.toHaveBeenCalled();
       expect(prisma.bidLevelingAdjustment.create).toHaveBeenCalledWith({
         data: {
+          tenantId: mockTenantId,
           bidId: mockBidId,
           bidPackageItemId: null,
           amount: -500,

@@ -95,6 +95,7 @@ export const createTicket = async (
       priority: input.priority || "medium",
       messages: {
         create: {
+          tenantId,
           senderType: "customer",
           senderId: customerAccountId,
           content: input.message,
@@ -127,6 +128,7 @@ export const replyToTicket = async (
 
   const message = await prisma.customerTicketMessage.create({
     data: {
+      tenantId,
       ticketId,
       senderType: "customer",
       senderId: customerAccountId,
@@ -160,6 +162,7 @@ export const closeTicket = async (
   if (input?.reason) {
     await prisma.customerTicketMessage.create({
       data: {
+        tenantId,
         ticketId,
         senderType: "customer",
         senderId: customerAccountId,

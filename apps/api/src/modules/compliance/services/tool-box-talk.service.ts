@@ -281,7 +281,7 @@ export const deleteTalk = async (id: string, tenantId: string) => {
     }
 
     await tx.toolBoxTalkAttendee.updateMany({
-      where: { toolBoxTalkId: id, deletedAt: null },
+      where: { toolBoxTalkId: id, tenantId, deletedAt: null },
       data: { deletedAt: now },
     });
 
@@ -306,6 +306,7 @@ export const addAttendee = async (
   const existing = await prisma.toolBoxTalkAttendee.findFirst({
     where: {
       toolBoxTalkId: id,
+      tenantId,
       attendeeName: body.attendeeName,
       deletedAt: null,
     },
@@ -317,6 +318,7 @@ export const addAttendee = async (
   const attendee = await prisma.toolBoxTalkAttendee.create({
     data: {
       ...body,
+      tenantId,
       toolBoxTalkId: id,
     },
   });
@@ -339,6 +341,7 @@ export const bulkAddAttendees = async (
   const created = await prisma.toolBoxTalkAttendee.createMany({
     data: attendees.map((a) => ({
       ...a,
+      tenantId,
       toolBoxTalkId: id,
     })),
     skipDuplicates: true,
@@ -360,7 +363,7 @@ export const removeAttendee = async (
   }
 
   const result = await prisma.toolBoxTalkAttendee.updateMany({
-    where: { id: attendeeId, toolBoxTalkId: id, deletedAt: null },
+    where: { id: attendeeId, toolBoxTalkId: id, tenantId, deletedAt: null },
     data: { deletedAt: new Date() },
   });
 
