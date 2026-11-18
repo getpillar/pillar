@@ -43,11 +43,14 @@ export const recalculateBudgetItemCommittedCost = async (
 };
 
 /**
- * Recalculates the `actualCost` and `committedCost` of a BudgetItem from the single source of truth
- * (Expenses + ChangeOrderItems for actualCost, active PurchaseOrders for committedCost).
+ * Recalculates the `actualCost`, `revisedCost`, and `committedCost` of a BudgetItem
+ * from their respective single sources of truth:
+ * - `actualCost`: Active non-rejected Expenses incurred against this line item.
+ * - `revisedCost`: `estimatedCost` + approved ChangeOrderItems (approved scope revisions).
+ * - `committedCost`: Active PurchaseOrders (excluding draft, void, rejected).
  *
- * This prevents drift by ensuring every state transition (create/update/delete/approve/reject)
- * accurately updates the top-level budget metric.
+ * Separating approved Change Orders into `revisedCost` prevents double-counting when
+ * vendor invoices or expenses are subsequently logged against an approved change order.
  */
 export const recalculateBudgetItemActualCost = async (
   tx: DbClient,
@@ -55,7 +58,7 @@ export const recalculateBudgetItemActualCost = async (
   tenantId: string,
 ) => {
   // 1. Sum all active expenses tied to this budget item
-  // Exclude rejected expenses as they do not count against the budget
+  // Exclude rejected expenses as they do not count against actual cost spent
   const expenseAgg = await tx.expense.aggregate({
     where: {
       budgetItemId,
@@ -68,7 +71,7 @@ export const recalculateBudgetItemActualCost = async (
 
   const expenseTotal = Number(expenseAgg?._sum?.amount) || 0;
 
-  // 2. Sum all approved change order items tied to this budget item
+  // 2. Sum all approved change order items tied to this budget item (modifies revised budget, NOT actual spent)
   const changeOrderAgg = await tx.changeOrderItem.aggregate({
     where: {
       budgetItemId,
@@ -99,22 +102,25 @@ export const recalculateBudgetItemActualCost = async (
 
   const committedCost = Number(poAgg?._sum?.totalAmount) || 0;
 
-  // 4. Fetch the current budget item state to check thresholds
+  // 4. Fetch the current budget item state to compute revisedCost and evaluate alert thresholds
   const budgetItem = await tx.budgetItem.findUnique({
     where: { id: budgetItemId },
   });
 
   if (!budgetItem) return;
 
-  const totalActualCost = expenseTotal + changeOrderTotal;
+  // Construction cost accounting (CSI / AIA):
+  // - actualCost tracks strictly incurred expenses (never includes unspent approved CO amounts)
+  // - revisedCost reflects original estimatedCost adjusted by approved change orders
+  const totalActualCost = expenseTotal;
+  const revisedCost = Number(budgetItem.estimatedCost) + changeOrderTotal;
   let alertSent = budgetItem.alertSent;
 
   if (budgetItem.alertThreshold) {
     const thresholdLimit =
-      Number(budgetItem.estimatedCost) *
-      (Number(budgetItem.alertThreshold) / 100);
+      revisedCost * (Number(budgetItem.alertThreshold) / 100);
 
-    if (totalActualCost >= thresholdLimit) {
+    if (revisedCost > 0 && totalActualCost >= thresholdLimit) {
       if (!budgetItem.alertSent) {
         alertSent = true;
 
@@ -151,9 +157,14 @@ export const recalculateBudgetItemActualCost = async (
     }
   }
 
-  // 5. Update the budget item atomically with actualCost, committedCost, and alertSent
+  // 5. Update the budget item atomically with actualCost, revisedCost, committedCost, and alertSent
   await tx.budgetItem.updateMany({
     where: { id: budgetItemId, tenantId },
-    data: { actualCost: totalActualCost, committedCost, alertSent },
+    data: {
+      actualCost: totalActualCost,
+      revisedCost,
+      committedCost,
+      alertSent,
+    },
   });
 };

@@ -38,7 +38,7 @@ vi.mock("@/plugins/cache.plugin.js", () => ({
   },
 }));
 
-describe("BudgetService - Phase 5 Enterprise Endpoints", () => {
+describe("BudgetService - Enterprise Endpoints", () => {
   const tenantId = "11111111-1111-1111-1111-111111111111";
   const projectId = "22222222-2222-2222-2222-222222222222";
   const itemId = "33333333-3333-3333-3333-333333333333";
@@ -47,7 +47,7 @@ describe("BudgetService - Phase 5 Enterprise Endpoints", () => {
     vi.clearAllMocks();
   });
 
-  describe("getBudgetItemById (Point 5.1)", () => {
+  describe("getBudgetItemById", () => {
     it("returns budget item with full relations when found", async () => {
       const mockItem = {
         id: itemId,
@@ -105,12 +105,13 @@ describe("BudgetService - Phase 5 Enterprise Endpoints", () => {
     });
   });
 
-  describe("getBudgetSummary (Point 5.2)", () => {
+  describe("getBudgetSummary", () => {
     it("returns cached summary immediately on cache hit", async () => {
       const cachedSummary = {
         currency: "USD",
         totalBudget: 100000,
         totalEstimated: 90000,
+        totalRevised: 90000,
         totalActual: 45000,
         totalVariance: 45000,
         variancePercent: 50,
@@ -151,6 +152,7 @@ describe("BudgetService - Phase 5 Enterprise Endpoints", () => {
         currency: "USD",
         totalBudget: 200000,
         totalEstimated: 100000,
+        totalRevised: 100000,
         totalActual: 60000,
         totalVariance: 40000,
         variancePercent: 40,
@@ -164,6 +166,44 @@ describe("BudgetService - Phase 5 Enterprise Endpoints", () => {
         result.data,
         300,
       );
+    });
+
+    it("evaluates variance and percentSpent against revisedCost when approved COs adjust budget items", async () => {
+      vi.mocked(cacheService.get).mockResolvedValueOnce(null);
+
+      const mockProject = {
+        id: projectId,
+        tenantId,
+        currency: "USD",
+        budget: "200000",
+        budgetItems: [
+          // Original $100k + $50k approved CO = $150k revised; $120k actual is under revised budget
+          {
+            estimatedCost: "100000",
+            revisedCost: "150000",
+            actualCost: "120000",
+          },
+        ],
+      };
+
+      vi.mocked(prisma.project.findFirst).mockResolvedValueOnce(
+        mockProject as any,
+      );
+
+      const result = await getBudgetSummary(projectId, tenantId);
+
+      expect(result.data).toEqual({
+        currency: "USD",
+        totalBudget: 200000,
+        totalEstimated: 100000,
+        totalRevised: 150000,
+        totalActual: 120000,
+        totalVariance: 30000,
+        variancePercent: 20,
+        isOverBudget: false,
+        percentSpent: "80.0",
+        itemCount: 1,
+      });
     });
 
     it("handles zero estimated cost gracefully without division by zero", async () => {
@@ -187,6 +227,7 @@ describe("BudgetService - Phase 5 Enterprise Endpoints", () => {
         currency: "USD",
         totalBudget: 0,
         totalEstimated: 0,
+        totalRevised: 0,
         totalActual: 5000,
         totalVariance: -5000,
         variancePercent: 0,

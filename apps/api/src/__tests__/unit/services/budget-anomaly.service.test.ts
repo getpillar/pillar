@@ -133,4 +133,29 @@ describe("Budget Burn Rate & Variance Anomaly Detection Service", () => {
       data: { alertSent: true },
     });
   });
+
+  it("should evaluate overrun anomalies against revisedCost so approved COs do not cause false CRITICAL_OVERRUN", async () => {
+    vi.mocked(prisma.task.findMany).mockResolvedValue([
+      { progressPercent: 70, status: "in_progress" } as any,
+    ]);
+
+    vi.mocked(prisma.budgetItem.findMany).mockResolvedValue([
+      // Original $100k + $50k CO = $150k revised; $110k actual (73.3% of revised, vs 70% progress) -> healthy!
+      {
+        id: "item-co-1",
+        category: "steel",
+        description: "Structural Steel",
+        estimatedCost: 100000,
+        revisedCost: 150000,
+        actualCost: 110000,
+        alertThreshold: 85,
+      } as any,
+    ]);
+
+    const response = await analyzeBudgetAnomalies(tenantId, projectId);
+    const { summary, anomalies } = response.data;
+
+    expect(summary.criticalOverrunCount).toBe(0);
+    expect(anomalies).toHaveLength(0);
+  });
 });

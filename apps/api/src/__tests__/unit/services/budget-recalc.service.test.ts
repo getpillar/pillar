@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   recalculateBudgetItemActualCost,
@@ -110,7 +112,7 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
   });
 
   describe("recalculateBudgetItemActualCost Core Logic", () => {
-    it("sums active expenses and approved change orders and updates actualCost", async () => {
+    it("sums active expenses into actualCost and approved change orders into revisedCost without double-counting", async () => {
       mockTx.expense.aggregate.mockResolvedValue({
         _sum: { amount: 15000 },
       });
@@ -122,7 +124,7 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         projectId,
         category: "Framing & Drywall",
         estimatedCost: 50000,
-        alertThreshold: 80, // $40,000 threshold
+        alertThreshold: 80, // 80% of $55,000 revisedCost -> $44,000 threshold
         alertSent: false,
       });
 
@@ -152,11 +154,12 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         _sum: { totalCost: true },
       });
 
-      // Total = 15000 + 5000 = 20000 (below 80% of 50000 -> $40000)
+      // FIN-01: actualCost = expenses only (15000), revisedCost = estimatedCost + COs (55000)
       expect(mockTx.budgetItem.updateMany).toHaveBeenCalledWith({
         where: { id: budgetItemId, tenantId },
         data: {
-          actualCost: 20000,
+          actualCost: 15000,
+          revisedCost: 55000,
           committedCost: 0,
           alertSent: false,
         },
@@ -202,6 +205,7 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         where: { id: budgetItemId, tenantId },
         data: {
           actualCost: 42000,
+          revisedCost: 50000,
           committedCost: 0,
           alertSent: true,
         },
@@ -234,6 +238,7 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         where: { id: budgetItemId, tenantId },
         data: {
           actualCost: 45000,
+          revisedCost: 50000,
           committedCost: 0,
           alertSent: true,
         },
@@ -262,6 +267,7 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
         where: { id: budgetItemId, tenantId },
         data: {
           actualCost: 25000,
+          revisedCost: 50000,
           committedCost: 0,
           alertSent: false, // Reset so future breaches fire
         },
@@ -706,6 +712,190 @@ describe("Budget Recalculation & Actual Cost Service (Plan P-12)", () => {
 
       // A transfer of $20,000 should be prevented since 20,000 > 15,000 (committed cost protected!)
       expect(availableBalance >= 20000).toBe(false);
+    });
+  });
+
+  describe("Change Order Accounting Invariance (No Double-Counting)", () => {
+    it("approving a $50k CO on a $100k budget item sets revisedCost=$150k and keeps actualCost=$0", async () => {
+      mockTx.expense.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+      mockTx.changeOrderItem.aggregate.mockResolvedValue({
+        _sum: { totalCost: 50000 },
+      });
+      mockTx.budgetItem.findUnique.mockResolvedValue({
+        id: budgetItemId,
+        projectId,
+        category: "Structural Steel",
+        estimatedCost: 100000,
+        alertThreshold: 80,
+        alertSent: false,
+      });
+
+      await recalculateBudgetItemActualCost(mockTx, budgetItemId, tenantId);
+
+      expect(mockTx.budgetItem.updateMany).toHaveBeenCalledWith({
+        where: { id: budgetItemId, tenantId },
+        data: {
+          actualCost: 0,
+          revisedCost: 150000,
+          committedCost: 0,
+          alertSent: false,
+        },
+      });
+    });
+
+    it("logging a $20k expense after approving a $50k CO records actualCost=$20k and revisedCost=$150k", async () => {
+      mockTx.expense.aggregate.mockResolvedValue({ _sum: { amount: 20000 } });
+      mockTx.changeOrderItem.aggregate.mockResolvedValue({
+        _sum: { totalCost: 50000 },
+      });
+      mockTx.budgetItem.findUnique.mockResolvedValue({
+        id: budgetItemId,
+        projectId,
+        category: "Structural Steel",
+        estimatedCost: 100000,
+        alertThreshold: 80,
+        alertSent: false,
+      });
+
+      await recalculateBudgetItemActualCost(mockTx, budgetItemId, tenantId);
+
+      expect(mockTx.budgetItem.updateMany).toHaveBeenCalledWith({
+        where: { id: budgetItemId, tenantId },
+        data: {
+          actualCost: 20000,
+          revisedCost: 150000,
+          committedCost: 0,
+          alertSent: false,
+        },
+      });
+    });
+
+    it("evaluates alert threshold against revisedCost rather than original estimatedCost", async () => {
+      const { notifyUsers } =
+        await import("@/common/integrations/notifications.js");
+
+      // $50k original + $50k CO = $100k revised. $45k expense is 90% of original, but 45% of revised (< 80%).
+      mockTx.expense.aggregate.mockResolvedValue({ _sum: { amount: 45000 } });
+      mockTx.changeOrderItem.aggregate.mockResolvedValue({
+        _sum: { totalCost: 50000 },
+      });
+      mockTx.budgetItem.findUnique.mockResolvedValue({
+        id: budgetItemId,
+        projectId,
+        category: "Sitework",
+        estimatedCost: 50000,
+        alertThreshold: 80,
+        alertSent: false,
+      });
+
+      await recalculateBudgetItemActualCost(mockTx, budgetItemId, tenantId);
+
+      expect(notifyUsers).not.toHaveBeenCalled();
+      expect(mockTx.budgetItem.updateMany).toHaveBeenCalledWith({
+        where: { id: budgetItemId, tenantId },
+        data: {
+          actualCost: 45000,
+          revisedCost: 100000,
+          committedCost: 0,
+          alertSent: false,
+        },
+      });
+
+      // Now $80k expense reaches 80% of $100k revised -> alert MUST fire.
+      vi.clearAllMocks();
+      mockTx.expense.aggregate.mockResolvedValue({ _sum: { amount: 80000 } });
+      mockTx.changeOrderItem.aggregate.mockResolvedValue({
+        _sum: { totalCost: 50000 },
+      });
+      mockTx.budgetItem.findUnique.mockResolvedValue({
+        id: budgetItemId,
+        projectId,
+        category: "Sitework",
+        estimatedCost: 50000,
+        alertThreshold: 80,
+        alertSent: false,
+      });
+      mockTx.tenantMembership.findMany.mockResolvedValue([{ userId: "pm-1" }]);
+
+      await recalculateBudgetItemActualCost(mockTx, budgetItemId, tenantId);
+
+      expect(notifyUsers).toHaveBeenCalledTimes(1);
+      expect(mockTx.budgetItem.updateMany).toHaveBeenCalledWith({
+        where: { id: budgetItemId, tenantId },
+        data: {
+          actualCost: 80000,
+          revisedCost: 100000,
+          committedCost: 0,
+          alertSent: true,
+        },
+      });
+    });
+
+    it("handles deductive (negative) change orders by reducing revisedCost and evaluating thresholds against it", async () => {
+      const { notifyUsers } =
+        await import("@/common/integrations/notifications.js");
+
+      // $100k original - $20k deductive CO = $80k revised. $64k expense = 80% of $80k revised.
+      mockTx.expense.aggregate.mockResolvedValue({ _sum: { amount: 64000 } });
+      mockTx.changeOrderItem.aggregate.mockResolvedValue({
+        _sum: { totalCost: -20000 },
+      });
+      mockTx.budgetItem.findUnique.mockResolvedValue({
+        id: budgetItemId,
+        projectId,
+        category: "Finishes",
+        estimatedCost: 100000,
+        alertThreshold: 80,
+        alertSent: false,
+      });
+      mockTx.tenantMembership.findMany.mockResolvedValue([{ userId: "pm-1" }]);
+
+      await recalculateBudgetItemActualCost(mockTx, budgetItemId, tenantId);
+
+      expect(notifyUsers).toHaveBeenCalledTimes(1);
+      expect(mockTx.budgetItem.updateMany).toHaveBeenCalledWith({
+        where: { id: budgetItemId, tenantId },
+        data: {
+          actualCost: 64000,
+          revisedCost: 80000,
+          committedCost: 0,
+          alertSent: true,
+        },
+      });
+    });
+
+    it("defines revisedCost in Prisma schema and ships an idempotent backfill + reconciliation migration", () => {
+      const repoRoot = path.resolve(process.cwd(), "..", "..");
+      const budgetSchemaPath = path.join(
+        repoRoot,
+        "packages",
+        "database",
+        "prisma",
+        "schema",
+        "budget.prisma",
+      );
+      const migrationPath = path.join(
+        repoRoot,
+        "packages",
+        "database",
+        "prisma",
+        "migrations",
+        "20261118010000_add_budget_item_revised_cost",
+        "migration.sql",
+      );
+
+      const schemaSql = fs.readFileSync(budgetSchemaPath, "utf-8");
+      expect(schemaSql).toMatch(/revisedCost\s+Decimal\s+@default\(0\)/);
+
+      const migrationSql = fs.readFileSync(migrationPath, "utf-8");
+      expect(migrationSql).toContain(
+        'ADD COLUMN IF NOT EXISTS "revisedCost" DECIMAL(15, 2) NOT NULL DEFAULT 0',
+      );
+      expect(migrationSql).toContain(
+        "PERFORM set_config('app.bypass_rls', 'on', true);",
+      );
+      expect(migrationSql).toContain('SET "revisedCost" = bi."estimatedCost"');
+      expect(migrationSql).toContain('SET "actualCost" = COALESCE');
     });
   });
 });

@@ -22,6 +22,7 @@ export interface BudgetItem {
   category: BudgetCategory;
   description: string;
   estimatedCost: number;
+  revisedCost?: number;
   actualCost: number;
   committedCost?: number;
   status: BudgetItemStatus;

@@ -43,13 +43,17 @@ export const analyzeBudgetAnomalies = async (
 
   for (const item of budgetItems) {
     const estimatedCost = Number(item.estimatedCost) || 0;
+    const effectiveBudget =
+      item.revisedCost !== undefined && item.revisedCost !== null
+        ? Number(item.revisedCost)
+        : estimatedCost;
     const actualCost = Number(item.actualCost) || 0;
-    totalEstimatedCost += estimatedCost;
+    totalEstimatedCost += effectiveBudget;
     totalActualCost += actualCost;
 
     const burnRatePercentage =
-      estimatedCost > 0
-        ? Math.round((actualCost / estimatedCost) * 100)
+      effectiveBudget > 0
+        ? Math.round((actualCost / effectiveBudget) * 100)
         : actualCost > 0
           ? 100
           : 0;
@@ -57,7 +61,7 @@ export const analyzeBudgetAnomalies = async (
     const variancePercentage = Math.round(
       burnRatePercentage - projectProgressPercentage,
     );
-    const projectedOverrun = Math.max(0, actualCost - estimatedCost);
+    const projectedOverrun = Math.max(0, actualCost - effectiveBudget);
 
     let anomalyType: AnomalyType = "ON_TRACK";
     let severity: AnomalySeverity = "normal";
@@ -67,7 +71,7 @@ export const analyzeBudgetAnomalies = async (
       ? Number(item.alertThreshold)
       : 80;
 
-    if (actualCost > estimatedCost && estimatedCost > 0) {
+    if (actualCost > effectiveBudget && effectiveBudget > 0) {
       anomalyType = "CRITICAL_OVERRUN";
       severity = "critical";
       recommendation = `Actual cost exceeds budget limit by $${projectedOverrun.toLocaleString()}. Immediate budget adjustment or scope change required.`;
@@ -75,13 +79,13 @@ export const analyzeBudgetAnomalies = async (
     } else if (
       variancePercentage >= 20 &&
       burnRatePercentage >= 30 &&
-      estimatedCost > 0
+      effectiveBudget > 0
     ) {
       anomalyType = "HIGH_BURN_PACE";
       severity = "warning";
       recommendation = `Burn rate (${burnRatePercentage}%) is ${variancePercentage}% ahead of project progress (${projectProgressPercentage}%). Review upcoming expenditure velocity.`;
       highBurnPaceCount++;
-    } else if (burnRatePercentage >= alertThresholdNum && estimatedCost > 0) {
+    } else if (burnRatePercentage >= alertThresholdNum && effectiveBudget > 0) {
       anomalyType = "THRESHOLD_BREACH";
       severity = "warning";
       recommendation = `Cost has reached ${burnRatePercentage}%, breaching configured alert threshold of ${alertThresholdNum}%.`;
@@ -92,7 +96,7 @@ export const analyzeBudgetAnomalies = async (
         budgetItemId: item.id,
         category: item.category as BudgetCategory,
         description: item.description,
-        estimatedCost,
+        estimatedCost: effectiveBudget,
         actualCost,
         burnRatePercentage,
         projectProgressPercentage,

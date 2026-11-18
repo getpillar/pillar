@@ -12,6 +12,7 @@ export type DbClient = Prisma.TransactionClient | PrismaClient;
 
 export interface AvailableBudgetItemBalance {
   estimatedCost: number;
+  revisedCost: number;
   actualCost: number;
   committedCost: number;
   pendingTransfersOut: number;
@@ -20,10 +21,10 @@ export interface AvailableBudgetItemBalance {
 
 /**
  * Calculates the true available line-item balance:
- *   Available = estimatedCost - max(actualCost, committedCost) - pendingTransfersOut
+ *   Available = revisedCost - max(actualCost, committedCost) - pendingTransfersOut
  *
- * Accounts for purchase order commitments and pending outgoing budget transfers
- * to prevent double-spending and budget overrun race conditions (TOCTOU).
+ * Accounts for approved change orders (via revisedCost), purchase order commitments,
+ * and pending outgoing budget transfers to prevent double-spending and TOCTOU races.
  */
 export const calculateAvailableBudgetItemBalance = async (
   tx: DbClient,
@@ -33,7 +34,7 @@ export const calculateAvailableBudgetItemBalance = async (
 ): Promise<AvailableBudgetItemBalance | null> => {
   const item = await tx.budgetItem.findFirst({
     where: { id: budgetItemId, tenantId, deletedAt: null },
-    select: { estimatedCost: true, actualCost: true },
+    select: { estimatedCost: true, revisedCost: true, actualCost: true },
   });
 
   if (!item) {
@@ -68,16 +69,21 @@ export const calculateAvailableBudgetItemBalance = async (
     : { _sum: { amount: null } };
 
   const estimatedCost = Number(item.estimatedCost) || 0;
+  const revisedCost =
+    item.revisedCost !== undefined && item.revisedCost !== null
+      ? Number(item.revisedCost)
+      : estimatedCost;
   const actualCost = Number(item.actualCost) || 0;
   const committedCost = Number(poAgg._sum.totalAmount) || 0;
   const pendingTransfersOut = Number(transferAgg._sum.amount) || 0;
 
   const maxCommittedOrActual = Math.max(actualCost, committedCost);
   const availableBalance =
-    estimatedCost - maxCommittedOrActual - pendingTransfersOut;
+    revisedCost - maxCommittedOrActual - pendingTransfersOut;
 
   return {
     estimatedCost,
+    revisedCost,
     actualCost,
     committedCost,
     pendingTransfersOut,
@@ -309,8 +315,13 @@ export const approveBudgetTransfer = async (
   }
 
   const transferAmount = Number(existing.amount);
+  const effectiveSourceBudget =
+    existing.fromBudgetItem.revisedCost !== undefined &&
+    existing.fromBudgetItem.revisedCost !== null
+      ? Number(existing.fromBudgetItem.revisedCost)
+      : Number(existing.fromBudgetItem.estimatedCost);
 
-  if (Number(existing.fromBudgetItem.estimatedCost) < transferAmount) {
+  if (effectiveSourceBudget < transferAmount) {
     return { error: "INSUFFICIENT_FUNDS" };
   }
 
