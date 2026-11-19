@@ -339,20 +339,12 @@ export const jobProcessor = async (job: Job) => {
         logger.info(
           `[Worker] Processing ERP webhook reconciliation: tenant=${job.data.tenantId}, provider=${job.data.provider}, entityType=${job.data.entityType}, externalId=${job.data.externalId || "batch"}`,
         );
-        if (job.data.erpConnectionId) {
-          await prisma.erpConnection.updateMany({
-            where: {
-              id: job.data.erpConnectionId,
-              tenantId: job.data.tenantId,
-            },
-            data: {
-              lastSyncAt: new Date(),
-              lastSyncStatus: "success",
-            },
-          });
-        }
+        const { reconcileErpWebhook } =
+          await import("@/modules/erp/services/erp-reconciliation.service.js");
+        const result = await reconcileErpWebhook(job.data, logger);
         logger.info(
-          `[Worker] ERP webhook reconciliation completed for ${job.data.entityType} (${job.data.externalId || "batch"})`,
+          { result, jobData: job.data },
+          `[Worker] ERP webhook reconciliation completed for ${job.data.entityType} (${job.data.externalId || "batch"}) with status=${result.status}`,
         );
         break;
       }
