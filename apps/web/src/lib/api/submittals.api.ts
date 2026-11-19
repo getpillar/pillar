@@ -29,4 +29,20 @@ export const submittalsApi = {
   ) => api.post(`/submittals/${id}/distribution`, data),
   removeDistribution: (distId: string) =>
     api.delete(`/submittals/distribution/${distId}`),
+
+  // Attachments (GAP-01)
+  getAttachments: (submittalId: string) =>
+    api.get(`/submittals/${submittalId}/attachments`),
+  uploadAttachment: (submittalId: string, file: File, description?: string) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (description) formData.append("description", description);
+    return api.post(`/submittals/${submittalId}/attachments`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  deleteAttachment: (submittalId: string, attachmentId: string) =>
+    api.delete(`/submittals/${submittalId}/attachments/${attachmentId}`),
+  getAttachmentDownloadUrl: (submittalId: string, attachmentId: string) =>
+    `/api/v1/submittals/${submittalId}/attachments/${attachmentId}/download`,
 };

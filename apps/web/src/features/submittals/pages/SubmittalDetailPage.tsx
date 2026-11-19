@@ -15,6 +15,8 @@ import {
   AlertTriangle,
   FileText,
   Building,
+  Upload,
+  Loader2,
 } from "lucide-react";
 import { StatusBadge } from "@/components/ui";
 import { useSubmittalDetail } from "@/features/submittals/hooks/useSubmittalDetail";
@@ -40,6 +42,8 @@ export function SubmittalDetailPage() {
     revisionMutation,
     addDistMutation,
     removeDistMutation,
+    uploadAttachmentMutation,
+    deleteAttachmentMutation,
     handleOpenActionModal,
     handleTakeAction,
     handleAddDistribution,
@@ -383,12 +387,38 @@ export function SubmittalDetailPage() {
               )}
             </div>
 
-            {/* Attachments Card */}
+            {/* Attachments Card (GAP-01) */}
             <div className="bg-[#12161F] p-5 border border-[#1E2638] rounded-xl shadow-md">
-              <h3 className="text-base font-semibold text-white mb-3 flex items-center gap-2">
-                <FileText className="h-4 w-4 text-[#A68B5B]" /> Attachments (
-                {submittal.attachments.length})
-              </h3>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-base font-semibold text-white flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-[#A68B5B]" /> Attachments (
+                  {submittal.attachments.length})
+                </h3>
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1 text-xs bg-[#1A202C] hover:bg-[#252D3D] text-white border border-[#2D3748] rounded-lg transition-colors">
+                  <Upload className="h-3.5 w-3.5 text-[#A68B5B]" />
+                  <span>Upload</span>
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        uploadAttachmentMutation.mutate({ file });
+                        e.target.value = "";
+                      }
+                    }}
+                    disabled={uploadAttachmentMutation.isPending}
+                  />
+                </label>
+              </div>
+
+              {uploadAttachmentMutation.isPending && (
+                <div className="flex items-center gap-2 text-xs text-[#A68B5B] py-2">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Uploading attachment...</span>
+                </div>
+              )}
+
               {submittal.attachments.length === 0 ? (
                 <p className="text-xs text-gray-400 italic">
                   No attachments attached.
@@ -396,20 +426,31 @@ export function SubmittalDetailPage() {
               ) : (
                 <div className="space-y-2">
                   {submittal.attachments.map((att) => (
-                    <a
+                    <div
                       key={att.id}
-                      href={att.fileUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-between p-2.5 bg-[#1A202C] hover:bg-[#252D3D] rounded-lg border border-[#2D3748] transition-colors text-xs text-gray-200"
+                      className="flex items-center justify-between p-2.5 bg-[#1A202C] hover:bg-[#252D3D] rounded-lg border border-[#2D3748] transition-colors text-xs text-gray-200 group"
                     >
-                      <span className="truncate font-medium">
-                        {att.fileName}
-                      </span>
-                      <span className="text-gray-400 text-[10px]">
-                        {(att.fileSize / 1024).toFixed(1)} KB
-                      </span>
-                    </a>
+                      <a
+                        href={att.fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-2 truncate font-medium flex-1 mr-2 hover:text-[#A68B5B] transition-colors"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-[#A68B5B] shrink-0" />
+                        <span className="truncate">{att.fileName}</span>
+                        <span className="text-gray-400 text-[10px] shrink-0">
+                          ({(att.fileSize / 1024).toFixed(1)} KB)
+                        </span>
+                      </a>
+                      <button
+                        onClick={() => deleteAttachmentMutation.mutate(att.id)}
+                        disabled={deleteAttachmentMutation.isPending}
+                        title="Delete attachment"
+                        className="text-gray-400 hover:text-red-400 p-1 rounded transition-colors shrink-0"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   ))}
                 </div>
               )}

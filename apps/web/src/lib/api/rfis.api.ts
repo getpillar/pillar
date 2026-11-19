@@ -29,4 +29,19 @@ export const rfiApi = {
   ) => api.post(`/rfis/${projectId}/rfis/routing-rules`, data),
   deleteRoutingRule: (projectId: string, ruleId: string) =>
     api.delete(`/rfis/${projectId}/rfis/routing-rules/${ruleId}`),
+
+  // Attachments (GAP-01)
+  getAttachments: (rfiId: string) => api.get(`/rfis/${rfiId}/attachments`),
+  uploadAttachment: (rfiId: string, file: File, description?: string) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (description) formData.append("description", description);
+    return api.post(`/rfis/${rfiId}/attachments`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  deleteAttachment: (rfiId: string, attachmentId: string) =>
+    api.delete(`/rfis/${rfiId}/attachments/${attachmentId}`),
+  getAttachmentDownloadUrl: (rfiId: string, attachmentId: string) =>
+    `/api/v1/rfis/${rfiId}/attachments/${attachmentId}/download`,
 };

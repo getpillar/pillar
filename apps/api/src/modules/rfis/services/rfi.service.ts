@@ -1,8 +1,11 @@
+import path from "node:path";
+import type { Readable } from "node:stream";
 import { runInTransaction, prisma } from "@pillar/database";
 import { notifyUsers } from "@/common/integrations/notifications.js";
 import { notifyMentions } from "@/modules/notifications/services/mention.service.js";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { resolveAssignee } from "@/modules/rfis/services/rfi-routing.service.js";
+import { storageService } from "@/common/services/storage.service.js";
 import type { Prisma } from "@pillar/database";
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -167,9 +170,19 @@ export const getRFIById = async (
       (1000 * 60 * 60 * 24),
   );
 
+  const formattedAttachments = rfi.attachments.map((att) => ({
+    ...att,
+    downloadUrl: `/api/v1/rfis/${rfi.id}/attachments/${att.id}/download`,
+    fileUrl:
+      att.fileUrl.startsWith("http://") || att.fileUrl.startsWith("https://")
+        ? att.fileUrl
+        : `/api/v1/rfis/${rfi.id}/attachments/${att.id}/download`,
+  }));
+
   return {
     data: {
       ...rfi,
+      attachments: formattedAttachments,
       daysUntilDue,
       isOverdue: daysUntilDue < 0 && !["closed", "void"].includes(rfi.status),
     },
@@ -767,4 +780,212 @@ export const getRFIStats = async (projectId: string, tenantId: string) => {
       overdueCount,
     },
   };
+};
+
+// RFI Attachments
+
+export const uploadRFIAttachment = async (params: {
+  rfiId: string;
+  tenantId: string;
+  userId: string;
+  filename: string;
+  mimetype: string;
+  stream: Readable;
+  description?: string;
+}) => {
+  const { rfiId, tenantId, userId, filename, mimetype, stream, description } =
+    params;
+
+  const rfi = await prisma.rFI.findFirst({
+    where: { id: rfiId, tenantId, deletedAt: null },
+    select: { id: true, projectId: true },
+  });
+
+  if (!rfi) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const safeFileName = path.basename(filename).replace(/[^a-zA-Z0-9_.-]/g, "_");
+
+  const { storagePath, sizeBytes } = await storageService.saveFile({
+    tenantId,
+    projectId: rfi.projectId,
+    documentId: `rfi_${rfi.id}`,
+    versionNumber: 1,
+    fileName: safeFileName,
+    stream,
+    mimeType: mimetype,
+  });
+
+  const attachment = await prisma.rFIAttachment.create({
+    data: {
+      tenantId,
+      rfiId: rfi.id,
+      fileName: filename,
+      fileUrl: storagePath,
+      fileType: mimetype || "application/octet-stream",
+      fileSize: sizeBytes,
+      description: description || null,
+      uploadedBy: userId,
+    },
+    include: {
+      uploader: { select: { id: true, name: true } },
+    },
+  });
+
+  return {
+    data: {
+      ...attachment,
+      downloadUrl: `/api/v1/rfis/${rfi.id}/attachments/${attachment.id}/download`,
+    },
+  };
+};
+
+export const createRFIAttachment = async (params: {
+  rfiId: string;
+  tenantId: string;
+  userId: string;
+  fileName: string;
+  fileUrl: string;
+  fileType: string;
+  fileSize: number;
+  description?: string;
+}) => {
+  const {
+    rfiId,
+    tenantId,
+    userId,
+    fileName,
+    fileUrl,
+    fileType,
+    fileSize,
+    description,
+  } = params;
+
+  const rfi = await prisma.rFI.findFirst({
+    where: { id: rfiId, tenantId, deletedAt: null },
+    select: { id: true, projectId: true },
+  });
+
+  if (!rfi) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const attachment = await prisma.rFIAttachment.create({
+    data: {
+      tenantId,
+      rfiId: rfi.id,
+      fileName,
+      fileUrl,
+      fileType,
+      fileSize,
+      description: description || null,
+      uploadedBy: userId,
+    },
+    include: {
+      uploader: { select: { id: true, name: true } },
+    },
+  });
+
+  return {
+    data: {
+      ...attachment,
+      downloadUrl: `/api/v1/rfis/${rfi.id}/attachments/${attachment.id}/download`,
+    },
+  };
+};
+
+export const getRFIAttachments = async (rfiId: string, tenantId: string) => {
+  const rfi = await prisma.rFI.findFirst({
+    where: { id: rfiId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!rfi) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const attachments = await prisma.rFIAttachment.findMany({
+    where: { rfiId, tenantId, deletedAt: null },
+    include: {
+      uploader: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return {
+    data: attachments.map((att) => ({
+      ...att,
+      downloadUrl: `/api/v1/rfis/${rfiId}/attachments/${att.id}/download`,
+      fileUrl:
+        att.fileUrl.startsWith("http://") || att.fileUrl.startsWith("https://")
+          ? att.fileUrl
+          : `/api/v1/rfis/${rfiId}/attachments/${att.id}/download`,
+    })),
+  };
+};
+
+export const getRFIAttachmentFileStream = async (params: {
+  rfiId: string;
+  attachmentId: string;
+  tenantId: string;
+}) => {
+  const { rfiId, attachmentId, tenantId } = params;
+
+  const attachment = await prisma.rFIAttachment.findFirst({
+    where: { id: attachmentId, rfiId, tenantId, deletedAt: null },
+  });
+
+  if (!attachment) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (
+    attachment.fileUrl.startsWith("http://") ||
+    attachment.fileUrl.startsWith("https://")
+  ) {
+    return {
+      data: {
+        redirectUrl: attachment.fileUrl,
+        filename: attachment.fileName,
+        mimeType: attachment.fileType,
+        sizeBytes: attachment.fileSize,
+      },
+    };
+  }
+
+  const stream = await storageService.getFileStream(attachment.fileUrl);
+
+  return {
+    data: {
+      stream,
+      filename: attachment.fileName,
+      mimeType: attachment.fileType,
+      sizeBytes: attachment.fileSize,
+    },
+  };
+};
+
+export const deleteRFIAttachment = async (params: {
+  rfiId: string;
+  attachmentId: string;
+  tenantId: string;
+  userId?: string;
+}) => {
+  const { rfiId, attachmentId, tenantId } = params;
+
+  const attachment = await prisma.rFIAttachment.findFirst({
+    where: { id: attachmentId, rfiId, tenantId, deletedAt: null },
+  });
+
+  if (!attachment) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  await prisma.rFIAttachment.updateMany({
+    where: { id: attachmentId, rfiId, tenantId },
+    data: { deletedAt: new Date() },
+  });
+
+  return { data: { success: true } };
 };

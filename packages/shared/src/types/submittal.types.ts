@@ -80,6 +80,50 @@ export const SubmittalQuerySchema = z.object({
 export type SubmittalQuery = z.infer<typeof SubmittalQuerySchema>;
 export const submittalQuerySchema = SubmittalQuerySchema;
 
+export const SubmittalAttachmentSchema = z.object({
+  id: z.string().uuid(),
+  tenantId: z.string(),
+  submittalId: z.string().uuid(),
+  fileName: z.string().min(1).max(255),
+  fileUrl: z.string().max(500),
+  fileType: z.string().max(100),
+  fileSize: z.number().int().nonnegative(),
+  description: z.string().max(500).nullable().optional(),
+  uploadedBy: z.string(),
+  downloadUrl: z.string().optional(),
+  createdAt: z.coerce.date(),
+  deletedAt: z.coerce.date().nullable().optional(),
+  uploader: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+    })
+    .optional(),
+});
+export type SubmittalAttachment = z.infer<typeof SubmittalAttachmentSchema>;
+export const submittalAttachmentSchema = SubmittalAttachmentSchema;
+
+export const CreateSubmittalAttachmentSchema = z.object({
+  fileName: z.string().min(1, "File name is required").max(255),
+  fileUrl: z.string().min(1, "File URL or path is required").max(500),
+  fileType: z.string().min(1, "File type is required").max(100),
+  fileSize: z.number().int().nonnegative("File size must be positive"),
+  description: z.string().max(500).optional(),
+});
+export type CreateSubmittalAttachmentInput = z.infer<
+  typeof CreateSubmittalAttachmentSchema
+>;
+export const createSubmittalAttachmentSchema = CreateSubmittalAttachmentSchema;
+
+export const SubmittalAttachmentParamSchema = z.object({
+  id: z.string().uuid("Invalid submittal ID"),
+  attachmentId: z.string().uuid("Invalid attachment ID"),
+});
+export type SubmittalAttachmentParam = z.infer<
+  typeof SubmittalAttachmentParamSchema
+>;
+export const submittalAttachmentParamSchema = SubmittalAttachmentParamSchema;
+
 export const submittalSchema = z.object({
   id: z.string().uuid(),
   tenantId: z.string(),
@@ -106,6 +150,7 @@ export const submittalSchema = z.object({
   createdBy: z.string().uuid(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
+  attachments: z.array(SubmittalAttachmentSchema).optional(),
 });
 export type Submittal = z.infer<typeof submittalSchema>;
 export const SubmittalSchema = submittalSchema;

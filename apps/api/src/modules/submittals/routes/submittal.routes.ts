@@ -14,6 +14,8 @@ import {
   SubmittalQuerySchema,
   SubmittalStepActionParamsSchema,
   SubmittalDistParamsSchema,
+  CreateSubmittalAttachmentSchema,
+  SubmittalAttachmentParamSchema,
 } from "@pillar/shared";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import {
@@ -443,6 +445,190 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
 
       if ("error" in result && result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Distribution entry");
+      }
+
+      return sendNoContent(reply);
+    },
+  );
+
+  // Submittal Attachments
+
+  // Upload or create Submittal attachment
+  fastify.post(
+    "/:id/attachments",
+    {
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+      schema: {
+        tags: submittalTags,
+        summary: "Upload Submittal Attachment",
+        description:
+          "Upload a file or register an attachment for a submittal. Supports multipart/form-data with a file and optional description, or JSON payload.",
+        params: idParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      if (typeof request.isMultipart === "function" && request.isMultipart()) {
+        const fileData = await request.file();
+        if (!fileData) {
+          return sendBadRequest(
+            reply,
+            "MISSING_FILE",
+            "File is required for upload",
+          );
+        }
+
+        const fields: Record<string, string> = {};
+        for (const [key, field] of Object.entries(fileData.fields)) {
+          if (field && typeof field === "object" && "value" in field) {
+            fields[key] = String(field.value);
+          }
+        }
+
+        const result = await SubmittalService.uploadSubmittalAttachment({
+          submittalId: id,
+          tenantId,
+          userId,
+          filename: fileData.filename,
+          mimetype: fileData.mimetype,
+          stream: fileData.file,
+          description: fields.description,
+        });
+
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, "Submittal");
+        }
+
+        return sendCreated(reply, result.data);
+      }
+
+      // JSON body support
+      const body = CreateSubmittalAttachmentSchema.parse(request.body);
+      const result = await SubmittalService.createSubmittalAttachment({
+        submittalId: id,
+        tenantId,
+        userId,
+        ...body,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Submittal");
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  // List attachments for a Submittal
+  fastify.get(
+    "/:id/attachments",
+    {
+      schema: {
+        tags: submittalTags,
+        summary: "List Submittal Attachments",
+        description: "Retrieve all active attachments for a submittal.",
+        params: idParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await SubmittalService.getSubmittalAttachments(
+        id,
+        tenantId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Submittal");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // Download a Submittal attachment
+  fastify.get(
+    "/:id/attachments/:attachmentId/download",
+    {
+      schema: {
+        tags: submittalTags,
+        summary: "Download Submittal Attachment",
+        description: "Download the physical file of a submittal attachment.",
+        params: SubmittalAttachmentParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id, attachmentId } = SubmittalAttachmentParamSchema.parse(
+        request.params,
+      );
+      const tenantId = requireTenantId(request);
+
+      const result = await SubmittalService.getSubmittalAttachmentFileStream({
+        submittalId: id,
+        attachmentId,
+        tenantId,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Attachment");
+      }
+
+      const { stream, redirectUrl, filename, mimeType } = result.data;
+
+      if (redirectUrl) {
+        return reply.redirect(redirectUrl);
+      }
+
+      if (!stream) {
+        return sendNotFound(reply, "Physical File");
+      }
+
+      reply.header("Content-Type", mimeType);
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="${encodeURIComponent(filename)}"`,
+      );
+
+      return reply.send(stream);
+    },
+  );
+
+  // Delete a Submittal attachment
+  fastify.delete(
+    "/:id/attachments/:attachmentId",
+    {
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+      schema: {
+        tags: submittalTags,
+        summary: "Delete Submittal Attachment",
+        description: "Soft-delete an attachment from a submittal.",
+        params: SubmittalAttachmentParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id, attachmentId } = SubmittalAttachmentParamSchema.parse(
+        request.params,
+      );
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const result = await SubmittalService.deleteSubmittalAttachment({
+        submittalId: id,
+        attachmentId,
+        tenantId,
+        userId,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Attachment");
       }
 
       return sendNoContent(reply);

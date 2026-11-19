@@ -31,6 +31,22 @@ export function useRFIDetail() {
     },
   });
 
+  const uploadAttachmentMutation = useMutation({
+    mutationFn: ({ file, description }: { file: File; description?: string }) =>
+      rfiApi.uploadAttachment(rfiId!, file, description),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: rfiKeys.detail(rfiId!) });
+    },
+  });
+
+  const deleteAttachmentMutation = useMutation({
+    mutationFn: (attachmentId: string) =>
+      rfiApi.deleteAttachment(rfiId!, attachmentId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: rfiKeys.detail(rfiId!) });
+    },
+  });
+
   const rfi = data?.data;
 
   const getStatusStyle = (status: string) => {
@@ -59,6 +75,8 @@ export function useRFIDetail() {
     isLoading,
     rfi,
     respondMutation,
+    uploadAttachmentMutation,
+    deleteAttachmentMutation,
     getStatusStyle,
   };
 }

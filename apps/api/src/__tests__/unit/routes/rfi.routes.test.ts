@@ -28,6 +28,11 @@ vi.mock("@/modules/rfis/services/rfi.service.js", () => ({
   getRFIStats: vi.fn(),
   getRFIsByBallInCourt: vi.fn(),
   getRFIResponses: vi.fn(),
+  uploadRFIAttachment: vi.fn(),
+  createRFIAttachment: vi.fn(),
+  getRFIAttachments: vi.fn(),
+  getRFIAttachmentFileStream: vi.fn(),
+  deleteRFIAttachment: vi.fn(),
 }));
 
 // Mock RFI Routing Service
@@ -51,6 +56,7 @@ describe("RFI Routes Unit Test Suite (/api/v1/rfis)", () => {
   const mockRfiId = "44444444-4444-4444-4444-444444444444";
   const mockAssigneeId = "55555555-5555-5555-5555-555555555555";
   const mockRuleId = "66666666-6666-6666-6666-666666666666";
+  const mockAttachmentId = "77777777-7777-7777-7777-777777777777";
 
   let app: any;
   let currentRole: Role | undefined;
@@ -96,9 +102,7 @@ describe("RFI Routes Unit Test Suite (/api/v1/rfis)", () => {
     await app.ready();
   });
 
-  // ==========================================
   // 1. Project-Scoped & Aggregate Routes
-  // ==========================================
 
   describe("GET /rfis/projects/:projectId", () => {
     it("returns 200 with paginated RFIs and metadata", async () => {
@@ -906,6 +910,239 @@ describe("RFI Routes Unit Test Suite (/api/v1/rfis)", () => {
       expect(
         RfiCycleTimeService.checkOverdueAndEscalate,
       ).not.toHaveBeenCalled();
+    });
+  });
+
+  // RFI Attachments
+
+  describe("RFI Attachments", () => {
+    const mockAttachment = {
+      id: mockAttachmentId,
+      rfiId: mockRfiId,
+      tenantId: mockTenantId,
+      filename: "drawing_v2.pdf",
+      fileUrl: `/api/v1/rfis/${mockRfiId}/attachments/${mockAttachmentId}/download`,
+      fileSize: 1048576,
+      mimeType: "application/pdf",
+      description: "Updated foundation drawing",
+      uploadedById: mockUserId,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      downloadUrl: `/api/v1/rfis/${mockRfiId}/attachments/${mockAttachmentId}/download`,
+    };
+
+    describe("POST /rfis/:id/attachments", () => {
+      it("creates an attachment via JSON payload and returns 201", async () => {
+        vi.mocked(RFIService.createRFIAttachment).mockResolvedValueOnce({
+          data: mockAttachment,
+        } as any);
+
+        const response = await app.inject({
+          method: "POST",
+          url: `/rfis/${mockRfiId}/attachments`,
+          payload: {
+            fileName: "drawing_v2.pdf",
+            fileUrl: "rfis/mock-path/drawing_v2.pdf",
+            fileSize: 1048576,
+            fileType: "application/pdf",
+            description: "Updated foundation drawing",
+          },
+        });
+
+        expect(response.statusCode).toBe(201);
+        expect(response.json()).toEqual({
+          success: true,
+          data: mockAttachment,
+        });
+        expect(RFIService.createRFIAttachment).toHaveBeenCalledWith(
+          expect.objectContaining({
+            rfiId: mockRfiId,
+            tenantId: mockTenantId,
+            userId: mockUserId,
+            fileName: "drawing_v2.pdf",
+          }),
+        );
+      });
+
+      it("returns 404 when RFI does not exist", async () => {
+        vi.mocked(RFIService.createRFIAttachment).mockResolvedValueOnce({
+          error: "NOT_FOUND",
+        } as any);
+
+        const response = await app.inject({
+          method: "POST",
+          url: `/rfis/${mockRfiId}/attachments`,
+          payload: {
+            fileName: "drawing_v2.pdf",
+            fileUrl: "rfis/mock-path/drawing_v2.pdf",
+            fileSize: 1048576,
+            fileType: "application/pdf",
+          },
+        });
+
+        expect(response.statusCode).toBe(404);
+      });
+
+      it("rejects unauthorized role (Viewer) with 403 Forbidden", async () => {
+        currentRole = Role.Viewer;
+
+        const response = await app.inject({
+          method: "POST",
+          url: `/rfis/${mockRfiId}/attachments`,
+          payload: {
+            fileName: "drawing_v2.pdf",
+            fileUrl: "rfis/mock-path/drawing_v2.pdf",
+            fileSize: 1048576,
+            fileType: "application/pdf",
+          },
+        });
+
+        expect(response.statusCode).toBe(403);
+        expect(RFIService.createRFIAttachment).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("GET /rfis/:id/attachments", () => {
+      it("returns list of attachments with 200 OK", async () => {
+        vi.mocked(RFIService.getRFIAttachments).mockResolvedValueOnce({
+          data: [mockAttachment],
+        } as any);
+
+        const response = await app.inject({
+          method: "GET",
+          url: `/rfis/${mockRfiId}/attachments`,
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({
+          success: true,
+          data: [mockAttachment],
+        });
+        expect(RFIService.getRFIAttachments).toHaveBeenCalledWith(
+          mockRfiId,
+          mockTenantId,
+        );
+      });
+
+      it("returns 404 when RFI does not exist", async () => {
+        vi.mocked(RFIService.getRFIAttachments).mockResolvedValueOnce({
+          error: "NOT_FOUND",
+        } as any);
+
+        const response = await app.inject({
+          method: "GET",
+          url: `/rfis/${mockRfiId}/attachments`,
+        });
+
+        expect(response.statusCode).toBe(404);
+      });
+    });
+
+    describe("GET /rfis/:id/attachments/:attachmentId/download", () => {
+      it("streams physical file with proper disposition headers", async () => {
+        const { Readable } = await import("stream");
+        const fakeStream = Readable.from(["file binary content chunk"]);
+
+        vi.mocked(RFIService.getRFIAttachmentFileStream).mockResolvedValueOnce({
+          data: {
+            stream: fakeStream as any,
+            filename: "drawing_v2.pdf",
+            mimeType: "application/pdf",
+          },
+        } as any);
+
+        const response = await app.inject({
+          method: "GET",
+          url: `/rfis/${mockRfiId}/attachments/${mockAttachmentId}/download`,
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.headers["content-type"]).toBe("application/pdf");
+        expect(response.headers["content-disposition"]).toContain(
+          'attachment; filename="drawing_v2.pdf"',
+        );
+        expect(response.body).toBe("file binary content chunk");
+      });
+
+      it("redirects when redirectUrl is provided (e.g., S3 presigned URL)", async () => {
+        vi.mocked(RFIService.getRFIAttachmentFileStream).mockResolvedValueOnce({
+          data: {
+            redirectUrl:
+              "https://s3.amazonaws.com/bucket/drawing_v2.pdf?signed=1",
+            filename: "drawing_v2.pdf",
+            mimeType: "application/pdf",
+          },
+        } as any);
+
+        const response = await app.inject({
+          method: "GET",
+          url: `/rfis/${mockRfiId}/attachments/${mockAttachmentId}/download`,
+        });
+
+        expect(response.statusCode).toBe(302);
+        expect(response.headers.location).toBe(
+          "https://s3.amazonaws.com/bucket/drawing_v2.pdf?signed=1",
+        );
+      });
+
+      it("returns 404 when attachment not found", async () => {
+        vi.mocked(RFIService.getRFIAttachmentFileStream).mockResolvedValueOnce({
+          error: "NOT_FOUND",
+        } as any);
+
+        const response = await app.inject({
+          method: "GET",
+          url: `/rfis/${mockRfiId}/attachments/${mockAttachmentId}/download`,
+        });
+
+        expect(response.statusCode).toBe(404);
+      });
+    });
+
+    describe("DELETE /rfis/:id/attachments/:attachmentId", () => {
+      it("soft-deletes attachment and returns 204 No Content", async () => {
+        vi.mocked(RFIService.deleteRFIAttachment).mockResolvedValueOnce({
+          data: true,
+        } as any);
+
+        const response = await app.inject({
+          method: "DELETE",
+          url: `/rfis/${mockRfiId}/attachments/${mockAttachmentId}`,
+        });
+
+        expect(response.statusCode).toBe(204);
+        expect(RFIService.deleteRFIAttachment).toHaveBeenCalledWith({
+          rfiId: mockRfiId,
+          attachmentId: mockAttachmentId,
+          tenantId: mockTenantId,
+          userId: mockUserId,
+        });
+      });
+
+      it("returns 404 when attachment not found", async () => {
+        vi.mocked(RFIService.deleteRFIAttachment).mockResolvedValueOnce({
+          error: "NOT_FOUND",
+        } as any);
+
+        const response = await app.inject({
+          method: "DELETE",
+          url: `/rfis/${mockRfiId}/attachments/${mockAttachmentId}`,
+        });
+
+        expect(response.statusCode).toBe(404);
+      });
+
+      it("rejects unauthorized role (Viewer) with 403 Forbidden", async () => {
+        currentRole = Role.Viewer;
+
+        const response = await app.inject({
+          method: "DELETE",
+          url: `/rfis/${mockRfiId}/attachments/${mockAttachmentId}`,
+        });
+
+        expect(response.statusCode).toBe(403);
+        expect(RFIService.deleteRFIAttachment).not.toHaveBeenCalled();
+      });
     });
   });
 
