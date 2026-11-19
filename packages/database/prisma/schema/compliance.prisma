@@ -465,6 +465,10 @@ model PaymentApplication {
   status         String  @default("draft") @db.VarChar(50) // draft, submitted, approved, paid
   pdfDocumentUrl String? @db.VarChar(500)
 
+  paidAt           DateTime?
+  paymentMethod    String?   @db.VarChar(50) // check, ach, wire, credit_card, other
+  paymentReference String?   @db.VarChar(100) // check number, ACH trace, wire ref
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?

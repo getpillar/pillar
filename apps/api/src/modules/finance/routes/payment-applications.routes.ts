@@ -4,6 +4,7 @@ import {
   Permission,
   CreatePaymentApplicationSchema,
   UpdatePaymentApplicationStatusSchema,
+  PayPaymentApplicationSchema,
 } from "@pillar/shared";
 import { requirePermissions } from "@/plugins/rbac.plugin.js";
 import {
@@ -181,7 +182,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const { status } = UpdatePaymentApplicationStatusSchema.parse(
+      const parsedBody = UpdatePaymentApplicationStatusSchema.parse(
         request.body,
       );
 
@@ -189,8 +190,9 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
         await PaymentApplicationService.updatePaymentApplicationStatus(
           id,
           tenantId,
-          status,
+          parsedBody.status,
           userId,
+          parsedBody,
         );
 
       if (result.error === "NOT_FOUND") {
@@ -202,6 +204,53 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
           reply,
           result.error,
           result.message || "Failed to update payment application status",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // Record Payment Disbursement
+  fastify.post(
+    "/:id/pay",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requirePermissions([Permission.MANAGE_PAYMENTS]),
+        fastify.requireIdempotency,
+      ],
+      schema: {
+        tags: paymentAppTags,
+        summary:
+          "Record payment disbursement for an approved payment application",
+        params: idParamSchema,
+        body: PayPaymentApplicationSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+      const body = PayPaymentApplicationSchema.parse(request.body);
+
+      const result = await PaymentApplicationService.payPaymentApplication(
+        id,
+        tenantId,
+        body,
+        userId,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Payment application");
+      }
+
+      if (result.error) {
+        return sendBadRequest(
+          reply,
+          result.error,
+          result.message || "Failed to record payment disbursement",
         );
       }
 

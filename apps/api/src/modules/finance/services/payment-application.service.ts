@@ -50,6 +50,13 @@ function formatPayAppResponse<T extends Record<string, unknown>>(app: T) {
     lessPreviousCertificates: toNum(app.lessPreviousCertificates),
     currentPaymentDue: toNum(app.currentPaymentDue),
     balanceToFinish: toNum(app.balanceToFinish),
+    paidAt: app.paidAt
+      ? app.paidAt instanceof Date
+        ? app.paidAt.toISOString()
+        : (app.paidAt as string)
+      : null,
+    paymentMethod: (app.paymentMethod as string) || null,
+    paymentReference: (app.paymentReference as string) || null,
     lineItems,
   };
 }
@@ -236,12 +243,30 @@ export const createPaymentApplication = async (
   return { data: formatPayAppResponse(payApp) };
 };
 
+export interface PayPaymentApplicationInput {
+  paymentMethod?: string;
+  paymentReference?: string;
+  checkNumber?: string;
+  paymentDate?: string | Date;
+  amount?: number;
+  notes?: string;
+}
+
+export type PaymentApplicationOperationResult =
+  | {
+      data: ReturnType<typeof formatPayAppResponse>;
+      error?: undefined;
+      message?: undefined;
+    }
+  | { data?: undefined; error: string; message?: string };
+
 export const updatePaymentApplicationStatus = async (
   id: string,
   tenantId: string,
   status: PaymentApplicationStatus,
   userId?: string,
-) => {
+  metadata?: Partial<PayPaymentApplicationInput>,
+): Promise<PaymentApplicationOperationResult> => {
   const existing = await prisma.paymentApplication.findUnique({
     where: { id, tenantId },
     include: { lineItems: true },
@@ -260,6 +285,22 @@ export const updatePaymentApplicationStatus = async (
       error: "INVALID_STATUS_TRANSITION",
       message: transitionCheck.error,
     };
+  }
+
+  if (status === "paid") {
+    return payPaymentApplication(
+      id,
+      tenantId,
+      {
+        paymentMethod: metadata?.paymentMethod,
+        paymentReference:
+          metadata?.paymentReference || metadata?.checkNumber || "PAID-MANUAL",
+        paymentDate: metadata?.paymentDate,
+        amount: metadata?.amount,
+        notes: metadata?.notes,
+      },
+      userId,
+    );
   }
 
   if (status === "approved" && existing.subcontractorId) {
@@ -365,6 +406,171 @@ export const updatePaymentApplicationStatus = async (
     await Promise.all(
       jobsToEnqueue.map((job) => reportsQueue.add("generate-lien-waiver", job)),
     );
+  }
+
+  return { data: formatPayAppResponse(result) };
+};
+
+export const payPaymentApplication = async (
+  id: string,
+  tenantId: string,
+  data: PayPaymentApplicationInput,
+  userId?: string,
+): Promise<PaymentApplicationOperationResult> => {
+  const existing = await prisma.paymentApplication.findUnique({
+    where: { id, tenantId },
+    include: { lineItems: true },
+  });
+
+  if (!existing || existing.deletedAt) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (existing.status === "paid") {
+    return {
+      error: "ALREADY_PAID" as const,
+      message: `Payment application #${existing.applicationNumber} has already been marked as paid.`,
+    };
+  }
+
+  const transitionCheck = validatePaymentApplicationTransition(
+    existing.status,
+    "paid",
+  );
+  if (!transitionCheck.valid) {
+    return {
+      error: "INVALID_STATUS_TRANSITION" as const,
+      message: transitionCheck.error,
+    };
+  }
+
+  const paymentReference =
+    data.paymentReference?.trim() || data.checkNumber?.trim();
+  if (!paymentReference) {
+    return {
+      error: "BAD_REQUEST" as const,
+      message:
+        "A payment reference or check number is required to record payment.",
+    };
+  }
+
+  const paymentMethod = data.paymentMethod || "check";
+  const paidAt = data.paymentDate ? new Date(data.paymentDate) : new Date();
+  const dueAmount = toNum(existing.currentPaymentDue);
+  const paidAmount =
+    data.amount !== undefined ? Number(data.amount) : dueAmount;
+
+  const jobsToEnqueue: Array<{
+    tenantId: string;
+    projectId: string;
+    waiverId: string;
+    type: "UNCONDITIONAL";
+    amount: number;
+  }> = [];
+
+  const result = await runInTransaction(async (tx) => {
+    const updateResult = await tx.paymentApplication.updateMany({
+      where: { id, tenantId, deletedAt: null, status: "approved" },
+      data: {
+        status: "paid",
+        paidAt,
+        paymentMethod,
+        paymentReference,
+      },
+    });
+
+    if (updateResult.count === 0) {
+      throw new Error("CONFLICT_OR_NOT_FOUND");
+    }
+
+    const updated = await tx.paymentApplication.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      include: { lineItems: true, subcontractor: true },
+    });
+
+    if (!updated) {
+      throw new Error("NOT_FOUND");
+    }
+
+    // 1. Post General Ledger Entry for Payment Disbursement
+    await ledgerService.recordEntry(
+      {
+        tenantId,
+        projectId: updated.projectId,
+        amount: paidAmount,
+        entryType: "DEBIT",
+        sourceCategory: "PAYMENT_APPLICATION",
+        sourceId: updated.id,
+        description: `Payment disbursement for Payment Application #${updated.applicationNumber} via ${paymentMethod.toUpperCase()} (Ref: ${paymentReference})`,
+        metadata: {
+          paymentApplicationId: updated.id,
+          applicationNumber: updated.applicationNumber,
+          paymentMethod,
+          paymentReference,
+          paidAt: paidAt.toISOString(),
+          paidAmount,
+          notes: data.notes || undefined,
+        },
+        recordedBy: userId,
+      },
+      tx,
+    );
+
+    // 2. Generate Unconditional Progress Lien Waiver
+    if (paidAmount > 0) {
+      const unconditionalWaiver = await tx.lienWaiver.create({
+        data: {
+          tenantId,
+          projectId: updated.projectId,
+          type: "UNCONDITIONAL",
+          status: "PENDING_SIGNATURE",
+          amount: paidAmount,
+        },
+      });
+
+      jobsToEnqueue.push({
+        tenantId,
+        projectId: updated.projectId,
+        waiverId: unconditionalWaiver.id,
+        type: "UNCONDITIONAL",
+        amount: paidAmount,
+      });
+    }
+
+    return updated;
+  });
+
+  // Offload unconditional waiver generation to reportsQueue
+  if (jobsToEnqueue.length > 0) {
+    await Promise.all(
+      jobsToEnqueue.map((job) => reportsQueue.add("generate-lien-waiver", job)),
+    );
+  }
+
+  // Dispatch payment notification to PMs and Admins
+  try {
+    const tenantMemberships = await prisma.tenantMembership.findMany({
+      where: { tenantId, role: { in: ["owner", "admin", "manager"] } },
+      select: { userId: true },
+    });
+    const adminUserIds = tenantMemberships.map((m) => m.userId);
+
+    if (adminUserIds.length > 0) {
+      const { notifyUsers } =
+        await import("@/common/integrations/notifications.js");
+      await notifyUsers(prisma, {
+        tenantId,
+        actorId: userId,
+        userIds: adminUserIds,
+        type: "payment_application_paid",
+        title: `Payment Application #${existing.applicationNumber} Paid`,
+        message: `Payment of $${paidAmount.toLocaleString()} via ${paymentMethod} (${paymentReference}) recorded for App #${existing.applicationNumber}.`,
+        link: `/projects/${existing.projectId}/payment-applications`,
+        preferenceKey: "notifyDocumentApproval",
+      });
+    }
+  } catch {
+    // Non-blocking notification
   }
 
   return { data: formatPayAppResponse(result) };

@@ -4,6 +4,7 @@ import {
   PaymentApplication,
   CreatePaymentApplication,
   UpdatePaymentApplicationStatus,
+  PayPaymentApplication,
 } from "@pillar/shared";
 
 export const PaymentApplicationAPI = {
@@ -45,6 +46,13 @@ export const PaymentApplicationAPI = {
   updateStatus: async (id: string, data: UpdatePaymentApplicationStatus) => {
     return api.put<PaymentApplication>(
       `/finance/payment-applications/${id}/status`,
+      data,
+    );
+  },
+
+  pay: async (id: string, data: PayPaymentApplication) => {
+    return api.post<PaymentApplication>(
+      `/finance/payment-applications/${id}/pay`,
       data,
     );
   },

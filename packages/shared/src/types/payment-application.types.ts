@@ -51,6 +51,9 @@ export const PaymentApplicationSchema = z.object({
   balanceToFinish: z.number().min(0),
   status: PaymentApplicationStatusSchema,
   pdfDocumentUrl: z.string().url().nullable(),
+  paidAt: z.string().datetime().nullable().optional(),
+  paymentMethod: z.string().nullable().optional(),
+  paymentReference: z.string().nullable().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   lineItems: z.array(PaymentApplicationLineItemSchema).optional(),
@@ -78,7 +81,31 @@ export const CreatePaymentApplicationSchema = z.object({
 
 export const UpdatePaymentApplicationStatusSchema = z.object({
   status: PaymentApplicationStatusSchema,
+  paymentMethod: z
+    .enum(["check", "ach", "wire", "credit_card", "other"])
+    .optional(),
+  paymentReference: z.string().min(1).optional(),
+  checkNumber: z.string().min(1).optional(),
+  paymentDate: z.string().datetime().optional(),
+  amount: z.number().positive().optional(),
+  notes: z.string().optional(),
 });
+
+export const PayPaymentApplicationSchema = z
+  .object({
+    paymentMethod: z
+      .enum(["check", "ach", "wire", "credit_card", "other"])
+      .default("check"),
+    paymentReference: z.string().min(1).optional(),
+    checkNumber: z.string().min(1).optional(),
+    paymentDate: z.string().datetime().optional(),
+    amount: z.number().positive().optional(),
+    notes: z.string().optional(),
+  })
+  .refine((data) => Boolean(data.paymentReference || data.checkNumber), {
+    message: "Either paymentReference or checkNumber must be provided",
+    path: ["paymentReference"],
+  });
 
 export type PaymentApplication = z.infer<typeof PaymentApplicationSchema>;
 export type PaymentApplicationLineItem = z.infer<
@@ -90,3 +117,4 @@ export type CreatePaymentApplication = z.infer<
 export type UpdatePaymentApplicationStatus = z.infer<
   typeof UpdatePaymentApplicationStatusSchema
 >;
+export type PayPaymentApplication = z.infer<typeof PayPaymentApplicationSchema>;
