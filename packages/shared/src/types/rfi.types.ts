@@ -58,10 +58,50 @@ export interface RFI {
   // Relations that will be returned by API
   assignedTo?: { id: string; name: string; email: string } | null;
   creator?: { id: string; name: string } | null;
+  attachments?: RfiAttachment[];
   _count?: { responses: number; attachments: number };
   daysUntilDue?: number;
   isOverdue?: boolean;
 }
+
+export const RfiAttachmentSchema = z.object({
+  id: z.string().uuid(),
+  tenantId: z.string(),
+  rfiId: z.string().uuid(),
+  fileName: z.string().min(1).max(255),
+  fileUrl: z.string().max(500),
+  fileType: z.string().max(100),
+  fileSize: z.number().int().nonnegative(),
+  description: z.string().max(500).nullable().optional(),
+  uploadedBy: z.string(),
+  downloadUrl: z.string().optional(),
+  createdAt: z.coerce.date(),
+  deletedAt: z.coerce.date().nullable().optional(),
+  uploader: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+    })
+    .optional(),
+});
+export type RfiAttachment = z.infer<typeof RfiAttachmentSchema>;
+
+export const CreateRfiAttachmentSchema = z.object({
+  fileName: z.string().min(1, "File name is required").max(255),
+  fileUrl: z.string().min(1, "File URL or path is required").max(500),
+  fileType: z.string().min(1, "File type is required").max(100),
+  fileSize: z.number().int().nonnegative("File size must be positive"),
+  description: z.string().max(500).optional(),
+});
+export type CreateRfiAttachmentInput = z.infer<
+  typeof CreateRfiAttachmentSchema
+>;
+
+export const RfiAttachmentParamSchema = z.object({
+  id: z.string().uuid("Invalid RFI ID"),
+  attachmentId: z.string().uuid("Invalid attachment ID"),
+});
+export type RfiAttachmentParam = z.infer<typeof RfiAttachmentParamSchema>;
 
 export interface AgingDistribution {
   bucket0To7: number;

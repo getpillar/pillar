@@ -1,5 +1,8 @@
+import path from "node:path";
+import type { Readable } from "node:stream";
 import { prisma, runInTransaction } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
+import { storageService } from "@/common/services/storage.service.js";
 
 export const getSubmittals = async (
   projectId: string,
@@ -252,7 +255,21 @@ export const getSubmittalById = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
-  return { data: submittal };
+  const formattedAttachments = submittal.attachments.map((att) => ({
+    ...att,
+    downloadUrl: `/api/v1/submittals/${submittal.id}/attachments/${att.id}/download`,
+    fileUrl:
+      att.fileUrl.startsWith("http://") || att.fileUrl.startsWith("https://")
+        ? att.fileUrl
+        : `/api/v1/submittals/${submittal.id}/attachments/${att.id}/download`,
+  }));
+
+  return {
+    data: {
+      ...submittal,
+      attachments: formattedAttachments,
+    },
+  };
 };
 
 export const createSubmittal = async (params: {
@@ -425,4 +442,222 @@ export const deleteSubmittal = async (id: string, tenantId: string) => {
   }
 
   return { data: true };
+};
+
+// Submittal Attachments
+
+export const uploadSubmittalAttachment = async (params: {
+  submittalId: string;
+  tenantId: string;
+  userId: string;
+  filename: string;
+  mimetype: string;
+  stream: Readable;
+  description?: string;
+}) => {
+  const {
+    submittalId,
+    tenantId,
+    userId,
+    filename,
+    mimetype,
+    stream,
+    description,
+  } = params;
+
+  const submittal = await prisma.submittal.findFirst({
+    where: { id: submittalId, tenantId, deletedAt: null },
+    select: { id: true, projectId: true },
+  });
+
+  if (!submittal) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const safeFileName = path.basename(filename).replace(/[^a-zA-Z0-9_.-]/g, "_");
+
+  const { storagePath, sizeBytes } = await storageService.saveFile({
+    tenantId,
+    projectId: submittal.projectId,
+    documentId: `submittal_${submittal.id}`,
+    versionNumber: 1,
+    fileName: safeFileName,
+    stream,
+    mimeType: mimetype,
+  });
+
+  const attachment = await prisma.submittalAttachment.create({
+    data: {
+      tenantId,
+      submittalId: submittal.id,
+      fileName: filename,
+      fileUrl: storagePath,
+      fileType: mimetype || "application/octet-stream",
+      fileSize: sizeBytes,
+      description: description || null,
+      uploadedBy: userId,
+    },
+    include: {
+      uploader: { select: { id: true, name: true } },
+    },
+  });
+
+  return {
+    data: {
+      ...attachment,
+      downloadUrl: `/api/v1/submittals/${submittal.id}/attachments/${attachment.id}/download`,
+    },
+  };
+};
+
+export const createSubmittalAttachment = async (params: {
+  submittalId: string;
+  tenantId: string;
+  userId: string;
+  fileName: string;
+  fileUrl: string;
+  fileType: string;
+  fileSize: number;
+  description?: string;
+}) => {
+  const {
+    submittalId,
+    tenantId,
+    userId,
+    fileName,
+    fileUrl,
+    fileType,
+    fileSize,
+    description,
+  } = params;
+
+  const submittal = await prisma.submittal.findFirst({
+    where: { id: submittalId, tenantId, deletedAt: null },
+    select: { id: true, projectId: true },
+  });
+
+  if (!submittal) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const attachment = await prisma.submittalAttachment.create({
+    data: {
+      tenantId,
+      submittalId: submittal.id,
+      fileName,
+      fileUrl,
+      fileType,
+      fileSize,
+      description: description || null,
+      uploadedBy: userId,
+    },
+    include: {
+      uploader: { select: { id: true, name: true } },
+    },
+  });
+
+  return {
+    data: {
+      ...attachment,
+      downloadUrl: `/api/v1/submittals/${submittal.id}/attachments/${attachment.id}/download`,
+    },
+  };
+};
+
+export const getSubmittalAttachments = async (
+  submittalId: string,
+  tenantId: string,
+) => {
+  const submittal = await prisma.submittal.findFirst({
+    where: { id: submittalId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!submittal) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const attachments = await prisma.submittalAttachment.findMany({
+    where: { submittalId, tenantId, deletedAt: null },
+    include: {
+      uploader: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return {
+    data: attachments.map((att) => ({
+      ...att,
+      downloadUrl: `/api/v1/submittals/${submittalId}/attachments/${att.id}/download`,
+      fileUrl:
+        att.fileUrl.startsWith("http://") || att.fileUrl.startsWith("https://")
+          ? att.fileUrl
+          : `/api/v1/submittals/${submittalId}/attachments/${att.id}/download`,
+    })),
+  };
+};
+
+export const getSubmittalAttachmentFileStream = async (params: {
+  submittalId: string;
+  attachmentId: string;
+  tenantId: string;
+}) => {
+  const { submittalId, attachmentId, tenantId } = params;
+
+  const attachment = await prisma.submittalAttachment.findFirst({
+    where: { id: attachmentId, submittalId, tenantId, deletedAt: null },
+  });
+
+  if (!attachment) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (
+    attachment.fileUrl.startsWith("http://") ||
+    attachment.fileUrl.startsWith("https://")
+  ) {
+    return {
+      data: {
+        redirectUrl: attachment.fileUrl,
+        filename: attachment.fileName,
+        mimeType: attachment.fileType,
+        sizeBytes: attachment.fileSize,
+      },
+    };
+  }
+
+  const stream = await storageService.getFileStream(attachment.fileUrl);
+
+  return {
+    data: {
+      stream,
+      filename: attachment.fileName,
+      mimeType: attachment.fileType,
+      sizeBytes: attachment.fileSize,
+    },
+  };
+};
+
+export const deleteSubmittalAttachment = async (params: {
+  submittalId: string;
+  attachmentId: string;
+  tenantId: string;
+  userId?: string;
+}) => {
+  const { submittalId, attachmentId, tenantId } = params;
+
+  const attachment = await prisma.submittalAttachment.findFirst({
+    where: { id: attachmentId, submittalId, tenantId, deletedAt: null },
+  });
+
+  if (!attachment) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  await prisma.submittalAttachment.updateMany({
+    where: { id: attachmentId, submittalId, tenantId },
+    data: { deletedAt: new Date() },
+  });
+
+  return { data: { success: true } };
 };

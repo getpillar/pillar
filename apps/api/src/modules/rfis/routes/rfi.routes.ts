@@ -9,6 +9,8 @@ import {
   RfiDetailQuerySchema,
   RfiResponseQuerySchema,
   BallInCourtParamSchema,
+  CreateRfiAttachmentSchema,
+  RfiAttachmentParamSchema,
 } from "@pillar/shared";
 import {
   idParamSchema,
@@ -460,6 +462,187 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
           "INVALID_STATE",
           "Only draft RFIs can be deleted. Use void instead.",
         );
+      }
+
+      return sendNoContent(reply);
+    },
+  );
+
+  // RFI Attachments
+
+  // Upload or create RFI attachment
+  fastify.post(
+    "/:id/attachments",
+    {
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+      schema: {
+        tags: rfiTags,
+        summary: "Upload RFI Attachment",
+        description:
+          "Upload a file or register an attachment for an RFI. Supports multipart/form-data with a file and optional description, or JSON payload.",
+        params: idParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      if (typeof request.isMultipart === "function" && request.isMultipart()) {
+        const fileData = await request.file();
+        if (!fileData) {
+          return sendBadRequest(
+            reply,
+            "MISSING_FILE",
+            "File is required for upload",
+          );
+        }
+
+        const fields: Record<string, string> = {};
+        for (const [key, field] of Object.entries(fileData.fields)) {
+          if (field && typeof field === "object" && "value" in field) {
+            fields[key] = String(field.value);
+          }
+        }
+
+        const result = await RFIService.uploadRFIAttachment({
+          rfiId: id,
+          tenantId,
+          userId,
+          filename: fileData.filename,
+          mimetype: fileData.mimetype,
+          stream: fileData.file,
+          description: fields.description,
+        });
+
+        if (result.error === "NOT_FOUND") {
+          return sendNotFound(reply, "RFI");
+        }
+
+        return sendCreated(reply, result.data);
+      }
+
+      // JSON body support
+      const body = CreateRfiAttachmentSchema.parse(request.body);
+      const result = await RFIService.createRFIAttachment({
+        rfiId: id,
+        tenantId,
+        userId,
+        ...body,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
+
+      return sendCreated(reply, result.data);
+    },
+  );
+
+  // List attachments for an RFI
+  fastify.get(
+    "/:id/attachments",
+    {
+      schema: {
+        tags: rfiTags,
+        summary: "List RFI Attachments",
+        description: "Retrieve all active attachments for an RFI.",
+        params: idParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+
+      const result = await RFIService.getRFIAttachments(id, tenantId);
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "RFI");
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // Download an RFI attachment
+  fastify.get(
+    "/:id/attachments/:attachmentId/download",
+    {
+      schema: {
+        tags: rfiTags,
+        summary: "Download RFI Attachment",
+        description: "Download the physical file of an RFI attachment.",
+        params: RfiAttachmentParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id, attachmentId } = RfiAttachmentParamSchema.parse(
+        request.params,
+      );
+      const tenantId = requireTenantId(request);
+
+      const result = await RFIService.getRFIAttachmentFileStream({
+        rfiId: id,
+        attachmentId,
+        tenantId,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Attachment");
+      }
+
+      const { stream, redirectUrl, filename, mimeType } = result.data;
+
+      if (redirectUrl) {
+        return reply.redirect(redirectUrl);
+      }
+
+      if (!stream) {
+        return sendNotFound(reply, "Physical File");
+      }
+
+      reply.header("Content-Type", mimeType);
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="${encodeURIComponent(filename)}"`,
+      );
+
+      return reply.send(stream);
+    },
+  );
+
+  // Delete an RFI attachment
+  fastify.delete(
+    "/:id/attachments/:attachmentId",
+    {
+      preHandler: [
+        requireRoles([Role.Owner, Role.Admin, Role.Manager, Role.Member]),
+      ],
+      schema: {
+        tags: rfiTags,
+        summary: "Delete RFI Attachment",
+        description: "Soft-delete an attachment from an RFI.",
+        params: RfiAttachmentParamSchema,
+      },
+    },
+    async (request, reply) => {
+      const { id, attachmentId } = RfiAttachmentParamSchema.parse(
+        request.params,
+      );
+      const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
+
+      const result = await RFIService.deleteRFIAttachment({
+        rfiId: id,
+        attachmentId,
+        tenantId,
+        userId,
+      });
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Attachment");
       }
 
       return sendNoContent(reply);

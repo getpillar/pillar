@@ -182,6 +182,26 @@ export function useSubmittalDetail() {
     },
   });
 
+  const uploadAttachmentMutation = useMutation({
+    mutationFn: ({ file, description }: { file: File; description?: string }) =>
+      submittalsApi.uploadAttachment(submittalId!, file, description),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: submittalKeys.detail(submittalId!),
+      });
+    },
+  });
+
+  const deleteAttachmentMutation = useMutation({
+    mutationFn: (attachmentId: string) =>
+      submittalsApi.deleteAttachment(submittalId!, attachmentId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: submittalKeys.detail(submittalId!),
+      });
+    },
+  });
+
   const submittal = detailQuery.data;
 
   const handleOpenActionModal = (stepId: string) => {
@@ -225,6 +245,8 @@ export function useSubmittalDetail() {
     revisionMutation,
     addDistMutation,
     removeDistMutation,
+    uploadAttachmentMutation,
+    deleteAttachmentMutation,
     handleOpenActionModal,
     handleTakeAction,
     handleAddDistribution,

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import type { RfiAttachment } from "@pillar/shared";
 import {
   ArrowLeft,
   FileQuestion,
@@ -7,6 +8,11 @@ import {
   CheckCircle2,
   Send,
   MessageSquare,
+  Paperclip,
+  Upload,
+  Trash2,
+  FileText,
+  Loader2,
 } from "lucide-react";
 import {
   MentionTextarea,
@@ -27,6 +33,8 @@ export function RFIDetailPage() {
     isLoading,
     rfi,
     respondMutation,
+    uploadAttachmentMutation,
+    deleteAttachmentMutation,
     getStatusStyle,
   } = useRFIDetail();
 
@@ -250,6 +258,75 @@ export function RFIDetailPage() {
                 </span>
               </div>
             </div>
+          </div>
+
+          {/* Attachments Card */}
+          <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xs tracking-[0.2em] text-[#A68B5B] uppercase flex items-center gap-2">
+                <Paperclip className="h-3.5 w-3.5 text-[#A68B5B]" />
+                Attachments ({rfi.attachments?.length || 0})
+              </h2>
+              <label className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] bg-[#1A1A1A] hover:bg-[#252525] text-[#E1E1E1] border border-[#333333] rounded transition-colors">
+                <Upload className="h-3 w-3 text-[#A68B5B]" />
+                <span>Upload</span>
+                <input
+                  type="file"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      uploadAttachmentMutation.mutate({ file });
+                      e.target.value = "";
+                    }
+                  }}
+                  disabled={uploadAttachmentMutation.isPending}
+                />
+              </label>
+            </div>
+
+            {uploadAttachmentMutation.isPending && (
+              <div className="flex items-center gap-2 text-xs text-[#A68B5B] py-2">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                <span>Uploading file...</span>
+              </div>
+            )}
+
+            {!rfi.attachments || rfi.attachments.length === 0 ? (
+              <p className="text-xs text-[#4A5568] italic">
+                No attachments uploaded.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {rfi.attachments.map((att: RfiAttachment) => (
+                  <div
+                    key={att.id}
+                    className="flex items-center justify-between p-2.5 bg-[#111111] border border-[#1E1E1E] rounded text-xs group hover:border-[#333333] transition-colors"
+                  >
+                    <a
+                      href={att.fileUrl || att.downloadUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-2 truncate text-[#E1E1E1] hover:text-[#A68B5B] transition-colors flex-1 mr-2"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-[#A68B5B] shrink-0" />
+                      <span className="truncate">{att.fileName}</span>
+                      <span className="text-[10px] text-[#4A5568] shrink-0">
+                        ({(att.fileSize / 1024).toFixed(1)} KB)
+                      </span>
+                    </a>
+                    <button
+                      onClick={() => deleteAttachmentMutation.mutate(att.id)}
+                      disabled={deleteAttachmentMutation.isPending}
+                      title="Delete attachment"
+                      className="text-[#4A5568] hover:text-[#9E534F] p-1 rounded transition-colors shrink-0"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] p-6">
