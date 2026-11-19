@@ -106,12 +106,39 @@ export class StorageService {
     return this.driver;
   }
 
+  getBaseDir(): string {
+    return this.baseDir;
+  }
+
   getBucket(): string {
     return this.bucket;
   }
 
   getS3Client(): S3Client | null {
     return this.s3Client;
+  }
+
+  /**
+   * Asserts that a relative path stays securely within baseDir and cannot escape via traversal
+   */
+  assertSafePath(relativePath: string): string {
+    const cleanKey = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
+    if (cleanKey.includes("\0")) {
+      throw new Error(
+        "INVALID_PATH: Null bytes are not allowed in storage path",
+      );
+    }
+    const resolvedBase = path.resolve(this.baseDir);
+    const resolvedPath = path.resolve(this.baseDir, cleanKey);
+    if (
+      !resolvedPath.startsWith(resolvedBase + path.sep) &&
+      resolvedPath !== resolvedBase
+    ) {
+      throw new Error(
+        `INVALID_PATH: Path traversal attempt detected: ${relativePath}`,
+      );
+    }
+    return resolvedPath;
   }
 
   private ensureDirectoryExists(dirPath: string) {
@@ -181,7 +208,7 @@ export class StorageService {
     }
 
     // Local filesystem driver
-    const fullPath = path.join(this.baseDir, relativePath);
+    const fullPath = this.assertSafePath(relativePath);
     const parentDir = path.dirname(fullPath);
     this.ensureDirectoryExists(parentDir);
 
@@ -200,10 +227,97 @@ export class StorageService {
   }
 
   /**
+   * Save an arbitrary readable stream directly to a relative storage path (for local uploads)
+   */
+  async saveStream(
+    relativePath: string,
+    stream: Readable,
+    mimeType = "application/octet-stream",
+  ): Promise<{ storagePath: string; sizeBytes: number }> {
+    const normalizedKey = relativePath.replace(/\\/g, "/");
+    const fullPath = this.assertSafePath(normalizedKey);
+
+    if (this.driver === "s3" && this.s3Client) {
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const buffer = Buffer.concat(chunks);
+
+      await this.s3Client.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: normalizedKey,
+          Body: buffer,
+          ContentLength: buffer.length,
+          ContentType: mimeType,
+        }),
+      );
+
+      return {
+        storagePath: normalizedKey,
+        sizeBytes: buffer.length,
+      };
+    }
+
+    const parentDir = path.dirname(fullPath);
+    this.ensureDirectoryExists(parentDir);
+
+    let bytesWritten = 0;
+    stream.on("data", (chunk: Buffer) => {
+      bytesWritten += chunk.length;
+    });
+
+    const writeStream = fs.createWriteStream(fullPath);
+    await pipeline(stream, writeStream);
+
+    return {
+      storagePath: normalizedKey,
+      sizeBytes: bytesWritten,
+    };
+  }
+
+  /**
+   * Get metadata and stat information for a stored file
+   */
+  async getFileMetadata(relativePath: string): Promise<{
+    sizeBytes: number;
+    lastModified?: Date;
+    mimeType?: string;
+  }> {
+    const normalizedKey = relativePath.replace(/\\/g, "/");
+    const fullPath = this.assertSafePath(normalizedKey);
+
+    if (this.driver === "s3" && this.s3Client) {
+      const response = await this.s3Client.send(
+        new HeadObjectCommand({
+          Bucket: this.bucket,
+          Key: normalizedKey,
+        }),
+      );
+      return {
+        sizeBytes: response.ContentLength || 0,
+        lastModified: response.LastModified,
+        mimeType: response.ContentType,
+      };
+    }
+
+    if (!fs.existsSync(fullPath)) {
+      throw new Error(`FILE_NOT_FOUND: ${relativePath}`);
+    }
+    const stat = await fs.promises.stat(fullPath);
+    return {
+      sizeBytes: stat.size,
+      lastModified: stat.mtime,
+    };
+  }
+
+  /**
    * Get a readable stream for a stored file
    */
   async getFileStream(relativePath: string): Promise<Readable> {
     const normalizedKey = relativePath.replace(/\\/g, "/");
+    const fullPath = this.assertSafePath(normalizedKey);
 
     if (this.driver === "s3" && this.s3Client) {
       try {
@@ -233,7 +347,6 @@ export class StorageService {
       }
     }
 
-    const fullPath = path.join(this.baseDir, relativePath);
     if (!fs.existsSync(fullPath)) {
       throw new Error(`FILE_NOT_FOUND: ${relativePath}`);
     }
@@ -245,6 +358,7 @@ export class StorageService {
    */
   async fileExists(relativePath: string): Promise<boolean> {
     const normalizedKey = relativePath.replace(/\\/g, "/");
+    const fullPath = this.assertSafePath(normalizedKey);
 
     if (this.driver === "s3" && this.s3Client) {
       try {
@@ -271,7 +385,6 @@ export class StorageService {
       }
     }
 
-    const fullPath = path.join(this.baseDir, relativePath);
     return fs.existsSync(fullPath);
   }
 
@@ -280,6 +393,7 @@ export class StorageService {
    */
   async deleteFile(relativePath: string): Promise<boolean> {
     const normalizedKey = relativePath.replace(/\\/g, "/");
+    const fullPath = this.assertSafePath(normalizedKey);
 
     if (this.driver === "s3" && this.s3Client) {
       try {
@@ -295,7 +409,6 @@ export class StorageService {
       }
     }
 
-    const fullPath = path.join(this.baseDir, relativePath);
     if (fs.existsSync(fullPath)) {
       await fs.promises.unlink(fullPath);
       return true;
@@ -323,6 +436,7 @@ export class StorageService {
     mimeType = "application/octet-stream",
   ): Promise<{ storagePath: string; sizeBytes: number }> {
     const normalizedKey = relativePath.replace(/\\/g, "/");
+    const fullPath = this.assertSafePath(normalizedKey);
 
     if (this.driver === "s3" && this.s3Client) {
       await this.s3Client.send(
@@ -340,7 +454,6 @@ export class StorageService {
       };
     }
 
-    const fullPath = path.join(this.baseDir, relativePath);
     const parentDir = path.dirname(fullPath);
     this.ensureDirectoryExists(parentDir);
 
