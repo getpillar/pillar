@@ -8,6 +8,7 @@ import {
   Eye,
   Plus,
   Trash2,
+  DollarSign,
 } from "lucide-react";
 import { formatCurrency, type PaymentApplication } from "@pillar/shared";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -33,11 +34,22 @@ export function PaymentApplicationsPage() {
     applications,
     createMutation,
     updateStatusMutation,
+    payMutation,
   } = usePaymentApplications();
 
   const [selectedApp, setSelectedApp] = useState<PaymentApplication | null>(
     null,
   );
+  const [payingApp, setPayingApp] = useState<PaymentApplication | null>(null);
+  const [payMethod, setPayMethod] = useState<
+    "check" | "ach" | "wire" | "credit_card" | "other"
+  >("check");
+  const [payReference, setPayReference] = useState("");
+  const [payDate, setPayDate] = useState(
+    new Date().toISOString().split("T")[0],
+  );
+  const [payAmount, setPayAmount] = useState<number>(0);
+  const [payNotes, setPayNotes] = useState("");
 
   // Form State for Application Creation
   const [appNumber, setAppNumber] = useState(1);
@@ -299,6 +311,22 @@ export function PaymentApplicationsPage() {
                           title="Approve"
                         >
                           <CheckCircle className="h-4 w-4" />
+                        </button>
+                      )}
+                      {app.status === "approved" && (
+                        <button
+                          onClick={() => {
+                            setPayingApp(app);
+                            setPayAmount(app.currentPaymentDue);
+                            setPayReference("");
+                            setPayMethod("check");
+                            setPayDate(new Date().toISOString().split("T")[0]);
+                            setPayNotes("");
+                          }}
+                          className="text-emerald-400 hover:text-emerald-300 flex items-center"
+                          title="Record Payment"
+                        >
+                          <DollarSign className="h-4 w-4" />
                         </button>
                       )}
                       <button
@@ -658,6 +686,146 @@ export function PaymentApplicationsPage() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Record Payment Modal (FIN-03) */}
+      {payingApp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overflow-x-hidden bg-black/70 p-4">
+          <div className="relative w-full max-w-lg rounded-lg bg-[#111111] p-6 shadow-xl border border-gray-800 text-white">
+            <h3 className="mb-2 text-xl font-bold text-white flex items-center gap-2">
+              <DollarSign className="h-5 w-5 text-emerald-400" />
+              Record Payment — App #{payingApp.applicationNumber}
+            </h3>
+            <p className="mb-4 text-xs text-[#718096]">
+              Record payment disbursement for Application #
+              {payingApp.applicationNumber}. This posts a disbursement debit to
+              the general ledger and triggers an unconditional progress lien
+              waiver.
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!payReference.trim()) return;
+                payMutation.mutate(
+                  {
+                    id: payingApp.id,
+                    data: {
+                      paymentMethod: payMethod,
+                      paymentReference: payReference.trim(),
+                      paymentDate: new Date(payDate).toISOString(),
+                      amount: payAmount > 0 ? payAmount : undefined,
+                      notes: payNotes.trim() || undefined,
+                    },
+                  },
+                  {
+                    onSuccess: () => setPayingApp(null),
+                  },
+                );
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-medium text-[#718096] mb-1">
+                  Payment Method
+                </label>
+                <select
+                  value={payMethod}
+                  onChange={(e) =>
+                    setPayMethod(
+                      e.target.value as
+                        | "check"
+                        | "ach"
+                        | "wire"
+                        | "credit_card"
+                        | "other",
+                    )
+                  }
+                  className="w-full rounded bg-[#1A1A1A] border border-gray-700 p-2 text-sm text-white focus:border-[#A68B5B] focus:outline-none"
+                >
+                  <option value="check">Check</option>
+                  <option value="ach">ACH Transfer</option>
+                  <option value="wire">Wire Transfer</option>
+                  <option value="credit_card">Credit Card</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#718096] mb-1">
+                  Reference / Check Number *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. CHK-1004 or ACH-884920"
+                  value={payReference}
+                  onChange={(e) => setPayReference(e.target.value)}
+                  className="w-full rounded bg-[#1A1A1A] border border-gray-700 p-2 text-sm text-white focus:border-[#A68B5B] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#718096] mb-1">
+                    Payment Date
+                  </label>
+                  <input
+                    type="date"
+                    value={payDate}
+                    onChange={(e) => setPayDate(e.target.value)}
+                    className="w-full rounded bg-[#1A1A1A] border border-gray-700 p-2 text-sm text-white focus:border-[#A68B5B] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#718096] mb-1">
+                    Amount Paid ($)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={payAmount}
+                    onChange={(e) =>
+                      setPayAmount(parseFloat(e.target.value) || 0)
+                    }
+                    className="w-full rounded bg-[#1A1A1A] border border-gray-700 p-2 text-sm text-white focus:border-[#A68B5B] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#718096] mb-1">
+                  Notes (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Cleared through operating account"
+                  value={payNotes}
+                  onChange={(e) => setPayNotes(e.target.value)}
+                  className="w-full rounded bg-[#1A1A1A] border border-gray-700 p-2 text-sm text-white focus:border-[#A68B5B] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-gray-800">
+                <button
+                  type="button"
+                  onClick={() => setPayingApp(null)}
+                  className="rounded bg-gray-800 px-4 py-2 text-xs text-white hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={payMutation.isPending || !payReference.trim()}
+                  className="rounded bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  {payMutation.isPending ? "Recording..." : "Confirm Payment"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -45,6 +45,9 @@ vi.mock("@pillar/database", () => {
       financialLedgerRecord: {
         create: vi.fn(),
       },
+      tenantMembership: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
     },
     runInTransaction: vi.fn((cb) => cb(prisma)),
     Prisma: {
@@ -53,6 +56,10 @@ vi.mock("@pillar/database", () => {
     },
   };
 });
+
+vi.mock("@/common/integrations/notifications.js", () => ({
+  notifyUsers: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("@/common/queues.js", () => ({
   reportsQueue: {
@@ -496,6 +503,331 @@ describe("Payment Application Service", () => {
       expect(result.data.applicationNumber).toBe(2);
       expect(result.data.lineItems![0]!.workCompletedFromPrevious).toBe(4000);
       expect(result.data.lineItems![0]!.workCompletedThisPeriod).toBe(0);
+    });
+  });
+
+  describe("payPaymentApplication", () => {
+    const mockDecimal = (val: number) => ({ toNumber: () => val });
+
+    it("should successfully record payment disbursement, update status to paid, post ledger debit, and create unconditional lien waiver", async () => {
+      const { reportsQueue } = await import("@/common/queues.js");
+      const { notifyUsers } =
+        await import("@/common/integrations/notifications.js");
+
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        subcontractorId: "sub-1",
+        applicationNumber: 3,
+        status: "approved",
+        periodStart: new Date(),
+        periodEnd: new Date(),
+        originalContractSum: mockDecimal(50000),
+        netChangeByChangeOrders: mockDecimal(0),
+        contractSumToDate: mockDecimal(50000),
+        totalCompletedAndStored: mockDecimal(25000),
+        retainagePercentage: mockDecimal(10),
+        totalRetainage: mockDecimal(2500),
+        totalEarnedLessRetainage: mockDecimal(22500),
+        lessPreviousCertificates: mockDecimal(10000),
+        currentPaymentDue: mockDecimal(12500),
+        balanceToFinish: mockDecimal(27500),
+        lineItems: [],
+        deletedAt: null,
+      };
+
+      const mockPaid = {
+        ...mockExisting,
+        status: "paid",
+        paidAt: new Date("2026-06-15T12:00:00Z"),
+        paymentMethod: "ach",
+        paymentReference: "ACH-994821",
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+      vi.mocked(prisma.paymentApplication.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+      vi.mocked(prisma.paymentApplication.findFirst).mockResolvedValue(
+        mockPaid as any,
+      );
+      vi.mocked(prisma.lienWaiver.create).mockResolvedValue({
+        id: "waiver-uncond-1",
+      } as any);
+      vi.mocked(prisma.tenantMembership.findMany).mockResolvedValue([
+        { userId: "pm-1" },
+      ] as any);
+
+      const result = await PaymentApplicationService.payPaymentApplication(
+        "app-1",
+        tenantId,
+        {
+          paymentMethod: "ach",
+          paymentReference: "ACH-994821",
+          paymentDate: "2026-06-15T12:00:00Z",
+          notes: "Approved and settled via corporate ACH",
+        },
+        "user-cfo-1",
+      );
+
+      expect(result.data?.status).toBe("paid");
+      expect(result.data?.paymentMethod).toBe("ach");
+      expect(result.data?.paymentReference).toBe("ACH-994821");
+
+      // Verify DB update
+      expect(prisma.paymentApplication.updateMany).toHaveBeenCalledWith({
+        where: { id: "app-1", tenantId, deletedAt: null, status: "approved" },
+        data: {
+          status: "paid",
+          paidAt: new Date("2026-06-15T12:00:00Z"),
+          paymentMethod: "ach",
+          paymentReference: "ACH-994821",
+        },
+      });
+
+      // Verify General Ledger Entry
+      expect(prisma.financialLedgerRecord.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenantId,
+          projectId,
+          amount: 12500,
+          entryType: "DEBIT",
+          sourceCategory: "PAYMENT_APPLICATION",
+          sourceId: "app-1",
+          description:
+            "Payment disbursement for Payment Application #3 via ACH (Ref: ACH-994821)",
+          metadata: expect.objectContaining({
+            paymentApplicationId: "app-1",
+            applicationNumber: 3,
+            paymentMethod: "ach",
+            paymentReference: "ACH-994821",
+            paidAmount: 12500,
+          }),
+          recordedBy: "user-cfo-1",
+        }),
+      });
+
+      // Verify Unconditional Lien Waiver Creation
+      expect(prisma.lienWaiver.create).toHaveBeenCalledWith({
+        data: {
+          tenantId,
+          projectId,
+          type: "UNCONDITIONAL",
+          status: "PENDING_SIGNATURE",
+          amount: 12500,
+        },
+      });
+
+      // Verify Background PDF Generation Enqueued
+      expect(reportsQueue.add).toHaveBeenCalledWith(
+        "generate-lien-waiver",
+        expect.objectContaining({
+          tenantId,
+          projectId,
+          waiverId: "waiver-uncond-1",
+          type: "UNCONDITIONAL",
+          amount: 12500,
+        }),
+      );
+
+      // Verify Notification Dispatched
+      expect(notifyUsers).toHaveBeenCalledWith(
+        prisma,
+        expect.objectContaining({
+          tenantId,
+          actorId: "user-cfo-1",
+          userIds: ["pm-1"],
+          type: "payment_application_paid",
+        }),
+      );
+    });
+
+    it("accepts checkNumber as alternative to paymentReference", async () => {
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        applicationNumber: 1,
+        status: "approved",
+        currentPaymentDue: mockDecimal(5000),
+        deletedAt: null,
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+      vi.mocked(prisma.paymentApplication.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+      vi.mocked(prisma.paymentApplication.findFirst).mockResolvedValue({
+        ...mockExisting,
+        status: "paid",
+        paymentMethod: "check",
+        paymentReference: "CHK-7788",
+        paidAt: new Date(),
+      } as any);
+
+      const result = await PaymentApplicationService.payPaymentApplication(
+        "app-1",
+        tenantId,
+        {
+          paymentMethod: "check",
+          checkNumber: "CHK-7788",
+        },
+      );
+
+      expect(result.data?.status).toBe("paid");
+      expect(result.data?.paymentReference).toBe("CHK-7788");
+      expect(prisma.paymentApplication.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            paymentReference: "CHK-7788",
+          }),
+        }),
+      );
+    });
+
+    it("rejects recording payment on application not in approved status", async () => {
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        status: "submitted",
+        deletedAt: null,
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+
+      const result = await PaymentApplicationService.payPaymentApplication(
+        "app-1",
+        tenantId,
+        {
+          paymentReference: "CHK-1001",
+        },
+      );
+
+      expect(result.error).toBe("INVALID_STATUS_TRANSITION");
+      expect(result.message).toContain("Cannot transition payment application");
+      expect(prisma.paymentApplication.updateMany).not.toHaveBeenCalled();
+      expect(prisma.financialLedgerRecord.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects recording payment if already in paid terminal state", async () => {
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        applicationNumber: 2,
+        status: "paid",
+        deletedAt: null,
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+
+      const result = await PaymentApplicationService.payPaymentApplication(
+        "app-1",
+        tenantId,
+        {
+          paymentReference: "CHK-1001",
+        },
+      );
+
+      expect(result.error).toBe("ALREADY_PAID");
+      expect(result.message).toContain("already been marked as paid");
+      expect(prisma.paymentApplication.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("returns NOT_FOUND if payment application does not exist or is soft-deleted", async () => {
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(null);
+
+      const result = await PaymentApplicationService.payPaymentApplication(
+        "non-existent",
+        tenantId,
+        { paymentReference: "CHK-1001" },
+      );
+
+      expect(result.error).toBe("NOT_FOUND");
+    });
+
+    it("rejects payment if neither paymentReference nor checkNumber is supplied", async () => {
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        status: "approved",
+        deletedAt: null,
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+
+      const result = await PaymentApplicationService.payPaymentApplication(
+        "app-1",
+        tenantId,
+        { paymentMethod: "check" },
+      );
+
+      expect(result.error).toBe("BAD_REQUEST");
+      expect(result.message).toContain(
+        "payment reference or check number is required",
+      );
+    });
+
+    it("updatePaymentApplicationStatus delegates to payPaymentApplication when status is paid", async () => {
+      const mockExisting = {
+        id: "app-1",
+        tenantId,
+        projectId,
+        applicationNumber: 1,
+        status: "approved",
+        currentPaymentDue: mockDecimal(8000),
+        deletedAt: null,
+      };
+
+      vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+        mockExisting as any,
+      );
+      vi.mocked(prisma.paymentApplication.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
+      vi.mocked(prisma.paymentApplication.findFirst).mockResolvedValue({
+        ...mockExisting,
+        status: "paid",
+        paymentMethod: "wire",
+        paymentReference: "WIRE-9900",
+        paidAt: new Date(),
+      } as any);
+
+      const result =
+        await PaymentApplicationService.updatePaymentApplicationStatus(
+          "app-1",
+          tenantId,
+          "paid",
+          "user-1",
+          {
+            paymentMethod: "wire",
+            paymentReference: "WIRE-9900",
+          },
+        );
+
+      expect(result.data?.status).toBe("paid");
+      expect(prisma.financialLedgerRecord.create).toHaveBeenCalled();
+      expect(prisma.lienWaiver.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            type: "UNCONDITIONAL",
+            amount: 8000,
+          }),
+        }),
+      );
     });
   });
 });

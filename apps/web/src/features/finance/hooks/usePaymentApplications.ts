@@ -43,6 +43,21 @@ export function usePaymentApplications() {
     },
   });
 
+  const payMutation = useMutation({
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: import("@pillar/shared").PayPaymentApplication;
+    }) => PaymentApplicationAPI.pay(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: financeKeys.paymentApplications(projectId!),
+      });
+    },
+  });
+
   const rawData = appsData?.data;
   const applications = Array.isArray(rawData)
     ? rawData
@@ -77,5 +92,6 @@ export function usePaymentApplications() {
     pagination,
     createMutation,
     updateStatusMutation,
+    payMutation,
   };
 }

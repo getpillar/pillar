@@ -18,6 +18,7 @@ vi.mock("@/modules/finance/services/payment-application.service.js", () => ({
   getPaymentApplicationById: vi.fn(),
   createPaymentApplication: vi.fn(),
   updatePaymentApplicationStatus: vi.fn(),
+  payPaymentApplication: vi.fn(),
   generatePaymentApplicationPdf: vi.fn(),
 }));
 
@@ -387,6 +388,7 @@ describe("Payment Application Routes — Tenant, Auth, Validation & Services", (
         mockTenantId,
         "approved",
         mockUserId,
+        { status: "approved" },
       );
     });
   });
@@ -451,6 +453,154 @@ describe("Payment Application Routes — Tenant, Auth, Validation & Services", (
       expect(
         PaymentApplicationService.generatePaymentApplicationPdf,
       ).toHaveBeenCalledWith(mockPayAppId, mockTenantId);
+    });
+  });
+
+  describe("POST /finance/payment-applications/:id/pay", () => {
+    const validPayPayload = {
+      paymentMethod: "check",
+      paymentReference: "CHK-1004",
+      paymentDate: "2026-06-20T10:00:00.000Z",
+      amount: 12500,
+      notes: "Operating account check issued",
+    };
+
+    it("rejects payment request without tenant context (400 NO_TENANT)", async () => {
+      currentTenantId = undefined;
+      currentUserId = mockUserId;
+      currentPermissions = [Permission.MANAGE_PAYMENTS];
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/finance/payment-applications/${mockPayAppId}/pay`,
+        payload: validPayPayload,
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("NO_TENANT");
+      expect(
+        PaymentApplicationService.payPaymentApplication,
+      ).not.toHaveBeenCalled();
+    });
+
+    it("rejects payment request without MANAGE_PAYMENTS permission (403 FORBIDDEN)", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentPermissions = [];
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/finance/payment-applications/${mockPayAppId}/pay`,
+        payload: validPayPayload,
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(
+        PaymentApplicationService.payPaymentApplication,
+      ).not.toHaveBeenCalled();
+    });
+
+    it("rejects request if both paymentReference and checkNumber are omitted (400 VALIDATION_ERROR)", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentPermissions = [Permission.MANAGE_PAYMENTS];
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/finance/payment-applications/${mockPayAppId}/pay`,
+        payload: {
+          paymentMethod: "check",
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(
+        PaymentApplicationService.payPaymentApplication,
+      ).not.toHaveBeenCalled();
+    });
+
+    it("returns 404 when payment application does not exist", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentPermissions = [Permission.MANAGE_PAYMENTS];
+
+      vi.mocked(
+        PaymentApplicationService.payPaymentApplication,
+      ).mockResolvedValueOnce({
+        error: "NOT_FOUND",
+      } as any);
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/finance/payment-applications/${mockPayAppId}/pay`,
+        payload: validPayPayload,
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json().error.code).toBe("NOT_FOUND");
+    });
+
+    it("returns 400 when payment application is not in approved status", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentPermissions = [Permission.MANAGE_PAYMENTS];
+
+      vi.mocked(
+        PaymentApplicationService.payPaymentApplication,
+      ).mockResolvedValueOnce({
+        error: "INVALID_STATUS_TRANSITION",
+        message: "Cannot transition from draft to paid",
+      } as any);
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/finance/payment-applications/${mockPayAppId}/pay`,
+        payload: validPayPayload,
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("INVALID_STATUS_TRANSITION");
+    });
+
+    it("records payment disbursement successfully (200 OK)", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentPermissions = [Permission.MANAGE_PAYMENTS];
+
+      const mockPaidResult = {
+        id: mockPayAppId,
+        status: "paid",
+        paidAt: "2026-06-20T10:00:00.000Z",
+        paymentMethod: "check",
+        paymentReference: "CHK-1004",
+      };
+
+      vi.mocked(
+        PaymentApplicationService.payPaymentApplication,
+      ).mockResolvedValueOnce({
+        data: mockPaidResult as any,
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/finance/payment-applications/${mockPayAppId}/pay`,
+        payload: validPayPayload,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data.status).toBe("paid");
+      expect(res.json().data.paymentReference).toBe("CHK-1004");
+      expect(
+        PaymentApplicationService.payPaymentApplication,
+      ).toHaveBeenCalledWith(
+        mockPayAppId,
+        mockTenantId,
+        expect.objectContaining({
+          paymentMethod: "check",
+          paymentReference: "CHK-1004",
+        }),
+        mockUserId,
+      );
     });
   });
 });
