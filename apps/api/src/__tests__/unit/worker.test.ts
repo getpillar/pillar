@@ -80,7 +80,38 @@ vi.mock("@pillar/database", () => ({
     lienWaiver: { updateMany: vi.fn() },
     ownerWeeklyReport: { updateMany: vi.fn() },
     tenant: { findMany: vi.fn().mockResolvedValue([{ id: "t1" }]) },
-    erpConnection: { updateMany: vi.fn() },
+    erpConnection: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: "conn-1",
+        tenantId: "t1",
+        provider: "quickbooks_online",
+        status: "connected",
+        lastSyncErrorCount: 0,
+      }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    erpEntityMapping: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: "map-1",
+        tenantId: "t1",
+        erpConnectionId: "conn-1",
+        entityType: "invoice",
+        internalId: "inv-internal-1",
+        externalId: "inv-100",
+      }),
+      create: vi.fn().mockResolvedValue({ id: "map-1" }),
+      update: vi.fn().mockResolvedValue({ id: "map-1" }),
+    },
+    erpSyncLog: {
+      create: vi.fn().mockResolvedValue({ id: "log-1" }),
+    },
+    vendorInvoice: {
+      findFirst: vi.fn().mockResolvedValue({
+        id: "inv-internal-1",
+        tenantId: "t1",
+        invoiceNumber: "inv-100",
+      }),
+    },
   },
   tenantContext: {
     run: vi.fn((_ctx, fn) => fn()),
