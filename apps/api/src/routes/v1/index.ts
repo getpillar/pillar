@@ -28,6 +28,7 @@ import {
   photoRoutes,
   revisionOverlayRoutes,
   documentApprovalBottleneckRoutes,
+  storageRoutes,
 } from "@/modules/documents/index.js";
 import {
   equipmentRoutes,
@@ -123,6 +124,9 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   // Stripe Webhooks (no auth required)
   await app.register(billingWebhookRoutes, { prefix: "/billing" });
+
+  // Storage Routes (Local file driver download and upload endpoints - GAP-02)
+  await app.register(storageRoutes, { prefix: "/storage" });
 
   // PROTECTED ROUTES (auth guard applied to all)
   await app.register(

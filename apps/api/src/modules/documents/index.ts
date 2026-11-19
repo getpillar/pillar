@@ -4,6 +4,7 @@ export * from "@/modules/documents/routes/document.routes.js";
 export * from "@/modules/documents/routes/photo.routes.js";
 export * from "@/modules/documents/routes/revision-overlay.routes.js";
 export * from "@/modules/documents/routes/document-approval-bottleneck.routes.js";
+export * from "@/modules/documents/routes/storage.routes.js";
 export * as BlueprintService from "@/modules/documents/services/blueprint.service.js";
 export * as DocumentVersionService from "@/modules/documents/services/document-version.service.js";
 export * as DocumentService from "@/modules/documents/services/document.service.js";
