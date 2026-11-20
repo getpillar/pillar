@@ -1,7 +1,26 @@
-import { prisma, type Prisma } from "@pillar/database";
+import { prisma, Prisma } from "@pillar/database";
 import type { TimecardSummary } from "@pillar/shared";
 import { isWithinGeofence } from "@/modules/labor/domain/geofence.rules.js";
 import type { ProjectTimecardsQuery } from "@/modules/labor/schemas/labor.schema.js";
+
+export type ClockInResult =
+  | {
+      error: "NOT_FOUND" | "BAD_REQUEST";
+      data?: never;
+    }
+  | {
+      error?: never;
+      data: {
+        id: string;
+        timecardId: string;
+        workerId: string;
+        projectId: string;
+        clockIn: string;
+        clockInAt: Date;
+        timecard: unknown;
+        entry: unknown;
+      };
+    };
 
 export const clockIn = async (params: {
   tenantId: string;
@@ -13,7 +32,7 @@ export const clockIn = async (params: {
   entryType?: string;
   clockIn?: string;
   location?: string;
-}) => {
+}): Promise<ClockInResult> => {
   const {
     tenantId,
     projectId,
@@ -52,64 +71,104 @@ export const clockIn = async (params: {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  let timecard = await prisma.timecard.findFirst({
-    where: {
-      tenantId,
-      workerId,
-      projectId,
-      cardDate: today,
-    },
-  });
+  const clockInAt = customClockIn ? new Date(customClockIn) : new Date();
 
-  if (!timecard) {
-    timecard = await prisma.timecard.create({
-      data: {
+  return await prisma.$transaction(async (tx) => {
+    // 1. Resolve or safely create timecard for today (guarded against concurrent insertion)
+    let timecard = await tx.timecard.findFirst({
+      where: {
         tenantId,
         workerId,
         projectId,
         cardDate: today,
+        deletedAt: null,
       },
     });
-  }
 
-  const existingEntry = await prisma.timecardEntry.findFirst({
-    where: {
-      timecardId: timecard.id,
-      clockOutAt: null,
-    },
+    if (!timecard) {
+      try {
+        timecard = await tx.timecard.create({
+          data: {
+            tenantId,
+            workerId,
+            projectId,
+            cardDate: today,
+          },
+        });
+      } catch (err: unknown) {
+        if (
+          err instanceof Prisma.PrismaClientKnownRequestError &&
+          err.code === "P2002"
+        ) {
+          timecard = await tx.timecard.findFirst({
+            where: {
+              tenantId,
+              workerId,
+              projectId,
+              cardDate: today,
+              deletedAt: null,
+            },
+          });
+          if (!timecard) throw err;
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    // 2. Active entry check (first layer of defense)
+    const existingEntry = await tx.timecardEntry.findFirst({
+      where: {
+        timecardId: timecard.id,
+        tenantId,
+        clockOutAt: null,
+        deletedAt: null,
+      },
+    });
+
+    if (existingEntry) {
+      return { error: "BAD_REQUEST" as const };
+    }
+
+    // 3. Insert active clock-in entry (second layer of defense via PostgreSQL partial unique index)
+    try {
+      const entry = await tx.timecardEntry.create({
+        data: {
+          timecardId: timecard.id,
+          tenantId,
+          clockInAt,
+          clockInLat: latitude !== undefined ? latitude : 0,
+          clockInLng: longitude !== undefined ? longitude : 0,
+          clockInAccuracy: accuracy,
+          clockInWithinFence: withinFence,
+          entryType,
+        },
+      });
+
+      return {
+        data: {
+          id: entry.id,
+          timecardId: timecard.id,
+          workerId: timecard.workerId,
+          projectId: timecard.projectId,
+          clockIn: entry.clockInAt.toISOString(),
+          clockInAt: entry.clockInAt,
+          timecard,
+          entry,
+        },
+      };
+    } catch (err: unknown) {
+      // Catch duplicate key violation from PostgreSQL partial unique index
+      // ("timecard_entries_active_clock_in_idx" on timecardId where clockOutAt IS NULL)
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2002"
+      ) {
+        return { error: "BAD_REQUEST" as const };
+      }
+      throw err;
+    }
   });
-
-  if (existingEntry) {
-    return { error: "BAD_REQUEST" };
-  }
-
-  const clockInAt = customClockIn ? new Date(customClockIn) : new Date();
-
-  const entry = await prisma.timecardEntry.create({
-    data: {
-      timecardId: timecard.id,
-      tenantId,
-      clockInAt,
-      clockInLat: latitude !== undefined ? latitude : 0,
-      clockInLng: longitude !== undefined ? longitude : 0,
-      clockInAccuracy: accuracy,
-      clockInWithinFence: withinFence,
-      entryType,
-    },
-  });
-
-  return {
-    data: {
-      id: entry.id,
-      timecardId: timecard.id,
-      workerId: timecard.workerId,
-      projectId: timecard.projectId,
-      clockIn: entry.clockInAt.toISOString(),
-      clockInAt: entry.clockInAt,
-      timecard,
-      entry,
-    },
-  };
 };
 
 export const clockOut = async (params: {
