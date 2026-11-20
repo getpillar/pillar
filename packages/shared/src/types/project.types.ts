@@ -29,6 +29,7 @@ export interface Project {
   country?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  timezone?: string;
   startDate?: Date | null;
   estimatedEnd?: Date | null;
   actualEnd?: Date | null;
@@ -82,6 +83,7 @@ export interface CreateProjectInput {
   state?: string;
   postalCode?: string;
   country?: string;
+  timezone?: string;
   startDate?: string;
   targetEndDate?: string;
   estimatedEnd?: string;

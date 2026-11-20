@@ -276,6 +276,168 @@ describe("Timecard Service — Tenant Isolation Unit Tests", () => {
       expect(result.data.timecardId).toBe(timecardId);
       expect(prisma.timecard.findFirst).toHaveBeenCalledTimes(2);
     });
+
+    it("correctly attributes evening shift in California (02:00 UTC next day) to the current local day (REL-02)", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+        timezone: "America/Los_Angeles",
+      } as any);
+
+      const expectedCardDate = new Date("2026-11-20T00:00:00.000Z");
+      const mockTimecard = {
+        id: timecardId,
+        tenantId,
+        workerId,
+        projectId,
+        cardDate: expectedCardDate,
+      };
+      vi.mocked(prisma.timecard.findFirst).mockResolvedValue(
+        mockTimecard as any,
+      );
+      vi.mocked(prisma.timecardEntry.findFirst).mockResolvedValue(null);
+
+      const mockEntry = {
+        id: entryId,
+        timecardId,
+        tenantId,
+        clockInAt: new Date("2026-11-21T02:00:00.000Z"),
+        entryType: "regular",
+      };
+      vi.mocked(prisma.timecardEntry.create).mockResolvedValue(
+        mockEntry as any,
+      );
+
+      const result = await clockIn({
+        tenantId,
+        projectId,
+        workerId,
+        clockIn: "2026-11-21T02:00:00.000Z", // 6:00 PM PST on Nov 20
+      });
+
+      if (result.error) {
+        throw new Error(`Expected clockIn to succeed but got ${result.error}`);
+      }
+
+      expect(prisma.timecard.findFirst).toHaveBeenCalledWith({
+        where: {
+          tenantId,
+          workerId,
+          projectId,
+          cardDate: expectedCardDate,
+          deletedAt: null,
+        },
+      });
+      expect(result.data.clockIn).toBe("2026-11-21T02:00:00.000Z");
+    });
+
+    it("falls back to project US state when project.timezone is not explicitly set (REL-02)", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+        state: "CA",
+        timezone: null,
+      } as any);
+
+      const expectedCardDate = new Date("2026-11-20T00:00:00.000Z");
+      const mockTimecard = {
+        id: timecardId,
+        tenantId,
+        workerId,
+        projectId,
+        cardDate: expectedCardDate,
+      };
+      vi.mocked(prisma.timecard.findFirst).mockResolvedValue(
+        mockTimecard as any,
+      );
+      vi.mocked(prisma.timecardEntry.findFirst).mockResolvedValue(null);
+
+      const mockEntry = {
+        id: entryId,
+        timecardId,
+        tenantId,
+        clockInAt: new Date("2026-11-21T02:00:00.000Z"),
+        entryType: "regular",
+      };
+      vi.mocked(prisma.timecardEntry.create).mockResolvedValue(
+        mockEntry as any,
+      );
+
+      const result = await clockIn({
+        tenantId,
+        projectId,
+        workerId,
+        clockIn: "2026-11-21T02:00:00.000Z",
+      });
+
+      if (result.error) {
+        throw new Error(`Expected clockIn to succeed but got ${result.error}`);
+      }
+
+      expect(prisma.timecard.findFirst).toHaveBeenCalledWith({
+        where: {
+          tenantId,
+          workerId,
+          projectId,
+          cardDate: expectedCardDate,
+          deletedAt: null,
+        },
+      });
+    });
+
+    it("respects explicit timezone param over project defaults (REL-02)", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+        timezone: "UTC",
+      } as any);
+
+      const expectedCardDate = new Date("2026-11-20T00:00:00.000Z");
+      const mockTimecard = {
+        id: timecardId,
+        tenantId,
+        workerId,
+        projectId,
+        cardDate: expectedCardDate,
+      };
+      vi.mocked(prisma.timecard.findFirst).mockResolvedValue(
+        mockTimecard as any,
+      );
+      vi.mocked(prisma.timecardEntry.findFirst).mockResolvedValue(null);
+
+      const mockEntry = {
+        id: entryId,
+        timecardId,
+        tenantId,
+        clockInAt: new Date("2026-11-21T02:00:00.000Z"),
+        entryType: "regular",
+      };
+      vi.mocked(prisma.timecardEntry.create).mockResolvedValue(
+        mockEntry as any,
+      );
+
+      const result = await clockIn({
+        tenantId,
+        projectId,
+        workerId,
+        clockIn: "2026-11-21T02:00:00.000Z",
+        timezone: "America/Los_Angeles",
+      });
+
+      if (result.error) {
+        throw new Error(`Expected clockIn to succeed but got ${result.error}`);
+      }
+
+      expect(prisma.timecard.findFirst).toHaveBeenCalledWith({
+        where: {
+          tenantId,
+          workerId,
+          projectId,
+          cardDate: expectedCardDate,
+          deletedAt: null,
+        },
+      });
+    });
   });
 
   describe("clockOut (Point 3.5)", () => {
@@ -504,6 +666,12 @@ describe("Timecard Service — Tenant Isolation Unit Tests", () => {
       vi.mocked(prisma.timecard.findMany).mockResolvedValue(
         mockTimecards as never,
       );
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+        timezone: "America/Los_Angeles",
+        state: "CA",
+      } as any);
 
       const result = await getWeeklySummary(tenantId, { projectId });
 

@@ -53,6 +53,7 @@ export const clockInSchema = z.object({
   clockIn: z.string().optional(),
   location: z.string().optional(),
   entryType: z.string().default("regular"),
+  timezone: z.string().optional(),
 });
 
 export type ClockInInput = z.infer<typeof clockInSchema>;
