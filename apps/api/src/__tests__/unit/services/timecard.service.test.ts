@@ -1,12 +1,8 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import {
-  clockOut,
-  getProjectTimecards,
-  getWeeklySummary,
-} from "@/modules/labor/services/timecard.service.js";
 
-vi.mock("@pillar/database", () => ({
-  prisma: {
+const { mockPrisma } = vi.hoisted(() => {
+  const mock: any = {
     project: {
       findFirst: vi.fn(),
     },
@@ -23,6 +19,39 @@ vi.mock("@pillar/database", () => ({
       update: vi.fn(),
       findMany: vi.fn(),
     },
+  };
+  mock.$transaction = vi.fn(async (arg: any) => {
+    if (typeof arg === "function") {
+      return arg(mock);
+    }
+    return Array.isArray(arg) ? Promise.all(arg) : arg;
+  });
+  return { mockPrisma: mock };
+});
+
+vi.mock("@pillar/database", () => ({
+  prisma: mockPrisma,
+  Prisma: {
+    PrismaClientKnownRequestError: class PrismaClientKnownRequestError extends Error {
+      code: string;
+      meta?: Record<string, unknown>;
+      constructor(
+        message: string,
+        {
+          code,
+          meta,
+        }: {
+          code: string;
+          clientVersion?: string;
+          meta?: Record<string, unknown>;
+        },
+      ) {
+        super(message);
+        this.name = "PrismaClientKnownRequestError";
+        this.code = code;
+        this.meta = meta;
+      }
+    },
   },
 }));
 
@@ -30,7 +59,13 @@ vi.mock("@/modules/labor/domain/geofence.rules.js", () => ({
   isWithinGeofence: vi.fn(() => true),
 }));
 
-import { prisma } from "@pillar/database";
+import {
+  clockIn,
+  clockOut,
+  getProjectTimecards,
+  getWeeklySummary,
+} from "@/modules/labor/services/timecard.service.js";
+import { prisma, Prisma } from "@pillar/database";
 
 describe("Timecard Service — Tenant Isolation Unit Tests", () => {
   const tenantId = "11111111-1111-1111-1111-111111111111";
@@ -38,9 +73,209 @@ describe("Timecard Service — Tenant Isolation Unit Tests", () => {
   const entryId = "22222222-2222-2222-2222-222222222222";
   const timecardId = "33333333-3333-3333-3333-333333333333";
   const projectId = "44444444-4444-4444-4444-444444444444";
+  const workerId = "55555555-5555-5555-5555-555555555555";
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe("clockIn (TOCTOU Race Condition Prevention)", () => {
+    it("returns NOT_FOUND when the project does not exist for the tenant", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue(null);
+
+      const result = await clockIn({
+        tenantId,
+        projectId,
+        workerId,
+      });
+
+      expect(prisma.project.findFirst).toHaveBeenCalledWith({
+        where: { id: projectId, tenantId },
+      });
+      expect(result).toEqual({ error: "NOT_FOUND" });
+    });
+
+    it("successfully creates timecard and entry when no active entry exists", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+        latitude: 37.7749,
+        longitude: -122.4194,
+        geofenceRadius: 100,
+      } as any);
+
+      const mockTimecard = {
+        id: timecardId,
+        tenantId,
+        workerId,
+        projectId,
+        cardDate: new Date(),
+      };
+      vi.mocked(prisma.timecard.findFirst).mockResolvedValue(
+        mockTimecard as any,
+      );
+      vi.mocked(prisma.timecardEntry.findFirst).mockResolvedValue(null);
+
+      const mockEntry = {
+        id: entryId,
+        timecardId,
+        tenantId,
+        clockInAt: new Date("2026-11-20T08:00:00Z"),
+        clockInLat: 37.7749,
+        clockInLng: -122.4194,
+        clockInAccuracy: 10,
+        clockInWithinFence: true,
+        entryType: "regular",
+      };
+      vi.mocked(prisma.timecardEntry.create).mockResolvedValue(
+        mockEntry as any,
+      );
+
+      const result = await clockIn({
+        tenantId,
+        projectId,
+        workerId,
+        latitude: 37.7749,
+        longitude: -122.4194,
+        accuracy: 10,
+      });
+
+      if (result.error) {
+        throw new Error(`Expected clockIn to succeed but got ${result.error}`);
+      }
+
+      expect(result.data.id).toBe(entryId);
+      expect(result.data.timecardId).toBe(timecardId);
+      expect(prisma.timecardEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          timecardId,
+          tenantId,
+          clockInWithinFence: true,
+        }),
+      });
+    });
+
+    it("returns BAD_REQUEST when an active un-clocked entry already exists on the timecard", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+      } as any);
+
+      const mockTimecard = {
+        id: timecardId,
+        tenantId,
+        workerId,
+        projectId,
+        cardDate: new Date(),
+      };
+      vi.mocked(prisma.timecard.findFirst).mockResolvedValue(
+        mockTimecard as any,
+      );
+      // Already clocked in entry
+      vi.mocked(prisma.timecardEntry.findFirst).mockResolvedValue({
+        id: "active-entry-1",
+        timecardId,
+        clockOutAt: null,
+      } as any);
+
+      const result = await clockIn({
+        tenantId,
+        projectId,
+        workerId,
+      });
+
+      expect(result).toEqual({ error: "BAD_REQUEST" });
+      expect(prisma.timecardEntry.create).not.toHaveBeenCalled();
+    });
+
+    it("catches P2002 duplicate key error from PostgreSQL partial unique index and returns BAD_REQUEST", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+      } as any);
+
+      const mockTimecard = {
+        id: timecardId,
+        tenantId,
+        workerId,
+        projectId,
+        cardDate: new Date(),
+      };
+      vi.mocked(prisma.timecard.findFirst).mockResolvedValue(
+        mockTimecard as any,
+      );
+      vi.mocked(prisma.timecardEntry.findFirst).mockResolvedValue(null);
+
+      // Simulate concurrent race: PostgreSQL rejects simultaneous insert via timecard_entries_active_clock_in_idx
+      const p2002Error = new (Prisma as any).PrismaClientKnownRequestError(
+        "Unique constraint failed on the constraint: timecard_entries_active_clock_in_idx",
+        {
+          code: "P2002",
+          meta: { target: ["timecard_entries_active_clock_in_idx"] },
+        },
+      );
+      vi.mocked(prisma.timecardEntry.create).mockRejectedValue(p2002Error);
+
+      const result = await clockIn({
+        tenantId,
+        projectId,
+        workerId,
+      });
+
+      expect(result).toEqual({ error: "BAD_REQUEST" });
+    });
+
+    it("safely handles concurrent timecard creation P2002 collision by re-fetching existing timecard", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+      } as any);
+
+      const mockTimecard = {
+        id: timecardId,
+        tenantId,
+        workerId,
+        projectId,
+        cardDate: new Date(),
+      };
+      // 1st findFirst returns null
+      // create throws P2002 because concurrent request created it
+      // 2nd findFirst returns the newly created timecard
+      vi.mocked(prisma.timecard.findFirst)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(mockTimecard as any);
+
+      const timecardP2002 = new (Prisma as any).PrismaClientKnownRequestError(
+        "Unique constraint failed on the constraint: timecards_workerId_projectId_cardDate_key",
+        { code: "P2002" },
+      );
+      vi.mocked(prisma.timecard.create).mockRejectedValue(timecardP2002);
+      vi.mocked(prisma.timecardEntry.findFirst).mockResolvedValue(null);
+
+      const mockEntry = {
+        id: entryId,
+        timecardId,
+        tenantId,
+        clockInAt: new Date(),
+        entryType: "regular",
+      };
+      vi.mocked(prisma.timecardEntry.create).mockResolvedValue(
+        mockEntry as any,
+      );
+
+      const result = await clockIn({
+        tenantId,
+        projectId,
+        workerId,
+      });
+
+      if (result.error) {
+        throw new Error(`Expected clockIn to succeed but got ${result.error}`);
+      }
+
+      expect(result.data.timecardId).toBe(timecardId);
+      expect(prisma.timecard.findFirst).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe("clockOut (Point 3.5)", () => {
