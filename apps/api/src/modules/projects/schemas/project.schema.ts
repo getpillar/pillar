@@ -69,6 +69,7 @@ const baseProjectObjectSchema = z.object({
   state: z.string().trim().max(100).optional(),
   postalCode: z.string().trim().max(20).optional(),
   country: z.string().trim().max(100).optional(),
+  timezone: z.string().trim().max(50).optional(),
   startDate: projectDateSchema.optional(),
   estimatedEnd: projectDateSchema.optional(),
   budget: z.number().finite().nonnegative().max(999_999_999_999.99).optional(),

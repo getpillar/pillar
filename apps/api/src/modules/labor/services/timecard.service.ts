@@ -1,6 +1,12 @@
 import { prisma, Prisma } from "@pillar/database";
 import type { TimecardSummary } from "@pillar/shared";
 import { isWithinGeofence } from "@/modules/labor/domain/geofence.rules.js";
+import {
+  resolveProjectTimezone,
+  getProjectDateBoundary,
+  getProjectDateRange,
+  isValidIanaTimezone,
+} from "@/modules/labor/domain/timezone.rules.js";
 import type { ProjectTimecardsQuery } from "@/modules/labor/schemas/labor.schema.js";
 
 export type ClockInResult =
@@ -32,6 +38,7 @@ export const clockIn = async (params: {
   entryType?: string;
   clockIn?: string;
   location?: string;
+  timezone?: string;
 }): Promise<ClockInResult> => {
   const {
     tenantId,
@@ -68,10 +75,16 @@ export const clockIn = async (params: {
     );
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
   const clockInAt = customClockIn ? new Date(customClockIn) : new Date();
+
+  // Resolve project timezone (respecting explicit param, project.timezone, state mapping, or UTC)
+  const effectiveTimezone =
+    params.timezone && isValidIanaTimezone(params.timezone)
+      ? params.timezone
+      : resolveProjectTimezone(project);
+
+  // Derive midnight UTC Date representing the local calendar day for the clock-in timestamp
+  const cardDate = getProjectDateBoundary(clockInAt, effectiveTimezone);
 
   return await prisma.$transaction(async (tx) => {
     // 1. Resolve or safely create timecard for today (guarded against concurrent insertion)
@@ -80,7 +93,7 @@ export const clockIn = async (params: {
         tenantId,
         workerId,
         projectId,
-        cardDate: today,
+        cardDate,
         deletedAt: null,
       },
     });
@@ -92,7 +105,7 @@ export const clockIn = async (params: {
             tenantId,
             workerId,
             projectId,
-            cardDate: today,
+            cardDate,
           },
         });
       } catch (err: unknown) {
@@ -105,7 +118,7 @@ export const clockIn = async (params: {
               tenantId,
               workerId,
               projectId,
-              cardDate: today,
+              cardDate,
               deletedAt: null,
             },
           });
@@ -335,10 +348,18 @@ export const getWeeklySummary = async (
   tenantId: string,
   query: { projectId?: string },
 ) => {
-  const today = new Date();
-  const weekAgo = new Date(today);
-  weekAgo.setDate(today.getDate() - 7);
-  weekAgo.setHours(0, 0, 0, 0);
+  let timezone = "UTC";
+  if (query.projectId) {
+    const project = await prisma.project.findFirst({
+      where: { id: query.projectId, tenantId },
+      select: { timezone: true, state: true },
+    });
+    if (project) {
+      timezone = resolveProjectTimezone(project);
+    }
+  }
+
+  const { start: weekAgo } = getProjectDateRange(7, timezone);
 
   const where: Prisma.TimecardWhereInput = {
     tenantId,
