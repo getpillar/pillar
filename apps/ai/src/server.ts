@@ -63,6 +63,18 @@ export async function buildApp() {
     bodyLimit: DEFAULT_BODY_LIMIT,
   });
 
+  // Setup AsyncLocalStorage via lexically scoped run() for strict database tenant isolation and telemetry
+  app.addHook("onRequest", (_request, _reply, done) => {
+    tenantContext.run(
+      {
+        tenantId: undefined,
+        userId: undefined,
+        telemetry: { queryCount: 0, slowQueries: 0, querySignatures: {} },
+      },
+      done,
+    );
+  });
+
   await app.register(helmet, {
     hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
   });

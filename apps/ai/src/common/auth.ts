@@ -214,6 +214,40 @@ const aiAuthPluginAsync: FastifyPluginAsync = async (fastify) => {
   fastify.decorateRequest("userRole", undefined);
   fastify.decorateRequest("isM2M", false);
 
+  // 1. Establish request-scoped AsyncLocalStorage via tenantContext.run on onRequest
+  fastify.addHook("onRequest", (_request, _reply, done) => {
+    const existingStore = tenantContext.getStore();
+    if (existingStore) {
+      done();
+      return;
+    }
+    tenantContext.run(
+      {
+        tenantId: undefined,
+        userId: undefined,
+        telemetry: { queryCount: 0, slowQueries: 0, querySignatures: {} },
+      },
+      done,
+    );
+  });
+
+  // 2. Track database telemetry and log on response
+  fastify.addHook("onResponse", (request, _reply, done) => {
+    const store = tenantContext.getStore();
+    if (store?.telemetry && store.telemetry.queryCount > 0) {
+      if (store.telemetry.slowQueries > 0) {
+        request.log.warn(
+          `[DB Telemetry] ${request.method} ${request.routeOptions?.url || request.url} - Queries: ${store.telemetry.queryCount}, Slow: ${store.telemetry.slowQueries}`,
+        );
+      } else {
+        request.log.debug(
+          `[DB Telemetry] ${request.method} ${request.routeOptions?.url || request.url} - Queries: ${store.telemetry.queryCount}, Slow: ${store.telemetry.slowQueries}`,
+        );
+      }
+    }
+    done();
+  });
+
   fastify.addHook(
     "preHandler",
     async (request: FastifyRequest, reply: FastifyReply) => {
@@ -305,9 +339,20 @@ const aiAuthPluginAsync: FastifyPluginAsync = async (fastify) => {
 
         const activeTenantId = tenantHeader || decoded.tenantId;
 
-        // Validate tenant membership in DB or cache
+        // Synchronize active tenantId into AsyncLocalStorage BEFORE database queries
+        const store = tenantContext.getStore();
+        if (store) {
+          store.tenantId = activeTenantId;
+          store.userId = decoded.sub;
+        }
+
+        // Validate tenant membership in DB or cache (scoped with tenantContext)
         const role = await getTenantMembershipRole(activeTenantId, decoded.sub);
         if (!role) {
+          if (store) {
+            store.tenantId = undefined;
+            store.userId = undefined;
+          }
           return reply.forbidden("No access to the requested tenant");
         }
 
@@ -318,6 +363,10 @@ const aiAuthPluginAsync: FastifyPluginAsync = async (fastify) => {
           typeof body.tenantId === "string" &&
           body.tenantId !== activeTenantId
         ) {
+          if (store) {
+            store.tenantId = undefined;
+            store.userId = undefined;
+          }
           return reply.forbidden(
             "Request body tenantId does not match authenticated tenant",
           );
@@ -326,13 +375,6 @@ const aiAuthPluginAsync: FastifyPluginAsync = async (fastify) => {
         request.tenantId = activeTenantId;
         request.userRole = role;
         request.isM2M = false;
-
-        // Sync to Prisma AsyncLocalStorage tenantContext
-        const store = tenantContext.getStore();
-        if (store) {
-          store.tenantId = request.tenantId;
-          store.userId = request.userId;
-        }
 
         return;
       }
