@@ -31,6 +31,7 @@ import {
   sendNotFound,
   sendNoContent,
   sendBadRequest,
+  sendForbidden,
 } from "@/common/utils/response.util.js";
 
 const taskTags = ["Tasks"];
@@ -406,11 +407,19 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         ...body,
         tenantId,
         userId,
+        userRole: request.userRole,
       });
 
       if ("error" in result) {
         if (result.error === "NOT_FOUND") {
           return sendNotFound(reply, result.resource || "Project");
+        }
+        if (result.error === "FORBIDDEN") {
+          return sendForbidden(
+            reply,
+            "FORBIDDEN",
+            result.message || "You do not have access to this project",
+          );
         }
         return sendBadRequest(
           reply,
