@@ -7,6 +7,8 @@ import { generateSequence } from "@/common/utils/sequence.util.js";
 import { resolveAssignee } from "@/modules/rfis/services/rfi-routing.service.js";
 import { storageService } from "@/common/services/storage.service.js";
 import type { Prisma } from "@pillar/database";
+import { Role } from "@pillar/shared";
+import { getUserAllowedProjectIds } from "@/plugins/rbac.plugin.js";
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   draft: ["open", "void"],
@@ -242,6 +244,7 @@ export const getRFIResponses = async (
 export const createRFI = async (params: {
   tenantId: string;
   userId: string;
+  userRole?: Role;
   projectId: string;
   subject: string;
   question: string;
@@ -249,13 +252,37 @@ export const createRFI = async (params: {
   distributionUserIds?: string[];
   [key: string]: unknown;
 }) => {
-  const { tenantId, userId, distributionUserIds, ...body } = params;
+  const { tenantId, userId, userRole, distributionUserIds, ...body } = params;
 
   const project = await prisma.project.findFirst({
     where: { id: body.projectId, tenantId, deletedAt: null },
   });
   if (!project) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
+  }
+
+  // Defense-in-depth: Verify project-level membership for non-admin roles
+  if (
+    userRole &&
+    userRole !== Role.Owner &&
+    userRole !== Role.Admin &&
+    project.createdBy !== userId
+  ) {
+    const membership = await prisma.projectMember.findFirst({
+      where: {
+        projectId: body.projectId,
+        tenantId,
+        userId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!membership) {
+      return {
+        error: "FORBIDDEN" as const,
+        message: "You do not have access to this project",
+      };
+    }
   }
 
   const rfi = await runInTransaction(
@@ -661,16 +688,32 @@ export const deleteRFI = async (id: string, tenantId: string) => {
   return { data: true };
 };
 
-export const getOverdueRFIs = async (tenantId: string) => {
+export const getOverdueRFIs = async (
+  tenantId: string,
+  userId?: string,
+  userRole?: Role,
+) => {
   const now = new Date();
 
+  const where: Prisma.RFIWhereInput = {
+    tenantId,
+    deletedAt: null,
+    status: { in: ["open", "under_review"] },
+    dateRequired: { lt: now },
+  };
+
+  if (
+    userRole &&
+    userRole !== Role.Owner &&
+    userRole !== Role.Admin &&
+    userId
+  ) {
+    const allowedProjectIds = await getUserAllowedProjectIds(tenantId, userId);
+    where.projectId = { in: allowedProjectIds };
+  }
+
   const overdue = await prisma.rFI.findMany({
-    where: {
-      tenantId,
-      deletedAt: null,
-      status: { in: ["open", "under_review"] },
-      dateRequired: { lt: now },
-    },
+    where,
     include: {
       project: { select: { id: true, name: true } },
       assignedTo: { select: { id: true, name: true, email: true } },
@@ -691,14 +734,31 @@ export const getOverdueRFIs = async (tenantId: string) => {
   return { data: enriched };
 };
 
-export const getRFIsByBallInCourt = async (party: string, tenantId: string) => {
+export const getRFIsByBallInCourt = async (
+  party: string,
+  tenantId: string,
+  userId?: string,
+  userRole?: Role,
+) => {
+  const where: Prisma.RFIWhereInput = {
+    tenantId,
+    deletedAt: null,
+    ballInCourt: party,
+    status: { in: ["open", "under_review"] },
+  };
+
+  if (
+    userRole &&
+    userRole !== Role.Owner &&
+    userRole !== Role.Admin &&
+    userId
+  ) {
+    const allowedProjectIds = await getUserAllowedProjectIds(tenantId, userId);
+    where.projectId = { in: allowedProjectIds };
+  }
+
   const rfis = await prisma.rFI.findMany({
-    where: {
-      tenantId,
-      deletedAt: null,
-      ballInCourt: party,
-      status: { in: ["open", "under_review"] },
-    },
+    where,
     include: {
       project: { select: { id: true, name: true } },
       assignedTo: { select: { id: true, name: true } },

@@ -1,5 +1,5 @@
 import { prisma } from "@pillar/database";
-import type { TaskQuery } from "@pillar/shared";
+import { Role, type TaskQuery } from "@pillar/shared";
 import { notifyUsers } from "@/common/integrations/notifications.js";
 import { validateNoCyclesRule } from "@/modules/tasks/domain/dependency.rules.js";
 import { dependencyService } from "@/modules/tasks/services/dependency.service.js";
@@ -211,6 +211,7 @@ export const validateTaskDependencies = async (
 export const createTask = async (params: {
   tenantId: string;
   userId: string;
+  userRole?: Role;
   projectId: string;
   title: string;
   description?: string;
@@ -228,15 +229,40 @@ export const createTask = async (params: {
   actualHours?: number;
   wbsNumber?: string;
 }) => {
-  const { tenantId, userId, ...body } = params;
+  const { tenantId, userId, userRole, ...body } = params;
 
   // 1. Validate project exists in the caller's tenant
   const project = await prisma.project.findFirst({
-    where: { id: body.projectId, tenantId },
+    where: { id: body.projectId, tenantId, deletedAt: null },
   });
 
   if (!project) {
     return { error: "NOT_FOUND" as const, resource: "Project" };
+  }
+
+  // Defense-in-depth: Verify project-level membership for non-admin roles
+  if (
+    userRole &&
+    userRole !== Role.Owner &&
+    userRole !== Role.Admin &&
+    project.createdBy !== userId
+  ) {
+    const membership = await prisma.projectMember.findFirst({
+      where: {
+        projectId: body.projectId,
+        tenantId,
+        userId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!membership) {
+      return {
+        error: "FORBIDDEN" as const,
+        resource: "Project",
+        message: "You do not have access to this project",
+      };
+    }
   }
 
   // 2. Validate assignee belongs to the caller's tenant

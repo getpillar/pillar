@@ -31,6 +31,7 @@ import {
   sendNotFound,
   sendBadRequest,
   sendNoContent,
+  sendForbidden,
 } from "@/common/utils/response.util.js";
 
 const rfiTags = ["RFIs"];
@@ -113,8 +114,13 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
-      const result = await RFIService.getOverdueRFIs(tenantId);
+      const result = await RFIService.getOverdueRFIs(
+        tenantId,
+        userId,
+        request.userRole,
+      );
 
       return sendSuccess(reply, result.data);
     },
@@ -135,8 +141,14 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { party } = BallInCourtParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
-      const result = await RFIService.getRFIsByBallInCourt(party, tenantId);
+      const result = await RFIService.getRFIsByBallInCourt(
+        party,
+        tenantId,
+        userId,
+        request.userRole,
+      );
 
       return sendSuccess(reply, result.data);
     },
@@ -166,10 +178,19 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
         ...body,
         tenantId,
         userId,
+        userRole: request.userRole,
       });
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
+      }
+
+      if (result.error === "FORBIDDEN") {
+        return sendForbidden(
+          reply,
+          "FORBIDDEN",
+          result.message || "You do not have access to this project",
+        );
       }
 
       return sendCreated(reply, result.data);

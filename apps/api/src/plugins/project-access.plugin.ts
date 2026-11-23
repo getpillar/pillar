@@ -1,7 +1,11 @@
 import fp from "fastify-plugin";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { prisma } from "@pillar/database";
+import { Role } from "@pillar/shared";
 import { verifyUserProjectAccess } from "@/plugins/rbac.plugin.js";
+import { cacheService } from "@/plugins/cache.plugin.js";
+import { logger } from "@/common/logger.js";
 
 const PUBLIC_PREFIXES = [
   "/health",
@@ -24,9 +28,207 @@ const PUBLIC_PREFIXES = [
   "/erp/webhooks",
   "/api/v1/billing/webhook",
   "/billing/webhook",
+  "/api/v1/storage",
+  "/storage",
 ];
 
 const uuidSchema = z.string().uuid();
+
+export type EntityProjectResolver = (
+  id: string,
+  tenantId: string,
+) => Promise<string | null>;
+
+export const ENTITY_RESOLVERS: Record<string, EntityProjectResolver> = {
+  rfis: async (id, tenantId) => {
+    const res = await prisma.rFI.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  tasks: async (id, tenantId) => {
+    const res = await prisma.task.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "change-orders": async (id, tenantId) => {
+    const res = await prisma.changeOrder.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  submittals: async (id, tenantId) => {
+    const res = await prisma.submittal.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  inspections: async (id, tenantId) => {
+    const res = await prisma.inspection.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "punch-list": async (id, tenantId) => {
+    const res = await prisma.punchListItem.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "daily-reports": async (id, tenantId) => {
+    const res = await prisma.dailyReport.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "weather-delays": async (id, tenantId) => {
+    const res = await prisma.weatherDelay.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  permits: async (id, tenantId) => {
+    const res = await prisma.permit.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "purchase-orders": async (id, tenantId) => {
+    const res = await prisma.purchaseOrder.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "safety-incidents": async (id, tenantId) => {
+    const res = await prisma.safetyIncident.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "payment-applications": async (id, tenantId) => {
+    const res = await prisma.paymentApplication.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  photos: async (id, tenantId) => {
+    const res = await prisma.photo.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  documents: async (id, tenantId) => {
+    const res = await prisma.document.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "fip-checklists": async (id, tenantId) => {
+    const res = await prisma.fipChecklist.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "utility-locates": async (id, tenantId) => {
+    const res = await prisma.utilityLocate.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "site-logistics": async (id, tenantId) => {
+    const res = await prisma.siteLogisticsPlan.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "tool-crib": async (id, tenantId) => {
+    const res = await prisma.toolCribItem.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "waste-management": async (id, tenantId) => {
+    const res = await prisma.dumpsterSwap.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "concrete-pours": async (id, tenantId) => {
+    const res = await prisma.concretePour.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+};
+
+export async function resolveEntityProjectId(
+  entityType: string,
+  entityId: string,
+  tenantId: string,
+): Promise<string | null> {
+  const cacheKey = `entity-proj:${tenantId}:${entityType}:${entityId}`;
+  const cached = await cacheService.get<string>(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  // eslint-disable-next-line security/detect-object-injection
+  const resolver = ENTITY_RESOLVERS[entityType];
+  if (!resolver) {
+    return null;
+  }
+
+  try {
+    const resolved = await resolver(entityId, tenantId);
+    if (resolved) {
+      await cacheService.set(cacheKey, resolved, 30);
+    }
+    return resolved;
+  } catch (error) {
+    logger.error(
+      { error, tenantId, entityType, entityId },
+      "Error resolving entity project access",
+    );
+    return null;
+  }
+}
+
+export function detectEntityType(
+  routePattern: string,
+  pathname: string,
+): string | null {
+  for (const entityKey of Object.keys(ENTITY_RESOLVERS)) {
+    if (
+      routePattern.includes(`/${entityKey}/:id`) ||
+      routePattern.includes(`/${entityKey}/:`) ||
+      pathname.includes(`/${entityKey}/`)
+    ) {
+      return entityKey;
+    }
+  }
+  return null;
+}
 
 const projectAccessPluginAsync: FastifyPluginAsync = async (fastify) => {
   fastify.decorateRequest("projectId", undefined);
@@ -46,7 +248,7 @@ const projectAccessPluginAsync: FastifyPluginAsync = async (fastify) => {
       return;
     }
 
-    // 3. Extract projectId from route params, query, or body
+    // 3. Extract projectId from route params, query, body, or entity resolution
     const params = (request.params ?? {}) as Record<string, unknown>;
     const query = (request.query ?? {}) as Record<string, unknown>;
 
@@ -73,6 +275,79 @@ const projectAccessPluginAsync: FastifyPluginAsync = async (fastify) => {
       }
     }
 
+    // D. Request body: projectId or bulk array of items with projectId
+    if (!projectId && request.body && typeof request.body === "object") {
+      if (Array.isArray(request.body)) {
+        // Bulk payload: find and verify all distinct projectIds
+        const batchProjectIds = Array.from(
+          new Set(
+            request.body
+              .map((item) =>
+                item && typeof item === "object"
+                  ? (item as Record<string, unknown>).projectId
+                  : undefined,
+              )
+              .filter(
+                (id): id is string =>
+                  typeof id === "string" && uuidSchema.safeParse(id).success,
+              ),
+          ),
+        );
+
+        for (const batchPid of batchProjectIds) {
+          const hasAccess = await verifyUserProjectAccess(
+            request,
+            reply,
+            batchPid,
+          );
+          if (!hasAccess) {
+            return;
+          }
+        }
+
+        if (batchProjectIds.length > 0) {
+          projectId = batchProjectIds[0];
+          request.projectId = projectId;
+          return;
+        }
+      } else {
+        const bodyObj = request.body as Record<string, unknown>;
+        if (typeof bodyObj.projectId === "string") {
+          projectId = bodyObj.projectId;
+        } else if (
+          bodyObj.data &&
+          typeof bodyObj.data === "object" &&
+          typeof (bodyObj.data as Record<string, unknown>).projectId ===
+            "string"
+        ) {
+          projectId = (bodyObj.data as Record<string, unknown>)
+            .projectId as string;
+        }
+      }
+    }
+
+    // E. Route parameter: :id when the route targets an entity belonging to a project
+    if (
+      !projectId &&
+      typeof params.id === "string" &&
+      uuidSchema.safeParse(params.id).success &&
+      request.userRole !== Role.Owner &&
+      request.userRole !== Role.Admin
+    ) {
+      const routePattern = request.routeOptions?.url || pathname;
+      const entityType = detectEntityType(routePattern, pathname);
+      if (entityType) {
+        const resolved = await resolveEntityProjectId(
+          entityType,
+          params.id,
+          request.tenantId,
+        );
+        if (resolved) {
+          projectId = resolved;
+        }
+      }
+    }
+
     // If no projectId or not a valid UUID format, let request proceed to route validator
     if (!projectId || !uuidSchema.safeParse(projectId).success) {
       return;
@@ -80,8 +355,15 @@ const projectAccessPluginAsync: FastifyPluginAsync = async (fastify) => {
 
     request.projectId = projectId;
 
+    if (reply.sent) {
+      return;
+    }
+
     // 4. Enforce project-level authorization across the entire application
-    await verifyUserProjectAccess(request, reply, projectId);
+    const hasAccess = await verifyUserProjectAccess(request, reply, projectId);
+    if (!hasAccess) {
+      return;
+    }
   });
 };
 
