@@ -18,6 +18,8 @@ model Tower {
   @@index([tenantId])
   @@index([projectId])
   @@index([deletedAt])
+    @@index([projectId, tenantId])
+
   @@map("towers")
 }
 

@@ -16,5 +16,7 @@ model Invitation {
 
   @@index([tenantId])
   @@index([token])
+    @@index([invitedBy])
+
   @@map("invitations")
 }

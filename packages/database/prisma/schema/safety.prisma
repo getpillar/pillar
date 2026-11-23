@@ -168,5 +168,10 @@ model SafetyIncident {
   @@index([tenantId, status, deletedAt])
   @@index([tenantId, projectId, status])
   @@index([tenantId, incidentDate])
+    @@index([reportedBy])
+
+    @@index([subcontractorId])
+
+
   @@map("safety_incidents")
 }

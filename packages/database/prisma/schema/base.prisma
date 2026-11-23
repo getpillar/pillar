@@ -89,6 +89,9 @@ model ChangeOrder {
   @@index([tenantId, status])
   @@index([tenantId, status, deletedAt])
   @@index([tenantId, projectId, status])
+  @@index([approvedById])
+  @@index([subcontractorId])
+
   @@map("change_orders")
 }
 

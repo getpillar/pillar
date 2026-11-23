@@ -19,6 +19,8 @@ model FinancialLedgerRecord {
   @@index([tenantId, projectId])
   @@index([sourceId])
   @@index([recordedAt])
+    @@index([projectId])
+
   @@map("financial_ledgers")
 }
 
@@ -62,6 +64,8 @@ model Expense {
   @@index([tenantId, projectId, status])
   @@index([tenantId, expenseDate])
   @@index([tenantId, deletedAt, expenseDate])
+    @@index([createdBy])
+
   @@map("expenses")
 }
 
@@ -91,6 +95,8 @@ model DocumentVersion {
   @@unique([documentId, versionNumber])
   @@index([tenantId])
   @@index([documentId])
+    @@index([uploadedBy])
+
   @@map("document_versions")
 }
 
@@ -120,6 +126,8 @@ model DocumentApproval {
   @@index([documentId])
   @@index([status])
   @@index([reviewerId])
+    @@index([requestedBy])
+
   @@map("document_approvals")
 }
 

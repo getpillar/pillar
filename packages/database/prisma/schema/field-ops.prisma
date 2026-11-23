@@ -27,6 +27,8 @@ model Photo {
   @@index([projectId, tenantId])
   @@index([reportId])
   @@index([category])
+    @@index([uploadedBy])
+
   @@map("photos")
 }
 
@@ -87,6 +89,8 @@ model UtilityLocate {
   @@index([projectId, tenantId])
   @@index([status])
   @@index([expiresAt])
+    @@index([requestedById])
+
   @@map("utility_locates")
 }
 
@@ -108,6 +112,8 @@ model SiteLogisticsPlan {
 
   @@index([tenantId])
   @@index([projectId])
+    @@index([projectId, tenantId])
+
   @@map("site_logistics_plans")
 }
 
@@ -150,5 +156,7 @@ model ConcretePour {
   @@index([tenantId])
   @@index([projectId])
   @@index([ticketNumber])
+    @@index([budgetItemId])
+
   @@map("concrete_pours")
 }

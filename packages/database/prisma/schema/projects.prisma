@@ -107,6 +107,8 @@ model Project {
   @@index([deletedAt])
   @@index([tenantId, deletedAt])
   @@index([tenantId, status])
+    @@index([createdBy])
+
   @@map("projects")
 }
 
@@ -131,6 +133,8 @@ model ProjectUpdate {
   @@index([projectId])
   @@index([projectId, tenantId])
   @@index([audience])
+    @@index([createdBy])
+
   @@map("project_updates")
 }
 
@@ -162,6 +166,8 @@ model ProjectContact {
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
+    @@index([createdBy])
+
   @@map("project_contacts")
 }
 
@@ -203,6 +209,11 @@ model WeatherDelay {
   @@index([projectId, tenantId])
   @@index([delayDate])
   @@index([weatherType])
+    @@index([dailyReportId])
+
+    @@index([documentedBy])
+
+
   @@map("weather_delays")
 }
 

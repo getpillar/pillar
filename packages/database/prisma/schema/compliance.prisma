@@ -135,6 +135,15 @@ model Inspection {
   @@index([tenantId, status, deletedAt])
   @@index([tenantId, projectId, status])
   @@index([tenantId, scheduledDate])
+  @@index([inspectorId])
+
+  @@index([createdBy])
+
+
+  @@index([subcontractorId])
+
+
+
   @@map("inspections")
 }
 
@@ -180,6 +189,10 @@ model FipChecklist {
   @@index([projectId, tenantId])
   @@index([status])
   @@index([trade])
+  @@index([createdBy])
+  @@index([inspectedBy])
+
+
   @@map("fip_checklists")
 }
 
@@ -282,6 +295,11 @@ model Submittal {
   @@index([tenantId, status, deletedAt])
   @@index([tenantId, projectId, status])
   @@index([tenantId, dueDate])
+    @@index([reviewedById])
+
+    @@index([createdBy])
+
+
   @@map("submittals")
 }
 
@@ -303,6 +321,8 @@ model SubmittalAttachment {
 
   @@index([tenantId])
   @@index([submittalId])
+    @@index([uploadedBy])
+
   @@map("submittal_attachments")
 }
 
@@ -372,6 +392,8 @@ model BlueprintPin {
 
   @@index([tenantId])
   @@index([documentVersionId])
+    @@index([createdBy])
+
   @@map("blueprint_pins")
 }
 
@@ -483,6 +505,8 @@ model PaymentApplication {
   @@index([tenantId])
   @@index([projectId])
   @@index([status])
+    @@index([subcontractorId])
+
   @@map("payment_applications")
 }
 
@@ -511,6 +535,8 @@ model PaymentApplicationLineItem {
 
   @@index([tenantId])
   @@index([paymentApplicationId])
+    @@index([budgetItemId])
+
   @@map("payment_application_line_items")
 }
 
