@@ -220,13 +220,18 @@ describe("projectAccessPlugin global enforcement", () => {
   });
 
   describe("tenant-level mutation endpoint independence", () => {
-    it("does not block tenant-level mutations with body { projectId }", async () => {
+    it("enforces project access on mutations with body { projectId }", async () => {
       const app = await buildTestApp();
       app.addHook("onRequest", async (req) => {
         req.tenantId = tenantId;
         req.userId = userId;
         req.userRole = Role.Member;
       });
+
+      vi.mocked(cacheService.get).mockResolvedValue(null);
+      vi.mocked(prisma.projectMember.findFirst).mockResolvedValue({
+        id: "mem-1",
+      } as any);
 
       const res = await app.inject({
         method: "POST",
@@ -236,7 +241,36 @@ describe("projectAccessPlugin global enforcement", () => {
 
       expect(res.statusCode).toBe(200);
       expect(res.json().created).toBe(true);
-      expect(prisma.projectMember.findFirst).not.toHaveBeenCalled();
+      expect(prisma.projectMember.findFirst).toHaveBeenCalledWith({
+        where: {
+          projectId,
+          tenantId,
+          userId,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+    });
+
+    it("blocks mutations with body { projectId } when user is not member", async () => {
+      const app = await buildTestApp();
+      app.addHook("onRequest", async (req) => {
+        req.tenantId = tenantId;
+        req.userId = userId;
+        req.userRole = Role.Member;
+      });
+
+      vi.mocked(cacheService.get).mockResolvedValue(null);
+      vi.mocked(prisma.projectMember.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.project.findFirst).mockResolvedValue(null);
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/v1/tasks",
+        payload: { projectId, title: "Pour Foundation" },
+      });
+
+      expect(res.statusCode).toBe(403);
     });
   });
 

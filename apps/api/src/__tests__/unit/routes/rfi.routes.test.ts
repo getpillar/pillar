@@ -239,7 +239,11 @@ describe("RFI Routes Unit Test Suite (/api/v1/rfis)", () => {
 
       expect(response.statusCode).toBe(200);
       expect(response.json()).toEqual({ success: true, data: mockOverdue });
-      expect(RFIService.getOverdueRFIs).toHaveBeenCalledWith(mockTenantId);
+      expect(RFIService.getOverdueRFIs).toHaveBeenCalledWith(
+        mockTenantId,
+        mockUserId,
+        currentRole,
+      );
       expect(RFIService.getRFIById).not.toHaveBeenCalled();
     });
   });
@@ -262,6 +266,8 @@ describe("RFI Routes Unit Test Suite (/api/v1/rfis)", () => {
       expect(RFIService.getRFIsByBallInCourt).toHaveBeenCalledWith(
         "architect",
         mockTenantId,
+        mockUserId,
+        currentRole,
       );
     });
 
