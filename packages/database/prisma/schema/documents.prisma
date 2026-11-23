@@ -38,5 +38,10 @@ model Document {
   @@index([lockedById])
   @@index([projectId, type])
   @@index([tenantId, deletedAt])
+    @@index([folderId])
+
+    @@index([createdBy])
+
+
   @@map("documents")
 }

@@ -33,6 +33,8 @@ model MeetingMinutes {
   @@index([projectId, tenantId])
   @@index([date])
   @@index([status])
+  @@index([createdBy])
+
   @@map("meeting_minutes")
 }
 

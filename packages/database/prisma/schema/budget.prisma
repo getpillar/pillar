@@ -66,6 +66,8 @@ model CostCode {
   @@unique([tenantId, code])
   @@index([tenantId])
   @@index([division])
+  @@index([parentCostCodeId])
+
   @@map("cost_codes")
 }
 

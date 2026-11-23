@@ -43,6 +43,8 @@ model DumpsterSwap {
   @@index([swapDate])
   @@index([wasteType])
   @@index([disposalMethod])
+    @@index([loggedBy])
+
   @@map("dumpster_swaps")
 }
 

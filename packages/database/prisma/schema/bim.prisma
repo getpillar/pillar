@@ -21,6 +21,8 @@ model BimModel {
 
   @@index([tenantId])
   @@index([projectId])
+  @@index([uploadedBy])
+
   @@map("bim_models")
 }
 
@@ -49,5 +51,7 @@ model BimClash {
   @@index([tenantId])
   @@index([bimModelId])
   @@index([status])
+  @@index([reportedBy])
+
   @@map("bim_clashes")
 }

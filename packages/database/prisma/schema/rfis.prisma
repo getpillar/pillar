@@ -75,6 +75,11 @@ model RFI {
   @@index([tenantId, projectId, status])
   @@index([tenantId, dateRequired])
   @@index([tenantId, projectId, deletedAt])
+    @@index([answeredById])
+
+    @@index([createdBy])
+
+
   @@map("rfis")
 }
 
@@ -116,6 +121,8 @@ model RFIAttachment {
 
   @@index([tenantId])
   @@index([rfiId])
+    @@index([uploadedBy])
+
   @@map("rfi_attachments")
 }
 
@@ -158,6 +165,8 @@ model SpecSectionRoutingRule {
   @@index([tenantId])
   @@index([projectId])
   @@index([projectId, tenantId])
+    @@index([assigneeId])
+
   @@map("spec_section_routing_rules")
 }
 
@@ -289,6 +298,11 @@ model EquipmentAssignment {
   @@index([assignedToId])
   @@index([checkedOutAt])
   @@index([checkedInAt])
+    @@index([assignedById])
+
+    @@index([checkedInById])
+
+
   @@map("equipment_assignments")
 }
 
@@ -349,6 +363,8 @@ model EquipmentMaintenance {
   @@index([scheduledDate])
   @@index([status])
   @@index([type])
+    @@index([performedById])
+
   @@map("equipment_maintenance")
 }
 
@@ -375,5 +391,7 @@ model EquipmentDocument {
   @@index([equipmentId])
   @@index([type])
   @@index([expiresAt])
+    @@index([uploadedById])
+
   @@map("equipment_documents")
 }

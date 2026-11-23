@@ -50,6 +50,15 @@ model Task {
   @@index([tenantId, projectId, status])
   @@index([tenantId, dueDate])
   @@index([tenantId, projectId, deletedAt])
+    @@index([parentId])
+
+    @@index([assignedTo])
+
+
+    @@index([subcontractorId])
+
+
+
   @@map("tasks")
 }
 
@@ -119,6 +128,15 @@ model PunchListItem {
   @@index([tenantId, status, deletedAt])
   @@index([tenantId, projectId, status])
   @@index([tenantId, dueDate])
+    @@index([verifiedById])
+
+    @@index([createdBy])
+
+
+    @@index([subcontractorId])
+
+
+
   @@map("punch_list_items")
 }
 

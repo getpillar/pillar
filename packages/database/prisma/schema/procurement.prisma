@@ -18,6 +18,8 @@ model BidPackage {
 
   @@index([tenantId, projectId])
   @@index([status])
+    @@index([projectId])
+
   @@map("bid_packages")
 }
 
@@ -181,6 +183,20 @@ model PurchaseOrder {
   @@index([tenantId, projectId, status])
   @@index([tenantId, requiredByDate])
   @@index([tenantId, expectedDelivery])
+    @@index([requestedBy])
+
+    @@index([approvedById])
+
+
+    @@index([budgetItemId])
+
+
+
+    @@index([changeOrderId])
+
+
+
+
   @@map("purchase_orders")
 }
 
@@ -283,6 +299,11 @@ model VendorInvoice {
   @@index([tenantId, projectId])
   @@index([purchaseOrderId])
   @@index([matchStatus])
+    @@index([projectId])
+
+    @@index([vendorId])
+
+
   @@map("vendor_invoices")
 }
 
@@ -339,5 +360,10 @@ model ReceivingDiscrepancy {
   @@index([purchaseOrderId])
   @@index([status])
   @@index([discrepancyType])
+    @@index([projectId])
+
+    @@index([vendorInvoiceId])
+
+
   @@map("receiving_discrepancies")
 }

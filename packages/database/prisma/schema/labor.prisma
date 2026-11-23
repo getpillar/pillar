@@ -25,6 +25,20 @@ model ResourceBooking {
   @@index([projectId])
   @@index([resourceType])
   @@index([startTime, endTime])
+    @@index([projectId, tenantId])
+
+    @@index([requestedById])
+
+
+    @@index([subcontractorId, tenantId])
+
+
+
+    @@index([subcontractorId])
+
+
+
+
   @@map("resource_bookings")
 }
 
@@ -71,6 +85,8 @@ model ToolCribItem {
   @@index([projectId, tenantId])
   @@index([category])
   @@index([isActive])
+    @@index([createdBy])
+
   @@map("tool_crib_items")
 }
 
@@ -108,6 +124,8 @@ model ToolCheckout {
   @@index([checkedOutById])
   @@index([returnedAt])
   @@index([expectedReturnAt])
+    @@index([returnedById])
+
   @@map("tool_checkouts")
 }
 

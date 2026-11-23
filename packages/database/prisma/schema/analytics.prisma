@@ -18,6 +18,8 @@ model SystemAuditLog {
   @@index([tenantId, model])
   @@index([tenantId, model, recordId])
   @@index([createdAt])
+  @@index([userId])
+
   @@map("system_audit_logs")
 }
 
@@ -166,6 +168,8 @@ model LeadActivity {
 
   @@index([tenantId])
   @@index([leadId])
+  @@index([createdById])
+
   @@map("lead_activities")
 }
 
@@ -190,6 +194,8 @@ model SiteVisit {
 
   @@index([tenantId])
   @@index([leadId])
+  @@index([assignedToId])
+
   @@map("site_visits")
 }
 
