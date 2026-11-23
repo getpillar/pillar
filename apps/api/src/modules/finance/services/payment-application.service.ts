@@ -492,29 +492,11 @@ export const payPaymentApplication = async (
       throw new Error("NOT_FOUND");
     }
 
-    // 1. Post General Ledger Entry for Payment Disbursement
-    await ledgerService.recordEntry(
-      {
-        tenantId,
-        projectId: updated.projectId,
-        amount: paidAmount,
-        entryType: "DEBIT",
-        sourceCategory: "PAYMENT_APPLICATION",
-        sourceId: updated.id,
-        description: `Payment disbursement for Payment Application #${updated.applicationNumber} via ${paymentMethod.toUpperCase()} (Ref: ${paymentReference})`,
-        metadata: {
-          paymentApplicationId: updated.id,
-          applicationNumber: updated.applicationNumber,
-          paymentMethod,
-          paymentReference,
-          paidAt: paidAt.toISOString(),
-          paidAmount,
-          notes: data.notes || undefined,
-        },
-        recordedBy: userId,
-      },
-      tx,
-    );
+    // 1. General Ledger Accounting (FIN-01):
+    // Payment Application approval already posted the authoritative DEBIT entry for the certified
+    // currentPaymentDue. Posting a second DEBIT on payment disbursement caused duplicate expense
+    // debits on the project ledger. Payment disbursement updates application status and records
+    // payment audit metadata on the PaymentApplication entity without double-debiting the project ledger.
 
     // 2. Generate Unconditional Progress Lien Waiver
     if (paidAmount > 0) {
