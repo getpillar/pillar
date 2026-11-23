@@ -145,9 +145,24 @@ export const ledgerService = {
       prisma.financialLedgerRecord.count({
         where,
       }),
+      // FIN-01: Exclude redundant payment application disbursements from total debits/credits calculation.
+      // Payment applications are debited upon approval; disbursements should not double-count expenses.
       prisma.financialLedgerRecord.groupBy({
         by: ["entryType"],
-        where: { tenantId, projectId },
+        where: {
+          tenantId,
+          projectId,
+          NOT: {
+            AND: [
+              { sourceCategory: "PAYMENT_APPLICATION" },
+              {
+                description: {
+                  startsWith: "Payment disbursement for Payment Application",
+                },
+              },
+            ],
+          },
+        },
         _sum: {
           amount: true,
         },

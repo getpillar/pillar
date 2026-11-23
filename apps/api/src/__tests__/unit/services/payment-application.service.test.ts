@@ -588,27 +588,8 @@ describe("Payment Application Service", () => {
         },
       });
 
-      // Verify General Ledger Entry
-      expect(prisma.financialLedgerRecord.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          tenantId,
-          projectId,
-          amount: 12500,
-          entryType: "DEBIT",
-          sourceCategory: "PAYMENT_APPLICATION",
-          sourceId: "app-1",
-          description:
-            "Payment disbursement for Payment Application #3 via ACH (Ref: ACH-994821)",
-          metadata: expect.objectContaining({
-            paymentApplicationId: "app-1",
-            applicationNumber: 3,
-            paymentMethod: "ach",
-            paymentReference: "ACH-994821",
-            paidAmount: 12500,
-          }),
-          recordedBy: "user-cfo-1",
-        }),
-      });
+      // Verify General Ledger Entry is NOT duplicated on payment (FIN-01 fix: debited upon approval)
+      expect(prisma.financialLedgerRecord.create).not.toHaveBeenCalled();
 
       // Verify Unconditional Lien Waiver Creation
       expect(prisma.lienWaiver.create).toHaveBeenCalledWith({
@@ -819,7 +800,8 @@ describe("Payment Application Service", () => {
         );
 
       expect(result.data?.status).toBe("paid");
-      expect(prisma.financialLedgerRecord.create).toHaveBeenCalled();
+      // FIN-01: No duplicate financial ledger debit on payment delegation
+      expect(prisma.financialLedgerRecord.create).not.toHaveBeenCalled();
       expect(prisma.lienWaiver.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
