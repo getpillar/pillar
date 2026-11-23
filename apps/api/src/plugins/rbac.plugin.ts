@@ -92,10 +92,57 @@ export const invalidateProjectAccessCache = async (
   projectId: string,
   userId: string,
 ): Promise<void> => {
-  await cacheService.del(
-    generateProjectAccessCacheKey(tenantId, projectId, userId),
-  );
+  await Promise.all([
+    cacheService.del(
+      generateProjectAccessCacheKey(tenantId, projectId, userId),
+    ),
+    cacheService.del(`user-allowed-projects:${tenantId}:${userId}`),
+  ]);
 };
+
+export async function getUserAllowedProjectIds(
+  tenantId: string,
+  userId: string,
+): Promise<string[]> {
+  const cacheKey = `user-allowed-projects:${tenantId}:${userId}`;
+  const cached = await cacheService.get<string[]>(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const [memberships, createdProjects] = await Promise.all([
+    prisma.projectMember.findMany({
+      where: {
+        userId,
+        tenantId,
+        deletedAt: null,
+      },
+      select: { projectId: true },
+    }),
+    prisma.project.findMany({
+      where: {
+        createdBy: userId,
+        tenantId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    }),
+  ]);
+
+  const allowedProjectIds = Array.from(
+    new Set([
+      ...memberships.map((m) => m.projectId),
+      ...createdProjects.map((p) => p.id),
+    ]),
+  );
+
+  await cacheService.set(
+    cacheKey,
+    allowedProjectIds,
+    PROJECT_ACCESS_CACHE_TTL_SECONDS,
+  );
+  return allowedProjectIds;
+}
 
 export async function verifyUserProjectAccess(
   request: FastifyRequest,
@@ -199,12 +246,15 @@ export const requireProjectAccess = (options?: ProjectAccessOptions) => {
 
     const params = (request.params ?? {}) as Record<string, unknown>;
     const query = (request.query ?? {}) as Record<string, unknown>;
+    const body = (request.body ?? {}) as Record<string, unknown>;
 
     // eslint-disable-next-line security/detect-object-injection
     const projectId = (params[paramName] ??
       params["projectId"] ??
-      params["id"] ??
-      query["projectId"]) as string | undefined;
+      query["projectId"] ??
+      request.projectId ??
+      (paramName === "id" ? params["id"] : undefined) ??
+      body["projectId"]) as string | undefined;
 
     if (!projectId || typeof projectId !== "string") {
       return sendForbidden(reply, "FORBIDDEN", "Project context required");
