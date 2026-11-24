@@ -323,11 +323,10 @@ export class NotificationSubscriberHub {
     });
   }
 
-  public async subscribeUser(
-    userId: string,
+  public async subscribeChannel(
+    channel: string,
     listener: NotificationMessageListener,
   ): Promise<() => Promise<void>> {
-    const channel = `user:notifications:${userId}`;
     const sub = this.getSubscriber();
 
     let listeners = this.channelListeners.get(channel);
@@ -344,15 +343,14 @@ export class NotificationSubscriberHub {
     }
 
     return async () => {
-      await this.unsubscribeUser(userId, listener);
+      await this.unsubscribeChannel(channel, listener);
     };
   }
 
-  public async unsubscribeUser(
-    userId: string,
+  public async unsubscribeChannel(
+    channel: string,
     listener: NotificationMessageListener,
   ): Promise<void> {
-    const channel = `user:notifications:${userId}`;
     const listeners = this.channelListeners.get(channel);
     if (!listeners) return;
 
@@ -370,6 +368,45 @@ export class NotificationSubscriberHub {
         }
       }
     }
+  }
+
+  public async subscribeUser(
+    userId: string,
+    listener: NotificationMessageListener,
+  ): Promise<() => Promise<void>> {
+    return this.subscribeChannel(`user:notifications:${userId}`, listener);
+  }
+
+  public async unsubscribeUser(
+    userId: string,
+    listener: NotificationMessageListener,
+  ): Promise<void> {
+    return this.unsubscribeChannel(`user:notifications:${userId}`, listener);
+  }
+
+  public async subscribeTenant(
+    tenantId: string,
+    listener: NotificationMessageListener,
+  ): Promise<() => Promise<void>> {
+    const unsubTenant = await this.subscribeChannel(
+      `tenant:notifications:${tenantId}`,
+      listener,
+    );
+    const unsubLegacy = await this.subscribeChannel(
+      `user:notifications:${tenantId}`,
+      listener,
+    );
+    return async () => {
+      await Promise.allSettled([unsubTenant(), unsubLegacy()]);
+    };
+  }
+
+  public async unsubscribeTenant(
+    tenantId: string,
+    listener: NotificationMessageListener,
+  ): Promise<void> {
+    await this.unsubscribeChannel(`tenant:notifications:${tenantId}`, listener);
+    await this.unsubscribeChannel(`user:notifications:${tenantId}`, listener);
   }
 
   public getActiveChannelCount(): number {
@@ -415,6 +452,13 @@ export const subscribeUserNotifications = async (
   listener: NotificationMessageListener,
 ) => {
   return notificationSubscriberHub.subscribeUser(userId, listener);
+};
+
+export const subscribeTenantNotifications = async (
+  tenantId: string,
+  listener: NotificationMessageListener,
+) => {
+  return notificationSubscriberHub.subscribeTenant(tenantId, listener);
 };
 
 export interface SSEConnectionAdmission {

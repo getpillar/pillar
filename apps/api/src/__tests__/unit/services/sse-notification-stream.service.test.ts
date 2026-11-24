@@ -236,6 +236,37 @@ describe("SSE Notification Stream & Catchup Service", () => {
       expect(listenerUser2).not.toHaveBeenCalled();
     });
 
+    it("should multiplex tenant notifications alongside user notifications", async () => {
+      const listenerTenant = vi.fn();
+
+      const unsubscribe =
+        await NotificationService.subscribeTenantNotifications(
+          "tenant-99",
+          listenerTenant,
+        );
+
+      expect(mockSubscriber.subscribe).toHaveBeenCalledWith(
+        "tenant:notifications:tenant-99",
+      );
+
+      const messageHandlers = subscriberEventHandlers.get("message") || [];
+      const msgForTenant = JSON.stringify({
+        type: "BULK_IMPORT_COMPLETED",
+        projectId: "p1",
+      });
+
+      for (const handler of messageHandlers) {
+        handler("tenant:notifications:tenant-99", msgForTenant);
+      }
+
+      expect(listenerTenant).toHaveBeenCalledWith(msgForTenant);
+
+      await unsubscribe();
+      expect(mockSubscriber.unsubscribe).toHaveBeenCalledWith(
+        "tenant:notifications:tenant-99",
+      );
+    });
+
     it("should resubscribe to active channels when Redis connection recovers", async () => {
       const listener = vi.fn();
       await NotificationService.subscribeUserNotifications(
