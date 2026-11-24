@@ -88,6 +88,7 @@ model DocumentEmbedding {
   @@index([projectId])
   @@index([documentId])
   @@index([tenantId, documentType])
+  @@index([tenantId, projectId])
   @@map("document_embeddings")
 }
 
