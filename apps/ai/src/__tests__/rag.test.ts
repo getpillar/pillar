@@ -147,6 +147,10 @@ describe("Document RAG & Vector Search Unit Tests (Phase 1 Task 1.1)", () => {
       "Concrete submittal requires 28-day cylinder compressive strength test report",
     );
 
+    vi.spyOn(prisma, "$queryRawUnsafe").mockRejectedValueOnce(
+      new Error("Database offline for unit test fallback"),
+    );
+
     // TYPE-CAST-REASON: Partial mock for Prisma findMany selection
     vi.spyOn(prisma.documentEmbedding, "findMany").mockResolvedValue([
       {
@@ -176,6 +180,108 @@ describe("Document RAG & Vector Search Unit Tests (Phase 1 Task 1.1)", () => {
         where: expect.objectContaining({
           tenantId: "tenant_xyz",
         }),
+      }),
+    );
+  });
+
+  it("should search document vectors via PostgreSQL native pgvector query when available", async () => {
+    // Mock raw pgvector SQL query response
+    const queryRawSpy = vi
+      .spyOn(prisma, "$queryRawUnsafe")
+      .mockResolvedValueOnce([
+        {
+          documentId: "doc_pgv_1",
+          documentName: "Structural Spec 05120.pdf",
+          documentType: "spec",
+          chunkIndex: 2,
+          content:
+            "High-strength structural bolts specification and torque requirements",
+          score: 0.94,
+        },
+      ] as unknown as Array<{
+        documentId: string;
+        documentName: string;
+        documentType: string;
+        chunkIndex: number;
+        content: string;
+        score: number;
+      }>);
+
+    const findManySpy = vi.spyOn(prisma.documentEmbedding, "findMany");
+
+    const results = await searchDocumentVectors({
+      tenantId: "tenant_pgv_test",
+      projectId: "project_pgv_test",
+      documentType: "spec",
+      query: "structural bolt torque specifications",
+      limit: 10,
+      minScore: 0.2,
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]?.documentId).toBe("doc_pgv_1");
+    expect(results[0]?.score).toBe(0.94);
+
+    expect(queryRawSpy).toHaveBeenCalledTimes(1);
+    const [sqlQuery, ...sqlParams] = queryRawSpy.mock.calls[0]!;
+    expect(sqlQuery).toContain('"embedding" <=> $1::vector');
+    expect(sqlQuery).toContain('WHERE "tenantId" = $2');
+    expect(sqlQuery).toContain('"projectId" = $3');
+    expect(sqlQuery).toContain('"documentType" = $4');
+    expect(sqlQuery).toContain(
+      'ORDER BY "embedding" <=> $1::vector ASC LIMIT $6',
+    );
+    expect(sqlParams).toEqual([
+      expect.stringMatching(/^\[.*\]$/),
+      "tenant_pgv_test",
+      "project_pgv_test",
+      "spec",
+      0.2,
+      10,
+    ]);
+
+    // Verify findMany was NOT invoked, eliminating in-memory heap scanning
+    expect(findManySpy).not.toHaveBeenCalled();
+  });
+
+  it("should fallback to in-memory cosine similarity with explicit take limit when pgvector raw query throws", async () => {
+    const sampleVector = await generateEmbedding(
+      "Sample fallback spec content",
+    );
+
+    vi.spyOn(prisma, "$queryRawUnsafe").mockRejectedValueOnce(
+      new Error(
+        'relation "document_embeddings" does not have column "embedding"',
+      ),
+    );
+
+    const findManySpy = vi
+      .spyOn(prisma.documentEmbedding, "findMany")
+      .mockResolvedValueOnce([
+        {
+          documentId: "doc_fallback_1",
+          documentName: "Fallback Spec.pdf",
+          documentType: "spec",
+          chunkIndex: 0,
+          content: "Sample fallback spec content",
+          vector: sampleVector,
+        },
+      ] as unknown as Awaited<
+        ReturnType<typeof prisma.documentEmbedding.findMany>
+      >);
+
+    const results = await searchDocumentVectors({
+      tenantId: "tenant_fallback_test",
+      query: "Sample fallback spec content",
+      limit: 5,
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]?.documentId).toBe("doc_fallback_1");
+    expect(findManySpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId: "tenant_fallback_test" },
+        take: 2000, // Explicit limit ensures paginationSafetyMiddleware doesn't silently clamp to 500
       }),
     );
   });
