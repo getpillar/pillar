@@ -1,7 +1,10 @@
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { createRedisConnection } from "@/common/redis.js";
-import { processNotificationsWork } from "@/common/integrations/notifications.js";
+import {
+  processNotificationsWork,
+  notifyUsers,
+} from "@/common/integrations/notifications.js";
 import { emailService } from "@/common/services/email.service.js";
 import { pdfService } from "@/common/services/pdf.service.js";
 import {
@@ -185,14 +188,52 @@ export const jobProcessor = async (job: Job) => {
 
         await job.updateProgress(100);
 
-        // Notify frontend that bulk import is complete
-        await redis.publish(
-          `user:notifications:${job.data.tenantId}`,
-          JSON.stringify({
-            type: "BULK_IMPORT_COMPLETED",
-            projectId: job.data.projectId,
-          }),
-        );
+        const payload = JSON.stringify({
+          type: "BULK_IMPORT_COMPLETED",
+          projectId: job.data.projectId,
+          count: job.data.items?.length || 0,
+        });
+
+        // Notify frontend: publish to user channel, tenant channel, and legacy channel
+        const publishPromises: Promise<number>[] = [];
+
+        if (job.data.userId) {
+          publishPromises.push(
+            redis.publish(`user:notifications:${job.data.userId}`, payload),
+          );
+        }
+
+        if (job.data.tenantId) {
+          publishPromises.push(
+            redis.publish(`user:notifications:${job.data.tenantId}`, payload),
+          );
+          publishPromises.push(
+            redis.publish(`tenant:notifications:${job.data.tenantId}`, payload),
+          );
+        }
+
+        await Promise.allSettled(publishPromises);
+
+        // Record in-app notification if job was initiated by an authenticated user
+        if (job.data.userId && job.data.tenantId) {
+          try {
+            await notifyUsers(prisma, {
+              tenantId: job.data.tenantId,
+              userIds: [job.data.userId],
+              type: "BULK_IMPORT_COMPLETED",
+              title: "Budget Import Complete",
+              message: `Successfully imported ${job.data.items?.length || 0} budget item(s) for project.`,
+              link: `/projects/${job.data.projectId}/budget`,
+              priority: "normal",
+              preferenceKey: "notifyBudgetAlerts",
+            });
+          } catch (notifErr) {
+            logger.warn(
+              { err: notifErr },
+              "Failed to queue in-app notification for bulk budget import",
+            );
+          }
+        }
 
         logger.info(`[Worker] Bulk import completed for ${job.data.projectId}`);
         break;

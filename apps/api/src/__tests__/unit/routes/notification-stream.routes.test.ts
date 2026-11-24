@@ -20,6 +20,7 @@ vi.mock(
         .fn()
         .mockResolvedValue({ notifications: [], hasMore: false }),
       subscribeUserNotifications: vi.fn().mockResolvedValue(async () => {}),
+      subscribeTenantNotifications: vi.fn().mockResolvedValue(async () => {}),
       consumeStreamTicket: vi.fn().mockResolvedValue(null),
     };
   },
@@ -136,6 +137,9 @@ describe("Notification Routes — SSE Stream Connection Management", () => {
       expect(
         NotificationService.subscribeUserNotifications,
       ).toHaveBeenCalledWith(mockUserId, expect.any(Function));
+      expect(
+        NotificationService.subscribeTenantNotifications,
+      ).toHaveBeenCalledWith(mockTenantId, expect.any(Function));
     });
 
     it("should stream missed notifications if lastEventId is provided", async () => {

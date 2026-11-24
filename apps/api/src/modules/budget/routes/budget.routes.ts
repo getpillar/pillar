@@ -496,6 +496,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
 
       const body = request.body as Array<
         z.infer<typeof createBudgetItemSchema>
@@ -512,6 +513,7 @@ export const budgetRoutes: FastifyPluginAsync = async (fastify) => {
         "bulk-import-budget",
         {
           tenantId,
+          userId,
           projectId,
           items: body,
         },

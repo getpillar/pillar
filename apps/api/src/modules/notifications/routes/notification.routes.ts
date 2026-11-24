@@ -249,22 +249,31 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
-      // Multiplex channel on the shared Redis subscriber hub
-      const unsubscribe = await NotificationService.subscribeUserNotifications(
-        userId,
-        (message) => {
-          try {
-            const parsed = JSON.parse(message);
-            const eventId =
-              parsed.id || parsed.notificationId || `evt-${Date.now()}`;
-            reply.raw.write(
-              `id: ${eventId}\nevent: notification\ndata: ${message}\n\n`,
-            );
-          } catch {
-            reply.raw.write(`event: notification\ndata: ${message}\n\n`);
-          }
-        },
-      );
+      // Multiplex channel on the shared Redis subscriber hub (user, tenant, and legacy channels)
+      const onNotificationMessage = (message: string) => {
+        try {
+          const parsed = JSON.parse(message);
+          const eventId =
+            parsed.id || parsed.notificationId || `evt-${Date.now()}`;
+          reply.raw.write(
+            `id: ${eventId}\nevent: notification\ndata: ${message}\n\n`,
+          );
+        } catch {
+          reply.raw.write(`event: notification\ndata: ${message}\n\n`);
+        }
+      };
+
+      const unsubscribeUser =
+        await NotificationService.subscribeUserNotifications(
+          userId,
+          onNotificationMessage,
+        );
+
+      const unsubscribeTenant =
+        await NotificationService.subscribeTenantNotifications(
+          tenantId,
+          onNotificationMessage,
+        );
 
       // Keep connection alive with 15-second structured PING frames
       const keepAlive = setInterval(() => {
@@ -300,10 +309,10 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         releaseConnection();
 
         try {
-          await unsubscribe();
+          await Promise.allSettled([unsubscribeUser(), unsubscribeTenant()]);
         } catch (err) {
           request.log.error(
-            { err, userId },
+            { err, userId, tenantId },
             "Error unsubscribing notification SSE stream on close",
           );
         }

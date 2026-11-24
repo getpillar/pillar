@@ -24,11 +24,19 @@ vi.mock("bullmq", () => {
 });
 
 vi.mock("../../common/redis.js", () => ({
+  redis: {
+    publish: vi.fn().mockResolvedValue(1),
+  },
   createRedisConnection: vi.fn().mockReturnValue({ disconnect: vi.fn() }),
 }));
 
 vi.mock("../../common/integrations/notifications.js", () => ({
   processNotificationsWork: vi.fn().mockResolvedValue(true),
+  notifyUsers: vi.fn().mockResolvedValue({ queued: true }),
+}));
+
+vi.mock("../../modules/budget/services/budget.service.js", () => ({
+  bulkCreateBudgetItems: vi.fn().mockResolvedValue({ count: 2 }),
 }));
 
 vi.mock("../../common/services/email.service.js", () => ({
@@ -451,6 +459,102 @@ describe("Background Job Processors (worker.ts)", () => {
         message: "Report to Gate 2.",
       }),
     );
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should process bulk-import-budget job and publish to user and tenant channels with notification", async () => {
+    const { redis } = await import("../../common/redis.js");
+    const { bulkCreateBudgetItems } =
+      await import("../../modules/budget/services/budget.service.js");
+    const { notifyUsers } =
+      await import("../../common/integrations/notifications.js");
+
+    const updateProgressMock = vi.fn().mockResolvedValue(true);
+    const job = {
+      id: "job-budget-bulk-1",
+      name: "bulk-import-budget",
+      data: {
+        tenantId: "t1",
+        userId: "u1",
+        projectId: "p1",
+        items: [
+          { description: "Framing", estimatedCost: 10000 },
+          { description: "Drywall", estimatedCost: 5000 },
+        ],
+      },
+      updateProgress: updateProgressMock,
+    } as unknown as Job;
+
+    const result = await processor(job);
+
+    expect(bulkCreateBudgetItems).toHaveBeenCalledWith(
+      "t1",
+      "p1",
+      job.data.items,
+    );
+    expect(updateProgressMock).toHaveBeenCalledWith(10);
+    expect(updateProgressMock).toHaveBeenCalledWith(100);
+
+    // Verify targeted user channel and tenant channels were published to
+    expect(redis.publish).toHaveBeenCalledWith(
+      "user:notifications:u1",
+      expect.stringContaining('"type":"BULK_IMPORT_COMPLETED"'),
+    );
+    expect(redis.publish).toHaveBeenCalledWith(
+      "user:notifications:t1",
+      expect.stringContaining('"type":"BULK_IMPORT_COMPLETED"'),
+    );
+    expect(redis.publish).toHaveBeenCalledWith(
+      "tenant:notifications:t1",
+      expect.stringContaining('"type":"BULK_IMPORT_COMPLETED"'),
+    );
+
+    // Verify in-app notification record was queued
+    expect(notifyUsers).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        tenantId: "t1",
+        userIds: ["u1"],
+        type: "BULK_IMPORT_COMPLETED",
+        link: "/projects/p1/budget",
+      }),
+    );
+
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should process bulk-import-budget job without userId and publish to tenant channel gracefully", async () => {
+    const { redis } = await import("../../common/redis.js");
+    const { notifyUsers } =
+      await import("../../common/integrations/notifications.js");
+
+    vi.clearAllMocks();
+
+    const updateProgressMock = vi.fn().mockResolvedValue(true);
+    const job = {
+      id: "job-budget-bulk-no-user",
+      name: "bulk-import-budget",
+      data: {
+        tenantId: "t1",
+        projectId: "p1",
+        items: [{ description: "Concrete", estimatedCost: 20000 }],
+      },
+      updateProgress: updateProgressMock,
+    } as unknown as Job;
+
+    const result = await processor(job);
+
+    expect(redis.publish).toHaveBeenCalledWith(
+      "user:notifications:t1",
+      expect.stringContaining('"type":"BULK_IMPORT_COMPLETED"'),
+    );
+    expect(redis.publish).toHaveBeenCalledWith(
+      "tenant:notifications:t1",
+      expect.stringContaining('"type":"BULK_IMPORT_COMPLETED"'),
+    );
+    // User-specific notification is not queued when userId is missing
+    expect(notifyUsers).not.toHaveBeenCalled();
+
     expect(result).toEqual({ success: true });
   });
 

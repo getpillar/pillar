@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { notificationsApi } from "@/lib/api/notifications.api";
-import { notificationKeys } from "@/lib/query-keys";
+import { notificationKeys, budgetKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/features/auth";
 
 export function useNotificationStream() {
@@ -30,9 +30,24 @@ export function useNotificationStream() {
         const handleNotificationMsg = (data: {
           type?: string;
           notification?: { id: string };
+          projectId?: string;
         }) => {
           if (data?.notification?.id) {
             lastEventIdRef.current = data.notification.id;
+          }
+          if (data?.type === "BULK_IMPORT_COMPLETED") {
+            if (data.projectId) {
+              queryClient.invalidateQueries({
+                queryKey: ["budget", data.projectId],
+              });
+              queryClient.invalidateQueries({
+                queryKey: budgetKeys.burndown(data.projectId),
+              });
+              queryClient.invalidateQueries({
+                queryKey: budgetKeys.analytics(data.projectId),
+              });
+            }
+            queryClient.invalidateQueries({ queryKey: budgetKeys.all });
           }
           queryClient.invalidateQueries({ queryKey: notificationKeys.count() });
           queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
@@ -76,7 +91,7 @@ export function useNotificationStream() {
             reconnectTimeoutRef.current = setTimeout(connectStream, 3000);
           }
         };
-      } catch (err) {
+      } catch {
         if (!isCancelled) {
           reconnectTimeoutRef.current = setTimeout(connectStream, 5000);
         }
