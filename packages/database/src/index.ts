@@ -92,7 +92,17 @@ const middlewares = [
   telemetryMiddleware,
 ];
 
-export const myExtension = Prisma.defineExtension({
+export const MUTATION_OPERATIONS = new Set([
+  "create",
+  "createMany",
+  "update",
+  "updateMany",
+  "upsert",
+  "delete",
+  "deleteMany",
+]);
+
+export const dbExtensionDefinition = {
   query: {
     $allModels: {
       async $allOperations(params: {
@@ -150,9 +160,16 @@ export const myExtension = Prisma.defineExtension({
           return middlewares[i]!(middlewareParams, () => dispatch(i + 1));
         };
 
-        // If running in an active tenant context on a tenant-scoped model outside an interactive transaction,
-        // execute within an isolated mini-transaction that injects session RLS variables (defense-in-depth).
-        if (!store?.tx && store?.tenantId && tenantModels.includes(model)) {
+        // If running a mutation in an active tenant context on a tenant-scoped model outside an interactive transaction,
+        // execute within an isolated mini-transaction that injects session RLS variables (defense-in-depth for writes).
+        // Pure read operations (findMany, findFirst, findUnique, count, aggregate, groupBy) bypass transaction wrapping
+        // and rely on tenantMiddleware's strict where.tenantId injection, executing in a single database round-trip [PERF-01].
+        if (
+          !store?.tx &&
+          store?.tenantId &&
+          tenantModels.includes(model) &&
+          MUTATION_OPERATIONS.has(operation)
+        ) {
           return basePrisma.$transaction(async (rawTx) => {
             await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
             if (store.userId) {
@@ -169,7 +186,9 @@ export const myExtension = Prisma.defineExtension({
       },
     },
   },
-});
+};
+
+export const myExtension = Prisma.defineExtension(dbExtensionDefinition);
 
 export const prisma = basePrisma.$extends(
   myExtension,
