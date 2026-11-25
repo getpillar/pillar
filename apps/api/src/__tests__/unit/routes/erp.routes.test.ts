@@ -45,6 +45,7 @@ vi.mock("@/plugins/cache.plugin.js", () => ({
 }));
 
 vi.mock("@/modules/erp/services/erp-connection.service.js", () => ({
+  getSupportedProviders: vi.fn(),
   getConnections: vi.fn(),
   getConnectionById: vi.fn(),
   createConnection: vi.fn(),
@@ -179,6 +180,66 @@ describe("ERP Routes Unit Tests (Phase 4.1)", () => {
 
       expect(response.statusCode).toBe(409);
     });
+
+    it("returns 400 when attempting to connect an unsupported ERP provider", async () => {
+      vi.mocked(ErpConnectionService.createConnection).mockResolvedValue({
+        error: "PROVIDER_NOT_SUPPORTED",
+        message:
+          "ERP provider 'sage_300' is not fully implemented yet. Currently supported providers: QuickBooks Online.",
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/erp/connections",
+        payload: {
+          provider: "sage_300",
+          displayName: "Sage Integration",
+          credentials: "encrypted-key",
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error.code).toBe("PROVIDER_NOT_SUPPORTED");
+      expect(response.json().error.message).toContain("sage_300");
+    });
+  });
+
+  describe("GET /erp/connections/providers", () => {
+    it("returns supported ERP providers metadata", async () => {
+      const mockProviders = [
+        {
+          id: "quickbooks_online",
+          name: "QuickBooks Online",
+          status: "active",
+          description: "Two-way sync",
+          supportedEntities: ["invoice", "expense"],
+        },
+        {
+          id: "sage_300",
+          name: "Sage 300 CRE",
+          status: "coming_soon",
+          description: "Enterprise construction accounting",
+          supportedEntities: ["invoice"],
+        },
+      ];
+      vi.mocked(ErpConnectionService.getSupportedProviders).mockReturnValue(
+        mockProviders as any,
+      );
+
+      const response = await app.inject({
+        method: "GET",
+        url: "/erp/connections/providers",
+      });
+
+      expect(response.statusCode).toBe(200);
+      const json = response.json();
+      expect(json.success).toBe(true);
+      expect(json.data).toHaveLength(2);
+      expect(json.data[0].id).toBe("quickbooks_online");
+      expect(json.data[0].status).toBe("active");
+      expect(json.data[1].id).toBe("sage_300");
+      expect(json.data[1].status).toBe("coming_soon");
+    });
   });
 
   describe("GET /erp/connections/:id", () => {
@@ -290,6 +351,21 @@ describe("ERP Routes Unit Tests (Phase 4.1)", () => {
 
       expect(response.statusCode).toBe(400);
     });
+
+    it("returns 400 when testing an unsupported provider", async () => {
+      vi.mocked(ErpConnectionService.testConnection).mockResolvedValue({
+        error: "PROVIDER_NOT_SUPPORTED",
+        message: "ERP provider 'sage_300' is not fully implemented yet.",
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/erp/connections/${mockConnectionId}/test`,
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error.code).toBe("PROVIDER_NOT_SUPPORTED");
+    });
   });
 
   describe("POST /erp/connections/:id/sync", () => {
@@ -309,6 +385,21 @@ describe("ERP Routes Unit Tests (Phase 4.1)", () => {
         mockTenantId,
         mockUserId,
       );
+    });
+
+    it("returns 400 when syncing an unsupported provider", async () => {
+      vi.mocked(ErpConnectionService.syncConnection).mockResolvedValue({
+        error: "PROVIDER_NOT_SUPPORTED",
+        message: "ERP provider 'sage_300' is not fully implemented yet.",
+      });
+
+      const response = await app.inject({
+        method: "POST",
+        url: `/erp/connections/${mockConnectionId}/sync`,
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error.code).toBe("PROVIDER_NOT_SUPPORTED");
     });
   });
 

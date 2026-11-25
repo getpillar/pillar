@@ -1,4 +1,5 @@
 import { prisma } from "@pillar/database";
+import { ERP_PROVIDERS_METADATA } from "@pillar/shared";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import type {
   CreateConnectionDTO,
@@ -10,7 +11,10 @@ import type {
   EntityMappingsQueryDTO,
 } from "@/modules/erp/schemas/erp.schema.js";
 import { ErpSyncEngine } from "@/modules/erp/domain/sync.engine.js";
-import { createErpAdapter } from "@/modules/erp/adapters/adapter-factory.js";
+import {
+  createErpAdapter,
+  UnsupportedErpProviderError,
+} from "@/modules/erp/adapters/adapter-factory.js";
 import { logger } from "@/common/logger.js";
 
 const engine = new ErpSyncEngine(prisma);
@@ -89,11 +93,22 @@ export const getConnections = async (
   return result;
 };
 
+export const getSupportedProviders = () => {
+  return ERP_PROVIDERS_METADATA;
+};
+
 export const createConnection = async (
   tenantId: string,
   userId: string,
   body: CreateConnectionDTO,
 ) => {
+  if (body.provider !== "quickbooks_online") {
+    return {
+      error: "PROVIDER_NOT_SUPPORTED" as const,
+      message: `ERP provider '${body.provider}' is not fully implemented yet. Currently supported providers: QuickBooks Online.`,
+    };
+  }
+
   const existing = await prisma.erpConnection.findFirst({
     where: { tenantId, provider: body.provider },
   });
@@ -303,6 +318,13 @@ export const testConnection = async (
     return { error: "NOT_FOUND" as const };
   }
 
+  if (connection.provider !== "quickbooks_online") {
+    return {
+      error: "PROVIDER_NOT_SUPPORTED" as const,
+      message: `ERP provider '${connection.provider}' is not fully implemented yet. Currently supported providers: QuickBooks Online.`,
+    };
+  }
+
   try {
     const adapter = createErpAdapter(connection);
     const isConnected = await adapter.testConnection();
@@ -338,6 +360,13 @@ export const testConnection = async (
       },
     };
   } catch (err: unknown) {
+    if (err instanceof UnsupportedErpProviderError) {
+      return {
+        error: "PROVIDER_NOT_SUPPORTED" as const,
+        message: err.message,
+      };
+    }
+
     logger.error(
       { err, connectionId: id, tenantId },
       "ERP test connection failed",
@@ -385,6 +414,13 @@ export const syncConnection = async (
     return { error: "NOT_FOUND" as const };
   }
 
+  if (connection.provider !== "quickbooks_online") {
+    return {
+      error: "PROVIDER_NOT_SUPPORTED" as const,
+      message: `ERP provider '${connection.provider}' is not fully implemented yet. Currently supported providers: QuickBooks Online.`,
+    };
+  }
+
   try {
     await engine.syncConnection(id, tenantId);
     await invalidateErpCaches(tenantId, id);
@@ -404,6 +440,13 @@ export const syncConnection = async (
 
     return { data: true };
   } catch (err: unknown) {
+    if (err instanceof UnsupportedErpProviderError) {
+      return {
+        error: "PROVIDER_NOT_SUPPORTED" as const,
+        message: err.message,
+      };
+    }
+
     logger.error(err, "ERP connection sync failed");
     await invalidateErpCaches(tenantId, id);
     const msg = err instanceof Error ? err.message : "Sync failed";
