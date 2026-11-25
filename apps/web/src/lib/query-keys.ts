@@ -333,6 +333,7 @@ export const settingKeys = {
   invitations: () => [...settingKeys.all, "invitations"] as const,
   members: () => [...settingKeys.all, "members"] as const,
   erpConnections: () => [...settingKeys.all, "erp-connections"] as const,
+  erpProviders: () => [...settingKeys.all, "erp-providers"] as const,
 };
 export const subcontractorKeys = {
   all: ["subcontractors"] as const,
