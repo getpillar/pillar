@@ -28,6 +28,11 @@ interface AuthState {
   restoreAuth: (user: AuthUser, tenantId?: string | null) => void;
   updateTokens: (tokens: { accessToken: string }) => void;
   setMemberships: (memberships: TenantMembershipInfo[]) => void;
+  setTenantContext: (
+    tenantId: string,
+    tokens: { accessToken: string },
+    memberships: TenantMembershipInfo[],
+  ) => void;
   switchTenant: (tenantId: string) => Promise<void>;
   setLoading: (loading: boolean) => void;
   logout: () => void;
@@ -133,6 +138,28 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: true,
         }),
       setMemberships: (memberships) => set({ memberships }),
+      setTenantContext: (tenantId, tokens, memberships) => {
+        if (tenantId) {
+          Sentry.setTag("tenantId", tenantId);
+        }
+        set((state) => ({
+          accessToken: tokens.accessToken,
+          currentTenantId: tenantId,
+          memberships,
+          user: state.user
+            ? {
+                ...state.user,
+                currentTenantId: tenantId,
+                memberships: memberships.map((m) => ({
+                  tenantId: m.tenantId,
+                  tenantName: m.tenantName,
+                  tenantSlug: m.tenantSlug,
+                  role: m.role,
+                })),
+              }
+            : null,
+        }));
+      },
       switchTenant: async (tenantId: string) => {
         try {
           const { authApi } = await import("@/lib/api/auth.api");

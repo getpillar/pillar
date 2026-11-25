@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuthStore } from "@/features/auth";
 import { authApi } from "@/lib/api";
@@ -9,6 +9,12 @@ import { CustomerRoutes } from "@/routes/domain/customer.routes";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Toaster } from "sonner";
 import type { AuthUser } from "@pillar/shared";
+
+const OnboardingPage = lazy(() =>
+  import("@/features/auth/pages/OnboardingPage").then((m) => ({
+    default: m.OnboardingPage,
+  })),
+);
 
 export function AuthBootstrap() {
   const {
@@ -66,6 +72,7 @@ export function AppRoutes() {
       <Suspense fallback={<LoadingSpinner />}>
         <Routes>
           {PublicRoutes}
+          <Route path="/onboarding" element={<OnboardingPage />} />
           {ProtectedRoutes}
           {CustomerRoutes}
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

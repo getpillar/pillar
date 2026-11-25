@@ -18,10 +18,14 @@ import { CrmRoutes } from "@/routes/domain/crm.routes";
 import { PillarAIRoutes } from "@/routes/domain/pillar-ai.routes";
 
 export function ProtectedRouteWrapper({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuthStore();
+  const { isAuthenticated, isLoading, currentTenantId, memberships } =
+    useAuthStore();
 
   if (isLoading) return <LoadingSpinner />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!currentTenantId || memberships.length === 0) {
+    return <Navigate to="/onboarding" replace />;
+  }
   return <>{children}</>;
 }
 
