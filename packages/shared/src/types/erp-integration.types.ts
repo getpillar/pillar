@@ -4,6 +4,67 @@ export type ErpProvider =
   | "procore"
   | "xero"
   | "custom";
+
+export type ErpProviderStatus = "active" | "coming_soon";
+
+export interface ErpProviderMetadata {
+  id: ErpProvider;
+  name: string;
+  status: ErpProviderStatus;
+  description: string;
+  supportedEntities: (
+    | "invoice"
+    | "expense"
+    | "budget_item"
+    | "purchase_order"
+  )[];
+}
+
+export const ACTIVE_ERP_PROVIDERS: readonly ErpProvider[] = [
+  "quickbooks_online",
+] as const;
+
+export const COMING_SOON_ERP_PROVIDERS: readonly ErpProvider[] = [
+  "sage_300",
+  "procore",
+  "xero",
+  "custom",
+] as const;
+
+export const ERP_PROVIDERS_METADATA: readonly ErpProviderMetadata[] = [
+  {
+    id: "quickbooks_online",
+    name: "QuickBooks Online",
+    status: "active",
+    description: "Two-way sync for invoices, expenses, and budget line items.",
+    supportedEntities: ["invoice", "expense", "budget_item", "purchase_order"],
+  },
+  {
+    id: "sage_300",
+    name: "Sage 300 CRE",
+    status: "coming_soon",
+    description:
+      "Enterprise construction accounting and job costing synchronization.",
+    supportedEntities: ["invoice", "expense", "budget_item"],
+  },
+  {
+    id: "procore",
+    name: "Procore",
+    status: "coming_soon",
+    description:
+      "Direct synchronization with Procore financials and project management.",
+    supportedEntities: ["budget_item", "purchase_order"],
+  },
+  {
+    id: "xero",
+    name: "Xero",
+    status: "coming_soon",
+    description:
+      "Cloud-based accounting synchronization for modern construction teams.",
+    supportedEntities: ["invoice", "expense"],
+  },
+] as const;
+
 export type ErpConnectionStatus =
   | "disconnected"
   | "connecting"

@@ -1,7 +1,18 @@
 import { api } from "@/lib/api/core";
-import type { ErpConnection, ErpProvider } from "@pillar/shared";
+import type {
+  ErpConnection,
+  ErpProvider,
+  ErpProviderMetadata,
+} from "@pillar/shared";
 
 export const erpApi = {
+  getProviders: async () => {
+    const res = await api.get<{ data: ErpProviderMetadata[] }>(
+      "/erp/connections/providers",
+    );
+    return res.data.data;
+  },
+
   getConnections: async () => {
     const res = await api.get<{ data: ErpConnection[] }>("/erp/connections");
     return res.data.data;

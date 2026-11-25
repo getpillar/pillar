@@ -107,6 +107,14 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      if (result.error === "PROVIDER_NOT_SUPPORTED") {
+        return sendBadRequest(
+          reply,
+          "PROVIDER_NOT_SUPPORTED",
+          result.message || "Provider is not currently supported",
+        );
+      }
+
       request.log.info(
         {
           tenantId,
@@ -118,6 +126,21 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       return sendCreated(reply, result.data);
+    },
+  );
+
+  fastify.get(
+    "/providers",
+    {
+      preHandler: [requireTenant],
+      schema: {
+        tags: ["ERP Connections"],
+        summary: "List supported ERP providers and integration status",
+      },
+    },
+    async (_request, reply) => {
+      const providers = ErpConnectionService.getSupportedProviders();
+      return sendSuccess(reply, providers);
     },
   );
 
@@ -413,6 +436,14 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Connection");
       }
 
+      if (result.error === "PROVIDER_NOT_SUPPORTED") {
+        return sendBadRequest(
+          reply,
+          "PROVIDER_NOT_SUPPORTED",
+          result.message || "Provider is not currently supported",
+        );
+      }
+
       if (result.error === "CONNECTION_FAILED") {
         return sendBadRequest(reply, "CONNECTION_FAILED", result.message);
       }
@@ -459,6 +490,14 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Connection");
+      }
+
+      if (result.error === "PROVIDER_NOT_SUPPORTED") {
+        return sendBadRequest(
+          reply,
+          "PROVIDER_NOT_SUPPORTED",
+          result.message || "Provider is not currently supported",
+        );
       }
 
       if (result.error) {
