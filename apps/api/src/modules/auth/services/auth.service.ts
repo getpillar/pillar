@@ -520,6 +520,110 @@ export const switchTenant = async (
   };
 };
 
+export const createTenantForUser = async (
+  userId: string,
+  tenantName: string,
+  signJwt: (
+    payload: Record<string, unknown>,
+    options?: Record<string, unknown>,
+  ) => string,
+) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { memberships: { include: { tenant: true } } },
+  });
+
+  if (!user) {
+    return { error: "USER_NOT_FOUND" as const };
+  }
+
+  if (user.isActive === false) {
+    return { error: "ACCOUNT_DEACTIVATED" as const };
+  }
+
+  const result = await runInTransaction(async (tx) => {
+    const tenantSlug = await generateUniqueTenantSlug(tx, tenantName);
+
+    const tenant = await tx.tenant.create({
+      data: { name: tenantName.trim(), slug: tenantSlug },
+    });
+
+    await tx.tenantMembership.create({
+      data: { tenantId: tenant.id, userId: user.id, role: Role.Owner },
+    });
+
+    if (tx.subscription && typeof tx.subscription.create === "function") {
+      const customerId = `cus_mock_${tenant.id.replace(/-/g, "").slice(0, 14)}`;
+      const periodStart = new Date();
+      const periodEnd = new Date(
+        new Date().setMonth(periodStart.getMonth() + 1),
+      );
+
+      await tx.subscription.create({
+        data: {
+          tenantId: tenant.id,
+          stripeCustomerId: customerId,
+          planTier: PlanTier.STARTER,
+          status: SubscriptionStatus.TRIALING,
+          seatLimit: 3,
+          currentPeriodStart: periodStart,
+          currentPeriodEnd: periodEnd,
+          cancelAtPeriodEnd: false,
+        },
+      });
+    }
+
+    return tenant;
+  });
+
+  userProfileCache.delete(userId);
+
+  logger.info(
+    { userId: user.id, tenantId: result.id },
+    "Tenant created for user successfully",
+  );
+
+  const accessToken = signJwt(
+    { sub: user.id, tenantId: result.id },
+    { expiresIn: authConfig.jwtExpiresIn },
+  );
+  const refreshToken = await issueRefreshToken(prisma, user.id);
+
+  await recordAuthAuditLog({
+    tenantId: result.id,
+    userId: user.id,
+    action: "create_organization",
+    details: { tenantName: result.name, tenantSlug: result.slug },
+  });
+
+  const updatedMemberships = await prisma.tenantMembership.findMany({
+    where: { userId: user.id },
+    include: { tenant: true },
+  });
+
+  return {
+    data: {
+      tenantId: result.id,
+      tenant: {
+        id: result.id,
+        name: result.name,
+        slug: result.slug,
+      },
+      tokens: {
+        accessToken,
+        refreshToken,
+        expiresIn: 900,
+      },
+      memberships: updatedMemberships.map((m) => ({
+        tenantId: m.tenantId,
+        tenantName: m.tenant.name,
+        tenantSlug: m.tenant.slug,
+        role: m.role,
+      })),
+    },
+  };
+};
+
 export const changePassword = async (
   userId: string,
   currentPassword: string,
