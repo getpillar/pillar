@@ -69,7 +69,7 @@ When `PILLAR_AI_ENABLED=false` (the default in production):
 
 - The `apps/ai` service (`pillar-ai-prod`) checks `shouldStartPillarAIServer()` on boot.
 - If disabled, the process logs an informational message and exits cleanly (`process.exit(0)`).
-- In `docker-compose.prod.yml`, the `ai` container uses `restart: on-failure` so that clean exits (`exit 0`) keep the container stopped (releasing 384MB RAM and 0.8 vCPU compute resources), while unexpected crashes (`exit != 0`) still trigger automatic restarts.
+- In `docker-compose.prod.yml`, the `ai` container uses `restart: on-failure` so that clean exits (`exit 0`) keep the container stopped (releasing 1GB RAM and 1.0 vCPU compute resources), while unexpected crashes (`exit != 0`) still trigger automatic restarts.
 - The background worker script (`apps/ai/src/worker.ts`) similarly checks `shouldStartPillarAIWorker()` and exits cleanly without establishing Redis connections, intervals, or BullMQ listeners.
 
 ## Running Without Docker
