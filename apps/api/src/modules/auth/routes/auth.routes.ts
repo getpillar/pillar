@@ -13,6 +13,7 @@ import {
   loginSchema,
   refreshTokenSchema,
   switchTenantSchema,
+  createOrganizationSchema,
   changePasswordSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
@@ -405,6 +406,66 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return sendSuccess(reply, result.data);
+    },
+  );
+
+  fastify.post(
+    "/organization",
+    {
+      schema: {
+        body: createOrganizationSchema,
+      },
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: "1 minute",
+        },
+      },
+    },
+    async (request, reply) => {
+      await request.jwtVerify();
+      const decoded = request.user as { sub?: string } | undefined;
+      const userId = request.userId || decoded?.sub;
+
+      if (!userId) {
+        return sendUnauthorized(reply, "UNAUTHORIZED", "Not authenticated");
+      }
+
+      const body = createOrganizationSchema.parse(request.body);
+
+      const result = await AuthService.createTenantForUser(
+        userId,
+        body.name,
+        fastify.jwt.sign.bind(fastify.jwt),
+      );
+
+      if (result.error === "USER_NOT_FOUND") {
+        return sendNotFound(reply, "User");
+      }
+
+      if (result.error === "ACCOUNT_DEACTIVATED") {
+        return sendForbidden(
+          reply,
+          "ACCOUNT_DEACTIVATED",
+          "Account has been deactivated",
+        );
+      }
+
+      if (!result.data) {
+        return sendBadRequest(
+          reply,
+          "INTERNAL_ERROR",
+          "Failed to create organization",
+        );
+      }
+
+      reply.setCookie(
+        "refreshToken",
+        result.data.tokens.refreshToken,
+        cookieOptions,
+      );
+
+      return sendCreated(reply, result.data);
     },
   );
 

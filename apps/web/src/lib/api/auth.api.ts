@@ -15,6 +15,21 @@ export const authApi = {
     name: string;
     tenantName?: string;
   }) => api.post("/auth/register", data),
+  createOrganization: (name: string) =>
+    api.post<{
+      success: boolean;
+      data: {
+        tenantId: string;
+        tenant: { id: string; name: string; slug: string };
+        tokens: { accessToken: string; expiresIn: number };
+        memberships: Array<{
+          tenantId: string;
+          tenantName: string;
+          tenantSlug?: string;
+          role: string;
+        }>;
+      };
+    }>("/auth/organization", { name }),
   me: () => api.get("/auth/me"),
   logout: () => api.post("/auth/logout"),
   switchTenant: (tenantId: string) =>
