@@ -1,12 +1,14 @@
 import path from "node:path";
 import type { Readable } from "node:stream";
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { storageService } from "@/common/services/storage.service.js";
 import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendUnauthorized,
+  sendForbidden,
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
@@ -52,6 +54,21 @@ const MIME_TYPES_BY_EXT = new Map<string, string>([
   [".mov", "video/quicktime"],
 ]);
 
+const DANGEROUS_INLINE_EXTENSIONS = new Set([
+  ".html",
+  ".htm",
+  ".xhtml",
+  ".svg",
+  ".xml",
+  ".js",
+  ".mjs",
+  ".css",
+  ".swf",
+  ".exe",
+  ".bat",
+  ".sh",
+]);
+
 export function getMimeTypeFromFilename(filename: string): string {
   const ext = path.extname(filename).toLowerCase();
   return MIME_TYPES_BY_EXT.get(ext) || "application/octet-stream";
@@ -88,6 +105,116 @@ function parseAndValidateStorageKey(rawKey: string | undefined): {
   return { key: cleanKey };
 }
 
+export const storageParamsSchema = z.object({
+  "*": z.string().min(1, "Storage key is required"),
+});
+
+export const storageGetQuerySchema = z.object({
+  download: z.coerce.boolean().optional(),
+  expires: z.coerce.number().int().positive().optional(),
+  signature: z.string().optional(),
+});
+
+export const storageUploadQuerySchema = z.object({
+  expires: z.coerce.number().int().positive().optional(),
+  signature: z.string().optional(),
+});
+
+/**
+ * Validates access to local storage:
+ * 1. Verifies HMAC-SHA256 presigned URL signature and expiry if present.
+ * 2. If signature is absent, requires valid JWT authentication with tenantId matching the storage key prefix.
+ */
+async function verifyStorageAccess(
+  action: "read" | "write" | "delete",
+  key: string,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<boolean> {
+  const query = request.query as {
+    expires?: number;
+    signature?: string;
+  };
+
+  // 1. Presigned HMAC signature validation
+  if (query?.signature && query?.expires !== undefined) {
+    const expiresNum = Number(query.expires);
+    if (!Number.isFinite(expiresNum) || expiresNum <= 0) {
+      sendBadRequest(reply, "INVALID_EXPIRES", "Expires timestamp is invalid");
+      return false;
+    }
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    if (expiresNum < nowSeconds) {
+      sendForbidden(reply, "URL_EXPIRED", "Presigned storage URL has expired");
+      return false;
+    }
+
+    const isValidSignature =
+      typeof storageService.verifyLocalSignature === "function"
+        ? storageService.verifyLocalSignature(
+            action,
+            key,
+            expiresNum,
+            query.signature,
+          )
+        : false;
+
+    if (!isValidSignature) {
+      sendUnauthorized(
+        reply,
+        "INVALID_SIGNATURE",
+        "Invalid or tampered storage signature",
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  // 2. JWT authentication fallback
+  let tenantId = request.tenantId;
+  let userId = request.userId;
+
+  if (!tenantId && request.headers.authorization) {
+    try {
+      const decoded = await request.jwtVerify<{
+        sub: string;
+        tenantId: string;
+        type?: string;
+      }>();
+      if (decoded?.tenantId) {
+        tenantId = decoded.tenantId;
+        userId = decoded.sub;
+        request.tenantId = tenantId;
+        request.userId = userId;
+      }
+    } catch {
+      // JWT verification failed
+    }
+  }
+
+  if (!tenantId || !userId) {
+    sendUnauthorized(
+      reply,
+      "UNAUTHORIZED",
+      "Authentication or valid presigned URL signature required",
+    );
+    return false;
+  }
+
+  // Verify tenant ownership of storage key
+  const keyParts = key.split("/");
+  const keyTenantId = keyParts[0];
+
+  if (keyTenantId && keyTenantId !== tenantId) {
+    sendForbidden(reply, "FORBIDDEN", "Cross-tenant storage access forbidden");
+    return false;
+  }
+
+  return true;
+}
+
 export const storageRoutes: FastifyPluginAsync = async (fastify) => {
   // Allow arbitrary binary streams for PUT/POST upload routes (non-multipart uploads)
   fastify.addContentTypeParser(
@@ -106,9 +233,8 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
         summary: "Download Local Storage File",
         description:
           "Download or stream a file stored via the local filesystem storage driver. Serves local presigned fallback URLs.",
-        querystring: z.object({
-          download: z.coerce.boolean().optional(),
-        }),
+        params: storageParamsSchema,
+        querystring: storageGetQuerySchema,
       },
     },
     async (request, reply) => {
@@ -129,6 +255,11 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      const authorized = await verifyStorageAccess("read", key, request, reply);
+      if (!authorized) {
+        return;
+      }
+
       const exists = await storageService.fileExists(key);
       if (!exists) {
         return sendNotFound(reply, "File");
@@ -146,8 +277,11 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
 
       const stream = await storageService.getFileStream(key);
 
-      const query = request.query as { download?: boolean };
-      const disposition = query?.download ? "attachment" : "inline";
+      const query = request.query as z.infer<typeof storageGetQuerySchema>;
+      const ext = path.extname(filename).toLowerCase();
+      const isDangerousInline = DANGEROUS_INLINE_EXTENSIONS.has(ext);
+      const disposition =
+        query?.download || isDangerousInline ? "attachment" : "inline";
 
       reply.header("Content-Type", mimeType);
       reply.header(
@@ -161,15 +295,31 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
         reply.header("Last-Modified", metadata.lastModified.toUTCString());
       }
       reply.header("Cache-Control", "private, max-age=3600");
+      reply.header("X-Content-Type-Options", "nosniff");
+      reply.header("X-Frame-Options", "DENY");
+
+      if (
+        isDangerousInline ||
+        mimeType === "image/svg+xml" ||
+        mimeType === "text/html" ||
+        mimeType === "application/xml"
+      ) {
+        reply.header("Content-Security-Policy", "default-src 'none'; sandbox");
+      }
 
       return reply.send(stream);
     },
   );
 
   // 2. PUT & POST /upload/* (Upload file)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleUpload = async (request: any, reply: any) => {
-    const rawKey = (request.params as { "*": string })["*"];
+  const handleUpload = async (
+    request: FastifyRequest<{
+      Params: { "*": string };
+      Querystring: z.infer<typeof storageUploadQuerySchema>;
+    }>,
+    reply: FastifyReply,
+  ) => {
+    const rawKey = request.params["*"];
     const { key, error } = parseAndValidateStorageKey(rawKey);
 
     if (error === "MISSING_KEY") {
@@ -184,6 +334,11 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
         "INVALID_PATH",
         "Path traversal attempt detected",
       );
+    }
+
+    const authorized = await verifyStorageAccess("write", key, request, reply);
+    if (!authorized) {
+      return;
     }
 
     let stream: Readable;
@@ -234,6 +389,8 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
         summary: "Upload Local Storage File (PUT)",
         description:
           "Upload raw binary stream or multipart file to local storage matching S3 presigned PUT uploads.",
+        params: storageParamsSchema,
+        querystring: storageUploadQuerySchema,
       },
     },
     handleUpload,
@@ -247,6 +404,8 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
         summary: "Upload Local Storage File (POST)",
         description:
           "Upload multipart file or binary stream to local storage matching presigned upload fallbacks.",
+        params: storageParamsSchema,
+        querystring: storageUploadQuerySchema,
       },
     },
     handleUpload,
@@ -260,6 +419,8 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
         tags: storageTags,
         summary: "Delete Local Storage File",
         description: "Delete a file from local storage.",
+        params: storageParamsSchema,
+        querystring: storageUploadQuerySchema,
       },
     },
     async (request, reply) => {
@@ -278,6 +439,16 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
           "INVALID_PATH",
           "Path traversal attempt detected",
         );
+      }
+
+      const authorized = await verifyStorageAccess(
+        "delete",
+        key,
+        request,
+        reply,
+      );
+      if (!authorized) {
+        return;
       }
 
       const exists = await storageService.fileExists(key);

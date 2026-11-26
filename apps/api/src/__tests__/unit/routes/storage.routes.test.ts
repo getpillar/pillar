@@ -13,6 +13,13 @@ import {
 } from "@/modules/documents/routes/storage.routes.js";
 import { storageService } from "@/common/services/storage.service.js";
 
+const { mockVerifyLocalSignature, mockGenerateLocalSignature } = vi.hoisted(
+  () => ({
+    mockVerifyLocalSignature: vi.fn(),
+    mockGenerateLocalSignature: vi.fn(),
+  }),
+);
+
 // Mock storageService methods
 vi.mock("@/common/services/storage.service.js", () => ({
   storageService: {
@@ -23,14 +30,28 @@ vi.mock("@/common/services/storage.service.js", () => ({
     deleteFile: vi.fn(),
     assertSafePath: vi.fn(),
     getBaseDir: vi.fn().mockReturnValue("/mock/uploads"),
+    generateLocalSignature: mockGenerateLocalSignature,
+    verifyLocalSignature: mockVerifyLocalSignature,
   },
 }));
 
 describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
   let app: any;
+  const testKey = "tenant-1/project-2/doc-3/v1_drawing.pdf";
+  const validExpires = Math.floor(Date.now() / 1000) + 3600;
+  const validSig = "valid_test_signature_hex";
 
   beforeEach(async () => {
     vi.clearAllMocks();
+
+    mockVerifyLocalSignature.mockImplementation(
+      (_action: string, _key: string, expires: number, signature: string) => {
+        return (
+          signature === validSig && expires > Math.floor(Date.now() / 1000)
+        );
+      },
+    );
+    mockGenerateLocalSignature.mockReturnValue(validSig);
 
     app = Fastify();
     app.setValidatorCompiler(validatorCompiler);
@@ -62,9 +83,7 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
 
   // 2. GET /storage/local/* (Download / View)
   describe("GET /storage/local/*", () => {
-    const testKey = "tenant-1/project-2/doc-3/v1_drawing.pdf";
-
-    it("streams existing file with 200 OK and inline Content-Disposition", async () => {
+    it("streams existing file with 200 OK and inline Content-Disposition with valid signature", async () => {
       const fakeStream = Readable.from(["file binary content chunk"]);
       vi.mocked(storageService.fileExists).mockResolvedValueOnce(true);
       vi.mocked(storageService.getFileMetadata).mockResolvedValueOnce({
@@ -77,7 +96,7 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
 
       const response = await app.inject({
         method: "GET",
-        url: `/storage/local/${testKey}`,
+        url: `/storage/local/${testKey}?expires=${validExpires}&signature=${validSig}`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -86,12 +105,13 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
         'inline; filename="v1_drawing.pdf"',
       );
       expect(response.headers["content-length"]).toBe("1024");
+      expect(response.headers["x-content-type-options"]).toBe("nosniff");
       expect(response.body).toBe("file binary content chunk");
       expect(storageService.fileExists).toHaveBeenCalledWith(testKey);
       expect(storageService.getFileStream).toHaveBeenCalledWith(testKey);
     });
 
-    it("uses attachment Content-Disposition when ?download=1 is provided", async () => {
+    it("uses attachment Content-Disposition when ?download=true is provided", async () => {
       const fakeStream = Readable.from(["downloadable content"]);
       vi.mocked(storageService.fileExists).mockResolvedValueOnce(true);
       vi.mocked(storageService.getFileMetadata).mockResolvedValueOnce({
@@ -103,7 +123,7 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
 
       const response = await app.inject({
         method: "GET",
-        url: `/storage/local/${testKey}?download=true`,
+        url: `/storage/local/${testKey}?expires=${validExpires}&signature=${validSig}&download=true`,
       });
 
       expect(response.statusCode).toBe(200);
@@ -112,12 +132,151 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
       );
     });
 
+    it("prevents Stored XSS by forcing attachment and CSP on .html files even without download=true", async () => {
+      const htmlKey = "tenant-1/project-1/exploit.html";
+      const fakeStream = Readable.from(["<script>alert(1)</script>"]);
+      vi.mocked(storageService.fileExists).mockResolvedValueOnce(true);
+      vi.mocked(storageService.getFileMetadata).mockResolvedValueOnce({
+        sizeBytes: 28,
+      });
+      vi.mocked(storageService.getFileStream).mockResolvedValueOnce(
+        fakeStream as any,
+      );
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/storage/local/${htmlKey}?expires=${validExpires}&signature=${validSig}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toBe("text/html");
+      expect(response.headers["content-disposition"]).toContain(
+        'attachment; filename="exploit.html"',
+      );
+      expect(response.headers["content-security-policy"]).toContain(
+        "default-src 'none'",
+      );
+    });
+
+    it("prevents Stored XSS by forcing attachment and CSP on .svg files", async () => {
+      const svgKey = "tenant-1/project-1/badge.svg";
+      const fakeStream = Readable.from(["<svg onload=alert(1)>"]);
+      vi.mocked(storageService.fileExists).mockResolvedValueOnce(true);
+      vi.mocked(storageService.getFileMetadata).mockResolvedValueOnce({
+        sizeBytes: 24,
+      });
+      vi.mocked(storageService.getFileStream).mockResolvedValueOnce(
+        fakeStream as any,
+      );
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/storage/local/${svgKey}?expires=${validExpires}&signature=${validSig}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toBe("image/svg+xml");
+      expect(response.headers["content-disposition"]).toContain(
+        'attachment; filename="badge.svg"',
+      );
+      expect(response.headers["content-security-policy"]).toContain(
+        "default-src 'none'",
+      );
+    });
+
+    it("returns 401 Unauthorized when no signature or auth is provided", async () => {
+      const response = await app.inject({
+        method: "GET",
+        url: `/storage/local/${testKey}`,
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json().error.code).toBe("UNAUTHORIZED");
+      expect(storageService.getFileStream).not.toHaveBeenCalled();
+    });
+
+    it("returns 401 Unauthorized on invalid/tampered signature", async () => {
+      mockVerifyLocalSignature.mockReturnValueOnce(false);
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/storage/local/${testKey}?expires=${validExpires}&signature=tampered_signature`,
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json().error.code).toBe("INVALID_SIGNATURE");
+      expect(storageService.getFileStream).not.toHaveBeenCalled();
+    });
+
+    it("returns 403 Forbidden when presigned URL is expired", async () => {
+      const expiredTimestamp = Math.floor(Date.now() / 1000) - 100;
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/storage/local/${testKey}?expires=${expiredTimestamp}&signature=${validSig}`,
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe("URL_EXPIRED");
+      expect(storageService.getFileStream).not.toHaveBeenCalled();
+    });
+
+    it("allows access with authenticated user context matching tenantId", async () => {
+      const fakeStream = Readable.from(["authorized content"]);
+      vi.mocked(storageService.fileExists).mockResolvedValueOnce(true);
+      vi.mocked(storageService.getFileStream).mockResolvedValueOnce(
+        fakeStream as any,
+      );
+
+      // Inject with decorator hook mocking authenticated user
+      const authenticatedApp = Fastify();
+      authenticatedApp.setValidatorCompiler(validatorCompiler);
+      authenticatedApp.setSerializerCompiler(serializerCompiler);
+      await authenticatedApp.register(errorHandler);
+      authenticatedApp.addHook("preHandler", async (req) => {
+        req.tenantId = "tenant-1";
+        req.userId = "user-123";
+      });
+      await authenticatedApp.register(storageRoutes, { prefix: "/storage" });
+      await authenticatedApp.ready();
+
+      const response = await authenticatedApp.inject({
+        method: "GET",
+        url: `/storage/local/${testKey}`,
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toBe("authorized content");
+    });
+
+    it("returns 403 Forbidden when authenticated user belongs to a different tenant", async () => {
+      const crossTenantApp = Fastify();
+      crossTenantApp.setValidatorCompiler(validatorCompiler);
+      crossTenantApp.setSerializerCompiler(serializerCompiler);
+      await crossTenantApp.register(errorHandler);
+      crossTenantApp.addHook("preHandler", async (req) => {
+        req.tenantId = "tenant-other";
+        req.userId = "user-other";
+      });
+      await crossTenantApp.register(storageRoutes, { prefix: "/storage" });
+      await crossTenantApp.ready();
+
+      const response = await crossTenantApp.inject({
+        method: "GET",
+        url: `/storage/local/${testKey}`,
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe("FORBIDDEN");
+      expect(storageService.getFileStream).not.toHaveBeenCalled();
+    });
+
     it("returns 404 when file does not exist", async () => {
       vi.mocked(storageService.fileExists).mockResolvedValueOnce(false);
 
       const response = await app.inject({
         method: "GET",
-        url: `/storage/local/${testKey}`,
+        url: `/storage/local/${testKey}?expires=${validExpires}&signature=${validSig}`,
       });
 
       expect(response.statusCode).toBe(404);
@@ -165,13 +324,9 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
     });
   });
 
-  // ==========================================
   // 3. HEAD /storage/local/*
-  // ==========================================
   describe("HEAD /storage/local/*", () => {
-    const testKey = "tenant-1/photo.png";
-
-    it("returns 200 with headers and empty body for existing file", async () => {
+    it("returns 200 with headers and empty body for existing file with valid signature", async () => {
       const fakeStream = Readable.from(["image bytes"]);
       vi.mocked(storageService.fileExists).mockResolvedValueOnce(true);
       vi.mocked(storageService.getFileMetadata).mockResolvedValueOnce({
@@ -184,13 +339,23 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
 
       const response = await app.inject({
         method: "HEAD",
-        url: `/storage/local/${testKey}`,
+        url: `/storage/local/${testKey}?expires=${validExpires}&signature=${validSig}`,
       });
 
       expect(response.statusCode).toBe(200);
-      expect(response.headers["content-type"]).toBe("image/png");
+      expect(response.headers["content-type"]).toBe("application/pdf");
       expect(response.headers["content-length"]).toBe("2048");
+      expect(response.headers["x-content-type-options"]).toBe("nosniff");
       expect(response.body).toBe("");
+    });
+
+    it("returns 401 Unauthorized when no signature or auth is provided", async () => {
+      const response = await app.inject({
+        method: "HEAD",
+        url: `/storage/local/${testKey}`,
+      });
+
+      expect(response.statusCode).toBe(401);
     });
 
     it("returns 404 when file does not exist", async () => {
@@ -198,7 +363,7 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
 
       const response = await app.inject({
         method: "HEAD",
-        url: `/storage/local/${testKey}`,
+        url: `/storage/local/${testKey}?expires=${validExpires}&signature=${validSig}`,
       });
 
       expect(response.statusCode).toBe(404);
@@ -214,13 +379,11 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
     });
   });
 
-  // ==========================================
   // 4. PUT & POST /storage/upload/* (Uploads)
-  // ==========================================
   describe("PUT & POST /storage/upload/*", () => {
     const uploadKey = "tenant-1/project-1/contract.pdf";
 
-    it("PUT saves raw binary stream and returns 201 Created", async () => {
+    it("PUT saves raw binary stream with valid signature and returns 201 Created", async () => {
       vi.mocked(storageService.saveStream).mockResolvedValueOnce({
         storagePath: uploadKey,
         sizeBytes: 1500,
@@ -230,7 +393,7 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
 
       const response = await app.inject({
         method: "PUT",
-        url: `/storage/upload/${uploadKey}`,
+        url: `/storage/upload/${uploadKey}?expires=${validExpires}&signature=${validSig}`,
         headers: {
           "content-type": "application/pdf",
         },
@@ -253,7 +416,7 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
       );
     });
 
-    it("POST saves uploaded content and returns 201 Created", async () => {
+    it("POST saves uploaded content with valid signature and returns 201 Created", async () => {
       vi.mocked(storageService.saveStream).mockResolvedValueOnce({
         storagePath: uploadKey,
         sizeBytes: 800,
@@ -261,7 +424,7 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
 
       const response = await app.inject({
         method: "POST",
-        url: `/storage/upload/${uploadKey}`,
+        url: `/storage/upload/${uploadKey}?expires=${validExpires}&signature=${validSig}`,
         headers: {
           "content-type": "text/plain",
         },
@@ -279,6 +442,18 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
       });
     });
 
+    it("rejects unauthenticated upload without signature with 401 Unauthorized", async () => {
+      const response = await app.inject({
+        method: "PUT",
+        url: `/storage/upload/${uploadKey}`,
+        payload: "some payload",
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json().error.code).toBe("UNAUTHORIZED");
+      expect(storageService.saveStream).not.toHaveBeenCalled();
+    });
+
     it("rejects path traversal attempt with 400 Bad Request", async () => {
       const response = await app.inject({
         method: "PUT",
@@ -292,31 +467,40 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
     });
   });
 
-  // ==========================================
   // 5. DELETE /storage/local/*
-  // ==========================================
   describe("DELETE /storage/local/*", () => {
-    const testKey = "tenant-1/temp-file.txt";
+    const deleteKey = "tenant-1/temp-file.txt";
 
-    it("deletes existing file and returns 204 No Content", async () => {
+    it("deletes existing file with valid presigned signature and returns 204 No Content", async () => {
       vi.mocked(storageService.fileExists).mockResolvedValueOnce(true);
       vi.mocked(storageService.deleteFile).mockResolvedValueOnce(true);
 
       const response = await app.inject({
         method: "DELETE",
-        url: `/storage/local/${testKey}`,
+        url: `/storage/local/${deleteKey}?expires=${validExpires}&signature=${validSig}`,
       });
 
       expect(response.statusCode).toBe(204);
-      expect(storageService.deleteFile).toHaveBeenCalledWith(testKey);
+      expect(storageService.deleteFile).toHaveBeenCalledWith(deleteKey);
     });
 
-    it("returns 404 when attempting to delete non-existent file", async () => {
+    it("rejects DELETE without signature or auth with 401 Unauthorized", async () => {
+      const response = await app.inject({
+        method: "DELETE",
+        url: `/storage/local/${deleteKey}`,
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json().error.code).toBe("UNAUTHORIZED");
+      expect(storageService.deleteFile).not.toHaveBeenCalled();
+    });
+
+    it("returns 404 when attempting to delete non-existent file with valid signature", async () => {
       vi.mocked(storageService.fileExists).mockResolvedValueOnce(false);
 
       const response = await app.inject({
         method: "DELETE",
-        url: `/storage/local/${testKey}`,
+        url: `/storage/local/${deleteKey}?expires=${validExpires}&signature=${validSig}`,
       });
 
       expect(response.statusCode).toBe(404);
