@@ -89,7 +89,7 @@ export const updateCostCode = async (
   }
 
   const updated = await prisma.costCode.update({
-    where: { id },
+    where: { id, tenantId },
     data: updateData,
     include: {
       parentCostCode: { select: { id: true, code: true, division: true } },
@@ -132,7 +132,7 @@ export const deleteCostCode = async (id: string, tenantId: string) => {
   }
 
   await prisma.costCode.update({
-    where: { id },
+    where: { id, tenantId },
     data: { deletedAt: new Date() },
   });
 

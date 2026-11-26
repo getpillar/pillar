@@ -79,6 +79,15 @@ export const createBimModel = async (
     urn?: string | null;
   },
 ) => {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
   const model = await prisma.bimModel.create({
     data: {
       ...data,
@@ -202,7 +211,7 @@ export const updateBimModel = async (
   }
 
   const model = await prisma.bimModel.update({
-    where: { id },
+    where: { id, tenantId },
     data,
     include: {
       uploader: {
@@ -253,7 +262,7 @@ export const deleteBimModel = async (
   }
 
   await prisma.bimModel.update({
-    where: { id },
+    where: { id, tenantId },
     data: { deletedAt: new Date() },
   });
 
@@ -316,7 +325,7 @@ export const updateBimClash = async (
   }
 
   const clash = await prisma.bimClash.update({
-    where: { id: clashId },
+    where: { id: clashId, tenantId },
     data,
     include: {
       reporter: {
@@ -377,7 +386,7 @@ export const deleteBimClash = async (
   }
 
   await prisma.bimClash.update({
-    where: { id: clashId },
+    where: { id: clashId, tenantId },
     data: { deletedAt: new Date() },
   });
 

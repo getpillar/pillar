@@ -14,6 +14,16 @@ export class CrmService {
   // LEADS
 
   async createLead(tenantId: string, data: CreateLeadInput) {
+    if (data.projectId) {
+      const project = await this.prisma.project.findFirst({
+        where: { id: data.projectId, tenantId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!project) {
+        return { error: "PROJECT_NOT_FOUND" as const };
+      }
+    }
+
     const lead = await this.prisma.lead.create({
       data: {
         ...data,
@@ -222,7 +232,7 @@ export class CrmService {
     }
 
     const updated = await this.prisma.lead.update({
-      where: { id: leadId },
+      where: { id: leadId, tenantId },
       data,
     });
 
@@ -239,7 +249,7 @@ export class CrmService {
     }
 
     const updated = await this.prisma.lead.update({
-      where: { id: leadId },
+      where: { id: leadId, tenantId },
       data: { deletedAt: new Date() },
     });
 
@@ -296,8 +306,8 @@ export class CrmService {
       return { error: "NOT_FOUND" as const };
     }
 
-    await this.prisma.leadActivity.delete({
-      where: { id: activityId },
+    await this.prisma.leadActivity.deleteMany({
+      where: { id: activityId, leadId, tenantId },
     });
 
     return { data: { success: true, id: activityId } };

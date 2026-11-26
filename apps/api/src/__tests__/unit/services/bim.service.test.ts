@@ -30,6 +30,9 @@ vi.mock("@pillar/database", () => ({
     activityLog: {
       create: vi.fn(),
     },
+    project: {
+      findFirst: vi.fn(),
+    },
   },
   dbEventEmitter: {
     emit: vi.fn(),
@@ -164,6 +167,9 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
         uploadedBy: mockUserId,
         ...modelPayload,
       };
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: mockProjectId,
+      } as any);
       vi.mocked(prisma.bimModel.create).mockResolvedValue(createdModel as any);
       vi.mocked(prisma.activityLog.create).mockResolvedValue({} as any);
 
@@ -389,7 +395,7 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
         select: { id: true, projectId: true, name: true },
       });
       expect(prisma.bimModel.update).toHaveBeenCalledWith({
-        where: { id: mockModelId },
+        where: { id: mockModelId, tenantId: mockTenantId },
         data: { deletedAt: expect.any(Date) },
       });
       expect(prisma.activityLog.create).toHaveBeenCalledWith({
@@ -554,7 +560,7 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
         select: { id: true, title: true },
       });
       expect(prisma.bimClash.update).toHaveBeenCalledWith({
-        where: { id: mockClashId },
+        where: { id: mockClashId, tenantId: mockTenantId },
         data: { deletedAt: expect.any(Date) },
       });
       expect(prisma.activityLog.create).toHaveBeenCalledWith({

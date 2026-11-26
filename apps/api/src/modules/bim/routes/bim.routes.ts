@@ -131,6 +131,10 @@ const bimRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
+      if ("error" in result && result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
       return sendCreated(reply, result.data);
     },
   );

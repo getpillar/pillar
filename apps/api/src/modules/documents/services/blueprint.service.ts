@@ -128,7 +128,7 @@ export const updateBlueprintPin = async (
   }
 
   const pin = await prisma.blueprintPin.update({
-    where: { id },
+    where: { id, tenantId },
     data,
   });
 
@@ -145,7 +145,7 @@ export const deleteBlueprintPin = async (id: string, tenantId: string) => {
   }
 
   await prisma.blueprintPin.update({
-    where: { id },
+    where: { id, tenantId },
     data: { deletedAt: new Date() },
   });
 

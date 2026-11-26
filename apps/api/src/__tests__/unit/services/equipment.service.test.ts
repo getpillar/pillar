@@ -189,7 +189,7 @@ describe("Equipment Service Unit Tests (Phase 4.1)", () => {
       expect(result.data?.name).toBe("New Name");
       expect(prisma.equipment.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: mockEquipmentId },
+          where: { id: mockEquipmentId, tenantId: mockTenantId },
           data: expect.objectContaining({ name: "New Name" }),
         }),
       );
@@ -236,7 +236,7 @@ describe("Equipment Service Unit Tests (Phase 4.1)", () => {
       expect(result.data).toBe(true);
       expect(prisma.equipment.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: mockEquipmentId },
+          where: { id: mockEquipmentId, tenantId: mockTenantId },
           data: expect.objectContaining({
             deletedAt: expect.any(Date),
             status: "retired",
@@ -318,7 +318,7 @@ describe("Equipment Service Unit Tests (Phase 4.1)", () => {
       expect(result.success).toBe(true);
       expect(prisma.equipmentMaintenance.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: mockMaintenanceId },
+          where: { id: mockMaintenanceId, tenantId: mockTenantId },
           data: expect.objectContaining({
             deletedAt: expect.any(Date),
             status: "cancelled",
@@ -391,7 +391,7 @@ describe("Equipment Service Unit Tests (Phase 4.1)", () => {
       expect(result.success).toBe(true);
       expect(prisma.equipmentDocument.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: mockDocId },
+          where: { id: mockDocId, tenantId: mockTenantId },
           data: expect.objectContaining({
             deletedAt: expect.any(Date),
           }),

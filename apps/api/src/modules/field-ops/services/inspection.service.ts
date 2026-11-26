@@ -224,7 +224,7 @@ export const completeInspection = async (
   }
 
   const updated = await prisma.inspection.findFirst({
-    where: { id },
+    where: { id, tenantId },
     include: {
       project: { select: { id: true, name: true } },
       inspector: { select: { id: true, name: true } },
@@ -254,7 +254,7 @@ export const requestReinspection = async (
   }
 
   const updated = await prisma.inspection.update({
-    where: { id },
+    where: { id, tenantId },
     data: {
       status: "scheduled",
       scheduledDate: new Date(data.scheduledDate),

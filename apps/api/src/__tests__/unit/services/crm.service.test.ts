@@ -28,6 +28,7 @@ const { mockTx } = vi.hoisted(() => {
         create: vi.fn(),
         findFirst: vi.fn(),
         delete: vi.fn(),
+        deleteMany: vi.fn(),
       },
       siteVisit: {
         create: vi.fn(),
@@ -252,6 +253,8 @@ describe("CrmService Unit Suite", () => {
         status: "new",
       });
 
+      expect("error" in result).toBe(false);
+      if ("error" in result) throw new Error("Unexpected error");
       expect(result.name).toBe("Bob Builder");
       expect(result.tenantId).toBe("tenant-101");
       expect(mockPrisma.lead.create).toHaveBeenCalledWith(
@@ -324,7 +327,7 @@ describe("CrmService Unit Suite", () => {
       if (!("data" in updated)) throw new Error("Expected data");
       expect(updated.data.name).toBe("Alice J. Smith");
       expect(mockPrisma.lead.update).toHaveBeenCalledWith({
-        where: { id: "lead-1" },
+        where: { id: "lead-1", tenantId: "tenant-101" },
         data: { name: "Alice J. Smith" },
       });
     });
@@ -467,7 +470,7 @@ describe("CrmService Unit Suite", () => {
       if (!("data" in result)) throw new Error("Expected data");
       expect(result.data.id).toBe("lead-1");
       expect(mockPrisma.lead.update).toHaveBeenCalledWith({
-        where: { id: "lead-1" },
+        where: { id: "lead-1", tenantId: "tenant-101" },
         data: { deletedAt: expect.any(Date) },
       });
     });
@@ -612,8 +615,8 @@ describe("CrmService Unit Suite", () => {
         leadId: "lead-101",
         tenantId: "tenant-101",
       });
-      mockPrisma.leadActivity.delete.mockResolvedValueOnce({
-        id: "act-101",
+      mockPrisma.leadActivity.deleteMany.mockResolvedValueOnce({
+        count: 1,
       });
 
       const result = await crmService.deleteLeadActivity(
@@ -629,8 +632,8 @@ describe("CrmService Unit Suite", () => {
       expect(mockPrisma.leadActivity.findFirst).toHaveBeenCalledWith({
         where: { id: "act-101", leadId: "lead-101", tenantId: "tenant-101" },
       });
-      expect(mockPrisma.leadActivity.delete).toHaveBeenCalledWith({
-        where: { id: "act-101" },
+      expect(mockPrisma.leadActivity.deleteMany).toHaveBeenCalledWith({
+        where: { id: "act-101", leadId: "lead-101", tenantId: "tenant-101" },
       });
     });
 

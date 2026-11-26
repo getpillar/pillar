@@ -167,7 +167,7 @@ describe("CostCodeService - Hardening, Update & Soft Delete (Point 2.10)", () =>
       expect(result.data?.id).toBe(costCodeId);
       expect(prisma.costCode.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: costCodeId },
+          where: { id: costCodeId, tenantId },
           data: {
             description: "Updated description",
             division: "Concrete Works",
@@ -230,7 +230,7 @@ describe("CostCodeService - Hardening, Update & Soft Delete (Point 2.10)", () =>
       expect(result.data).toBeNull();
       expect(prisma.costCode.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: costCodeId },
+          where: { id: costCodeId, tenantId },
           data: expect.objectContaining({
             deletedAt: expect.any(Date),
           }),

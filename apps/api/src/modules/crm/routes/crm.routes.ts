@@ -151,6 +151,10 @@ export const crmRoutes: FastifyPluginAsync = async (fastify) => {
       const body = CreateLeadSchema.parse(request.body);
       const result = await crmService.createLead(tenantId, body);
 
+      if ("error" in result && result.error === "PROJECT_NOT_FOUND") {
+        return sendNotFound(reply, "Project");
+      }
+
       request.log.info(
         {
           tenantId,
