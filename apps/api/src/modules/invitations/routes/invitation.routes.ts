@@ -75,8 +75,11 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
           const decoded = await request.jwtVerify<{
             sub: string;
             tenantId?: string;
+            type?: string;
           }>();
-          authenticatedUserId = decoded?.sub;
+          if (!decoded?.type || decoded.type === "employee") {
+            authenticatedUserId = decoded?.sub;
+          }
         } catch {
           // Proceed as unauthenticated if token verification fails
         }

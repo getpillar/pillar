@@ -6,6 +6,7 @@ import { hashToken, parseDurationToMs } from "@/common/utils/token.util.js";
 import { redis } from "@/common/redis.js";
 import { serverConfig, authConfig } from "@pillar/config";
 import { validatorCompiler } from "fastify-type-provider-zod";
+import { requireAuth } from "@/plugins/auth-guard.plugin.js";
 import * as AuthService from "@/modules/auth/services/auth.service.js";
 import type { UserWithMemberships } from "@/modules/auth/services/auth.service.js";
 import {
@@ -300,6 +301,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/me",
     {
+      preHandler: [requireAuth],
       config: {
         rateLimit: {
           max: 60,
@@ -310,8 +312,17 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       await request.jwtVerify();
       const decoded = request.user as
-        | { sub?: string; tenantId?: string }
+        | { sub?: string; tenantId?: string; type?: string }
         | undefined;
+
+      if (decoded?.type && decoded.type !== "employee") {
+        return sendForbidden(
+          reply,
+          "FORBIDDEN",
+          "Portal tokens are not allowed on this route",
+        );
+      }
+
       const userId = request.userId || decoded?.sub;
       const activeTenantId =
         request.tenantId ||
@@ -358,6 +369,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/switch-tenant",
     {
+      preHandler: [requireAuth],
       schema: {
         body: switchTenantSchema,
       },
@@ -370,7 +382,18 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       await request.jwtVerify();
-      const decoded = request.user as { sub?: string } | undefined;
+      const decoded = request.user as
+        | { sub?: string; type?: string }
+        | undefined;
+
+      if (decoded?.type && decoded.type !== "employee") {
+        return sendForbidden(
+          reply,
+          "FORBIDDEN",
+          "Portal tokens are not allowed on this route",
+        );
+      }
+
       const userId = request.userId || decoded?.sub;
 
       if (!userId) {
@@ -412,6 +435,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/organization",
     {
+      preHandler: [requireAuth],
       schema: {
         body: createOrganizationSchema,
       },
@@ -424,7 +448,18 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       await request.jwtVerify();
-      const decoded = request.user as { sub?: string } | undefined;
+      const decoded = request.user as
+        | { sub?: string; type?: string }
+        | undefined;
+
+      if (decoded?.type && decoded.type !== "employee") {
+        return sendForbidden(
+          reply,
+          "FORBIDDEN",
+          "Portal tokens are not allowed on this route",
+        );
+      }
+
       const userId = request.userId || decoded?.sub;
 
       if (!userId) {
@@ -472,6 +507,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/change-password",
     {
+      preHandler: [requireAuth],
       schema: {
         body: changePasswordSchema,
       },
@@ -485,8 +521,17 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       await request.jwtVerify();
       const decoded = request.user as
-        | { sub?: string; tenantId?: string }
+        | { sub?: string; tenantId?: string; type?: string }
         | undefined;
+
+      if (decoded?.type && decoded.type !== "employee") {
+        return sendForbidden(
+          reply,
+          "FORBIDDEN",
+          "Portal tokens are not allowed on this route",
+        );
+      }
+
       const userId = request.userId || decoded?.sub;
       const tenantId = request.tenantId || decoded?.tenantId;
 

@@ -15,6 +15,8 @@ const PUBLIC_PATHS = [
   "/api/v1/auth/login",
   "/api/v1/auth/register",
   "/api/v1/auth/refresh",
+  "/api/v1/auth/forgot-password",
+  "/api/v1/auth/reset-password",
   "/api/v1/invitations/validate",
   "/api/v1/invitations/accept",
   "/api/v1/client/portal",
@@ -83,8 +85,16 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
 
       // Portal tokens (subcontractor or customer) must not grant access to internal routes.
       // Dedicated portal guards handle their authentication, scoping, and data boundaries.
-      if (decoded.type === "subcontractor" || decoded.type === "customer") {
-        return;
+      if (
+        decoded.type === "subcontractor" ||
+        decoded.type === "customer" ||
+        (decoded.type !== undefined && decoded.type !== "employee")
+      ) {
+        return sendForbidden(
+          reply,
+          "FORBIDDEN",
+          "Portal tokens are not allowed on this route",
+        );
       }
 
       request.userId = decoded.sub;
