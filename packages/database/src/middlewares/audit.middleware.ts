@@ -1,5 +1,36 @@
 import type { PrismaMiddleware, DynamicPrisma } from "./middleware.types.js";
 
+const SENSITIVE_KEYS = new Set([
+  "credentials",
+  "refreshtoken",
+  "webhooksecret",
+  "password",
+  "passwordhash",
+  "accesstoken",
+  "token",
+  "secret",
+  "privatekey",
+  "apikey",
+]);
+
+export const redactSensitiveAuditData = (data: unknown): unknown => {
+  if (!data || typeof data !== "object") return data;
+  if (Array.isArray(data)) return data.map(redactSensitiveAuditData);
+
+  const redacted: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+    const lowerKey = key.toLowerCase();
+    if (SENSITIVE_KEYS.has(lowerKey)) {
+      redacted[key] = "[REDACTED]";
+    } else if (value && typeof value === "object") {
+      redacted[key] = redactSensitiveAuditData(value);
+    } else {
+      redacted[key] = value;
+    }
+  }
+  return redacted;
+};
+
 export const auditMiddleware: PrismaMiddleware = async (params, next) => {
   const { model, operation, args, context } = params;
   const {
@@ -84,14 +115,25 @@ export const auditMiddleware: PrismaMiddleware = async (params, next) => {
           (oldData?.id as string) || (where?.id as string) || "unknown";
       }
 
+      const safeOldData = oldData
+        ? (redactSensitiveAuditData(
+            JSON.parse(JSON.stringify(oldData)),
+          ) as Record<string, unknown>)
+        : null;
+      const safeNewData = newData
+        ? (redactSensitiveAuditData(
+            JSON.parse(JSON.stringify(newData)),
+          ) as Record<string, unknown>)
+        : null;
+
       context.dbEventEmitter.emit("audit:log", {
         tenantId,
         userId: userId || null,
         action: operation,
         model,
         recordId,
-        oldData: oldData ? JSON.parse(JSON.stringify(oldData)) : null,
-        newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
+        oldData: safeOldData,
+        newData: safeNewData,
       });
 
       context.dbEventEmitter.emit("mutation", {
@@ -100,8 +142,8 @@ export const auditMiddleware: PrismaMiddleware = async (params, next) => {
         tenantId,
         userId: userId || null,
         recordId,
-        oldData: oldData ? JSON.parse(JSON.stringify(oldData)) : null,
-        newData: newData ? JSON.parse(JSON.stringify(newData)) : null,
+        oldData: safeOldData,
+        newData: safeNewData,
       });
     } catch (e) {
       dbLogger.error(`Audit log post-processing failed for ${model}`, e);

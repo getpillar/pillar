@@ -19,6 +19,22 @@ import { logger } from "@/common/logger.js";
 
 const engine = new ErpSyncEngine(prisma);
 
+export function sanitizeErpConnection<T extends Record<string, unknown>>(
+  connection: T,
+): Omit<T, "credentials" | "refreshToken" | "webhookSecret"> & {
+  hasCredentials?: boolean;
+  hasRefreshToken?: boolean;
+  hasWebhookSecret?: boolean;
+} {
+  const { credentials, refreshToken, webhookSecret, ...rest } = connection;
+  return {
+    ...rest,
+    hasCredentials: Boolean(credentials),
+    hasRefreshToken: Boolean(refreshToken),
+    hasWebhookSecret: Boolean(webhookSecret),
+  };
+}
+
 export const invalidateErpCaches = async (
   tenantId: string,
   connectionId?: string,
@@ -78,8 +94,10 @@ export const getConnections = async (
     prisma.erpConnection.count({ where }),
   ]);
 
+  const sanitized = connections.map((conn) => sanitizeErpConnection(conn));
+
   const result = {
-    data: connections,
+    data: sanitized,
     pagination: {
       page,
       limit,
@@ -148,7 +166,7 @@ export const createConnection = async (
 
     await invalidateErpCaches(tenantId, reactivated.id);
 
-    return { data: reactivated };
+    return { data: sanitizeErpConnection(reactivated) };
   }
 
   const connection = await prisma.erpConnection.create({
@@ -181,7 +199,7 @@ export const createConnection = async (
 
   await invalidateErpCaches(tenantId, connection.id);
 
-  return { data: connection };
+  return { data: sanitizeErpConnection(connection) };
 };
 
 export const getConnectionById = async (id: string, tenantId: string) => {
@@ -206,9 +224,11 @@ export const getConnectionById = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" as const };
   }
 
-  await cacheService.set(cacheKey, connection, 300);
+  const sanitized = sanitizeErpConnection(connection);
 
-  return { data: connection };
+  await cacheService.set(cacheKey, sanitized, 300);
+
+  return { data: sanitized };
 };
 
 export const updateConnection = async (
@@ -238,9 +258,17 @@ export const updateConnection = async (
   }
 
   const updated = await prisma.erpConnection.update({
-    where: { id },
+    where: { id, tenantId },
     data: updateData,
   });
+
+  const sanitizedChanges: Record<string, unknown> = { ...body };
+  if (sanitizedChanges.credentials !== undefined)
+    sanitizedChanges.credentials = "[REDACTED]";
+  if (sanitizedChanges.refreshToken !== undefined)
+    sanitizedChanges.refreshToken = "[REDACTED]";
+  if (sanitizedChanges.webhookSecret !== undefined)
+    sanitizedChanges.webhookSecret = "[REDACTED]";
 
   await prisma.activityLog.create({
     data: {
@@ -250,13 +278,13 @@ export const updateConnection = async (
       entityType: "erp_connection",
       entityId: id,
       entityName: `${updated.provider}: ${updated.displayName}`,
-      changes: JSON.parse(JSON.stringify(body)),
+      changes: JSON.parse(JSON.stringify(sanitizedChanges)),
     },
   });
 
   await invalidateErpCaches(tenantId, id);
 
-  return { data: updated };
+  return { data: sanitizeErpConnection(updated) };
 };
 
 export const deleteConnection = async (

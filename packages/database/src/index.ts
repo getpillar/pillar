@@ -86,8 +86,8 @@ const middlewares = [
   tenantMiddleware,
   softDeleteMiddleware,
   paginationSafetyMiddleware,
-  auditMiddleware,
   encryptionMiddleware,
+  auditMiddleware,
   telemetryMiddleware,
 ];
 
