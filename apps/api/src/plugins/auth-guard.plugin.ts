@@ -10,7 +10,7 @@ import {
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
 // Allow 2000 JWT verifications per minute per IP (a generous baseline)
-const jwtVerifyLimiter = new RateLimiter(2000, 60 * 1000);
+const jwtVerifyLimiter = new RateLimiter(2000, 60 * 1000, "rl:auth:jwt:");
 
 /**
  * Standalone preHandler hook for verifying JWT authentication and portal token isolation.

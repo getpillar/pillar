@@ -1,6 +1,11 @@
 import { redis } from "@/common/redis.js";
 import { serverConfig } from "@pillar/config";
 
+export interface RateLimiterOptions {
+  isTest?: boolean;
+  isDev?: boolean;
+}
+
 /**
  * A Token Bucket / Fixed Window rate limiter backed by Redis.
  * Falls back to an in-memory Map only during testing (when serverConfig.isTest is true).
@@ -11,22 +16,65 @@ export class RateLimiter {
   private attempts: Map<string, { count: number; expiresAt: number }> =
     new Map();
   private cleanupInterval: NodeJS.Timeout | null = null;
+  public readonly prefix: string;
+  private readonly isTestMode: boolean;
+  private readonly isDevMode: boolean;
 
   /**
    * @param limit Maximum number of attempts allowed
    * @param windowMs Time window in milliseconds
-   * @param prefix Redis key prefix (defaults to 'rl:')
+   * @param prefix Explicit Redis key prefix namespace (e.g. 'rl:auth:login:'). Must not be empty or generic 'rl:'.
+   * @param options Optional environment overrides for testing
    */
   constructor(
     private readonly limit: number,
     private readonly windowMs: number,
-    private readonly prefix: string = "rl:",
+    prefix: string,
+    options?: RateLimiterOptions,
   ) {
-    if (serverConfig.isTest) {
+    if (!prefix || typeof prefix !== "string" || prefix.trim() === "") {
+      throw new Error(
+        "RateLimiter requires a non-empty prefix to prevent Redis key collisions.",
+      );
+    }
+
+    const trimmed = prefix.trim();
+    if (trimmed === "rl:" || trimmed === "rl") {
+      throw new Error(
+        `RateLimiter prefix '${prefix}' is too generic. Specify a unique domain prefix (e.g. 'rl:auth:login:').`,
+      );
+    }
+
+    this.prefix = trimmed.endsWith(":") ? trimmed : `${trimmed}:`;
+    this.isTestMode = options?.isTest ?? serverConfig.isTest;
+    this.isDevMode = options?.isDev ?? serverConfig.isDev;
+
+    if (this.isTestMode) {
       // Periodically clean up expired entries to prevent memory leaks in tests
       this.cleanupInterval = setInterval(() => this.cleanup(), 60000);
       this.cleanupInterval.unref();
     }
+  }
+
+  /**
+   * Returns the normalized Redis key prefix.
+   */
+  public getPrefix(): string {
+    return this.prefix;
+  }
+
+  /**
+   * Returns the maximum attempt limit.
+   */
+  public getLimit(): number {
+    return this.limit;
+  }
+
+  /**
+   * Returns the window duration in milliseconds.
+   */
+  public getWindowMs(): number {
+    return this.windowMs;
   }
 
   /**
@@ -37,13 +85,13 @@ export class RateLimiter {
     // In development mode (including automated E2E tests against the dev server),
     // bypass rate limiting for localhost to prevent local test runs from locking out.
     if (
-      serverConfig.isDev &&
+      this.isDevMode &&
       (key === "127.0.0.1" || key === "::1" || key === "localhost")
     ) {
       return true;
     }
 
-    if (serverConfig.isTest) {
+    if (this.isTestMode) {
       return this.checkMemory(key);
     }
 
@@ -68,11 +116,11 @@ export class RateLimiter {
    * Useful when a successful action (like a correct login) should reset the counter.
    */
   public async reset(key: string): Promise<void> {
-    if (serverConfig.isTest) {
-      this.attempts.delete(key);
+    const fullKey = `${this.prefix}${key}`;
+    if (this.isTestMode) {
+      this.attempts.delete(fullKey);
       return;
     }
-    const fullKey = `${this.prefix}${key}`;
     try {
       await redis.del(fullKey);
     } catch {
@@ -82,11 +130,12 @@ export class RateLimiter {
 
   private checkMemory(key: string): boolean {
     const now = Date.now();
-    const record = this.attempts.get(key);
+    const fullKey = `${this.prefix}${key}`;
+    const record = this.attempts.get(fullKey);
 
     if (!record || now > record.expiresAt) {
       // First attempt or window expired
-      this.attempts.set(key, { count: 1, expiresAt: now + this.windowMs });
+      this.attempts.set(fullKey, { count: 1, expiresAt: now + this.windowMs });
       return true;
     }
 
