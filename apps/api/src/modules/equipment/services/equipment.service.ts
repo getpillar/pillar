@@ -300,7 +300,7 @@ export const updateEquipment = async (
     updateData.warrantyExpiry = new Date(body.warrantyExpiry);
 
   const updated = await prisma.equipment.update({
-    where: { id },
+    where: { id, tenantId },
     data: updateData,
   });
 
@@ -360,7 +360,7 @@ export const deleteEquipment = async (
   }
 
   await prisma.equipment.update({
-    where: { id },
+    where: { id, tenantId },
     data: {
       isActive: false,
       status: "retired",
@@ -443,7 +443,7 @@ export const checkoutEquipment = async (
       },
     }),
     prisma.equipment.update({
-      where: { id },
+      where: { id, tenantId },
       data: {
         status: "checked_out",
         condition: body.conditionOut,
@@ -500,7 +500,7 @@ export const checkinEquipment = async (
 
   const [assignment] = await prisma.$transaction([
     prisma.equipmentAssignment.update({
-      where: { id: activeAssignment.id },
+      where: { id: activeAssignment.id, tenantId },
       data: {
         checkedInAt: new Date(),
         checkedInById: userId,
@@ -516,7 +516,7 @@ export const checkinEquipment = async (
       },
     }),
     prisma.equipment.update({
-      where: { id },
+      where: { id, tenantId },
       data: {
         status: "available",
         condition: body.conditionIn,
@@ -630,7 +630,7 @@ export const scheduleMaintenance = async (
   const scheduledDate = new Date(body.scheduledDate as string);
   if (!currentNext || scheduledDate < currentNext) {
     await prisma.equipment.update({
-      where: { id: body.equipmentId as string },
+      where: { id: body.equipmentId as string, tenantId },
       data: { nextMaintenanceDate: scheduledDate },
     });
   }
@@ -691,13 +691,13 @@ export const updateMaintenanceRecord = async (
   }
 
   const updated = await prisma.equipmentMaintenance.update({
-    where: { id },
+    where: { id, tenantId },
     data: updateData,
   });
 
   if (body.status === "completed" || body.completedDate) {
     await prisma.equipment.update({
-      where: { id: maintenance.equipmentId },
+      where: { id: maintenance.equipmentId, tenantId },
       data: {
         lastMaintenanceDate: body.completedDate
           ? new Date(body.completedDate)
@@ -982,7 +982,7 @@ export const deleteMaintenanceRecord = async (
   }
 
   await prisma.equipmentMaintenance.update({
-    where: { id },
+    where: { id, tenantId },
     data: {
       deletedAt: new Date(),
       status: "cancelled",
@@ -1108,7 +1108,7 @@ export const deleteEquipmentDocument = async (
   }
 
   await prisma.equipmentDocument.update({
-    where: { id: documentId },
+    where: { id: documentId, tenantId },
     data: { deletedAt: new Date() },
   });
 

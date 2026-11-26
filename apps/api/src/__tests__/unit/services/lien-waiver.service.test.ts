@@ -406,7 +406,7 @@ describe("Lien Waiver Service & Lifecycle (Phase 2)", () => {
       expect(res).toEqual({ success: true });
       expect(prisma.lienWaiver.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "lw-1" },
+          where: { id: "lw-1", tenantId },
           data: expect.objectContaining({ deletedAt: expect.any(Date) }),
         }),
       );

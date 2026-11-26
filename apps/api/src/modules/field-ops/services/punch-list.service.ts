@@ -226,7 +226,7 @@ export const verifyPunchListItem = async (
   }
 
   const updated = await prisma.punchListItem.findFirst({
-    where: { id },
+    where: { id, tenantId },
     include: {
       assignedTo: { select: { id: true, name: true } },
       verifiedBy: { select: { id: true, name: true } },

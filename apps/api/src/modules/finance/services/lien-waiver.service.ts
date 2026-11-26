@@ -177,7 +177,7 @@ export const requestLienWaiverSignature = async (
   }
 
   const updated = await prisma.lienWaiver.update({
-    where: { id },
+    where: { id, tenantId },
     data: {
       status: "PENDING_SIGNATURE",
     },
@@ -234,7 +234,7 @@ export const signLienWaiver = async (
   }
 
   const updated = await prisma.lienWaiver.update({
-    where: { id },
+    where: { id, tenantId },
     data: {
       status: "SIGNED",
     },
@@ -291,7 +291,7 @@ export const convertLienWaiverToUnconditional = async (
   }
 
   const updated = await prisma.lienWaiver.update({
-    where: { id },
+    where: { id, tenantId },
     data: {
       type: "UNCONDITIONAL",
       status: waiver.status === "SIGNED" ? "SIGNED" : "PENDING_SIGNATURE",
@@ -354,7 +354,7 @@ export const rejectLienWaiver = async (
   }
 
   const updated = await prisma.lienWaiver.update({
-    where: { id },
+    where: { id, tenantId },
     data: {
       status: "REJECTED",
     },
@@ -401,7 +401,7 @@ export const deleteLienWaiver = async (id: string, tenantId: string) => {
   }
 
   await prisma.lienWaiver.update({
-    where: { id },
+    where: { id, tenantId },
     data: { deletedAt: new Date() },
   });
 

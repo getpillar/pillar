@@ -50,10 +50,19 @@ export const concretePourService = {
     userId: string,
     data: CreateConcretePourData,
   ) {
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, tenantId, deletedAt: null },
+      select: { id: true },
+    });
+
+    if (!project) {
+      throw new Error("Project not found in this tenant");
+    }
+
     // If tied to a budget item, we must enforce that the total poured volume does not exceed estimatedQuantity
     if (data.budgetItemId) {
       const budgetItem = await prisma.budgetItem.findFirst({
-        where: { id: data.budgetItemId, tenantId, deletedAt: null },
+        where: { id: data.budgetItemId, tenantId, projectId, deletedAt: null },
       });
 
       if (!budgetItem) {
@@ -192,7 +201,7 @@ export const concretePourService = {
     }
 
     return prisma.concretePour.update({
-      where: { id },
+      where: { id, tenantId },
       data: { deletedAt: new Date() },
     });
   },

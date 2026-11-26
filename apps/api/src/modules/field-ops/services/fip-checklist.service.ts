@@ -176,7 +176,7 @@ export const updateFipChecklist = async (
   }
 
   const updated = await prisma.fipChecklist.findFirst({
-    where: { id },
+    where: { id, tenantId },
   });
 
   return { data: updated };
@@ -202,7 +202,7 @@ export const updateFipChecklistItem = async (
 
   if (checklist.status === "draft") {
     await prisma.fipChecklist.update({
-      where: { id },
+      where: { id, tenantId },
       data: { status: "in_progress" },
     });
   }
@@ -269,7 +269,7 @@ export const completeFipChecklist = async (
   const finalStatus = hasFailedItems ? "failed" : "passed";
 
   const updated = await prisma.fipChecklist.update({
-    where: { id },
+    where: { id, tenantId },
     data: {
       status: finalStatus,
       inspectedBy: userId,

@@ -173,7 +173,7 @@ describe("BlueprintService Unit Suite (DOC-5)", () => {
         where: { id: pinId, tenantId, deletedAt: null },
       });
       expect(prisma.blueprintPin.update).toHaveBeenCalledWith({
-        where: { id: pinId },
+        where: { id: pinId, tenantId },
         data: {
           label: "Updated Label",
           xPercent: 15,
@@ -213,7 +213,7 @@ describe("BlueprintService Unit Suite (DOC-5)", () => {
         where: { id: pinId, tenantId, deletedAt: null },
       });
       expect(prisma.blueprintPin.update).toHaveBeenCalledWith({
-        where: { id: pinId },
+        where: { id: pinId, tenantId },
         data: { deletedAt: expect.any(Date) },
       });
     });
