@@ -40,7 +40,9 @@ export const requireAuth = async (
 
     if (
       decoded &&
-      (decoded.type === "subcontractor" || decoded.type === "customer")
+      (decoded.type === "subcontractor" ||
+        decoded.type === "customer" ||
+        (decoded.type !== undefined && decoded.type !== "employee"))
     ) {
       return sendForbidden(
         reply,

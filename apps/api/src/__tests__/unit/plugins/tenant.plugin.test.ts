@@ -273,5 +273,80 @@ describe("tenantPlugin portal authentication & token bypass", () => {
       // Authorization header must NOT be mutated
       expect(body.rawAuthHeader).toBeUndefined();
     });
+
+    it("returns 403 Forbidden on internal routes when customer token is provided", async () => {
+      const app = await buildApp();
+      const customerToken = app.jwt.sign({
+        sub: customerId,
+        tenantId,
+        type: "customer",
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/v1/projects",
+        headers: {
+          authorization: `Bearer ${customerToken}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(403);
+      const body = JSON.parse(res.payload);
+      expect(body.error.code).toBe("FORBIDDEN");
+      expect(body.error.message).toBe(
+        "Portal tokens are not allowed on this route",
+      );
+      expect(prisma.tenantMembership.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("returns 403 Forbidden on internal routes when subcontractor token is provided", async () => {
+      const app = await buildApp();
+      const subToken = app.jwt.sign({
+        sub: subcontractorId,
+        tenantId,
+        type: "subcontractor",
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/v1/projects",
+        headers: {
+          authorization: `Bearer ${subToken}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(403);
+      const body = JSON.parse(res.payload);
+      expect(body.error.code).toBe("FORBIDDEN");
+      expect(body.error.message).toBe(
+        "Portal tokens are not allowed on this route",
+      );
+      expect(prisma.tenantMembership.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("returns 403 Forbidden on internal routes when token with unknown non-employee type is provided", async () => {
+      const app = await buildApp();
+      const alienToken = app.jwt.sign({
+        sub: "alien-user-id",
+        tenantId,
+        type: "vendor",
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/v1/projects",
+        headers: {
+          authorization: `Bearer ${alienToken}`,
+        },
+      });
+
+      expect(res.statusCode).toBe(403);
+      const body = JSON.parse(res.payload);
+      expect(body.error.code).toBe("FORBIDDEN");
+      expect(body.error.message).toBe(
+        "Portal tokens are not allowed on this route",
+      );
+      expect(prisma.tenantMembership.findUnique).not.toHaveBeenCalled();
+    });
   });
 });
