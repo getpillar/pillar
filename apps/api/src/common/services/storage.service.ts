@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import type { Readable } from "node:stream";
 import {
@@ -10,6 +11,7 @@ import {
   HeadObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { authConfig } from "@pillar/config";
 
 const UPLOADS_BASE_DIR =
   process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads");
@@ -23,6 +25,7 @@ export interface StorageConfig {
   forcePathStyle?: boolean;
   accessKeyId?: string;
   secretAccessKey?: string;
+  signingSecret?: string;
 }
 
 export class StorageService {
@@ -33,9 +36,15 @@ export class StorageService {
   private forcePathStyle: boolean;
   private driver: "s3" | "local";
   private s3Client: S3Client | null = null;
+  private signingSecret: string;
 
   constructor(config?: StorageConfig) {
     this.baseDir = config?.baseDir || UPLOADS_BASE_DIR;
+    this.signingSecret =
+      config?.signingSecret ||
+      process.env.STORAGE_SIGNING_SECRET ||
+      authConfig?.jwtSecret ||
+      "pillar-storage-secret-key-minimum-32-chars";
     this.bucket =
       config?.bucket ||
       process.env.S3_BUCKET ||
@@ -465,6 +474,55 @@ export class StorageService {
   }
 
   /**
+   * Generates a cryptographic HMAC-SHA256 signature for local presigned URLs.
+   */
+  generateLocalSignature(
+    action: "read" | "write" | "delete",
+    key: string,
+    expires: number,
+  ): string {
+    const normalizedKey = key.replace(/\\/g, "/").replace(/^\/+/, "");
+    const payload = `${action}:${normalizedKey}:${expires}`;
+    return crypto
+      .createHmac("sha256", this.signingSecret)
+      .update(payload)
+      .digest("hex");
+  }
+
+  /**
+   * Validates an HMAC-SHA256 signature and checks expiry in constant time.
+   */
+  verifyLocalSignature(
+    action: "read" | "write" | "delete",
+    key: string,
+    expires: number,
+    signature: string,
+  ): boolean {
+    if (!expires || !signature || typeof signature !== "string") {
+      return false;
+    }
+
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    if (expires < nowSeconds) {
+      return false;
+    }
+
+    const expectedSignature = this.generateLocalSignature(action, key, expires);
+    if (signature.length !== expectedSignature.length) {
+      return false;
+    }
+
+    try {
+      return crypto.timingSafeEqual(
+        Buffer.from(signature, "hex"),
+        Buffer.from(expectedSignature, "hex"),
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Generate a presigned download URL for secure client access
    */
   async getPresignedDownloadUrl(
@@ -472,7 +530,7 @@ export class StorageService {
     expiresInSeconds = 3600,
     responseContentDisposition?: string,
   ): Promise<string> {
-    const normalizedKey = relativePath.replace(/\\/g, "/");
+    const normalizedKey = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
 
     if (this.driver === "s3" && this.s3Client) {
       const command = new GetObjectCommand({
@@ -487,8 +545,22 @@ export class StorageService {
       });
     }
 
-    // Local fallback endpoint
-    return `/api/v1/storage/local/${normalizedKey}`;
+    // Local fallback endpoint with HMAC signature and expiry
+    const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+    const signature = this.generateLocalSignature(
+      "read",
+      normalizedKey,
+      expires,
+    );
+    const queryParams = new URLSearchParams({
+      expires: String(expires),
+      signature,
+    });
+    if (responseContentDisposition?.includes("attachment")) {
+      queryParams.set("download", "true");
+    }
+
+    return `/api/v1/storage/local/${normalizedKey}?${queryParams.toString()}`;
   }
 
   /**
@@ -499,7 +571,7 @@ export class StorageService {
     contentType = "application/octet-stream",
     expiresInSeconds = 900,
   ): Promise<string> {
-    const normalizedKey = relativePath.replace(/\\/g, "/");
+    const normalizedKey = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
 
     if (this.driver === "s3" && this.s3Client) {
       const command = new PutObjectCommand({
@@ -512,7 +584,18 @@ export class StorageService {
       });
     }
 
-    return `/api/v1/storage/upload/${normalizedKey}`;
+    const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+    const signature = this.generateLocalSignature(
+      "write",
+      normalizedKey,
+      expires,
+    );
+    const queryParams = new URLSearchParams({
+      expires: String(expires),
+      signature,
+    });
+
+    return `/api/v1/storage/upload/${normalizedKey}?${queryParams.toString()}`;
   }
 }
 

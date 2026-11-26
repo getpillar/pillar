@@ -339,13 +339,63 @@ describe("StorageService — Cloud Object Storage & Local Fallback (GAP-5)", () 
       expect(await localStorage.fileExists(relativePath)).toBe(false);
     });
 
-    it("returns local URL routes for presigned download and upload fallbacks", async () => {
+    it("returns local URL routes for presigned download and upload fallbacks with valid HMAC signature", async () => {
       const downloadUrl =
         await localStorage.getPresignedDownloadUrl("test.pdf");
-      expect(downloadUrl).toBe("/api/v1/storage/local/test.pdf");
+      expect(downloadUrl).toContain("/api/v1/storage/local/test.pdf?expires=");
+      expect(downloadUrl).toContain("&signature=");
 
       const uploadUrl = await localStorage.getPresignedUploadUrl("new.pdf");
-      expect(uploadUrl).toBe("/api/v1/storage/upload/new.pdf");
+      expect(uploadUrl).toContain("/api/v1/storage/upload/new.pdf?expires=");
+      expect(uploadUrl).toContain("&signature=");
+
+      // Extract signature and expires from download URL
+      const urlObj = new URL(downloadUrl, "http://localhost:4000");
+      const expires = Number(urlObj.searchParams.get("expires"));
+      const signature = urlObj.searchParams.get("signature")!;
+
+      expect(expires).toBeGreaterThan(Math.floor(Date.now() / 1000));
+      expect(signature).toHaveLength(64);
+
+      // Verify signature succeeds
+      expect(
+        localStorage.verifyLocalSignature(
+          "read",
+          "test.pdf",
+          expires,
+          signature,
+        ),
+      ).toBe(true);
+
+      // Verify wrong action fails
+      expect(
+        localStorage.verifyLocalSignature(
+          "write",
+          "test.pdf",
+          expires,
+          signature,
+        ),
+      ).toBe(false);
+
+      // Verify altered key fails
+      expect(
+        localStorage.verifyLocalSignature(
+          "read",
+          "other-tenant/test.pdf",
+          expires,
+          signature,
+        ),
+      ).toBe(false);
+
+      // Verify expired timestamp fails
+      expect(
+        localStorage.verifyLocalSignature(
+          "read",
+          "test.pdf",
+          Math.floor(Date.now() / 1000) - 10,
+          signature,
+        ),
+      ).toBe(false);
     });
   });
 });
