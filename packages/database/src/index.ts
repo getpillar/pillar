@@ -25,7 +25,6 @@ import type {
   PrismaMiddlewareParams,
   MiddlewareContext,
   DynamicArgs,
-  DynamicPrisma,
 } from "./middlewares/middleware.types.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
@@ -102,6 +101,210 @@ export const MUTATION_OPERATIONS = new Set([
   "deleteMany",
 ]);
 
+// Helper to map model delegate keys (camelCase) to DMMF model names (PascalCase)
+const modelDelegateMap = new Map<string, string>();
+for (const m of Prisma.dmmf.datamodel.models) {
+  const delegateKey = m.name.charAt(0).toLowerCase() + m.name.slice(1);
+  modelDelegateMap.set(delegateKey, m.name);
+  modelDelegateMap.set(m.name, m.name);
+}
+
+const IS_EXTENDED_TX = Symbol("IS_EXTENDED_TX");
+
+export interface ExecuteMiddlewarePipelineOptions {
+  model: string;
+  operation: string;
+  args: Record<string, unknown>;
+  query?: (args: unknown) => Promise<unknown>;
+  tx?: Prisma.TransactionClient;
+  rawDelegate?: unknown;
+  delegateKey?: string;
+}
+
+export async function executeInMiddlewarePipeline(
+  options: ExecuteMiddlewarePipelineOptions,
+): Promise<unknown> {
+  const { model, operation, args, query, tx, rawDelegate, delegateKey } =
+    options;
+  const store = tenantContext.getStore();
+  const activeTx = tx ?? store?.tx;
+
+  const context: MiddlewareContext = {
+    tenantId: store?.tenantId,
+    userId: store?.userId,
+    telemetry: store?.telemetry,
+    tx: activeTx,
+    basePrisma,
+    dbLogger,
+    tenantModels,
+    softDeletableModels,
+    dbEventEmitter,
+    captureOldData: store?.captureOldData,
+  };
+
+  const middlewareParams: PrismaMiddlewareParams = {
+    model,
+    operation,
+    args: (args as DynamicArgs) || {},
+    query:
+      query ||
+      (async (finalArgs) => {
+        const currentClient = activeTx || basePrisma;
+        const key =
+          delegateKey ?? model.charAt(0).toLowerCase() + model.slice(1);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, security/detect-object-injection
+        const clientObj = currentClient as unknown as Record<string, unknown>;
+        // eslint-disable-next-line security/detect-object-injection
+        const delegate = clientObj[key] ?? rawDelegate;
+        // eslint-disable-next-line security/detect-object-injection
+        return (
+          delegate as Record<string, (...a: unknown[]) => Promise<unknown>>
+        )?.[operation]?.(finalArgs);
+      }),
+    context,
+    opToRun: operation,
+    operationWasRewritten: false,
+  };
+
+  const dispatch = async (i: number): Promise<unknown> => {
+    if (i === middlewares.length) {
+      const currentClient = context.tx || basePrisma;
+      if (context.tx || middlewareParams.operationWasRewritten || !query) {
+        const key =
+          middlewareParams.model.charAt(0).toLowerCase() +
+          middlewareParams.model.slice(1);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, security/detect-object-injection
+        const clientObj = currentClient as unknown as Record<string, unknown>;
+        // eslint-disable-next-line security/detect-object-injection
+        const delegate = clientObj[key] ?? rawDelegate;
+        // eslint-disable-next-line security/detect-object-injection
+        return (
+          delegate as Record<string, (...a: unknown[]) => Promise<unknown>>
+        )?.[middlewareParams.opToRun]?.(middlewareParams.args);
+      } else {
+        return query(middlewareParams.args);
+      }
+    }
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion, security/detect-object-injection
+    return middlewares[i]!(middlewareParams, () => dispatch(i + 1));
+  };
+
+  // If running a mutation in an active tenant context on a tenant-scoped model outside an interactive transaction,
+  // execute within an isolated mini-transaction that injects session RLS variables (defense-in-depth for writes).
+  // Pure read operations (findMany, findFirst, findUnique, count, aggregate, groupBy) bypass transaction wrapping
+  // and rely on tenantMiddleware's strict where.tenantId injection, executing in a single database round-trip [PERF-01].
+  if (
+    !store?.tx &&
+    !tx &&
+    store?.tenantId &&
+    tenantModels.includes(model) &&
+    MUTATION_OPERATIONS.has(operation)
+  ) {
+    return basePrisma.$transaction(async (rawTx) => {
+      await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
+      if (store.userId) {
+        await rawTx.$executeRaw`SELECT set_config('app.current_user_id', ${store.userId}, true);`;
+      }
+      context.tx = rawTx;
+      return tenantContext.run({ ...store, tx: rawTx }, () => dispatch(0));
+    });
+  }
+
+  return dispatch(0);
+}
+
+/**
+ * Wraps a Prisma TransactionClient in a proxy that routes all model operations through
+ * Pillar's Prisma middlewares (tenant isolation, soft deletion, field encryption,
+ * audit logging, pagination safety, and telemetry) even though Prisma 5+ TransactionClient
+ * does not support $extends natively.
+ */
+export function createTransactionClient(
+  rawTx: Prisma.TransactionClient,
+): Prisma.TransactionClient {
+  if (!rawTx || typeof rawTx !== "object") {
+    return rawTx;
+  }
+  // eslint-disable-next-line security/detect-object-injection
+  if ((rawTx as unknown as Record<symbol, boolean>)[IS_EXTENDED_TX]) {
+    return rawTx;
+  }
+
+  const delegateCache = new Map<string, unknown>();
+
+  return new Proxy(rawTx as object, {
+    get(target, prop, receiver) {
+      if (prop === IS_EXTENDED_TX) {
+        return true;
+      }
+
+      // Preserve Symbols and special Prisma top-level methods ($executeRaw, $queryRaw, etc.)
+      if (
+        typeof prop === "symbol" ||
+        (typeof prop === "string" && prop.startsWith("$"))
+      ) {
+        const orig = Reflect.get(target, prop, receiver);
+        if (typeof orig === "function") {
+          return orig.bind(target);
+        }
+        return orig;
+      }
+
+      if (typeof prop !== "string") {
+        return Reflect.get(target, prop, receiver);
+      }
+
+      const cached = delegateCache.get(prop);
+      if (cached) {
+        return cached;
+      }
+
+      const rawDelegate = Reflect.get(target, prop, receiver);
+      if (
+        !rawDelegate ||
+        (typeof rawDelegate !== "object" && typeof rawDelegate !== "function")
+      ) {
+        return rawDelegate;
+      }
+
+      const modelName =
+        modelDelegateMap.get(prop) ??
+        prop.charAt(0).toUpperCase() + prop.slice(1);
+
+      const modelProxy = new Proxy(rawDelegate, {
+        get(delegateTarget, operation, delegateReceiver) {
+          if (typeof operation === "symbol") {
+            return Reflect.get(delegateTarget, operation, delegateReceiver);
+          }
+
+          const origOp = Reflect.get(
+            delegateTarget,
+            operation,
+            delegateReceiver,
+          );
+          if (typeof origOp !== "function") {
+            return origOp;
+          }
+
+          return async function (args: Record<string, unknown> = {}) {
+            return executeInMiddlewarePipeline({
+              model: modelName,
+              operation,
+              args,
+              tx: rawTx,
+              rawDelegate,
+              delegateKey: prop,
+            });
+          };
+        },
+      });
+
+      delegateCache.set(prop, modelProxy);
+      return modelProxy;
+    },
+  }) as unknown as Prisma.TransactionClient;
+}
+
 export const dbExtensionDefinition = {
   query: {
     $allModels: {
@@ -111,78 +314,12 @@ export const dbExtensionDefinition = {
         args: Record<string, unknown>;
         query: (args: unknown) => Promise<unknown>;
       }) {
-        const { model, operation, args, query } = params;
-        const store = tenantContext.getStore();
-
-        const context: MiddlewareContext = {
-          tenantId: store?.tenantId,
-          userId: store?.userId,
-          telemetry: store?.telemetry,
-          tx: store?.tx,
-          basePrisma,
-          dbLogger,
-          tenantModels,
-          softDeletableModels,
-          dbEventEmitter,
-          captureOldData: store?.captureOldData,
-        };
-
-        const middlewareParams: PrismaMiddlewareParams = {
-          model,
-          operation,
-          args: (args as DynamicArgs) || {},
-          query,
-          context,
-          opToRun: operation,
-          operationWasRewritten: false,
-        };
-
-        const dispatch = async (i: number): Promise<unknown> => {
-          if (i === middlewares.length) {
-            const currentClient = context.tx || basePrisma;
-            if (context.tx || middlewareParams.operationWasRewritten) {
-              const delegateKey =
-                middlewareParams.model.charAt(0).toLowerCase() +
-                middlewareParams.model.slice(1);
-              // eslint-disable-next-line security/detect-object-injection
-              const delegate = (currentClient as unknown as DynamicPrisma)[
-                delegateKey
-              ];
-              // eslint-disable-next-line security/detect-object-injection
-              return delegate?.[middlewareParams.opToRun]?.(
-                middlewareParams.args,
-              );
-            } else {
-              return query(middlewareParams.args);
-            }
-          }
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion, security/detect-object-injection
-          return middlewares[i]!(middlewareParams, () => dispatch(i + 1));
-        };
-
-        // If running a mutation in an active tenant context on a tenant-scoped model outside an interactive transaction,
-        // execute within an isolated mini-transaction that injects session RLS variables (defense-in-depth for writes).
-        // Pure read operations (findMany, findFirst, findUnique, count, aggregate, groupBy) bypass transaction wrapping
-        // and rely on tenantMiddleware's strict where.tenantId injection, executing in a single database round-trip [PERF-01].
-        if (
-          !store?.tx &&
-          store?.tenantId &&
-          tenantModels.includes(model) &&
-          MUTATION_OPERATIONS.has(operation)
-        ) {
-          return basePrisma.$transaction(async (rawTx) => {
-            await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
-            if (store.userId) {
-              await rawTx.$executeRaw`SELECT set_config('app.current_user_id', ${store.userId}, true);`;
-            }
-            context.tx = rawTx;
-            return tenantContext.run({ ...store, tx: rawTx }, () =>
-              dispatch(0),
-            );
-          });
-        }
-
-        return dispatch(0);
+        return executeInMiddlewarePipeline({
+          model: params.model,
+          operation: params.operation,
+          args: params.args,
+          query: params.query,
+        });
       },
     },
   },
@@ -208,7 +345,7 @@ export async function runInTransaction<T>(
       typeof (store.tx as unknown as { $extends?: unknown }).$extends ===
       "function"
         ? (store.tx as unknown as PrismaClient).$extends(myExtension)
-        : store.tx;
+        : createTransactionClient(store.tx);
     return fn(txClient as unknown as Prisma.TransactionClient);
   }
   return basePrisma.$transaction(async (rawTx) => {
@@ -223,7 +360,7 @@ export async function runInTransaction<T>(
       typeof (rawTx as unknown as { $extends?: unknown }).$extends ===
       "function"
         ? (rawTx as unknown as PrismaClient).$extends(myExtension)
-        : rawTx;
+        : createTransactionClient(rawTx);
     return tenantContext.run({ ...store, tx: rawTx }, () =>
       fn(txClient as unknown as Prisma.TransactionClient),
     );

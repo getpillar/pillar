@@ -1,12 +1,15 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import {
   runInTransaction,
+  createTransactionClient,
   basePrisma,
   tenantContext,
   myExtension,
   softDeleteMiddleware,
   tenantMiddleware,
   encryptionMiddleware,
+  dbEventEmitter,
+  DEFAULT_MAX_FIND_MANY_TAKE,
   type PrismaMiddlewareParams,
   type MiddlewareContext,
   type Prisma,
@@ -257,5 +260,316 @@ describe("Database Transaction Client & Extension Binding", () => {
     expect(encryptedCredentials).toBeDefined();
     expect(encryptedCredentials).not.toBe("plain-secret-password");
     expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  describe("Interactive Transactions without $extends (Prisma 5+ TransactionClient Proxy)", () => {
+    const TENANT_ID = "00000000-1111-2222-3333-444444444444";
+    const USER_ID = "user-transactor-99";
+
+    it("should route findMany through tenantMiddleware and softDeleteMiddleware when rawTx has no $extends", async () => {
+      const mockRawTx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        project: {
+          findMany: vi
+            .fn()
+            .mockResolvedValue([{ id: "proj-1", name: "Tower A" }]),
+        },
+      };
+
+      mockTransaction(async (callback) => {
+        return callback(mockRawTx);
+      });
+
+      const result = await tenantContext.run(
+        { tenantId: TENANT_ID, userId: USER_ID },
+        async () => {
+          return runInTransaction(async (tx) => {
+            return (tx as unknown as typeof mockRawTx).project.findMany({
+              where: { status: "ACTIVE" },
+            });
+          });
+        },
+      );
+
+      expect(basePrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockRawTx.project.findMany).toHaveBeenCalledTimes(1);
+
+      // Verify tenantMiddleware injected tenantId, softDeleteMiddleware injected deletedAt: null, and paginationSafetyMiddleware injected take limit
+      expect(mockRawTx.project.findMany).toHaveBeenCalledWith({
+        where: {
+          status: "ACTIVE",
+          tenantId: TENANT_ID,
+          deletedAt: null,
+        },
+        take: DEFAULT_MAX_FIND_MANY_TAKE,
+      });
+
+      expect(result).toEqual([{ id: "proj-1", name: "Tower A" }]);
+    });
+
+    it("should rewrite findUnique to findFirst and inject tenantId on tx without $extends", async () => {
+      const mockRawTx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        project: {
+          findUnique: vi.fn(),
+          findFirst: vi
+            .fn()
+            .mockResolvedValue({ id: "proj-1", tenantId: TENANT_ID }),
+        },
+      };
+
+      mockTransaction(async (callback) => {
+        return callback(mockRawTx);
+      });
+
+      const result = await tenantContext.run(
+        { tenantId: TENANT_ID, userId: USER_ID },
+        async () => {
+          return runInTransaction(async (tx) => {
+            return (tx as unknown as typeof mockRawTx).project.findUnique({
+              where: { id: "proj-1" },
+            } as never);
+          });
+        },
+      );
+
+      // findUnique was rewritten to findFirst with tenantId & deletedAt: null
+      expect(mockRawTx.project.findFirst).toHaveBeenCalledTimes(1);
+      expect(mockRawTx.project.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: "proj-1",
+          tenantId: TENANT_ID,
+          deletedAt: null,
+        },
+      });
+      expect(mockRawTx.project.findUnique).not.toHaveBeenCalled();
+      expect(result).toEqual({ id: "proj-1", tenantId: TENANT_ID });
+    });
+
+    it("should rewrite delete to update with deletedAt on soft-deletable models on tx without $extends", async () => {
+      const mockRawTx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        project: {
+          delete: vi.fn(),
+          update: vi.fn().mockResolvedValue({
+            id: "proj-del",
+            tenantId: TENANT_ID,
+            deletedAt: new Date(),
+          }),
+        },
+      };
+
+      mockTransaction(async (callback) => {
+        return callback(mockRawTx);
+      });
+
+      await tenantContext.run(
+        { tenantId: TENANT_ID, userId: USER_ID },
+        async () => {
+          return runInTransaction(async (tx) => {
+            return (tx as unknown as typeof mockRawTx).project.delete({
+              where: { id: "proj-del" },
+            } as never);
+          });
+        },
+      );
+
+      // delete was rewritten to update with deletedAt timestamp
+      expect(mockRawTx.project.update).toHaveBeenCalledTimes(1);
+      expect(mockRawTx.project.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: "proj-del",
+            tenantId: TENANT_ID,
+          }),
+          data: expect.objectContaining({
+            deletedAt: expect.any(Date),
+          }),
+        }),
+      );
+      expect(mockRawTx.project.delete).not.toHaveBeenCalled();
+    });
+
+    it("should encrypt credentials on ErpConnection mutations inside tx without $extends", async () => {
+      const mockRawTx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        erpConnection: {
+          create: vi
+            .fn()
+            .mockImplementation((args: { data: Record<string, unknown> }) =>
+              Promise.resolve({ id: "erp-tx-1", ...args.data }),
+            ),
+        },
+      };
+
+      mockTransaction(async (callback) => {
+        return callback(mockRawTx);
+      });
+
+      await tenantContext.run(
+        { tenantId: TENANT_ID, userId: USER_ID },
+        async () => {
+          return runInTransaction(async (tx) => {
+            return (tx as unknown as typeof mockRawTx).erpConnection.create({
+              data: {
+                name: "Sage",
+                credentials: "super-secret-erp-key",
+              },
+            });
+          });
+        },
+      );
+
+      expect(mockRawTx.erpConnection.create).toHaveBeenCalledTimes(1);
+      const passedData =
+        mockRawTx.erpConnection.create.mock.calls[0]?.[0]?.data;
+      expect(passedData.credentials).toBeDefined();
+      expect(passedData.credentials).not.toBe("super-secret-erp-key");
+    });
+
+    it("should emit audit:log and mutation events on dbEventEmitter for mutations inside tx without $extends", async () => {
+      const auditLogSpy = vi.fn();
+      const mutationSpy = vi.fn();
+      dbEventEmitter.on("audit:log", auditLogSpy);
+      dbEventEmitter.on("mutation", mutationSpy);
+
+      const mockRawTx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        project: {
+          create: vi.fn().mockResolvedValue({
+            id: "proj-new-1",
+            tenantId: TENANT_ID,
+            name: "Audit Site",
+          }),
+        },
+      };
+
+      mockTransaction(async (callback) => {
+        return callback(mockRawTx);
+      });
+
+      try {
+        await tenantContext.run(
+          { tenantId: TENANT_ID, userId: USER_ID },
+          async () => {
+            return runInTransaction(async (tx) => {
+              return (tx as unknown as typeof mockRawTx).project.create({
+                data: { name: "Audit Site" },
+              });
+            });
+          },
+        );
+
+        expect(auditLogSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            tenantId: TENANT_ID,
+            userId: USER_ID,
+            action: "create",
+            model: "Project",
+            recordId: "proj-new-1",
+          }),
+        );
+        expect(mutationSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            model: "Project",
+            operation: "create",
+            tenantId: TENANT_ID,
+          }),
+        );
+      } finally {
+        dbEventEmitter.off("audit:log", auditLogSpy);
+        dbEventEmitter.off("mutation", mutationSpy);
+      }
+    });
+
+    it("should transparently pass through $executeRaw and $queryRaw to rawTx", async () => {
+      const mockRawTx = {
+        $executeRaw: vi.fn().mockResolvedValue(42),
+        $queryRaw: vi.fn().mockResolvedValue([{ version: "16.1" }]),
+      };
+
+      mockTransaction(async (callback) => {
+        return callback(mockRawTx);
+      });
+
+      const result = await runInTransaction(async (tx) => {
+        const execRes = await tx.$executeRaw`DELETE FROM temp_table`;
+        const queryRes = await tx.$queryRaw`SELECT version()`;
+        return { execRes, queryRes };
+      });
+
+      expect(mockRawTx.$executeRaw).toHaveBeenCalled();
+      expect(mockRawTx.$queryRaw).toHaveBeenCalled();
+      expect(result.execRes).toBe(42);
+      expect(result.queryRes).toEqual([{ version: "16.1" }]);
+    });
+
+    it("should enforce middlewares in nested runInTransaction calls when rawTx has no $extends", async () => {
+      const mockRawTx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        task: {
+          findMany: vi.fn().mockResolvedValue([{ id: "task-1" }]),
+        },
+      };
+
+      const transactionSpy = mockTransaction(async (callback) => {
+        return callback(mockRawTx);
+      });
+
+      await tenantContext.run(
+        { tenantId: TENANT_ID, userId: USER_ID },
+        async () => {
+          return runInTransaction(async (_outerTx) => {
+            // Nested runInTransaction call
+            return runInTransaction(async (innerTx) => {
+              return (innerTx as unknown as typeof mockRawTx).task.findMany({
+                where: { status: "PENDING" },
+              });
+            });
+          });
+        },
+      );
+
+      // basePrisma.$transaction called only once (reusing active transaction)
+      expect(transactionSpy).toHaveBeenCalledTimes(1);
+
+      // Inner query still routed through middlewares
+      expect(mockRawTx.task.findMany).toHaveBeenCalledWith({
+        where: {
+          status: "PENDING",
+          tenantId: TENANT_ID,
+          deletedAt: null,
+        },
+        take: DEFAULT_MAX_FIND_MANY_TAKE,
+      });
+    });
+
+    it("createTransactionClient directly wraps raw transaction client and intercepts calls", async () => {
+      const mockRawTx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        project: {
+          findMany: vi.fn().mockResolvedValue([{ id: "direct-1" }]),
+        },
+      };
+
+      const wrapped = createTransactionClient(
+        mockRawTx as unknown as Prisma.TransactionClient,
+      );
+
+      await tenantContext.run({ tenantId: "tenant-direct" }, async () => {
+        const res = await (
+          wrapped as unknown as typeof mockRawTx
+        ).project.findMany();
+        expect(res).toEqual([{ id: "direct-1" }]);
+      });
+
+      expect(mockRawTx.project.findMany).toHaveBeenCalledWith({
+        where: {
+          tenantId: "tenant-direct",
+          deletedAt: null,
+        },
+        take: DEFAULT_MAX_FIND_MANY_TAKE,
+      });
+    });
   });
 });
