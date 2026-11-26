@@ -57,8 +57,16 @@ export const cookieOptions = {
   },
 };
 
-const loginBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
-const passwordResetLimiter = new RateLimiter(5, 10 * 60 * 1000); // 5 reset requests per 10 minutes per IP
+const loginBruteForceLimiter = new RateLimiter(
+  5,
+  5 * 60 * 1000,
+  "rl:auth:login:",
+); // 5 attempts per 5 minutes per IP
+const passwordResetLimiter = new RateLimiter(
+  5,
+  10 * 60 * 1000,
+  "rl:auth:password-reset:",
+); // 5 reset requests per 10 minutes per IP
 
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.setValidatorCompiler(validatorCompiler);

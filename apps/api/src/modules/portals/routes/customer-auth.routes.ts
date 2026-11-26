@@ -20,8 +20,16 @@ import {
 } from "@/common/utils/response.util.js";
 import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
 
-const loginBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
-const registerBruteForceLimiter = new RateLimiter(5, 5 * 60 * 1000); // 5 attempts per 5 minutes per IP
+const loginBruteForceLimiter = new RateLimiter(
+  5,
+  5 * 60 * 1000,
+  "rl:customer:login:",
+); // 5 attempts per 5 minutes per IP
+const registerBruteForceLimiter = new RateLimiter(
+  5,
+  5 * 60 * 1000,
+  "rl:customer:register:",
+); // 5 attempts per 5 minutes per IP
 
 /**
  * Resolves and validates a tenant by UUID or slug from the request headers.
