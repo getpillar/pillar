@@ -1,23 +1,55 @@
-# Multi-stage Dockerfile for @pillar/ai
 FROM node:20-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
+RUN corepack enable pnpm
+RUN apk add --no-cache libc6-compat openssl
 
 FROM base AS builder
 WORKDIR /app
 COPY . .
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
-RUN pnpm --filter @pillar/ai build
+RUN npx turbo prune @pillar/ai --docker
+
+FROM base AS installer
+WORKDIR /app
+
+# Install dependencies (cachable layer)
+COPY --from=builder /app/out/json/ .
+COPY --from=builder /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
+RUN pnpm install --frozen-lockfile
+
+# Copy source code
+COPY --from=builder /app/out/full/ .
+COPY tsconfig.base.json ./
+COPY turbo.json ./
+
+# Build the project
+RUN pnpm db:generate
+RUN pnpm turbo run build --filter=@pillar/ai
+
+# Optional: prune dev dependencies to reduce image size
+RUN pnpm prune --prod
+# Regenerate Prisma client after prune since pnpm deletes it
+RUN npx prisma@5.22.0 generate --schema=./packages/database/prisma/schema
 
 FROM base AS runner
 WORKDIR /app
+
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 pillar
+
 ENV NODE_ENV=production
 ENV PORT=4100
+ENV HOST=0.0.0.0
 
-COPY --from=builder /app/apps/ai/dist ./dist
-COPY --from=builder /app/apps/ai/package.json ./package.json
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=installer --chown=pillar:nodejs /app/node_modules ./node_modules
+COPY --from=installer --chown=pillar:nodejs /app/packages ./packages
+COPY --from=installer --chown=pillar:nodejs /app/apps/ai ./apps/ai
+
+USER pillar
 
 EXPOSE 4100
-CMD ["node", "dist/server.js"]
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:4100/health || exit 1
+
+CMD ["node", "apps/ai/dist/server.js"]

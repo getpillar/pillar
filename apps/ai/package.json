@@ -28,7 +28,7 @@
     "vitest": "catalog:"
   },
   "scripts": {
-    "build": "tsup src/server.ts src/worker.ts --format esm --clean",
+    "build": "tsup",
     "clean": "rm -rf dist .turbo node_modules",
     "dev": "node --env-file=../../.env --import=tsx src/server.ts",
     "dev:worker": "node --env-file=../../.env --import=tsx src/worker.ts",

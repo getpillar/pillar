@@ -75,6 +75,7 @@ services:
       JWT_EXPIRES_IN: 15m
       REFRESH_TOKEN_EXPIRES_IN: 7d
       CORS_ORIGIN: http://localhost:3000
+      PILLAR_AI_SERVICE_KEY: ${PILLAR_AI_SERVICE_KEY:-}
     ports:
       - "4000:4000"
     depends_on:
@@ -92,11 +93,17 @@ services:
       target: runner
     container_name: pillar-worker
     restart: unless-stopped
+    command: ["node", "apps/api/dist/worker.js"]
     environment:
       NODE_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-pillar}?schema=public
       REDIS_URL: redis://redis:6379
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      JWT_SECRET: development-secret-change-in-production
+      COOKIE_SECRET: ${COOKIE_SECRET:-dev-cookie-secret-change-in-production-min-32-chars}
+      PILLAR_AI_SERVICE_KEY: ${PILLAR_AI_SERVICE_KEY:-}
+    healthcheck:
+      disable: true
     depends_on:
       postgres:
         condition: service_healthy
@@ -135,6 +142,10 @@ services:
       PILLAR_AI_ENABLED: "true"
       PILLAR_AI_API_KEY: ${PILLAR_AI_API_KEY:-}
       GOOGLE_API_KEY: ${PILLAR_AI_API_KEY:-}
+      JWT_SECRET: development-secret-change-in-production
+      COOKIE_SECRET: ${COOKIE_SECRET:-dev-cookie-secret-change-in-production-min-32-chars}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      PILLAR_AI_SERVICE_KEY: ${PILLAR_AI_SERVICE_KEY:-}
     ports:
       - "4100:4100"
     depends_on:

@@ -5,16 +5,27 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "tsup": "catalog:",
     "typescript": "catalog:",
     "oxlint": "catalog:",
     "@pillar/eslint-config": "workspace:*"
   },
-  "main": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
   "scripts": {
-    "clean": "rm -rf .turbo node_modules",
+    "build": "tsup src/index.ts --format cjs,esm --dts",
+    "clean": "rm -rf dist .turbo node_modules",
+    "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
     "lint": "oxlint && eslint src/ --ext .ts,.tsx",
     "typecheck": "tsc --noEmit"
   },
   "type": "module",
-  "types": "./src/index.ts"
+  "types": "./dist/index.d.ts"
 }
