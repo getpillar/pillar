@@ -11,14 +11,21 @@ export const generatePdfBuffer = async (
 };
 
 /**
- * Uploads or persists the PDF and returns a URL
+ * Uploads or persists the PDF and returns a URL.
  */
-export const uploadPdfToS3Mock = async (
+export const persistPdfDocument = async (
   buffer: Buffer,
   filename: string,
+  options?: {
+    tenantId?: string;
+    projectId?: string;
+    category?: string;
+  },
 ): Promise<string> => {
-  return pdfService.persistPdf(buffer, filename);
+  return pdfService.persistPdf(buffer, filename, options);
 };
+
+export const uploadPdfToS3Mock = persistPdfDocument;
 
 /**
  * Builds a Lien Waiver PDF

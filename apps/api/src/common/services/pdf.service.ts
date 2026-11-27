@@ -1,13 +1,12 @@
 // @ts-expect-error - DefinitelyTyped does not provide types for this deep internal import
 import PdfPrinterImport from "pdfmake/src/Printer.js";
 import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
-import fs from "node:fs";
 import path from "node:path";
-import os from "node:os";
 import type { Readable } from "node:stream";
 import { prisma } from "@pillar/database";
 import { reportsQueue } from "@/common/queues.js";
 import { logger } from "@/common/logger.js";
+import { storageService } from "@/common/services/storage.service.js";
 
 const ActualPdfPrinter =
   (PdfPrinterImport as { default?: unknown }).default || PdfPrinterImport;
@@ -101,13 +100,35 @@ export class PdfService {
   /**
    * Saves or uploads the generated PDF buffer and returns a URL.
    */
-  public async persistPdf(buffer: Buffer, filename: string): Promise<string> {
-    const safeFilename = path.basename(filename);
-    const tmpPath = path.join(os.tmpdir(), safeFilename);
-    // eslint-disable-next-line security/detect-non-literal-fs-filename
-    fs.writeFileSync(tmpPath, buffer);
+  public async persistPdf(
+    buffer: Buffer,
+    filename: string,
+    options?: {
+      tenantId?: string;
+      projectId?: string;
+      category?: string;
+    },
+  ): Promise<string> {
+    const safeFilename = path
+      .basename(filename)
+      .replace(/[^a-zA-Z0-9_.-]/g, "_");
 
-    return `https://pillar-saas-documents-prod.s3.us-east-1.amazonaws.com/reports/${safeFilename}`;
+    let relativeKey: string;
+    if (options?.tenantId) {
+      const tenant = path.basename(options.tenantId);
+      const project = options.projectId
+        ? path.basename(options.projectId)
+        : "general";
+      const category = options.category
+        ? path.basename(options.category)
+        : "reports";
+      relativeKey = path.posix.join(tenant, project, category, safeFilename);
+    } else {
+      relativeKey = path.posix.join("reports", safeFilename);
+    }
+
+    await storageService.saveBuffer(relativeKey, buffer, "application/pdf");
+    return storageService.getPresignedDownloadUrl(relativeKey);
   }
 
   /**
@@ -154,7 +175,11 @@ export class PdfService {
     };
 
     const buffer = await this.generatePdfBuffer(docDefinition);
-    return this.persistPdf(buffer, `lien-waiver-${data.waiverId}.pdf`);
+    return this.persistPdf(buffer, `lien-waiver-${data.waiverId}.pdf`, {
+      tenantId: data.tenantId,
+      projectId: data.projectId,
+      category: "lien-waivers",
+    });
   }
 
   /**
@@ -269,7 +294,11 @@ export class PdfService {
     };
 
     const buffer = await this.generatePdfBuffer(docDefinition);
-    return this.persistPdf(buffer, `owner-report-${reportId}.pdf`);
+    return this.persistPdf(buffer, `owner-report-${reportId}.pdf`, {
+      tenantId,
+      projectId,
+      category: "owner-reports",
+    });
   }
 
   /**
@@ -332,7 +361,11 @@ export class PdfService {
     };
 
     const buffer = await this.generatePdfBuffer(docDefinition);
-    return this.persistPdf(buffer, `daily-report-${reportId}.pdf`);
+    return this.persistPdf(buffer, `daily-report-${reportId}.pdf`, {
+      tenantId,
+      projectId: report.project.id,
+      category: "daily-reports",
+    });
   }
 
   /**
@@ -418,7 +451,11 @@ export class PdfService {
       default: {
         if (data.docDefinition) {
           const buffer = await this.generatePdfBuffer(data.docDefinition);
-          documentUrl = await this.persistPdf(buffer, filename);
+          documentUrl = await this.persistPdf(buffer, filename, {
+            tenantId: data.tenantId,
+            projectId: data.projectId,
+            category: "custom",
+          });
         } else {
           throw new Error(
             `Missing document definition for custom PDF generation`,

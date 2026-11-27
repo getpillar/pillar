@@ -42,6 +42,7 @@ packages/database/prisma/*.db-journal
 *.tsbuildinfo
 .eslintcache
 .cache/
+uploads/
 
 # Docker
 .docker/
