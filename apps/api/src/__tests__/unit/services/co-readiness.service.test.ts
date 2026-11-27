@@ -113,7 +113,7 @@ describe("Inspection & CO Readiness Lifecycle Service", () => {
       expect(result.data?.status).toBe("scheduled");
       expect(prisma.inspection.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "ins-1" },
+          where: { id: "ins-1", tenantId },
           data: expect.objectContaining({
             status: "scheduled",
           }),

@@ -29,7 +29,7 @@ RUN pnpm turbo run build --filter=@pillar/api
 # Optional: prune dev dependencies to reduce image size
 RUN pnpm prune --prod
 # Regenerate Prisma client after prune since pnpm deletes it
-RUN npx prisma@5.22.0 generate --schema=./packages/database/prisma/schema.prisma
+RUN npx prisma@5.22.0 generate --schema=./packages/database/prisma/schema
 
 FROM base AS runner
 WORKDIR /app
