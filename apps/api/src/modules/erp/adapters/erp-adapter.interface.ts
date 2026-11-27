@@ -3,18 +3,26 @@ export interface ExternalExpense {
   amount: number;
   date: string;
   category: string;
+  vendor?: string;
+  description?: string;
+  currency?: string;
 }
 
 export interface ExternalPO {
   id: string;
   total: number;
   status: string;
+  poNumber?: string;
+  vendorName?: string;
+  orderDate?: string;
 }
 
 export interface ExternalAccount {
   id: string;
   name: string;
   type: string;
+  accountNumber?: string;
+  classification?: string;
 }
 
 export interface ErpAdapter {

@@ -1,4 +1,4 @@
-import type { ErpConnection } from "@pillar/database";
+import type { ErpConnection, PrismaClient } from "@pillar/database";
 import type { ErpAdapter } from "@/modules/erp/adapters/erp-adapter.interface.js";
 import { QuickBooksAdapter } from "@/modules/erp/adapters/quickbooks.adapter.js";
 
@@ -14,10 +14,13 @@ export class UnsupportedErpProviderError extends Error {
   }
 }
 
-export function createErpAdapter(connection: ErpConnection): ErpAdapter {
+export function createErpAdapter(
+  connection: ErpConnection,
+  prisma?: PrismaClient,
+): ErpAdapter {
   switch (connection.provider) {
     case "quickbooks_online":
-      return new QuickBooksAdapter(connection);
+      return new QuickBooksAdapter(connection, prisma);
     case "sage_300":
     case "procore":
     case "xero":
