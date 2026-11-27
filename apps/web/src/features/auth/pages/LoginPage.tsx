@@ -133,12 +133,20 @@ export function LoginPage() {
 
             {/* Password Field */}
             <div className="group">
-              <label
-                htmlFor="password"
-                className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-4"
-              >
-                Passphrase
-              </label>
+              <div className="flex items-center justify-between mb-4">
+                <label
+                  htmlFor="password"
+                  className="block text-xs tracking-[0.2em] text-[#718096] uppercase"
+                >
+                  Passphrase
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs text-[#A68B5B] hover:text-white transition-colors duration-300"
+                >
+                  Forgot passphrase?
+                </Link>
+              </div>
               <div className="relative">
                 <input
                   id="password"

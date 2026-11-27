@@ -30,6 +30,16 @@ const InvitationAcceptPage = lazy(() =>
     default: m.InvitationAcceptPage,
   })),
 );
+const ForgotPasswordPage = lazy(() =>
+  import("@/features/auth/pages/ForgotPasswordPage").then((m) => ({
+    default: m.ForgotPasswordPage,
+  })),
+);
+const ResetPasswordPage = lazy(() =>
+  import("@/features/auth/pages/ResetPasswordPage").then((m) => ({
+    default: m.ResetPasswordPage,
+  })),
+);
 const ClientPortalPage = lazy(() =>
   import("@/features/portals/pages/ClientPortalPage").then((m) => ({
     default: m.ClientPortalPage,
@@ -46,6 +56,8 @@ export const PublicRoutes = (
     <Route path="/" element={<LandingPage />} />
     <Route path="/login" element={<LoginPage />} />
     <Route path="/register" element={<RegisterPage />} />
+    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+    <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/invite/:token" element={<InvitationAcceptPage />} />
     <Route path="/client/:token" element={<ClientPortalPage />} />
     <Route path="/sub-portal" element={<SubcontractorPortalPage />} />

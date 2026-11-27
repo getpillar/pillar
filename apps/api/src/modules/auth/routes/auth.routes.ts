@@ -609,11 +609,12 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const body = forgotPasswordSchema.parse(request.body);
 
-      await AuthService.requestPasswordReset(body.email);
+      const result = await AuthService.requestPasswordReset(body.email);
 
       return sendSuccess(reply, {
         message:
           "If an account exists with that email, password reset instructions have been dispatched.",
+        ...(result.resetToken ? { resetToken: result.resetToken } : {}),
       });
     },
   );

@@ -8,6 +8,7 @@ import { Role, PlanTier, SubscriptionStatus } from "@pillar/shared";
 import { issueRefreshToken, hashToken } from "@/common/utils/token.util.js";
 import { redis } from "@/common/redis.js";
 import { TTLCache } from "@/common/utils/cache.util.js";
+import { emailService } from "@/common/services/email.service.js";
 
 export { assertTenantSeatLimit } from "@/modules/invitations/services/invitation.service.js";
 
@@ -727,6 +728,19 @@ export const requestPasswordReset = async (email: string) => {
     action: "PASSWORD_RESET_REQUESTED",
     details: { email: normalizedEmail },
   });
+
+  try {
+    await emailService.sendPasswordResetEmail({
+      to: normalizedEmail,
+      recipientName: user.name,
+      resetToken: rawToken,
+    });
+  } catch (err) {
+    logger.error(
+      { err, userId: user.id, email: normalizedEmail },
+      "Failed to dispatch password reset email",
+    );
+  }
 
   return {
     success: true,
