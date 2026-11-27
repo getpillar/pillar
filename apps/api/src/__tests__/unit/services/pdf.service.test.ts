@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { pdfService } from "@/common/services/pdf.service.js";
+import { storageService } from "@/common/services/storage.service.js";
 import { reportsQueue } from "@/common/queues.js";
 import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
 
@@ -101,13 +102,36 @@ describe("PdfService Suite", () => {
   });
 
   describe("persistPdf", () => {
-    it("should write buffer and return formatted cloud storage URL", async () => {
+    it("should write buffer to storageService and return valid signed download URL", async () => {
       const sampleBuffer = Buffer.from("%PDF-1.4 Mock Content");
       const url = await pdfService.persistPdf(sampleBuffer, "test-export.pdf");
 
-      expect(url).toContain(
-        "https://pillar-saas-documents-prod.s3.us-east-1.amazonaws.com/reports/test-export.pdf",
+      expect(url).toBeDefined();
+      expect(url).toContain("test-export.pdf");
+
+      const exists = await storageService.fileExists("reports/test-export.pdf");
+      expect(exists).toBe(true);
+    });
+
+    it("should store tenant-scoped PDFs in dedicated tenant directories", async () => {
+      const sampleBuffer = Buffer.from("%PDF-1.4 Tenant Content");
+      const url = await pdfService.persistPdf(
+        sampleBuffer,
+        "quarterly-audit.pdf",
+        {
+          tenantId: "tenant-alpha",
+          projectId: "proj-beta",
+          category: "audits",
+        },
       );
+
+      expect(url).toBeDefined();
+      expect(url).toContain("quarterly-audit.pdf");
+
+      const exists = await storageService.fileExists(
+        "tenant-alpha/proj-beta/audits/quarterly-audit.pdf",
+      );
+      expect(exists).toBe(true);
     });
   });
 
