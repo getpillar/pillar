@@ -136,33 +136,30 @@ export function signHS256Jwt(
 
 /**
  * Validates M2M service API key using timing-safe comparison.
+ * Decoupled from JWT_SECRET: only allows explicitly configured service key (pillarAIConfig.serviceKey).
+ * Never accepts JWT_SECRET as an M2M credential.
  */
 export function verifyM2MServiceKey(providedKey: string): boolean {
-  if (!providedKey) return false;
+  if (!providedKey || typeof providedKey !== "string") return false;
 
-  const validKeys: string[] = [];
-
-  if (pillarAIConfig.serviceKey) {
-    validKeys.push(pillarAIConfig.serviceKey);
+  const serviceKey = pillarAIConfig.serviceKey;
+  if (!serviceKey || typeof serviceKey !== "string") {
+    return false;
   }
 
-  if (authConfig.jwtSecret) {
-    validKeys.push(authConfig.jwtSecret);
+  // Explicitly reject if providedKey matches JWT_SECRET to prevent credential reuse attacks
+  if (authConfig.jwtSecret && providedKey === authConfig.jwtSecret) {
+    return false;
   }
 
   const providedBuffer = Buffer.from(providedKey);
+  const keyBuffer = Buffer.from(serviceKey);
 
-  for (const key of validKeys) {
-    const keyBuffer = Buffer.from(key);
-    if (
-      providedBuffer.length === keyBuffer.length &&
-      crypto.timingSafeEqual(providedBuffer, keyBuffer)
-    ) {
-      return true;
-    }
+  if (providedBuffer.length !== keyBuffer.length) {
+    return false;
   }
 
-  return false;
+  return crypto.timingSafeEqual(providedBuffer, keyBuffer);
 }
 
 /**
@@ -273,28 +270,45 @@ const aiAuthPluginAsync: FastifyPluginAsync = async (fastify) => {
           return reply.unauthorized("Invalid API key");
         }
 
-        request.isM2M = true;
-        request.userId = "system-m2m";
-        request.userRole = Role.Admin;
-
-        // Extract tenantId from x-tenant-id header, body, or query
-        const body = request.body as Record<string, unknown> | undefined;
-        const query = request.query as Record<string, unknown> | undefined;
         const tenantHeader = request.headers["x-tenant-id"] as
           | string
           | undefined;
 
-        const tenantIdCandidate =
-          tenantHeader ||
-          (body?.tenantId as string | undefined) ||
-          (query?.tenantId as string | undefined);
-
-        if (tenantIdCandidate) {
-          if (!z.string().uuid().safeParse(tenantIdCandidate).success) {
-            return reply.badRequest("Invalid tenant ID format");
-          }
-          request.tenantId = tenantIdCandidate;
+        if (!tenantHeader) {
+          return reply.badRequest("Missing required x-tenant-id header");
         }
+
+        if (!z.string().uuid().safeParse(tenantHeader).success) {
+          return reply.badRequest("Invalid x-tenant-id header format");
+        }
+
+        // If body or query contains tenantId, it must match x-tenant-id header
+        const body = request.body as Record<string, unknown> | undefined;
+        if (
+          body?.tenantId &&
+          typeof body.tenantId === "string" &&
+          body.tenantId !== tenantHeader
+        ) {
+          return reply.forbidden(
+            "Request body tenantId does not match authenticated tenant",
+          );
+        }
+
+        const query = request.query as Record<string, unknown> | undefined;
+        if (
+          query?.tenantId &&
+          typeof query.tenantId === "string" &&
+          query.tenantId !== tenantHeader
+        ) {
+          return reply.forbidden(
+            "Query parameter tenantId does not match authenticated tenant",
+          );
+        }
+
+        request.isM2M = true;
+        request.userId = "system-m2m";
+        request.userRole = Role.Admin;
+        request.tenantId = tenantHeader;
 
         const store = tenantContext.getStore();
         if (store) {

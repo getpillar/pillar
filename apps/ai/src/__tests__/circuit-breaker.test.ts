@@ -283,7 +283,10 @@ describe("LLMCircuitBreaker Unit Tests", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": "11111111-1111-1111-1111-111111111111",
+        },
         payload: {
           tenantId: "11111111-1111-1111-1111-111111111111",
           projectId: "22222222-2222-2222-2222-222222222222",
@@ -324,6 +327,7 @@ describe("LLMCircuitBreaker Unit Tests", () => {
         headers: {
           Accept: "text/event-stream",
           "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": "11111111-1111-1111-1111-111111111111",
         },
         payload: {
           tenantId: "11111111-1111-1111-1111-111111111111",

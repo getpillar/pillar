@@ -125,8 +125,8 @@ describe("PillarAI Authentication & Authorization System (Phase 1.1)", () => {
       expect(verifyM2MServiceKey(pillarAIConfig.serviceKey)).toBe(true);
     });
 
-    it("verifies fallback matching JWT secret", () => {
-      expect(verifyM2MServiceKey(authConfig.jwtSecret)).toBe(true);
+    it("rejects JWT secret as service key (never treats JWT secret as M2M API key)", () => {
+      expect(verifyM2MServiceKey(authConfig.jwtSecret)).toBe(false);
     });
 
     it("rejects wrong service key", () => {
@@ -281,6 +281,7 @@ describe("PillarAI Authentication & Authorization System (Phase 1.1)", () => {
         url: "/documents/embed",
         headers: {
           "x-api-key": "completely-wrong-api-key",
+          "x-tenant-id": tenantId1,
         },
         payload: {
           tenantId: tenantId1,
@@ -293,6 +294,91 @@ describe("PillarAI Authentication & Authorization System (Phase 1.1)", () => {
       expect(response.statusCode).toBe(401);
       const data = JSON.parse(response.body);
       expect(data.message).toBe("Invalid API key");
+    });
+
+    it("rejects M2M calls attempting to use JWT_SECRET as x-api-key with 401 Unauthorized", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/documents/embed",
+        headers: {
+          "x-api-key": authConfig.jwtSecret,
+          "x-tenant-id": tenantId1,
+        },
+        payload: {
+          tenantId: tenantId1,
+          documentId: "doc_jwt_attempt",
+          documentName: "test.pdf",
+          content: "test",
+        },
+      });
+
+      expect(response.statusCode).toBe(401);
+      const data = JSON.parse(response.body);
+      expect(data.message).toBe("Invalid API key");
+    });
+
+    it("rejects M2M calls missing x-tenant-id header with 400 Bad Request", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/documents/embed",
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+        },
+        payload: {
+          tenantId: tenantId1,
+          documentId: "doc_no_tenant_header",
+          documentName: "test.pdf",
+          content: "test",
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const data = JSON.parse(response.body);
+      expect(data.message).toContain("Missing required x-tenant-id header");
+    });
+
+    it("rejects M2M calls with malformed x-tenant-id header with 400 Bad Request", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/documents/embed",
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": "not-a-valid-uuid",
+        },
+        payload: {
+          tenantId: tenantId1,
+          documentId: "doc_invalid_uuid",
+          documentName: "test.pdf",
+          content: "test",
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      const data = JSON.parse(response.body);
+      expect(data.message).toContain("Invalid x-tenant-id header format");
+    });
+
+    it("rejects M2M calls where body tenantId does not match x-tenant-id header with 403 Forbidden", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/documents/embed",
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId1,
+        },
+        payload: {
+          tenantId: tenantId2, // Mismatched tenant
+          documentId: "doc_mismatch",
+          documentName: "test.pdf",
+          content: "test",
+        },
+      });
+
+      expect(response.statusCode).toBe(403);
+      const data = JSON.parse(response.body);
+      expect(data.message).toContain(
+        "Request body tenantId does not match authenticated tenant",
+      );
     });
   });
 
