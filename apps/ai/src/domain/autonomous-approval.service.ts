@@ -165,13 +165,15 @@ export async function executeApprovedAction(
   projectId: string,
   action: RecommendedActionPayload,
   userId?: string,
+  tx?: Prisma.TransactionClient,
 ) {
+  const db = tx ?? prisma;
   const p = action.payload || {};
 
   switch (action.type) {
     case "RESEQUENCE_SCHEDULE": {
       if (typeof p.taskId === "string" && typeof p.newStartDate === "string") {
-        await prisma.task.updateMany({
+        await db.task.updateMany({
           where: { id: p.taskId, tenantId, projectId, deletedAt: null },
           data: {
             startDate: new Date(p.newStartDate),
@@ -185,7 +187,7 @@ export async function executeApprovedAction(
     }
     case "EXPEDITE_PO": {
       if (typeof p.poId === "string") {
-        await prisma.purchaseOrder.updateMany({
+        await db.purchaseOrder.updateMany({
           where: { id: p.poId, tenantId, projectId, deletedAt: null },
           data: { status: "submitted" },
         });
@@ -194,7 +196,7 @@ export async function executeApprovedAction(
     }
     case "REQUEST_RFI_ESCALATION": {
       if (typeof p.rfiId === "string") {
-        await prisma.rFI.updateMany({
+        await db.rFI.updateMany({
           where: { id: p.rfiId, tenantId, projectId, deletedAt: null },
           data: { priority: "urgent" },
         });
@@ -213,7 +215,7 @@ export async function executeApprovedAction(
 
       // If budget item IDs were not directly provided in payload, attempt resolution by category / role
       if (!fromId) {
-        const contingencyItem = await prisma.budgetItem.findFirst({
+        const contingencyItem = await db.budgetItem.findFirst({
           where: {
             tenantId,
             projectId,
@@ -232,7 +234,7 @@ export async function executeApprovedAction(
       }
 
       if (!toId) {
-        const targetItem = await prisma.budgetItem.findFirst({
+        const targetItem = await db.budgetItem.findFirst({
           where: {
             tenantId,
             projectId,
@@ -251,13 +253,15 @@ export async function executeApprovedAction(
       if (fromId && toId && transferAmount > 0) {
         const transferNumber = `BT-${Date.now().toString(36).toUpperCase()}`;
 
-        await prisma.$transaction(async (tx) => {
-          const srcItem = await tx.budgetItem.findFirst({
+        const performBudgetTransfer = async (
+          client: Prisma.TransactionClient | typeof prisma,
+        ) => {
+          const srcItem = await client.budgetItem.findFirst({
             where: { id: fromId, tenantId, projectId, deletedAt: null },
           });
 
           if (srcItem) {
-            await tx.budgetItem.update({
+            await client.budgetItem.update({
               where: { id: fromId },
               data: {
                 estimatedCost: { decrement: transferAmount },
@@ -265,12 +269,12 @@ export async function executeApprovedAction(
             });
           }
 
-          const destItem = await tx.budgetItem.findFirst({
+          const destItem = await client.budgetItem.findFirst({
             where: { id: toId, tenantId, projectId, deletedAt: null },
           });
 
           if (destItem) {
-            await tx.budgetItem.update({
+            await client.budgetItem.update({
               where: { id: toId },
               data: {
                 estimatedCost: { increment: transferAmount },
@@ -278,7 +282,7 @@ export async function executeApprovedAction(
             });
           }
 
-          await tx.budgetTransfer.create({
+          await client.budgetTransfer.create({
             data: {
               tenantId,
               projectId,
@@ -298,7 +302,7 @@ export async function executeApprovedAction(
           });
 
           // Record in financial ledger for complete accounting audit trail
-          await tx.financialLedgerRecord.create({
+          await client.financialLedgerRecord.create({
             data: {
               tenantId,
               projectId,
@@ -310,7 +314,13 @@ export async function executeApprovedAction(
               recordedBy: userId || null,
             },
           });
-        });
+        };
+
+        if (tx) {
+          await performBudgetTransfer(tx);
+        } else {
+          await prisma.$transaction(performBudgetTransfer);
+        }
 
         logger.info(
           {
@@ -325,7 +335,7 @@ export async function executeApprovedAction(
         );
       } else if (transferAmount > 0) {
         // Fallback if specific line items aren't mapped yet: audit in financial ledger
-        await prisma.financialLedgerRecord.create({
+        await db.financialLedgerRecord.create({
           data: {
             tenantId,
             projectId,
@@ -365,7 +375,7 @@ export async function executeApprovedAction(
           : "high";
 
       // 1. Create a schedule task for the project timeline / Gantt
-      const task = await prisma.task.create({
+      const task = await db.task.create({
         data: {
           tenantId,
           projectId,
@@ -386,7 +396,7 @@ export async function executeApprovedAction(
       let creatorId: string | undefined =
         userId || (p.userId as string | undefined);
       if (!creatorId) {
-        const ownerMember = await prisma.tenantMembership.findFirst({
+        const ownerMember = await db.tenantMembership.findFirst({
           where: { tenantId, role: { in: ["owner", "admin"] } },
           select: { userId: true },
         });
@@ -395,7 +405,7 @@ export async function executeApprovedAction(
 
       if (creatorId) {
         const inspectionNumber = `INS-${Date.now().toString(36).toUpperCase()}`;
-        await prisma.inspection.create({
+        await db.inspection.create({
           data: {
             tenantId,
             projectId,
@@ -437,76 +447,116 @@ export async function executeApprovedAction(
 
 /**
  * Processes human PM approval decision for pending Intelligence Cards.
+ * Wraps status transition and action execution in a strict serializable transaction
+ * with atomic status transition to prevent race conditions, duplicate executions,
+ * and partial state updates.
  */
 export async function processHumanApproval(params: ProcessHumanApprovalParams) {
   const { tenantId, userId, cardId, decision, notes } = params;
 
-  const card = await prisma.intelligenceCard.findFirst({
-    where: { id: cardId, tenantId, deletedAt: null },
-  });
+  return await prisma.$transaction(
+    async (tx) => {
+      // 1. Fetch card within the transaction and verify existence
+      const card = await tx.intelligenceCard.findFirst({
+        where: { id: cardId, tenantId },
+      });
 
-  if (!card) {
-    throw new Error(`Intelligence card '${cardId}' not found`);
-  }
+      if (!card) {
+        throw new Error(`Intelligence card '${cardId}' not found`);
+      }
 
-  if (card.status !== "pending_review") {
-    throw new Error(
-      `Card '${cardId}' cannot be updated because its status is already '${card.status}'`,
-    );
-  }
+      if (card.status !== "pending_review") {
+        throw new Error(
+          `Card '${cardId}' cannot be updated because its status is already '${card.status}'`,
+        );
+      }
 
-  const updatedStatus = decision === "approve" ? "approved" : "rejected";
-  const now = new Date();
+      const updatedStatus = decision === "approve" ? "approved" : "rejected";
+      const now = new Date();
 
-  if (decision === "approve") {
-    const actions =
-      (card.recommendedActions as unknown as RecommendedActionPayload[]) || [];
-    for (const action of actions) {
-      await executeApprovedAction(tenantId, card.projectId, action, userId);
-    }
-  }
+      // 2. Perform atomic status transition (UPDATE ... WHERE id = $id AND status = 'pending_review')
+      // This immediately acquires a row-level exclusive lock in PostgreSQL and guarantees that concurrent
+      // requests will see count = 0 and fail rather than executing duplicate mutations.
+      const updateResult = await tx.intelligenceCard.updateMany({
+        where: {
+          id: card.id,
+          tenantId,
+          status: "pending_review",
+        },
+        data: {
+          status: updatedStatus,
+          reviewedById: userId,
+          reviewedAt: now,
+          analysis: {
+            ...(card.analysis as Record<string, unknown>),
+            reviewNotes: notes || null,
+            decision,
+          } as unknown as Prisma.InputJsonValue,
+        },
+      });
 
-  const updatedCard = await prisma.intelligenceCard.update({
-    where: { id: card.id },
-    data: {
-      status: updatedStatus,
-      reviewedById: userId,
-      reviewedAt: now,
-      analysis: {
-        ...(card.analysis as Record<string, unknown>),
-        reviewNotes: notes || null,
-        decision,
-      } as unknown as Prisma.InputJsonValue,
-    },
-  });
+      if (updateResult.count === 0) {
+        const currentCard = await tx.intelligenceCard.findFirst({
+          where: { id: card.id, tenantId },
+          select: { status: true },
+        });
+        throw new Error(
+          `Card '${cardId}' cannot be updated because its status is already '${currentCard?.status ?? "updated"}'`,
+        );
+      }
 
-  try {
-    await redis.publish(
-      `pillar-ai:cards:${tenantId}`,
-      JSON.stringify({
-        type: "INTELLIGENCE_CARD_DECISION",
+      // 3. Execute approved actions within the same transaction (atomic with status update)
+      if (decision === "approve") {
+        const actions =
+          (card.recommendedActions as unknown as RecommendedActionPayload[]) ||
+          [];
+        for (const action of actions) {
+          await executeApprovedAction(
+            tenantId,
+            card.projectId,
+            action,
+            userId,
+            tx,
+          );
+        }
+      }
+
+      // 4. Publish decision event to Redis after successful commit / inline
+      try {
+        await redis.publish(
+          `pillar-ai:cards:${tenantId}`,
+          JSON.stringify({
+            type: "INTELLIGENCE_CARD_DECISION",
+            cardId: card.id,
+            tenantId,
+            projectId: card.projectId,
+            decision,
+            reviewedById: userId,
+          }),
+        );
+      } catch (err) {
+        logger.warn(
+          { err, tenantId, cardId: card.id },
+          "[Autonomous Approval] Failed to publish decision event to Redis",
+        );
+      }
+
+      return {
         cardId: card.id,
-        tenantId,
-        projectId: card.projectId,
-        decision,
+        status: updatedStatus,
         reviewedById: userId,
-      }),
-    );
-  } catch (err) {
-    logger.warn(
-      { err, tenantId, cardId: card.id },
-      "[Autonomous Approval] Failed to publish decision event to Redis",
-    );
-  }
-
-  return {
-    cardId: updatedCard.id,
-    status: updatedCard.status,
-    reviewedById: updatedCard.reviewedById,
-    reviewedAt: updatedCard.reviewedAt?.toISOString(),
-    summary:
-      decision === "approve"
-        ? `Card #${card.id} approved by PM. Underlying actions executed.`
-        : `Card #${card.id} rejected by PM. Actions cancelled.`,
-  };
+        reviewedAt: now.toISOString(),
+        summary:
+          decision === "approve"
+            ? `Card #${card.id} approved by PM. Underlying actions executed.`
+            : `Card #${card.id} rejected by PM. Actions cancelled.`,
+      };
+    },
+    {
+      isolationLevel:
+        Prisma.TransactionIsolationLevel?.Serializable ??
+        ("Serializable" as Prisma.TransactionIsolationLevel),
+      timeout: 15000,
+    },
+  );
 }

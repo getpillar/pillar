@@ -6,6 +6,7 @@ const { mockPrisma } = vi.hoisted(() => {
       create: vi.fn(),
       findFirst: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     task: {
       create: vi.fn(),
@@ -69,6 +70,11 @@ vi.mock("@pillar/database", () => {
           return String(this.val);
         }
       },
+      TransactionIsolationLevel: {
+        Serializable: "Serializable",
+        RepeatableRead: "RepeatableRead",
+        ReadCommitted: "ReadCommitted",
+      },
     },
   };
 });
@@ -106,6 +112,9 @@ describe("Autonomous Agent Approval Workflows Unit Tests (Phase 1 Task 1.2)", ()
 
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(prisma.intelligenceCard.updateMany).mockResolvedValue({
+      count: 1,
+    });
     vi.mocked(prisma.tenantMembership.findMany).mockResolvedValue([
       { userId: "user-pm-1" },
     ] as never);
@@ -410,5 +419,110 @@ describe("Autonomous Agent Approval Workflows Unit Tests (Phase 1 Task 1.2)", ()
 
     expect(result.requiresApproval).toBe(true);
     expect(result.cardId).toBe("card-tool-55");
+  });
+
+  describe("P0-09: Atomic Human Card Approvals & Double Execution Prevention", () => {
+    it("prevents double execution by rejecting concurrent approval when atomic status transition matches 0 rows", async () => {
+      // Card is initially seen as pending_review
+      vi.mocked(prisma.intelligenceCard.findFirst)
+        .mockResolvedValueOnce({
+          id: "card-pending-101",
+          tenantId,
+          projectId,
+          status: "pending_review",
+          recommendedActions: [
+            {
+              label: "Expedite PO-88",
+              type: "EXPEDITE_PO",
+              payload: { poId: "po-88" },
+            },
+          ] as unknown as never,
+        } as unknown as never)
+        // Subsequent fetch for current status when updateMany returns count: 0
+        .mockResolvedValueOnce({
+          status: "approved",
+        } as unknown as never);
+
+      // Concurrent race condition: another request already updated the row!
+      vi.mocked(prisma.intelligenceCard.updateMany).mockResolvedValueOnce({
+        count: 0,
+      });
+
+      await expect(
+        processHumanApproval({
+          tenantId,
+          userId,
+          cardId: "card-pending-101",
+          decision: "approve",
+        }),
+      ).rejects.toThrow(
+        "Card 'card-pending-101' cannot be updated because its status is already 'approved'",
+      );
+
+      // Verify NO side effect actions were executed!
+      expect(prisma.purchaseOrder.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("rejects approval attempt when card is already approved or rejected", async () => {
+      vi.mocked(prisma.intelligenceCard.findFirst).mockResolvedValue({
+        id: "card-already-done",
+        tenantId,
+        projectId,
+        status: "approved",
+      } as unknown as never);
+
+      await expect(
+        processHumanApproval({
+          tenantId,
+          userId,
+          cardId: "card-already-done",
+          decision: "approve",
+        }),
+      ).rejects.toThrow(
+        "Card 'card-already-done' cannot be updated because its status is already 'approved'",
+      );
+
+      expect(prisma.intelligenceCard.updateMany).not.toHaveBeenCalled();
+      expect(prisma.purchaseOrder.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("rolls back atomic transaction when action execution fails, preventing inconsistent financial execution", async () => {
+      vi.mocked(prisma.intelligenceCard.findFirst).mockResolvedValue({
+        id: "card-reallocate-fail",
+        tenantId,
+        projectId,
+        status: "pending_review",
+        recommendedActions: [
+          {
+            label: "Reallocate $20,000",
+            type: "REALLOCATE_BUDGET",
+            estimatedCost: 20000,
+            payload: {
+              fromBudgetItemId: "item-src",
+              toBudgetItemId: "item-dest",
+              amount: 20000,
+            },
+          },
+        ] as unknown as never,
+      } as unknown as never);
+
+      vi.mocked(prisma.intelligenceCard.updateMany).mockResolvedValue({
+        count: 1,
+      });
+
+      // Simulate failure during ledger creation (e.g. database error)
+      vi.mocked(prisma.financialLedgerRecord.create).mockRejectedValueOnce(
+        new Error("Database write conflict on financial ledger"),
+      );
+
+      await expect(
+        processHumanApproval({
+          tenantId,
+          userId,
+          cardId: "card-reallocate-fail",
+          decision: "approve",
+        }),
+      ).rejects.toThrow("Database write conflict on financial ledger");
+    });
   });
 });
