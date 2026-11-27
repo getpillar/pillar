@@ -81,6 +81,41 @@ describe("EmailService & Email Notification Delivery Suite", () => {
         "Manage notifications: http://localhost:3000/settings/notifications",
       );
     });
+
+    it("should render Obsidian branded HTML password reset email with CTA button and expiration note", () => {
+      const html = emailService.renderPasswordResetHtml({
+        to: "builder@pillar.build",
+        recipientName: "Bob Builder",
+        resetToken: "secure-random-reset-token-456",
+      });
+
+      expect(html).toContain("PILLAR");
+      expect(html).toContain("SECURITY NOTIFICATION");
+      expect(html).toContain("Hello Bob Builder,");
+      expect(html).toContain("Reset Your Password");
+      expect(html).toContain("Reset Password &rarr;");
+      expect(html).toContain(
+        "/reset-password?token=secure-random-reset-token-456",
+      );
+      expect(html).toContain("60 minutes");
+      expect(html).toContain("safely ignore this email");
+    });
+
+    it("should render clean plain text password reset fallback", () => {
+      const text = emailService.renderPasswordResetText({
+        to: "builder@pillar.build",
+        recipientName: "Bob Builder",
+        resetToken: "secure-random-reset-token-456",
+      });
+
+      expect(text).toContain("Hello Bob Builder,");
+      expect(text).toContain("Reset Your Password");
+      expect(text).toContain(
+        "http://localhost:3000/reset-password?token=secure-random-reset-token-456",
+      );
+      expect(text).toContain("expires in 60 minutes");
+      expect(text).toContain("safely ignore this email");
+    });
   });
 
   describe("Email Dispatch & In-Memory Capture", () => {
@@ -129,6 +164,24 @@ describe("EmailService & Email Notification Delivery Suite", () => {
 
       emailService.clearSentEmails();
       expect(emailService.getSentEmails().length).toBe(0);
+    });
+
+    it("should send password reset email via sendPasswordResetEmail", async () => {
+      const result = await emailService.sendPasswordResetEmail({
+        to: "executive@pillar.build",
+        recipientName: "Elena Executive",
+        resetToken: "tok-reset-789",
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.messageId).toBeDefined();
+
+      const sent = emailService.getSentEmails();
+      expect(sent.length).toBe(1);
+      expect(sent[0]!.to).toBe("executive@pillar.build");
+      expect(sent[0]!.subject).toBe("[Pillar] Reset Your Password");
+      expect(sent[0]!.html).toContain("tok-reset-789");
+      expect(sent[0]!.text).toContain("tok-reset-789");
     });
   });
 

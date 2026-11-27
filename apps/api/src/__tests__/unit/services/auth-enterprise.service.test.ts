@@ -4,6 +4,7 @@ import { prisma } from "@pillar/database";
 import { redis } from "@/common/redis.js";
 import * as AuthService from "@/modules/auth/services/auth.service.js";
 import { hashToken } from "@/common/utils/token.util.js";
+import { emailService } from "@/common/services/email.service.js";
 
 vi.mock("@pillar/database", () => {
   return {
@@ -60,6 +61,7 @@ vi.mock("@pillar/config", async (importOriginal) => {
       refreshTokenExpiresIn: "7d",
     },
     serverConfig: {
+      ...actual.serverConfig,
       isDev: false,
       isTest: true,
       isProd: false,
@@ -74,6 +76,7 @@ describe("Auth Enterprise Hardening (Points 1, 2, 3)", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    emailService.clearSentEmails();
   });
 
   describe("Inactive User Defense (user.isActive === false)", () => {
@@ -286,9 +289,10 @@ describe("Auth Enterprise Hardening (Points 1, 2, 3)", () => {
   });
 
   describe("Password Reset Flow (requestPasswordReset & resetPassword)", () => {
-    it("generates a secure reset token in Redis on requestPasswordReset", async () => {
+    it("generates a secure reset token in Redis and dispatches email on requestPasswordReset", async () => {
       vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
         id: "user-reset",
+        name: "Reset User",
         email: "user@example.com",
         isActive: true,
         memberships: [{ tenantId: "tenant-1" }],
@@ -304,6 +308,61 @@ describe("Auth Enterprise Hardening (Points 1, 2, 3)", () => {
         "EX",
         3600,
       );
+
+      const sentEmails = emailService.getSentEmails();
+      expect(sentEmails.length).toBe(1);
+      expect(sentEmails[0]!.to).toBe("user@example.com");
+      expect(sentEmails[0]!.subject).toBe("[Pillar] Reset Your Password");
+      expect(sentEmails[0]!.html).toContain(result.resetToken);
+    });
+
+    it("does not dispatch reset email when user does not exist (enumeration defense)", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(null);
+
+      const result = await AuthService.requestPasswordReset(
+        "nonexistent@example.com",
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.resetToken).toBeUndefined();
+      expect(redis.set).not.toHaveBeenCalled();
+      expect(emailService.getSentEmails().length).toBe(0);
+    });
+
+    it("does not dispatch reset email when user is deactivated (isActive: false)", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
+        id: "user-deactivated",
+        email: "deactivated@example.com",
+        isActive: false,
+        memberships: [{ tenantId: "tenant-1" }],
+      } as unknown as Awaited<ReturnType<typeof prisma.user.findUnique>>);
+
+      const result = await AuthService.requestPasswordReset(
+        "deactivated@example.com",
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.resetToken).toBeUndefined();
+      expect(redis.set).not.toHaveBeenCalled();
+      expect(emailService.getSentEmails().length).toBe(0);
+    });
+
+    it("handles email dispatch errors gracefully without failing request", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
+        id: "user-reset",
+        name: "Reset User",
+        email: "user@example.com",
+        isActive: true,
+        memberships: [{ tenantId: "tenant-1" }],
+      } as unknown as Awaited<ReturnType<typeof prisma.user.findUnique>>);
+
+      vi.spyOn(emailService, "sendPasswordResetEmail").mockRejectedValueOnce(
+        new Error("SMTP connection failed"),
+      );
+
+      const result = await AuthService.requestPasswordReset("user@example.com");
+
+      expect(result.success).toBe(true);
     });
 
     it("resets password and clears redis token when token is valid", async () => {

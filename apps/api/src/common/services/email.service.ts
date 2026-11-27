@@ -21,6 +21,12 @@ export interface NotificationEmailOptions {
   notificationId?: string;
 }
 
+export interface PasswordResetEmailOptions {
+  to: string;
+  recipientName?: string;
+  resetToken: string;
+}
+
 export interface EmailSendResult {
   success: boolean;
   messageId?: string;
@@ -259,6 +265,198 @@ class EmailService {
     const subject = `[Pillar] ${options.title}`;
     const html = this.renderNotificationHtml(options);
     const text = this.renderNotificationText(options);
+
+    return this.sendMail({
+      to: options.to,
+      subject,
+      html,
+      text,
+    });
+  }
+
+  /**
+   * Renders a branded HTML email template for password reset.
+   */
+  public renderPasswordResetHtml(options: PasswordResetEmailOptions): string {
+    const appUrl = (
+      serverConfig.frontendUrl || "http://localhost:3000"
+    ).replace(/\/$/, "");
+    const resetUrl = `${appUrl}/reset-password?token=${encodeURIComponent(options.resetToken)}`;
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reset Your Password</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0A0A0A;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #EDEDED;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrapper {
+      width: 100%;
+      background-color: #0A0A0A;
+      padding: 32px 16px;
+      box-sizing: border-box;
+    }
+    .container {
+      max-width: 580px;
+      margin: 0 auto;
+      background-color: #141414;
+      border: 1px solid #262626;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .header {
+      padding: 24px 28px;
+      background: linear-gradient(180deg, #1A1A1A 0%, #141414 100%);
+      border-bottom: 1px solid #262626;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #D4AF37;
+      text-transform: uppercase;
+      margin: 0;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      margin-top: 12px;
+      background-color: #1E3A8A;
+      color: #93C5FD;
+    }
+    .content {
+      padding: 28px;
+    }
+    .title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #FFFFFF;
+      margin: 0 0 16px 0;
+      line-height: 1.4;
+    }
+    .message {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #D4D4D8;
+      margin: 0 0 24px 0;
+    }
+    .button-wrapper {
+      margin: 28px 0 24px 0;
+    }
+    .button {
+      display: inline-block;
+      background-color: #A68B5B;
+      color: #0A0A0A !important;
+      font-weight: 600;
+      font-size: 14px;
+      padding: 12px 24px;
+      border-radius: 8px;
+      text-decoration: none;
+      text-align: center;
+    }
+    .security-note {
+      font-size: 13px;
+      color: #A1A1AA;
+      line-height: 1.5;
+      padding: 16px;
+      background-color: #1A1A1A;
+      border-left: 3px solid #A68B5B;
+      border-radius: 0 6px 6px 0;
+      margin: 24px 0;
+    }
+    .fallback-url {
+      font-size: 12px;
+      color: #71717A;
+      word-break: break-all;
+      margin-top: 16px;
+    }
+    .footer {
+      padding: 20px 28px;
+      background-color: #0F0F0F;
+      border-top: 1px solid #222222;
+      font-size: 12px;
+      color: #71717A;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <table class="container" cellpadding="0" cellspacing="0" width="100%">
+      <tr>
+        <td class="header">
+          <div class="brand">PILLAR</div>
+          <div class="badge">SECURITY NOTIFICATION</div>
+        </td>
+      </tr>
+      <tr>
+        <td class="content">
+          ${options.recipientName ? `<p style="color: #A1A1AA; font-size: 14px; margin: 0 0 12px 0;">Hello ${escapeHtml(options.recipientName)},</p>` : ""}
+          <h1 class="title">Reset Your Password</h1>
+          <p class="message">
+            We received a request to reset the password for your Pillar account. Click the button below to choose a new password.
+          </p>
+          <div class="button-wrapper">
+            <a href="${resetUrl}" class="button" target="_blank">Reset Password &rarr;</a>
+          </div>
+          <div class="security-note">
+            <strong>Security Notice:</strong> This link is single-use and will expire in <strong>60 minutes</strong>.<br>
+            If you did not request a password reset, you can safely ignore this email — your account remains secure.
+          </div>
+          <p class="fallback-url">
+            If the button doesn't work, copy and paste this link into your browser:<br>
+            <a href="${resetUrl}" style="color: #A68B5B; text-decoration: underline;">${escapeHtml(resetUrl)}</a>
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td class="footer">
+          This is an automated security message from Pillar Construction Platform.<br>
+          For assistance, contact your workspace administrator or support@pillar.build.
+        </td>
+      </tr>
+    </table>
+  </div>
+</body>
+</html>`;
+  }
+
+  /**
+   * Renders a clean plain-text fallback for password reset.
+   */
+  public renderPasswordResetText(options: PasswordResetEmailOptions): string {
+    const appUrl = (
+      serverConfig.frontendUrl || "http://localhost:3000"
+    ).replace(/\/$/, "");
+    const resetUrl = `${appUrl}/reset-password?token=${encodeURIComponent(options.resetToken)}`;
+    const greeting = options.recipientName
+      ? `Hello ${options.recipientName},\n\n`
+      : "";
+
+    return `${greeting}Reset Your Password\n\nWe received a request to reset the password for your Pillar account.\n\nTo choose a new password, visit the link below:\n${resetUrl}\n\nSecurity Notice:\n- This link is single-use and expires in 60 minutes.\n- If you did not request this reset, you can safely ignore this email.\n\n---\nPillar Construction Platform`;
+  }
+
+  /**
+   * Helper to render and dispatch a password reset email.
+   */
+  public async sendPasswordResetEmail(
+    options: PasswordResetEmailOptions,
+  ): Promise<EmailSendResult> {
+    const subject = "[Pillar] Reset Your Password";
+    const html = this.renderPasswordResetHtml(options);
+    const text = this.renderPasswordResetText(options);
 
     return this.sendMail({
       to: options.to,
