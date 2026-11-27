@@ -203,7 +203,10 @@ describe("Per-Tenant Token Budget & Rate Limiting (Phase 1.2)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           projectId,
@@ -228,7 +231,10 @@ describe("Per-Tenant Token Budget & Rate Limiting (Phase 1.2)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           projectId,
@@ -251,7 +257,10 @@ describe("Per-Tenant Token Budget & Rate Limiting (Phase 1.2)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           projectId,

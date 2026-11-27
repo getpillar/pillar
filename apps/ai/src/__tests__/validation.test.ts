@@ -53,7 +53,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           projectId,
@@ -71,7 +74,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           projectId,
@@ -91,7 +97,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           projectId,
@@ -114,7 +123,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           projectId,
@@ -139,7 +151,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           projectId,
@@ -160,7 +175,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           projectId,
@@ -184,7 +202,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/chat",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           projectId,
@@ -209,7 +230,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/documents/embed",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           documentName: "specs.pdf",
@@ -227,7 +251,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/documents/embed",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           documentId: "doc_123",
@@ -245,7 +272,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/documents/embed",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           documentId: "doc_123",
@@ -266,7 +296,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/documents/embed",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           documentId: "doc_oversized",
@@ -289,7 +322,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/cards/approve",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           userId,
@@ -307,7 +343,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/cards/approve",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           userId,
@@ -330,7 +369,10 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
       const response = await app.inject({
         method: "POST",
         url: "/cards/approve",
-        headers: { "x-api-key": pillarAIConfig.serviceKey },
+        headers: {
+          "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
+        },
         payload: {
           tenantId,
           userId,
@@ -359,6 +401,7 @@ describe("Request Body Size Limits & Input Validation (Phase 1.3)", () => {
         url: "/chat",
         headers: {
           "x-api-key": pillarAIConfig.serviceKey,
+          "x-tenant-id": tenantId,
           "content-type": "application/json",
         },
         payload: JSON.stringify({

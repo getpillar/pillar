@@ -166,6 +166,16 @@ export const envSchema = z
             "COOKIE_SECRET must be at least 32 characters in production and staging",
         });
       }
+      if (
+        data.PILLAR_AI_SERVICE_KEY &&
+        data.PILLAR_AI_SERVICE_KEY === data.JWT_SECRET
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["PILLAR_AI_SERVICE_KEY"],
+          message: "PILLAR_AI_SERVICE_KEY must not reuse JWT_SECRET",
+        });
+      }
 
       // Database Backup & S3 Archival Enforcement (Track 1.1)
       if (data.BACKUP_S3_BUCKET) {

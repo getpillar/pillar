@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import Fastify from "fastify";
-import { authConfig } from "@pillar/config";
+import { authConfig, pillarAIConfig } from "@pillar/config";
 import { Role } from "@pillar/shared";
 import { prisma, tenantContext } from "@pillar/database";
 import { aiAuthPlugin, signHS256Jwt, membershipCache } from "../common/auth.js";
@@ -95,7 +95,7 @@ describe("AI Service: AsyncLocalStorage Tenant Lifecycle (AI-02 / P2-5)", () => 
         method: "GET",
         url: "/test-m2m",
         headers: {
-          "x-api-key": secret,
+          "x-api-key": pillarAIConfig.serviceKey,
           "x-tenant-id": tenant2,
         },
       });
