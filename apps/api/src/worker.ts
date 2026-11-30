@@ -100,6 +100,24 @@ export const jobProcessor = async (job: Job) => {
         );
         break;
       }
+      case "invitation-email": {
+        logger.info(
+          `[Worker] Sending invitation email to: ${job.data.to} (Tenant: "${job.data.tenantName}")`,
+        );
+        const emailResult = await emailService.sendInvitationEmail({
+          to: job.data.to,
+          recipientName: job.data.recipientName,
+          inviterName: job.data.inviterName,
+          tenantName: job.data.tenantName,
+          role: job.data.role,
+          inviteUrl: job.data.inviteUrl,
+          expiresAt: job.data.expiresAt,
+        });
+        logger.info(
+          `[Worker] Invitation email processed for ${job.data.to}: success=${emailResult.success}`,
+        );
+        break;
+      }
       case "generate-pdf": {
         logger.info(
           `[Worker] Processing generate-pdf job for documentType: ${job.data.documentType}`,
