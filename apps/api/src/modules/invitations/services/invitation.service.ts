@@ -6,6 +6,8 @@ import { hashToken, issueRefreshToken } from "@/common/utils/token.util.js";
 import { Role, Permission, DEFAULT_ROLE_PERMISSIONS } from "@pillar/shared";
 import { invalidateMembershipCache } from "@/plugins/tenant.plugin.js";
 import { BadRequestError } from "@/common/errors.js";
+import { notificationsQueue } from "@/common/queues.js";
+import { logger } from "@/common/logger.js";
 import type { Prisma } from "@pillar/database";
 import type {
   CreateInvitationDTO,
@@ -138,10 +140,41 @@ export const createInvitation = async (
       expiresAt,
       invitedBy: userId,
     },
-    include: { tenant: { select: { name: true } } },
+    include: {
+      tenant: { select: { name: true } },
+      inviter: { select: { name: true } },
+    },
   });
 
   const inviteUrl = `${serverConfig.frontendUrl}/invite/${token}`;
+
+  try {
+    await notificationsQueue.add(
+      "invitation-email",
+      {
+        tenantId,
+        userId,
+        to: invitation.email,
+        recipientName: undefined,
+        inviterName: invitation.inviter?.name,
+        tenantName: invitation.tenant?.name || "Organization",
+        role: invitation.role,
+        inviteUrl,
+        expiresAt: invitation.expiresAt.toISOString(),
+      },
+      {
+        attempts: 3,
+        backoff: { type: "exponential", delay: 1000 },
+        removeOnComplete: true,
+        removeOnFail: { count: 100 },
+      },
+    );
+  } catch (queueErr) {
+    logger.error(
+      { err: queueErr, invitationId: invitation.id, email: invitation.email },
+      "[InvitationService] Failed to enqueue invitation email job",
+    );
+  }
 
   return {
     data: {
@@ -353,9 +386,41 @@ export const resendInvitation = async (id: string, tenantId: string) => {
   const updated = await prisma.invitation.update({
     where: { id },
     data: { token: hashToken(newToken), expiresAt: newExpiresAt },
+    include: {
+      tenant: { select: { name: true } },
+      inviter: { select: { name: true } },
+    },
   });
 
   const inviteUrl = `${serverConfig.frontendUrl}/invite/${newToken}`;
+
+  try {
+    await notificationsQueue.add(
+      "invitation-email",
+      {
+        tenantId,
+        userId: updated.invitedBy,
+        to: updated.email,
+        recipientName: undefined,
+        inviterName: updated.inviter?.name,
+        tenantName: updated.tenant?.name || "Organization",
+        role: updated.role,
+        inviteUrl,
+        expiresAt: updated.expiresAt.toISOString(),
+      },
+      {
+        attempts: 3,
+        backoff: { type: "exponential", delay: 1000 },
+        removeOnComplete: true,
+        removeOnFail: { count: 100 },
+      },
+    );
+  } catch (queueErr) {
+    logger.error(
+      { err: queueErr, invitationId: updated.id, email: updated.email },
+      "[InvitationService] Failed to enqueue resend invitation email job",
+    );
+  }
 
   return {
     data: {

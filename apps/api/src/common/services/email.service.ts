@@ -27,6 +27,16 @@ export interface PasswordResetEmailOptions {
   resetToken: string;
 }
 
+export interface InvitationEmailOptions {
+  to: string;
+  recipientName?: string;
+  inviterName?: string;
+  tenantName: string;
+  role: string;
+  inviteUrl: string;
+  expiresAt?: Date | string;
+}
+
 export interface EmailSendResult {
   success: boolean;
   messageId?: string;
@@ -457,6 +467,194 @@ class EmailService {
     const subject = "[Pillar] Reset Your Password";
     const html = this.renderPasswordResetHtml(options);
     const text = this.renderPasswordResetText(options);
+
+    return this.sendMail({
+      to: options.to,
+      subject,
+      html,
+      text,
+    });
+  }
+
+  /**
+   * Renders a branded HTML email template for workspace invitations.
+   */
+  public renderInvitationHtml(options: InvitationEmailOptions): string {
+    const inviterDisplay = options.inviterName
+      ? `<strong>${escapeHtml(options.inviterName)}</strong> has`
+      : "A team member has";
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invitation to Join ${escapeHtml(options.tenantName)}</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0A0A0A;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #EDEDED;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrapper {
+      width: 100%;
+      background-color: #0A0A0A;
+      padding: 32px 16px;
+      box-sizing: border-box;
+    }
+    .container {
+      max-width: 580px;
+      margin: 0 auto;
+      background-color: #141414;
+      border: 1px solid #262626;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .header {
+      padding: 24px 28px;
+      background: linear-gradient(180deg, #1A1A1A 0%, #141414 100%);
+      border-bottom: 1px solid #262626;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #D4AF37;
+      text-transform: uppercase;
+      margin: 0;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      margin-top: 12px;
+      background-color: #064E3B;
+      color: #6EE7B7;
+    }
+    .content {
+      padding: 28px;
+    }
+    .title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #FFFFFF;
+      margin: 0 0 16px 0;
+      line-height: 1.4;
+    }
+    .message {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #D4D4D8;
+      margin: 0 0 24px 0;
+    }
+    .button-wrapper {
+      margin: 28px 0 24px 0;
+    }
+    .button {
+      display: inline-block;
+      background-color: #A68B5B;
+      color: #0A0A0A !important;
+      font-weight: 600;
+      font-size: 14px;
+      padding: 12px 24px;
+      border-radius: 8px;
+      text-decoration: none;
+      text-align: center;
+    }
+    .security-note {
+      font-size: 13px;
+      color: #A1A1AA;
+      line-height: 1.5;
+      padding: 16px;
+      background-color: #1A1A1A;
+      border-left: 3px solid #A68B5B;
+      border-radius: 0 6px 6px 0;
+      margin: 24px 0;
+    }
+    .fallback-url {
+      font-size: 12px;
+      color: #71717A;
+      word-break: break-all;
+      margin-top: 16px;
+    }
+    .footer {
+      padding: 20px 28px;
+      background-color: #0F0F0F;
+      border-top: 1px solid #222222;
+      font-size: 12px;
+      color: #71717A;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <table class="container" cellpadding="0" cellspacing="0" width="100%">
+      <tr>
+        <td class="header">
+          <div class="brand">PILLAR</div>
+          <div class="badge">TEAM INVITATION</div>
+        </td>
+      </tr>
+      <tr>
+        <td class="content">
+          ${options.recipientName ? `<p style="color: #A1A1AA; font-size: 14px; margin: 0 0 12px 0;">Hello ${escapeHtml(options.recipientName)},</p>` : ""}
+          <h1 class="title">Join ${escapeHtml(options.tenantName)}</h1>
+          <p class="message">
+            ${inviterDisplay} invited you to join the <strong>${escapeHtml(options.tenantName)}</strong> team on Pillar as a <strong>${escapeHtml(options.role)}</strong>.
+          </p>
+          <div class="button-wrapper">
+            <a href="${escapeHtml(options.inviteUrl)}" class="button" target="_blank">Accept Invitation &rarr;</a>
+          </div>
+          <div class="security-note">
+            <strong>Invitation Details:</strong> This invitation was sent to <strong>${escapeHtml(options.to)}</strong> and will expire in <strong>7 days</strong>.<br>
+            If you were not expecting this invitation, you can safely ignore this email.
+          </div>
+          <p class="fallback-url">
+            If the button doesn't work, copy and paste this link into your browser:<br>
+            <a href="${escapeHtml(options.inviteUrl)}" style="color: #A68B5B; text-decoration: underline;">${escapeHtml(options.inviteUrl)}</a>
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td class="footer">
+          This is an automated invitation from Pillar Construction Platform.<br>
+          For assistance, contact your workspace administrator or support@pillar.build.
+        </td>
+      </tr>
+    </table>
+  </div>
+</body>
+</html>`;
+  }
+
+  /**
+   * Renders a clean plain-text fallback for workspace invitations.
+   */
+  public renderInvitationText(options: InvitationEmailOptions): string {
+    const greeting = options.recipientName
+      ? `Hello ${options.recipientName},\n\n`
+      : "";
+    const inviter = options.inviterName || "A team member";
+
+    return `${greeting}Join ${options.tenantName} on Pillar\n\n${inviter} has invited you to join the ${options.tenantName} team on Pillar as a ${options.role}.\n\nTo accept this invitation and set up your account, visit the link below:\n${options.inviteUrl}\n\nNotice:\n- This invitation was sent to ${options.to} and expires in 7 days.\n- If you were not expecting this invitation, you can safely ignore this email.\n\n---\nPillar Construction Platform`;
+  }
+
+  /**
+   * Helper to render and dispatch a workspace invitation email.
+   */
+  public async sendInvitationEmail(
+    options: InvitationEmailOptions,
+  ): Promise<EmailSendResult> {
+    const subject = `[Pillar] You've been invited to join ${options.tenantName}`;
+    const html = this.renderInvitationHtml(options);
+    const text = this.renderInvitationText(options);
 
     return this.sendMail({
       to: options.to,

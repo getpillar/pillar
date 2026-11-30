@@ -42,6 +42,7 @@ vi.mock("../../modules/budget/services/budget.service.js", () => ({
 vi.mock("../../common/services/email.service.js", () => ({
   emailService: {
     sendNotificationEmail: vi.fn().mockResolvedValue({ success: true }),
+    sendInvitationEmail: vi.fn().mockResolvedValue({ success: true }),
   },
 }));
 
@@ -459,6 +460,40 @@ describe("Background Job Processors (worker.ts)", () => {
         message: "Report to Gate 2.",
       }),
     );
+    expect(result).toEqual({ success: true });
+  });
+
+  it("should process invitation-email job successfully", async () => {
+    const { emailService } =
+      await import("../../common/services/email.service.js");
+
+    const job = {
+      id: "job-invitation-email-1",
+      name: "invitation-email",
+      data: {
+        tenantId: "tenant-invite-123",
+        userId: "user-inviter-456",
+        to: "invitee@subcontractor.com",
+        recipientName: undefined,
+        inviterName: "Alice Project Lead",
+        tenantName: "Apex Construction",
+        role: "SUBCONTRACTOR",
+        inviteUrl: "https://pillar.build/invite/mock-token-xyz",
+        expiresAt: "2026-12-07T00:00:00.000Z",
+      },
+    } as Job;
+
+    const result = await processor(job);
+
+    expect(emailService.sendInvitationEmail).toHaveBeenCalledWith({
+      to: "invitee@subcontractor.com",
+      recipientName: undefined,
+      inviterName: "Alice Project Lead",
+      tenantName: "Apex Construction",
+      role: "SUBCONTRACTOR",
+      inviteUrl: "https://pillar.build/invite/mock-token-xyz",
+      expiresAt: "2026-12-07T00:00:00.000Z",
+    });
     expect(result).toEqual({ success: true });
   });
 

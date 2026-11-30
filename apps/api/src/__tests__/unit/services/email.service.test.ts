@@ -116,6 +116,46 @@ describe("EmailService & Email Notification Delivery Suite", () => {
       expect(text).toContain("expires in 60 minutes");
       expect(text).toContain("safely ignore this email");
     });
+
+    it("should render Obsidian branded HTML invitation email with CTA button and expiry details", () => {
+      const html = emailService.renderInvitationHtml({
+        to: "newbie@acme-builders.com",
+        recipientName: "Alice Smith",
+        inviterName: "John Contractor",
+        tenantName: "Acme Construction",
+        role: "PROJECT_MANAGER",
+        inviteUrl: "http://localhost:3000/invite/mock-secret-token",
+      });
+
+      expect(html).toContain("PILLAR");
+      expect(html).toContain("TEAM INVITATION");
+      expect(html).toContain("Hello Alice Smith,");
+      expect(html).toContain("Join Acme Construction");
+      expect(html).toContain("John Contractor");
+      expect(html).toContain("PROJECT_MANAGER");
+      expect(html).toContain("Accept Invitation &rarr;");
+      expect(html).toContain("http://localhost:3000/invite/mock-secret-token");
+      expect(html).toContain("newbie@acme-builders.com");
+      expect(html).toContain("7 days");
+    });
+
+    it("should render clean plain text invitation fallback", () => {
+      const text = emailService.renderInvitationText({
+        to: "newbie@acme-builders.com",
+        recipientName: "Alice Smith",
+        inviterName: "John Contractor",
+        tenantName: "Acme Construction",
+        role: "PROJECT_MANAGER",
+        inviteUrl: "http://localhost:3000/invite/mock-secret-token",
+      });
+
+      expect(text).toContain("Hello Alice Smith,");
+      expect(text).toContain("Join Acme Construction on Pillar");
+      expect(text).toContain("John Contractor");
+      expect(text).toContain("PROJECT_MANAGER");
+      expect(text).toContain("http://localhost:3000/invite/mock-secret-token");
+      expect(text).toContain("expires in 7 days");
+    });
   });
 
   describe("Email Dispatch & In-Memory Capture", () => {
@@ -182,6 +222,31 @@ describe("EmailService & Email Notification Delivery Suite", () => {
       expect(sent[0]!.subject).toBe("[Pillar] Reset Your Password");
       expect(sent[0]!.html).toContain("tok-reset-789");
       expect(sent[0]!.text).toContain("tok-reset-789");
+    });
+
+    it("should send workspace invitation email via sendInvitationEmail", async () => {
+      const result = await emailService.sendInvitationEmail({
+        to: "collaborator@partner.com",
+        recipientName: "Collab User",
+        inviterName: "Chief Engineer",
+        tenantName: "Pillar Heights Corp",
+        role: "SUBCONTRACTOR",
+        inviteUrl: "http://localhost:3000/invite/collab-invite-token",
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.messageId).toBeDefined();
+
+      const sent = emailService.getSentEmails();
+      expect(sent.length).toBe(1);
+      const first = sent[0]!;
+      expect(first.to).toBe("collaborator@partner.com");
+      expect(first.subject).toBe(
+        "[Pillar] You've been invited to join Pillar Heights Corp",
+      );
+      expect(first.html).toContain("Chief Engineer");
+      expect(first.html).toContain("Pillar Heights Corp");
+      expect(first.text).toContain("SUBCONTRACTOR");
     });
   });
 
