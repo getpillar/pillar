@@ -94,7 +94,7 @@ describe("Properties & Units Hierarchy API Integration Suite", () => {
       payload: {
         unitNumber: "201",
         unitType: "2B_2BA",
-        totalArea: 1150.5,
+        builtUpArea: 1150.5,
         carpetArea: 950.0,
       },
     });
@@ -127,7 +127,7 @@ describe("Properties & Units Hierarchy API Integration Suite", () => {
       url: `/api/v1/units/${createdUnitId}`,
       payload: {
         status: "reserved",
-        facing: "North-East",
+        facingDirection: "North-East",
       },
     });
 

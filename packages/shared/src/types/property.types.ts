@@ -116,8 +116,6 @@ export type UnitIdParam = z.infer<typeof UnitIdParamSchema>;
 
 export const CreateTowerSchema = z.object({
   name: z.string().min(1, "Name is required").max(100),
-  code: z.string().optional(),
-  description: z.string().optional(),
   totalFloors: z.number().int().min(1).max(200),
   type: TowerTypeSchema.default("residential").optional(),
   status: TowerStatusSchema.default("planning").optional(),
@@ -129,7 +127,6 @@ export type UpdateTowerInput = z.infer<typeof UpdateTowerSchema>;
 
 export const CreateFloorSchema = z.object({
   floorNumber: z.number().int(),
-  name: z.string().optional(),
   type: FloorTypeSchema.default("typical").optional(),
   status: FloorStatusSchema.default("planning").optional(),
 });
@@ -147,9 +144,7 @@ export const CreateUnitSchema = z.object({
   carpetArea: z.number().optional(),
   builtUpArea: z.number().optional(),
   superBuiltUpArea: z.number().optional(),
-  totalArea: z.number().optional(),
   facingDirection: z.string().optional(),
-  facing: z.string().optional(),
   status: UnitStatusSchema.or(z.string()).default("available").optional(),
   basePrice: z.number().optional(),
   premiums: z.any().optional(),

@@ -1,9 +1,16 @@
+import { z } from "zod";
+
 export type ChangeOrderPriority = "low" | "medium" | "high" | "urgent";
-export type ChangeOrderStatus =
-  | "pending"
-  | "reviewed"
-  | "approved"
-  | "rejected";
+
+export const ChangeOrderStatusSchema = z.enum([
+  "draft",
+  "submitted",
+  "under_review",
+  "approved",
+  "rejected",
+  "void",
+]);
+export type ChangeOrderStatus = z.infer<typeof ChangeOrderStatusSchema>;
 export type ChangeOrderItemCategory =
   | "labor"
   | "materials"

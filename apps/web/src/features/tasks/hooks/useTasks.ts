@@ -173,8 +173,7 @@ export function useTasks(projectId?: string) {
       const q = filters.search.toLowerCase();
       const matchTitle = task.title.toLowerCase().includes(q);
       const matchDesc = task.description?.toLowerCase().includes(q);
-      const matchWbs = task.wbsNumber?.toLowerCase().includes(q);
-      if (!matchTitle && !matchDesc && !matchWbs) return false;
+      if (!matchTitle && !matchDesc) return false;
     }
     return true;
   });

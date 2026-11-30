@@ -227,7 +227,6 @@ export const createTask = async (params: {
   color?: string;
   estimatedHours?: number;
   actualHours?: number;
-  wbsNumber?: string;
 }) => {
   const { tenantId, userId, userRole, ...body } = params;
 

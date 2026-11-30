@@ -290,7 +290,7 @@ describe("Property Routes Unit Test Suite", () => {
     });
 
     it("PATCH /floors/:floorId returns 200 with updated floor", async () => {
-      const updated = { id: mockFloorId, name: "Level 1" };
+      const updated = { id: mockFloorId, status: "completed" };
       vi.mocked(PropertyService.updateFloor).mockResolvedValueOnce(
         updated as any,
       );
@@ -298,7 +298,7 @@ describe("Property Routes Unit Test Suite", () => {
       const response = await app.inject({
         method: "PATCH",
         url: `/floors/${mockFloorId}`,
-        payload: { name: "Level 1" },
+        payload: { status: "completed" },
       });
 
       expect(response.statusCode).toBe(200);
@@ -415,7 +415,7 @@ describe("Property Routes Unit Test Suite", () => {
     });
 
     it("PATCH /units/:unitId returns 200 with updated unit status including reserved", async () => {
-      const payload = { status: "reserved", facing: "North-East" };
+      const payload = { status: "reserved", facingDirection: "North-East" };
       const updatedUnit = {
         id: mockUnitId,
         unitNumber: "201",

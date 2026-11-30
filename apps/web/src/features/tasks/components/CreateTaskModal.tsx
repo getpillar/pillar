@@ -161,7 +161,6 @@ export function CreateTaskModal({
                 <option value="">None (Top-level Phase / Task)</option>
                 {existingTasks.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.wbsNumber ? `${t.wbsNumber} - ` : ""}
                     {t.title}
                   </option>
                 ))}
@@ -254,7 +253,6 @@ export function CreateTaskModal({
                         className="rounded border-[#3A3A3A] bg-[#222222] text-[#A68B5B] focus:ring-[#A68B5B]"
                       />
                       <span className="text-zinc-300 truncate font-medium">
-                        {t.wbsNumber ? `[${t.wbsNumber}] ` : ""}
                         {t.title}
                       </span>
                       <span className="text-[#666666] text-[10px] ml-auto shrink-0 uppercase">

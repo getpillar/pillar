@@ -316,12 +316,6 @@ export function TasksPage() {
                   {/* Task info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      {task.wbsNumber && (
-                        <span className="px-2 py-0.5 bg-[#1C1C1C] border border-[#2E2E2E] text-[10px] font-mono text-[#A68B5B] rounded font-semibold">
-                          {task.wbsNumber}
-                        </span>
-                      )}
-
                       <Link
                         to={`/projects/${task.projectId}/tasks/${task.id}`}
                         className="text-sm font-semibold text-white hover:text-[#A68B5B] transition-colors truncate"
