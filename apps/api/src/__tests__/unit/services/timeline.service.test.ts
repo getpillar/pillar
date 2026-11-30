@@ -88,6 +88,44 @@ describe("Timeline Service", () => {
         totalPages: 5,
       });
     });
+
+    it("enriches timeline gantt tasks with CPM critical and float metrics", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        name: "Skyscraper",
+        startDate: new Date("2026-01-01"),
+        estimatedEnd: new Date("2026-12-31"),
+      } as unknown as Awaited<ReturnType<typeof prisma.project.findFirst>>);
+
+      vi.mocked(prisma.task.findMany).mockResolvedValue([
+        {
+          id: "t1",
+          parentId: null,
+          title: "Excavation",
+          status: "in_progress",
+          startDate: new Date("2026-01-01"),
+          dueDate: new Date("2026-01-10"),
+          estimatedHours: 80,
+          progressPercent: 50,
+          dependsOn: [],
+          color: null,
+          assignee: { id: "u1", name: "Bob" },
+          subcontractor: null,
+          subtasks: [],
+        },
+      ] as unknown as Awaited<ReturnType<typeof prisma.task.findMany>>);
+      vi.mocked(prisma.task.count).mockResolvedValue(1);
+
+      const result = await getTimelineData(projectId, tenantId);
+
+      expect("data" in result).toBe(true);
+      if ("data" in result && result.data) {
+        expect(result.data.tasks).toHaveLength(1);
+        expect(result.data.tasks[0]?.isCritical).toBe(true);
+        expect(result.data.tasks[0]?.totalFloatDays).toBe(0);
+        expect(result.data.summary.critical).toBe(1);
+      }
+    });
   });
 
   describe("updateTaskDates", () => {
@@ -234,6 +272,180 @@ describe("Timeline Service", () => {
         }),
       );
       expect(result).toEqual({ data: [] });
+    });
+
+    it("calculates real CPM critical path and topological metrics on project tasks", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+        deletedAt: null,
+      } as unknown as Awaited<ReturnType<typeof prisma.project.findFirst>>);
+
+      const projectTasks = [
+        {
+          id: "t1",
+          title: "Demolition",
+          startDate: new Date("2026-05-01"),
+          dueDate: new Date("2026-05-03"),
+          estimatedHours: 16, // 2 days
+          dependsOn: [],
+          status: "completed",
+          sortOrder: 1,
+        },
+        {
+          id: "t2-crit",
+          title: "Structural Piling",
+          startDate: new Date("2026-05-03"),
+          dueDate: new Date("2026-05-08"),
+          estimatedHours: 40, // 5 days (Critical)
+          dependsOn: ["t1"],
+          status: "in_progress",
+          sortOrder: 2,
+        },
+        {
+          id: "t2-parallel",
+          title: "Site Signage",
+          startDate: new Date("2026-05-03"),
+          dueDate: new Date("2026-05-04"),
+          estimatedHours: 8, // 1 day (Float = 4 days)
+          dependsOn: ["t1"],
+          status: "in_progress",
+          sortOrder: 3,
+        },
+        {
+          id: "t3",
+          title: "Pour Slab",
+          startDate: new Date("2026-05-08"),
+          dueDate: new Date("2026-05-10"),
+          estimatedHours: 16, // 2 days
+          dependsOn: ["t2-crit", "t2-parallel"],
+          status: "pending",
+          sortOrder: 4,
+        },
+      ];
+
+      vi.mocked(prisma.task.findMany).mockResolvedValue(
+        projectTasks as unknown as Awaited<
+          ReturnType<typeof prisma.task.findMany>
+        >,
+      );
+
+      const result = await getCriticalPath(projectId, tenantId);
+
+      expect(prisma.task.findMany).toHaveBeenCalledWith({
+        where: {
+          projectId,
+          tenantId,
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          title: true,
+          startDate: true,
+          dueDate: true,
+          estimatedHours: true,
+          dependsOn: true,
+          status: true,
+          sortOrder: true,
+        },
+        orderBy: [
+          { sortOrder: "asc" },
+          { startDate: "asc" },
+          { dueDate: "asc" },
+        ],
+      });
+
+      expect("data" in result).toBe(true);
+      if ("data" in result && result.data) {
+        expect(result.data.totalDurationDays).toBe(9); // 2 + 5 + 2 = 9
+        expect(result.data.criticalPathTaskIds).toEqual([
+          "t1",
+          "t2-crit",
+          "t3",
+        ]);
+        expect(result.data.hasCycle).toBe(false);
+
+        // Critical path array should contain only the critical tasks
+        expect(result.data.criticalPath).toHaveLength(3);
+        const criticalIds = result.data.criticalPath.map((t) => t.id);
+        expect(criticalIds).toEqual(["t1", "t2-crit", "t3"]);
+        expect(criticalIds).not.toContain("t2-parallel");
+
+        // Verify topological order and CPM properties
+        expect(result.data.criticalPath[0]?.earlyStartDays).toBe(0);
+        expect(result.data.criticalPath[0]?.earlyFinishDays).toBe(2);
+        expect(result.data.criticalPath[1]?.earlyStartDays).toBe(2);
+        expect(result.data.criticalPath[1]?.earlyFinishDays).toBe(7);
+        expect(result.data.criticalPath[2]?.earlyStartDays).toBe(7);
+        expect(result.data.criticalPath[2]?.earlyFinishDays).toBe(9);
+      }
+    });
+
+    it("respects includeCompleted: false by filtering finished tasks from output", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+        deletedAt: null,
+      } as unknown as Awaited<ReturnType<typeof prisma.project.findFirst>>);
+
+      const projectTasks = [
+        {
+          id: "t1",
+          title: "Demolition",
+          estimatedHours: 16,
+          dependsOn: [],
+          status: "completed",
+          sortOrder: 1,
+        },
+        {
+          id: "t2",
+          title: "Foundation",
+          estimatedHours: 24,
+          dependsOn: ["t1"],
+          status: "in_progress",
+          sortOrder: 2,
+        },
+      ];
+
+      vi.mocked(prisma.task.findMany).mockResolvedValue(
+        projectTasks as unknown as Awaited<
+          ReturnType<typeof prisma.task.findMany>
+        >,
+      );
+
+      const result = await getCriticalPath(projectId, tenantId, {
+        includeCompleted: false,
+      });
+
+      expect("data" in result).toBe(true);
+      if ("data" in result && result.data) {
+        // t1 is completed, so only t2 should be returned in criticalPath
+        expect(result.data.criticalPath).toHaveLength(1);
+        expect(result.data.criticalPath[0]?.id).toBe("t2");
+        expect(result.data.criticalPathTaskIds).toEqual(["t2"]);
+      }
+    });
+
+    it("handles project with no tasks gracefully", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+        deletedAt: null,
+      } as unknown as Awaited<ReturnType<typeof prisma.project.findFirst>>);
+      vi.mocked(prisma.task.findMany).mockResolvedValue([]);
+
+      const result = await getCriticalPath(projectId, tenantId);
+
+      expect(result).toEqual({
+        data: {
+          criticalPath: [],
+          criticalPathTaskIds: [],
+          totalDurationDays: 0,
+          projectStartDate: null,
+          projectFinishDate: null,
+          hasCycle: false,
+        },
+      });
     });
   });
 });
