@@ -1,7 +1,11 @@
 import axios from "axios";
 import { useAuthStore } from "@/features/auth";
 import { useCustomerAuthStore } from "@/features/portals/customer/stores/customerAuth.store";
-import { enqueueSyncOperation } from "@/lib/offline/sync-queue";
+import {
+  enqueueSyncOperation,
+  type SyncFileEntry,
+  type SyncFormFieldEntry,
+} from "@/lib/offline/sync-queue";
 
 export const api = axios.create({
   baseURL: "/api/v1",
@@ -104,19 +108,34 @@ api.interceptors.response.use(
           config.url,
         );
 
-        let fileData;
+        const files: SyncFileEntry[] = [];
+        const formDataFields: SyncFormFieldEntry[] = [];
+        const extractedFields: Record<string, unknown> = {};
+
         if (config.data instanceof FormData) {
-          // Simplistic FormData extraction for offline syncing.
-          // In a production app, we would iterate entries and extract the Blob/File.
           for (const [key, value] of (
             config.data as unknown as FormData
           ).entries()) {
-            if (typeof value !== "string") {
-              fileData = {
-                blob: value as Blob,
+            if (typeof value === "string") {
+              formDataFields.push({ key, value });
+              // eslint-disable-next-line security/detect-object-injection
+              const existing = extractedFields[key];
+              if (Array.isArray(existing)) {
+                existing.push(value);
+              } else if (existing !== undefined) {
+                // eslint-disable-next-line security/detect-object-injection
+                extractedFields[key] = [existing, value];
+              } else {
+                // eslint-disable-next-line security/detect-object-injection
+                extractedFields[key] = value;
+              }
+            } else if (value && typeof value === "object") {
+              const fileObj = value as File;
+              files.push({
                 fieldName: key,
-                fileName: (value as File).name || "offline-file",
-              };
+                blob: value as Blob,
+                fileName: fileObj.name || "offline-file",
+              });
             }
           }
         }
@@ -128,9 +147,12 @@ api.interceptors.response.use(
         const payloadUpdatedAt =
           config.data &&
           typeof config.data === "object" &&
+          !(config.data instanceof FormData) &&
           "updatedAt" in config.data
             ? String((config.data as Record<string, unknown>).updatedAt)
-            : undefined;
+            : extractedFields["updatedAt"]
+              ? String(extractedFields["updatedAt"])
+              : undefined;
 
         const baseUpdatedAt =
           payloadUpdatedAt ||
@@ -155,19 +177,40 @@ api.interceptors.response.use(
           url: config.url || "",
           method: method as "POST" | "PUT" | "PATCH" | "DELETE",
           headers,
-          data: config.data instanceof FormData ? undefined : config.data,
-          fileData,
+          data: config.data instanceof FormData ? extractedFields : config.data,
+          files: files.length > 0 ? files : undefined,
+          fileData: files.length > 0 ? files[0] : undefined,
+          formDataFields:
+            formDataFields.length > 0 ? formDataFields : undefined,
           clientUpdatedAt: optimisticUpdatedAt,
           baseUpdatedAt,
         });
 
-        // Resolve optimistically with updatedAt timestamp to prevent UI errors
+        const optimisticId =
+          typeof crypto !== "undefined" &&
+          typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `offline-${Date.now()}`;
+
+        const optimisticPayload =
+          config.data instanceof FormData
+            ? extractedFields
+            : typeof config.data === "object" && config.data !== null
+              ? (config.data as Record<string, unknown>)
+              : {};
+
+        // Resolve optimistically with standard response shape including data.data
         return Promise.resolve({
           data: {
             success: true,
             offline: true,
             _optimistic: true,
             updatedAt: optimisticUpdatedAt,
+            data: {
+              id: optimisticId,
+              updatedAt: optimisticUpdatedAt,
+              ...optimisticPayload,
+            },
           },
         });
       }
