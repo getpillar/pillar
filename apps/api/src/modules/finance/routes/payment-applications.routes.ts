@@ -156,6 +156,9 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
       }
+      if (result.error === "SUBCONTRACTOR_NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
+      }
 
       return sendCreated(reply, result.data);
     },
@@ -197,6 +200,10 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Payment application");
+      }
+
+      if (result.error === "SUBCONTRACTOR_NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
       }
 
       if (result.error) {
@@ -244,6 +251,10 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Payment application");
+      }
+
+      if (result.error === "SUBCONTRACTOR_NOT_FOUND") {
+        return sendNotFound(reply, "Subcontractor");
       }
 
       if (result.error) {

@@ -320,6 +320,31 @@ describe("Payment Application Routes — Tenant, Auth, Validation & Services", (
         }),
       );
     });
+
+    it("returns 404 when subcontractor is not found", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentPermissions = [Permission.MANAGE_PAYMENTS];
+
+      vi.mocked(
+        PaymentApplicationService.createPaymentApplication,
+      ).mockResolvedValueOnce({
+        error: "SUBCONTRACTOR_NOT_FOUND",
+      });
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/finance/payment-applications",
+        payload: {
+          ...validCreatePayload,
+          subcontractorId: "22222222-3333-4444-5555-666666666666",
+        },
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json().error.code).toBe("NOT_FOUND");
+      expect(res.json().error.message).toContain("Subcontractor");
+    });
   });
 
   describe("PUT /finance/payment-applications/:id/status", () => {
@@ -360,6 +385,29 @@ describe("Payment Application Routes — Tenant, Auth, Validation & Services", (
 
       expect(res.statusCode).toBe(400);
       expect(res.json().error.code).toBe("INVALID_STATUS_TRANSITION");
+    });
+
+    it("returns 404 when subcontractor is not found on status update", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentPermissions = [Permission.MANAGE_PAYMENTS];
+
+      vi.mocked(
+        PaymentApplicationService.updatePaymentApplicationStatus,
+      ).mockResolvedValueOnce({
+        error: "SUBCONTRACTOR_NOT_FOUND",
+        message: "Subcontractor not found or deactivated",
+      });
+
+      const res = await app.inject({
+        method: "PUT",
+        url: `/finance/payment-applications/${mockPayAppId}/status`,
+        payload: { status: "approved" },
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json().error.code).toBe("NOT_FOUND");
+      expect(res.json().error.message).toContain("Subcontractor");
     });
 
     it("updates status successfully when authorized", async () => {

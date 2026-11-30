@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as PaymentApplicationService from "@/modules/finance/services/payment-application.service";
 import { prisma } from "@pillar/database";
+import { reportsQueue } from "@/common/queues.js";
 
 vi.mock("@pillar/database", () => {
   const mockDecimal = class {
@@ -36,11 +37,21 @@ vi.mock("@pillar/database", () => {
         findFirst: vi.fn(),
         findUnique: vi.fn(),
       },
+      vendor: {
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+      },
+      changeOrder: {
+        findMany: vi.fn(),
+        aggregate: vi.fn(),
+      },
       retainageRecord: {
         create: vi.fn(),
+        findFirst: vi.fn(),
       },
       lienWaiver: {
         create: vi.fn(),
+        findFirst: vi.fn(),
       },
       financialLedgerRecord: {
         create: vi.fn(),
@@ -596,6 +607,7 @@ describe("Payment Application Service", () => {
         data: {
           tenantId,
           projectId,
+          vendorId: null,
           type: "UNCONDITIONAL",
           status: "PENDING_SIGNATURE",
           amount: 12500,
@@ -810,6 +822,406 @@ describe("Payment Application Service", () => {
           }),
         }),
       );
+    });
+  });
+
+  describe("P1-09: Unchecked Payment Application Approvals & Dynamic Change Orders", () => {
+    const mockDecimal = (val: number) => ({ toNumber: () => val });
+
+    describe("createPaymentApplication with dynamic change orders & subcontractor validation", () => {
+      it("rejects creation when subcontractorId does not exist", async () => {
+        vi.mocked(prisma.project.findUnique).mockResolvedValue({
+          id: projectId,
+        } as any);
+        vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue(null);
+
+        const result = await PaymentApplicationService.createPaymentApplication(
+          tenantId,
+          {
+            projectId,
+            subcontractorId: "nonexistent-sub",
+            applicationNumber: 1,
+            periodStart: "2026-01-01T00:00:00Z",
+            periodEnd: "2026-01-31T00:00:00Z",
+            dateOfApplication: "2026-01-31T00:00:00Z",
+            retainagePercentage: 10,
+            lineItems: [
+              {
+                description: "HVAC Installation",
+                scheduledValue: 20000,
+                workCompletedFromPrevious: 0,
+                workCompletedThisPeriod: 5000,
+                materialsPresentlyStored: 0,
+              },
+            ],
+          },
+        );
+
+        expect(result.error).toBe("SUBCONTRACTOR_NOT_FOUND");
+        expect(prisma.paymentApplication.create).not.toHaveBeenCalled();
+      });
+
+      it("dynamically calculates netChangeByChangeOrders from approved change orders and updates contract sums", async () => {
+        vi.mocked(prisma.project.findUnique).mockResolvedValue({
+          id: projectId,
+        } as any);
+        vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue({
+          id: "sub-1",
+          tenantId,
+        } as any);
+        vi.mocked(prisma.paymentApplication.aggregate).mockResolvedValue({
+          _sum: { currentPaymentDue: null },
+        } as any);
+
+        // Mock approved change orders total: 3500
+        vi.mocked(prisma.changeOrder.findMany).mockResolvedValue([
+          { approvedCost: mockDecimal(2000), estimatedCost: mockDecimal(2000) },
+          { approvedCost: mockDecimal(1500), estimatedCost: mockDecimal(1500) },
+        ] as any);
+
+        vi.mocked(prisma.paymentApplication.create).mockImplementation(((
+          args: any,
+        ) =>
+          Promise.resolve({
+            id: "app-created-co",
+            ...args.data,
+            lineItems: [],
+          })) as any);
+
+        const result = await PaymentApplicationService.createPaymentApplication(
+          tenantId,
+          {
+            projectId,
+            subcontractorId: "sub-1",
+            applicationNumber: 1,
+            periodStart: "2026-01-01T00:00:00Z",
+            periodEnd: "2026-01-31T00:00:00Z",
+            dateOfApplication: "2026-01-31T00:00:00Z",
+            retainagePercentage: 10,
+            lineItems: [
+              {
+                description: "Framing Work",
+                scheduledValue: 10000,
+                workCompletedFromPrevious: 0,
+                workCompletedThisPeriod: 4000,
+                materialsPresentlyStored: 0,
+              },
+            ],
+          },
+        );
+
+        expect(result.data).toBeDefined();
+        expect(prisma.changeOrder.findMany).toHaveBeenCalledWith({
+          where: {
+            tenantId,
+            projectId,
+            status: "approved",
+            deletedAt: null,
+            subcontractorId: "sub-1",
+          },
+          select: {
+            approvedCost: true,
+            estimatedCost: true,
+          },
+        });
+
+        // originalContractSum = 10000, netChangeByChangeOrders = 3500 -> contractSumToDate = 13500
+        // totalCompletedAndStored = 4000, retainage (10%) = 400 -> totalEarnedLessRetainage = 3600
+        // balanceToFinish = 13500 - 3600 = 9900
+        expect(prisma.paymentApplication.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              originalContractSum: 10000,
+              netChangeByChangeOrders: 3500,
+              contractSumToDate: 13500,
+              totalCompletedAndStored: 4000,
+              totalRetainage: 400,
+              totalEarnedLessRetainage: 3600,
+              currentPaymentDue: 3600,
+              balanceToFinish: 9900,
+            }),
+          }),
+        );
+      });
+    });
+
+    describe("updatePaymentApplicationStatus on approval", () => {
+      it("rejects approval when subcontractor cannot be found or is soft-deleted", async () => {
+        const mockExisting = {
+          id: "app-sub-missing",
+          tenantId,
+          projectId,
+          subcontractorId: "deleted-sub-99",
+          status: "submitted",
+          deletedAt: null,
+        };
+
+        vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+          mockExisting as any,
+        );
+        vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue(null);
+
+        const result =
+          await PaymentApplicationService.updatePaymentApplicationStatus(
+            "app-sub-missing",
+            tenantId,
+            "approved",
+            "user-1",
+          );
+
+        expect(result.error).toBe("SUBCONTRACTOR_NOT_FOUND");
+        expect(result.message).toContain("Subcontractor not found");
+        expect(prisma.paymentApplication.updateMany).not.toHaveBeenCalled();
+      });
+
+      it("recalculates netChangeByChangeOrders dynamically upon approval and updates pay app", async () => {
+        const mockExisting = {
+          id: "app-co-recalc",
+          tenantId,
+          projectId,
+          subcontractorId: "sub-1",
+          status: "submitted",
+          deletedAt: null,
+          originalContractSum: mockDecimal(50000),
+          netChangeByChangeOrders: mockDecimal(0),
+          contractSumToDate: mockDecimal(50000),
+          totalCompletedAndStored: mockDecimal(20000),
+          retainagePercentage: mockDecimal(10),
+          totalRetainage: mockDecimal(2000),
+          totalEarnedLessRetainage: mockDecimal(18000),
+          lessPreviousCertificates: mockDecimal(0),
+          currentPaymentDue: mockDecimal(18000),
+          balanceToFinish: mockDecimal(32000),
+          periodStart: new Date("2026-02-01"),
+          periodEnd: new Date("2026-02-28"),
+          applicationNumber: 2,
+        };
+
+        vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+          mockExisting as any,
+        );
+        vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue({
+          id: "sub-1",
+          tenantId,
+          companyName: "Apex Drywall LLC",
+          email: "billing@apexdrywall.com",
+          insuranceExpiry: new Date(Date.now() + 86400000 * 60),
+        } as any);
+
+        // 2 approved change orders totaling $7,500
+        vi.mocked(prisma.changeOrder.findMany).mockResolvedValue([
+          { approvedCost: mockDecimal(5000), estimatedCost: mockDecimal(5000) },
+          { approvedCost: mockDecimal(2500), estimatedCost: mockDecimal(2500) },
+        ] as any);
+
+        vi.mocked(prisma.paymentApplication.updateMany).mockResolvedValue({
+          count: 1,
+        } as any);
+
+        const mockUpdated = {
+          ...mockExisting,
+          status: "approved",
+          netChangeByChangeOrders: mockDecimal(7500),
+          contractSumToDate: mockDecimal(57500),
+          balanceToFinish: mockDecimal(39500),
+          lineItems: [],
+        };
+        vi.mocked(prisma.paymentApplication.findFirst).mockResolvedValue(
+          mockUpdated as any,
+        );
+
+        // Matching vendor found
+        vi.mocked(prisma.vendor.findFirst).mockResolvedValue({
+          id: "vendor-apex-1",
+          companyName: "Apex Drywall LLC",
+        } as any);
+
+        // No duplicate retainage or waiver
+        vi.mocked(prisma.retainageRecord.findFirst).mockResolvedValue(null);
+        vi.mocked(prisma.lienWaiver.findFirst).mockResolvedValue(null);
+        vi.mocked(prisma.lienWaiver.create).mockResolvedValue({
+          id: "waiver-apex-1",
+        } as any);
+
+        const result =
+          await PaymentApplicationService.updatePaymentApplicationStatus(
+            "app-co-recalc",
+            tenantId,
+            "approved",
+            "user-1",
+          );
+
+        expect(result.data?.status).toBe("approved");
+
+        // Verify dynamic CO calculation was saved in DB
+        expect(prisma.paymentApplication.updateMany).toHaveBeenCalledWith({
+          where: { id: "app-co-recalc", tenantId, deletedAt: null },
+          data: {
+            status: "approved",
+            netChangeByChangeOrders: 7500,
+            contractSumToDate: 57500,
+            balanceToFinish: 39500,
+          },
+        });
+
+        // Verify RetainageRecord created with resolved vendorId
+        expect(prisma.retainageRecord.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            tenantId,
+            projectId,
+            subcontractorId: "sub-1",
+            vendorId: "vendor-apex-1",
+            paymentApplicationId: "app-co-recalc",
+            retainedAmount: mockUpdated.totalRetainage,
+          }),
+        });
+
+        // Verify LienWaiver created with resolved vendorId
+        expect(prisma.lienWaiver.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            tenantId,
+            projectId,
+            vendorId: "vendor-apex-1",
+            type: "CONDITIONAL",
+            status: "PENDING_SIGNATURE",
+            amount: mockUpdated.currentPaymentDue,
+          }),
+        });
+      });
+
+      it("prevents duplicate RetainageRecord and duplicate LienWaiver if already created", async () => {
+        const mockExisting = {
+          id: "app-duplicate-check",
+          tenantId,
+          projectId,
+          subcontractorId: "sub-1",
+          status: "submitted",
+          deletedAt: null,
+          originalContractSum: mockDecimal(10000),
+          netChangeByChangeOrders: mockDecimal(0),
+          contractSumToDate: mockDecimal(10000),
+          totalCompletedAndStored: mockDecimal(5000),
+          retainagePercentage: mockDecimal(10),
+          totalRetainage: mockDecimal(500),
+          totalEarnedLessRetainage: mockDecimal(4500),
+          lessPreviousCertificates: mockDecimal(0),
+          currentPaymentDue: mockDecimal(4500),
+          balanceToFinish: mockDecimal(5500),
+          periodStart: new Date("2026-03-01"),
+          periodEnd: new Date("2026-03-31"),
+          applicationNumber: 3,
+        };
+
+        vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+          mockExisting as any,
+        );
+        vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue({
+          id: "sub-1",
+          tenantId,
+          insuranceExpiry: new Date(Date.now() + 86400000 * 30),
+        } as any);
+        vi.mocked(prisma.changeOrder.findMany).mockResolvedValue([]);
+        vi.mocked(prisma.paymentApplication.updateMany).mockResolvedValue({
+          count: 1,
+        } as any);
+
+        const mockApproved = {
+          ...mockExisting,
+          status: "approved",
+          lineItems: [],
+        };
+        vi.mocked(prisma.paymentApplication.findFirst).mockResolvedValue(
+          mockApproved as any,
+        );
+
+        // Pre-existing retainage record exists for this payment application!
+        vi.mocked(prisma.retainageRecord.findFirst).mockResolvedValue({
+          id: "existing-ret-1",
+          paymentApplicationId: "app-duplicate-check",
+        } as any);
+
+        // Pre-existing conditional lien waiver exists for this payment application/amount!
+        vi.mocked(prisma.lienWaiver.findFirst).mockResolvedValue({
+          id: "existing-waiver-1",
+          type: "CONDITIONAL",
+          amount: mockDecimal(4500),
+        } as any);
+
+        const result =
+          await PaymentApplicationService.updatePaymentApplicationStatus(
+            "app-duplicate-check",
+            tenantId,
+            "approved",
+            "user-1",
+          );
+
+        expect(result.data?.status).toBe("approved");
+        // Duplicate checks prevent re-creation
+        expect(prisma.retainageRecord.create).not.toHaveBeenCalled();
+        expect(prisma.lienWaiver.create).not.toHaveBeenCalled();
+        expect(reportsQueue.add).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("payPaymentApplication duplicate waiver prevention & vendor linkage", () => {
+      it("links matching vendor and prevents duplicate unconditional lien waiver creation", async () => {
+        const mockExisting = {
+          id: "app-pay-dup",
+          tenantId,
+          projectId,
+          subcontractorId: "sub-elec",
+          applicationNumber: 4,
+          status: "approved",
+          currentPaymentDue: mockDecimal(6000),
+          deletedAt: null,
+          lineItems: [],
+        };
+
+        vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValue(
+          mockExisting as any,
+        );
+        vi.mocked(prisma.paymentApplication.updateMany).mockResolvedValue({
+          count: 1,
+        } as any);
+        vi.mocked(prisma.paymentApplication.findFirst).mockResolvedValue({
+          ...mockExisting,
+          status: "paid",
+          paidAt: new Date(),
+          paymentMethod: "check",
+          paymentReference: "CHK-1001",
+        } as any);
+
+        // Subcontractor matches vendor by email
+        vi.mocked(prisma.subcontractor.findFirst).mockResolvedValue({
+          id: "sub-elec",
+          tenantId,
+          email: "pay@sparky.com",
+        } as any);
+        vi.mocked(prisma.vendor.findFirst).mockResolvedValue({
+          id: "vendor-sparky",
+          email: "pay@sparky.com",
+        } as any);
+
+        // Existing unconditional waiver ALREADY exists
+        vi.mocked(prisma.lienWaiver.findFirst).mockResolvedValue({
+          id: "existing-unconditional-1",
+          type: "UNCONDITIONAL",
+          amount: mockDecimal(6000),
+        } as any);
+
+        const result = await PaymentApplicationService.payPaymentApplication(
+          "app-pay-dup",
+          tenantId,
+          {
+            checkNumber: "CHK-1001",
+          },
+          "user-1",
+        );
+
+        expect(result.data?.status).toBe("paid");
+        // Duplicate unconditional waiver prevented
+        expect(prisma.lienWaiver.create).not.toHaveBeenCalled();
+      });
     });
   });
 });
