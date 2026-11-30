@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customerAuthApi, customerPortalApi } from "@/lib/api/portals.api";
 import { customerKeys } from "@/lib/query-keys";
+import { useCustomerAuthStore } from "@/features/portals/customer/stores/customerAuth.store";
 import type {
   CustomerLoginInput,
   CustomerRegisterInput,
@@ -19,7 +20,13 @@ import type {
 export const useCustomerProfile = () => {
   return useQuery({
     queryKey: customerKeys.profile(),
-    queryFn: () => customerAuthApi.getMe().then((res) => res.data.data),
+    queryFn: async () => {
+      const res = await customerAuthApi.getMe();
+      if (res.data.data) {
+        useCustomerAuthStore.getState().setCustomer(res.data.data);
+      }
+      return res.data.data;
+    },
     staleTime: 5 * 60 * 1000,
   });
 };
@@ -29,7 +36,10 @@ export const useCustomerLogin = () => {
   return useMutation({
     mutationFn: (data: CustomerLoginInput & { tenantId: string }) =>
       customerAuthApi.login(data).then((res) => res.data.data),
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
+      useCustomerAuthStore
+        .getState()
+        .setCustomerAuth(data.customer, data.token, variables.tenantId);
       queryClient.invalidateQueries({ queryKey: customerKeys.all });
     },
   });
