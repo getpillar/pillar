@@ -16,9 +16,19 @@ vi.mock("@pillar/database", () => {
     },
     retainageRecord: {
       create: vi.fn(),
+      findFirst: vi.fn(),
     },
     lienWaiver: {
       create: vi.fn(),
+      findFirst: vi.fn(),
+    },
+    changeOrder: {
+      findMany: vi.fn(),
+      aggregate: vi.fn(),
+    },
+    vendor: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
     },
     financialLedgerRecord: {
       create: vi.fn(),

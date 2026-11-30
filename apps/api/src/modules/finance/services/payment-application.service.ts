@@ -61,6 +61,130 @@ function formatPayAppResponse<T extends Record<string, unknown>>(app: T) {
   };
 }
 
+export const calculateNetChangeOrders = async (
+  db: {
+    changeOrder?: {
+      findMany?: (args: {
+        where: Record<string, unknown>;
+        select?: Record<string, unknown>;
+      }) => Promise<Array<{ approvedCost?: unknown; estimatedCost?: unknown }>>;
+      aggregate?: (args: {
+        where: Record<string, unknown>;
+        _sum?: Record<string, unknown>;
+      }) => Promise<{ _sum?: { approvedCost?: unknown } } | null>;
+    };
+  },
+  tenantId: string,
+  projectId: string,
+  subcontractorId?: string | null,
+): Promise<number> => {
+  if (!db?.changeOrder) {
+    return 0;
+  }
+
+  const whereClause: Record<string, unknown> = {
+    tenantId,
+    projectId,
+    status: "approved",
+    deletedAt: null,
+  };
+
+  if (subcontractorId) {
+    whereClause.subcontractorId = subcontractorId;
+  }
+
+  if (typeof db.changeOrder.findMany === "function") {
+    const changeOrders = await db.changeOrder.findMany({
+      where: whereClause,
+      select: {
+        approvedCost: true,
+        estimatedCost: true,
+      },
+    });
+
+    if (Array.isArray(changeOrders)) {
+      return changeOrders.reduce(
+        (
+          sum: number,
+          co: { approvedCost?: unknown; estimatedCost?: unknown },
+        ) => sum + (toNum(co.approvedCost) || toNum(co.estimatedCost) || 0),
+        0,
+      );
+    }
+  }
+
+  if (typeof db.changeOrder.aggregate === "function") {
+    const agg = await db.changeOrder.aggregate({
+      where: whereClause,
+      _sum: {
+        approvedCost: true,
+      },
+    });
+    return toNum(agg?._sum?.approvedCost);
+  }
+
+  return 0;
+};
+
+export const resolveVendorForSubcontractor = async (
+  db: {
+    subcontractor?: {
+      findFirst?: (args: { where: Record<string, unknown> }) => Promise<{
+        id?: string;
+        email?: string | null;
+        companyName?: string | null;
+      } | null>;
+    };
+    vendor?: {
+      findFirst?: (args: {
+        where: Record<string, unknown>;
+        select?: Record<string, unknown>;
+      }) => Promise<{ id?: string } | null>;
+    };
+  },
+  tenantId: string,
+  subcontractorId?: string | null,
+): Promise<string | null> => {
+  if (
+    !subcontractorId ||
+    !db?.subcontractor?.findFirst ||
+    !db?.vendor?.findFirst
+  ) {
+    return null;
+  }
+
+  const sub = await db.subcontractor.findFirst({
+    where: { id: subcontractorId, tenantId, deletedAt: null },
+  });
+
+  if (!sub) {
+    return null;
+  }
+
+  const conditions: Array<{ email?: string; companyName?: string }> = [];
+  if (sub.email) {
+    conditions.push({ email: sub.email });
+  }
+  if (sub.companyName) {
+    conditions.push({ companyName: sub.companyName });
+  }
+
+  if (conditions.length === 0) {
+    return null;
+  }
+
+  const vendor = await db.vendor.findFirst({
+    where: {
+      tenantId,
+      deletedAt: null,
+      OR: conditions,
+    },
+    select: { id: true },
+  });
+
+  return vendor?.id ?? null;
+};
+
 export interface PaymentApplicationPaginationQuery {
   page?: number;
   limit?: number;
@@ -128,8 +252,17 @@ export const createPaymentApplication = async (
   const project = await prisma.project.findUnique({
     where: { id: data.projectId, tenantId },
   });
-  if (!project) {
+  if (!project || project.deletedAt) {
     return { error: "NOT_FOUND" };
+  }
+
+  if (data.subcontractorId) {
+    const sub = await prisma.subcontractor.findFirst({
+      where: { id: data.subcontractorId, tenantId, deletedAt: null },
+    });
+    if (!sub) {
+      return { error: "SUBCONTRACTOR_NOT_FOUND" };
+    }
   }
 
   // Calculate G702 / G703 macro values
@@ -137,8 +270,6 @@ export const createPaymentApplication = async (
     (acc, curr) => acc + curr.scheduledValue,
     0,
   );
-  const netChangeByChangeOrders = 0;
-  const contractSumToDate = originalContractSum + netChangeByChangeOrders;
 
   const totalCompletedAndStored = data.lineItems.reduce(
     (acc, curr) =>
@@ -154,6 +285,14 @@ export const createPaymentApplication = async (
   const totalEarnedLessRetainage = totalCompletedAndStored - totalRetainage;
 
   const payApp = await runInTransaction(async (tx) => {
+    const netChangeByChangeOrders = await calculateNetChangeOrders(
+      tx,
+      tenantId,
+      data.projectId,
+      data.subcontractorId,
+    );
+    const contractSumToDate = originalContractSum + netChangeByChangeOrders;
+
     const scopeId = data.subcontractorId
       ? `${data.projectId}:${data.subcontractorId}`
       : data.projectId;
@@ -305,10 +444,18 @@ export const updatePaymentApplicationStatus = async (
 
   if (status === "approved" && existing.subcontractorId) {
     const sub = await prisma.subcontractor.findFirst({
-      where: { id: existing.subcontractorId, tenantId },
+      where: { id: existing.subcontractorId, tenantId, deletedAt: null },
     });
 
-    if (sub && sub.insuranceExpiry && sub.insuranceExpiry < new Date()) {
+    if (!sub) {
+      return {
+        error: "SUBCONTRACTOR_NOT_FOUND",
+        message:
+          "Cannot approve payment application: Subcontractor not found or deactivated.",
+      };
+    }
+
+    if (sub.insuranceExpiry && sub.insuranceExpiry < new Date()) {
       return {
         error: "INSURANCE_EXPIRED",
         message:
@@ -326,9 +473,33 @@ export const updatePaymentApplicationStatus = async (
   }> = [];
 
   const result = await runInTransaction(async (tx) => {
+    let dynamicNetChange = toNum(existing.netChangeByChangeOrders);
+    let contractSumToDate = toNum(existing.contractSumToDate);
+    let balanceToFinish = toNum(existing.balanceToFinish);
+
+    if (status === "approved") {
+      dynamicNetChange = await calculateNetChangeOrders(
+        tx,
+        tenantId,
+        existing.projectId,
+        existing.subcontractorId,
+      );
+      const originalContractSum = toNum(existing.originalContractSum);
+      contractSumToDate = originalContractSum + dynamicNetChange;
+      const totalEarnedLessRetainage = toNum(existing.totalEarnedLessRetainage);
+      balanceToFinish = contractSumToDate - totalEarnedLessRetainage;
+    }
+
     await tx.paymentApplication.updateMany({
       where: { id, tenantId, deletedAt: null },
-      data: { status },
+      data: {
+        status,
+        ...(status === "approved" && {
+          netChangeByChangeOrders: dynamicNetChange,
+          contractSumToDate,
+          balanceToFinish,
+        }),
+      },
     });
 
     const updated = await tx.paymentApplication.findFirst({
@@ -341,46 +512,85 @@ export const updatePaymentApplicationStatus = async (
     }
 
     if (status === "approved" && existing.status !== "approved") {
-      // 1. Auto-create RetainageRecord if retainage amount > 0
+      const resolvedVendorId = await resolveVendorForSubcontractor(
+        tx,
+        tenantId,
+        updated.subcontractorId,
+      );
+
+      // 1. Auto-create RetainageRecord if retainage amount > 0 and no record exists yet
       if (toNum(updated.totalRetainage) > 0) {
-        await tx.retainageRecord.create({
-          data: {
-            tenantId,
-            projectId: updated.projectId,
-            subcontractorId: updated.subcontractorId,
-            paymentApplicationId: updated.id,
-            retainagePercent: updated.retainagePercentage,
-            grossAmount: updated.totalCompletedAndStored,
-            retainedAmount: updated.totalRetainage,
-            balanceHeld: updated.totalRetainage,
-            releasedAmount: 0,
-            periodFrom: updated.periodStart,
-            periodTo: updated.periodEnd,
-            status: "held",
-            createdBy: userId,
-          },
-        });
+        const existingRetainage =
+          typeof tx?.retainageRecord?.findFirst === "function"
+            ? await tx.retainageRecord.findFirst({
+                where: {
+                  tenantId,
+                  projectId: updated.projectId,
+                  paymentApplicationId: updated.id,
+                  deletedAt: null,
+                },
+              })
+            : null;
+
+        if (!existingRetainage) {
+          await tx.retainageRecord.create({
+            data: {
+              tenantId,
+              projectId: updated.projectId,
+              subcontractorId: updated.subcontractorId,
+              vendorId: resolvedVendorId,
+              paymentApplicationId: updated.id,
+              retainagePercent: updated.retainagePercentage,
+              grossAmount: updated.totalCompletedAndStored,
+              retainedAmount: updated.totalRetainage,
+              balanceHeld: updated.totalRetainage,
+              releasedAmount: 0,
+              periodFrom: updated.periodStart,
+              periodTo: updated.periodEnd,
+              status: "held",
+              createdBy: userId,
+            },
+          });
+        }
       }
 
-      // 2. Auto-create LienWaiver (CONDITIONAL) for payment amount
+      // 2. Auto-create LienWaiver (CONDITIONAL) for payment amount if not already existing
       if (toNum(updated.currentPaymentDue) > 0) {
-        const waiver = await tx.lienWaiver.create({
-          data: {
+        const existingWaiver =
+          typeof tx?.lienWaiver?.findFirst === "function"
+            ? await tx.lienWaiver.findFirst({
+                where: {
+                  tenantId,
+                  projectId: updated.projectId,
+                  vendorId: resolvedVendorId,
+                  type: "CONDITIONAL",
+                  amount: updated.currentPaymentDue,
+                  deletedAt: null,
+                  status: { in: ["DRAFT", "PENDING_SIGNATURE"] },
+                },
+              })
+            : null;
+
+        if (!existingWaiver) {
+          const waiver = await tx.lienWaiver.create({
+            data: {
+              tenantId,
+              projectId: updated.projectId,
+              vendorId: resolvedVendorId,
+              type: "CONDITIONAL",
+              status: "PENDING_SIGNATURE",
+              amount: updated.currentPaymentDue,
+            },
+          });
+
+          jobsToEnqueue.push({
             tenantId,
             projectId: updated.projectId,
+            waiverId: waiver.id,
             type: "CONDITIONAL",
-            status: "PENDING_SIGNATURE",
-            amount: updated.currentPaymentDue,
-          },
-        });
-
-        jobsToEnqueue.push({
-          tenantId,
-          projectId: updated.projectId,
-          waiverId: waiver.id,
-          type: "CONDITIONAL",
-          amount: toNum(updated.currentPaymentDue),
-        });
+            amount: toNum(updated.currentPaymentDue),
+          });
+        }
       }
 
       // 3. Record Financial Ledger DEBIT
@@ -498,25 +708,49 @@ export const payPaymentApplication = async (
     // debits on the project ledger. Payment disbursement updates application status and records
     // payment audit metadata on the PaymentApplication entity without double-debiting the project ledger.
 
-    // 2. Generate Unconditional Progress Lien Waiver
+    // 2. Generate Unconditional Progress Lien Waiver if not already existing
     if (paidAmount > 0) {
-      const unconditionalWaiver = await tx.lienWaiver.create({
-        data: {
+      const resolvedVendorId = await resolveVendorForSubcontractor(
+        tx,
+        tenantId,
+        updated.subcontractorId,
+      );
+
+      const existingUnconditionalWaiver =
+        typeof tx?.lienWaiver?.findFirst === "function"
+          ? await tx.lienWaiver.findFirst({
+              where: {
+                tenantId,
+                projectId: updated.projectId,
+                vendorId: resolvedVendorId,
+                type: "UNCONDITIONAL",
+                amount: paidAmount,
+                deletedAt: null,
+                status: { in: ["DRAFT", "PENDING_SIGNATURE"] },
+              },
+            })
+          : null;
+
+      if (!existingUnconditionalWaiver) {
+        const unconditionalWaiver = await tx.lienWaiver.create({
+          data: {
+            tenantId,
+            projectId: updated.projectId,
+            vendorId: resolvedVendorId,
+            type: "UNCONDITIONAL",
+            status: "PENDING_SIGNATURE",
+            amount: paidAmount,
+          },
+        });
+
+        jobsToEnqueue.push({
           tenantId,
           projectId: updated.projectId,
+          waiverId: unconditionalWaiver.id,
           type: "UNCONDITIONAL",
-          status: "PENDING_SIGNATURE",
           amount: paidAmount,
-        },
-      });
-
-      jobsToEnqueue.push({
-        tenantId,
-        projectId: updated.projectId,
-        waiverId: unconditionalWaiver.id,
-        type: "UNCONDITIONAL",
-        amount: paidAmount,
-      });
+        });
+      }
     }
 
     return updated;
