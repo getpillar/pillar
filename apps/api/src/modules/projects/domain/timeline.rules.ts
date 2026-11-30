@@ -1,3 +1,8 @@
+import {
+  calculateCPM,
+  type TaskCpmInput,
+} from "@/modules/tasks/domain/cpm.engine.js";
+
 export function getStatusColor(status: string): string {
   const colors: Record<string, string> = {
     pending: "#9CA3AF",
@@ -26,6 +31,10 @@ export interface TimelineTaskInput {
   assigneeName: string | null;
   subcontractorName: string | null;
   hasChildren: boolean;
+  estimatedHours?: number | null;
+  isCritical?: boolean;
+  totalFloatDays?: number;
+  freeFloatDays?: number;
 }
 
 export interface TimelineProjectInput {
@@ -54,6 +63,9 @@ export interface TimelineDataResult {
     status: string;
     assignee: string | null;
     hasChildren: boolean;
+    isCritical?: boolean;
+    totalFloatDays?: number;
+    freeFloatDays?: number;
   }>;
   summary: {
     totalTasks: number;
@@ -61,6 +73,7 @@ export interface TimelineDataResult {
     inProgress: number;
     pending: number;
     overdue: number;
+    critical?: number;
   };
 }
 
@@ -84,6 +97,9 @@ export const generateTimelineData = (
       status: task.status,
       assignee: task.assigneeName || task.subcontractorName || null,
       hasChildren: task.hasChildren,
+      isCritical: task.isCritical ?? false,
+      totalFloatDays: task.totalFloatDays ?? 0,
+      freeFloatDays: task.freeFloatDays ?? 0,
     };
   });
 
@@ -118,6 +134,7 @@ export const generateTimelineData = (
         (t) =>
           t.dueDate && new Date(t.dueDate) < now && t.status !== "completed",
       ).length,
+      critical: tasks.filter((t) => t.isCritical).length,
     },
   };
 };
@@ -125,35 +142,103 @@ export const generateTimelineData = (
 export interface CriticalTaskInput {
   id: string;
   title: string;
-  dueDate: Date | null;
-  dependsOn: string[];
+  startDate?: Date | string | null;
+  dueDate?: Date | string | null;
+  estimatedHours?: number | null;
+  dependsOn?: string[];
+  status?: string;
+}
+
+export interface CriticalPathTaskOutput {
+  id: string;
+  taskId: string;
+  title: string;
+  startDate?: string;
+  dueDate?: string;
   status: string;
+  dependsOn: string[];
+  isCritical: boolean;
+  durationDays: number;
+  earlyStartDays: number;
+  earlyFinishDays: number;
+  lateStartDays: number;
+  lateFinishDays: number;
+  totalFloatDays: number;
+  freeFloatDays: number;
+  earlyStartDate?: string | null;
+  earlyFinishDate?: string | null;
+  lateStartDate?: string | null;
+  lateFinishDate?: string | null;
 }
 
 export const extractCriticalPath = (
   tasks: CriticalTaskInput[],
-): Array<{
-  id: string;
-  title: string;
-  dueDate: string | undefined;
-  status: string;
-  dependsOn: string[];
-}> => {
-  const criticalTasks = tasks
-    .filter(
-      (t) =>
-        t.dependsOn.length > 0 ||
-        tasks.some((other) => other.dependsOn.includes(t.id)),
-    )
-    .slice(0, 10);
+): CriticalPathTaskOutput[] => {
+  if (!tasks || tasks.length === 0) {
+    return [];
+  }
 
-  return criticalTasks.map((t) => ({
+  const cpmInputs: TaskCpmInput[] = tasks.map((t) => ({
     id: t.id,
     title: t.title,
-    dueDate: t.dueDate?.toISOString().split("T")[0],
-    status: t.status,
-    dependsOn: t.dependsOn,
+    startDate: t.startDate,
+    dueDate: t.dueDate,
+    estimatedHours: t.estimatedHours,
+    dependsOn: Array.isArray(t.dependsOn) ? t.dependsOn : [],
   }));
+
+  const analysis = calculateCPM(cpmInputs);
+  const taskMap = new Map(tasks.map((t) => [t.id, t]));
+
+  const criticalMetrics = analysis.tasks
+    .filter((m) => m.isCritical)
+    .sort(
+      (a, b) =>
+        a.earlyStartDays - b.earlyStartDays ||
+        a.earlyFinishDays - b.earlyFinishDays,
+    );
+
+  return criticalMetrics.map((m) => {
+    const rawTask = taskMap.get(m.taskId);
+
+    const dueDateStr = rawTask?.dueDate
+      ? rawTask.dueDate instanceof Date
+        ? rawTask.dueDate.toISOString().split("T")[0]
+        : String(rawTask.dueDate).split("T")[0]
+      : m.earlyFinishDate
+        ? m.earlyFinishDate.split("T")[0]
+        : undefined;
+
+    const startDateStr = rawTask?.startDate
+      ? rawTask.startDate instanceof Date
+        ? rawTask.startDate.toISOString().split("T")[0]
+        : String(rawTask.startDate).split("T")[0]
+      : m.earlyStartDate
+        ? m.earlyStartDate.split("T")[0]
+        : undefined;
+
+    return {
+      id: m.taskId,
+      taskId: m.taskId,
+      title: m.title,
+      startDate: startDateStr,
+      dueDate: dueDateStr,
+      status: rawTask?.status || "pending",
+      dependsOn: Array.isArray(rawTask?.dependsOn) ? rawTask.dependsOn : [],
+      isCritical: true,
+      durationDays: m.durationDays,
+      earlyStartDays: m.earlyStartDays,
+      earlyFinishDays: m.earlyFinishDays,
+      lateStartDays: m.lateStartDays,
+      lateFinishDays: m.lateFinishDays,
+      totalFloatDays: m.totalFloatDays,
+      freeFloatDays: m.freeFloatDays,
+      earlyStartDate: m.earlyStartDate ?? null,
+      earlyFinishDate: m.earlyFinishDate ?? null,
+      lateStartDate: m.lateStartDate ?? null,
+      lateFinishDate: m.lateFinishDate ?? null,
+    };
+  });
 };
 
 export interface DependencyGraphTask {

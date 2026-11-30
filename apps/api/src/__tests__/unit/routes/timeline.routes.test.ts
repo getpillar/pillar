@@ -174,5 +174,41 @@ describe("Timeline Routes — OpenAPI, Zod, RBAC, Validation & Headers", () => {
     });
 
     expect(res.statusCode).toBe(200);
+    expect(TimelineService.getCriticalPath).toHaveBeenCalledWith(
+      projectId,
+      expect.any(String),
+      expect.objectContaining({}),
+    );
+  });
+
+  it("passes includeCompleted query param to getCriticalPath", async () => {
+    vi.mocked(TimelineService.getCriticalPath).mockResolvedValueOnce({
+      data: [{ id: taskId }] as any,
+    });
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/timeline/projects/${projectId}/critical-path?includeCompleted=false`,
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(TimelineService.getCriticalPath).toHaveBeenCalledWith(
+      projectId,
+      expect.any(String),
+      expect.objectContaining({ includeCompleted: false }),
+    );
+  });
+
+  it("returns 404 when project not found on critical-path route", async () => {
+    vi.mocked(TimelineService.getCriticalPath).mockResolvedValueOnce({
+      error: "NOT_FOUND",
+    });
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/timeline/projects/${projectId}/critical-path`,
+    });
+
+    expect(res.statusCode).toBe(404);
   });
 });

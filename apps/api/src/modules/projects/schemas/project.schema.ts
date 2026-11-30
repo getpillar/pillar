@@ -325,6 +325,11 @@ export const timelineQuerySchema = paginationQuerySchema.extend({
 });
 export type TimelineQueryDTO = z.infer<typeof timelineQuerySchema>;
 
+export const criticalPathQuerySchema = z.object({
+  includeCompleted: booleanQuerySchema.optional(),
+});
+export type CriticalPathQueryDTO = z.infer<typeof criticalPathQuerySchema>;
+
 export const updateTaskDatesSchema = z
   .object({
     startDate: projectDateSchema.optional(),

@@ -4,7 +4,12 @@ import {
   detectDependencyCycle,
   generateTimelineData,
   extractCriticalPath,
+  type CriticalTaskInput,
 } from "@/modules/projects/domain/timeline.rules.js";
+import {
+  calculateCPM,
+  calculateScheduleFloat,
+} from "@/modules/tasks/domain/cpm.engine.js";
 import {
   buildPaginationMeta,
   findActiveProject,
@@ -53,6 +58,7 @@ export const getTimelineData = async (
         status: true,
         startDate: true,
         dueDate: true,
+        estimatedHours: true,
         progressPercent: true,
         dependsOn: true,
         color: true,
@@ -67,20 +73,38 @@ export const getTimelineData = async (
     prisma.task.count({ where }),
   ]);
 
-  const formattedTasks = tasks.map((t) => ({
-    id: t.id,
-    parentId: t.parentId,
-    title: t.title,
-    status: t.status,
-    startDate: t.startDate,
-    dueDate: t.dueDate,
-    progressPercent: t.progressPercent,
-    dependsOn: Array.isArray(t.dependsOn) ? (t.dependsOn as string[]) : [],
-    color: t.color,
-    assigneeName: t.assignee?.name || null,
-    subcontractorName: t.subcontractor?.companyName || null,
-    hasChildren: t.subtasks.length > 0,
-  }));
+  const cpmFloatMap = calculateScheduleFloat(
+    tasks.map((t) => ({
+      id: t.id,
+      title: t.title,
+      startDate: t.startDate,
+      dueDate: t.dueDate,
+      estimatedHours: t.estimatedHours,
+      dependsOn: Array.isArray(t.dependsOn) ? (t.dependsOn as string[]) : [],
+    })),
+  );
+
+  const formattedTasks = tasks.map((t) => {
+    const floatInfo = cpmFloatMap.get(t.id);
+    return {
+      id: t.id,
+      parentId: t.parentId,
+      title: t.title,
+      status: t.status,
+      startDate: t.startDate,
+      dueDate: t.dueDate,
+      progressPercent: t.progressPercent,
+      dependsOn: Array.isArray(t.dependsOn) ? (t.dependsOn as string[]) : [],
+      color: t.color,
+      assigneeName: t.assignee?.name || null,
+      subcontractorName: t.subcontractor?.companyName || null,
+      hasChildren: t.subtasks.length > 0,
+      estimatedHours: t.estimatedHours,
+      isCritical: floatInfo?.isCritical ?? false,
+      totalFloatDays: floatInfo?.totalFloatDays ?? 0,
+      freeFloatDays: floatInfo?.freeFloatDays ?? 0,
+    };
+  });
 
   return {
     data: {
@@ -289,41 +313,66 @@ export const updateTaskProgress = async (params: {
   return { data: updated };
 };
 
-export const getCriticalPath = async (projectId: string, tenantId: string) => {
+export const getCriticalPath = async (
+  projectId: string,
+  tenantId: string,
+  options?: {
+    includeCompleted?: boolean;
+  },
+) => {
   const project = await findActiveProject(projectId, tenantId);
   if (!project) {
     return { error: "NOT_FOUND" as const };
   }
 
+  // Fetch all non-deleted project tasks to construct the full topological dependency graph
   const tasks = await prisma.task.findMany({
     where: {
       projectId,
       tenantId,
       deletedAt: null,
-      status: { not: "completed" },
     },
     select: {
       id: true,
       title: true,
+      startDate: true,
       dueDate: true,
+      estimatedHours: true,
       dependsOn: true,
       status: true,
+      sortOrder: true,
     },
-    orderBy: { dueDate: "asc" },
-    take: 50,
+    orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }, { dueDate: "asc" }],
   });
 
-  const formattedTasks = tasks.map((t) => ({
+  const formattedTasks: CriticalTaskInput[] = tasks.map((t) => ({
     id: t.id,
     title: t.title,
+    startDate: t.startDate,
     dueDate: t.dueDate,
+    estimatedHours: t.estimatedHours,
     dependsOn: Array.isArray(t.dependsOn) ? (t.dependsOn as string[]) : [],
     status: t.status,
   }));
 
+  const cpmAnalysis = calculateCPM(formattedTasks);
+  let criticalPath = extractCriticalPath(formattedTasks);
+
+  if (options?.includeCompleted === false) {
+    criticalPath = criticalPath.filter((t) => t.status !== "completed");
+  }
+
   return {
     data: {
-      criticalPath: extractCriticalPath(formattedTasks),
+      criticalPath,
+      criticalPathTaskIds:
+        options?.includeCompleted === false
+          ? criticalPath.map((t) => t.id)
+          : cpmAnalysis.criticalPathTaskIds,
+      totalDurationDays: cpmAnalysis.totalDurationDays,
+      projectStartDate: cpmAnalysis.projectStartDate ?? null,
+      projectFinishDate: cpmAnalysis.projectFinishDate ?? null,
+      hasCycle: cpmAnalysis.hasCycle ?? false,
     },
   };
 };

@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Role } from "@pillar/shared";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 import {
+  criticalPathQuerySchema,
   taskIdParamSchema,
   timelineQuerySchema,
   updateTaskDatesSchema,
@@ -247,13 +248,19 @@ export const timelineRoutes: FastifyPluginAsync = async (fastify) => {
         tags: timelineTags,
         summary: "Get Project Critical Path",
         params: projectIdParamSchema,
+        querystring: criticalPathQuerySchema,
       },
     },
     async (request, reply) => {
       const { projectId } = projectIdParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const query = criticalPathQuerySchema.parse(request.query ?? {});
 
-      const result = await TimelineService.getCriticalPath(projectId, tenantId);
+      const result = await TimelineService.getCriticalPath(
+        projectId,
+        tenantId,
+        query,
+      );
 
       if ("error" in result) {
         return sendNotFound(reply, "Project");
