@@ -86,7 +86,6 @@ describe("BIM API Client (Point 1 - URL Prefix & Response Envelope)", () => {
     const payload: CreateBimClashPayload = {
       title: "Pipe collision",
       description: "HVAC duct collides with water main",
-      priority: "medium",
       status: "open",
       x: 1,
       y: 2,

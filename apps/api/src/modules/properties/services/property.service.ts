@@ -80,12 +80,7 @@ export async function createTower(
     },
   });
 
-  return {
-    ...tower,
-    code:
-      (data as Record<string, unknown>).code || `TW-${tower.id.slice(0, 4)}`,
-    description: (data as Record<string, unknown>).description,
-  };
+  return tower;
 }
 
 export async function updateTower(
@@ -265,10 +260,7 @@ export async function createFloor(
     },
   });
 
-  return {
-    ...floor,
-    name: (data as Record<string, unknown>).name,
-  };
+  return floor;
 }
 
 export async function bulkCreateFloors(
@@ -436,16 +428,9 @@ export async function createUnit(
       unitNumber: data.unitNumber,
       unitType: data.unitType || "2BHK",
       carpetArea: data.carpetArea,
-      builtUpArea:
-        data.builtUpArea || (data as Record<string, unknown>).totalArea
-          ? Number(
-              data.builtUpArea || (data as Record<string, unknown>).totalArea,
-            )
-          : undefined,
+      builtUpArea: data.builtUpArea,
       superBuiltUpArea: data.superBuiltUpArea,
-      facingDirection:
-        data.facingDirection ||
-        ((data as Record<string, unknown>).facing as string | undefined),
+      facingDirection: data.facingDirection,
       status: data.status || "available",
       basePrice: data.basePrice !== undefined ? data.basePrice : undefined,
       premiums: data.premiums || {},
@@ -474,14 +459,9 @@ export async function bulkCreateUnits(
       unitNumber: u.unitNumber,
       unitType: u.unitType || "2BHK",
       carpetArea: u.carpetArea,
-      builtUpArea:
-        u.builtUpArea || (u as Record<string, unknown>).totalArea
-          ? Number(u.builtUpArea || (u as Record<string, unknown>).totalArea)
-          : undefined,
+      builtUpArea: u.builtUpArea,
       superBuiltUpArea: u.superBuiltUpArea,
-      facingDirection:
-        u.facingDirection ||
-        ((u as Record<string, unknown>).facing as string | undefined),
+      facingDirection: u.facingDirection,
       status: u.status || "available",
       basePrice: u.basePrice !== undefined ? u.basePrice : undefined,
       premiums: u.premiums || {},
@@ -508,23 +488,12 @@ export async function updateUnit(
   if (data.unitNumber !== undefined) updateData.unitNumber = data.unitNumber;
   if (data.unitType !== undefined) updateData.unitType = data.unitType;
   if (data.carpetArea !== undefined) updateData.carpetArea = data.carpetArea;
-  if (
-    data.builtUpArea !== undefined ||
-    (data as Record<string, unknown>).totalArea !== undefined
-  ) {
-    updateData.builtUpArea =
-      data.builtUpArea || (data as Record<string, unknown>).totalArea;
-  }
+  if (data.builtUpArea !== undefined) updateData.builtUpArea = data.builtUpArea;
   if (data.superBuiltUpArea !== undefined) {
     updateData.superBuiltUpArea = data.superBuiltUpArea;
   }
-  if (
-    data.facingDirection !== undefined ||
-    (data as Record<string, unknown>).facing !== undefined
-  ) {
-    updateData.facingDirection =
-      data.facingDirection ||
-      ((data as Record<string, unknown>).facing as string);
+  if (data.facingDirection !== undefined) {
+    updateData.facingDirection = data.facingDirection;
   }
   if (data.status !== undefined) updateData.status = data.status;
   if (data.basePrice !== undefined) updateData.basePrice = data.basePrice;

@@ -119,7 +119,6 @@ export const taskSchema = z.object({
   dependsOn: z.array(z.string().uuid()).default([]),
   progressPercent: z.number().int().min(0).max(100).default(0),
   color: z.string().nullable().optional(),
-  wbsNumber: z.string().nullable().optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
   deletedAt: z.coerce.date().nullable().optional(),
@@ -167,7 +166,6 @@ export const createTaskSchema = z.object({
     .min(0, "Actual hours cannot be negative")
     .max(10000, "Actual hours cannot exceed 10,000")
     .optional(),
-  wbsNumber: z.string().max(50, "WBS number too long").optional(),
 });
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;

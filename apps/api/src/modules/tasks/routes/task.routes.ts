@@ -470,7 +470,7 @@ export const taskRoutes: FastifyPluginAsync = async (fastify) => {
         tags: taskTags,
         summary: "Update Task",
         description:
-          "Updates task properties including title, status, priority, dates, assignment, estimated hours, and WBS.",
+          "Updates task properties including title, status, priority, dates, assignment, and estimated hours.",
         params: idParamSchema,
         body: updateTaskSchema,
       },

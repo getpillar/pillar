@@ -254,10 +254,10 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
       );
     });
 
-    it("creates bim model with optional description", async () => {
+    it("creates bim model with optional urn", async () => {
       const payload = {
         name: "Building C",
-        description: "Structural model for wing C",
+        urn: "urn:adsk.viewing:fs.file:c-model",
         fileUrl: "https://example.com/c.ifc",
         version: 2,
       };
@@ -301,11 +301,10 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
   });
 
   describe("POST /bim/bim-models/:id/clashes", () => {
-    it("creates bim clash with specified priority", async () => {
+    it("creates bim clash with specified payload", async () => {
       const payload = {
         title: "Duct vs Beam",
         description: "Clash detected at elevation +12ft",
-        priority: "high" as const,
         status: "open" as const,
         x: 10,
         y: 20,
@@ -336,14 +335,13 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
       );
     });
 
-    it("defaults priority to medium when not provided in payload", async () => {
+    it("defaults status to open when not provided in payload", async () => {
       const payload = {
         title: "Pipe vs Conduit",
-        status: "open" as const,
       };
       const expectedWithDefault = {
         ...payload,
-        priority: "medium",
+        status: "open",
       };
       const createdClash = {
         id: "clash-default-id",
@@ -369,13 +367,13 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
       );
     });
 
-    it("rejects with 400 when clash priority is invalid", async () => {
+    it("rejects with 400 when clash status is invalid", async () => {
       const response = await app.inject({
         method: "POST",
         url: `/bim/bim-models/${mockModelId}/clashes`,
         payload: {
-          title: "Invalid priority clash",
-          priority: "urgent",
+          title: "Invalid status clash",
+          status: "urgent",
         },
       });
 
@@ -427,10 +425,7 @@ describe("BIM Routes (Point 1 - Fastify Route Prefix & Tenant Scoping)", () => {
         mockModelId,
         mockTenantId,
         mockUserId,
-        {
-          ...payload,
-          priority: "medium",
-        },
+        payload,
       );
     });
   });

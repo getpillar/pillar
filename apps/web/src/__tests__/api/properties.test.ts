@@ -89,7 +89,7 @@ describe("Properties API Client (Point 2 - Route Mismatch Remediation)", () => {
     });
 
     it("calls POST /towers/:towerId/floors without phantom /properties segment", async () => {
-      const payload: CreateFloorInput = { floorNumber: 1, name: "First Floor" };
+      const payload: CreateFloorInput = { floorNumber: 1, type: "typical" };
       (api.post as Mock).mockResolvedValueOnce({
         data: { data: { id: floorId, ...payload } },
       });
@@ -113,11 +113,11 @@ describe("Properties API Client (Point 2 - Route Mismatch Remediation)", () => {
       );
 
       (api.patch as Mock).mockResolvedValueOnce({
-        data: { id: floorId, name: "Updated Floor" },
+        data: { id: floorId, status: "completed" },
       });
-      await propertiesApi.updateFloor(floorId, { name: "Updated Floor" });
+      await propertiesApi.updateFloor(floorId, { status: "completed" });
       expect(api.patch).toHaveBeenCalledWith(`/floors/${floorId}`, {
-        name: "Updated Floor",
+        status: "completed",
       });
 
       (api.delete as Mock).mockResolvedValueOnce({ data: { success: true } });

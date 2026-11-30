@@ -75,7 +75,6 @@ export const createBimModel = async (
     name: string;
     fileUrl: string;
     version: number;
-    description?: string | null;
     urn?: string | null;
   },
 ) => {
@@ -134,7 +133,6 @@ export const createBimClash = async (
   data: {
     title: string;
     description?: string | null;
-    priority?: string;
     status?: string;
     x?: number | null;
     y?: number | null;
@@ -197,7 +195,6 @@ export const updateBimModel = async (
     name?: string;
     fileUrl?: string;
     version?: number;
-    description?: string | null;
     urn?: string | null;
   },
 ) => {
@@ -299,7 +296,6 @@ export const updateBimClash = async (
   data: {
     title?: string;
     description?: string | null;
-    priority?: string;
     status?: string;
     x?: number | null;
     y?: number | null;

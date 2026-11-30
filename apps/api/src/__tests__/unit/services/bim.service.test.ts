@@ -156,7 +156,7 @@ describe("BimService — Tenant Scoping, Soft Deletion & Lifecycle", () => {
       name: "Architectural Model",
       fileUrl: "https://example.com/arch.ifc",
       version: 1,
-      description: "Initial release",
+      urn: "urn:test-bim-1",
     };
 
     it("creates model, logs activity, invalidates cache, and emits mutation event", async () => {
