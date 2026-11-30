@@ -6,6 +6,7 @@ import axios, {
 } from "axios";
 import { api, _resetRefreshPromiseForTesting } from "@/lib/api/core";
 import { useAuthStore } from "@/features/auth";
+import { useCustomerAuthStore } from "@/features/portals/customer/stores/customerAuth.store";
 
 type InterceptorCallback<T> = (config: T) => T;
 type ErrorInterceptorCallback = (error: unknown) => Promise<unknown>;
@@ -25,6 +26,12 @@ describe("API Core Client", () => {
       accessToken: null,
       currentTenantId: null,
       user: null,
+      isAuthenticated: false,
+    });
+    useCustomerAuthStore.setState({
+      token: null,
+      tenantId: null,
+      customer: null,
       isAuthenticated: false,
     });
   });
@@ -70,6 +77,50 @@ describe("API Core Client", () => {
       expect(modifiedConfig.headers["Idempotency-Key"]).toBe(
         "existing-key-456",
       );
+    });
+
+    it("should attach Customer Token and Tenant ID for /customer/* requests", () => {
+      useCustomerAuthStore.setState({
+        token: "cust-token-abc",
+        tenantId: "cust-tenant-123",
+      });
+      useAuthStore.setState({
+        accessToken: "employee-token-xyz",
+        currentTenantId: "employee-tenant-456",
+      });
+
+      const config = {
+        url: "/customer/dashboard",
+        headers: {},
+      } as unknown as InternalAxiosRequestConfig;
+      const modifiedConfig = requestInterceptor(config);
+
+      expect(modifiedConfig.headers.Authorization).toBe(
+        "Bearer cust-token-abc",
+      );
+      expect(modifiedConfig.headers["X-Tenant-ID"]).toBe("cust-tenant-123");
+    });
+
+    it("should not attach customer token to employee internal requests", () => {
+      useCustomerAuthStore.setState({
+        token: "cust-token-abc",
+        tenantId: "cust-tenant-123",
+      });
+      useAuthStore.setState({
+        accessToken: "employee-token-xyz",
+        currentTenantId: "employee-tenant-456",
+      });
+
+      const config = {
+        url: "/projects",
+        headers: {},
+      } as unknown as InternalAxiosRequestConfig;
+      const modifiedConfig = requestInterceptor(config);
+
+      expect(modifiedConfig.headers.Authorization).toBe(
+        "Bearer employee-token-xyz",
+      );
+      expect(modifiedConfig.headers["X-Tenant-ID"]).toBe("employee-tenant-456");
     });
   });
 
@@ -261,6 +312,29 @@ describe("API Core Client", () => {
 
       await expect(responseErrorHandler(retriedErr)).rejects.toBe(retriedErr);
       expect(axios.post).not.toHaveBeenCalled();
+    });
+
+    it("should not attempt refresh on 401 for /customer/* requests and should invalidate customer session", async () => {
+      useCustomerAuthStore.setState({
+        token: "cust-tok",
+        isAuthenticated: true,
+      });
+      const customerLogoutSpy = vi.spyOn(
+        useCustomerAuthStore.getState(),
+        "logout",
+      );
+
+      const customerErr = {
+        response: { status: 401 },
+        config: {
+          url: "/customer/dashboard",
+          headers: {} as Record<string, string>,
+        },
+      } as AxiosError;
+
+      await expect(responseErrorHandler(customerErr)).rejects.toBe(customerErr);
+      expect(axios.post).not.toHaveBeenCalled();
+      expect(customerLogoutSpy).toHaveBeenCalled();
     });
   });
 });

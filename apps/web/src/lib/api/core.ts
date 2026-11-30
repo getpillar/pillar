@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useAuthStore } from "@/features/auth";
+import { useCustomerAuthStore } from "@/features/portals/customer/stores/customerAuth.store";
 import { enqueueSyncOperation } from "@/lib/offline/sync-queue";
 
 export const api = axios.create({
@@ -9,9 +10,29 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const { accessToken, currentTenantId } = useAuthStore.getState();
-  if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
-  if (currentTenantId) config.headers["X-Tenant-ID"] = currentTenantId;
+  const requestUrl = config.url || "";
+  const isCustomerEndpoint = requestUrl.startsWith("/customer");
+  const isCustomerAuthEndpoint =
+    requestUrl.startsWith("/customer/auth/login") ||
+    requestUrl.startsWith("/customer/auth/register");
+
+  if (isCustomerEndpoint && !isCustomerAuthEndpoint) {
+    const { token, tenantId } = useCustomerAuthStore.getState();
+    if (token && !config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    if (tenantId && !config.headers["X-Tenant-ID"]) {
+      config.headers["X-Tenant-ID"] = tenantId;
+    }
+  } else if (!isCustomerEndpoint) {
+    const { accessToken, currentTenantId } = useAuthStore.getState();
+    if (accessToken && !config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
+    }
+    if (currentTenantId && !config.headers["X-Tenant-ID"]) {
+      config.headers["X-Tenant-ID"] = currentTenantId;
+    }
+  }
 
   // Auto-generate Idempotency-Key for POST mutations if not explicitly provided
   if (
@@ -156,11 +177,15 @@ api.interceptors.response.use(
       const config = error.config;
       const requestUrl = config.url || "";
 
-      // Never attempt refresh for authentication endpoints (prevent loops)
+      // Never attempt refresh for authentication endpoints (prevent loops) or customer portal endpoints
       if (
         requestUrl.includes("/auth/login") ||
-        requestUrl.includes("/auth/refresh")
+        requestUrl.includes("/auth/refresh") ||
+        requestUrl.includes("/customer")
       ) {
+        if (requestUrl.includes("/customer")) {
+          useCustomerAuthStore.getState().logout();
+        }
         return Promise.reject(error);
       }
 

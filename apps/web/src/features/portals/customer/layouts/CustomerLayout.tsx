@@ -1,4 +1,4 @@
-import { Outlet, Link, useLocation } from "react-router-dom";
+import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Building2,
   Home,
@@ -8,6 +8,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCustomerAuthStore } from "@/features/portals/customer/stores/customerAuth.store";
 
 const navItems = [
   { icon: Home, label: "Dashboard", href: "/customer" },
@@ -18,6 +19,13 @@ const navItems = [
 
 export function CustomerLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { customer, logout } = useCustomerAuthStore();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/customer/login", { replace: true });
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950">
@@ -59,8 +67,24 @@ export function CustomerLayout() {
           })}
         </nav>
 
-        <div className="flex items-center gap-4">
-          <button className="flex items-center justify-center rounded-full bg-slate-100 p-2 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-300">
+        <div className="flex items-center gap-3">
+          {customer && (
+            <div className="hidden sm:flex flex-col text-right">
+              <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                {customer.firstName} {customer.lastName}
+              </span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[150px]">
+                {customer.email}
+              </span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="Log out"
+            title="Log out"
+            className="flex items-center justify-center rounded-full bg-slate-100 p-2 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-300"
+          >
             <LogOut className="h-5 w-5" />
           </button>
         </div>
