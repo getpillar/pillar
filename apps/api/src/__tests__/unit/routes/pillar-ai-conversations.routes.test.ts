@@ -67,7 +67,14 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
   const mockTenantId = "tenant-conv-101";
   const mockUserId = "user-conv-202";
-  const mockProjectId = "proj-conv-303";
+  const mockProjectId = "11111111-1111-1111-1111-111111111111";
+  const mockConvId = "22222222-2222-2222-2222-222222222222";
+  const mockNonExistentId = "99999999-9999-9999-9999-999999999999";
+  const mockNewConvId = "33333333-3333-3333-3333-333333333333";
+  const mockDelConvId = "44444444-4444-4444-4444-444444444444";
+  const mockAutoConvId = "55555555-5555-5555-5555-555555555555";
+  const mockStreamConvId = "66666666-6666-6666-6666-666666666666";
+  const mockStreamErrConvId = "77777777-7777-7777-7777-777777777777";
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -98,7 +105,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
     it("returns list of conversations scoped by tenantId and ordered by updatedAt desc", async () => {
       const mockConversations = [
         {
-          id: "conv-1",
+          id: mockConvId,
           tenantId: mockTenantId,
           projectId: mockProjectId,
           userId: mockUserId,
@@ -124,7 +131,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
       const data = res.json();
       expect(data).toHaveProperty("conversations");
       expect(data.conversations).toHaveLength(1);
-      expect(data.conversations[0].id).toBe("conv-1");
+      expect(data.conversations[0].id).toBe(mockConvId);
       expect(data.pagination.total).toBe(1);
       expect(prisma.aIConversation.findMany).toHaveBeenCalledWith({
         where: {
@@ -149,12 +156,12 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
       const res = await app.inject({
         method: "GET",
-        url: "/pillar-ai/conversations/conv-nonexistent",
+        url: `/pillar-ai/conversations/${mockNonExistentId}`,
       });
 
       expect(res.statusCode).toBe(404);
       expect(prisma.aIConversation.findFirst).toHaveBeenCalledWith({
-        where: { id: "conv-nonexistent", tenantId: mockTenantId },
+        where: { id: mockNonExistentId, tenantId: mockTenantId },
         include: {
           messages: {
             orderBy: { createdAt: "asc" },
@@ -165,7 +172,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
     it("returns conversation and its messages ordered by createdAt asc", async () => {
       vi.mocked(prisma.aIConversation.findFirst).mockResolvedValueOnce({
-        id: "conv-1",
+        id: mockConvId,
         tenantId: mockTenantId,
         projectId: mockProjectId,
         title: "Budget Overrun Inquiries",
@@ -174,7 +181,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
         messages: [
           {
             id: "msg-1",
-            conversationId: "conv-1",
+            conversationId: mockConvId,
             tenantId: mockTenantId,
             role: "user",
             content: "What is the cost variance?",
@@ -182,7 +189,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
           },
           {
             id: "msg-2",
-            conversationId: "conv-1",
+            conversationId: mockConvId,
             tenantId: mockTenantId,
             role: "assistant",
             content: "The CPI is currently 0.92.",
@@ -193,12 +200,12 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
       const res = await app.inject({
         method: "GET",
-        url: "/pillar-ai/conversations/conv-1",
+        url: `/pillar-ai/conversations/${mockConvId}`,
       });
 
       expect(res.statusCode).toBe(200);
       const data = res.json();
-      expect(data.id).toBe("conv-1");
+      expect(data.id).toBe(mockConvId);
       expect(data.messages).toHaveLength(2);
       expect(data.messages[0].role).toBe("user");
       expect(data.messages[1].role).toBe("assistant");
@@ -208,7 +215,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
   describe("POST /pillar-ai/conversations", () => {
     it("creates a new conversation with 201 Created and tenantId scoping", async () => {
       vi.mocked(prisma.aIConversation.create).mockResolvedValueOnce({
-        id: "conv-new-123",
+        id: mockNewConvId,
         tenantId: mockTenantId,
         userId: mockUserId,
         projectId: mockProjectId,
@@ -228,7 +235,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
       expect(res.statusCode).toBe(201);
       const data = res.json();
-      expect(data.id).toBe("conv-new-123");
+      expect(data.id).toBe(mockNewConvId);
       expect(prisma.aIConversation.create).toHaveBeenCalledWith({
         data: {
           tenantId: mockTenantId,
@@ -246,7 +253,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
       const res = await app.inject({
         method: "DELETE",
-        url: "/pillar-ai/conversations/conv-delete-missing",
+        url: `/pillar-ai/conversations/${mockNonExistentId}`,
       });
 
       expect(res.statusCode).toBe(404);
@@ -254,31 +261,31 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
     it("deletes messages and conversation cascade safely within tenant boundary", async () => {
       vi.mocked(prisma.aIConversation.findFirst).mockResolvedValueOnce({
-        id: "conv-del-1",
+        id: mockDelConvId,
         tenantId: mockTenantId,
       } as any);
       vi.mocked(prisma.aIMessage.deleteMany).mockResolvedValueOnce({
         count: 5,
       } as any);
       vi.mocked(prisma.aIConversation.delete).mockResolvedValueOnce({
-        id: "conv-del-1",
+        id: mockDelConvId,
       } as any);
 
       const res = await app.inject({
         method: "DELETE",
-        url: "/pillar-ai/conversations/conv-del-1",
+        url: `/pillar-ai/conversations/${mockDelConvId}`,
       });
 
       expect(res.statusCode).toBe(200);
       expect(res.json()).toEqual({
         success: true,
-        conversationId: "conv-del-1",
+        conversationId: mockDelConvId,
       });
       expect(prisma.aIMessage.deleteMany).toHaveBeenCalledWith({
-        where: { conversationId: "conv-del-1", tenantId: mockTenantId },
+        where: { conversationId: mockDelConvId, tenantId: mockTenantId },
       });
       expect(prisma.aIConversation.delete).toHaveBeenCalledWith({
-        where: { id: "conv-del-1" },
+        where: { id: mockDelConvId },
       });
     });
   });
@@ -304,7 +311,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
       try {
         vi.mocked(prisma.aIConversation.create).mockResolvedValueOnce({
-          id: "conv-auto-generated",
+          id: mockAutoConvId,
           tenantId: mockTenantId,
           projectId: mockProjectId,
           userId: mockUserId,
@@ -316,7 +323,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
         vi.mocked(prisma.aIMessage.create)
           .mockResolvedValueOnce({
             id: "msg-user-1",
-            conversationId: "conv-auto-generated",
+            conversationId: mockAutoConvId,
             tenantId: mockTenantId,
             role: "user",
             content: "Analyze CPM schedule on concrete pour",
@@ -324,7 +331,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
           } as any)
           .mockResolvedValueOnce({
             id: "msg-asst-2",
-            conversationId: "conv-auto-generated",
+            conversationId: mockAutoConvId,
             tenantId: mockTenantId,
             role: "assistant",
             content: "Foundation schedule analysis complete. 3 tasks delayed.",
@@ -347,7 +354,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
         expect(res.statusCode).toBe(200);
         const body = res.json();
-        expect(body.conversationId).toBe("conv-auto-generated");
+        expect(body.conversationId).toBe(mockAutoConvId);
         expect(body.messageId).toBe("msg-asst-2");
         expect(body.response).toContain(
           "Foundation schedule analysis complete",
@@ -366,7 +373,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
         // Verify user message was persisted
         expect(prisma.aIMessage.create).toHaveBeenCalledWith({
           data: {
-            conversationId: "conv-auto-generated",
+            conversationId: mockAutoConvId,
             tenantId: mockTenantId,
             role: "user",
             content: "Analyze CPM schedule on concrete pour",
@@ -376,7 +383,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
         // Verify assistant message was persisted
         expect(prisma.aIMessage.create).toHaveBeenCalledWith({
           data: {
-            conversationId: "conv-auto-generated",
+            conversationId: mockAutoConvId,
             tenantId: mockTenantId,
             role: "assistant",
             content: "Foundation schedule analysis complete. 3 tasks delayed.",
@@ -390,7 +397,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
         // Verify conversation updatedAt was refreshed
         expect(prisma.aIConversation.update).toHaveBeenCalledWith({
-          where: { id: "conv-auto-generated" },
+          where: { id: mockAutoConvId },
           data: { updatedAt: expect.any(Date) },
         });
       } finally {
@@ -438,21 +445,21 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
       try {
         vi.mocked(prisma.aIConversation.findFirst).mockResolvedValueOnce({
-          id: "conv-stream-1",
+          id: mockStreamConvId,
           tenantId: mockTenantId,
         } as any);
 
         vi.mocked(prisma.aIMessage.create)
           .mockResolvedValueOnce({
             id: "msg-user-stream",
-            conversationId: "conv-stream-1",
+            conversationId: mockStreamConvId,
             tenantId: mockTenantId,
             role: "user",
             content: "Check delays",
           } as any)
           .mockResolvedValueOnce({
             id: "msg-asst-stream",
-            conversationId: "conv-stream-1",
+            conversationId: mockStreamConvId,
             tenantId: mockTenantId,
             role: "assistant",
             content: "Critical path delay detected.",
@@ -468,7 +475,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
           url: "/pillar-ai/chat",
           payload: {
             projectId: mockProjectId,
-            conversationId: "conv-stream-1",
+            conversationId: mockStreamConvId,
             message: "Check delays",
             stream: true,
           },
@@ -492,7 +499,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
         // Verify assistant message was persisted with full accumulated text and token metrics
         expect(prisma.aIMessage.create).toHaveBeenCalledWith({
           data: {
-            conversationId: "conv-stream-1",
+            conversationId: mockStreamConvId,
             tenantId: mockTenantId,
             role: "assistant",
             content: "Critical path delay detected.",
@@ -506,7 +513,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
         // Verify conversation was updated
         expect(prisma.aIConversation.update).toHaveBeenCalledWith({
-          where: { id: "conv-stream-1" },
+          where: { id: mockStreamConvId },
           data: { updatedAt: expect.any(Date) },
         });
       } finally {
@@ -524,7 +531,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
 
       try {
         vi.mocked(prisma.aIConversation.findFirst).mockResolvedValueOnce({
-          id: "conv-stream-err",
+          id: mockStreamErrConvId,
           tenantId: mockTenantId,
         } as any);
         vi.mocked(prisma.aIMessage.create).mockResolvedValueOnce({
@@ -537,7 +544,7 @@ describe("PillarAI Conversation Persistence Routes Plugin", () => {
           url: "/pillar-ai/chat",
           payload: {
             projectId: mockProjectId,
-            conversationId: "conv-stream-err",
+            conversationId: mockStreamErrConvId,
             message: "Check delays",
             stream: true,
           },
