@@ -26,12 +26,14 @@ import {
   dismissSyncConflict,
   clearSyncConflicts,
   addSyncConflictListener,
+  _resetSyncMutexForTesting,
 } from "@/lib/offline/sync-queue";
 
 describe("Offline Sync Queue Conflict Resolution Suite (Rank 18)", () => {
   beforeEach(() => {
     inMemoryIdb.clear();
     vi.clearAllMocks();
+    _resetSyncMutexForTesting();
   });
 
   it("enqueues an operation with client and base timestamps", async () => {
@@ -216,5 +218,102 @@ describe("Offline Sync Queue Conflict Resolution Suite (Rank 18)", () => {
     await clearSyncConflicts();
     const conflicts = await getSyncConflicts();
     expect(conflicts).toHaveLength(0);
+  });
+
+  it("concurrency mutex prevents duplicate replay of operations during simultaneous sync calls", async () => {
+    // Enqueue 2 operations
+    await enqueueSyncOperation({
+      url: "/tasks/task-1",
+      method: "PATCH",
+      headers: {},
+      data: { title: "Op 1" },
+    });
+    await enqueueSyncOperation({
+      url: "/tasks/task-2",
+      method: "PATCH",
+      headers: {},
+      data: { title: "Op 2" },
+    });
+
+    let activeRequests = 0;
+    let maxConcurrentRequests = 0;
+
+    const mockApiClient = {
+      request: vi.fn().mockImplementation(async () => {
+        activeRequests++;
+        maxConcurrentRequests = Math.max(maxConcurrentRequests, activeRequests);
+        // Small delay to simulate in-flight network call
+        await new Promise((r) => setTimeout(r, 20));
+        activeRequests--;
+        return { data: { success: true } };
+      }),
+    } as unknown as AxiosInstance;
+
+    // Trigger multiple calls concurrently (e.g. online event + user retry click)
+    const [res1, res2, res3] = await Promise.all([
+      processSyncQueue(mockApiClient),
+      processSyncQueue(mockApiClient),
+      processSyncQueue(mockApiClient),
+    ]);
+
+    // All should resolve without error
+    expect(res1).toBeUndefined();
+    expect(res2).toBeUndefined();
+    expect(res3).toBeUndefined();
+
+    // The mock request must be called exactly 2 times (once per operation in queue, NO duplicates)
+    expect(mockApiClient.request).toHaveBeenCalledTimes(2);
+    expect(maxConcurrentRequests).toBe(1); // strictly sequential processing
+
+    // Queue must be completely empty
+    const remainingQueue = await getSyncQueue();
+    expect(remainingQueue).toHaveLength(0);
+  });
+
+  it("reconstructs multipart FormData with multiple files and text fields upon replay", async () => {
+    const blob1 = new Blob(["photo-data-1"], { type: "image/jpeg" });
+    const blob2 = new Blob(["photo-data-2"], { type: "image/jpeg" });
+
+    await enqueueSyncOperation({
+      url: "/inspections/punch-list",
+      method: "POST",
+      headers: {},
+      data: {
+        title: "Punch List Item",
+        category: "Safety",
+      },
+      formDataFields: [
+        { key: "title", value: "Punch List Item" },
+        { key: "category", value: "Safety" },
+      ],
+      files: [
+        { fieldName: "photos", blob: blob1, fileName: "crack1.jpg" },
+        { fieldName: "photos", blob: blob2, fileName: "crack2.jpg" },
+      ],
+    });
+
+    let replayedData: unknown = null;
+    const mockApiClient = {
+      request: vi.fn().mockImplementation(async (config: { data: unknown }) => {
+        replayedData = config.data;
+        return { data: { success: true } };
+      }),
+    } as unknown as AxiosInstance;
+
+    await processSyncQueue(mockApiClient);
+
+    expect(mockApiClient.request).toHaveBeenCalledTimes(1);
+    expect(replayedData).toBeInstanceOf(FormData);
+
+    const formData = replayedData as FormData;
+    expect(formData.get("title")).toBe("Punch List Item");
+    expect(formData.get("category")).toBe("Safety");
+
+    // Both files appended with fieldName "photos"
+    const photos = formData.getAll("photos");
+    expect(photos).toHaveLength(2);
+
+    const remainingQueue = await getSyncQueue();
+    expect(remainingQueue).toHaveLength(0);
   });
 });

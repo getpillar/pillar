@@ -1,17 +1,26 @@
 import { get, update, set } from "idb-keyval";
 import { v4 as uuidv4 } from "uuid";
 
+export interface SyncFileEntry {
+  fieldName: string;
+  blob: Blob;
+  fileName: string;
+}
+
+export interface SyncFormFieldEntry {
+  key: string;
+  value: string;
+}
+
 export interface SyncOperation {
   id: string;
   url: string;
   method: "POST" | "PUT" | "PATCH" | "DELETE";
   headers: Record<string, string>;
-  data?: unknown; // For JSON
-  fileData?: {
-    blob: Blob;
-    fieldName: string;
-    fileName: string;
-  }; // For Form/Multipart data
+  data?: unknown; // For JSON or extracted FormData dictionary
+  fileData?: SyncFileEntry; // Backwards compatibility for single file
+  files?: SyncFileEntry[]; // Multiple files/attachments
+  formDataFields?: SyncFormFieldEntry[]; // All non-file FormData text fields
   createdAt: number;
   retryCount: number;
   clientUpdatedAt?: string;
@@ -263,11 +272,81 @@ export async function clearSyncConflicts(): Promise<void> {
   notifyConflictListeners([]);
 }
 
+let activeSyncPromise: Promise<void> | null = null;
+let pendingSyncRequested = false;
+
+export const _resetSyncMutexForTesting = () => {
+  activeSyncPromise = null;
+  pendingSyncRequested = false;
+};
+
+export const isSyncInProgress = (): boolean => {
+  return activeSyncPromise !== null;
+};
+
 /**
- * Processes the queue sequentially.
- * Used when the application comes back online.
+ * Processes the queue sequentially with an asynchronous concurrency mutex.
+ * Serializes concurrent execution from multiple online events, user clicks, or tabs.
  */
 export async function processSyncQueue(
+  apiClient: import("axios").AxiosInstance,
+): Promise<void> {
+  // If a sync is already running in this execution context, signal that another pass is requested and return active promise
+  if (activeSyncPromise) {
+    pendingSyncRequested = true;
+    return activeSyncPromise;
+  }
+
+  // Cross-tab mutex via Web Locks API when available in browser
+  if (
+    typeof navigator !== "undefined" &&
+    "locks" in navigator &&
+    typeof navigator.locks?.request === "function"
+  ) {
+    activeSyncPromise = (async () => {
+      try {
+        await navigator.locks.request(
+          "pillar-sync-queue-mutex",
+          { ifAvailable: true },
+          async (lock) => {
+            if (!lock) {
+              console.log(
+                "[Offline Sync] Another tab is currently processing the sync queue.",
+              );
+              return;
+            }
+            await runSyncLoop(apiClient);
+          },
+        );
+      } finally {
+        activeSyncPromise = null;
+      }
+    })();
+    return activeSyncPromise;
+  }
+
+  // In-memory mutex for single tab / Node / test environments
+  activeSyncPromise = (async () => {
+    try {
+      await runSyncLoop(apiClient);
+    } finally {
+      activeSyncPromise = null;
+    }
+  })();
+
+  return activeSyncPromise;
+}
+
+async function runSyncLoop(
+  apiClient: import("axios").AxiosInstance,
+): Promise<void> {
+  do {
+    pendingSyncRequested = false;
+    await executeSyncQueue(apiClient);
+  } while (pendingSyncRequested);
+}
+
+async function executeSyncQueue(
   apiClient: import("axios").AxiosInstance,
 ): Promise<void> {
   const queue = await getSyncQueue();
@@ -279,25 +358,53 @@ export async function processSyncQueue(
   queue.sort((a, b) => a.createdAt - b.createdAt);
 
   for (const op of queue) {
+    // Re-verify operation is still in the queue before processing (avoids duplicate processing if dequeued)
+    const currentQueue = await getSyncQueue();
+    if (!currentQueue.some((item) => item.id === op.id)) {
+      continue;
+    }
+
     try {
       let requestData = op.data;
 
-      // Handle Blob/FormData if a file was attached offline
-      if (op.fileData) {
+      const hasFiles = (op.files && op.files.length > 0) || !!op.fileData;
+      const hasFormDataFields =
+        op.formDataFields && op.formDataFields.length > 0;
+
+      // Handle reconstruction of multipart/form-data
+      if (hasFiles || hasFormDataFields) {
         const formData = new FormData();
-        // Append JSON data if any
-        if (op.data && typeof op.data === "object") {
-          const dataObj = op.data as Record<string, string | Blob>;
-          Object.keys(dataObj).forEach((key) => {
-            // eslint-disable-next-line security/detect-object-injection
-            formData.append(key, dataObj[key]);
-          });
+
+        // 1. Reconstruct all non-file text fields
+        if (hasFormDataFields) {
+          for (const field of op.formDataFields!) {
+            formData.append(field.key, field.value);
+          }
+        } else if (op.data && typeof op.data === "object") {
+          const dataObj = op.data as Record<string, unknown>;
+          for (const [key, val] of Object.entries(dataObj)) {
+            if (val !== undefined && val !== null) {
+              if (Array.isArray(val)) {
+                val.forEach((item) => formData.append(key, String(item)));
+              } else {
+                formData.append(key, String(val));
+              }
+            }
+          }
         }
-        formData.append(
-          op.fileData.fieldName,
-          op.fileData.blob,
-          op.fileData.fileName,
-        );
+
+        // 2. Reconstruct all file attachments
+        const filesToAppend =
+          op.files && op.files.length > 0
+            ? op.files
+            : op.fileData
+              ? [op.fileData]
+              : [];
+
+        for (const file of filesToAppend) {
+          formData.append(file.fieldName, file.blob, file.fileName);
+        }
+
         requestData = formData;
       }
 
