@@ -7,6 +7,21 @@ export type CreateWorkerServiceInput = z.input<typeof createWorkerSchema> & {
   tenantId: string;
 };
 
+const formatWorker = <T extends Record<string, unknown> | null>(
+  worker: T,
+): T => {
+  if (!worker) return worker;
+  if ("hourlyRate" in worker) {
+    const rawRate = (worker as { hourlyRate?: unknown }).hourlyRate;
+    return {
+      ...worker,
+      hourlyRate:
+        rawRate !== null && rawRate !== undefined ? Number(rawRate) : undefined,
+    };
+  }
+  return worker;
+};
+
 export const getWorkers = async (
   tenantId: string,
   query: Partial<ListWorkersQuery> = {},
@@ -46,7 +61,7 @@ export const getWorkers = async (
   ]);
 
   return {
-    data: workers,
+    data: workers.map(formatWorker),
     pagination: {
       page,
       limit,
@@ -76,7 +91,7 @@ export const getWorkerById = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
-  return { data: worker };
+  return { data: formatWorker(worker) };
 };
 
 export const createWorker = async (params: CreateWorkerServiceInput) => {
@@ -111,6 +126,10 @@ export const createWorker = async (params: CreateWorkerServiceInput) => {
     classification: classification ?? "journeyman",
     trade: trade ?? null,
     unionLocal: unionLocal ?? null,
+    hourlyRate:
+      hourlyRate !== undefined && hourlyRate !== null
+        ? new Prisma.Decimal(hourlyRate)
+        : null,
     certifications: (certifications ?? []) as Prisma.InputJsonValue,
     status: status ?? "active",
     maxHoursPerWeek: maxHoursPerWeek ?? 40,
@@ -126,7 +145,12 @@ export const createWorker = async (params: CreateWorkerServiceInput) => {
   return {
     data: {
       ...worker,
-      hourlyRate: hourlyRate !== undefined ? Number(hourlyRate) : undefined,
+      hourlyRate:
+        worker.hourlyRate !== null && worker.hourlyRate !== undefined
+          ? Number(worker.hourlyRate)
+          : hourlyRate !== undefined && hourlyRate !== null
+            ? Number(hourlyRate)
+            : undefined,
     },
   };
 };
@@ -140,6 +164,10 @@ export const updateWorker = async (
 
   const prismaData: Prisma.WorkerUpdateManyMutationInput = {};
 
+  if (hourlyRate !== undefined) {
+    prismaData.hourlyRate =
+      hourlyRate !== null ? new Prisma.Decimal(hourlyRate) : null;
+  }
   if (updateFields.name !== undefined) prismaData.name = updateFields.name;
   if (updateFields.employeeId !== undefined)
     prismaData.employeeId = updateFields.employeeId;
@@ -185,10 +213,17 @@ export const updateWorker = async (
   });
 
   return {
-    data: {
-      ...updated,
-      hourlyRate: hourlyRate !== undefined ? Number(hourlyRate) : undefined,
-    },
+    data: updated
+      ? {
+          ...updated,
+          hourlyRate:
+            updated.hourlyRate !== null && updated.hourlyRate !== undefined
+              ? Number(updated.hourlyRate)
+              : hourlyRate !== undefined && hourlyRate !== null
+                ? Number(hourlyRate)
+                : undefined,
+        }
+      : updated,
   };
 };
 

@@ -1,30 +1,35 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   getWorkers,
+  getWorkerById,
   createWorker,
   updateWorker,
   createWorkerSkill,
   deleteWorkerSkill,
 } from "@/modules/labor/services/worker.service.js";
 
-vi.mock("@pillar/database", () => ({
-  prisma: {
-    worker: {
-      findMany: vi.fn(),
-      count: vi.fn(),
-      findFirst: vi.fn(),
-      create: vi.fn(),
-      updateMany: vi.fn(),
+vi.mock("@pillar/database", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    prisma: {
+      worker: {
+        findMany: vi.fn(),
+        count: vi.fn(),
+        findFirst: vi.fn(),
+        create: vi.fn(),
+        updateMany: vi.fn(),
+      },
+      workerSkill: {
+        create: vi.fn(),
+        updateMany: vi.fn(),
+        deleteMany: vi.fn(),
+      },
     },
-    workerSkill: {
-      create: vi.fn(),
-      updateMany: vi.fn(),
-      deleteMany: vi.fn(),
-    },
-  },
-}));
+  };
+});
 
-import { prisma } from "@pillar/database";
+import { prisma, Prisma } from "@pillar/database";
 
 describe("Worker Service — getWorkers pagination", () => {
   const tenantId = "11111111-1111-1111-1111-111111111111";
@@ -118,6 +123,81 @@ describe("Worker Service — getWorkers pagination", () => {
       totalPages: 6,
     });
   });
+
+  it("retrieves workers and formats stored Decimal hourlyRate into numbers", async () => {
+    const mockWorkers = [
+      {
+        id: "worker-1",
+        name: "Worker 1",
+        hourlyRate: new Prisma.Decimal("72.50"),
+        isActive: true,
+      },
+      {
+        id: "worker-2",
+        name: "Worker 2",
+        hourlyRate: null,
+        isActive: true,
+      },
+    ];
+    vi.mocked(prisma.worker.findMany).mockResolvedValue(mockWorkers as never);
+    vi.mocked(prisma.worker.count).mockResolvedValue(2);
+
+    const result = await getWorkers(tenantId, {});
+
+    expect(result.data).toEqual([
+      {
+        id: "worker-1",
+        name: "Worker 1",
+        hourlyRate: 72.5,
+        isActive: true,
+      },
+      {
+        id: "worker-2",
+        name: "Worker 2",
+        hourlyRate: undefined,
+        isActive: true,
+      },
+    ]);
+  });
+});
+
+describe("Worker Service — getWorkerById hourlyRate persistence", () => {
+  const tenantId = "11111111-1111-1111-1111-111111111111";
+  const workerId = "worker-single-1";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns worker with formatted hourlyRate when stored in database", async () => {
+    const mockWorker = {
+      id: workerId,
+      tenantId,
+      name: "Sam Carpenter",
+      role: "Lead Carpenter",
+      hourlyRate: new Prisma.Decimal("85.75"),
+      isActive: true,
+      skills: [],
+      shifts: [],
+    };
+    vi.mocked(prisma.worker.findFirst).mockResolvedValue(mockWorker as never);
+
+    const result = await getWorkerById(workerId, tenantId);
+
+    expect(result).toEqual({
+      data: {
+        ...mockWorker,
+        hourlyRate: 85.75,
+      },
+    });
+  });
+
+  it("returns NOT_FOUND when worker does not exist", async () => {
+    vi.mocked(prisma.worker.findFirst).mockResolvedValue(null);
+
+    const result = await getWorkerById("non-existent", tenantId);
+    expect(result).toEqual({ error: "NOT_FOUND" });
+  });
 });
 
 describe("Worker Service — createWorker type safety & explicit mapping", () => {
@@ -175,6 +255,7 @@ describe("Worker Service — createWorker type safety & explicit mapping", () =>
         email: "alice@example.com",
         phone: "555-1234",
         userId: null,
+        hourlyRate: new Prisma.Decimal("65.50"),
         certifications: [],
         status: "active",
         maxHoursPerWeek: 40,
@@ -235,6 +316,7 @@ describe("Worker Service — createWorker type safety & explicit mapping", () =>
         email: null,
         phone: null,
         userId: null,
+        hourlyRate: null,
         certifications: [],
         status: "active",
         maxHoursPerWeek: 35,
@@ -287,6 +369,7 @@ describe("Worker Service — updateWorker type safety", () => {
         name: "Alice Updated",
         role: "Lead Electrician",
         classification: "foreman",
+        hourlyRate: new Prisma.Decimal(75),
       },
     });
 

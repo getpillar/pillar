@@ -150,6 +150,7 @@ model Worker {
   // apprentice, journeyman, foreman, superintendent
   trade          String? @db.VarChar(100) // electrical, plumbing, carpentry, ironwork, etc.
   unionLocal     String? @db.VarChar(100) // Union affiliation
+  hourlyRate     Decimal? @db.Decimal(10, 2)
 
   // Certifications (stored as JSON for flexibility)
   // [{ name, number, issuedAt, expiresAt }]
