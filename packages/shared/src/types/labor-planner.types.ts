@@ -38,6 +38,7 @@ export const workerSchema = z.object({
   classification: z.string(),
   trade: z.string().nullable().optional(),
   unionLocal: z.string().nullable().optional(),
+  hourlyRate: z.number().or(z.string()).nullable().optional(),
   certifications: z.any(),
   status: z.string(),
   maxHoursPerWeek: z.number(),
