@@ -25,6 +25,7 @@
     "clean": "rm -rf dist .turbo node_modules",
     "lint": "eslint src/ --ext .ts,.tsx",
     "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "types": "./dist/index.d.ts"

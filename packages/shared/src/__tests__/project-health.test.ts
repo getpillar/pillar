@@ -67,14 +67,37 @@ describe("Project Health Calculation", () => {
     expect(result.factors.budget).toBe(0);
   });
 
-  it("should deduct RFI points for overdue and critical overdue", () => {
+  it("should deduct RFI points for total overdue and critical overdue subset", () => {
     const metrics = getBaseMetrics();
-    metrics.rfis.overdue = 2; // -20 points
-    metrics.rfis.criticalOverdue = 1; // -20 points
+    // 3 total overdue RFIs where 1 is critical (2 non-critical = -20, 1 critical = -20)
+    metrics.rfis.overdue = 3;
+    metrics.rfis.criticalOverdue = 1;
 
     const result = calculateProjectHealth(metrics);
 
     expect(result.factors.rfi).toBe(60); // 100 - 40
+  });
+
+  it("should deduct 10 points for non-critical overdue and 20 points for critical overdue without double counting", () => {
+    const singleCriticalOnly = getBaseMetrics();
+    singleCriticalOnly.rfis.overdue = 1;
+    singleCriticalOnly.rfis.criticalOverdue = 1;
+    expect(calculateProjectHealth(singleCriticalOnly).factors.rfi).toBe(80);
+
+    const mixedOverdue = getBaseMetrics();
+    mixedOverdue.rfis.overdue = 2; // 1 non-critical (-10) + 1 critical (-20)
+    mixedOverdue.rfis.criticalOverdue = 1;
+    expect(calculateProjectHealth(mixedOverdue).factors.rfi).toBe(70);
+  });
+
+  it("should clamp non-critical RFI count when criticalOverdue exceeds overdue", () => {
+    const metrics = getBaseMetrics();
+    metrics.rfis.overdue = 0;
+    metrics.rfis.criticalOverdue = 2;
+
+    const result = calculateProjectHealth(metrics);
+
+    expect(result.factors.rfi).toBe(60); // 2 * -20
   });
 
   it("should deduct safety points for incidents", () => {
