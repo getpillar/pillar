@@ -35,6 +35,63 @@ describe("Error Handler", () => {
       );
     });
 
+    app.get("/prisma-p2000", async () => {
+      throw new Prisma.PrismaClientKnownRequestError(
+        "Value too long for column 'title'",
+        { code: "P2000", clientVersion: "5.22.0" },
+      );
+    });
+
+    app.get("/prisma-p2003", async () => {
+      throw new Prisma.PrismaClientKnownRequestError(
+        "Foreign key constraint failed on field 'projectId'",
+        { code: "P2003", clientVersion: "5.22.0" },
+      );
+    });
+
+    app.get("/prisma-p2014", async () => {
+      throw new Prisma.PrismaClientKnownRequestError(
+        "Required relation violation",
+        { code: "P2014", clientVersion: "5.22.0" },
+      );
+    });
+
+    app.get("/prisma-p2024", async () => {
+      throw new Prisma.PrismaClientKnownRequestError(
+        "Timed out fetching a new connection from the connection pool",
+        { code: "P2024", clientVersion: "5.22.0" },
+      );
+    });
+
+    app.get("/prisma-p2034", async () => {
+      throw new Prisma.PrismaClientKnownRequestError(
+        "Transaction failed due to write conflict",
+        { code: "P2034", clientVersion: "5.22.0" },
+      );
+    });
+
+    app.get("/prisma-unknown-code", async () => {
+      throw new Prisma.PrismaClientKnownRequestError(
+        "Sensitive internal SQL error detail",
+        { code: "P9999", clientVersion: "5.22.0" },
+      );
+    });
+
+    app.get("/prisma-validation", async () => {
+      throw new Prisma.PrismaClientValidationError(
+        "Argument where: Unknown field 'secretColumn' on model User",
+        { clientVersion: "5.22.0" },
+      );
+    });
+
+    app.get("/prisma-initialization", async () => {
+      throw new Prisma.PrismaClientInitializationError(
+        "Can't reach database server at postgres://user:pass@10.0.0.5:5432/db",
+        "5.22.0",
+        "P1001",
+      );
+    });
+
     app.get("/jwt", async () => {
       const error = new Error("Unauthorized") as Error & {
         code: string;
@@ -99,6 +156,143 @@ describe("Error Handler", () => {
     const error = response.json().error;
     expect(error.code).toBe("CONFLICT");
     expect(error.message).toContain("already exists");
+  });
+
+  it("should handle Prisma P2000 (Value too long -> 400)", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/prisma-p2000",
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({
+      success: false,
+      error: {
+        code: "BAD_REQUEST",
+        message: "Input value exceeds maximum allowed column length",
+      },
+    });
+  });
+
+  it("should handle Prisma P2003 (Foreign key constraint -> 409)", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/prisma-p2003",
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({
+      success: false,
+      error: {
+        code: "CONFLICT",
+        message: "Foreign key constraint failed",
+      },
+    });
+  });
+
+  it("should handle Prisma P2014 (Relation violation -> 409)", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/prisma-p2014",
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({
+      success: false,
+      error: {
+        code: "CONFLICT",
+        message: "Relation violation",
+      },
+    });
+  });
+
+  it("should handle Prisma P2024 (Connection pool timeout -> 503)", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/prisma-p2024",
+    });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({
+      success: false,
+      error: {
+        code: "SERVICE_UNAVAILABLE",
+        message: "Database connection pool timed out. Please retry.",
+      },
+    });
+  });
+
+  it("should handle Prisma P2034 (Transaction conflict -> 409)", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/prisma-p2034",
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({
+      success: false,
+      error: {
+        code: "CONFLICT",
+        message: "Transaction write conflict. Please retry.",
+      },
+    });
+  });
+
+  it("should sanitize PrismaClientValidationError to 400 without exposing schema internals", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/prisma-validation",
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = response.json();
+    expect(body).toEqual({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Invalid database query parameters",
+      },
+    });
+    expect(body.error.message).not.toContain("secretColumn");
+  });
+
+  it("should sanitize PrismaClientInitializationError to 503 without leaking credentials", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/prisma-initialization",
+    });
+
+    expect(response.statusCode).toBe(503);
+    const body = response.json();
+    expect(body).toEqual({
+      success: false,
+      error: {
+        code: "SERVICE_UNAVAILABLE",
+        message: "Database service unavailable",
+      },
+    });
+    expect(body.error.message).not.toContain("postgres://");
+  });
+
+  it("should obscure unmapped Prisma known request errors as 500 in non-dev mode", async () => {
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/prisma-unknown-code",
+    });
+
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toEqual({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Internal server error",
+      },
+    });
+
+    process.env.NODE_ENV = originalEnv;
   });
 
   it("should handle JWT Unauthorized errors", async () => {

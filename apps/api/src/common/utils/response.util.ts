@@ -97,6 +97,17 @@ export const sendInternalError = (
   });
 };
 
+export const sendServiceUnavailable = (
+  reply: FastifyReply,
+  code: string,
+  message: string,
+) => {
+  return reply.status(503).send({
+    success: false,
+    error: { code, message },
+  });
+};
+
 export const sendNoContent = (reply: FastifyReply) => {
   return reply.status(204).send();
 };
