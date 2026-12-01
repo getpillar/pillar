@@ -9,7 +9,9 @@ export interface ProjectHealthMetrics {
   };
   rfis: {
     open: number;
+    /** Total overdue RFIs (including critical overdue RFIs). */
     overdue: number;
+    /** Subset of overdue RFIs with high or urgent priority. */
     criticalOverdue: number;
   };
   safety: {
@@ -57,11 +59,18 @@ export function calculateProjectHealth(
   }
 
   // 3. RFI Health (20% weight)
-  // Deduct 10 points per overdue RFI, 20 points per critical overdue.
-  let rfiScore = 100;
-  const rfiDeductions =
-    metrics.rfis.overdue * 10 + metrics.rfis.criticalOverdue * 10; // critical gets 10+10
-  rfiScore = Math.max(0, 100 - rfiDeductions);
+  // Deduct 10 points per standard overdue RFI and 20 points per critical overdue RFI.
+  // Callers pass `criticalOverdue` as a subset of `overdue`, so subtract critical
+  // from total overdue (clamped at 0) to prevent double-counting or under-counting
+  // if non-overlapping/out-of-range counts are supplied.
+  const totalOverdueRfis = Math.max(0, metrics.rfis.overdue);
+  const criticalOverdueRfis = Math.max(0, metrics.rfis.criticalOverdue);
+  const nonCriticalOverdueRfis = Math.max(
+    0,
+    totalOverdueRfis - criticalOverdueRfis,
+  );
+  const rfiDeductions = nonCriticalOverdueRfis * 10 + criticalOverdueRfis * 20;
+  const rfiScore = Math.max(0, 100 - rfiDeductions);
 
   // 4. Safety Health (20% weight)
   // Deduct 25 points per high/critical open incident, 50 points per OSHA recordable.
