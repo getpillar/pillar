@@ -169,6 +169,8 @@ model Timecard {
   @@index([projectId])
   @@index([cardDate])
   @@index([status])
+  @@index([tenantId, cardDate])
+  @@index([tenantId, projectId])
   @@map("timecards")
 }
 
