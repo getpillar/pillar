@@ -10,8 +10,13 @@ vi.mock("@pillar/database", () => ({
     worker: {
       findMany: vi.fn(),
       count: vi.fn(),
+      aggregate: vi.fn(),
     },
     shiftAssignment: {
+      findMany: vi.fn(),
+      groupBy: vi.fn(),
+    },
+    project: {
       findMany: vi.fn(),
     },
   },
@@ -34,6 +39,7 @@ vi.mock("@/modules/labor/domain/capacity.rules.js", () => ({
 
 import { prisma } from "@pillar/database";
 import { cacheService } from "@/plugins/cache.plugin.js";
+import { calculateCapacitySummary } from "@/modules/labor/domain/capacity.rules.js";
 
 describe("Capacity Service — Pagination and Query Safety", () => {
   const tenantId = "11111111-1111-1111-1111-111111111111";
@@ -287,21 +293,77 @@ describe("Capacity Service — Pagination and Query Safety", () => {
       });
 
       expect(result.data).toBe(cached);
-      expect(prisma.worker.findMany).not.toHaveBeenCalled();
+      expect(prisma.worker.aggregate).not.toHaveBeenCalled();
     });
 
-    it("computes and returns capacity summary on cache miss", async () => {
+    it("computes capacity summary using PostgreSQL aggregate and groupBy without unbounded findMany", async () => {
       vi.mocked(cacheService.get).mockResolvedValue(null);
-      vi.mocked(prisma.worker.findMany).mockResolvedValue([
-        { id: "w-1", maxHoursPerWeek: 40 },
+      vi.mocked(prisma.worker.aggregate).mockResolvedValue({
+        _count: { _all: 3 },
+        _sum: { maxHoursPerWeek: 120 },
+      } as never);
+      vi.mocked(prisma.shiftAssignment.groupBy).mockResolvedValue([
+        {
+          projectId: "proj-1",
+          workerId: "w-1",
+          _sum: { hoursScheduled: 24 },
+        },
       ] as never);
-      vi.mocked(prisma.shiftAssignment.findMany).mockResolvedValue([] as never);
+      vi.mocked(prisma.project.findMany).mockResolvedValue([
+        { id: "proj-1", name: "Downtown Tower" },
+      ] as never);
 
       const result = await getCapacitySummary(tenantId, {
         startDate: "2026-11-01",
         endDate: "2026-11-07",
+        trade: "Electrical",
       });
 
+      expect(prisma.worker.aggregate).toHaveBeenCalledWith({
+        where: {
+          tenantId,
+          isActive: true,
+          deletedAt: null,
+          trade: "Electrical",
+        },
+        _count: { _all: true },
+        _sum: { maxHoursPerWeek: true },
+      });
+      expect(prisma.shiftAssignment.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          by: ["projectId", "workerId"],
+          where: expect.objectContaining({
+            tenantId,
+            worker: {
+              is: {
+                tenantId,
+                isActive: true,
+                deletedAt: null,
+                trade: "Electrical",
+              },
+            },
+          }),
+          _sum: { hoursScheduled: true },
+        }),
+      );
+      expect(prisma.project.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ["proj-1"] }, tenantId, deletedAt: null },
+        select: { id: true, name: true },
+        take: 1,
+      });
+      expect(calculateCapacitySummary).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workerAggregate: { count: 3, totalMaxHoursPerWeek: 120 },
+          shifts: [
+            {
+              projectId: "proj-1",
+              projectName: "Downtown Tower",
+              workerId: "w-1",
+              hoursScheduled: 24,
+            },
+          ],
+        }),
+      );
       expect(result.data).toEqual({
         date: "2026-11-01 to 2026-11-07",
         totalCapacityHours: 160,

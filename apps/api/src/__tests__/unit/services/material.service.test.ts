@@ -4,6 +4,7 @@ import {
   updateMaterial,
   deleteMaterial,
   getProjectMaterials,
+  getInventorySummary,
   CreateMaterialParams,
 } from "@/modules/inventory/services/material.service.js";
 import { logger } from "@/common/logger.js";
@@ -14,8 +15,12 @@ vi.mock("@pillar/database", () => ({
       findFirst: vi.fn(),
       findMany: vi.fn(),
       count: vi.fn(),
+      aggregate: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+    },
+    materialTransaction: {
+      aggregate: vi.fn(),
     },
   },
   runInTransaction: vi.fn((fn) => fn({})),
@@ -246,6 +251,55 @@ describe("Material Service Unit Tests", () => {
         orderBy: { name: "asc" },
         skip: 0,
         take: 20,
+      });
+    });
+  });
+
+  describe("getInventorySummary (P3-02)", () => {
+    it("computes inventory totals and monthly waste via PostgreSQL aggregates without unbounded findMany", async () => {
+      vi.mocked(prisma.materialItem.aggregate).mockResolvedValue({
+        _count: { _all: 42 },
+        _sum: { totalValue: 18750.5 },
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.materialItem.aggregate>
+      >);
+      vi.mocked(prisma.materialItem.count).mockResolvedValue(6);
+      vi.mocked(prisma.materialTransaction.aggregate)
+        .mockResolvedValueOnce({
+          _sum: { quantity: 15 },
+        } as unknown as Awaited<
+          ReturnType<typeof prisma.materialTransaction.aggregate>
+        >)
+        .mockResolvedValueOnce({
+          _sum: { quantity: -4.5 },
+        } as unknown as Awaited<
+          ReturnType<typeof prisma.materialTransaction.aggregate>
+        >);
+
+      const result = await getInventorySummary(projectId, tenantId);
+
+      expect(prisma.materialItem.findMany).not.toHaveBeenCalled();
+      expect(prisma.materialItem.aggregate).toHaveBeenCalledWith({
+        where: { projectId, tenantId, isActive: true, deletedAt: null },
+        _count: { _all: true },
+        _sum: { totalValue: true },
+      });
+      expect(prisma.materialItem.count).toHaveBeenCalledWith({
+        where: {
+          projectId,
+          tenantId,
+          isActive: true,
+          deletedAt: null,
+          status: { in: ["low_stock", "out_of_stock"] },
+        },
+      });
+      expect(result).toEqual({
+        data: {
+          totalItems: 42,
+          totalValue: 18750.5,
+          lowStockCount: 6,
+          wasteThisMonth: 19.5,
+        },
       });
     });
   });

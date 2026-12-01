@@ -763,6 +763,7 @@ describe("Rank 11: Missing Soft-Delete Filter on findMany and Aggregate Queries"
         id: "proj-1",
         tenantId: "tenant-1",
       } as any);
+      vi.mocked(prisma.projectContact.count).mockResolvedValueOnce(1);
 
       await DirectoryService.getProjectDirectory("proj-1", "tenant-1", {});
       expect(prisma.projectContact.findMany).toHaveBeenCalledWith(

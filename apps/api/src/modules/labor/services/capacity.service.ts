@@ -28,10 +28,6 @@ export const getCapacitySummary = async (
     workersWhere.trade = query.trade;
   }
 
-  const workers = await prisma.worker.findMany({
-    where: workersWhere,
-  });
-
   const shiftWhere: Prisma.ShiftAssignmentWhereInput = {
     tenantId,
     shiftDate: {
@@ -47,27 +43,49 @@ export const getCapacitySummary = async (
   }
 
   if (query.trade) {
-    shiftWhere.workerId = { in: workers.map((w) => w.id) };
+    shiftWhere.worker = {
+      is: workersWhere,
+    };
   }
 
-  const shifts = await prisma.shiftAssignment.findMany({
-    where: shiftWhere,
-    include: {
-      project: { select: { id: true, name: true } },
-    },
-  });
+  const [workerAgg, groupedShifts] = await Promise.all([
+    prisma.worker.aggregate({
+      where: workersWhere,
+      _count: { _all: true },
+      _sum: { maxHoursPerWeek: true },
+    }),
+    prisma.shiftAssignment.groupBy({
+      by: ["projectId", "workerId"],
+      where: shiftWhere,
+      _sum: { hoursScheduled: true },
+    }),
+  ]);
+
+  const projectIds = Array.from(
+    new Set(groupedShifts.map((shift) => shift.projectId)),
+  );
+  const projects =
+    projectIds.length > 0
+      ? await prisma.project.findMany({
+          where: { id: { in: projectIds }, tenantId, deletedAt: null },
+          select: { id: true, name: true },
+          take: projectIds.length,
+        })
+      : [];
+  const projectNameById = new Map(projects.map((p) => [p.id, p.name]));
 
   const result = calculateCapacitySummary({
     startDate,
     endDate,
-    workers: workers.map((w) => ({
-      maxHoursPerWeek: Number(w.maxHoursPerWeek),
-    })),
-    shifts: shifts.map((s) => ({
+    workerAggregate: {
+      count: workerAgg._count._all,
+      totalMaxHoursPerWeek: Number(workerAgg._sum.maxHoursPerWeek ?? 0),
+    },
+    shifts: groupedShifts.map((s) => ({
       projectId: s.projectId,
-      projectName: s.project.name,
+      projectName: projectNameById.get(s.projectId) ?? "Unknown Project",
       workerId: s.workerId,
-      hoursScheduled: Number(s.hoursScheduled),
+      hoursScheduled: Number(s._sum.hoursScheduled ?? 0),
     })),
   });
 

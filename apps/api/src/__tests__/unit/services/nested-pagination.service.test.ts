@@ -38,9 +38,11 @@ vi.mock("@pillar/database", () => ({
     },
     projectContact: {
       findMany: vi.fn(),
+      count: vi.fn(),
     },
     subcontractor: {
       findMany: vi.fn(),
+      count: vi.fn(),
     },
     tenantMembership: {
       findMany: vi.fn(),
@@ -347,6 +349,9 @@ describe("Nested Includes Pagination & Child Collection Endpoints", () => {
   describe("Project Directory & Members Pagination", () => {
     it("getProjectDirectory returns paginated result with pagination metadata", async () => {
       (prisma.project.findFirst as any).mockResolvedValue({ id: "proj-1" });
+      (prisma.projectContact.count as any).mockResolvedValue(1);
+      (prisma.subcontractor.count as any).mockResolvedValue(0);
+      (prisma.projectMember.count as any).mockResolvedValue(1);
       (prisma.projectContact.findMany as any).mockResolvedValue([
         {
           id: "c-1",

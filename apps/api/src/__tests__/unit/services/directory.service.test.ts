@@ -16,11 +16,13 @@ vi.mock("@pillar/database", () => ({
     projectContact: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
+      count: vi.fn(),
       create: vi.fn(),
       updateMany: vi.fn(),
     },
     subcontractor: {
       findMany: vi.fn(),
+      count: vi.fn(),
     },
     projectMember: {
       findMany: vi.fn(),
@@ -61,30 +63,30 @@ describe("Directory Service", () => {
       expect(result).toEqual({ error: "NOT_FOUND" });
     });
 
-    it("enforces deletedAt: null, avoids premature take: 100 truncation, and filters by search", async () => {
+    it("pushes search OR filters and skip/take pagination down to PostgreSQL while enforcing deletedAt: null", async () => {
       vi.mocked(prisma.project.findFirst).mockResolvedValue({
         id: projectId,
       } as unknown as Awaited<ReturnType<typeof prisma.project.findFirst>>);
 
-      const manyContacts = Array.from({ length: 120 }, (_, i) => ({
-        id: `contact-${i}`,
-        name: i === 115 ? "Zelda Architect" : `Contact ${i}`,
-        company: "Design Co",
-        role: "Engineer",
-        email: null,
-        phone: null,
-        address: null,
-        isPrimary: false,
-        notes: null,
-      }));
+      vi.mocked(prisma.projectContact.count).mockResolvedValue(1);
+      vi.mocked(prisma.subcontractor.count).mockResolvedValue(0);
+      vi.mocked(prisma.projectMember.count).mockResolvedValue(0);
 
-      vi.mocked(prisma.projectContact.findMany).mockResolvedValue(
-        manyContacts as unknown as Awaited<
-          ReturnType<typeof prisma.projectContact.findMany>
-        >,
-      );
-      vi.mocked(prisma.subcontractor.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.projectMember.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.projectContact.findMany).mockResolvedValue([
+        {
+          id: "contact-115",
+          name: "Zelda Architect",
+          company: "Design Co",
+          role: "Engineer",
+          email: null,
+          phone: null,
+          address: null,
+          isPrimary: false,
+          notes: null,
+        },
+      ] as unknown as Awaited<
+        ReturnType<typeof prisma.projectContact.findMany>
+      >);
 
       const result = await getProjectDirectory(projectId, tenantId, {
         page: 1,
@@ -92,14 +94,30 @@ describe("Directory Service", () => {
         search: "zelda",
       });
 
-      expect(prisma.subcontractor.findMany).toHaveBeenCalledWith({
-        where: { tenantId, isActive: true, deletedAt: null },
-        orderBy: { companyName: "asc" },
+      const expectedContactWhere = {
+        projectId,
+        tenantId,
+        deletedAt: null,
+        OR: [
+          { name: { contains: "zelda", mode: "insensitive" } },
+          { company: { contains: "zelda", mode: "insensitive" } },
+          { role: { contains: "zelda", mode: "insensitive" } },
+          { email: { contains: "zelda", mode: "insensitive" } },
+        ],
+      };
+
+      expect(prisma.projectContact.count).toHaveBeenCalledWith({
+        where: expectedContactWhere,
       });
       expect(prisma.projectContact.findMany).toHaveBeenCalledWith({
-        where: { projectId, tenantId, deletedAt: null },
+        where: expectedContactWhere,
         orderBy: { name: "asc" },
+        skip: 0,
+        take: 1,
       });
+      // Buckets with 0 matching rows skip unnecessary findMany calls
+      expect(prisma.subcontractor.findMany).not.toHaveBeenCalled();
+      expect(prisma.projectMember.findMany).not.toHaveBeenCalled();
       expect(result).toEqual({
         data: [
           expect.objectContaining({
@@ -108,6 +126,100 @@ describe("Directory Service", () => {
           }),
         ],
         pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      });
+    });
+
+    it("computes cross-bucket skip/take offsets in PostgreSQL across contacts, subcontractors, and members", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+      } as unknown as Awaited<ReturnType<typeof prisma.project.findFirst>>);
+
+      // Total = 12 (8 contacts, 3 subcontractors, 1 member). Page 2 limit 5 => global [5..10):
+      // contacts: skip 5, take 3; subcontractors: skip 0, take 2; members: skip (not queried)
+      vi.mocked(prisma.projectContact.count).mockResolvedValue(8);
+      vi.mocked(prisma.subcontractor.count).mockResolvedValue(3);
+      vi.mocked(prisma.projectMember.count).mockResolvedValue(1);
+
+      vi.mocked(prisma.projectContact.findMany).mockResolvedValue([
+        {
+          id: "c-6",
+          name: "C6",
+          company: null,
+          role: "Arch",
+          email: null,
+          phone: null,
+          address: null,
+          isPrimary: false,
+          notes: null,
+        },
+        {
+          id: "c-7",
+          name: "C7",
+          company: null,
+          role: "Arch",
+          email: null,
+          phone: null,
+          address: null,
+          isPrimary: false,
+          notes: null,
+        },
+        {
+          id: "c-8",
+          name: "C8",
+          company: null,
+          role: "Arch",
+          email: null,
+          phone: null,
+          address: null,
+          isPrimary: false,
+          notes: null,
+        },
+      ] as unknown as Awaited<
+        ReturnType<typeof prisma.projectContact.findMany>
+      >);
+      vi.mocked(prisma.subcontractor.findMany).mockResolvedValue([
+        {
+          id: "s-1",
+          contactName: null,
+          companyName: "Sub 1",
+          trade: "Steel",
+          email: null,
+          phone: null,
+          address: null,
+          notes: null,
+        },
+        {
+          id: "s-2",
+          contactName: null,
+          companyName: "Sub 2",
+          trade: "HVAC",
+          email: null,
+          phone: null,
+          address: null,
+          notes: null,
+        },
+      ] as unknown as Awaited<
+        ReturnType<typeof prisma.subcontractor.findMany>
+      >);
+
+      const result = await getProjectDirectory(projectId, tenantId, {
+        page: 2,
+        limit: 5,
+      });
+
+      expect(prisma.projectContact.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 5, take: 3 }),
+      );
+      expect(prisma.subcontractor.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 0, take: 2 }),
+      );
+      expect(prisma.projectMember.findMany).not.toHaveBeenCalled();
+      expect(result.data).toHaveLength(5);
+      expect(result.pagination).toEqual({
+        page: 2,
+        limit: 5,
+        total: 12,
+        totalPages: 3,
       });
     });
   });

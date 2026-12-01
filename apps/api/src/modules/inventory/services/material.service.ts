@@ -65,34 +65,53 @@ export const getInventorySummary = async (
   projectId: string,
   tenantId: string,
 ) => {
-  const items = await prisma.materialItem.findMany({
-    where: { projectId, tenantId, isActive: true },
-  });
-
   const startOfMonth = new Date();
   startOfMonth.setDate(1);
   startOfMonth.setHours(0, 0, 0, 0);
 
-  const wasteTransactions = await prisma.materialTransaction.findMany({
-    where: {
-      materialItem: { projectId, tenantId },
-      transactionType: "waste",
-      performedAt: { gte: startOfMonth },
-    },
-  });
+  const itemBaseWhere: Prisma.MaterialItemWhereInput = {
+    projectId,
+    tenantId,
+    isActive: true,
+    deletedAt: null,
+  };
 
-  const totalItems = items.length;
-  const totalValue = items.reduce(
-    (sum, item) => sum + (item.totalValue?.toNumber() || 0),
-    0,
-  );
-  const lowStockCount = items.filter(
-    (item) => item.status === "low_stock" || item.status === "out_of_stock",
-  ).length;
-  const wasteThisMonth = wasteTransactions.reduce(
-    (sum, tx) => sum + Math.abs(tx.quantity.toNumber()),
-    0,
-  );
+  const wasteBaseWhere: Prisma.MaterialTransactionWhereInput = {
+    tenantId,
+    deletedAt: null,
+    materialItem: itemBaseWhere,
+    transactionType: "waste",
+    performedAt: { gte: startOfMonth },
+  };
+
+  const [itemAgg, lowStockCount, positiveWasteAgg, negativeWasteAgg] =
+    await Promise.all([
+      prisma.materialItem.aggregate({
+        where: itemBaseWhere,
+        _count: { _all: true },
+        _sum: { totalValue: true },
+      }),
+      prisma.materialItem.count({
+        where: {
+          ...itemBaseWhere,
+          status: { in: ["low_stock", "out_of_stock"] },
+        },
+      }),
+      prisma.materialTransaction.aggregate({
+        where: { ...wasteBaseWhere, quantity: { gte: 0 } },
+        _sum: { quantity: true },
+      }),
+      prisma.materialTransaction.aggregate({
+        where: { ...wasteBaseWhere, quantity: { lt: 0 } },
+        _sum: { quantity: true },
+      }),
+    ]);
+
+  const totalItems = itemAgg._count._all;
+  const totalValue = Number(itemAgg._sum.totalValue ?? 0);
+  const wasteThisMonth =
+    Math.abs(Number(positiveWasteAgg._sum.quantity ?? 0)) +
+    Math.abs(Number(negativeWasteAgg._sum.quantity ?? 0));
 
   return {
     data: { totalItems, totalValue, lowStockCount, wasteThisMonth },
