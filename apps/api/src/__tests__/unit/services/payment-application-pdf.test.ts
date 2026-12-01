@@ -1,123 +1,236 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { prisma } from "@pillar/database";
+import { generatePaymentApplicationPdf } from "@/modules/finance/services/payment-application.service.js";
 
-function resolvePdfParties(payApp: {
-  project: {
-    tenant?: { name: string } | null;
-    contacts?: Array<{ company?: string | null; name?: string | null }> | null;
+const capturedDocDefinitions: any[] = [];
+const mockPdfStream = { pipe: vi.fn(), on: vi.fn(), end: vi.fn() };
+
+vi.mock("pdfmake", () => ({
+  default: class MockPdfPrinter {
+    createPdfKitDocument(docDefinition: unknown) {
+      capturedDocDefinitions.push(docDefinition);
+      return mockPdfStream;
+    }
+  },
+}));
+
+vi.mock("@pillar/database", () => ({
+  prisma: {
+    paymentApplication: {
+      findUnique: vi.fn(),
+    },
+  },
+  runInTransaction: vi.fn(),
+}));
+
+vi.mock("@/common/queues.js", () => ({
+  reportsQueue: { add: vi.fn() },
+}));
+
+vi.mock("@/modules/finance/services/ledger.service.js", () => ({
+  ledgerService: {},
+}));
+
+vi.mock("@/common/utils/sequence.util.js", () => ({
+  generateSequenceInt: vi.fn(),
+}));
+
+function buildPayAppFixture(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "pay-app-1",
+    tenantId: "tenant-1",
+    projectId: "proj-12345678-abcd",
+    applicationNumber: 4,
+    periodEnd: new Date("2026-08-31T00:00:00.000Z"),
+    originalContractSum: 100000,
+    netChangeByChangeOrders: 15000,
+    contractSumToDate: 115000,
+    totalCompletedAndStored: 50000,
+    retainagePercentage: 10,
+    totalRetainage: 5000,
+    totalEarnedLessRetainage: 45000,
+    lessPreviousCertificates: 20000,
+    currentPaymentDue: 25000,
+    balanceToFinish: 70000,
+    deletedAt: null,
+    project: {
+      name: "Northwest Tower",
+      tenant: { name: "Tenant GC Corp" },
+      contacts: [
+        { company: "Horizon Real Estate Trust LLC", name: "David Miller" },
+      ],
+    },
+    subcontractor: {
+      companyName: "Acme Electrical Services LLC",
+      contactName: "Bob Smith",
+    },
+    lineItems: [
+      {
+        description: "Electrical Rough-In",
+        scheduledValue: 60000,
+        workCompletedFromPrevious: 20000,
+        workCompletedThisPeriod: 15000,
+        materialsPresentlyStored: 5000,
+        percentageComplete: 66.7,
+        balanceToFinish: 20000,
+        retainage: 4000,
+      },
+    ],
+    ...overrides,
   };
-  subcontractor?: {
-    companyName?: string | null;
-    contactName?: string | null;
-  } | null;
-}) {
-  const ownerContact = payApp.project.contacts?.[0];
-  const ownerName =
-    ownerContact?.company ||
-    ownerContact?.name ||
-    payApp.project.tenant?.name ||
-    "Project Owner";
-
-  const contractorName =
-    payApp.subcontractor?.companyName ||
-    payApp.subcontractor?.contactName ||
-    payApp.project.tenant?.name ||
-    "General Contractor";
-
-  return { ownerName, contractorName };
 }
 
-describe("Payment Application PDF Generator (Task L-4: Dynamic Owner & Contractor Info)", () => {
-  it("resolves owner name from primary project contact company name", () => {
-    const payApp = {
-      project: {
-        tenant: { name: "Tenant GC Corp" },
-        contacts: [
-          { company: "Horizon Real Estate Trust LLC", name: "David Miller" },
-        ],
-      },
-      subcontractor: {
-        companyName: "Acme Electrical Services LLC",
-        contactName: "Bob Smith",
-      },
-    };
+describe("Payment Application PDF Generator (generatePaymentApplicationPdf)", () => {
+  const tenantId = "tenant-1";
+  const payAppId = "pay-app-1";
 
-    const { ownerName, contractorName } = resolvePdfParties(payApp);
-    expect(ownerName).toBe("Horizon Real Estate Trust LLC");
-    expect(contractorName).toBe("Acme Electrical Services LLC");
+  beforeEach(() => {
+    vi.clearAllMocks();
+    capturedDocDefinitions.length = 0;
   });
 
-  it("resolves owner name from contact person name when company is absent", () => {
-    const payApp = {
-      project: {
-        tenant: { name: "Tenant GC Corp" },
-        contacts: [{ company: null, name: "Sarah Owner" }],
-      },
-      subcontractor: {
-        companyName: null,
-        contactName: "John Contractor",
-      },
-    };
-
-    const { ownerName, contractorName } = resolvePdfParties(payApp);
-    expect(ownerName).toBe("Sarah Owner");
-    expect(contractorName).toBe("John Contractor");
-  });
-
-  it("resolves owner and contractor names from managing tenant when contacts/subcontractors are absent", () => {
-    const payApp = {
-      project: {
-        tenant: { name: "Pillar Builders Group" },
-        contacts: [],
-      },
-      subcontractor: null,
-    };
-
-    const { ownerName, contractorName } = resolvePdfParties(payApp);
-    expect(ownerName).toBe("Pillar Builders Group");
-    expect(contractorName).toBe("Pillar Builders Group");
-  });
-
-  it("falls back to standard default names when all metadata is absent", () => {
-    const payApp = {
-      project: {
-        tenant: null,
-        contacts: null,
-      },
-      subcontractor: null,
-    };
-
-    const { ownerName, contractorName } = resolvePdfParties(payApp);
-    expect(ownerName).toBe("Project Owner");
-    expect(contractorName).toBe("General Contractor");
-  });
-
-  it("generates correct header structure for AIA G702 PDF document definition", () => {
-    const payApp = {
-      applicationNumber: "PA-004",
-      periodEnd: new Date("2026-08-31"),
-      projectId: "proj-12345678-abcd",
-      project: {
-        name: "Northwest Tower",
-        tenant: { name: "BuildCorp Inc" },
-        contacts: [{ company: "Pacific Developers Inc", name: "Alice Lee" }],
-      },
-      subcontractor: {
-        companyName: "Steel Framing Pros",
-        contactName: "Mike Rogers",
-      },
-    };
-
-    const { ownerName, contractorName } = resolvePdfParties(payApp);
-
-    const columnLeft = `TO OWNER: ${ownerName}\nPROJECT: ${payApp.project.name}\nAPPLICATION NO: ${payApp.applicationNumber}`;
-    const columnRight = `FROM CONTRACTOR: ${contractorName}\nPERIOD TO: ${payApp.periodEnd.toISOString().split("T")[0]}\nPROJECT NOS: ${payApp.projectId.slice(0, 8)}`;
-
-    expect(columnLeft).toBe(
-      "TO OWNER: Pacific Developers Inc\nPROJECT: Northwest Tower\nAPPLICATION NO: PA-004",
+  it("returns NOT_FOUND when payment application does not exist or is soft-deleted", async () => {
+    vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValueOnce(null);
+    const missingResult = await generatePaymentApplicationPdf(
+      payAppId,
+      tenantId,
     );
-    expect(columnRight).toBe(
-      "FROM CONTRACTOR: Steel Framing Pros\nPERIOD TO: 2026-08-31\nPROJECT NOS: proj-123",
+    expect(missingResult).toEqual({ error: "NOT_FOUND" });
+    expect(capturedDocDefinitions).toHaveLength(0);
+
+    vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValueOnce(
+      buildPayAppFixture({ deletedAt: new Date("2026-09-01") }) as any,
+    );
+    const deletedResult = await generatePaymentApplicationPdf(
+      payAppId,
+      tenantId,
+    );
+    expect(deletedResult).toEqual({ error: "NOT_FOUND" });
+    expect(capturedDocDefinitions).toHaveLength(0);
+  });
+
+  it("queries with tenant scoping and resolves primary project contact company and subcontractor company", async () => {
+    vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValueOnce(
+      buildPayAppFixture() as any,
+    );
+
+    const result = await generatePaymentApplicationPdf(payAppId, tenantId);
+
+    expect(prisma.paymentApplication.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: payAppId, tenantId },
+        include: expect.objectContaining({
+          project: expect.objectContaining({
+            include: expect.objectContaining({
+              contacts: expect.objectContaining({
+                where: expect.objectContaining({ deletedAt: null }),
+              }),
+            }),
+          }),
+          subcontractor: true,
+          lineItems: true,
+        }),
+      }),
+    );
+
+    expect(result).toEqual({
+      data: {
+        pdfDoc: mockPdfStream,
+        filename: "Payment_Application_4.pdf",
+      },
+    });
+
+    const doc = capturedDocDefinitions[0];
+    const headerColumns = doc.content[1].columns;
+    expect(headerColumns[0].text).toBe(
+      "TO OWNER: Horizon Real Estate Trust LLC\nPROJECT: Northwest Tower\nAPPLICATION NO: 4",
+    );
+    expect(headerColumns[1].text).toBe(
+      "FROM CONTRACTOR: Acme Electrical Services LLC\nPERIOD TO: 2026-08-31\nPROJECT NOS: proj-123",
+    );
+
+    // AIA G702 financial summary rows
+    const summaryBody = doc.content[3].table.body;
+    expect(summaryBody[0]).toEqual(["1. ORIGINAL CONTRACT SUM", "$100000.00"]);
+    expect(summaryBody[1]).toEqual([
+      "2. Net change by Change Orders",
+      "$15000.00",
+    ]);
+    expect(summaryBody[7]).toEqual(["8. CURRENT PAYMENT DUE", "$25000.00"]);
+
+    // Continuation sheet row
+    const continuationBody = doc.content[5].table.body;
+    expect(continuationBody).toHaveLength(2);
+    expect(continuationBody[1]).toEqual([
+      "Electrical Rough-In",
+      "60000.00",
+      "20000.00",
+      "15000.00",
+      "5000.00",
+      "66.7%",
+      "20000.00",
+      "4000.00",
+    ]);
+  });
+
+  it("falls back to contact person name and subcontractor contactName when company names are absent", async () => {
+    vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValueOnce(
+      buildPayAppFixture({
+        project: {
+          name: "Harbor Point",
+          tenant: { name: "Tenant GC Corp" },
+          contacts: [{ company: null, name: "Sarah Owner" }],
+        },
+        subcontractor: {
+          companyName: null,
+          contactName: "John Contractor",
+        },
+      }) as any,
+    );
+
+    await generatePaymentApplicationPdf(payAppId, tenantId);
+
+    const headerColumns = capturedDocDefinitions[0].content[1].columns;
+    expect(headerColumns[0].text).toContain("TO OWNER: Sarah Owner");
+    expect(headerColumns[1].text).toContain("FROM CONTRACTOR: John Contractor");
+  });
+
+  it("falls back to managing tenant name and finally standard defaults when metadata is absent", async () => {
+    vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValueOnce(
+      buildPayAppFixture({
+        project: {
+          name: "Harbor Point",
+          tenant: { name: "Pillar Builders Group" },
+          contacts: [],
+        },
+        subcontractor: null,
+      }) as any,
+    );
+
+    await generatePaymentApplicationPdf(payAppId, tenantId);
+    let headerColumns = capturedDocDefinitions[0].content[1].columns;
+    expect(headerColumns[0].text).toContain("TO OWNER: Pillar Builders Group");
+    expect(headerColumns[1].text).toContain(
+      "FROM CONTRACTOR: Pillar Builders Group",
+    );
+
+    vi.mocked(prisma.paymentApplication.findUnique).mockResolvedValueOnce(
+      buildPayAppFixture({
+        project: {
+          name: "Harbor Point",
+          tenant: null,
+          contacts: null,
+        },
+        subcontractor: null,
+      }) as any,
+    );
+
+    await generatePaymentApplicationPdf(payAppId, tenantId);
+    headerColumns = capturedDocDefinitions[1].content[1].columns;
+    expect(headerColumns[0].text).toContain("TO OWNER: Project Owner");
+    expect(headerColumns[1].text).toContain(
+      "FROM CONTRACTOR: General Contractor",
     );
   });
 });
