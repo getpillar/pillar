@@ -107,6 +107,8 @@ model MaterialItem {
   @@index([category])
   @@index([status])
   @@index([tenantId, deletedAt])
+  @@index([tenantId, vendorId])
+  @@index([tenantId, purchaseOrderId])
   @@map("material_items")
 }
 

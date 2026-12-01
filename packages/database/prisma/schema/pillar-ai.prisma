@@ -44,7 +44,9 @@ model IntelligenceCard {
   @@index([projectId])
   @@index([tenantId, status])
   @@index([projectId, status])
-    @@index([reviewedById])
+  @@index([reviewedById])
+  @@index([status, expiresAt])
+  @@index([tenantId, sourceEventId])
 
   @@map("intelligence_cards")
 }
