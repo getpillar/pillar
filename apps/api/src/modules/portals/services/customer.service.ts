@@ -14,12 +14,11 @@ export const login = async (
     options?: Record<string, unknown>,
   ) => string,
 ) => {
-  const customer = await prisma.customerAccount.findUnique({
+  const customer = await prisma.customerAccount.findFirst({
     where: {
-      tenantId_email: {
-        tenantId,
-        email: input.email.toLowerCase(),
-      },
+      tenantId,
+      email: input.email.toLowerCase(),
+      deletedAt: null,
     },
   });
 
@@ -56,12 +55,11 @@ export const register = async (
   tenantId: string,
   input: CustomerRegisterInput,
 ) => {
-  const existing = await prisma.customerAccount.findUnique({
+  const existing = await prisma.customerAccount.findFirst({
     where: {
-      tenantId_email: {
-        tenantId,
-        email: input.email.toLowerCase(),
-      },
+      tenantId,
+      email: input.email.toLowerCase(),
+      deletedAt: null,
     },
   });
 
@@ -133,8 +131,8 @@ export const getDashboardData = async (
   tenantId: string,
   customerId: string,
 ) => {
-  const customer = await prisma.customerAccount.findUnique({
-    where: { id: customerId, tenantId },
+  const customer = await prisma.customerAccount.findFirst({
+    where: { id: customerId, tenantId, deletedAt: null },
     include: {
       customerBookings: {
         include: {
@@ -162,7 +160,8 @@ export const getDashboardData = async (
   }
 
   const activeBookings = customer.customerBookings.filter(
-    (cb) => cb.booking.status === "booked",
+    (cb) =>
+      !cb.deletedAt && !cb.booking.deletedAt && cb.booking.status === "booked",
   );
 
   // Fetch upcoming milestones for units/projects booked by customer

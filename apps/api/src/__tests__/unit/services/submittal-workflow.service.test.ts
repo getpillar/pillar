@@ -273,4 +273,27 @@ describe("Submittal Workflow Service", () => {
       );
     });
   });
+
+  describe("removeDistribution", () => {
+    it("scopes submittalDistribution deletion by id and tenantId", async () => {
+      const distId = "dist-1";
+      vi.mocked(prisma.submittalDistribution.findFirst).mockResolvedValue({
+        id: distId,
+        tenantId,
+      } as any);
+      vi.mocked(prisma.submittalDistribution.delete).mockResolvedValue({
+        id: distId,
+      } as any);
+
+      const result = await SubmittalWorkflowService.removeDistribution(
+        distId,
+        tenantId,
+      );
+
+      expect(result).toEqual({ data: true });
+      expect(prisma.submittalDistribution.delete).toHaveBeenCalledWith({
+        where: { id: distId, tenantId },
+      });
+    });
+  });
 });

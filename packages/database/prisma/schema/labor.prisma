@@ -187,12 +187,14 @@ model SubcontractorGenome {
   totalProjects Int @default(0)
   totalTasks    Int @default(0)
 
-  lastCalculatedAt DateTime @default(now())
+  lastCalculatedAt DateTime  @default(now())
+  deletedAt        DateTime?
 
   tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   subcontractor Subcontractor @relation(fields: [subcontractorId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([tenantId, deletedAt])
   @@index([overallScore])
   @@map("subcontractor_genomes")
 }

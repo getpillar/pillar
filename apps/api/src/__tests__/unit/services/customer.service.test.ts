@@ -115,8 +115,8 @@ describe("Customer Service — Profile & Authentication", () => {
   });
 
   describe("login", () => {
-    it("returns UNAUTHORIZED when customer account not found or inactive", async () => {
-      (prisma.customerAccount.findUnique as any).mockResolvedValue(null);
+    it("returns UNAUTHORIZED when customer account not found, inactive, or soft-deleted", async () => {
+      (prisma.customerAccount.findFirst as any).mockResolvedValue(null);
       const signJwt = vi.fn();
 
       const result = await CustomerService.login(
@@ -126,11 +126,18 @@ describe("Customer Service — Profile & Authentication", () => {
       );
 
       expect(result.error).toBe("UNAUTHORIZED");
+      expect(prisma.customerAccount.findFirst).toHaveBeenCalledWith({
+        where: {
+          tenantId,
+          email: "missing@example.com",
+          deletedAt: null,
+        },
+      });
       expect(signJwt).not.toHaveBeenCalled();
     });
 
     it("returns UNAUTHORIZED when password hash does not match", async () => {
-      (prisma.customerAccount.findUnique as any).mockResolvedValue({
+      (prisma.customerAccount.findFirst as any).mockResolvedValue({
         id: customerId,
         tenantId,
         email: "customer@example.com",
@@ -151,7 +158,7 @@ describe("Customer Service — Profile & Authentication", () => {
     });
 
     it("updates lastLoginAt and generates customer JWT on successful authentication", async () => {
-      (prisma.customerAccount.findUnique as any).mockResolvedValue({
+      (prisma.customerAccount.findFirst as any).mockResolvedValue({
         id: customerId,
         tenantId,
         email: "customer@example.com",
@@ -186,8 +193,8 @@ describe("Customer Service — Profile & Authentication", () => {
   });
 
   describe("register", () => {
-    it("returns CONFLICT when customer email already exists in tenant", async () => {
-      (prisma.customerAccount.findUnique as any).mockResolvedValue({
+    it("returns CONFLICT when active customer email already exists in tenant", async () => {
+      (prisma.customerAccount.findFirst as any).mockResolvedValue({
         id: "existing-id",
       });
 
@@ -199,11 +206,18 @@ describe("Customer Service — Profile & Authentication", () => {
       });
 
       expect(result.error).toBe("CONFLICT");
+      expect(prisma.customerAccount.findFirst).toHaveBeenCalledWith({
+        where: {
+          tenantId,
+          email: "existing@example.com",
+          deletedAt: null,
+        },
+      });
       expect(prisma.customerAccount.create).not.toHaveBeenCalled();
     });
 
     it("hashes password and creates customer account", async () => {
-      (prisma.customerAccount.findUnique as any).mockResolvedValue(null);
+      (prisma.customerAccount.findFirst as any).mockResolvedValue(null);
       (argon2.hash as any).mockResolvedValue("hashed_password");
       (prisma.customerAccount.create as any).mockResolvedValue({
         id: "new-customer-id",
@@ -233,6 +247,66 @@ describe("Customer Service — Profile & Authentication", () => {
           phone: undefined,
         },
       });
+    });
+  });
+
+  describe("getDashboardData", () => {
+    it("excludes soft-deleted bookings when assembling active bookings", async () => {
+      (prisma.customerAccount.findFirst as any).mockResolvedValue({
+        id: customerId,
+        firstName: "Jane",
+        lastName: "Doe",
+        email: "customer@example.com",
+        customerBookings: [
+          {
+            id: "cb-active",
+            bookingId: "booking-1",
+            deletedAt: null,
+            booking: {
+              id: "booking-1",
+              status: "booked",
+              deletedAt: null,
+              agreementValue: 500000,
+              bookingDate: new Date("2026-01-10T00:00:00Z"),
+              unit: {
+                unitNumber: "A-101",
+                floor: { tower: { projectId: "proj-1" } },
+              },
+            },
+          },
+          {
+            id: "cb-deleted",
+            bookingId: "booking-2",
+            deletedAt: new Date("2026-02-01T00:00:00Z"),
+            booking: {
+              id: "booking-2",
+              status: "booked",
+              deletedAt: null,
+              agreementValue: 400000,
+              bookingDate: new Date("2026-01-12T00:00:00Z"),
+              unit: {
+                unitNumber: "A-102",
+                floor: { tower: { projectId: "proj-2" } },
+              },
+            },
+          },
+        ],
+      });
+      (prisma.constructionMilestone.findMany as any).mockResolvedValue([]);
+
+      const result = await CustomerService.getDashboardData(
+        tenantId,
+        customerId,
+      );
+
+      expect(prisma.customerAccount.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: customerId, tenantId, deletedAt: null },
+        }),
+      );
+      expect(result.error).toBeUndefined();
+      expect(result.data?.bookings).toHaveLength(1);
+      expect(result.data?.bookings[0]?.id).toBe("booking-1");
     });
   });
 });

@@ -160,13 +160,15 @@ model LeadActivity {
   createdById String
   metadata    Json   @default("{}")
 
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
 
   tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   lead      Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
   createdBy User   @relation("LeadActivityCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@index([tenantId])
+  @@index([tenantId, deletedAt])
   @@index([leadId])
   @@index([createdById])
 
@@ -244,6 +246,7 @@ model CustomerAccount {
   lastLoginAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
 
   customerBookings CustomerBooking[]
   tickets          CustomerTicket[]
@@ -251,6 +254,7 @@ model CustomerAccount {
 
   @@unique([tenantId, email])
   @@index([tenantId])
+  @@index([tenantId, deletedAt])
   @@map("customer_accounts")
 }
 
@@ -263,8 +267,10 @@ model CustomerBooking {
   booking           Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
+  deletedAt         DateTime?
 
   @@index([tenantId])
+  @@index([tenantId, deletedAt])
   @@index([customerAccountId])
   @@map("customer_bookings")
 }
@@ -284,10 +290,12 @@ model CustomerTicket {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   resolvedAt        DateTime?
+  deletedAt         DateTime?
 
   messages CustomerTicketMessage[]
 
   @@index([tenantId])
+  @@index([tenantId, deletedAt])
   @@index([customerAccountId])
   @@index([assignedToId])
   @@map("customer_tickets")
