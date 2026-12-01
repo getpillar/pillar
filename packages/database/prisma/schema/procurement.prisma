@@ -10,6 +10,7 @@ model BidPackage {
   status      String    @default("DRAFT") @db.VarChar(50) // DRAFT, OPEN, CLOSED, AWARDED
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
 
   tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -17,9 +18,9 @@ model BidPackage {
   bids    Bid[]
 
   @@index([tenantId, projectId])
+  @@index([tenantId, deletedAt])
   @@index([status])
-    @@index([projectId])
-
+  @@index([projectId])
   @@map("bid_packages")
 }
 

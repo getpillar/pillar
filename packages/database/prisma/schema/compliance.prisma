@@ -353,18 +353,20 @@ model SubmittalApprovalStep {
 }
 
 model SubmittalDistribution {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   tenantId    String
   submittalId String
   userId      String?
-  email       String?  @db.VarChar(255)
-  role        String?  @db.VarChar(100)
-  createdAt   DateTime @default(now())
+  email       String?   @db.VarChar(255)
+  role        String?   @db.VarChar(100)
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
 
   submittal Submittal @relation(fields: [submittalId], references: [id], onDelete: Cascade)
   user      User?     @relation("SubmittalDistributionUser", fields: [userId], references: [id])
 
   @@index([tenantId])
+  @@index([tenantId, deletedAt])
   @@index([submittalId])
   @@index([userId])
   @@map("submittal_distributions")

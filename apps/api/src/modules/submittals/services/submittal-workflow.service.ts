@@ -381,7 +381,7 @@ export const removeDistribution = async (distId: string, tenantId: string) => {
   }
 
   await prisma.submittalDistribution.delete({
-    where: { id: distId },
+    where: { id: distId, tenantId },
   });
 
   return { data: true };

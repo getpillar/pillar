@@ -306,7 +306,10 @@ export const createWarrantyClaim = async (
   }
 
   const ownsUnit = customer.customerBookings.some(
-    (cb) => cb.booking.unitId === input.unitId,
+    (cb) =>
+      !cb.deletedAt &&
+      !cb.booking.deletedAt &&
+      cb.booking.unitId === input.unitId,
   );
   if (!ownsUnit) {
     return {

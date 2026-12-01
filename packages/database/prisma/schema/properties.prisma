@@ -73,18 +73,20 @@ model Unit {
 }
 
 model UnitPricing {
-  id         String   @id @default(uuid())
+  id         String    @id @default(uuid())
   tenantId   String
   unitId     String
-  component  String   @db.VarChar(100) // base, floor-rise, parking, stamp-duty, GST
-  amount     Decimal  @db.Decimal(15, 2)
-  isEditable Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  component  String    @db.VarChar(100) // base, floor-rise, parking, stamp-duty, GST
+  amount     Decimal   @db.Decimal(15, 2)
+  isEditable Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
 
   unit Unit @relation(fields: [unitId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([tenantId, deletedAt])
   @@index([unitId])
   @@map("unit_pricing")
 }
