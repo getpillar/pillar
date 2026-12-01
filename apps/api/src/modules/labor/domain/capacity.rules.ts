@@ -1,7 +1,11 @@
 export interface CapacityInput {
   startDate: Date;
   endDate: Date;
-  workers: Array<{ maxHoursPerWeek: number }>;
+  workers?: Array<{ maxHoursPerWeek: number }>;
+  workerAggregate?: {
+    count: number;
+    totalMaxHoursPerWeek: number;
+  };
   shifts: Array<{
     projectId: string;
     projectName: string;
@@ -42,7 +46,6 @@ export const calculateCapacitySummary = (input: CapacityInput) => {
     projectData.hoursScheduled += shift.hoursScheduled;
   }
 
-  let totalHoursAvailable = 0;
   const msPerDay = 1000 * 60 * 60 * 24;
   const numDays =
     Math.ceil(
@@ -50,12 +53,16 @@ export const calculateCapacitySummary = (input: CapacityInput) => {
     ) + 1;
   const numWorkDays = Math.max(0, numDays);
 
-  for (const worker of input.workers) {
-    totalHoursAvailable += (worker.maxHoursPerWeek / 5) * numWorkDays;
-  }
+  const totalWorkers = input.workerAggregate
+    ? input.workerAggregate.count
+    : (input.workers?.length ?? 0);
+  const totalMaxHoursPerWeek = input.workerAggregate
+    ? input.workerAggregate.totalMaxHoursPerWeek
+    : (input.workers ?? []).reduce((sum, w) => sum + w.maxHoursPerWeek, 0);
+  const totalHoursAvailable = (totalMaxHoursPerWeek / 5) * numWorkDays;
 
   return {
-    totalWorkers: input.workers.length,
+    totalWorkers,
     totalHoursScheduled,
     totalHoursAvailable,
     projects: Array.from(projectsMap.values()).map((p) => ({

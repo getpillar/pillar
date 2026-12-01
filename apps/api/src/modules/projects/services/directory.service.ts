@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { prisma, type Prisma } from "@pillar/database";
 import { PROJECT_MEMBER_ROLES } from "@pillar/shared";
 import { logger } from "@/common/logger.js";
 import { invalidateProjectAccessCache } from "@/plugins/rbac.plugin.js";
@@ -9,6 +9,24 @@ import {
 } from "@/modules/projects/services/projects.util.js";
 
 const VALID_MEMBER_ROLES = new Set<string>(PROJECT_MEMBER_ROLES);
+
+function computeBucketSlice(
+  bucketStart: number,
+  bucketTotal: number,
+  globalSkip: number,
+  globalLimit: number,
+): { skip: number; take: number } {
+  const bucketSkip = Math.max(0, globalSkip - bucketStart);
+  const remainingLimit = Math.max(
+    0,
+    globalSkip + globalLimit - (bucketStart + bucketSkip),
+  );
+  const bucketTake = Math.max(
+    0,
+    Math.min(bucketTotal - bucketSkip, remainingLimit),
+  );
+  return { skip: bucketSkip, take: bucketTake };
+}
 
 export const getProjectDirectory = async (
   projectId: string,
@@ -32,39 +50,118 @@ export const getProjectDirectory = async (
 
   const { page, limit, skip } = normalizePagination(options, { limit: 50 });
   const type = options?.type ?? "all";
-  const search = options?.search?.trim().toLowerCase();
+  const search = options?.search?.trim();
+  const normalizedSearch = search?.toLowerCase();
 
   const fetchContacts = type === "all" || type === "project_contact";
   const fetchSubcontractors = type === "all" || type === "subcontractor";
   const fetchMembers = type === "all" || type === "team_member";
 
-  const [projectContacts, subcontractors, members] = await Promise.all([
+  const contactWhere: Prisma.ProjectContactWhereInput = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+    ...(search
+      ? {
+          OR: [
+            { name: { contains: search, mode: "insensitive" } },
+            { company: { contains: search, mode: "insensitive" } },
+            { role: { contains: search, mode: "insensitive" } },
+            { email: { contains: search, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+
+  const subcontractorWhere: Prisma.SubcontractorWhereInput = {
+    tenantId,
+    isActive: true,
+    deletedAt: null,
+    ...(search
+      ? {
+          OR: [
+            { contactName: { contains: search, mode: "insensitive" } },
+            { companyName: { contains: search, mode: "insensitive" } },
+            { trade: { contains: search, mode: "insensitive" } },
+            { email: { contains: search, mode: "insensitive" } },
+            ...(normalizedSearch && "subcontractor".includes(normalizedSearch)
+              ? [{ trade: null }]
+              : []),
+          ],
+        }
+      : {}),
+  };
+
+  const memberWhere: Prisma.ProjectMemberWhereInput = {
+    projectId,
+    tenantId,
+    deletedAt: null,
+    ...(search && normalizedSearch && !"internal".includes(normalizedSearch)
+      ? {
+          OR: [
+            { role: { contains: search, mode: "insensitive" } },
+            { user: { name: { contains: search, mode: "insensitive" } } },
+            { user: { email: { contains: search, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [contactsTotal, subsTotal, membersTotal] = await Promise.all([
     fetchContacts
-      ? prisma.projectContact.findMany({
-          where: { projectId, tenantId, deletedAt: null },
-          orderBy: { name: "asc" },
-        })
-      : Promise.resolve([]),
+      ? prisma.projectContact.count({ where: contactWhere })
+      : Promise.resolve(0),
     fetchSubcontractors
-      ? prisma.subcontractor.findMany({
-          where: { tenantId, isActive: true, deletedAt: null },
-          orderBy: { companyName: "asc" },
+      ? prisma.subcontractor.count({ where: subcontractorWhere })
+      : Promise.resolve(0),
+    fetchMembers
+      ? prisma.projectMember.count({ where: memberWhere })
+      : Promise.resolve(0),
+  ]);
+
+  const total = contactsTotal + subsTotal + membersTotal;
+  const contactSlice = computeBucketSlice(0, contactsTotal, skip, limit);
+  const subSlice = computeBucketSlice(contactsTotal, subsTotal, skip, limit);
+  const memberSlice = computeBucketSlice(
+    contactsTotal + subsTotal,
+    membersTotal,
+    skip,
+    limit,
+  );
+
+  const [projectContacts, subcontractors, members] = await Promise.all([
+    fetchContacts && contactSlice.take > 0
+      ? prisma.projectContact.findMany({
+          where: contactWhere,
+          orderBy: { name: "asc" },
+          skip: contactSlice.skip,
+          take: contactSlice.take,
         })
       : Promise.resolve([]),
-    fetchMembers
+    fetchSubcontractors && subSlice.take > 0
+      ? prisma.subcontractor.findMany({
+          where: subcontractorWhere,
+          orderBy: { companyName: "asc" },
+          skip: subSlice.skip,
+          take: subSlice.take,
+        })
+      : Promise.resolve([]),
+    fetchMembers && memberSlice.take > 0
       ? prisma.projectMember.findMany({
-          where: { projectId, tenantId, deletedAt: null },
+          where: memberWhere,
           include: {
             user: {
               select: { id: true, name: true, email: true, phone: true },
             },
           },
           orderBy: { user: { name: "asc" } },
+          skip: memberSlice.skip,
+          take: memberSlice.take,
         })
       : Promise.resolve([]),
   ]);
 
-  const allDirectory = [
+  const paginatedDirectory = [
     ...projectContacts.map((c) => ({
       id: c.id,
       type: "project_contact" as const,
@@ -102,17 +199,6 @@ export const getProjectDirectory = async (
       notes: null,
     })),
   ];
-
-  const filteredDirectory = search
-    ? allDirectory.filter((entry) =>
-        [entry.name, entry.company, entry.role, entry.email]
-          .filter(Boolean)
-          .some((val) => String(val).toLowerCase().includes(search)),
-      )
-    : allDirectory;
-
-  const total = filteredDirectory.length;
-  const paginatedDirectory = filteredDirectory.slice(skip, skip + limit);
 
   return {
     data: paginatedDirectory,

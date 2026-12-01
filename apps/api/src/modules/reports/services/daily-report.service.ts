@@ -252,6 +252,8 @@ export const getDailyReportCalendar = async (
       weather: true,
       workersCount: true,
     },
+    orderBy: { reportDate: "asc" },
+    take: 31,
   });
 
   return {
@@ -276,32 +278,55 @@ export const getProjectFieldIntelligenceRollup = async (
     ? new Date(startDateStr)
     : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  const [reports, delays, concretePours, incidents] = await Promise.all([
-    prisma.dailyReport.findMany({
-      where: {
-        projectId,
-        tenantId,
-        reportDate: { gte: start, lte: end },
-        deletedAt: null,
-      },
+  const dailyWhere = {
+    projectId,
+    tenantId,
+    reportDate: { gte: start, lte: end },
+    deletedAt: null,
+  };
+
+  const [
+    dailyAgg,
+    signedOffCount,
+    issueReports,
+    weatherAgg,
+    concreteAgg,
+    safetyIncidentsCount,
+  ] = await Promise.all([
+    prisma.dailyReport.aggregate({
+      where: dailyWhere,
+      _count: { _all: true },
+      _sum: { workersCount: true },
     }),
-    prisma.weatherDelay.findMany({
+    prisma.dailyReport.count({
+      where: { ...dailyWhere, supervisorSignOff: true },
+    }),
+    prisma.dailyReport.findMany({
+      where: { ...dailyWhere, issues: { not: null } },
+      select: { issues: true },
+      orderBy: { reportDate: "desc" },
+      take: 100,
+    }),
+    prisma.weatherDelay.aggregate({
       where: {
         projectId,
         tenantId,
         delayDate: { gte: start, lte: end },
         deletedAt: null,
       },
+      _count: { _all: true },
+      _sum: { hoursLost: true },
     }),
-    prisma.concretePour.findMany({
+    prisma.concretePour.aggregate({
       where: {
         projectId,
         tenantId,
         createdAt: { gte: start, lte: end },
         deletedAt: null,
       },
+      _sum: { volume: true },
     }),
-    prisma.safetyIncident.findMany({
+    prisma.safetyIncident.count({
       where: {
         projectId,
         tenantId,
@@ -311,31 +336,21 @@ export const getProjectFieldIntelligenceRollup = async (
     }),
   ]);
 
-  const totalReportsLogged = reports.length;
-  const signedOffCount = reports.filter((r) => r.supervisorSignOff).length;
+  const totalReportsLogged = dailyAgg._count._all;
   const signOffCompliancePercent =
     totalReportsLogged > 0
       ? Math.round((signedOffCount / totalReportsLogged) * 100)
       : 100;
 
-  const totalWorkerHeadcount = reports.reduce(
-    (acc, r) => acc + (r.workersCount || 0),
-    0,
-  );
+  const totalWorkerHeadcount = Number(dailyAgg._sum.workersCount || 0);
   const estimatedLaborHours = totalWorkerHeadcount * 8;
 
-  const weatherDelayDays = delays.length;
-  const totalHoursLostToWeather = delays.reduce(
-    (acc, d) => acc + Number(d.hoursLost || 0),
-    0,
-  );
+  const weatherDelayDays = weatherAgg._count._all;
+  const totalHoursLostToWeather = Number(weatherAgg._sum.hoursLost || 0);
 
-  const concretePoursVolumeCY = concretePours.reduce(
-    (acc, c) => acc + Number(c.volume || 0),
-    0,
-  );
+  const concretePoursVolumeCY = Number(concreteAgg._sum.volume || 0);
 
-  const majorIssuesLogged = reports
+  const majorIssuesLogged = issueReports
     .map((r) => r.issues)
     .filter((issue): issue is string =>
       Boolean(issue && issue.trim().length > 0),
@@ -354,7 +369,7 @@ export const getProjectFieldIntelligenceRollup = async (
       weatherDelayDays,
       totalHoursLostToWeather,
       concretePoursVolumeCY,
-      safetyIncidentsCount: incidents.length,
+      safetyIncidentsCount,
       majorIssuesLogged,
     },
   };

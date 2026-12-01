@@ -8,15 +8,17 @@ vi.mock("@pillar/database", () => {
     prisma: {
       dailyReport: {
         findMany: vi.fn(),
+        aggregate: vi.fn(),
+        count: vi.fn(),
       },
       weatherDelay: {
-        findMany: vi.fn(),
+        aggregate: vi.fn(),
       },
       concretePour: {
-        findMany: vi.fn(),
+        aggregate: vi.fn(),
       },
       safetyIncident: {
-        findMany: vi.fn(),
+        count: vi.fn(),
       },
       project: {
         findFirst: vi.fn(),
@@ -34,39 +36,46 @@ describe("Field Intelligence Rollup & Executive Summary Service", () => {
   });
 
   describe("getProjectFieldIntelligenceRollup", () => {
-    it("should aggregate multi-day headcount, weather delays, and concrete pours", async () => {
+    it("should aggregate multi-day headcount, weather delays, and concrete pours at the database layer", async () => {
+      vi.mocked(prisma.dailyReport.aggregate).mockResolvedValue({
+        _count: { _all: 2 },
+        _sum: { workersCount: 25 },
+      } as any);
+      vi.mocked(prisma.dailyReport.count).mockResolvedValue(1);
       vi.mocked(prisma.dailyReport.findMany).mockResolvedValue([
-        {
-          id: "dr-1",
-          workersCount: 10,
-          supervisorSignOff: true,
-          issues: "Minor delivery delay",
-        },
-        {
-          id: "dr-2",
-          workersCount: 15,
-          supervisorSignOff: false,
-          issues: null,
-        },
+        { issues: "Minor delivery delay" },
+        { issues: "   " },
       ] as any);
 
-      vi.mocked(prisma.weatherDelay.findMany).mockResolvedValue([
-        { id: "wd-1", hoursLost: 4, fullDayLost: false },
-      ] as any);
+      vi.mocked(prisma.weatherDelay.aggregate).mockResolvedValue({
+        _count: { _all: 1 },
+        _sum: { hoursLost: 4 },
+      } as any);
 
-      vi.mocked(prisma.concretePour.findMany).mockResolvedValue([
-        { id: "cp-1", volume: 150 },
-      ] as any);
+      vi.mocked(prisma.concretePour.aggregate).mockResolvedValue({
+        _sum: { volume: 150 },
+      } as any);
 
-      vi.mocked(prisma.safetyIncident.findMany).mockResolvedValue([
-        { id: "si-1" },
-      ] as any);
+      vi.mocked(prisma.safetyIncident.count).mockResolvedValue(1);
 
       const result = await DailyReportService.getProjectFieldIntelligenceRollup(
         projectId,
         tenantId,
       );
 
+      expect(prisma.dailyReport.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            projectId,
+            tenantId,
+            deletedAt: null,
+            issues: { not: null },
+          }),
+          select: { issues: true },
+          orderBy: { reportDate: "desc" },
+          take: 100,
+        }),
+      );
       expect(result.data.totalReportsLogged).toBe(2);
       expect(result.data.signedOffCount).toBe(1);
       expect(result.data.signOffCompliancePercent).toBe(50);
@@ -75,22 +84,28 @@ describe("Field Intelligence Rollup & Executive Summary Service", () => {
       expect(result.data.totalHoursLostToWeather).toBe(4);
       expect(result.data.concretePoursVolumeCY).toBe(150);
       expect(result.data.safetyIncidentsCount).toBe(1);
-      expect(result.data.majorIssuesLogged).toContain("Minor delivery delay");
+      expect(result.data.majorIssuesLogged).toEqual(["Minor delivery delay"]);
     });
   });
 
   describe("generateExecutiveSummary", () => {
     it("should synthesize field rollup into structured owner weekly report with risk flags", async () => {
-      vi.mocked(prisma.dailyReport.findMany).mockResolvedValue([
-        { id: "dr-1", workersCount: 12, supervisorSignOff: true, issues: null },
-      ] as any);
+      vi.mocked(prisma.dailyReport.aggregate).mockResolvedValue({
+        _count: { _all: 1 },
+        _sum: { workersCount: 12 },
+      } as any);
+      vi.mocked(prisma.dailyReport.count).mockResolvedValue(1);
+      vi.mocked(prisma.dailyReport.findMany).mockResolvedValue([]);
 
-      vi.mocked(prisma.weatherDelay.findMany).mockResolvedValue([
-        { id: "wd-1", hoursLost: 8 },
-      ] as any);
+      vi.mocked(prisma.weatherDelay.aggregate).mockResolvedValue({
+        _count: { _all: 1 },
+        _sum: { hoursLost: 8 },
+      } as any);
 
-      vi.mocked(prisma.concretePour.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.safetyIncident.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.concretePour.aggregate).mockResolvedValue({
+        _sum: { volume: 0 },
+      } as any);
+      vi.mocked(prisma.safetyIncident.count).mockResolvedValue(0);
 
       vi.mocked(prisma.project.findFirst).mockResolvedValue({
         id: projectId,
