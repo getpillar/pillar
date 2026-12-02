@@ -92,7 +92,7 @@ fastify.get("/", async (request, reply) => {
 
 - List queries: 300 seconds (5 minutes)
 - Tenant cache sets: 86400 seconds (24 hours) — auto-expire to prevent indefinite growth
-- Membership cache: 15 seconds (in-memory, not Redis)
+- Membership cache: 15 seconds (Redis-backed with `auth:membership:invalidate` Pub/Sub invalidation; local `TTLCache` fallback in tests/outage)
 
 ## Redis Connection
 

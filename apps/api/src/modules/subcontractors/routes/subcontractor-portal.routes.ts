@@ -13,9 +13,11 @@ import {
   sendNotFound,
   sendUnauthorized,
   sendForbidden,
-  sendTooManyRequests,
 } from "@/common/utils/response.util.js";
-import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
+import {
+  RateLimiter,
+  enforceRateLimit,
+} from "@/common/utils/rate-limiter.util.js";
 
 const portalTags = ["Subcontractor Portal"];
 
@@ -23,6 +25,7 @@ export const portalLoginLimiter = new RateLimiter(
   5,
   60 * 1000,
   "rl:sub-portal:login:",
+  { failClosed: true },
 );
 
 type SubcontractorPortalJwtPayload = {
@@ -46,12 +49,16 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
       },
     },
     async (request, reply) => {
-      if (!(await portalLoginLimiter.check(request.ip))) {
-        return sendTooManyRequests(
+      if (
+        !(await enforceRateLimit(
+          portalLoginLimiter,
+          request.ip,
           reply,
           "TOO_MANY_REQUESTS",
           "Too many login attempts — please try again later",
-        );
+        ))
+      ) {
+        return;
       }
 
       const body = SubcontractorPortalLoginSchema.parse(request.body);

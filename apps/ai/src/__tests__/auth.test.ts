@@ -1,3 +1,4 @@
+import EventEmitter from "node:events";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { authConfig, pillarAIConfig } from "@pillar/config";
 import { Role } from "@pillar/shared";
@@ -8,7 +9,11 @@ import {
   verifyM2MServiceKey,
   membershipCache,
   getTenantMembershipRole,
+  invalidateMembershipCache,
+  aiAuthInvalidationSubscriber,
+  MEMBERSHIP_INVALIDATE_CHANNEL,
 } from "../common/auth.js";
+import { redis } from "../common/redis.js";
 import { buildApp } from "../server.js";
 
 describe("PillarAI Authentication & Authorization System (Phase 1.1)", () => {
@@ -669,6 +674,86 @@ describe("PillarAI Authentication & Authorization System (Phase 1.1)", () => {
       expect(response.statusCode).toBe(403);
       const data = JSON.parse(response.body);
       expect(data.message).toContain("Subcontractor tokens are not allowed");
+    });
+  });
+
+  describe("Unit: Cross-Pod Redis Membership Cache & Pub/Sub Invalidation (ARCH-01)", () => {
+    it("reads/writes membership roles via Redis when connected and deletes/publishes invalidation across pods", async () => {
+      const originalStatus = redis.status;
+      (redis as unknown as { status: string }).status = "ready";
+      const getSpy = vi.spyOn(redis, "get").mockResolvedValueOnce(null);
+      const setSpy = vi.spyOn(redis, "set").mockResolvedValue("OK");
+      const delSpy = vi.spyOn(redis, "del").mockResolvedValue(2);
+      const publishSpy = vi.spyOn(redis, "publish").mockResolvedValue(1);
+      const findSpy = vi
+        .spyOn(prisma.tenantMembership, "findUnique")
+        .mockResolvedValue({ role: "admin" } as unknown as Awaited<
+          ReturnType<typeof prisma.tenantMembership.findUnique>
+        >);
+
+      try {
+        // 1. Cache miss in Redis -> queries DB and writes to Redis
+        const role1 = await getTenantMembershipRole(tenantId1, userId);
+        expect(role1).toBe(Role.Admin);
+        expect(findSpy).toHaveBeenCalledTimes(1);
+        expect(setSpy).toHaveBeenCalledWith(
+          `ai:membership:${userId}:${tenantId1}`,
+          Role.Admin,
+          "EX",
+          15,
+        );
+
+        // 2. Next call hits Redis directly without DB query
+        getSpy.mockResolvedValueOnce(Role.Admin);
+        const role2 = await getTenantMembershipRole(tenantId1, userId);
+        expect(role2).toBe(Role.Admin);
+        expect(findSpy).toHaveBeenCalledTimes(1);
+
+        // 3. Invalidate propagates via Redis DEL + Pub/Sub channel
+        await invalidateMembershipCache(userId, tenantId1);
+        expect(delSpy).toHaveBeenCalledWith(
+          `ai:membership:${userId}:${tenantId1}`,
+          `auth:membership:${userId}:${tenantId1}`,
+        );
+        expect(publishSpy).toHaveBeenCalledWith(
+          MEMBERSHIP_INVALIDATE_CHANNEL,
+          JSON.stringify({ userId, tenantId: tenantId1 }),
+        );
+      } finally {
+        (redis as unknown as { status: string }).status = originalStatus;
+      }
+    });
+
+    it("evicts local fallback membershipCache immediately when receiving Pub/Sub invalidation event", async () => {
+      const mockSub = new EventEmitter() as EventEmitter & {
+        subscribe: ReturnType<typeof vi.fn>;
+        unsubscribe: ReturnType<typeof vi.fn>;
+        quit: ReturnType<typeof vi.fn>;
+      };
+      mockSub.subscribe = vi.fn().mockResolvedValue(1);
+      mockSub.unsubscribe = vi.fn().mockResolvedValue(1);
+      mockSub.quit = vi.fn().mockResolvedValue("OK");
+
+      membershipCache.set(`${userId}:${tenantId1}`, Role.Manager);
+      expect(membershipCache.get(`${userId}:${tenantId1}`)).toBe(Role.Manager);
+
+      await aiAuthInvalidationSubscriber.start({
+        client: mockSub as unknown as Parameters<
+          typeof aiAuthInvalidationSubscriber.start
+        >[0] extends { client?: infer C }
+          ? C
+          : never,
+        force: true,
+      });
+
+      mockSub.emit(
+        "message",
+        MEMBERSHIP_INVALIDATE_CHANNEL,
+        JSON.stringify({ userId, tenantId: tenantId1 }),
+      );
+
+      expect(membershipCache.get(`${userId}:${tenantId1}`)).toBeUndefined();
+      await aiAuthInvalidationSubscriber.stop();
     });
   });
 });

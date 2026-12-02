@@ -6,9 +6,10 @@ import { pillarAIConfig } from "@pillar/config";
 import { randomUUID } from "node:crypto";
 import { classifyMutation } from "@pillar/shared";
 
-// In-memory sliding window cache to deduplicate event bursts on the same entity
+// In-memory sliding window fallback used only when Redis is unavailable or in tests
 const recentEvents = new Map<string, number>();
 const DEDUP_WINDOW_MS = 5_000; // 5-second deduplication window
+const MAX_LOCAL_DEDUP_ENTRIES = 2000;
 
 export function clearRecentEventsForTesting() {
   recentEvents.clear();
@@ -21,6 +22,11 @@ function cleanupExpiredDedupKeys(now: number) {
         recentEvents.delete(key);
       }
     }
+  }
+  while (recentEvents.size > MAX_LOCAL_DEDUP_ENTRIES) {
+    const oldestKey = recentEvents.keys().next().value;
+    if (oldestKey === undefined) break;
+    recentEvents.delete(oldestKey);
   }
 }
 
@@ -46,11 +52,10 @@ export async function classifyAndPublish(
   const dedupKey = `${tenantId}:${projectId || "none"}:${eventType}:${entityId}`;
   const now = Date.now();
 
-  cleanupExpiredDedupKeys(now);
-
   // Multi-tier deduplication (AI-1):
   // 1. Distributed Redis SETNX with 5s TTL across all API cluster nodes
   let isDuplicate = false;
+  let usedDistributedDedup = false;
   try {
     if (redis.status === "ready" || redis.status === "connect") {
       const setNxResult = await redis.set(
@@ -60,6 +65,7 @@ export async function classifyAndPublish(
         5,
         "NX",
       );
+      usedDistributedDedup = true;
       if (!setNxResult) {
         isDuplicate = true;
       }
@@ -68,12 +74,15 @@ export async function classifyAndPublish(
     // Non-fatal: Fail open to local in-memory sliding window on Redis network errors
   }
 
-  // 2. Local in-memory sliding window check
-  const lastSeen = recentEvents.get(dedupKey);
-  if (lastSeen && now - lastSeen < DEDUP_WINDOW_MS) {
-    isDuplicate = true;
+  // 2. Local in-memory sliding window fallback only when Redis is unavailable
+  if (!usedDistributedDedup) {
+    cleanupExpiredDedupKeys(now);
+    const lastSeen = recentEvents.get(dedupKey);
+    if (lastSeen && now - lastSeen < DEDUP_WINDOW_MS) {
+      isDuplicate = true;
+    }
+    recentEvents.set(dedupKey, now);
   }
-  recentEvents.set(dedupKey, now);
 
   if (isDuplicate) {
     logger.debug(

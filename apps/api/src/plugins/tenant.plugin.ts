@@ -2,7 +2,14 @@ import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import fp from "fastify-plugin";
 import { z } from "zod";
 import { tenantContext } from "@pillar/database";
-import { TTLCache } from "@/common/utils/cache.util.js";
+import {
+  membershipCache,
+  invalidateMembershipCache,
+  getCachedMembership,
+  setCachedMembership,
+  authInvalidationSubscriber,
+  type CachedMembership,
+} from "@/common/services/auth-cache.service.js";
 import {
   sendBadRequest,
   sendUnauthorized,
@@ -37,19 +44,14 @@ const PUBLIC_PATHS = [
   "/erp/webhooks",
 ];
 
-interface CachedMembership {
-  role: Role;
-  permissions: Permission[];
-}
-
-// Cache valid tenant memberships for 15 seconds to prevent DB hammering while minimizing stale access
-export const membershipCache = new TTLCache<CachedMembership>(15 * 1000);
-
-export const invalidateMembershipCache = (userId: string, tenantId: string) => {
-  membershipCache.delete(`${userId}:${tenantId}`);
-};
+export { membershipCache, invalidateMembershipCache };
 
 const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
+  await authInvalidationSubscriber.start();
+  fastify.addHook("onClose", async () => {
+    await authInvalidationSubscriber.stop();
+  });
+
   fastify.decorateRequest("tenantId", undefined);
   fastify.decorateRequest("userId", undefined);
   fastify.decorateRequest("userRole", undefined);
@@ -115,10 +117,9 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
       );
       const activeTenantId = tenantHeader || decoded.tenantId;
 
-      const cacheKey = `${decoded.sub}:${activeTenantId}`;
-      let membershipData = isCrossTenant
+      let membershipData: CachedMembership | undefined = isCrossTenant
         ? undefined
-        : membershipCache.get(cacheKey);
+        : await getCachedMembership(decoded.sub, activeTenantId);
 
       if (!membershipData) {
         const membership = await fastify.prisma.tenantMembership.findUnique({
@@ -171,7 +172,11 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
           // Only cache if it's the primary tenant to prevent cache poisoning/staleness
           // across cross-tenant boundary switches.
           if (!isCrossTenant) {
-            membershipCache.set(cacheKey, membershipData);
+            await setCachedMembership(
+              decoded.sub,
+              activeTenantId,
+              membershipData,
+            );
           }
         }
       }

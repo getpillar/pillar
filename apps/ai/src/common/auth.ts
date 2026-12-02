@@ -1,9 +1,12 @@
 import crypto from "node:crypto";
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
+import type { Redis } from "ioredis";
 import { z } from "zod";
-import { authConfig, pillarAIConfig } from "@pillar/config";
+import { authConfig, pillarAIConfig, serverConfig } from "@pillar/config";
 import { prisma, tenantContext } from "@pillar/database";
 import { Role, TTLCache } from "@pillar/shared";
+import { redis, createRedisConnection } from "./redis.js";
+import { logger } from "./logger.js";
 
 export interface DecodedJwtPayload {
   sub: string;
@@ -19,19 +22,153 @@ export interface DecodedJwtPayload {
  */
 export const PUBLIC_PATHS = ["/health"];
 
+export const MEMBERSHIP_CACHE_TTL_SECONDS = 15;
+export const MEMBERSHIP_INVALIDATE_CHANNEL = "auth:membership:invalidate";
+
 /**
- * In-memory TTL cache for user tenant membership roles to prevent
- * excessive database queries on high-frequency AI endpoints.
+ * Local in-memory TTL cache retained exclusively for unit test execution and
+ * graceful degradation if Redis is temporarily unavailable.
+ * In normal production operation, Redis serves as the shared cache across replicas.
  */
+export const membershipCache = new TTLCache<Role>(
+  MEMBERSHIP_CACHE_TTL_SECONDS * 1000,
+);
 
-export const membershipCache = new TTLCache<Role>(15 * 1000);
+const getAiMembershipKey = (userId: string, tenantId: string): string =>
+  `ai:membership:${userId}:${tenantId}`;
 
-export function invalidateMembershipCache(
+const getApiMembershipKey = (userId: string, tenantId: string): string =>
+  `auth:membership:${userId}:${tenantId}`;
+
+function isRedisReady(): boolean {
+  return Boolean(
+    redis && (redis.status === "ready" || redis.status === "connect"),
+  );
+}
+
+export async function invalidateMembershipCache(
   userId: string,
   tenantId: string,
-): void {
-  membershipCache.delete(`${userId}:${tenantId}`);
+): Promise<void> {
+  if (tenantId === "*") {
+    membershipCache.clear();
+  } else {
+    membershipCache.delete(`${userId}:${tenantId}`);
+  }
+
+  if (isRedisReady()) {
+    try {
+      const ops: Promise<unknown>[] = [
+        redis.publish(
+          MEMBERSHIP_INVALIDATE_CHANNEL,
+          JSON.stringify({ userId, tenantId }),
+        ),
+      ];
+      if (tenantId !== "*") {
+        ops.push(
+          redis.del(
+            getAiMembershipKey(userId, tenantId),
+            getApiMembershipKey(userId, tenantId),
+          ),
+        );
+      }
+      await Promise.allSettled(ops);
+    } catch (err) {
+      logger.warn(
+        { err, userId, tenantId },
+        "[PillarAI Auth] Failed to propagate membership invalidation to Redis",
+      );
+    }
+  }
 }
+
+class AiAuthInvalidationSubscriber {
+  private subscriber: Redis | null = null;
+  private ownsClient = false;
+  private activeSubscribers = 0;
+
+  private handleMessage = (channel: string, message: string): void => {
+    if (channel !== MEMBERSHIP_INVALIDATE_CHANNEL) return;
+    try {
+      const parsed = JSON.parse(message) as {
+        userId?: string;
+        tenantId?: string;
+        profileOnly?: boolean;
+      };
+      if (!parsed.userId || parsed.profileOnly) return;
+
+      if (parsed.tenantId === "*") {
+        membershipCache.clear();
+      } else if (parsed.tenantId) {
+        membershipCache.delete(`${parsed.userId}:${parsed.tenantId}`);
+      }
+    } catch (err) {
+      logger.warn(
+        { err, message },
+        "[PillarAI Auth] Failed to parse membership invalidation message",
+      );
+    }
+  };
+
+  public async start(options?: {
+    client?: Redis;
+    force?: boolean;
+  }): Promise<void> {
+    this.activeSubscribers++;
+    if (this.subscriber) return;
+
+    const isTest = serverConfig.isTest || process.env.VITEST === "true";
+    if (isTest && !options?.force && !options?.client) {
+      return;
+    }
+
+    this.ownsClient = !options?.client;
+    const client = options?.client ?? createRedisConnection();
+    this.subscriber = client;
+
+    client.on("message", this.handleMessage);
+    client.on("ready", () => {
+      void client.subscribe(MEMBERSHIP_INVALIDATE_CHANNEL).catch((err) => {
+        logger.warn({ err }, "[PillarAI Auth] Failed to resubscribe on ready");
+      });
+    });
+
+    try {
+      await client.subscribe(MEMBERSHIP_INVALIDATE_CHANNEL);
+    } catch (err) {
+      logger.warn(
+        { err },
+        "[PillarAI Auth] Failed to subscribe to membership invalidation channel",
+      );
+    }
+  }
+
+  public async stop(): Promise<void> {
+    this.activeSubscribers = Math.max(0, this.activeSubscribers - 1);
+    if (this.activeSubscribers > 0 || !this.subscriber) return;
+
+    const client = this.subscriber;
+    this.subscriber = null;
+
+    client.off?.("message", this.handleMessage);
+    try {
+      await client.unsubscribe(MEMBERSHIP_INVALIDATE_CHANNEL);
+    } catch {
+      // ignore
+    }
+
+    if (this.ownsClient && typeof client.quit === "function") {
+      try {
+        await client.quit();
+      } catch {
+        // ignore
+      }
+    }
+    this.ownsClient = false;
+  }
+}
+
+export const aiAuthInvalidationSubscriber = new AiAuthInvalidationSubscriber();
 
 /**
  * Pure cryptographic verification of an HS256 JWT using Node.js crypto.
@@ -163,16 +300,36 @@ export function verifyM2MServiceKey(providedKey: string): boolean {
 }
 
 /**
- * Fetches the user's role in the given tenant with 15-second TTL caching.
+ * Fetches the user's role in the given tenant with 15-second Redis-primary caching
+ * (falling back to local TTLCache only in tests or Redis outage).
  */
 export async function getTenantMembershipRole(
   tenantId: string,
   userId: string,
 ): Promise<Role | null> {
   const cacheKey = `${userId}:${tenantId}`;
-  const cachedRole = membershipCache.get(cacheKey);
-  if (cachedRole) {
-    return cachedRole;
+
+  if (isRedisReady()) {
+    try {
+      const redisRole = await redis.get(getAiMembershipKey(userId, tenantId));
+      if (redisRole) {
+        return redisRole as Role;
+      }
+    } catch (err) {
+      logger.warn(
+        { err, tenantId, userId },
+        "[PillarAI Auth] Redis GET failed for membership cache; falling back to local cache",
+      );
+      const localRole = membershipCache.get(cacheKey);
+      if (localRole) {
+        return localRole;
+      }
+    }
+  } else {
+    const cachedRole = membershipCache.get(cacheKey);
+    if (cachedRole) {
+      return cachedRole;
+    }
   }
 
   const membership = await prisma.tenantMembership.findUnique({
@@ -192,6 +349,23 @@ export async function getTenantMembershipRole(
   }
 
   const role = membership.role as Role;
+  if (isRedisReady()) {
+    try {
+      await redis.set(
+        getAiMembershipKey(userId, tenantId),
+        role,
+        "EX",
+        MEMBERSHIP_CACHE_TTL_SECONDS,
+      );
+      return role;
+    } catch (err) {
+      logger.warn(
+        { err, tenantId, userId },
+        "[PillarAI Auth] Redis SET failed for membership cache; storing in local fallback cache",
+      );
+    }
+  }
+
   membershipCache.set(cacheKey, role);
   return role;
 }
@@ -206,6 +380,11 @@ declare module "fastify" {
 }
 
 const aiAuthPluginAsync: FastifyPluginAsync = async (fastify) => {
+  await aiAuthInvalidationSubscriber.start();
+  fastify.addHook("onClose", async () => {
+    await aiAuthInvalidationSubscriber.stop();
+  });
+
   fastify.decorateRequest("tenantId", undefined);
   fastify.decorateRequest("userId", undefined);
   fastify.decorateRequest("userRole", undefined);

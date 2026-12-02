@@ -159,6 +159,33 @@ describe("PillarAI Publisher Service & Deduplication (AI-1)", () => {
     expect(queueSpy).not.toHaveBeenCalled();
   });
 
+  it("does not rely on local recentEvents cache when distributed Redis SETNX succeeds", async () => {
+    const outboxSpy = vi.spyOn(prisma.domainEventOutbox, "create");
+
+    redis.status = "ready";
+    vi.mocked(redis.set).mockResolvedValue("OK");
+
+    // First call acquires Redis SETNX lock
+    await classifyAndPublish(
+      "Task",
+      "update",
+      { id: "task-dist-1", projectId: "proj-1", status: "delayed" },
+      "tenant-redis",
+      "user-1",
+    );
+    expect(outboxSpy).toHaveBeenCalledTimes(1);
+
+    // Second call simulates Redis TTL expired (Redis returns "OK" again) -> must NOT be blocked by local Map
+    await classifyAndPublish(
+      "Task",
+      "update",
+      { id: "task-dist-1", projectId: "proj-1", status: "delayed" },
+      "tenant-redis",
+      "user-1",
+    );
+    expect(outboxSpy).toHaveBeenCalledTimes(2);
+  });
+
   it("correctly uses oldData to detect due date extension mutations", async () => {
     const outboxSpy = vi.spyOn(prisma.domainEventOutbox, "create");
     const queueSpy = vi.spyOn(pillarAIQueue, "add");

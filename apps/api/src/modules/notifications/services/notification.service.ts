@@ -5,7 +5,7 @@ import {
   type NotificationPreference,
 } from "@pillar/database";
 import { ensureNotificationPreference } from "@/common/integrations/notifications.js";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Redis } from "ioredis";
 import { redis, createRedisConnection } from "@/common/redis.js";
 import { logger } from "@/common/logger.js";
@@ -466,9 +466,15 @@ export interface SSEConnectionAdmission {
   reason?: "USER_LIMIT_EXCEEDED" | "GLOBAL_LIMIT_EXCEEDED";
 }
 
+export interface DistributedSSEConnectionResult extends SSEConnectionAdmission {
+  release?: () => Promise<void>;
+}
+
+const DEFAULT_SSE_LEASE_TTL_MS = 31 * 60 * 1000;
+
 /**
- * Tracks and limits concurrent SSE connections per user and across the server
- * to prevent connection pool and memory exhaustion.
+ * Tracks and limits concurrent SSE connections per user (distributed across pods via Redis ZSET
+ * with automatic TTL lease expiry) and globally per process instance (to protect local FD/socket capacity).
  */
 export class SSEConnectionManager {
   private userConnectionCounts = new Map<string, number>();
@@ -508,6 +514,69 @@ export class SSEConnectionManager {
         this.userConnectionCounts.set(userId, count - 1);
       }
       this.totalConnections = Math.max(0, this.totalConnections - 1);
+    };
+  }
+
+  /**
+   * Acquires both local process-capacity admission and cluster-wide per-user SSE slot in Redis.
+   * Falls back to local admission tracking when Redis is unavailable or in unit tests.
+   */
+  public async acquireDistributedConnection(
+    userId: string,
+    ttlMs = DEFAULT_SSE_LEASE_TTL_MS,
+  ): Promise<DistributedSSEConnectionResult> {
+    const localAdmission = this.canConnect(userId);
+    if (!localAdmission.allowed) {
+      return localAdmission;
+    }
+
+    const isRedisReady =
+      redis &&
+      (redis.status === "ready" || redis.status === "connect") &&
+      typeof redis.zremrangebyscore === "function";
+
+    if (isRedisReady) {
+      const key = `sse:user:connections:${userId}`;
+      const connectionId = randomUUID();
+      const now = Date.now();
+
+      try {
+        await redis.zremrangebyscore(key, "-inf", now);
+        const clusterCount = await redis.zcard(key);
+        if (clusterCount >= this.maxConnectionsPerUser) {
+          return { allowed: false, reason: "USER_LIMIT_EXCEEDED" };
+        }
+
+        await redis.zadd(key, now + ttlMs, connectionId);
+        await redis.pexpire(key, ttlMs);
+
+        const releaseLocal = this.trackConnection(userId);
+        let released = false;
+        return {
+          allowed: true,
+          release: async () => {
+            if (released) return;
+            released = true;
+            releaseLocal();
+            if (redis.status === "ready" || redis.status === "connect") {
+              await redis.zrem(key, connectionId).catch(() => {});
+            }
+          },
+        };
+      } catch (err) {
+        logger.warn(
+          { err, userId },
+          "[SSEConnectionManager] Redis distributed tracking failed; falling back to local tracking",
+        );
+      }
+    }
+
+    const releaseLocal = this.trackConnection(userId);
+    return {
+      allowed: true,
+      release: async () => {
+        releaseLocal();
+      },
     };
   }
 
