@@ -1,7 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import { Role } from "@pillar/shared";
-import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
+import {
+  RateLimiter,
+  enforceRateLimit,
+} from "@/common/utils/rate-limiter.util.js";
 import { hashToken, parseDurationToMs } from "@/common/utils/token.util.js";
 import { redis } from "@/common/redis.js";
 import { serverConfig, authConfig } from "@pillar/config";
@@ -27,7 +30,6 @@ import {
   sendUnauthorized,
   sendForbidden,
   sendConflict,
-  sendTooManyRequests,
 } from "@/common/utils/response.util.js";
 
 export const isSecureCookie = (env?: string): boolean => {
@@ -61,12 +63,14 @@ const loginBruteForceLimiter = new RateLimiter(
   5,
   5 * 60 * 1000,
   "rl:auth:login:",
-); // 5 attempts per 5 minutes per IP
+  { failClosed: true },
+); // 5 attempts per 5 minutes per IP (fails closed with 503 if Redis unavailable)
 const passwordResetLimiter = new RateLimiter(
   5,
   10 * 60 * 1000,
   "rl:auth:password-reset:",
-); // 5 reset requests per 10 minutes per IP
+  { failClosed: true },
+); // 5 reset requests per 10 minutes per IP (fails closed with 503 if Redis unavailable)
 
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.setValidatorCompiler(validatorCompiler);
@@ -146,12 +150,16 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      if (!(await loginBruteForceLimiter.check(request.ip))) {
-        return sendTooManyRequests(
+      if (
+        !(await enforceRateLimit(
+          loginBruteForceLimiter,
+          request.ip,
           reply,
           "TOO_MANY_REQUESTS",
           "Too many login attempts — please try again later",
-        );
+        ))
+      ) {
+        return;
       }
 
       const body = loginSchema.parse(request.body);
@@ -599,12 +607,16 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      if (!(await passwordResetLimiter.check(request.ip))) {
-        return sendTooManyRequests(
+      if (
+        !(await enforceRateLimit(
+          passwordResetLimiter,
+          request.ip,
           reply,
           "TOO_MANY_REQUESTS",
           "Too many password reset attempts. Please try again later.",
-        );
+        ))
+      ) {
+        return;
       }
 
       const body = forgotPasswordSchema.parse(request.body);
@@ -633,12 +645,16 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      if (!(await passwordResetLimiter.check(request.ip))) {
-        return sendTooManyRequests(
+      if (
+        !(await enforceRateLimit(
+          passwordResetLimiter,
+          request.ip,
           reply,
           "TOO_MANY_REQUESTS",
           "Too many password reset attempts. Please try again later.",
-        );
+        ))
+      ) {
+        return;
       }
 
       const body = resetPasswordSchema.parse(request.body);

@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
+import {
+  RateLimiter,
+  enforceRateLimit,
+} from "@/common/utils/rate-limiter.util.js";
+import { ServiceUnavailableError } from "@/common/errors.js";
 import { redis } from "@/common/redis.js";
 
 vi.mock("@/common/redis.js", () => ({
@@ -207,6 +211,66 @@ describe("RateLimiter", () => {
       expect(redis.del).toHaveBeenCalledWith("rl:auth:login:203.0.113.50");
       // Verify redis.del was NOT called on the jwtLimiter key
       expect(redis.del).not.toHaveBeenCalledWith("rl:auth:jwt:203.0.113.50");
+    });
+
+    it("fails closed with ServiceUnavailableError on Redis error when failClosed is true, while fail-open limiter returns true", async () => {
+      const authLimiter = new RateLimiter(5, 60000, "rl:auth:login:", {
+        isTest: false,
+        isDev: false,
+        failClosed: true,
+      });
+      const jwtLimiter = new RateLimiter(2000, 60000, "rl:auth:jwt:", {
+        isTest: false,
+        isDev: false,
+        failClosed: false,
+      });
+
+      vi.mocked(redis.incr).mockRejectedValue(new Error("Redis unavailable"));
+
+      await expect(authLimiter.check("198.51.100.1")).rejects.toThrow(
+        ServiceUnavailableError,
+      );
+      await expect(jwtLimiter.check("198.51.100.1")).resolves.toBe(true);
+    });
+
+    it("enforceRateLimit sends 429 on limit exceeded and 503 on fail-closed Redis outage", async () => {
+      const authLimiter = new RateLimiter(1, 60000, "rl:auth:login:", {
+        isTest: false,
+        isDev: false,
+        failClosed: true,
+      });
+
+      const makeMockReply = () => {
+        const send = vi.fn();
+        const status = vi.fn(() => ({ send }));
+        return { status, send };
+      };
+
+      // 1. Over limit -> 429
+      vi.mocked(redis.incr).mockResolvedValueOnce(2);
+      const reply429 = makeMockReply();
+      const allowed1 = await enforceRateLimit(
+        authLimiter,
+        "198.51.100.2",
+        reply429 as never,
+        "TOO_MANY_REQUESTS",
+        "Too many attempts",
+      );
+      expect(allowed1).toBe(false);
+      expect(reply429.status).toHaveBeenCalledWith(429);
+
+      // 2. Redis down -> 503
+      vi.mocked(redis.incr).mockRejectedValueOnce(new Error("Redis down"));
+      const reply503 = makeMockReply();
+      const allowed2 = await enforceRateLimit(
+        authLimiter,
+        "198.51.100.2",
+        reply503 as never,
+        "TOO_MANY_REQUESTS",
+        "Too many attempts",
+      );
+      expect(allowed2).toBe(false);
+      expect(reply503.status).toHaveBeenCalledWith(503);
     });
   });
 });

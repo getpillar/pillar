@@ -37,3 +37,12 @@ export class BadRequestError extends AppError {
     super(400, code, message, details);
   }
 }
+
+export class ServiceUnavailableError extends AppError {
+  constructor(
+    message = "Service temporarily unavailable",
+    code = "SERVICE_UNAVAILABLE",
+  ) {
+    super(503, code, message);
+  }
+}

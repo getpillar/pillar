@@ -16,20 +16,24 @@ import {
   sendNotFound,
   sendForbidden,
   sendConflict,
-  sendTooManyRequests,
 } from "@/common/utils/response.util.js";
-import { RateLimiter } from "@/common/utils/rate-limiter.util.js";
+import {
+  RateLimiter,
+  enforceRateLimit,
+} from "@/common/utils/rate-limiter.util.js";
 
 const loginBruteForceLimiter = new RateLimiter(
   5,
   5 * 60 * 1000,
   "rl:customer:login:",
-); // 5 attempts per 5 minutes per IP
+  { failClosed: true },
+); // 5 attempts per 5 minutes per IP (fails closed with 503 if Redis unavailable)
 const registerBruteForceLimiter = new RateLimiter(
   5,
   5 * 60 * 1000,
   "rl:customer:register:",
-); // 5 attempts per 5 minutes per IP
+  { failClosed: true },
+); // 5 attempts per 5 minutes per IP (fails closed with 503 if Redis unavailable)
 
 /**
  * Resolves and validates a tenant by UUID or slug from the request headers.
@@ -96,12 +100,16 @@ async function resolveAndValidateTenant(
 // Public auth endpoints for customers
 export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
   const loginHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!(await loginBruteForceLimiter.check(request.ip))) {
-      return sendTooManyRequests(
+    if (
+      !(await enforceRateLimit(
+        loginBruteForceLimiter,
+        request.ip,
         reply,
         "RATE_LIMITED",
         "Too many login attempts... please try again later",
-      );
+      ))
+    ) {
+      return;
     }
 
     const tenant = await resolveAndValidateTenant(request, reply);
@@ -147,12 +155,16 @@ export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
     request: FastifyRequest,
     reply: FastifyReply,
   ) => {
-    if (!(await registerBruteForceLimiter.check(request.ip))) {
-      return sendTooManyRequests(
+    if (
+      !(await enforceRateLimit(
+        registerBruteForceLimiter,
+        request.ip,
         reply,
         "RATE_LIMITED",
         "Too many registration attempts... please try again later",
-      );
+      ))
+    ) {
+      return;
     }
 
     const tenant = await resolveAndValidateTenant(request, reply);
