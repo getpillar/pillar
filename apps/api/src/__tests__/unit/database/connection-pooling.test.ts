@@ -4,8 +4,10 @@ import { dbConfig } from "@pillar/config";
 import {
   basePrisma,
   buildPrismaClientOptions,
+  isStatementTimeoutError,
   runInTransaction,
   tenantContext,
+  withStatementTimeout,
 } from "@pillar/database";
 
 describe("[ARCH-03] Database Connection Pooling & PgBouncer Compatibility", () => {
@@ -77,5 +79,48 @@ describe("[ARCH-03] Database Connection Pooling & PgBouncer Compatibility", () =
       "set_config('app.current_user_id'",
     );
     expect(executeRawCalls[1]?.sql).toContain(", true)");
+  });
+
+  it("enforces transaction-local statement_timeout via withStatementTimeout and detects SQLSTATE 57014 (ARCH-04)", async () => {
+    const executeRawCalls: Array<{ sql: string; values: unknown[] }> = [];
+    const mockRawTx = {
+      $executeRaw: vi.fn(
+        (strings: TemplateStringsArray, ...values: unknown[]) => {
+          executeRawCalls.push({ sql: strings.join("?"), values });
+          return Promise.resolve(1);
+        },
+      ),
+    };
+
+    const txSpy = vi
+      .spyOn(basePrisma, "$transaction")
+      .mockImplementation(async (fn: any) => fn(mockRawTx));
+
+    const out = await tenantContext.run(
+      { tenantId: "tenant-timeout-1" },
+      async () => withStatementTimeout(12_000, async () => "completed"),
+    );
+
+    expect(out).toBe("completed");
+    expect(txSpy).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ timeout: 14_000 }),
+    );
+    expect(
+      executeRawCalls.some(
+        (c) =>
+          c.sql.includes("set_config('statement_timeout'") &&
+          c.sql.includes(", true)") &&
+          c.values.includes("12000"),
+      ),
+    ).toBe(true);
+
+    expect(isStatementTimeoutError({ code: "57014" })).toBe(true);
+    expect(
+      isStatementTimeoutError(
+        new Error("canceling statement due to statement timeout"),
+      ),
+    ).toBe(true);
+    expect(isStatementTimeoutError(new Error("unique violation"))).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ import path from "node:path";
 import {
   StorageService,
   storageService,
+  S3_MULTIPART_PART_SIZE,
 } from "@/common/services/storage.service.js";
 
 // Mock AWS S3 client & presigner
@@ -62,12 +63,62 @@ vi.mock("@aws-sdk/client-s3", () => {
     }
   }
 
+  class MockCreateMultipartUploadCommand {
+    _type = "CreateMultipartUploadCommand";
+    Key: string;
+    Bucket: string;
+    constructor(public input: any) {
+      this.Key = input?.Key;
+      this.Bucket = input?.Bucket;
+      Object.assign(this, input);
+    }
+  }
+
+  class MockUploadPartCommand {
+    _type = "UploadPartCommand";
+    Key: string;
+    Bucket: string;
+    PartNumber: number;
+    constructor(public input: any) {
+      this.Key = input?.Key;
+      this.Bucket = input?.Bucket;
+      this.PartNumber = input?.PartNumber;
+      Object.assign(this, input);
+    }
+  }
+
+  class MockCompleteMultipartUploadCommand {
+    _type = "CompleteMultipartUploadCommand";
+    Key: string;
+    Bucket: string;
+    constructor(public input: any) {
+      this.Key = input?.Key;
+      this.Bucket = input?.Bucket;
+      Object.assign(this, input);
+    }
+  }
+
+  class MockAbortMultipartUploadCommand {
+    _type = "AbortMultipartUploadCommand";
+    Key: string;
+    Bucket: string;
+    constructor(public input: any) {
+      this.Key = input?.Key;
+      this.Bucket = input?.Bucket;
+      Object.assign(this, input);
+    }
+  }
+
   return {
     S3Client: MockS3Client,
     PutObjectCommand: MockPutObjectCommand,
     GetObjectCommand: MockGetObjectCommand,
     DeleteObjectCommand: MockDeleteObjectCommand,
     HeadObjectCommand: MockHeadObjectCommand,
+    CreateMultipartUploadCommand: MockCreateMultipartUploadCommand,
+    UploadPartCommand: MockUploadPartCommand,
+    CompleteMultipartUploadCommand: MockCompleteMultipartUploadCommand,
+    AbortMultipartUploadCommand: MockAbortMultipartUploadCommand,
   };
 });
 
@@ -148,6 +199,76 @@ describe("StorageService — Cloud Object Storage & Local Fallback (GAP-5)", () 
           ContentLength: Buffer.byteLength(fileContent),
         }),
       );
+    });
+
+    it("streams large uploads (>= 5 MiB) via S3 multipart upload without full-file buffering (ARCH-04)", async () => {
+      mockSend.mockImplementation(async (cmd: any) => {
+        if (cmd._type === "CreateMultipartUploadCommand") {
+          return { UploadId: "upload-id-arch04" };
+        }
+        if (cmd._type === "UploadPartCommand") {
+          return { ETag: `"etag-part-${cmd.PartNumber}"` };
+        }
+        return {};
+      });
+
+      const partSize = S3_MULTIPART_PART_SIZE;
+      const tailBytes = 1024;
+      const chunk1 = Buffer.alloc(partSize, 0x41);
+      const chunk2 = Buffer.alloc(tailBytes, 0x42);
+
+      const stream = Readable.from([chunk1, chunk2]);
+      const result = await s3Storage.saveFile({
+        tenantId,
+        projectId,
+        documentId,
+        versionNumber: 3,
+        fileName: "bim-model.ifc",
+        stream,
+        mimeType: "application/x-step",
+      });
+
+      expect(result.sizeBytes).toBe(partSize + tailBytes);
+      const types = mockSend.mock.calls.map((c) => c[0]._type);
+      expect(types).toEqual([
+        "CreateMultipartUploadCommand",
+        "UploadPartCommand",
+        "UploadPartCommand",
+        "CompleteMultipartUploadCommand",
+      ]);
+      expect(mockSend.mock.calls[1]?.[0]?.ContentLength).toBe(partSize);
+      expect(mockSend.mock.calls[2]?.[0]?.ContentLength).toBe(tailBytes);
+      expect(mockSend.mock.calls[3]?.[0]?.MultipartUpload.Parts).toEqual([
+        { ETag: '"etag-part-1"', PartNumber: 1 },
+        { ETag: '"etag-part-2"', PartNumber: 2 },
+      ]);
+    });
+
+    it("aborts S3 multipart upload when part upload fails mid-stream (ARCH-04)", async () => {
+      mockSend.mockImplementation(async (cmd: any) => {
+        if (cmd._type === "CreateMultipartUploadCommand") {
+          return { UploadId: "upload-id-abort" };
+        }
+        if (cmd._type === "UploadPartCommand" && cmd.PartNumber === 2) {
+          throw new Error("S3 transient network error");
+        }
+        if (cmd._type === "UploadPartCommand") {
+          return { ETag: '"etag-1"' };
+        }
+        return {};
+      });
+
+      const stream = Readable.from([
+        Buffer.alloc(S3_MULTIPART_PART_SIZE, 0x41),
+        Buffer.alloc(512, 0x42),
+      ]);
+
+      await expect(
+        s3Storage.saveStream("tenant-1/large-upload.bin", stream),
+      ).rejects.toThrow("S3 transient network error");
+
+      const types = mockSend.mock.calls.map((c) => c[0]._type);
+      expect(types).toContain("AbortMultipartUploadCommand");
     });
 
     it("sanitizes filenames to prevent path traversal in S3 keys", async () => {

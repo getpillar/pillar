@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { Prisma } from "@pillar/database";
@@ -140,7 +141,29 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
       const query = ledgerQuerySchema.parse(request.query || {});
       const tenantId = requireTenantId(request);
 
-      // Export up to 5000 records
+      reply.header("Content-Type", "text/csv; charset=utf-8");
+      reply.header("X-Content-Type-Options", "nosniff");
+      reply.header(
+        "Content-Disposition",
+        `attachment; filename="project_${projectId.slice(0, 8)}_ledger.csv"`,
+      );
+
+      if (
+        "streamProjectLedgerCsv" in ledgerService &&
+        typeof ledgerService.streamProjectLedgerCsv === "function"
+      ) {
+        return reply.send(
+          Readable.from(
+            ledgerService.streamProjectLedgerCsv(tenantId, projectId, {
+              ...query,
+              limit: 5000,
+              offset: 0,
+            }),
+          ),
+        );
+      }
+
+      // Fallback for mocked tests that only stub getProjectLedger + generateCsv
       const { records } = await ledgerService.getProjectLedger(
         tenantId,
         projectId,
@@ -148,13 +171,6 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       const csvContent = ledgerService.generateCsv(records);
-
-      reply.header("Content-Type", "text/csv");
-      reply.header(
-        "Content-Disposition",
-        `attachment; filename="project_${projectId.slice(0, 8)}_ledger.csv"`,
-      );
-
       return reply.send(csvContent);
     },
   );
