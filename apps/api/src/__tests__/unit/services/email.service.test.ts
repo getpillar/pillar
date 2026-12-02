@@ -248,6 +248,22 @@ describe("EmailService & Email Notification Delivery Suite", () => {
       expect(first.html).toContain("Pillar Heights Corp");
       expect(first.text).toContain("SUBCONTRACTOR");
     });
+
+    it("should NOT retain sent emails in memory when NODE_ENV is production (prevents heap leak)", async () => {
+      const originalNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      try {
+        await emailService.sendMail({
+          to: "prod-user@pillar.build",
+          subject: "Prod Email",
+          text: "Should not be retained in process memory",
+        });
+
+        expect(emailService.getSentEmails().length).toBe(0);
+      } finally {
+        process.env.NODE_ENV = originalNodeEnv;
+      }
+    });
   });
 
   describe("processNotificationsWork Email Queue Integration", () => {

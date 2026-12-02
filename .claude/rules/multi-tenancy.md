@@ -63,14 +63,14 @@ Users can belong to multiple tenants via `TenantMembership`. The `X-Tenant-ID` h
 
 ## Membership Cache
 
-Valid memberships are cached for 15 seconds using an in-memory `TTLCache` to prevent database hammering:
+Valid memberships are cached for 15 seconds in Redis (`auth:membership:<userId>:<tenantId>`) to prevent database hammering while remaining shared across API/AI pods (falling back to local `TTLCache` only in tests or Redis outage):
 
 ```typescript
-// apps/api/src/plugins/tenant.plugin.ts
+// apps/api/src/common/services/auth-cache.service.ts (re-exported by tenant.plugin.ts)
 export const membershipCache = new TTLCache<CachedMembership>(15 * 1000);
 ```
 
-Cache can be explicitly invalidated via `invalidateMembershipCache(userId, tenantId)`.
+Cache can be explicitly invalidated across all replicas via `await invalidateMembershipCache(userId, tenantId)`, which deletes the Redis entries and publishes to the `auth:membership:invalidate` Redis Pub/Sub channel.
 
 ## Worker Tenant Context
 

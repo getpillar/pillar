@@ -49,8 +49,37 @@ export interface SentEmailRecord extends SendEmailOptions {
   messageId: string;
 }
 
+const MAX_DEV_SENT_EMAIL_BUFFER = 100;
+
 class EmailService {
   private sentEmails: SentEmailRecord[] = [];
+
+  /**
+   * Records sent email locally only in test or local development environments.
+   * Never retains email bodies/tokens in production or staging memory.
+   */
+  private recordLocalSentEmail(record: SentEmailRecord): void {
+    const nodeEnv = process.env.NODE_ENV;
+    if (
+      serverConfig.isProd ||
+      serverConfig.isStaging ||
+      nodeEnv === "production" ||
+      nodeEnv === "staging"
+    ) {
+      return;
+    }
+
+    if (!serverConfig.isTest && !serverConfig.isDev && nodeEnv !== "test") {
+      return;
+    }
+
+    this.sentEmails.push(record);
+    if (!serverConfig.isTest && nodeEnv !== "test") {
+      while (this.sentEmails.length > MAX_DEV_SENT_EMAIL_BUFFER) {
+        this.sentEmails.shift();
+      }
+    }
+  }
 
   /**
    * Clears the in-memory recorded emails (used in unit/integration tests).
@@ -682,7 +711,7 @@ class EmailService {
     if (emailConfig.isConfigured && !serverConfig.isTest) {
       try {
         await this.dispatchSmtp(record);
-        this.sentEmails.push(record);
+        this.recordLocalSentEmail(record);
         logger.info(
           `[EmailService] Dispatched email ${messageId} to ${Array.isArray(options.to) ? options.to.join(", ") : options.to}`,
         );
@@ -692,14 +721,13 @@ class EmailService {
         logger.error(
           `[EmailService] SMTP delivery failed for ${messageId}: ${errorMsg}`,
         );
-        // In case of SMTP connection error, save record to fallback queue and return error
-        this.sentEmails.push(record);
+        this.recordLocalSentEmail(record);
         return { success: false, messageId, error: errorMsg };
       }
     }
 
     // Default / Mock / Dev / Test delivery
-    this.sentEmails.push(record);
+    this.recordLocalSentEmail(record);
     logger.info(
       `[EmailService] (Local/Test) Simulated email delivery ${messageId} to ${Array.isArray(options.to) ? options.to.join(", ") : options.to} — Subject: "${options.subject}"`,
     );

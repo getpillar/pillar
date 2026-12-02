@@ -32,9 +32,15 @@ vi.mock("@pillar/database", () => ({
 
 vi.mock("@/common/redis", () => ({
   redis: {
+    status: "close",
     set: vi.fn().mockResolvedValue("OK"),
     get: vi.fn(),
     del: vi.fn().mockResolvedValue(1),
+    zremrangebyscore: vi.fn().mockResolvedValue(0),
+    zcard: vi.fn().mockResolvedValue(0),
+    zadd: vi.fn().mockResolvedValue(1),
+    pexpire: vi.fn().mockResolvedValue(1),
+    zrem: vi.fn().mockResolvedValue(1),
   },
   createRedisConnection: vi.fn(() => mockSubscriber),
 }));
@@ -45,6 +51,7 @@ describe("SSE Notification Stream & Catchup Service", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    (redis as any).status = "close";
     subscriberEventHandlers.clear();
     NotificationService.notificationSubscriberHub.resetForTesting();
     NotificationService.sseConnectionManager.reset();
@@ -373,6 +380,36 @@ describe("SSE Notification Stream & Catchup Service", () => {
 
       expect(mgr.getUserConnectionCount("u-idem")).toBe(0);
       expect(mgr.getTotalConnections()).toBe(0);
+    });
+
+    it("enforces cluster-wide per-user limits via Redis ZSET when Redis is ready", async () => {
+      const mgr = new NotificationService.SSEConnectionManager(2, 50);
+      (redis as any).status = "ready";
+
+      // Simulate 2 connections already active across other API replicas
+      vi.mocked((redis as any).zcard).mockResolvedValueOnce(2);
+      const blocked = await mgr.acquireDistributedConnection("u-cluster");
+      expect(blocked).toEqual({
+        allowed: false,
+        reason: "USER_LIMIT_EXCEEDED",
+      });
+
+      // Simulate 1 active connection -> permits new connection and releases on close
+      vi.mocked((redis as any).zcard).mockResolvedValueOnce(1);
+      const admitted = await mgr.acquireDistributedConnection("u-cluster");
+      expect(admitted.allowed).toBe(true);
+      expect((redis as any).zadd).toHaveBeenCalledWith(
+        "sse:user:connections:u-cluster",
+        expect.any(Number),
+        expect.any(String),
+      );
+      expect((redis as any).pexpire).toHaveBeenCalled();
+
+      await admitted.release?.();
+      expect((redis as any).zrem).toHaveBeenCalledWith(
+        "sse:user:connections:u-cluster",
+        expect.any(String),
+      );
     });
   });
 });

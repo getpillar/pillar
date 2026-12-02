@@ -178,9 +178,11 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      // Enforce connection limits per user and globally
+      // Enforce connection limits per user (distributed across cluster via Redis) and globally per instance
       const admission =
-        NotificationService.sseConnectionManager.canConnect(userId);
+        await NotificationService.sseConnectionManager.acquireDistributedConnection(
+          userId,
+        );
       if (!admission.allowed) {
         return sendTooManyRequests(
           reply,
@@ -191,8 +193,7 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      const releaseConnection =
-        NotificationService.sseConnectionManager.trackConnection(userId);
+      const releaseConnection = admission.release;
 
       const headerLastEventId = request.headers["last-event-id"] as
         | string
@@ -306,7 +307,9 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
 
         clearInterval(keepAlive);
         clearTimeout(maxLifetimeTimer);
-        releaseConnection();
+        if (releaseConnection) {
+          await releaseConnection();
+        }
 
         try {
           await Promise.allSettled([unsubscribeUser(), unsubscribeTenant()]);
