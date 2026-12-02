@@ -28,7 +28,7 @@ import type {
 } from "./middlewares/middleware.types.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
-import { serverConfig } from "@pillar/config";
+import { dbConfig, serverConfig } from "@pillar/config";
 
 export const dbEventEmitter = new EventEmitter();
 
@@ -63,11 +63,24 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
+export function buildPrismaClientOptions(options?: {
+  datasourceUrl?: string;
+  nodeEnv?: string;
+}): Prisma.PrismaClientOptions {
+  const datasourceUrl =
+    options && "datasourceUrl" in options
+      ? options.datasourceUrl
+      : dbConfig.url;
+  const nodeEnv = options?.nodeEnv ?? serverConfig.nodeEnv;
+
+  return {
+    ...(datasourceUrl ? { datasourceUrl } : {}),
+    log: nodeEnv === "development" ? ["error", "warn"] : ["error"],
+  };
+}
+
 export const basePrisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    log: serverConfig.nodeEnv === "development" ? ["error", "warn"] : ["error"],
-  });
+  globalForPrisma.prisma ?? new PrismaClient(buildPrismaClientOptions());
 
 if (serverConfig.nodeEnv !== "production") {
   globalForPrisma.prisma = basePrisma;

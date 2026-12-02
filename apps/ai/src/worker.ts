@@ -197,6 +197,14 @@ const shutdown = async (signal: string) => {
   clearInterval(cardExpirationInterval);
   await pillarAIWorker.close();
   connection.disconnect();
+  try {
+    await prisma.$disconnect?.();
+  } catch (err) {
+    logger.warn(
+      { err },
+      "[PillarAI Worker] Failed to disconnect Prisma client on shutdown",
+    );
+  }
   process.exit(0);
 };
 

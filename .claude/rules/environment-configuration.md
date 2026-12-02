@@ -48,12 +48,16 @@ cp .env.example .env
 
 ### Infrastructure
 
-| Variable             | Default                  | Purpose                                        |
-| -------------------- | ------------------------ | ---------------------------------------------- |
-| `REDIS_URL`          | `redis://localhost:6379` | Redis connection                               |
-| `ENCRYPTION_KEY`     | —                        | AES-256-GCM field encryption key (32-byte hex) |
-| `ERP_WEBHOOK_SECRET` | —                        | Webhook signature verification                 |
-| `SENTRY_DSN`         | —                        | Error monitoring                               |
+| Variable              | Default                  | Purpose                                                      |
+| --------------------- | ------------------------ | ------------------------------------------------------------ |
+| `REDIS_URL`           | `redis://localhost:6379` | Redis connection                                             |
+| `DIRECT_DATABASE_URL` | —                        | Direct PostgreSQL URL bypassing PgBouncer for DDL migrations |
+| `DB_POOL_SIZE`        | `15` (`10` w/ PgBouncer) | Per-process Prisma connection pool limit                     |
+| `DB_POOL_TIMEOUT`     | `10`                     | Prisma connection pool acquisition timeout (seconds)         |
+| `DB_PGBOUNCER_MODE`   | auto-detected            | Forces `pgbouncer=true` on `DATABASE_URL` when `true`        |
+| `ENCRYPTION_KEY`      | —                        | AES-256-GCM field encryption key (32-byte hex)               |
+| `ERP_WEBHOOK_SECRET`  | —                        | Webhook signature verification                               |
+| `SENTRY_DSN`          | —                        | Error monitoring                                             |
 
 ### PillarAI
 

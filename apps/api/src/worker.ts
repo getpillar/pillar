@@ -483,6 +483,14 @@ const shutdown = async (signal: string) => {
   }
   await Promise.all(workers.map((w) => w.close()));
   connection.disconnect();
+  try {
+    await prisma.$disconnect?.();
+  } catch (err) {
+    logger.warn(
+      { err },
+      "[Worker] Failed to disconnect Prisma client on shutdown",
+    );
+  }
   process.exit(0);
 };
 
