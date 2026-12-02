@@ -76,6 +76,7 @@ services:
       REFRESH_TOKEN_EXPIRES_IN: 7d
       CORS_ORIGIN: http://localhost:3000
       PILLAR_AI_SERVICE_KEY: ${PILLAR_AI_SERVICE_KEY:-}
+      PILLAR_AI_URL: ${PILLAR_AI_URL:-http://pillar-ai:4100}
     ports:
       - "4000:4000"
     depends_on:
@@ -102,6 +103,7 @@ services:
       JWT_SECRET: development-secret-change-in-production
       COOKIE_SECRET: ${COOKIE_SECRET:-dev-cookie-secret-change-in-production-min-32-chars}
       PILLAR_AI_SERVICE_KEY: ${PILLAR_AI_SERVICE_KEY:-}
+      PILLAR_AI_URL: ${PILLAR_AI_URL:-http://pillar-ai:4100}
     healthcheck:
       disable: true
     depends_on:
@@ -154,7 +156,9 @@ services:
       redis:
         condition: service_started
     networks:
-      - pillar-network
+      pillar-network:
+        aliases:
+          - pillar-ai
 
 volumes:
   postgres_data:
