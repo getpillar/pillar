@@ -17,6 +17,10 @@ import { redis } from "@/common/redis.js";
 import { systemQueue } from "@/common/queues.js";
 import { serverConfig, authConfig, pillarAIConfig } from "@pillar/config";
 import { pillarAIPublisher } from "@/modules/pillar-ai/index.js";
+import {
+  invalidateMembershipCache,
+  invalidateUserProfileCache,
+} from "@/common/services/auth-cache.service.js";
 
 import { registerV1Routes } from "@/routes/v1/index.js";
 import { healthRoutes } from "@/modules/health/index.js";
@@ -264,6 +268,48 @@ export async function buildApp() {
     app.log.debug(
       `[Cache] Event-driven invalidation for ${model} (${operation}) in tenant ${tenantId}`,
     );
+
+    const normalizedModel = (model || "").toLowerCase();
+    const newRecord =
+      newData && typeof newData === "object"
+        ? (newData as Record<string, unknown>)
+        : undefined;
+    const oldRecord =
+      oldData && typeof oldData === "object"
+        ? (oldData as Record<string, unknown>)
+        : undefined;
+
+    if (normalizedModel === "tenantmembership") {
+      const targetUserId =
+        (typeof newRecord?.userId === "string" && newRecord.userId) ||
+        (typeof oldRecord?.userId === "string" && oldRecord.userId) ||
+        undefined;
+      if (targetUserId && tenantId) {
+        invalidateMembershipCache(targetUserId, tenantId).catch((e) => {
+          app.log.error(
+            { err: e, tenantId, targetUserId, model, operation },
+            "[AuthCache] Error invalidating membership cache on mutation",
+          );
+        });
+      }
+    } else if (normalizedModel === "user") {
+      const targetUserId =
+        (typeof newRecord?.id === "string" && newRecord.id) ||
+        (typeof oldRecord?.id === "string" && oldRecord.id) ||
+        undefined;
+      if (targetUserId) {
+        const inv =
+          newRecord?.isActive === false
+            ? invalidateMembershipCache(targetUserId, "*")
+            : invalidateUserProfileCache(targetUserId);
+        inv.catch((e) => {
+          app.log.error(
+            { err: e, targetUserId, model, operation },
+            "[AuthCache] Error invalidating user cache on mutation",
+          );
+        });
+      }
+    }
 
     if (pillarAIConfig.enabled) {
       pillarAIPublisher

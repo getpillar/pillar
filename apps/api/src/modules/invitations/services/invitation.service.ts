@@ -339,6 +339,8 @@ export const acceptInvitation = async (
     throw err;
   }
 
+  await invalidateMembershipCache(acceptedUser.id, invitation.tenantId);
+
   const accessToken = jwtSign(
     { sub: acceptedUser.id, tenantId: invitation.tenantId },
     { expiresIn: authConfig.jwtExpiresIn },
@@ -556,8 +558,8 @@ export const updateMemberPermissions = async (
     },
   });
 
-  // Invalidate cache so changes take effect immediately
-  invalidateMembershipCache(membership.userId, tenantId);
+  // Invalidate cache across all instances so changes take effect immediately
+  await invalidateMembershipCache(membership.userId, tenantId);
 
   return { data: updated };
 };
@@ -596,7 +598,7 @@ export const removeTenantMember = async (
     where: { id: memberId },
   });
 
-  invalidateMembershipCache(membership.userId, tenantId);
+  await invalidateMembershipCache(membership.userId, tenantId);
 
   return { data: true };
 };

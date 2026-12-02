@@ -7,12 +7,15 @@ import { authConfig, serverConfig } from "@pillar/config";
 import { Role, PlanTier, SubscriptionStatus } from "@pillar/shared";
 import { issueRefreshToken, hashToken } from "@/common/utils/token.util.js";
 import { redis } from "@/common/redis.js";
-import { TTLCache } from "@/common/utils/cache.util.js";
+import {
+  getCachedUserProfile,
+  setCachedUserProfile,
+  invalidateUserProfileCache,
+  invalidateMembershipCache,
+} from "@/common/services/auth-cache.service.js";
 import { emailService } from "@/common/services/email.service.js";
 
 export { assertTenantSeatLimit } from "@/modules/invitations/services/invitation.service.js";
-
-const userProfileCache = new TTLCache<UserWithMemberships>(60 * 1000);
 
 export type UserWithMemberships = Prisma.UserGetPayload<{
   include: { memberships: { include: { tenant: true } } };
@@ -434,7 +437,7 @@ export const verifyRefreshToken = async (
 };
 
 export const getUserProfile = async (userId: string) => {
-  const cachedUser = userProfileCache.get(userId);
+  const cachedUser = await getCachedUserProfile<UserWithMemberships>(userId);
   if (cachedUser !== undefined) {
     return { data: cachedUser };
   }
@@ -453,7 +456,7 @@ export const getUserProfile = async (userId: string) => {
     return { error: "USER_NOT_FOUND" };
   }
 
-  userProfileCache.set(userId, user);
+  await setCachedUserProfile(userId, user);
 
   return { data: user };
 };
@@ -577,7 +580,7 @@ export const createTenantForUser = async (
     return tenant;
   });
 
-  userProfileCache.delete(userId);
+  await invalidateMembershipCache(userId, result.id);
 
   logger.info(
     { userId: user.id, tenantId: result.id },
@@ -671,7 +674,7 @@ export const changePassword = async (
     });
   });
 
-  userProfileCache.delete(userId);
+  await invalidateUserProfileCache(userId);
 
   const effectiveTenantId = tenantId || user.memberships[0]?.tenantId;
   await recordAuthAuditLog({
@@ -791,7 +794,7 @@ export const resetPassword = async (token: string, newPassword: string) => {
     );
   }
 
-  userProfileCache.delete(userId);
+  await invalidateUserProfileCache(userId);
 
   const primaryTenantId = user.memberships[0]?.tenantId;
   await recordAuthAuditLog({

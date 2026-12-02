@@ -50,6 +50,7 @@ vi.mock("@/common/redis.js", () => ({
     set: vi.fn(),
     del: vi.fn(),
   },
+  createRedisConnection: vi.fn(),
 }));
 
 vi.mock("@pillar/config", async (importOriginal) => {
