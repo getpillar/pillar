@@ -23,6 +23,26 @@ export const envSchema = z
     REFRESH_TOKEN_EXPIRES_IN: z.string().default("7d"),
     MAX_BODY_SIZE: z.coerce.number().default(5242880), // 5MB
     DATABASE_URL: z.string().url().optional(),
+    DIRECT_DATABASE_URL: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().url().optional(),
+    ),
+    DB_POOL_SIZE: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.coerce.number().int().min(1).max(100).optional(),
+    ),
+    DB_POOL_TIMEOUT: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.coerce.number().int().min(1).max(120).optional(),
+    ),
+    DB_PGBOUNCER_MODE: z.preprocess((val) => {
+      if (typeof val !== "string") return val;
+      const normalized = val.trim().toLowerCase();
+      if (normalized === "") return undefined;
+      if (normalized === "true" || normalized === "1") return true;
+      if (normalized === "false" || normalized === "0") return false;
+      return val;
+    }, z.boolean().optional()),
     REDIS_URL: z.string().default("redis://localhost:6379"),
     FRONTEND_URL: z.string().default("http://localhost:3000"),
     SENTRY_DSN: z.string().optional(),
@@ -332,9 +352,107 @@ export const authConfig = Object.freeze({
   refreshTokenExpiresIn: parsed.REFRESH_TOKEN_EXPIRES_IN,
 });
 
-/** Database connection */
+export const DEFAULT_DB_POOL_SIZE = 15;
+export const DEFAULT_PGBOUNCER_POOL_SIZE = 10;
+export const DEFAULT_DB_POOL_TIMEOUT_SECONDS = 10;
+
+/**
+ * Determines whether the target database URL or config uses PgBouncer transaction pooling.
+ */
+export function isPgBouncerDatabaseUrl(
+  databaseUrl?: string,
+  explicitMode?: boolean,
+): boolean {
+  if (typeof explicitMode === "boolean") {
+    return explicitMode;
+  }
+  if (!databaseUrl) {
+    return false;
+  }
+  try {
+    const parsedUrl = new URL(databaseUrl);
+    return (
+      parsedUrl.searchParams.get("pgbouncer") === "true" ||
+      parsedUrl.port === "6432" ||
+      parsedUrl.hostname.toLowerCase().includes("pgbouncer")
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Normalizes `DATABASE_URL` with explicit bounded connection pooling (`connection_limit`,
+ * `pool_timeout`) and `pgbouncer=true` when targeting PgBouncer so horizontally scaled
+ * runtimes (`api`, `worker`, `ai`, `ai-worker`) do not exhaust PostgreSQL `max_connections`.
+ */
+export function resolveDatabaseUrl(config: {
+  DATABASE_URL?: string;
+  NODE_ENV?: string;
+  DB_POOL_SIZE?: number;
+  DB_POOL_TIMEOUT?: number;
+  DB_PGBOUNCER_MODE?: boolean;
+}): string | undefined {
+  if (!config.DATABASE_URL) {
+    return undefined;
+  }
+
+  try {
+    const parsedUrl = new URL(config.DATABASE_URL);
+    const usePgBouncer = isPgBouncerDatabaseUrl(
+      config.DATABASE_URL,
+      config.DB_PGBOUNCER_MODE,
+    );
+
+    if (usePgBouncer) {
+      parsedUrl.searchParams.set("pgbouncer", "true");
+    } else if (config.DB_PGBOUNCER_MODE === false) {
+      parsedUrl.searchParams.delete("pgbouncer");
+    }
+
+    const existingLimit = parsedUrl.searchParams.get("connection_limit");
+    const defaultLimit = usePgBouncer
+      ? DEFAULT_PGBOUNCER_POOL_SIZE
+      : DEFAULT_DB_POOL_SIZE;
+    if (config.DB_POOL_SIZE !== undefined) {
+      parsedUrl.searchParams.set(
+        "connection_limit",
+        String(config.DB_POOL_SIZE),
+      );
+    } else if (!existingLimit || Number(existingLimit) <= 0) {
+      parsedUrl.searchParams.set("connection_limit", String(defaultLimit));
+    }
+
+    const existingTimeout = parsedUrl.searchParams.get("pool_timeout");
+    if (config.DB_POOL_TIMEOUT !== undefined) {
+      parsedUrl.searchParams.set(
+        "pool_timeout",
+        String(config.DB_POOL_TIMEOUT),
+      );
+    } else if (!existingTimeout || Number(existingTimeout) <= 0) {
+      parsedUrl.searchParams.set(
+        "pool_timeout",
+        String(DEFAULT_DB_POOL_TIMEOUT_SECONDS),
+      );
+    }
+
+    return parsedUrl.toString();
+  } catch {
+    return config.DATABASE_URL;
+  }
+}
+
+/** Database connection & pooling settings */
 export const dbConfig = Object.freeze({
-  url: parsed.DATABASE_URL,
+  url: resolveDatabaseUrl(parsed),
+  rawUrl: parsed.DATABASE_URL,
+  directUrl: parsed.DIRECT_DATABASE_URL,
+  poolSize: parsed.DB_POOL_SIZE,
+  poolTimeout: parsed.DB_POOL_TIMEOUT ?? DEFAULT_DB_POOL_TIMEOUT_SECONDS,
+  pgbouncerEnabled: isPgBouncerDatabaseUrl(
+    parsed.DATABASE_URL,
+    parsed.DB_PGBOUNCER_MODE,
+  ),
 });
 
 /** Redis connection */
