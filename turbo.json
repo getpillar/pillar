@@ -23,6 +23,10 @@
       "outputs": ["coverage/**"],
       "passThroughEnv": [
         "DATABASE_URL",
+        "DIRECT_DATABASE_URL",
+        "DB_POOL_SIZE",
+        "DB_POOL_TIMEOUT",
+        "DB_PGBOUNCER_MODE",
         "REDIS_URL",
         "JWT_SECRET",
         "JWT_EXPIRES_IN",
