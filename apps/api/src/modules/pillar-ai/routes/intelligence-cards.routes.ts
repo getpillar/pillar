@@ -65,6 +65,18 @@ function getUserId(requestUser: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Resolves the target PillarAI service endpoint URL from centralized config,
+ * supporting separate container/orchestrator hostnames (e.g. http://pillar-ai:4100).
+ */
+export function buildPillarAIUrl(path: string): string {
+  const baseUrl = (
+    pillarAIConfig.url || `http://127.0.0.1:${pillarAIConfig.port || 4100}`
+  ).replace(/\/+$/, "");
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  return `${baseUrl}${normalizedPath}`;
+}
+
 export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
   // Gate all PillarAI features behind the "pillar_ai" entitlement (excluding public /health check)
   fastify.addHook("preHandler", async (request, reply) => {
@@ -84,8 +96,7 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (_request, reply) => {
-      const aiPort = pillarAIConfig.port || 4100;
-      const aiUrl = `http://127.0.0.1:${aiPort}/health`;
+      const aiUrl = buildPillarAIUrl("/health");
 
       try {
         const controller = new AbortController();
@@ -297,8 +308,7 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
-      const aiPort = pillarAIConfig.port || 4100;
-      const aiUrl = `http://127.0.0.1:${aiPort}/documents/embed`;
+      const aiUrl = buildPillarAIUrl("/documents/embed");
 
       try {
         const response = await fetch(aiUrl, {
@@ -424,8 +434,7 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
         }));
       }
 
-      const aiPort = pillarAIConfig.port || 4100;
-      const aiUrl = `http://127.0.0.1:${aiPort}/chat`;
+      const aiUrl = buildPillarAIUrl("/chat");
 
       const startTime = Date.now();
       const isStreaming =
@@ -1269,8 +1278,7 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
       }
     }
 
-    const aiPort = pillarAIConfig.port || 4100;
-    const aiUrl = `http://127.0.0.1:${aiPort}/projects/${projectId}/health-assessment`;
+    const aiUrl = buildPillarAIUrl(`/projects/${projectId}/health-assessment`);
 
     try {
       const controller = new AbortController();
