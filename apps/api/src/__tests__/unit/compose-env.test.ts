@@ -223,6 +223,9 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
     expect(deployWorkflow).toMatch(
       /secrets\.DIRECT_DATABASE_URL \|\| secrets\.DATABASE_URL/,
     );
+    expect(deployWorkflow).toMatch(/PGOPTIONS="-c statement_timeout=0"/);
+    expect(prodContent).toMatch(/statement_timeout=30000/);
+    expect(prodContent).toMatch(/idle_in_transaction_session_timeout=60000/);
   });
 
   it("normalizes DATABASE_URL with PgBouncer flags and bounded connection_limit in @pillar/config (ARCH-03)", () => {

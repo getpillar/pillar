@@ -380,6 +380,57 @@ export async function runInTransaction<T>(
   }, options);
 }
 
+export const DEFAULT_STATEMENT_TIMEOUT_MS = 15_000;
+
+/**
+ * Checks whether an error was caused by PostgreSQL cancelling a query due to `statement_timeout` (SQLSTATE 57014).
+ */
+export function isStatementTimeoutError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const err = error as {
+    code?: string;
+    message?: string;
+    meta?: { code?: string };
+  };
+  if (err.code === "57014" || err.meta?.code === "57014") {
+    return true;
+  }
+  return (
+    typeof err.message === "string" &&
+    err.message.toLowerCase().includes("statement timeout")
+  );
+}
+
+/**
+ * Executes queries inside an interactive transaction with a PostgreSQL-enforced
+ * `statement_timeout` (`is_local = true` for PgBouncer transaction pool compatibility),
+ * ensuring timed-out queries abort inside PostgreSQL instead of saturating DB CPU.
+ */
+export async function withStatementTimeout<T>(
+  timeoutMs: number,
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  options?: {
+    maxWait?: number;
+    isolationLevel?: Prisma.TransactionIsolationLevel;
+  },
+): Promise<T> {
+  const safeTimeoutMs = Math.max(1, Math.floor(timeoutMs));
+  const txTimeoutMs = Math.max(safeTimeoutMs + 2000, 10_000);
+  return runInTransaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(safeTimeoutMs)}, true);`;
+      return fn(tx);
+    },
+    {
+      maxWait: options?.maxWait,
+      timeout: txTimeoutMs,
+      isolationLevel: options?.isolationLevel,
+    },
+  );
+}
+
 /**
  * Executes a callback within an interactive transaction guaranteed to configure
  * PostgreSQL session settings (`app.current_tenant_id` and optionally `app.current_user_id`)
