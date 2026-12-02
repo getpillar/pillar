@@ -68,15 +68,15 @@ packages/config/src/
 
 The `env.ts` file parses `process.env` once and exports frozen, domain-specific config objects:
 
-| Config Object      | Contents                                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `serverConfig`     | `port`, `host`, `corsOrigin`, `maxBodySize`, `frontendUrl`, `isDev`, `isProd`, `isTest`                                        |
-| `authConfig`       | `jwtSecret`, `jwtExpiresIn`, `refreshTokenExpiresIn`                                                                           |
-| `dbConfig`         | `url` (DATABASE_URL)                                                                                                           |
-| `redisConfig`      | `url` (REDIS_URL)                                                                                                              |
-| `monitoringConfig` | `sentryDsn`                                                                                                                    |
-| `securityConfig`   | `encryptionKey`, `erpWebhookSecret`                                                                                            |
-| `pillarAIConfig`   | `enabled`, `llmProvider`, `apiKey`, `model`, `maxTokens`, `temperature`, `workerConcurrency`, `port`, `maxConcurrentPerTenant` |
+| Config Object      | Contents                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `serverConfig`     | `port`, `host`, `corsOrigin`, `maxBodySize`, `frontendUrl`, `isDev`, `isProd`, `isTest`                                               |
+| `authConfig`       | `jwtSecret`, `jwtExpiresIn`, `refreshTokenExpiresIn`                                                                                  |
+| `dbConfig`         | `url` (DATABASE_URL)                                                                                                                  |
+| `redisConfig`      | `url` (REDIS_URL)                                                                                                                     |
+| `monitoringConfig` | `sentryDsn`                                                                                                                           |
+| `securityConfig`   | `encryptionKey`, `erpWebhookSecret`                                                                                                   |
+| `pillarAIConfig`   | `enabled`, `llmProvider`, `apiKey`, `model`, `maxTokens`, `temperature`, `workerConcurrency`, `port`, `url`, `maxConcurrentPerTenant` |
 
 ### Usage
 

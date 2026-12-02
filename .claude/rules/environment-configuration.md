@@ -57,13 +57,14 @@ cp .env.example .env
 
 ### PillarAI
 
-| Variable                 | Default            | Purpose          |
-| ------------------------ | ------------------ | ---------------- |
-| `PILLAR_AI_ENABLED`      | `false`            | Master AI toggle |
-| `PILLAR_AI_LLM_PROVIDER` | `google`           | LLM provider     |
-| `PILLAR_AI_API_KEY`      | —                  | LLM API key      |
-| `PILLAR_AI_MODEL`        | `gemini-3.6-flash` | Model name       |
-| `PILLAR_AI_PORT`         | `4100`             | AI service port  |
+| Variable                 | Default                                                                    | Purpose                 |
+| ------------------------ | -------------------------------------------------------------------------- | ----------------------- |
+| `PILLAR_AI_ENABLED`      | `false`                                                                    | Master AI toggle        |
+| `PILLAR_AI_LLM_PROVIDER` | `google`                                                                   | LLM provider            |
+| `PILLAR_AI_API_KEY`      | —                                                                          | LLM API key             |
+| `PILLAR_AI_MODEL`        | `gemini-3.6-flash`                                                         | Model name              |
+| `PILLAR_AI_PORT`         | `4100`                                                                     | AI service port         |
+| `PILLAR_AI_URL`          | `http://127.0.0.1:4100` (dev/test), `http://pillar-ai:4100` (prod/staging) | Internal AI service URL |
 
 ## Validation
 
