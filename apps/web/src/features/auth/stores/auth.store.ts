@@ -217,7 +217,8 @@ export const useAuthStore = create<AuthState>()(
 
         if (state.accessToken && !isTokenExpired(state.accessToken)) {
           state.isAuthenticated = true;
-          state.isLoading = false;
+          // Wait for AuthBootstrap /auth/me hydration before routing if memberships aren't cached yet
+          state.isLoading = !state.user && state.memberships.length === 0;
         } else {
           state.logout();
         }

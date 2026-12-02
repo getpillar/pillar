@@ -28,11 +28,26 @@ export const test = base.extend<{
 
     const resData = await response.json();
     const { user, tokens, tenantId } = resData.data;
+    const memberships = Array.isArray(user?.memberships)
+      ? user.memberships.map(
+          (m: {
+            tenantId: string;
+            tenantName?: string;
+            tenantSlug?: string;
+            role?: string;
+          }) => ({
+            tenantId: m.tenantId,
+            tenantName: m.tenantName || "Organization",
+            tenantSlug: m.tenantSlug || "",
+            role: m.role || "owner",
+          }),
+        )
+      : [];
 
     // 2. Seed session storage auth state for fast, reliable E2E test setup
     await page.goto("/login");
     await page.evaluate(
-      ({ user, tokens, tenantId }) => {
+      ({ user, tokens, tenantId, memberships }) => {
         sessionStorage.setItem(
           "pillar-auth",
           JSON.stringify({
@@ -41,6 +56,7 @@ export const test = base.extend<{
               accessToken: tokens.accessToken,
               refreshToken: tokens.refreshToken,
               currentTenantId: tenantId,
+              memberships,
               isAuthenticated: true,
               isLoading: false,
             },
@@ -48,7 +64,7 @@ export const test = base.extend<{
           }),
         );
       },
-      { user, tokens, tenantId },
+      { user, tokens, tenantId, memberships },
     );
 
     // 3. Navigate directly to dashboard
