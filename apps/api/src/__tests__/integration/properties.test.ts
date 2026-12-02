@@ -39,9 +39,9 @@ describe("Properties & Units Hierarchy API Integration Suite", () => {
       url: `/api/v1/projects/${projectId}/towers`,
       payload: {
         name: "North Residential Tower",
-        code: "NT-01",
         totalFloors: 15,
-        description: "Phase 1 residential high-rise",
+        type: "residential",
+        status: "planning",
       },
     });
 
@@ -49,7 +49,9 @@ describe("Properties & Units Hierarchy API Integration Suite", () => {
     const { data } = response.json();
     expect(data.id).toBeDefined();
     expect(data.name).toBe("North Residential Tower");
-    expect(data.code).toBe("NT-01");
+    expect(data.totalFloors).toBe(15);
+    expect(data.type).toBe("residential");
+    expect(data.status).toBe("planning");
 
     createdTowerId = data.id;
   });

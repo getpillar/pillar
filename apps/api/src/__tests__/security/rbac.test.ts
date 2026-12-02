@@ -67,6 +67,17 @@ describe("RBAC (Role-Based Access Control)", () => {
         },
       });
 
+      if (role === "member" || role === "viewer") {
+        await prisma.projectMember.create({
+          data: {
+            tenantId,
+            projectId,
+            userId: auth.user.id,
+            role,
+          },
+        });
+      }
+
       return auth.accessToken;
     };
 

@@ -36,7 +36,8 @@
         "ERP_WEBHOOK_SECRET",
         "SENTRY_DSN",
         "MAX_BODY_SIZE",
-        "LOG_LEVEL"
+        "LOG_LEVEL",
+        "PILLAR_AI_URL"
       ]
     },
     "e2e": {

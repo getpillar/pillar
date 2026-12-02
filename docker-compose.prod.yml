@@ -122,6 +122,7 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
       ERP_WEBHOOK_SECRET: ${ERP_WEBHOOK_SECRET:-}
       PILLAR_AI_SERVICE_KEY: ${PILLAR_AI_SERVICE_KEY:-}
+      PILLAR_AI_URL: ${PILLAR_AI_URL:-http://pillar-ai:4100}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
@@ -175,6 +176,7 @@ services:
       COOKIE_SECRET: ${COOKIE_SECRET:?COOKIE_SECRET is required in production}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is required in production}
       PILLAR_AI_SERVICE_KEY: ${PILLAR_AI_SERVICE_KEY:-}
+      PILLAR_AI_URL: ${PILLAR_AI_URL:-http://pillar-ai:4100}
       FRONTEND_URL: ${FRONTEND_URL:-https://pillar.divyanshusoni.com}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SMTP_HOST: ${SMTP_HOST:-}

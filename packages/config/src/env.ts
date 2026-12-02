@@ -71,6 +71,18 @@ export const envSchema = z
     PILLAR_AI_TEMPERATURE: z.coerce.number().default(0.1),
     PILLAR_AI_WORKER_CONCURRENCY: z.coerce.number().default(3),
     PILLAR_AI_PORT: z.coerce.number().default(4100),
+    PILLAR_AI_URL: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z
+        .string()
+        .url("PILLAR_AI_URL must be a valid URL")
+        .refine(
+          (url) => url.startsWith("http://") || url.startsWith("https://"),
+          "PILLAR_AI_URL must use http:// or https://",
+        )
+        .transform((url) => url.replace(/\/+$/, ""))
+        .optional(),
+    ),
     PILLAR_AI_MAX_CONCURRENT_PER_TENANT: z.coerce.number().default(5),
     PILLAR_AI_SERVICE_KEY: z.string().optional(),
 
@@ -354,6 +366,27 @@ export const emailConfig = Object.freeze({
   isConfigured: Boolean(parsed.SMTP_HOST && parsed.SMTP_USER),
 });
 
+/**
+ * Resolves the PillarAI service base URL with environment-aware defaults:
+ * - Explicit `PILLAR_AI_URL` takes precedence (trailing slashes stripped).
+ * - In `production` / `staging`, defaults to internal Docker/orchestrator DNS `http://pillar-ai:<port>`.
+ * - In `development` / `test`, defaults to local loopback `http://127.0.0.1:<port>`.
+ */
+export function resolvePillarAIUrl(config: {
+  PILLAR_AI_URL?: string;
+  PILLAR_AI_PORT: number;
+  NODE_ENV: string;
+}): string {
+  if (config.PILLAR_AI_URL) {
+    return config.PILLAR_AI_URL.replace(/\/+$/, "");
+  }
+  const host =
+    config.NODE_ENV === "production" || config.NODE_ENV === "staging"
+      ? "pillar-ai"
+      : "127.0.0.1";
+  return `http://${host}:${config.PILLAR_AI_PORT}`;
+}
+
 /** PillarAI Configuration */
 export const pillarAIConfig = Object.freeze({
   enabled: parsed.PILLAR_AI_ENABLED,
@@ -366,6 +399,7 @@ export const pillarAIConfig = Object.freeze({
   temperature: parsed.PILLAR_AI_TEMPERATURE,
   workerConcurrency: parsed.PILLAR_AI_WORKER_CONCURRENCY,
   port: parsed.PILLAR_AI_PORT,
+  url: resolvePillarAIUrl(parsed),
   maxConcurrentPerTenant: parsed.PILLAR_AI_MAX_CONCURRENT_PER_TENANT,
   serviceKey:
     parsed.PILLAR_AI_SERVICE_KEY ||

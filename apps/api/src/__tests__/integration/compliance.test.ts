@@ -48,6 +48,14 @@ describe("Compliance & Safety Talks API Integration Suite", () => {
   });
 
   it("POST /api/v1/insurance-certificates should log subcontractor certificate of insurance", async () => {
+    const now = Date.now();
+    const effectiveDate = new Date(
+      now - 30 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const expirationDate = new Date(
+      now + 365 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+
     const response = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/insurance-certificates",
@@ -58,8 +66,8 @@ describe("Compliance & Safety Talks API Integration Suite", () => {
         policyNumber: "GL-998877",
         insurer: "Travelers Insurance",
         coverageAmount: 2000000,
-        effectiveDate: "2026-01-01T00:00:00.000Z",
-        expirationDate: "2027-01-01T00:00:00.000Z",
+        effectiveDate,
+        expirationDate,
         holderName: "Pillar Construction LLC",
         additionalInsured: true,
       },

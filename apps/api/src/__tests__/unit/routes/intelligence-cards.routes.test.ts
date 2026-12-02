@@ -7,9 +7,29 @@ import {
   validatorCompiler,
 } from "fastify-type-provider-zod";
 import { errorHandler } from "@/plugins/error.plugin.js";
-import { intelligenceCardRoutes } from "@/modules/pillar-ai/routes/intelligence-cards.routes.js";
+import {
+  intelligenceCardRoutes,
+  buildPillarAIUrl,
+} from "@/modules/pillar-ai/routes/intelligence-cards.routes.js";
 import { prisma } from "@pillar/database";
 import { pillarAIQueue } from "@/common/queues.js";
+
+const { mockAiUrlState } = vi.hoisted(() => ({
+  mockAiUrlState: { url: "http://127.0.0.1:4100" },
+}));
+
+vi.mock("@pillar/config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@pillar/config")>();
+  return {
+    ...actual,
+    pillarAIConfig: {
+      ...actual.pillarAIConfig,
+      get url() {
+        return mockAiUrlState.url;
+      },
+    },
+  };
+});
 
 vi.mock("@pillar/database", () => ({
   prisma: {
@@ -661,6 +681,129 @@ describe("PillarAI Routes — Zod Schema Validation & Error Handling (P1-10)", (
         expect(data.status).toBe("healthy");
         expect(data.available).toBe(true);
       } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  });
+
+  // ==========================================
+  // ARCH-02: Configurable PILLAR_AI_URL Proxy Service Discovery
+  // ==========================================
+  describe("ARCH-02: Containerized PillarAI Proxy Routing via PILLAR_AI_URL", () => {
+    it("proxies all four AI endpoints (/health, /documents/embed, /chat, /health-assessment) to configured pillarAIConfig.url", async () => {
+      const originalFetch = globalThis.fetch;
+      mockAiUrlState.url = "http://pillar-ai:4100";
+      const fetchMock = vi.fn();
+      globalThis.fetch = fetchMock as any;
+
+      try {
+        expect(buildPillarAIUrl("/health")).toBe(
+          "http://pillar-ai:4100/health",
+        );
+        expect(buildPillarAIUrl("chat")).toBe("http://pillar-ai:4100/chat");
+
+        // 1. GET /pillar-ai/health
+        fetchMock.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            service: "pillar-ai",
+            circuitBreaker: { state: "CLOSED" },
+          }),
+        });
+        const healthRes = await app.inject({
+          method: "GET",
+          url: "/pillar-ai/health",
+        });
+        expect(healthRes.statusCode).toBe(200);
+        expect(fetchMock).toHaveBeenNthCalledWith(
+          1,
+          "http://pillar-ai:4100/health",
+          expect.objectContaining({ method: "GET" }),
+        );
+
+        // 2. POST /pillar-ai/documents/embed
+        fetchMock.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            success: true,
+            chunksStored: 3,
+          }),
+        });
+        const embedRes = await app.inject({
+          method: "POST",
+          url: "/pillar-ai/documents/embed",
+          payload: {
+            projectId: validProjectId,
+            documentId: "66666666-6666-6666-6666-666666666666",
+            documentName: "structural-spec.pdf",
+            content: "Concrete compressive strength 5000 psi",
+          },
+        });
+        expect(embedRes.statusCode).toBe(200);
+        expect(fetchMock).toHaveBeenNthCalledWith(
+          2,
+          "http://pillar-ai:4100/documents/embed",
+          expect.objectContaining({ method: "POST" }),
+        );
+
+        // 3. POST /pillar-ai/chat
+        vi.mocked(prisma.aIConversation.create).mockResolvedValueOnce({
+          id: validConversationId,
+          tenantId: validTenantId,
+          projectId: validProjectId,
+          userId: validUserId,
+          title: "Schedule risk?",
+        } as any);
+        vi.mocked(prisma.aIMessage.create).mockResolvedValue({
+          id: "msg-1",
+        } as any);
+        vi.mocked(prisma.aIMessage.findMany).mockResolvedValueOnce([]);
+        vi.mocked(prisma.aIConversation.update).mockResolvedValueOnce(
+          {} as any,
+        );
+        fetchMock.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            response: "No delays detected.",
+            model: "gemini-2.5-flash",
+          }),
+        });
+        const chatRes = await app.inject({
+          method: "POST",
+          url: "/pillar-ai/chat",
+          payload: {
+            projectId: validProjectId,
+            message: "Any critical schedule delays?",
+          },
+        });
+        expect(chatRes.statusCode).toBe(200);
+        expect(fetchMock).toHaveBeenNthCalledWith(
+          3,
+          "http://pillar-ai:4100/chat",
+          expect.objectContaining({ method: "POST" }),
+        );
+
+        // 4. GET /pillar-ai/projects/:projectId/health-assessment
+        fetchMock.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            projectId: validProjectId,
+            overallScore: 88,
+            status: "healthy",
+          }),
+        });
+        const assessmentRes = await app.inject({
+          method: "GET",
+          url: `/pillar-ai/projects/${validProjectId}/health-assessment`,
+        });
+        expect(assessmentRes.statusCode).toBe(200);
+        expect(fetchMock).toHaveBeenNthCalledWith(
+          4,
+          `http://pillar-ai:4100/projects/${validProjectId}/health-assessment`,
+          expect.objectContaining({ method: "POST" }),
+        );
+      } finally {
+        mockAiUrlState.url = "http://127.0.0.1:4100";
         globalThis.fetch = originalFetch;
       }
     });
