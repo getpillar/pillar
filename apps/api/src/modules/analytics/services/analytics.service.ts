@@ -1,4 +1,3 @@
-import { prisma } from "@pillar/database";
 import {
   calculateProjectHealth,
   ProjectHealthMetrics,
@@ -9,6 +8,7 @@ import { logger } from "@/common/logger.js";
 import { stringify } from "csv-stringify/sync";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import { sanitizeRecordForCsv } from "@/common/utils/csv.util.js";
+import { runWithDbTimeout } from "@/common/utils/db-timeout.util.js";
 
 const withTimeout = <T>(
   promise: Promise<T>,
@@ -53,94 +53,98 @@ export const getAnalyticsSummary = async (tenantId: string) => {
 
   const now = new Date();
 
-  // 1. Critical Queries (Fail request if they timeout/error)
-  const criticalQueries = Promise.all([
-    prisma.project.findMany({
-      where: { tenantId, deletedAt: null },
-      select: {
-        id: true,
-        name: true,
-        status: true,
-        budget: true,
-        _count: { select: { tasks: true } },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 200,
-    }),
-    prisma.budgetItem.groupBy({
-      by: ["projectId"],
-      where: { tenantId, deletedAt: null },
-      _sum: { estimatedCost: true, actualCost: true },
-    }),
-    prisma.budgetItem.groupBy({
-      by: ["status"],
-      where: { tenantId, deletedAt: null },
-      _count: true,
-    }),
-    prisma.task.groupBy({
-      by: ["projectId", "status"],
-      where: { tenantId, deletedAt: null },
-      _count: true,
-    }),
-    prisma.budgetItem.groupBy({
-      by: ["category"],
-      where: { tenantId, deletedAt: null },
-      _sum: { estimatedCost: true, actualCost: true },
-    }),
-    prisma.expense.groupBy({
-      by: ["category"],
-      where: { tenantId, deletedAt: null },
-      _sum: { amount: true },
-      _count: true,
-    }),
-    prisma.expense.findMany({
-      where: { tenantId, deletedAt: null },
-      select: {
-        id: true,
-        description: true,
-        amount: true,
-        category: true,
-        expenseDate: true,
-        vendor: true,
-        project: { select: { name: true } },
-      },
-      orderBy: { expenseDate: "desc" },
-      take: 10,
-    }),
-  ]);
+  // 1. Critical Queries (Fail request if DB statement_timeout or JS guard exceeds 10s)
+  const criticalQueries = runWithDbTimeout(10000, (db) =>
+    Promise.all([
+      db.project.findMany({
+        where: { tenantId, deletedAt: null },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          budget: true,
+          _count: { select: { tasks: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      }),
+      db.budgetItem.groupBy({
+        by: ["projectId"],
+        where: { tenantId, deletedAt: null },
+        _sum: { estimatedCost: true, actualCost: true },
+      }),
+      db.budgetItem.groupBy({
+        by: ["status"],
+        where: { tenantId, deletedAt: null },
+        _count: true,
+      }),
+      db.task.groupBy({
+        by: ["projectId", "status"],
+        where: { tenantId, deletedAt: null },
+        _count: true,
+      }),
+      db.budgetItem.groupBy({
+        by: ["category"],
+        where: { tenantId, deletedAt: null },
+        _sum: { estimatedCost: true, actualCost: true },
+      }),
+      db.expense.groupBy({
+        by: ["category"],
+        where: { tenantId, deletedAt: null },
+        _sum: { amount: true },
+        _count: true,
+      }),
+      db.expense.findMany({
+        where: { tenantId, deletedAt: null },
+        select: {
+          id: true,
+          description: true,
+          amount: true,
+          category: true,
+          expenseDate: true,
+          vendor: true,
+          project: { select: { name: true } },
+        },
+        orderBy: { expenseDate: "desc" },
+        take: 10,
+      }),
+    ]),
+  );
 
-  // 2. Non-critical Health Queries (Consolidated: 3 queries instead of 8, with fallback on timeout/error)
-  const healthQueries = Promise.all([
-    prisma.task.count({
-      where: {
-        tenantId,
-        status: { not: "completed" },
-        dueDate: { lt: now },
-        deletedAt: null,
-      },
-    }),
-    prisma.rFI.findMany({
-      where: {
-        tenantId,
-        status: { notIn: ["closed", "void", "answered"] },
-        deletedAt: null,
-      },
-      select: {
-        dateRequired: true,
-        priority: true,
-      },
-    }),
-    prisma.safetyIncident.findMany({
-      where: {
-        tenantId,
-        status: { notIn: ["resolved", "closed"] },
-      },
-      select: {
-        severity: true,
-        oshaRecordable: true,
-      },
-    }),
-  ]);
+  // 2. Non-critical Health Queries (Enforces 8s DB statement_timeout + fallback)
+  const healthQueries = runWithDbTimeout(8000, (db) =>
+    Promise.all([
+      db.task.count({
+        where: {
+          tenantId,
+          status: { not: "completed" },
+          dueDate: { lt: now },
+          deletedAt: null,
+        },
+      }),
+      db.rFI.findMany({
+        where: {
+          tenantId,
+          status: { notIn: ["closed", "void", "answered"] },
+          deletedAt: null,
+        },
+        select: {
+          dateRequired: true,
+          priority: true,
+        },
+      }),
+      db.safetyIncident.findMany({
+        where: {
+          tenantId,
+          status: { notIn: ["resolved", "closed"] },
+        },
+        select: {
+          severity: true,
+          oshaRecordable: true,
+        },
+      }),
+    ]),
+  );
 
   const [
     [
@@ -154,8 +158,8 @@ export const getAnalyticsSummary = async (tenantId: string) => {
     ],
     [overdueTasksCount, openRfis, openIncidents],
   ] = await Promise.all([
-    withTimeout(criticalQueries, 10000), // Fails if > 10s
-    withTimeout(healthQueries, 8000, [
+    withTimeout(criticalQueries, 10250), // DB cancels at 10s; JS guard backstops at 10.25s
+    withTimeout(healthQueries, 8250, [
       0,
       [] as Array<{ dateRequired: Date | null; priority: string }>,
       [] as Array<{ severity: string; oshaRecordable: boolean }>,
@@ -340,23 +344,26 @@ export const getSubcontractorPerformance = async (tenantId: string) => {
     return { data: cached as Record<string, unknown>[] };
   }
 
-  const subcontractors = await prisma.subcontractor.findMany({
-    where: { tenantId, isActive: true },
-    select: {
-      id: true,
-      companyName: true,
-      trade: true,
-      rating: true,
-      completedJobs: true,
-      onTimePercent: true,
-    },
-  });
-
-  const taskStats = await prisma.task.groupBy({
-    by: ["subcontractorId", "status"],
-    where: { tenantId, subcontractorId: { not: null } },
-    _count: true,
-  });
+  const [subcontractors, taskStats] = await runWithDbTimeout(15000, (db) =>
+    Promise.all([
+      db.subcontractor.findMany({
+        where: { tenantId, isActive: true },
+        select: {
+          id: true,
+          companyName: true,
+          trade: true,
+          rating: true,
+          completedJobs: true,
+          onTimePercent: true,
+        },
+      }),
+      db.task.groupBy({
+        by: ["subcontractorId", "status"],
+        where: { tenantId, subcontractorId: { not: null } },
+        _count: true,
+      }),
+    ]),
+  );
 
   const taskMap = taskStats.reduce(
     (acc, stat) => {
@@ -424,21 +431,23 @@ export const getTaskVelocity = async (projectId: string, tenantId: string) => {
   startDate.setDate(now.getDate() - WEEKS * 7);
   startDate.setHours(0, 0, 0, 0);
 
-  const completedTasks = await prisma.task.findMany({
-    where: {
-      projectId,
-      tenantId,
-      status: "completed",
-      completedAt: {
-        gte: startDate,
+  const completedTasks = await runWithDbTimeout(15000, (db) =>
+    db.task.findMany({
+      where: {
+        projectId,
+        tenantId,
+        status: "completed",
+        completedAt: {
+          gte: startDate,
+        },
       },
-    },
-    select: {
-      completedAt: true,
-      estimatedHours: true,
-      actualHours: true,
-    },
-  });
+      select: {
+        completedAt: true,
+        estimatedHours: true,
+        actualHours: true,
+      },
+    }),
+  );
 
   // Group by week
   const velocityData: Record<
@@ -515,17 +524,23 @@ export const getTaskVelocity = async (projectId: string, tenantId: string) => {
   };
 };
 
-export const exportAnalytics = async (
+const ANALYTICS_EXPORT_BATCH_SIZE = 500;
+const ANALYTICS_EXPORT_MAX_ROWS = 10_000;
+
+/**
+ * Streams analytics CSV output in bounded cursor batches with PostgreSQL statement_timeout
+ * protection so large exports do not materialize full tables in Node.js memory.
+ */
+export async function* streamAnalyticsExport(
   tenantId: string,
   type: "portfolio" | "expenses" | "subcontractors",
-): Promise<string> => {
-  let records: Record<string, string | number | boolean>[] = [];
-
+): AsyncGenerator<string> {
   if (type === "portfolio") {
     const summary = await getAnalyticsSummary(tenantId);
-
-    records = (summary.data.projectBreakdown as AnalyticsProjectSummary[]).map(
-      (p) => ({
+    const records = (
+      summary.data.projectBreakdown as AnalyticsProjectSummary[]
+    ).map((p) =>
+      sanitizeRecordForCsv({
         ID: p.id,
         "Project Name": p.name,
         Status: p.status,
@@ -537,42 +552,101 @@ export const exportAnalytics = async (
         "Total Tasks": p.taskCount,
       }),
     );
-  } else if (type === "expenses") {
-    // Get a reasonable number of expenses for export, e.g., the last 1000
-    const expenses = await prisma.expense.findMany({
-      where: { tenantId, deletedAt: null },
-      include: { project: { select: { name: true } } },
-      orderBy: { expenseDate: "desc" },
-      take: 1000,
-    });
-
-    records = expenses.map((e) => ({
-      ID: e.id,
-      "Expense Date": e.expenseDate.toISOString().split("T")[0] ?? "",
-      "Project Name": e.project?.name || "N/A",
-      Category: e.category,
-      Vendor: e.vendor || "N/A",
-      Description: e.description || "N/A",
-      "Amount ($)": Number(e.amount),
-    }));
-  } else if (type === "subcontractors") {
-    const subStats = await getSubcontractorPerformance(tenantId);
-
-    records = (subStats.data as SubcontractorAnalyticsStats[]).map((s) => ({
-      ID: s.id,
-      "Company Name": s.companyName,
-      Trade: s.trade,
-      "Rating (1-5)": s.rating,
-      "Completed Jobs": s.completedJobs,
-      "Total Tasks Assigned": s.totalTasksAssigned,
-      "Task Completion (%)": s.taskCompletionPercent,
-      "On-Time Delivery (%)": `${s.onTimePercent}%`,
-    }));
-  } else {
-    throw new Error(`Unsupported export type: ${String(type)}`);
+    yield stringify(records, { header: true });
+    return;
   }
 
-  // Sanitize all cells against CSV formula injection (CWE-1236)
-  const sanitizedRecords = records.map((r) => sanitizeRecordForCsv(r));
-  return stringify(sanitizedRecords, { header: true });
+  if (type === "subcontractors") {
+    const subStats = await getSubcontractorPerformance(tenantId);
+    const records = (subStats.data as SubcontractorAnalyticsStats[]).map((s) =>
+      sanitizeRecordForCsv({
+        ID: s.id,
+        "Company Name": s.companyName,
+        Trade: s.trade,
+        "Rating (1-5)": s.rating,
+        "Completed Jobs": s.completedJobs,
+        "Total Tasks Assigned": s.totalTasksAssigned,
+        "Task Completion (%)": s.taskCompletionPercent,
+        "On-Time Delivery (%)": `${s.onTimePercent}%`,
+      }),
+    );
+    yield stringify(records, { header: true });
+    return;
+  }
+
+  if (type === "expenses") {
+    let cursorId: string | undefined;
+    let exportedRows = 0;
+    let isFirstBatch = true;
+
+    while (exportedRows < ANALYTICS_EXPORT_MAX_ROWS) {
+      const takeCount = Math.min(
+        ANALYTICS_EXPORT_BATCH_SIZE,
+        ANALYTICS_EXPORT_MAX_ROWS - exportedRows,
+      );
+
+      const batch = await runWithDbTimeout(15000, (db) =>
+        db.expense.findMany({
+          where: { tenantId, deletedAt: null },
+          include: { project: { select: { name: true } } },
+          orderBy: [{ expenseDate: "desc" }, { id: "desc" }],
+          take: takeCount,
+          ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+        }),
+      );
+
+      if (batch.length === 0) {
+        if (isFirstBatch) {
+          yield stringify([], {
+            header: true,
+            columns: [
+              "ID",
+              "Expense Date",
+              "Project Name",
+              "Category",
+              "Vendor",
+              "Description",
+              "Amount ($)",
+            ],
+          });
+        }
+        break;
+      }
+
+      const sanitizedBatch = batch.map((e) =>
+        sanitizeRecordForCsv({
+          ID: e.id,
+          "Expense Date": e.expenseDate.toISOString().split("T")[0] ?? "",
+          "Project Name": e.project?.name || "N/A",
+          Category: e.category,
+          Vendor: e.vendor || "N/A",
+          Description: e.description || "N/A",
+          "Amount ($)": Number(e.amount),
+        }),
+      );
+
+      yield stringify(sanitizedBatch, { header: isFirstBatch });
+      isFirstBatch = false;
+      exportedRows += batch.length;
+      cursorId = batch[batch.length - 1]?.id;
+
+      if (batch.length < takeCount) {
+        break;
+      }
+    }
+    return;
+  }
+
+  throw new Error(`Unsupported export type: ${String(type)}`);
+}
+
+export const exportAnalytics = async (
+  tenantId: string,
+  type: "portfolio" | "expenses" | "subcontractors",
+): Promise<string> => {
+  const chunks: string[] = [];
+  for await (const chunk of streamAnalyticsExport(tenantId, type)) {
+    chunks.push(chunk);
+  }
+  return chunks.join("");
 };

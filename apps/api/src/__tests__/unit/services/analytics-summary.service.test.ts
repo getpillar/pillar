@@ -5,6 +5,7 @@ import { cacheService } from "@/plugins/cache.plugin.js";
 import {
   getAnalyticsSummary,
   invalidateAnalyticsSummary,
+  streamAnalyticsExport,
   ANALYTICS_CACHE_TTL_SECONDS,
 } from "@/modules/analytics/services/analytics.service.js";
 
@@ -261,5 +262,49 @@ describe("Analytics Summary Service — Query Consolidation & Caching (APP-5)", 
     expect(
       (cacheService as any)._store.get(`analytics:${tenantId}:summary`),
     ).toBeUndefined();
+  });
+
+  it("streams expense CSV export in bounded cursor batches (ARCH-04)", async () => {
+    const mockExpenses = Array.from({ length: 500 }, (_, i) => ({
+      id: `exp-batch1-${i}`,
+      expenseDate: new Date("2026-10-01T00:00:00.000Z"),
+      category: "Materials",
+      vendor: "Acme",
+      description: `Line item ${i}`,
+      amount: 100 + i,
+      project: { name: "Harbor Center" },
+    }));
+    const secondBatch = [
+      {
+        id: "exp-batch2-1",
+        expenseDate: new Date("2026-09-30T00:00:00.000Z"),
+        category: "Labor",
+        vendor: "SteelCo",
+        description: '=HYPERLINK("http://bad")',
+        amount: 250,
+        project: { name: "Harbor Center" },
+      },
+    ];
+
+    vi.mocked(prisma.expense.findMany)
+      .mockResolvedValueOnce(mockExpenses as any)
+      .mockResolvedValueOnce(secondBatch as any);
+
+    const chunks: string[] = [];
+    for await (const chunk of streamAnalyticsExport(tenantId, "expenses")) {
+      chunks.push(chunk);
+    }
+
+    expect(chunks.length).toBe(2);
+    expect(prisma.expense.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.expense.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        cursor: { id: "exp-batch1-499" },
+        skip: 1,
+        take: 500,
+      }),
+    );
+    expect(chunks[1]).toContain("'=HYPERLINK");
   });
 });

@@ -132,4 +132,44 @@ describe("Ledger Service", () => {
       expect(result.balance).toBe(0);
     });
   });
+
+  describe("streamProjectLedgerCsv & CSV injection protection (ARCH-04)", () => {
+    it("streams CSV in cursor-paginated batches without count/groupBy and neutralizes CWE-1236 triggers", async () => {
+      const batch = [
+        mockFinancialLedgerRecord({
+          id: "rec-csv-1",
+          recordedAt: new Date("2026-10-01T12:00:00.000Z"),
+          entryType: "DEBIT",
+          sourceCategory: "EXPENSE",
+          sourceId: "=CMD('calc')",
+          description: "+Malicious formula",
+          amount: new Prisma.Decimal(125.5),
+          currency: "USD",
+          recordedBy: "user-1",
+        }),
+      ];
+
+      vi.mocked(prisma.financialLedgerRecord.findMany).mockResolvedValueOnce(
+        batch as any,
+      );
+
+      const chunks: string[] = [];
+      for await (const chunk of ledgerService.streamProjectLedgerCsv(
+        tenantId,
+        projectId,
+        { limit: 500 },
+      )) {
+        chunks.push(chunk);
+      }
+
+      const fullCsv = chunks.join("");
+      expect(fullCsv).toContain(
+        "Timestamp,Entry Type,Category,Source ID,Description,Amount,Currency,Recorded By",
+      );
+      expect(fullCsv).toContain("\"'=CMD('calc')\"");
+      expect(fullCsv).toContain('"\'+Malicious formula"');
+      expect(prisma.financialLedgerRecord.count).not.toHaveBeenCalled();
+      expect(prisma.financialLedgerRecord.groupBy).not.toHaveBeenCalled();
+    });
+  });
 });

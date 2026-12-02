@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { Role } from "@pillar/shared";
@@ -237,16 +238,25 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { type } = request.params as z.infer<typeof exportTypeParamSchema>;
 
-      const csvData = await AnalyticsService.exportAnalytics(tenantId, type);
-
       const timestamp = new Date().toISOString().split("T")[0];
       const filename = `analytics-${type}-${timestamp}.csv`;
 
-      return reply
+      reply
         .header("Content-Type", "text/csv; charset=utf-8")
         .header("X-Content-Type-Options", "nosniff")
-        .header("Content-Disposition", `attachment; filename="${filename}"`)
-        .send(csvData);
+        .header("Content-Disposition", `attachment; filename="${filename}"`);
+
+      if (
+        "streamAnalyticsExport" in AnalyticsService &&
+        typeof AnalyticsService.streamAnalyticsExport === "function"
+      ) {
+        return reply.send(
+          Readable.from(AnalyticsService.streamAnalyticsExport(tenantId, type)),
+        );
+      }
+
+      const csvData = await AnalyticsService.exportAnalytics(tenantId, type);
+      return reply.send(csvData);
     },
   );
 };
