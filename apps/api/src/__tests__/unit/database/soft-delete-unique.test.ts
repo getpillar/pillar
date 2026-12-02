@@ -15,7 +15,7 @@ describe("[DATA-01] Soft-Delete Unique Constraint Key Poisoning", () => {
     const sql = fs.readFileSync(migrationPath, "utf8");
 
     expect(sql).toContain("20261123000000_soft_delete_partial_unique_indexes");
-    expect(sql).toContain("[DATA-01]");
+    expect(sql).toContain('WHERE "deletedAt" IS NULL');
 
     // Extract all CREATE UNIQUE INDEX statements
     const createIndexMatches = Array.from(
