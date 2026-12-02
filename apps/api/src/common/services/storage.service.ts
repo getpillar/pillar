@@ -2,16 +2,22 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { pipeline } from "node:stream/promises";
-import type { Readable } from "node:stream";
+import { Transform, type Readable } from "node:stream";
 import {
   S3Client,
   PutObjectCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
   GetObjectCommand,
   DeleteObjectCommand,
   HeadObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { authConfig } from "@pillar/config";
+
+export const S3_MULTIPART_PART_SIZE = 5 * 1024 * 1024; // 5 MiB (S3 minimum part size)
 
 const UPLOADS_BASE_DIR =
   process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads");
@@ -157,6 +163,177 @@ export class StorageService {
   }
 
   /**
+   * Streams an arbitrary-size Readable directly to S3 without buffering the full file in RAM.
+   * Uses a single PutObjectCommand for payloads under 5 MiB and bounded 5 MiB multipart
+   * parts (with AbortMultipartUpload cleanup on failure) for larger streams.
+   */
+  private async uploadStreamToS3(
+    key: string,
+    stream: Readable,
+    contentType: string,
+  ): Promise<number> {
+    const client = this.s3Client;
+    if (!client) {
+      throw new Error("S3 client not initialized");
+    }
+
+    let uploadId: string | undefined;
+    const completedParts: Array<{ ETag?: string; PartNumber: number }> = [];
+    let partNumber = 1;
+    let totalBytes = 0;
+
+    let bufferedChunks: Buffer[] = [];
+    let bufferedBytes = 0;
+
+    const flushPart = async (partBuffer: Buffer) => {
+      if (!uploadId) {
+        const createRes = await client.send(
+          new CreateMultipartUploadCommand({
+            Bucket: this.bucket,
+            Key: key,
+            ContentType: contentType,
+          }),
+        );
+        uploadId = createRes.UploadId;
+        if (!uploadId) {
+          throw new Error("S3 CreateMultipartUpload did not return UploadId");
+        }
+      }
+
+      const currentPart = partNumber++;
+      const uploadRes = await client.send(
+        new UploadPartCommand({
+          Bucket: this.bucket,
+          Key: key,
+          UploadId: uploadId,
+          PartNumber: currentPart,
+          Body: partBuffer,
+          ContentLength: partBuffer.length,
+        }),
+      );
+      completedParts.push({
+        ETag: uploadRes.ETag,
+        PartNumber: currentPart,
+      });
+    };
+
+    try {
+      for await (const rawChunk of stream) {
+        const chunk = Buffer.isBuffer(rawChunk)
+          ? rawChunk
+          : Buffer.from(rawChunk);
+        if (chunk.length === 0) continue;
+
+        let offset = 0;
+        while (offset < chunk.length) {
+          const remainingForPart = S3_MULTIPART_PART_SIZE - bufferedBytes;
+          const sliceEnd = Math.min(chunk.length, offset + remainingForPart);
+          const slice =
+            offset === 0 && sliceEnd === chunk.length
+              ? chunk
+              : chunk.subarray(offset, sliceEnd);
+
+          bufferedChunks.push(slice);
+          bufferedBytes += slice.length;
+          totalBytes += slice.length;
+          offset = sliceEnd;
+
+          if (bufferedBytes >= S3_MULTIPART_PART_SIZE) {
+            const firstChunk = bufferedChunks[0];
+            const partBuffer =
+              bufferedChunks.length === 1 && firstChunk
+                ? firstChunk
+                : Buffer.concat(bufferedChunks, bufferedBytes);
+            bufferedChunks = [];
+            bufferedBytes = 0;
+            await flushPart(partBuffer);
+          }
+        }
+      }
+
+      // Small upload (< 5 MiB): send directly via PutObjectCommand without multipart overhead
+      if (!uploadId) {
+        const firstChunk = bufferedChunks[0];
+        const singleBody =
+          bufferedChunks.length === 0
+            ? Buffer.alloc(0)
+            : bufferedChunks.length === 1 && firstChunk
+              ? firstChunk
+              : Buffer.concat(bufferedChunks, bufferedBytes);
+        bufferedChunks = [];
+
+        await client.send(
+          new PutObjectCommand({
+            Bucket: this.bucket,
+            Key: key,
+            Body: singleBody,
+            ContentLength: singleBody.length,
+            ContentType: contentType,
+          }),
+        );
+        return totalBytes;
+      }
+
+      if (bufferedBytes > 0) {
+        const firstChunk = bufferedChunks[0];
+        const finalPart =
+          bufferedChunks.length === 1 && firstChunk
+            ? firstChunk
+            : Buffer.concat(bufferedChunks, bufferedBytes);
+        bufferedChunks = [];
+        bufferedBytes = 0;
+        await flushPart(finalPart);
+      }
+
+      await client.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: this.bucket,
+          Key: key,
+          UploadId: uploadId,
+          MultipartUpload: { Parts: completedParts },
+        }),
+      );
+
+      return totalBytes;
+    } catch (err) {
+      if (uploadId) {
+        await client
+          .send(
+            new AbortMultipartUploadCommand({
+              Bucket: this.bucket,
+              Key: key,
+              UploadId: uploadId,
+            }),
+          )
+          .catch(() => undefined);
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Streams a Readable directly to local disk with backpressure and byte counting.
+   */
+  private async saveStreamToDisk(
+    fullPath: string,
+    stream: Readable,
+  ): Promise<number> {
+    this.ensureDirectoryExists(path.dirname(fullPath));
+
+    let bytesWritten = 0;
+    const byteCounter = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        bytesWritten += chunk.length;
+        callback(null, chunk);
+      },
+    });
+
+    const writeStream = fs.createWriteStream(fullPath);
+    await pipeline(stream, byteCounter, writeStream);
+    return bytesWritten;
+  }
+
+  /**
    * Save a readable file stream to S3/MinIO or local storage
    */
   async saveFile(params: {
@@ -194,44 +371,23 @@ export class StorageService {
       .replace(/\\/g, "/");
 
     if (this.driver === "s3" && this.s3Client) {
-      const chunks: Buffer[] = [];
-      for await (const chunk of stream) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-      }
-      const buffer = Buffer.concat(chunks);
-
-      await this.s3Client.send(
-        new PutObjectCommand({
-          Bucket: this.bucket,
-          Key: relativePath,
-          Body: buffer,
-          ContentLength: buffer.length,
-          ContentType: mimeType || "application/octet-stream",
-        }),
+      const sizeBytes = await this.uploadStreamToS3(
+        relativePath,
+        stream,
+        mimeType || "application/octet-stream",
       );
-
       return {
         storagePath: relativePath,
-        sizeBytes: buffer.length,
+        sizeBytes,
       };
     }
 
-    // Local filesystem driver
     const fullPath = this.assertSafePath(relativePath);
-    const parentDir = path.dirname(fullPath);
-    this.ensureDirectoryExists(parentDir);
-
-    let bytesWritten = 0;
-    stream.on("data", (chunk: Buffer) => {
-      bytesWritten += chunk.length;
-    });
-
-    const writeStream = fs.createWriteStream(fullPath);
-    await pipeline(stream, writeStream);
+    const sizeBytes = await this.saveStreamToDisk(fullPath, stream);
 
     return {
       storagePath: relativePath,
-      sizeBytes: bytesWritten,
+      sizeBytes,
     };
   }
 
@@ -247,42 +403,22 @@ export class StorageService {
     const fullPath = this.assertSafePath(normalizedKey);
 
     if (this.driver === "s3" && this.s3Client) {
-      const chunks: Buffer[] = [];
-      for await (const chunk of stream) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-      }
-      const buffer = Buffer.concat(chunks);
-
-      await this.s3Client.send(
-        new PutObjectCommand({
-          Bucket: this.bucket,
-          Key: normalizedKey,
-          Body: buffer,
-          ContentLength: buffer.length,
-          ContentType: mimeType,
-        }),
+      const sizeBytes = await this.uploadStreamToS3(
+        normalizedKey,
+        stream,
+        mimeType,
       );
-
       return {
         storagePath: normalizedKey,
-        sizeBytes: buffer.length,
+        sizeBytes,
       };
     }
 
-    const parentDir = path.dirname(fullPath);
-    this.ensureDirectoryExists(parentDir);
-
-    let bytesWritten = 0;
-    stream.on("data", (chunk: Buffer) => {
-      bytesWritten += chunk.length;
-    });
-
-    const writeStream = fs.createWriteStream(fullPath);
-    await pipeline(stream, writeStream);
+    const sizeBytes = await this.saveStreamToDisk(fullPath, stream);
 
     return {
       storagePath: normalizedKey,
-      sizeBytes: bytesWritten,
+      sizeBytes,
     };
   }
 
