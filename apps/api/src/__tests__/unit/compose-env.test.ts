@@ -1,7 +1,15 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { envSchema, resolvePillarAIUrl } from "@pillar/config";
+import {
+  envSchema,
+  resolvePillarAIUrl,
+  resolveDatabaseUrl,
+  isPgBouncerDatabaseUrl,
+  DEFAULT_DB_POOL_SIZE,
+  DEFAULT_PGBOUNCER_POOL_SIZE,
+  DEFAULT_DB_POOL_TIMEOUT_SECONDS,
+} from "@pillar/config";
 
 describe("Production Docker Compose Environment Configuration (P1-12)", () => {
   const rootDir = path.resolve(__dirname, "../../../../../");
@@ -157,6 +165,117 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
         ...baseProdEnv,
         PILLAR_AI_URL: "ftp://pillar-ai:4100",
       }).success,
+    ).toBe(false);
+  });
+
+  it("configures PgBouncer transaction pooling and bounded per-service pools in docker-compose.prod.yml and deploy-ec2.yml (ARCH-03)", () => {
+    const prodContent = fs.readFileSync(composeProdPath, "utf-8");
+
+    const pgbouncerBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-pgbouncer-prod"),
+      prodContent.indexOf("container_name: pillar-db-backup-prod"),
+    );
+    expect(pgbouncerBlock).toMatch(/POOL_MODE:\s*transaction/);
+    expect(pgbouncerBlock).toMatch(/AUTH_TYPE:\s*scram-sha-256/);
+    expect(pgbouncerBlock).toMatch(/LISTEN_PORT:\s*6432/);
+    expect(pgbouncerBlock).toMatch(/MAX_DB_CONNECTIONS:/);
+    expect(pgbouncerBlock).toMatch(
+      /pg_isready\s+-h\s+127\.0\.0\.1\s+-p\s+6432/,
+    );
+
+    const apiBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-api-prod"),
+      prodContent.indexOf("container_name: pillar-worker-prod"),
+    );
+    expect(apiBlock).toMatch(/@pgbouncer:6432\/.*pgbouncer=true/);
+    expect(apiBlock).toMatch(/connection_limit=15/);
+    expect(apiBlock).toMatch(/DIRECT_DATABASE_URL:/);
+    expect(apiBlock).toMatch(/pgbouncer:\s*\n\s*condition:\s*service_healthy/);
+
+    const workerBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-worker-prod"),
+      prodContent.indexOf("container_name: pillar-web-prod"),
+    );
+    expect(workerBlock).toMatch(/@pgbouncer:6432\/.*pgbouncer=true/);
+    expect(workerBlock).toMatch(/connection_limit=10/);
+    expect(workerBlock).toMatch(
+      /pgbouncer:\s*\n\s*condition:\s*service_healthy/,
+    );
+
+    const aiBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-ai-prod"),
+      prodContent.indexOf("container_name: pillar-caddy-prod"),
+    );
+    expect(aiBlock).toMatch(/@pgbouncer:6432\/.*pgbouncer=true/);
+    expect(aiBlock).toMatch(/connection_limit=10/);
+    expect(aiBlock).toMatch(/pgbouncer:\s*\n\s*condition:\s*service_healthy/);
+
+    const prodEnvExample = fs.readFileSync(envExamplePath, "utf-8");
+    expect(prodEnvExample).toMatch(
+      /@pgbouncer:6432\/pillar\?schema=public&pgbouncer=true/,
+    );
+    expect(prodEnvExample).toMatch(/DIRECT_DATABASE_URL=/);
+
+    const deployWorkflow = fs.readFileSync(
+      path.join(rootDir, ".github/workflows/deploy-ec2.yml"),
+      "utf-8",
+    );
+    expect(deployWorkflow).toMatch(
+      /secrets\.DIRECT_DATABASE_URL \|\| secrets\.DATABASE_URL/,
+    );
+  });
+
+  it("normalizes DATABASE_URL with PgBouncer flags and bounded connection_limit in @pillar/config (ARCH-03)", () => {
+    // 1. Direct URL gets default bounded connection_limit and pool_timeout without forcing pgbouncer=true
+    const direct = resolveDatabaseUrl({
+      DATABASE_URL: "postgresql://user:pass@postgres:5432/pillar?schema=public",
+      NODE_ENV: "production",
+    });
+    const directUrl = new URL(direct!);
+    expect(directUrl.searchParams.get("connection_limit")).toBe(
+      String(DEFAULT_DB_POOL_SIZE),
+    );
+    expect(directUrl.searchParams.get("pool_timeout")).toBe(
+      String(DEFAULT_DB_POOL_TIMEOUT_SECONDS),
+    );
+    expect(directUrl.searchParams.get("pgbouncer")).toBeNull();
+
+    // 2. PgBouncer host/port auto-enables pgbouncer=true and defaults to smaller pool ceiling
+    const pooled = resolveDatabaseUrl({
+      DATABASE_URL:
+        "postgresql://user:pass@pgbouncer:6432/pillar?schema=public",
+      NODE_ENV: "production",
+    });
+    const pooledUrl = new URL(pooled!);
+    expect(pooledUrl.searchParams.get("pgbouncer")).toBe("true");
+    expect(pooledUrl.searchParams.get("connection_limit")).toBe(
+      String(DEFAULT_PGBOUNCER_POOL_SIZE),
+    );
+
+    // 3. Explicit DB_POOL_SIZE and DB_POOL_TIMEOUT override defaults/existing params
+    const overridden = resolveDatabaseUrl({
+      DATABASE_URL:
+        "postgresql://user:pass@pgbouncer:6432/pillar?connection_limit=5&pool_timeout=5",
+      DB_POOL_SIZE: 15,
+      DB_POOL_TIMEOUT: 20,
+    });
+    const overriddenUrl = new URL(overridden!);
+    expect(overriddenUrl.searchParams.get("connection_limit")).toBe("15");
+    expect(overriddenUrl.searchParams.get("pool_timeout")).toBe("20");
+    expect(overriddenUrl.searchParams.get("pgbouncer")).toBe("true");
+
+    // 4. Explicit DB_PGBOUNCER_MODE="false" string parses to false (not Boolean("false")=true)
+    const parsedFalse = envSchema.parse({
+      NODE_ENV: "development",
+      JWT_SECRET: "dev-secret",
+      DB_PGBOUNCER_MODE: "false",
+    });
+    expect(parsedFalse.DB_PGBOUNCER_MODE).toBe(false);
+    expect(
+      isPgBouncerDatabaseUrl(
+        "postgresql://user:pass@pgbouncer:6432/pillar",
+        parsedFalse.DB_PGBOUNCER_MODE,
+      ),
     ).toBe(false);
   });
 });
