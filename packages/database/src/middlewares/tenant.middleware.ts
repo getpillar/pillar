@@ -4,18 +4,22 @@ import type {
   DynamicArgs,
 } from "./middleware.types.js";
 
-const WHERE_OPERATIONS = new Set([
+const READ_OPERATIONS = new Set([
   "findMany",
   "findFirst",
   "count",
   "aggregate",
+  "findUnique",
+  "findUniqueOrThrow",
+  "findFirstOrThrow",
+]);
+
+const WHERE_OPERATIONS = new Set([
+  ...READ_OPERATIONS,
   "updateMany",
   "deleteMany",
   "update",
   "delete",
-  "findUnique",
-  "findUniqueOrThrow",
-  "findFirstOrThrow",
 ]);
 
 // Helper functions to safely encapsulate the 'Record<string, unknown>' type casts.
@@ -73,13 +77,27 @@ export const tenantMiddleware: PrismaMiddleware = async (params, next) => {
   // fail closed with an explicit error to prevent cross-tenant data leakage.
   if (!tenantId) {
     if (userId) {
-      // Allow cross-tenant TenantMembership queries if specifically filtering by userId
+      const whereObj =
+        args.where && typeof args.where === "object"
+          ? (args.where as Record<string, unknown>)
+          : undefined;
+      const compositeWhere =
+        whereObj &&
+        "tenantId_userId" in whereObj &&
+        whereObj.tenantId_userId &&
+        typeof whereObj.tenantId_userId === "object"
+          ? (whereObj.tenantId_userId as Record<string, unknown>)
+          : undefined;
+
+      // Allow authenticated users to query their own TenantMembership records
+      // prior to tenant selection (list by userId or read lookup by composite tenantId_userId).
       const isCrossTenantMembershipQuery =
         model === "TenantMembership" &&
-        args.where &&
-        typeof args.where === "object" &&
-        "userId" in args.where &&
-        !("tenantId" in args.where);
+        whereObj !== undefined &&
+        (("userId" in whereObj && !("tenantId" in whereObj)) ||
+          (READ_OPERATIONS.has(operation) &&
+            compositeWhere !== undefined &&
+            compositeWhere.userId === userId));
 
       if (!isCrossTenantMembershipQuery) {
         throw new Error(

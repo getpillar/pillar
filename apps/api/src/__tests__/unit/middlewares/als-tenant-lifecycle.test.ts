@@ -439,6 +439,81 @@ describe("Fastify AsyncLocalStorage Lifecycle & Tenant Middleware Fail-Closed (T
       expect(result).toHaveLength(2);
     });
 
+    it("should allow TenantMembership composite tenantId_userId read lookup for the authenticated userId and reject cross-user lookups", async () => {
+      const selfLookup = createParams(
+        "TenantMembership",
+        "findUnique",
+        {
+          where: {
+            tenantId_userId: {
+              tenantId: "tenant-A",
+              userId: "user-self-1",
+            },
+          },
+        },
+        {
+          userId: "user-self-1",
+          tenantId: undefined,
+        },
+      );
+
+      const nextSelf = vi
+        .fn()
+        .mockResolvedValue({ tenantId: "tenant-A", userId: "user-self-1" });
+      await expect(tenantMiddleware(selfLookup, nextSelf)).resolves.toEqual({
+        tenantId: "tenant-A",
+        userId: "user-self-1",
+      });
+      expect(nextSelf).toHaveBeenCalledTimes(1);
+
+      const spoofedLookup = createParams(
+        "TenantMembership",
+        "findUnique",
+        {
+          where: {
+            tenantId_userId: {
+              tenantId: "tenant-A",
+              userId: "other-user-2",
+            },
+          },
+        },
+        {
+          userId: "user-self-1",
+          tenantId: undefined,
+        },
+      );
+
+      const nextSpoofed = vi.fn();
+      await expect(
+        tenantMiddleware(spoofedLookup, nextSpoofed),
+      ).rejects.toThrow(/Tenant context violation/);
+      expect(nextSpoofed).not.toHaveBeenCalled();
+
+      const unTenantedMutation = createParams(
+        "TenantMembership",
+        "update",
+        {
+          where: {
+            tenantId_userId: {
+              tenantId: "tenant-A",
+              userId: "user-self-1",
+            },
+          },
+          data: { role: "owner" },
+        },
+        {
+          userId: "user-self-1",
+          tenantId: undefined,
+        },
+      );
+
+      const nextMutation = vi.fn();
+      await expect(
+        tenantMiddleware(unTenantedMutation, nextMutation),
+      ).rejects.toThrow(/Tenant context violation/);
+      expect(nextMutation).not.toHaveBeenCalled();
+    });
+
     it("should correctly scope queries when tenantId is present", async () => {
       const params = createParams(
         "Project",

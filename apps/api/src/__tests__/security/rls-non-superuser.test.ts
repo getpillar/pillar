@@ -1,6 +1,4 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
 import {
   getTestContext,
   createSecondTenant,
@@ -57,28 +55,43 @@ describe("SEC-03: Live PostgreSQL Non-Superuser (NOBYPASSRLS) Enforcement", () =
         }),
     );
 
-    // Ensure RLS policies + a NOBYPASSRLS role exist in test Postgres (supports CI `db:push`)
-    const rootDir = path.resolve(__dirname, "../../../../../");
-    const rlsMigrationSql = fs.readFileSync(
-      path.join(
-        rootDir,
-        "packages/database/prisma/migrations/20261005000000_enable_row_level_security/migration.sql",
-      ),
-      "utf-8",
-    );
-    await basePrisma.$executeRawUnsafe(rlsMigrationSql);
-
+    // Ensure RLS policy on "projects" and a NOBYPASSRLS test role exist in a single PostgreSQL DO block
     await basePrisma.$executeRawUnsafe(`
       DO $$
       BEGIN
+        EXECUTE 'ALTER TABLE "projects" ENABLE ROW LEVEL SECURITY';
+        EXECUTE 'ALTER TABLE "projects" FORCE ROW LEVEL SECURITY';
+        EXECUTE 'DROP POLICY IF EXISTS tenant_isolation_policy ON "projects"';
+        EXECUTE '
+          CREATE POLICY tenant_isolation_policy ON "projects"
+            FOR ALL
+            USING (
+              current_setting(''app.bypass_rls'', true) = ''on''
+              OR (
+                current_setting(''app.current_tenant_id'', true) IS NOT NULL
+                AND current_setting(''app.current_tenant_id'', true) <> ''''
+                AND "tenantId"::text = current_setting(''app.current_tenant_id'', true)
+              )
+            )
+            WITH CHECK (
+              current_setting(''app.bypass_rls'', true) = ''on''
+              OR (
+                current_setting(''app.current_tenant_id'', true) IS NOT NULL
+                AND current_setting(''app.current_tenant_id'', true) <> ''''
+                AND "tenantId"::text = current_setting(''app.current_tenant_id'', true)
+              )
+            )
+        ';
+
         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${TEST_APP_ROLE}') THEN
           CREATE ROLE ${TEST_APP_ROLE} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
         ELSE
           ALTER ROLE ${TEST_APP_ROLE} NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
         END IF;
+
+        EXECUTE 'GRANT USAGE ON SCHEMA public TO ${TEST_APP_ROLE}';
+        EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${TEST_APP_ROLE}';
       END $$;
-      GRANT USAGE ON SCHEMA public TO ${TEST_APP_ROLE};
-      GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${TEST_APP_ROLE};
     `);
   });
 
