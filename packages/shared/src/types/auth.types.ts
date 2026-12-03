@@ -78,6 +78,121 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   [Role.Client]: [Permission.READ_PROJECTS, Permission.READ_DOCUMENTS],
 };
 
+/**
+ * Numeric privilege rank for strict role hierarchy comparisons.
+ */
+export function getRoleRank(role?: Role | string): number {
+  switch (role) {
+    case Role.Owner:
+      return 100;
+    case Role.Admin:
+      return 80;
+    case Role.Manager:
+      return 60;
+    case Role.Member:
+      return 40;
+    case Role.Viewer:
+      return 20;
+    case Role.Client:
+      return 10;
+    default:
+      return -1;
+  }
+}
+
+/**
+ * Returns default permissions for a built-in role.
+ */
+export function getDefaultRolePermissions(role?: Role | string): Permission[] {
+  switch (role) {
+    case Role.Owner:
+      return [...DEFAULT_ROLE_PERMISSIONS[Role.Owner]];
+    case Role.Admin:
+      return [...DEFAULT_ROLE_PERMISSIONS[Role.Admin]];
+    case Role.Manager:
+      return [...DEFAULT_ROLE_PERMISSIONS[Role.Manager]];
+    case Role.Member:
+      return [...DEFAULT_ROLE_PERMISSIONS[Role.Member]];
+    case Role.Viewer:
+      return [...DEFAULT_ROLE_PERMISSIONS[Role.Viewer]];
+    case Role.Client:
+      return [...DEFAULT_ROLE_PERMISSIONS[Role.Client]];
+    default:
+      return [];
+  }
+}
+
+/**
+ * Resolves effective permissions from explicit overrides or role defaults.
+ */
+export function resolveEffectivePermissions(
+  role?: Role | string,
+  customPermissions?: readonly Permission[] | null,
+): Permission[] {
+  if (customPermissions && customPermissions.length > 0) {
+    return [...customPermissions];
+  }
+  return getDefaultRolePermissions(role);
+}
+
+/**
+ * Enforces strict role hierarchy for invitation and assignment:
+ * - Role.Owner can never be assigned via invitations/member updates.
+ * - Callers can only assign roles strictly lower than their own (so only Owner can assign Admin).
+ */
+export function canAssignRole(
+  actorRole?: Role | string,
+  targetRole?: Role | string,
+): boolean {
+  if (!actorRole || !targetRole) return false;
+  if (targetRole === Role.Owner) return false;
+  const actorRank = getRoleRank(actorRole);
+  const targetRank = getRoleRank(targetRole);
+  if (actorRank < 0 || targetRank < 0) return false;
+  return actorRank > targetRank;
+}
+
+/**
+ * Enforces strict role hierarchy for updating/removing an existing tenant member:
+ * - Caller must strictly outrank the target's current role (so non-Owners cannot modify Owners/Admins).
+ * - If assigning a new role, caller must also strictly outrank the new role.
+ */
+export function canModifyMemberRole(
+  actorRole?: Role | string,
+  currentTargetRole?: Role | string,
+  newRole?: Role | string,
+): boolean {
+  if (!actorRole || !currentTargetRole) return false;
+  const actorRank = getRoleRank(actorRole);
+  const currentRank = getRoleRank(currentTargetRole);
+  if (actorRank < 0 || currentRank < 0) return false;
+  if (actorRank <= currentRank) return false;
+  if (newRole !== undefined && !canAssignRole(actorRole, newRole)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Returns any requested permissions that the actor does not personally hold.
+ * Owner implicitly holds all permissions.
+ */
+export function getUnheldPermissions(
+  actorRole?: Role | string,
+  actorPermissions?: readonly Permission[] | null,
+  requestedPermissions: readonly Permission[] = [],
+): Permission[] {
+  if (requestedPermissions.length === 0) return [];
+  if (actorRole === Role.Owner) return [];
+  const held =
+    actorRole === Role.Admin &&
+    (!actorPermissions || actorPermissions.length === 0)
+      ? ALL_PERMISSIONS
+      : resolveEffectivePermissions(actorRole, actorPermissions);
+  const heldSet = new Set<Permission>(held);
+  return requestedPermissions.filter((perm) => !heldSet.has(perm));
+}
+
 export interface TenantMembership {
   id?: string;
   tenantId: string;

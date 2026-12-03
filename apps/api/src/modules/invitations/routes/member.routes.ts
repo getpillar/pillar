@@ -76,6 +76,7 @@ export const memberRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
+      const userId = requireUserId(request);
       const body = updateMemberSchema.parse(request.body);
 
       const result = await InvitationService.updateMemberPermissions(
@@ -83,10 +84,20 @@ export const memberRoutes: FastifyPluginAsync = async (fastify) => {
         id,
         body,
         request.userRole,
+        userId,
+        request.userPermissions,
       );
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Member");
+      }
+
+      if (result.error === "CANNOT_MODIFY_SELF") {
+        return sendForbidden(
+          reply,
+          "CANNOT_MODIFY_SELF",
+          result.message || "You cannot modify your own role or permissions",
+        );
       }
 
       if (result.error === "CANNOT_DEMOTE_OWNER") {
@@ -101,7 +112,7 @@ export const memberRoutes: FastifyPluginAsync = async (fastify) => {
         return sendForbidden(
           reply,
           "FORBIDDEN",
-          "You do not have permission to modify this member",
+          result.message || "You do not have permission to modify this member",
         );
       }
 

@@ -14,8 +14,10 @@ import {
   Edit3,
   X,
 } from "lucide-react";
+import { Role, canAssignRole, canModifyMemberRole } from "@pillar/shared";
 import { api } from "@/lib/api";
 import { settingKeys } from "@/lib/query-keys";
+import { useAuthStore } from "@/features/auth/stores/auth.store";
 
 interface InvitationItem {
   id: string;
@@ -100,6 +102,20 @@ export function TeamSettingsPage() {
   );
   const [copiedLink, setCopiedLink] = useState(false);
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((s) => s.user);
+  const currentTenantId = useAuthStore((s) => s.currentTenantId);
+  const memberships = useAuthStore((s) => s.memberships);
+  const currentRole =
+    memberships.find((m) => m.tenantId === currentTenantId)?.role ??
+    currentUser?.currentRole;
+
+  const assignableRoles: Role[] = [
+    Role.Admin,
+    Role.Manager,
+    Role.Member,
+    Role.Viewer,
+    Role.Client,
+  ].filter((role) => canAssignRole(currentRole, role));
 
   const { data: invitationsData, isLoading: isLoadingInvitations } = useQuery({
     queryKey: settingKeys.invitations(),
@@ -319,32 +335,34 @@ export function TeamSettingsPage() {
                     </span>
                   </div>
 
-                  {member.role !== "owner" && (
-                    <div className="flex items-center gap-1 border-l border-[#1A1A1A] pl-3 ml-1">
-                      <button
-                        onClick={() => openPermissionEditor(member)}
-                        className="p-1.5 text-[#718096] hover:text-[#A68B5B] hover:bg-[#1A1A1A] transition-colors"
-                        title="Edit Permissions"
-                      >
-                        <Edit3 className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `Are you sure you want to remove ${member.user?.name || "this user"} from the organization?`,
-                            )
-                          ) {
-                            removeMemberMutation.mutate(member.id);
-                          }
-                        }}
-                        className="p-1.5 text-[#718096] hover:text-red-400 hover:bg-[#1A1A1A] transition-colors"
-                        title="Remove Member"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  )}
+                  {member.role !== "owner" &&
+                    member.userId !== currentUser?.id &&
+                    canModifyMemberRole(currentRole, member.role) && (
+                      <div className="flex items-center gap-1 border-l border-[#1A1A1A] pl-3 ml-1">
+                        <button
+                          onClick={() => openPermissionEditor(member)}
+                          className="p-1.5 text-[#718096] hover:text-[#A68B5B] hover:bg-[#1A1A1A] transition-colors"
+                          title="Edit Permissions"
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Are you sure you want to remove ${member.user?.name || "this user"} from the organization?`,
+                              )
+                            ) {
+                              removeMemberMutation.mutate(member.id);
+                            }
+                          }}
+                          className="p-1.5 text-[#718096] hover:text-red-400 hover:bg-[#1A1A1A] transition-colors"
+                          title="Remove Member"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
                 </div>
               </div>
             ))}
@@ -546,11 +564,11 @@ export function TeamSettingsPage() {
                   onChange={(e) => setSelectedRole(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#111111] border border-[#2A2A2A] text-white text-sm focus:border-[#A68B5B] focus:outline-none"
                 >
-                  <option value="admin">Admin</option>
-                  <option value="manager">Manager</option>
-                  <option value="member">Team Member</option>
-                  <option value="viewer">Viewer</option>
-                  <option value="client">Client</option>
+                  {assignableRoles.map((role) => (
+                    <option key={role} value={role}>
+                      {roleLabels[role] || role}
+                    </option>
+                  ))}
                 </select>
                 <p className="text-xs text-[#718096] mt-1.5">
                   Admins always retain full access. For managers and members,
@@ -675,21 +693,11 @@ export function TeamSettingsPage() {
                     <option value="" className="bg-[#111111]">
                       Select role
                     </option>
-                    <option value="admin" className="bg-[#111111]">
-                      Admin
-                    </option>
-                    <option value="manager" className="bg-[#111111]">
-                      Manager
-                    </option>
-                    <option value="member" className="bg-[#111111]">
-                      Team Member
-                    </option>
-                    <option value="viewer" className="bg-[#111111]">
-                      Viewer
-                    </option>
-                    <option value="client" className="bg-[#111111]">
-                      Client
-                    </option>
+                    {assignableRoles.map((role) => (
+                      <option key={role} value={role} className="bg-[#111111]">
+                        {roleLabels[role] || role}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

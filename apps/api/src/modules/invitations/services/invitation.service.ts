@@ -3,7 +3,14 @@ import crypto from "node:crypto";
 import * as argon2 from "argon2";
 import { serverConfig, authConfig } from "@pillar/config";
 import { hashToken, issueRefreshToken } from "@/common/utils/token.util.js";
-import { Role, Permission, DEFAULT_ROLE_PERMISSIONS } from "@pillar/shared";
+import {
+  Role,
+  Permission,
+  canAssignRole,
+  canModifyMemberRole,
+  getUnheldPermissions,
+  resolveEffectivePermissions,
+} from "@pillar/shared";
 import { invalidateMembershipCache } from "@/plugins/tenant.plugin.js";
 import { BadRequestError } from "@/common/errors.js";
 import { notificationsQueue } from "@/common/queues.js";
@@ -15,9 +22,25 @@ import type {
   UpdateMemberDTO,
 } from "@/modules/invitations/schemas/invitation.schema.js";
 
-const DEFAULT_ROLE_PERMISSIONS_MAP = new Map<Role, Permission[]>(
-  Object.entries(DEFAULT_ROLE_PERMISSIONS) as [Role, Permission[]][],
-);
+function parseStoredPermissions(raw: unknown): Permission[] {
+  let list: string[] = [];
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        list = parsed.filter(
+          (item): item is string => typeof item === "string",
+        );
+      }
+    } catch {
+      list = [];
+    }
+  } else if (Array.isArray(raw)) {
+    list = raw.filter((item): item is string => typeof item === "string");
+  }
+  const validValues = new Set<string>(Object.values(Permission));
+  return list.filter((p): p is Permission => validValues.has(p));
+}
 
 /**
  * Enforces tenant seat limits based on the tenant's active Subscription.
@@ -92,7 +115,18 @@ export const createInvitation = async (
   tenantId: string,
   userId: string,
   body: CreateInvitationDTO,
+  requestingRole?: Role,
 ) => {
+  if (
+    !canAssignRole(Role.Owner, body.role) ||
+    (requestingRole !== undefined && !canAssignRole(requestingRole, body.role))
+  ) {
+    return {
+      error: "FORBIDDEN" as const,
+      message: "You do not have permission to invite a user with this role",
+    };
+  }
+
   const existingMembership = await prisma.tenantMembership.findFirst({
     where: { tenantId, user: { email: body.email } },
   });
@@ -360,25 +394,59 @@ export const acceptInvitation = async (
   };
 };
 
-export const revokeInvitation = async (id: string, tenantId: string) => {
+export const revokeInvitation = async (
+  id: string,
+  tenantId: string,
+  requestingRole?: Role,
+) => {
+  if (requestingRole !== undefined) {
+    const existing = await prisma.invitation.findFirst({
+      where: { id, tenantId, acceptedAt: null },
+      select: { id: true, role: true },
+    });
+    if (!existing) {
+      return { error: "NOT_FOUND" as const };
+    }
+    if (!canAssignRole(requestingRole, existing.role)) {
+      return {
+        error: "FORBIDDEN" as const,
+        message: "You do not have permission to revoke this invitation",
+      };
+    }
+  }
+
   const result = await prisma.invitation.deleteMany({
     where: { id, tenantId, acceptedAt: null },
   });
 
   if (result.count === 0) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
   }
 
   return { data: true };
 };
 
-export const resendInvitation = async (id: string, tenantId: string) => {
+export const resendInvitation = async (
+  id: string,
+  tenantId: string,
+  requestingRole?: Role,
+) => {
   const invitation = await prisma.invitation.findFirst({
     where: { id, tenantId, acceptedAt: null },
   });
 
   if (!invitation) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (
+    requestingRole !== undefined &&
+    !canAssignRole(requestingRole, invitation.role)
+  ) {
+    return {
+      error: "FORBIDDEN" as const,
+      message: "You do not have permission to resend this invitation",
+    };
   }
 
   const newToken = crypto.randomBytes(32).toString("hex");
@@ -471,21 +539,11 @@ export const getTenantMembers = async (
   ]);
 
   const members = memberships.map((m) => {
-    let parsedPermissions: string[] = [];
-    if (typeof m.permissions === "string") {
-      try {
-        parsedPermissions = JSON.parse(m.permissions);
-      } catch {
-        parsedPermissions = [];
-      }
-    } else if (Array.isArray(m.permissions)) {
-      parsedPermissions = m.permissions as string[];
-    }
-
-    const role = m.role as Role;
-    const defaultPerms = DEFAULT_ROLE_PERMISSIONS_MAP.get(role) ?? [];
-    const effectivePermissions =
-      parsedPermissions.length > 0 ? parsedPermissions : defaultPerms;
+    const parsedPermissions = parseStoredPermissions(m.permissions);
+    const effectivePermissions = resolveEffectivePermissions(
+      m.role as Role,
+      parsedPermissions,
+    );
 
     return {
       id: m.id,
@@ -514,6 +572,8 @@ export const updateMemberPermissions = async (
   memberId: string,
   data: UpdateMemberDTO,
   requestingRole?: Role,
+  requestingUserId?: string,
+  requestingPermissions?: Permission[],
 ) => {
   const membership = await prisma.tenantMembership.findFirst({
     where: { id: memberId, tenantId },
@@ -523,15 +583,80 @@ export const updateMemberPermissions = async (
     return { error: "NOT_FOUND" as const };
   }
 
+  if (!requestingRole) {
+    return {
+      error: "FORBIDDEN" as const,
+      message: "Role context is required to modify this member",
+    };
+  }
+
+  // Disallow self-role or self-permission mutation to prevent self-escalation
+  if (requestingUserId && membership.userId === requestingUserId) {
+    return {
+      error: "CANNOT_MODIFY_SELF" as const,
+      message: "You cannot modify your own role or permissions",
+    };
+  }
+
   // Prevent demoting or modifying the organization owner
-  if (membership.role === "owner" && data.role) {
+  if (membership.role === Role.Owner && data.role) {
     return { error: "CANNOT_DEMOTE_OWNER" as const };
   }
 
-  // Non-owner cannot modify an owner's record
-  if (requestingRole && requestingRole !== Role.Owner) {
-    if (membership.role === "owner") {
-      return { error: "FORBIDDEN" as const };
+  // Enforce strict role hierarchy: callers can only manage strictly lower roles
+  // and only Owner may assign or revoke Role.Admin.
+  if (!canModifyMemberRole(requestingRole, membership.role)) {
+    return {
+      error: "FORBIDDEN" as const,
+      message: "You do not have permission to modify this member",
+    };
+  }
+
+  if (data.role !== undefined && !canAssignRole(requestingRole, data.role)) {
+    return {
+      error: "FORBIDDEN" as const,
+      message: "You cannot assign a role equal to or higher than your own",
+    };
+  }
+
+  // Enforce permission delegation ceiling: callers cannot grant permissions they do not hold.
+  if (data.permissions !== undefined && data.permissions.length > 0) {
+    const unheld = getUnheldPermissions(
+      requestingRole,
+      requestingPermissions,
+      data.permissions,
+    );
+    if (unheld.length > 0) {
+      return {
+        error: "FORBIDDEN" as const,
+        message: "You cannot grant permissions that you do not hold",
+      };
+    }
+  }
+
+  const existingCustomPermissions = parseStoredPermissions(
+    membership.permissions,
+  );
+  const nextCustomPermissions = data.permissions ?? existingCustomPermissions;
+  if (
+    (data.role !== undefined || data.permissions !== undefined) &&
+    nextCustomPermissions.length === 0
+  ) {
+    const effectiveTargetRole = data.role ?? (membership.role as Role);
+    const inheritedPermissions = resolveEffectivePermissions(
+      effectiveTargetRole,
+      [],
+    );
+    const unheldInherited = getUnheldPermissions(
+      requestingRole,
+      requestingPermissions,
+      inheritedPermissions,
+    );
+    if (unheldInherited.length > 0) {
+      return {
+        error: "FORBIDDEN" as const,
+        message: "Target role grants default permissions that you do not hold",
+      };
     }
   }
 
@@ -578,7 +703,7 @@ export const removeTenantMember = async (
     return { error: "NOT_FOUND" as const };
   }
 
-  if (membership.role === "owner") {
+  if (membership.role === Role.Owner) {
     return { error: "CANNOT_REMOVE_OWNER" as const };
   }
 
@@ -587,9 +712,8 @@ export const removeTenantMember = async (
   }
 
   if (
-    requestingRole &&
-    requestingRole !== Role.Owner &&
-    membership.role === "admin"
+    !requestingRole ||
+    !canModifyMemberRole(requestingRole, membership.role)
   ) {
     return { error: "FORBIDDEN" as const };
   }

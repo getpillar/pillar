@@ -1,4 +1,4 @@
-import { Role } from "@pillar/shared";
+import { Role, canAssignRole } from "@pillar/shared";
 import type { FastifyPluginAsync } from "fastify";
 
 import {
@@ -18,6 +18,7 @@ import {
   sendCreated,
   sendNotFound,
   sendUnauthorized,
+  sendForbidden,
   sendBadRequest,
   sendConflict,
   sendNoContent,
@@ -177,11 +178,28 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
 
         const body = createInvitationSchema.parse(request.body);
 
+        if (!canAssignRole(request.userRole, body.role)) {
+          return sendForbidden(
+            reply,
+            "FORBIDDEN",
+            "You do not have permission to invite a user with this role",
+          );
+        }
+
         const result = await InvitationService.createInvitation(
           tenantId,
           userId,
           body,
         );
+
+        if (result.error === "FORBIDDEN") {
+          return sendForbidden(
+            reply,
+            "FORBIDDEN",
+            result.message ||
+              "You do not have permission to invite a user with this role",
+          );
+        }
 
         if (result.error === "ALREADY_MEMBER") {
           return sendConflict(
@@ -229,7 +247,20 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         const { id } = idParamSchema.parse(request.params);
         const tenantId = requireTenantId(request);
 
-        const result = await InvitationService.revokeInvitation(id, tenantId);
+        const result = await InvitationService.revokeInvitation(
+          id,
+          tenantId,
+          request.userRole,
+        );
+
+        if (result.error === "FORBIDDEN") {
+          return sendForbidden(
+            reply,
+            "FORBIDDEN",
+            result.message ||
+              "You do not have permission to revoke this invitation",
+          );
+        }
 
         if (result.error === "NOT_FOUND") {
           return sendNotFound(reply, "Invitation");
@@ -256,7 +287,20 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
         const { id } = idParamSchema.parse(request.params);
         const tenantId = requireTenantId(request);
 
-        const result = await InvitationService.resendInvitation(id, tenantId);
+        const result = await InvitationService.resendInvitation(
+          id,
+          tenantId,
+          request.userRole,
+        );
+
+        if (result.error === "FORBIDDEN") {
+          return sendForbidden(
+            reply,
+            "FORBIDDEN",
+            result.message ||
+              "You do not have permission to resend this invitation",
+          );
+        }
 
         if (result.error === "NOT_FOUND") {
           return sendNotFound(reply, "Invitation");
