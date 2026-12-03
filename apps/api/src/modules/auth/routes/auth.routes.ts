@@ -4,6 +4,10 @@ import { Role } from "@pillar/shared";
 import {
   RateLimiter,
   enforceRateLimit,
+  AccountLockoutTracker,
+  buildAccountLockoutKey,
+  enforceAccountLockout,
+  recordAccountLockoutFailure,
 } from "@/common/utils/rate-limiter.util.js";
 import { hashToken, parseDurationToMs } from "@/common/utils/token.util.js";
 import { redis } from "@/common/redis.js";
@@ -59,12 +63,16 @@ export const cookieOptions = {
   },
 };
 
-const loginBruteForceLimiter = new RateLimiter(
+export const loginBruteForceLimiter = new RateLimiter(
   5,
   5 * 60 * 1000,
   "rl:auth:login:",
   { failClosed: true },
 ); // 5 attempts per 5 minutes per IP (fails closed with 503 if Redis unavailable)
+export const loginAccountLockout = new AccountLockoutTracker(
+  "rl:auth:acct-lock:",
+  { failClosed: true },
+); // Per-account exponential lockout (fails closed with 503 if Redis unavailable)
 const passwordResetLimiter = new RateLimiter(
   5,
   10 * 60 * 1000,
@@ -163,6 +171,20 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const body = loginSchema.parse(request.body);
+      // User.email is globally unique (single password across memberships), so key by
+      // normalized email so attackers cannot evade lockout by omitting/varying tenantId.
+      const accountKey = buildAccountLockoutKey(body.email);
+
+      if (
+        !(await enforceAccountLockout(
+          loginAccountLockout,
+          accountKey,
+          reply,
+          "TOO_MANY_REQUESTS",
+        ))
+      ) {
+        return;
+      }
 
       const result = await AuthService.loginUser(
         body,
@@ -170,6 +192,15 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (result.error === "INVALID_CREDENTIALS") {
+        if (
+          !(await recordAccountLockoutFailure(
+            loginAccountLockout,
+            accountKey,
+            reply,
+          ))
+        ) {
+          return;
+        }
         return sendUnauthorized(
           reply,
           "INVALID_CREDENTIALS",
@@ -195,7 +226,10 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
       const { user, tokens } = result.data;
 
-      await loginBruteForceLimiter.reset(request.ip);
+      await Promise.all([
+        loginBruteForceLimiter.reset(request.ip),
+        loginAccountLockout.reset(accountKey),
+      ]);
 
       reply.setCookie("refreshToken", tokens.refreshToken, cookieOptions);
 

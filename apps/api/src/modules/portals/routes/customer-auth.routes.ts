@@ -20,6 +20,10 @@ import {
 import {
   RateLimiter,
   enforceRateLimit,
+  AccountLockoutTracker,
+  buildAccountLockoutKey,
+  enforceAccountLockout,
+  recordAccountLockoutFailure,
 } from "@/common/utils/rate-limiter.util.js";
 
 const loginBruteForceLimiter = new RateLimiter(
@@ -28,6 +32,10 @@ const loginBruteForceLimiter = new RateLimiter(
   "rl:customer:login:",
   { failClosed: true },
 ); // 5 attempts per 5 minutes per IP (fails closed with 503 if Redis unavailable)
+export const customerAccountLockout = new AccountLockoutTracker(
+  "rl:customer:acct-lock:",
+  { failClosed: true },
+); // Tenant-scoped per-account exponential lockout
 const registerBruteForceLimiter = new RateLimiter(
   5,
   5 * 60 * 1000,
@@ -126,6 +134,19 @@ export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const body = CustomerLoginSchema.parse(request.body);
+    const accountKey = buildAccountLockoutKey(body.email, tenant.id);
+
+    if (
+      !(await enforceAccountLockout(
+        customerAccountLockout,
+        accountKey,
+        reply,
+        "RATE_LIMITED",
+      ))
+    ) {
+      return;
+    }
+
     const result = await CustomerService.login(
       tenant.id,
       body,
@@ -133,12 +154,24 @@ export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
     );
 
     if (result.error === "UNAUTHORIZED") {
+      if (
+        !(await recordAccountLockoutFailure(
+          customerAccountLockout,
+          accountKey,
+          reply,
+        ))
+      ) {
+        return;
+      }
       return sendUnauthorized(reply, "UNAUTHORIZED", result.message);
     }
 
     const { customer, token } = result.data!;
 
-    await loginBruteForceLimiter.reset(request.ip);
+    await Promise.all([
+      loginBruteForceLimiter.reset(request.ip),
+      customerAccountLockout.reset(accountKey),
+    ]);
 
     return sendSuccess(reply, {
       token,
