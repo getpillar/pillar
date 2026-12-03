@@ -39,6 +39,7 @@ vi.mock("@pillar/database", () => {
     tenantContext: {
       run: vi.fn((_ctx: any, callback: () => any) => callback()),
     },
+    withSystemRlsBypass: vi.fn((callback: () => any) => callback()),
   };
 });
 

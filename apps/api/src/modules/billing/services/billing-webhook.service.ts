@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { stripeConfig } from "@pillar/config";
-import { prisma, tenantContext } from "@pillar/database";
+import { prisma, tenantContext, withSystemRlsBypass } from "@pillar/database";
 import { PlanTier, SubscriptionStatus, Role } from "@pillar/shared";
 import type { FastifyBaseLogger } from "fastify";
 import { redis } from "@/common/redis.js";
@@ -273,9 +273,11 @@ async function handleCheckoutSessionCompleted(
   let tenantId = metadata.tenantId || clientReferenceId;
 
   if (!tenantId && customerId) {
-    const existing = await prisma.subscription.findUnique({
-      where: { stripeCustomerId: customerId },
-    });
+    const existing = await withSystemRlsBypass(() =>
+      prisma.subscription.findUnique({
+        where: { stripeCustomerId: customerId },
+      }),
+    );
     if (existing) {
       tenantId = existing.tenantId;
     }
@@ -354,9 +356,11 @@ async function handleSubscriptionCreated(
   let tenantId = metadata.tenantId;
 
   if (!tenantId && customerId) {
-    const existing = await prisma.subscription.findUnique({
-      where: { stripeCustomerId: customerId },
-    });
+    const existing = await withSystemRlsBypass(() =>
+      prisma.subscription.findUnique({
+        where: { stripeCustomerId: customerId },
+      }),
+    );
     if (existing) {
       tenantId = existing.tenantId;
     }
@@ -441,14 +445,16 @@ async function handleSubscriptionUpdated(
   let tenantId = metadata.tenantId;
 
   if (!tenantId && subscriptionId) {
-    const existing = await prisma.subscription.findFirst({
-      where: {
-        OR: [
-          { stripeSubscriptionId: subscriptionId },
-          ...(customerId ? [{ stripeCustomerId: customerId }] : []),
-        ],
-      },
-    });
+    const existing = await withSystemRlsBypass(() =>
+      prisma.subscription.findFirst({
+        where: {
+          OR: [
+            { stripeSubscriptionId: subscriptionId },
+            ...(customerId ? [{ stripeCustomerId: customerId }] : []),
+          ],
+        },
+      }),
+    );
     if (existing) {
       tenantId = existing.tenantId;
     }
@@ -522,14 +528,16 @@ async function handleSubscriptionDeleted(
   let tenantId = metadata.tenantId;
 
   if (!tenantId && subscriptionId) {
-    const existing = await prisma.subscription.findFirst({
-      where: {
-        OR: [
-          { stripeSubscriptionId: subscriptionId },
-          ...(customerId ? [{ stripeCustomerId: customerId }] : []),
-        ],
-      },
-    });
+    const existing = await withSystemRlsBypass(() =>
+      prisma.subscription.findFirst({
+        where: {
+          OR: [
+            { stripeSubscriptionId: subscriptionId },
+            ...(customerId ? [{ stripeCustomerId: customerId }] : []),
+          ],
+        },
+      }),
+    );
     if (existing) {
       tenantId = existing.tenantId;
     }
@@ -579,14 +587,18 @@ async function handleSubscriptionTrialWillEnd(
   let tenantId = metadata.tenantId;
 
   if (!tenantId && (customerId || subscriptionId)) {
-    const existing = await prisma.subscription.findFirst({
-      where: {
-        OR: [
-          ...(customerId ? [{ stripeCustomerId: customerId }] : []),
-          ...(subscriptionId ? [{ stripeSubscriptionId: subscriptionId }] : []),
-        ],
-      },
-    });
+    const existing = await withSystemRlsBypass(() =>
+      prisma.subscription.findFirst({
+        where: {
+          OR: [
+            ...(customerId ? [{ stripeCustomerId: customerId }] : []),
+            ...(subscriptionId
+              ? [{ stripeSubscriptionId: subscriptionId }]
+              : []),
+          ],
+        },
+      }),
+    );
     if (existing) {
       tenantId = existing.tenantId;
     }
@@ -668,14 +680,18 @@ async function handleInvoicePaymentSucceeded(
   let tenantId: string | undefined;
 
   if (customerId || subscriptionId) {
-    const existing = await prisma.subscription.findFirst({
-      where: {
-        OR: [
-          ...(customerId ? [{ stripeCustomerId: customerId }] : []),
-          ...(subscriptionId ? [{ stripeSubscriptionId: subscriptionId }] : []),
-        ],
-      },
-    });
+    const existing = await withSystemRlsBypass(() =>
+      prisma.subscription.findFirst({
+        where: {
+          OR: [
+            ...(customerId ? [{ stripeCustomerId: customerId }] : []),
+            ...(subscriptionId
+              ? [{ stripeSubscriptionId: subscriptionId }]
+              : []),
+          ],
+        },
+      }),
+    );
     if (existing) {
       tenantId = existing.tenantId;
     }
@@ -720,14 +736,18 @@ async function handleInvoicePaymentFailed(
   let tenantId: string | undefined;
 
   if (customerId || subscriptionId) {
-    const existing = await prisma.subscription.findFirst({
-      where: {
-        OR: [
-          ...(customerId ? [{ stripeCustomerId: customerId }] : []),
-          ...(subscriptionId ? [{ stripeSubscriptionId: subscriptionId }] : []),
-        ],
-      },
-    });
+    const existing = await withSystemRlsBypass(() =>
+      prisma.subscription.findFirst({
+        where: {
+          OR: [
+            ...(customerId ? [{ stripeCustomerId: customerId }] : []),
+            ...(subscriptionId
+              ? [{ stripeSubscriptionId: subscriptionId }]
+              : []),
+          ],
+        },
+      }),
+    );
     if (existing) {
       tenantId = existing.tenantId;
     }

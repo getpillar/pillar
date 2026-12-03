@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import * as argon2 from "argon2";
-import { runInTransaction, prisma, type PrismaClient } from "@pillar/database";
+import {
+  runInTransaction,
+  withSystemRlsBypass,
+  tenantContext,
+  prisma,
+  type PrismaClient,
+} from "@pillar/database";
 import { logger } from "@/common/logger.js";
 import type { Prisma } from "@pillar/database";
 import { authConfig, serverConfig } from "@pillar/config";
@@ -33,16 +39,20 @@ async function recordAuthAuditLog(params: {
   if (!params.tenantId) return;
   try {
     if (typeof prisma.systemAuditLog?.create === "function") {
-      await prisma.systemAuditLog.create({
-        data: {
-          tenantId: params.tenantId,
-          userId: params.userId,
-          action: params.action,
-          model: "User",
-          recordId: params.userId || "system",
-          newData: (params.details || {}) as Prisma.InputJsonValue,
-        },
-      });
+      await tenantContext.run(
+        { tenantId: params.tenantId, userId: params.userId },
+        () =>
+          prisma.systemAuditLog.create({
+            data: {
+              tenantId: params.tenantId!,
+              userId: params.userId,
+              action: params.action,
+              model: "User",
+              recordId: params.userId || "system",
+              newData: (params.details || {}) as Prisma.InputJsonValue,
+            },
+          }),
+      );
     }
   } catch (err) {
     logger.warn({ err, params }, "Failed to record auth audit log");
@@ -119,6 +129,10 @@ export const registerUser = async (
         const tenant = await tx.tenant.create({
           data: { name: tenantName, slug: tenantSlug },
         });
+
+        if (typeof tx.$executeRaw === "function") {
+          await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${tenant.id}, true), set_config('app.current_user_id', ${user.id}, true);`;
+        }
 
         await tx.tenantMembership.create({
           data: { tenantId: tenant.id, userId: user.id, role: Role.Owner },
@@ -213,15 +227,17 @@ export const loginUser = async (
   ) => string,
 ) => {
   const normalizedEmail = email.trim().toLowerCase();
-  const user = await prisma.user.findUnique({
-    where: { email: normalizedEmail },
-    include: {
-      memberships: {
-        include: { tenant: true },
-        orderBy: { joinedAt: "asc" },
+  const user = await withSystemRlsBypass(() =>
+    prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      include: {
+        memberships: {
+          include: { tenant: true },
+          orderBy: { joinedAt: "asc" },
+        },
       },
-    },
-  });
+    }),
+  );
 
   const passwordHashToCheck = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
   let validPassword = false;
@@ -365,15 +381,17 @@ export const verifyRefreshToken = async (
     return { error: "INVALID_TOKEN" };
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: storedToken.userId },
-    include: {
-      memberships: {
-        include: { tenant: true },
-        orderBy: { joinedAt: "asc" },
+  const user = await withSystemRlsBypass(() =>
+    prisma.user.findUnique({
+      where: { id: storedToken.userId },
+      include: {
+        memberships: {
+          include: { tenant: true },
+          orderBy: { joinedAt: "asc" },
+        },
       },
-    },
-  });
+    }),
+  );
 
   if (!user) {
     return { error: "USER_NOT_FOUND" };
@@ -442,15 +460,19 @@ export const getUserProfile = async (userId: string) => {
     return { data: cachedUser };
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      memberships: {
-        include: { tenant: true },
-        orderBy: { joinedAt: "asc" },
-      },
-    },
-  });
+  const user = await tenantContext.run(
+    { ...(tenantContext.getStore() ?? {}), userId },
+    () =>
+      prisma.user.findUnique({
+        where: { id: userId },
+        include: {
+          memberships: {
+            include: { tenant: true },
+            orderBy: { joinedAt: "asc" },
+          },
+        },
+      }),
+  );
 
   if (!user) {
     return { error: "USER_NOT_FOUND" };
@@ -469,15 +491,19 @@ export const switchTenant = async (
     options?: Record<string, unknown>,
   ) => string,
 ) => {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      memberships: {
-        include: { tenant: true },
-        orderBy: { joinedAt: "asc" },
-      },
-    },
-  });
+  const user = await tenantContext.run(
+    { ...(tenantContext.getStore() ?? {}), userId },
+    () =>
+      prisma.user.findUnique({
+        where: { id: userId },
+        include: {
+          memberships: {
+            include: { tenant: true },
+            orderBy: { joinedAt: "asc" },
+          },
+        },
+      }),
+  );
 
   if (!user) {
     return { error: "USER_NOT_FOUND" as const };
@@ -532,10 +558,14 @@ export const createTenantForUser = async (
     options?: Record<string, unknown>,
   ) => string,
 ) => {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { memberships: { include: { tenant: true } } },
-  });
+  const user = await tenantContext.run(
+    { ...(tenantContext.getStore() ?? {}), userId },
+    () =>
+      prisma.user.findUnique({
+        where: { id: userId },
+        include: { memberships: { include: { tenant: true } } },
+      }),
+  );
 
   if (!user) {
     return { error: "USER_NOT_FOUND" as const };
@@ -551,6 +581,10 @@ export const createTenantForUser = async (
     const tenant = await tx.tenant.create({
       data: { name: tenantName.trim(), slug: tenantSlug },
     });
+
+    if (typeof tx.$executeRaw === "function") {
+      await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${tenant.id}, true), set_config('app.current_user_id', ${user.id}, true);`;
+    }
 
     await tx.tenantMembership.create({
       data: { tenantId: tenant.id, userId: user.id, role: Role.Owner },
@@ -600,10 +634,14 @@ export const createTenantForUser = async (
     details: { tenantName: result.name, tenantSlug: result.slug },
   });
 
-  const updatedMemberships = await prisma.tenantMembership.findMany({
-    where: { userId: user.id },
-    include: { tenant: true },
-  });
+  const updatedMemberships = await tenantContext.run(
+    { ...(tenantContext.getStore() ?? {}), userId: user.id },
+    () =>
+      prisma.tenantMembership.findMany({
+        where: { userId: user.id },
+        include: { tenant: true },
+      }),
+  );
 
   return {
     data: {
@@ -634,10 +672,14 @@ export const changePassword = async (
   newPassword: string,
   tenantId?: string,
 ) => {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { memberships: true },
-  });
+  const user = await tenantContext.run(
+    { ...(tenantContext.getStore() ?? {}), userId },
+    () =>
+      prisma.user.findUnique({
+        where: { id: userId },
+        include: { memberships: true },
+      }),
+  );
 
   if (!user || !user.passwordHash) {
     return { error: "USER_NOT_FOUND" as const };
@@ -690,10 +732,12 @@ export const changePassword = async (
 
 export const requestPasswordReset = async (email: string) => {
   const normalizedEmail = email.trim().toLowerCase();
-  const user = await prisma.user.findUnique({
-    where: { email: normalizedEmail },
-    include: { memberships: true },
-  });
+  const user = await withSystemRlsBypass(() =>
+    prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      include: { memberships: true },
+    }),
+  );
 
   if (!user || user.isActive === false) {
     // Avoid user enumeration by returning success
@@ -761,10 +805,14 @@ export const resetPassword = async (token: string, newPassword: string) => {
     return { error: "INVALID_OR_EXPIRED_TOKEN" as const };
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { memberships: true },
-  });
+  const user = await tenantContext.run(
+    { ...(tenantContext.getStore() ?? {}), userId },
+    () =>
+      prisma.user.findUnique({
+        where: { id: userId },
+        include: { memberships: true },
+      }),
+  );
 
   if (!user || user.isActive === false) {
     return { error: "INVALID_OR_EXPIRED_TOKEN" as const };

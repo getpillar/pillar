@@ -332,17 +332,21 @@ export async function getTenantMembershipRole(
     }
   }
 
-  const membership = await prisma.tenantMembership.findUnique({
-    where: {
-      tenantId_userId: {
-        tenantId,
-        userId,
-      },
-    },
-    select: {
-      role: true,
-    },
-  });
+  const membership = await tenantContext.run(
+    { ...(tenantContext.getStore() ?? {}), tenantId, userId },
+    () =>
+      prisma.tenantMembership.findUnique({
+        where: {
+          tenantId_userId: {
+            tenantId,
+            userId,
+          },
+        },
+        select: {
+          role: true,
+        },
+      }),
+  );
 
   if (!membership) {
     return null;

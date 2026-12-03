@@ -86,6 +86,10 @@ jobs:
               -e PGOPTIONS="-c statement_timeout=0" \
               api npx prisma@5.22.0 migrate deploy --schema=./packages/database/prisma/schema.prisma
 
+            echo "Ensuring least-privilege runtime DB role (pillar_app, NOBYPASSRLS)..."
+            docker compose -f docker-compose.prod.yml up -d postgres
+            docker compose -f docker-compose.prod.yml exec -T postgres bash /docker-entrypoint-initdb.d/01-init-app-role.sh
+
             echo "Restarting application..."
             docker compose -f docker-compose.prod.yml up -d --force-recreate
 

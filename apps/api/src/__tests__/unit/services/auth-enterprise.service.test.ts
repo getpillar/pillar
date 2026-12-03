@@ -30,6 +30,11 @@ vi.mock("@pillar/database", () => {
         create: vi.fn().mockResolvedValue({ id: "audit-1" }),
       },
     },
+    tenantContext: {
+      getStore: vi.fn().mockReturnValue(undefined),
+      run: vi.fn((_ctx: unknown, cb: () => unknown) => cb()),
+    },
+    withSystemRlsBypass: vi.fn((cb: (tx?: unknown) => unknown) => cb()),
     runInTransaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => {
       const txMock = {
         user: {

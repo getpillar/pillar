@@ -101,6 +101,11 @@ const tenantPluginAsync: FastifyPluginAsync = async (fastify) => {
 
       request.userId = decoded.sub;
 
+      const preLookupStore = tenantContext.getStore();
+      if (preLookupStore) {
+        preLookupStore.userId = decoded.sub;
+      }
+
       const tenantHeader = request.headers["x-tenant-id"] as string | undefined;
 
       if (tenantHeader && !z.string().uuid().safeParse(tenantHeader).success) {

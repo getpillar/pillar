@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import {
   runInTransaction,
   withTenantRls,
+  withSystemRlsBypass,
   basePrisma,
   tenantContext,
 } from "@pillar/database";
@@ -146,6 +147,37 @@ describe("PROD-014: PostgreSQL Row-Level Security (RLS) & Session Injection", ()
       expect(outcome.userId).toBe(TARGET_USER);
       expect(capturedValues).toContain(TARGET_TENANT);
       expect(capturedValues).toContain(TARGET_USER);
+    });
+  });
+
+  describe("withSystemRlsBypass helper (SEC-03)", () => {
+    it("should set transaction-local app.bypass_rls = 'on' inside an isolated transaction", async () => {
+      const executedSql: string[] = [];
+      const mockRawTx = {
+        $executeRaw: vi
+          .fn()
+          .mockImplementation((strings: TemplateStringsArray) => {
+            executedSql.push(strings.join("?"));
+            return Promise.resolve(1);
+          }),
+        $extends: vi.fn().mockReturnValue({}),
+      };
+
+      mockTransaction(async (callback) => callback(mockRawTx));
+
+      const outcome = await withSystemRlsBypass(async () => {
+        const store = tenantContext.getStore();
+        return { bypassRls: store?.bypassRls };
+      });
+
+      expect(outcome.bypassRls).toBe(true);
+      expect(
+        executedSql.some(
+          (s) =>
+            s.includes("set_config('app.bypass_rls', 'on', true)") ||
+            s.includes("set_config('app.bypass_rls'"),
+        ),
+      ).toBe(true);
     });
   });
 

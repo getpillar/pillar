@@ -50,6 +50,11 @@ vi.mock("@pillar/database", () => {
         updateMany: vi.fn(),
       },
     },
+    tenantContext: {
+      getStore: vi.fn().mockReturnValue(undefined),
+      run: vi.fn((_ctx: unknown, callback: () => unknown) => callback()),
+    },
+    withSystemRlsBypass: vi.fn((callback: () => unknown) => callback()),
     runInTransaction: vi
       .fn()
       .mockImplementation(async (callback: (tx: any) => Promise<unknown>) => {

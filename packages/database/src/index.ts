@@ -56,6 +56,7 @@ export const tenantContext = new AsyncLocalStorage<{
   telemetry?: RequestTelemetry;
   tx?: Prisma.TransactionClient;
   captureOldData?: boolean;
+  bypassRls?: boolean;
 }>();
 
 // TYPE-CAST-REASON: globalThis typing for singleton pattern (prevents multiple Prisma instances in dev)
@@ -202,20 +203,26 @@ export async function executeInMiddlewarePipeline(
     return middlewares[i]!(middlewareParams, () => dispatch(i + 1));
   };
 
-  // If running a mutation in an active tenant context on a tenant-scoped model outside an interactive transaction,
-  // execute within an isolated mini-transaction that injects session RLS variables (defense-in-depth for writes).
-  // Pure read operations (findMany, findFirst, findUnique, count, aggregate, groupBy) bypass transaction wrapping
-  // and rely on tenantMiddleware's strict where.tenantId injection, executing in a single database round-trip [PERF-01].
-  if (
-    !store?.tx &&
-    !tx &&
-    store?.tenantId &&
+  // Enforce PostgreSQL engine-level RLS across ALL tenant-scoped operations (both reads and writes)
+  // as well as TenantMembership self-lookups by userId and explicit system RLS bypass blocks [SEC-03].
+  // Injects transaction-local (`is_local = true`) GUCs in a single batched SELECT set_config(...) call
+  // so PgBouncer transaction pooling resets context cleanly on commit without cross-request bleed.
+  const needsTenantRlsTx =
     tenantModels.includes(model) &&
-    MUTATION_OPERATIONS.has(operation)
-  ) {
+    (Boolean(store?.tenantId) ||
+      (Boolean(store?.userId) && model === "TenantMembership"));
+
+  if (!store?.tx && !tx && (store?.bypassRls === true || needsTenantRlsTx)) {
     return basePrisma.$transaction(async (rawTx) => {
-      await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
-      if (store.userId) {
+      if (store?.bypassRls === true) {
+        await rawTx.$executeRaw`SELECT set_config('app.bypass_rls', 'on', true);`;
+      } else if (store?.tenantId) {
+        if (store.userId) {
+          await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true), set_config('app.current_user_id', ${store.userId}, true);`;
+        } else {
+          await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
+        }
+      } else if (store?.userId) {
         await rawTx.$executeRaw`SELECT set_config('app.current_user_id', ${store.userId}, true);`;
       }
       context.tx = rawTx;
@@ -363,6 +370,9 @@ export async function runInTransaction<T>(
   }
   return basePrisma.$transaction(async (rawTx) => {
     // Inject PostgreSQL session configuration for Row-Level Security (RLS)
+    if (store.bypassRls === true) {
+      await rawTx.$executeRaw`SELECT set_config('app.bypass_rls', 'on', true);`;
+    }
     if (store.tenantId) {
       await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
     }
@@ -455,4 +465,35 @@ export async function withTenantRls<T>(
     },
     () => runInTransaction(fn, options),
   );
+}
+
+/**
+ * Executes a tightly scoped unauthenticated/bootstrap database operation (e.g. login lookup,
+ * invitation token validation, Stripe/ERP webhook tenant resolution, or public portal token resolution)
+ * inside an isolated transaction with `set_config('app.bypass_rls', 'on', true)` so least-privilege
+ * `NOBYPASSRLS` application roles can resolve tenant identity prior to setting `app.current_tenant_id`.
+ */
+export async function withSystemRlsBypass<T>(
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  options?: {
+    maxWait?: number;
+    timeout?: number;
+    isolationLevel?: Prisma.TransactionIsolationLevel;
+  },
+): Promise<T> {
+  const store = tenantContext.getStore() || {};
+  if (store.tx && store.bypassRls === true) {
+    return fn(createTransactionClient(store.tx));
+  }
+  return basePrisma.$transaction(async (rawTx) => {
+    await rawTx.$executeRaw`SELECT set_config('app.bypass_rls', 'on', true);`;
+    const txClient =
+      typeof (rawTx as unknown as { $extends?: unknown }).$extends ===
+      "function"
+        ? (rawTx as unknown as PrismaClient).$extends(myExtension)
+        : createTransactionClient(rawTx);
+    return tenantContext.run({ ...store, tx: rawTx, bypassRls: true }, () =>
+      fn(txClient as unknown as Prisma.TransactionClient),
+    );
+  }, options);
 }

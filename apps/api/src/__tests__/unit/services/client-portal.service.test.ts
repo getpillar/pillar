@@ -28,6 +28,11 @@ vi.mock("@pillar/database", () => ({
       findMany: vi.fn(),
     },
   },
+  tenantContext: {
+    getStore: vi.fn().mockReturnValue(undefined),
+    run: vi.fn((_ctx: unknown, fn: () => unknown) => fn()),
+  },
+  withSystemRlsBypass: vi.fn((fn: () => unknown) => fn()),
 }));
 
 vi.mock("@pillar/config", () => ({
