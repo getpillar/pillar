@@ -7,6 +7,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Database password required}
       POSTGRES_DB: ${POSTGRES_DB:-pillar}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-pillar_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}
     command:
       [
         "postgres",
@@ -19,6 +21,7 @@ services:
       ]
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/01-init-app-role.sh:ro
     healthcheck:
       test:
         [
@@ -47,8 +50,8 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_USER: ${POSTGRES_USER:-postgres}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?Database password required}
+      DB_USER: ${POSTGRES_APP_USER:-pillar_app}
+      DB_PASSWORD: ${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}
       DB_NAME: ${POSTGRES_DB:-pillar}
       LISTEN_PORT: 6432
       POOL_MODE: transaction
@@ -66,7 +69,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -h 127.0.0.1 -p 6432 -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-pillar}",
+          "pg_isready -h 127.0.0.1 -p 6432 -U ${POSTGRES_APP_USER:-pillar_app} -d ${POSTGRES_DB:-pillar}",
         ]
       interval: 10s
       timeout: 5s
@@ -166,7 +169,7 @@ services:
       NODE_ENV: production
       PORT: 4000
       HOST: 0.0.0.0
-      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-pillar}?schema=public&pgbouncer=true&connection_limit=15&pool_timeout=10}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_APP_USER:-pillar_app}:${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:6432/${POSTGRES_DB:-pillar}?schema=public&pgbouncer=true&connection_limit=15&pool_timeout=10}
       DIRECT_DATABASE_URL: ${DIRECT_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pillar}?schema=public}
       DB_POOL_SIZE: ${DB_POOL_SIZE_API:-15}
       DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-10}
@@ -231,7 +234,7 @@ services:
     command: ["node", "apps/api/dist/worker.js"]
     environment:
       NODE_ENV: production
-      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-pillar}?schema=public&pgbouncer=true&connection_limit=10&pool_timeout=15}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_APP_USER:-pillar_app}:${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:6432/${POSTGRES_DB:-pillar}?schema=public&pgbouncer=true&connection_limit=10&pool_timeout=15}
       DIRECT_DATABASE_URL: ${DIRECT_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pillar}?schema=public}
       DB_POOL_SIZE: ${DB_POOL_SIZE_WORKER:-10}
       DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-15}
@@ -316,7 +319,7 @@ services:
       NODE_ENV: production
       PORT: 4100
       HOST: 0.0.0.0
-      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-pillar}?schema=public&pgbouncer=true&connection_limit=10&pool_timeout=15}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_APP_USER:-pillar_app}:${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD}}@pgbouncer:6432/${POSTGRES_DB:-pillar}?schema=public&pgbouncer=true&connection_limit=10&pool_timeout=15}
       DIRECT_DATABASE_URL: ${DIRECT_DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pillar}?schema=public}
       DB_POOL_SIZE: ${DB_POOL_SIZE_AI:-10}
       DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-15}
