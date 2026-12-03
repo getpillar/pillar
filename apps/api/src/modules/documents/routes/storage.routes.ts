@@ -1,8 +1,19 @@
 import path from "node:path";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
-import { storageService } from "@/common/services/storage.service.js";
+import { prisma, withSystemRlsBypass } from "@pillar/database";
+import { Role } from "@pillar/shared";
+import {
+  storageService,
+  type StorageSignatureScope,
+} from "@/common/services/storage.service.js";
+import { verifyUserProjectAccess } from "@/plugins/rbac.plugin.js";
+import {
+  UploadSecurityError,
+  prepareValidatedUploadStream,
+  sendUploadSecurityError,
+} from "@/common/utils/upload-security.util.js";
 import {
   sendCreated,
   sendNotFound,
@@ -109,21 +120,165 @@ export const storageParamsSchema = z.object({
   "*": z.string().min(1, "Storage key is required"),
 });
 
+const uuidSchema = z.string().uuid();
+
+const UPLOAD_ALLOWED_ROLES = new Set<Role>([
+  Role.Owner,
+  Role.Admin,
+  Role.Manager,
+  Role.Member,
+]);
+
+const DELETE_ALLOWED_ROLES = new Set<Role>([Role.Owner, Role.Admin]);
+
 export const storageGetQuerySchema = z.object({
   download: z.coerce.boolean().optional(),
   expires: z.coerce.number().int().positive().optional(),
   signature: z.string().optional(),
+  scope: z.enum(["portal"]).optional(),
+  portalType: z.enum(["client", "customer", "subcontractor"]).optional(),
+  portalSubject: z.string().min(1).max(200).optional(),
 });
 
 export const storageUploadQuerySchema = z.object({
   expires: z.coerce.number().int().positive().optional(),
   signature: z.string().optional(),
+  scope: z.enum(["portal"]).optional(),
+  portalType: z.enum(["client", "customer", "subcontractor"]).optional(),
+  portalSubject: z.string().min(1).max(200).optional(),
 });
+
+async function resolveStorageProjectId(
+  key: string,
+  tenantId: string,
+): Promise<string | null> {
+  const keyParts = key.split("/");
+  const potentialProjectId = keyParts[1];
+  if (potentialProjectId && uuidSchema.safeParse(potentialProjectId).success) {
+    return potentialProjectId;
+  }
+
+  try {
+    if (prisma?.document && typeof prisma.document.findFirst === "function") {
+      const doc = await prisma.document.findFirst({
+        where: { tenantId, storagePath: key, deletedAt: null },
+        select: { projectId: true },
+      });
+      if (doc?.projectId) {
+        return doc.projectId;
+      }
+    }
+    if (
+      prisma?.documentVersion &&
+      typeof prisma.documentVersion.findFirst === "function"
+    ) {
+      const version = await prisma.documentVersion.findFirst({
+        where: { tenantId, storagePath: key, deletedAt: null },
+        select: { document: { select: { projectId: true } } },
+      });
+      if (version?.document?.projectId) {
+        return version.document.projectId;
+      }
+    }
+  } catch {
+    // DB lookup is best-effort for keys that omit a project UUID segment
+  }
+
+  return null;
+}
+
+async function verifyPortalScopeAuthorization(
+  keyTenantId: string | undefined,
+  keyProjectId: string | undefined,
+  portalScope: StorageSignatureScope,
+): Promise<boolean> {
+  const { portalType, portalSubject } = portalScope;
+
+  if (portalType === "client") {
+    if (
+      keyProjectId &&
+      uuidSchema.safeParse(keyProjectId).success &&
+      keyProjectId !== portalSubject
+    ) {
+      return false;
+    }
+
+    if (
+      typeof withSystemRlsBypass === "function" &&
+      prisma?.project &&
+      typeof prisma.project.findFirst === "function"
+    ) {
+      const project = await withSystemRlsBypass(() =>
+        prisma.project.findFirst({
+          where: {
+            id: portalSubject,
+            clientAccessEnabled: true,
+            deletedAt: null,
+          },
+          select: { id: true, tenantId: true },
+        }),
+      );
+      if (!project || (keyTenantId && project.tenantId !== keyTenantId)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  if (portalType === "subcontractor") {
+    if (
+      typeof withSystemRlsBypass === "function" &&
+      prisma?.subcontractor &&
+      typeof prisma.subcontractor.findFirst === "function"
+    ) {
+      const sub = await withSystemRlsBypass(() =>
+        prisma.subcontractor.findFirst({
+          where: {
+            id: portalSubject,
+            portalEnabled: true,
+            status: "active",
+            deletedAt: null,
+          },
+          select: { id: true, tenantId: true },
+        }),
+      );
+      if (!sub || (keyTenantId && sub.tenantId !== keyTenantId)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  if (portalType === "customer") {
+    if (
+      typeof withSystemRlsBypass === "function" &&
+      prisma?.customerAccount &&
+      typeof prisma.customerAccount.findFirst === "function"
+    ) {
+      const customer = await withSystemRlsBypass(() =>
+        prisma.customerAccount.findFirst({
+          where: {
+            id: portalSubject,
+            portalEnabled: true,
+          },
+          select: { id: true, tenantId: true },
+        }),
+      );
+      if (!customer || (keyTenantId && customer.tenantId !== keyTenantId)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  return false;
+}
 
 /**
  * Validates access to local storage:
- * 1. Verifies HMAC-SHA256 presigned URL signature and expiry if present.
- * 2. If signature is absent, requires valid JWT authentication with tenantId matching the storage key prefix.
+ * 1. Verifies HMAC-SHA256 presigned URL signature (or explicit portal-scoped signature) and expiry if present.
+ * 2. Otherwise enforces standard tenantPlugin-verified membership, role permissions, and project-level ACL
+ *    (zero custom JWT fallback).
  */
 async function verifyStorageAccess(
   action: "read" | "write" | "delete",
@@ -134,10 +289,31 @@ async function verifyStorageAccess(
   const query = request.query as {
     expires?: number;
     signature?: string;
+    scope?: "portal";
+    portalType?: "client" | "customer" | "subcontractor";
+    portalSubject?: string;
   };
 
+  const keyParts = key.split("/");
+  const keyTenantId = keyParts[0];
+
   // 1. Presigned HMAC signature validation
-  if (query?.signature && query?.expires !== undefined) {
+  if (
+    query?.signature !== undefined ||
+    query?.expires !== undefined ||
+    query?.scope !== undefined ||
+    query?.portalType !== undefined ||
+    query?.portalSubject !== undefined
+  ) {
+    if (!query?.signature || query?.expires === undefined) {
+      sendUnauthorized(
+        reply,
+        "INVALID_SIGNATURE",
+        "Both expires and signature query parameters are required",
+      );
+      return false;
+    }
+
     const expiresNum = Number(query.expires);
     if (!Number.isFinite(expiresNum) || expiresNum <= 0) {
       sendBadRequest(reply, "INVALID_EXPIRES", "Expires timestamp is invalid");
@@ -150,6 +326,38 @@ async function verifyStorageAccess(
       return false;
     }
 
+    let portalScope: StorageSignatureScope | undefined;
+    if (query.scope === "portal") {
+      if (action !== "read") {
+        sendForbidden(
+          reply,
+          "FORBIDDEN",
+          "Portal-scoped storage tokens only permit read access",
+        );
+        return false;
+      }
+      if (!query.portalType || !query.portalSubject) {
+        sendBadRequest(
+          reply,
+          "INVALID_PORTAL_SCOPE",
+          "portalType and portalSubject are required for portal-scoped URLs",
+        );
+        return false;
+      }
+      portalScope = {
+        scope: "portal",
+        portalType: query.portalType,
+        portalSubject: query.portalSubject,
+      };
+    } else if (query.portalType || query.portalSubject) {
+      sendBadRequest(
+        reply,
+        "INVALID_SCOPE",
+        "Portal parameters require scope=portal",
+      );
+      return false;
+    }
+
     const isValidSignature =
       typeof storageService.verifyLocalSignature === "function"
         ? storageService.verifyLocalSignature(
@@ -157,6 +365,7 @@ async function verifyStorageAccess(
             key,
             expiresNum,
             query.signature,
+            portalScope,
           )
         : false;
 
@@ -169,47 +378,84 @@ async function verifyStorageAccess(
       return false;
     }
 
+    if (portalScope) {
+      const portalAuthorized = await verifyPortalScopeAuthorization(
+        keyTenantId,
+        keyParts[1],
+        portalScope,
+      );
+      if (!portalAuthorized) {
+        sendForbidden(
+          reply,
+          "PORTAL_ACCESS_REVOKED",
+          "Portal access has been revoked or does not cover the requested resource",
+        );
+        return false;
+      }
+    }
+
     return true;
   }
 
-  // 2. JWT authentication fallback
-  let tenantId = request.tenantId;
-  let userId = request.userId;
+  // 2. Standard authenticated context (populated strictly by tenantPlugin after active TenantMembership verification)
+  const tenantId = request.tenantId;
+  const userId = request.userId;
+  const userRole = request.userRole;
 
-  if (!tenantId && request.headers.authorization) {
-    try {
-      const decoded = await request.jwtVerify<{
-        sub: string;
-        tenantId: string;
-        type?: string;
-      }>();
-      if (decoded?.tenantId) {
-        tenantId = decoded.tenantId;
-        userId = decoded.sub;
-        request.tenantId = tenantId;
-        request.userId = userId;
-      }
-    } catch {
-      // JWT verification failed
-    }
-  }
-
-  if (!tenantId || !userId) {
+  if (!tenantId || !userId || !userRole) {
     sendUnauthorized(
       reply,
       "UNAUTHORIZED",
-      "Authentication or valid presigned URL signature required",
+      "Authentication with verified tenant membership or valid presigned URL signature required",
     );
     return false;
   }
 
-  // Verify tenant ownership of storage key
-  const keyParts = key.split("/");
-  const keyTenantId = keyParts[0];
-
-  if (keyTenantId && keyTenantId !== tenantId) {
+  // Strictly enforce tenant prefix ownership of the storage key
+  if (!keyTenantId || keyTenantId !== tenantId) {
     sendForbidden(reply, "FORBIDDEN", "Cross-tenant storage access forbidden");
     return false;
+  }
+
+  // Enforce role permissions on mutating operations
+  if (action === "write" && !UPLOAD_ALLOWED_ROLES.has(userRole)) {
+    sendForbidden(
+      reply,
+      "FORBIDDEN",
+      "Insufficient role permissions to upload storage files",
+    );
+    return false;
+  }
+
+  if (action === "delete" && !DELETE_ALLOWED_ROLES.has(userRole)) {
+    sendForbidden(
+      reply,
+      "FORBIDDEN",
+      "Insufficient role permissions to delete storage files",
+    );
+    return false;
+  }
+
+  // Enforce project-level ACL for non-Owner / non-Admin roles
+  if (userRole !== Role.Owner && userRole !== Role.Admin) {
+    const projectId = await resolveStorageProjectId(key, tenantId);
+    if (!projectId) {
+      sendForbidden(
+        reply,
+        "FORBIDDEN",
+        "Insufficient permissions to access non-project storage objects",
+      );
+      return false;
+    }
+
+    const hasProjectAccess = await verifyUserProjectAccess(
+      request,
+      reply,
+      projectId,
+    );
+    if (!hasProjectAccess) {
+      return false;
+    }
   }
 
   return true;
@@ -342,9 +588,10 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     let stream: Readable;
+    let filename = path.basename(key);
     let contentType =
       (request.headers["content-type"] as string) ||
-      getMimeTypeFromFilename(path.basename(key));
+      getMimeTypeFromFilename(filename);
 
     if (typeof request.isMultipart === "function" && request.isMultipart()) {
       const fileData = await request.file();
@@ -356,12 +603,22 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
       stream = fileData.file;
+      filename = fileData.filename || filename;
       contentType = fileData.mimetype || contentType;
     } else if (
       request.body &&
       typeof (request.body as Readable).pipe === "function"
     ) {
       stream = request.body as Readable;
+    } else if (
+      typeof request.body === "string" ||
+      Buffer.isBuffer(request.body)
+    ) {
+      stream = Readable.from([
+        typeof request.body === "string"
+          ? Buffer.from(request.body)
+          : request.body,
+      ]);
     } else if (request.raw) {
       stream = request.raw;
     } else {
@@ -372,13 +629,40 @@ export const storageRoutes: FastifyPluginAsync = async (fastify) => {
       );
     }
 
-    const result = await storageService.saveStream(key, stream, contentType);
+    const rawContentLength = request.headers["content-length"];
+    const declaredSizeBytes =
+      typeof rawContentLength === "string" && /^\d+$/.test(rawContentLength)
+        ? Number(rawContentLength)
+        : undefined;
+    const keyTenantId = request.tenantId || key.split("/")[0];
 
-    return sendCreated(reply, {
-      key: result.storagePath,
-      sizeBytes: result.sizeBytes,
-      url: `/api/v1/storage/local/${result.storagePath}`,
-    });
+    try {
+      const { validatedStream, resolvedMimeType } =
+        await prepareValidatedUploadStream({
+          stream,
+          filename,
+          contentType,
+          tenantId: keyTenantId,
+          declaredSizeBytes,
+        });
+
+      const result = await storageService.saveStream(
+        key,
+        validatedStream,
+        resolvedMimeType,
+      );
+
+      return sendCreated(reply, {
+        key: result.storagePath,
+        sizeBytes: result.sizeBytes,
+        url: `/api/v1/storage/local/${result.storagePath}`,
+      });
+    } catch (err) {
+      if (err instanceof UploadSecurityError) {
+        return sendUploadSecurityError(reply, err);
+      }
+      throw err;
+    }
   };
 
   fastify.put(

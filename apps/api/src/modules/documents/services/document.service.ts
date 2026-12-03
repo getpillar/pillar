@@ -3,6 +3,7 @@ import type { UpdateDocumentInput } from "@pillar/shared";
 import { prisma } from "@pillar/database";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import { storageService } from "@/common/services/storage.service.js";
+import { prepareValidatedUploadStream } from "@/common/utils/upload-security.util.js";
 import { triggerDocumentEmbedding } from "@/modules/pillar-ai/services/document-embedding-trigger.service.js";
 
 export const getDocuments = async (params: {
@@ -199,7 +200,16 @@ export const uploadDocumentFile = async (params: {
     }
   }
 
-  // 1. Create Document Shell in DB
+  // 1. Validate magic bytes, MIME allowlist, malware signatures, and tenant storage quota before DB/storage writes
+  const { validatedStream, resolvedMimeType } =
+    await prepareValidatedUploadStream({
+      stream,
+      filename,
+      contentType: mimetype,
+      tenantId,
+    });
+
+  // 2. Create Document Shell in DB
   const document = await prisma.document.create({
     data: {
       tenantId,
@@ -207,25 +217,36 @@ export const uploadDocumentFile = async (params: {
       folderId: folderId || null,
       name: name || filename,
       type,
-      mimeType: mimetype,
+      mimeType: resolvedMimeType,
       version: 1,
       tags,
       createdBy: userId,
     },
   });
 
-  // 2. Stream physical file to object storage or disk
-  const { storagePath, sizeBytes } = await storageService.saveFile({
-    tenantId,
-    projectId,
-    documentId: document.id,
-    versionNumber: 1,
-    fileName: filename,
-    stream,
-    mimeType: mimetype,
-  });
+  // 3. Stream validated physical file to object storage or disk; clean up shell on mid-stream failure
+  let storagePath: string;
+  let sizeBytes: number;
+  try {
+    const saved = await storageService.saveFile({
+      tenantId,
+      projectId,
+      documentId: document.id,
+      versionNumber: 1,
+      fileName: filename,
+      stream: validatedStream,
+      mimeType: resolvedMimeType,
+    });
+    storagePath = saved.storagePath;
+    sizeBytes = saved.sizeBytes;
+  } catch (err) {
+    await prisma.document
+      .deleteMany({ where: { id: document.id, tenantId } })
+      .catch(() => undefined);
+    throw err;
+  }
 
-  // 3. Create DocumentVersion record
+  // 4. Create DocumentVersion record
   await prisma.documentVersion.create({
     data: {
       tenantId,
@@ -233,7 +254,7 @@ export const uploadDocumentFile = async (params: {
       versionNumber: 1,
       fileName: filename,
       storagePath,
-      mimeType: mimetype,
+      mimeType: resolvedMimeType,
       sizeBytes: BigInt(sizeBytes),
       uploadedBy: userId,
     },
@@ -311,18 +332,27 @@ export const uploadDocumentVersion = async (params: {
 
   const nextVersion = existing.version + 1;
 
-  // 1. Stream file to object storage or disk
+  // 1. Validate magic bytes, MIME allowlist, malware signatures, and tenant storage quota
+  const { validatedStream, resolvedMimeType } =
+    await prepareValidatedUploadStream({
+      stream,
+      filename,
+      contentType: mimetype,
+      tenantId,
+    });
+
+  // 2. Stream validated file to object storage or disk
   const { storagePath, sizeBytes } = await storageService.saveFile({
     tenantId,
     projectId: existing.projectId,
     documentId: existing.id,
     versionNumber: nextVersion,
     fileName: filename,
-    stream,
-    mimeType: mimetype,
+    stream: validatedStream,
+    mimeType: resolvedMimeType,
   });
 
-  // 2. Create DocumentVersion record
+  // 3. Create DocumentVersion record
   const docVersion = await prisma.documentVersion.create({
     data: {
       tenantId,
@@ -330,21 +360,21 @@ export const uploadDocumentVersion = async (params: {
       versionNumber: nextVersion,
       fileName: filename,
       storagePath,
-      mimeType: mimetype,
+      mimeType: resolvedMimeType,
       sizeBytes: BigInt(sizeBytes),
       changeNotes: changeNotes || null,
       uploadedBy: userId,
     },
   });
 
-  // 3. Update parent Document
+  // 4. Update parent Document
   await prisma.document.updateMany({
     where: { id: existing.id, tenantId, deletedAt: null },
     data: {
       version: nextVersion,
       storagePath,
       sizeBytes: BigInt(sizeBytes),
-      mimeType: mimetype,
+      mimeType: resolvedMimeType,
     },
   });
 
