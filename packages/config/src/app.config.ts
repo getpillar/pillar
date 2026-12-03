@@ -1,3 +1,5 @@
+import { storageSecurityConfig } from "./env.js";
+
 export const appConfig = {
   features: {
     enableBim: true,
@@ -5,6 +7,6 @@ export const appConfig = {
   },
   limits: {
     maxUsersPerTenant: 50,
-    maxStorageMb: 10240,
+    maxStorageMb: storageSecurityConfig.maxStorageMb,
   },
 };

@@ -20,6 +20,7 @@ export {
   resolvePillarAIUrl,
   backupConfig,
   stripeConfig,
+  storageSecurityConfig,
 } from "./env.js";
 export * from "./app.config.js";
 export * from "./logger.config.js";
