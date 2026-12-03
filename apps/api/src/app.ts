@@ -116,6 +116,7 @@ export async function buildApp() {
     loggerInstance: logger,
     genReqId: () => crypto.randomUUID(),
     bodyLimit: serverConfig.maxBodySize,
+    trustProxy: serverConfig.trustedProxies,
     rewriteUrl: (req) => {
       const url = req.url;
       if (!url) return "/";

@@ -61,6 +61,7 @@ export async function buildApp() {
     loggerInstance: logger,
     genReqId: () => crypto.randomUUID(),
     bodyLimit: DEFAULT_BODY_LIMIT,
+    trustProxy: serverConfig.trustedProxies,
   });
 
   // Setup AsyncLocalStorage via lexically scoped run() for strict database tenant isolation and telemetry

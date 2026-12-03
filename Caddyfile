@@ -1,7 +1,9 @@
-# Allows Caddy listeners to negotiate both HTTP/1.1 and HTTP/2 Cleartext (h2c) 
+# Allows Caddy listeners to negotiate HTTP/1.1, HTTP/2 Cleartext (h2c),
+# and preserve client X-Forwarded-For headers received from trusted upstream load balancers (ALB/VPC).
 {
     servers {
         protocols h1 h2c
+        trusted_proxies static private_ranges
     }
 }
 
