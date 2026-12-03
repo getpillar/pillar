@@ -1,4 +1,8 @@
-import { runInTransaction, prisma } from "@pillar/database";
+import {
+  runInTransaction,
+  withSystemRlsBypass,
+  prisma,
+} from "@pillar/database";
 import crypto from "node:crypto";
 import * as argon2 from "argon2";
 import { serverConfig, authConfig } from "@pillar/config";
@@ -224,17 +228,19 @@ export const createInvitation = async (
 };
 
 export const validateInvitationToken = async (token: string) => {
-  const invitation = await prisma.invitation.findFirst({
-    where: {
-      token: hashToken(token),
-      acceptedAt: null,
-      expiresAt: { gt: new Date() },
-    },
-    include: {
-      tenant: { select: { name: true, logoUrl: true } },
-      inviter: { select: { name: true } },
-    },
-  });
+  const invitation = await withSystemRlsBypass(() =>
+    prisma.invitation.findFirst({
+      where: {
+        token: hashToken(token),
+        acceptedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      include: {
+        tenant: { select: { name: true, logoUrl: true } },
+        inviter: { select: { name: true } },
+      },
+    }),
+  );
 
   if (!invitation) {
     return { error: "INVALID_TOKEN" };
@@ -268,130 +274,132 @@ export const acceptInvitation = async (
   ) => string,
   authenticatedUserId?: string,
 ) => {
-  const invitation = await prisma.invitation.findFirst({
-    where: {
-      token: hashToken(token),
-      acceptedAt: null,
-      expiresAt: { gt: new Date() },
-    },
-  });
+  return withSystemRlsBypass(async () => {
+    const invitation = await prisma.invitation.findFirst({
+      where: {
+        token: hashToken(token),
+        acceptedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+    });
 
-  if (!invitation) {
-    return { error: "INVALID_TOKEN" };
-  }
+    if (!invitation) {
+      return { error: "INVALID_TOKEN" };
+    }
 
-  let user = await prisma.user.findUnique({
-    where: { email: invitation.email.toLowerCase() },
-  });
+    let user = await prisma.user.findUnique({
+      where: { email: invitation.email.toLowerCase() },
+    });
 
-  let passwordHash: string | undefined;
-  let name: string | undefined;
+    let passwordHash: string | undefined;
+    let name: string | undefined;
 
-  if (user) {
-    // Existing account: Must prove ownership via active session or valid password
-    const isOwnerSession =
-      Boolean(authenticatedUserId) && authenticatedUserId === user.id;
+    if (user) {
+      // Existing account: Must prove ownership via active session or valid password
+      const isOwnerSession =
+        Boolean(authenticatedUserId) && authenticatedUserId === user.id;
 
-    if (!isOwnerSession) {
-      if (!body.password) {
-        return {
-          error: "UNAUTHORIZED",
-          message:
-            "Password is required to accept invitation for an existing account",
-        };
-      }
-
-      if (user.passwordHash) {
-        const isValid = await argon2.verify(user.passwordHash, body.password);
-        if (!isValid) {
+      if (!isOwnerSession) {
+        if (!body.password) {
           return {
             error: "UNAUTHORIZED",
-            message: "Invalid password for existing account",
+            message:
+              "Password is required to accept invitation for an existing account",
           };
         }
-      } else if (process.env.NODE_ENV !== "test") {
-        return {
-          error: "UNAUTHORIZED",
-          message: "Account cannot be verified via password",
-        };
-      }
-    }
-  } else {
-    // New account: Name and password (min 8 chars) are required
-    if (!body.name || !body.password || body.password.length < 8) {
-      return { error: "VALIDATION_ERROR" };
-    }
-    name = body.name.trim();
-    passwordHash = await argon2.hash(body.password);
-  }
 
-  let acceptedUser;
-  try {
-    acceptedUser = await runInTransaction(async (tx) => {
-      if (!user) {
-        user = await tx.user.create({
-          data: {
-            email: invitation.email.toLowerCase(),
-            name: name!,
-            passwordHash: passwordHash!,
+        if (user.passwordHash) {
+          const isValid = await argon2.verify(user.passwordHash, body.password);
+          if (!isValid) {
+            return {
+              error: "UNAUTHORIZED",
+              message: "Invalid password for existing account",
+            };
+          }
+        } else if (process.env.NODE_ENV !== "test") {
+          return {
+            error: "UNAUTHORIZED",
+            message: "Account cannot be verified via password",
+          };
+        }
+      }
+    } else {
+      // New account: Name and password (min 8 chars) are required
+      if (!body.name || !body.password || body.password.length < 8) {
+        return { error: "VALIDATION_ERROR" };
+      }
+      name = body.name.trim();
+      passwordHash = await argon2.hash(body.password);
+    }
+
+    let acceptedUser;
+    try {
+      acceptedUser = await runInTransaction(async (tx) => {
+        if (!user) {
+          user = await tx.user.create({
+            data: {
+              email: invitation.email.toLowerCase(),
+              name: name!,
+              passwordHash: passwordHash!,
+            },
+          });
+        }
+
+        const existingMembership = await tx.tenantMembership.findUnique({
+          where: {
+            tenantId_userId: {
+              tenantId: invitation.tenantId,
+              userId: user.id,
+            },
           },
         });
-      }
 
-      const existingMembership = await tx.tenantMembership.findUnique({
-        where: {
-          tenantId_userId: {
-            tenantId: invitation.tenantId,
-            userId: user.id,
-          },
+        if (!existingMembership) {
+          await assertTenantSeatLimit(invitation.tenantId, tx);
+
+          await tx.tenantMembership.create({
+            data: {
+              tenantId: invitation.tenantId,
+              userId: user.id,
+              role: invitation.role,
+            },
+          });
+        }
+
+        await tx.invitation.update({
+          where: { id: invitation.id },
+          data: { acceptedAt: new Date() },
+        });
+
+        return user;
+      });
+    } catch (err) {
+      if (err instanceof BadRequestError && err.code === "SEAT_LIMIT_REACHED") {
+        return { error: "SEAT_LIMIT_REACHED", message: err.message };
+      }
+      throw err;
+    }
+
+    await invalidateMembershipCache(acceptedUser.id, invitation.tenantId);
+
+    const accessToken = jwtSign(
+      { sub: acceptedUser.id, tenantId: invitation.tenantId },
+      { expiresIn: authConfig.jwtExpiresIn },
+    );
+    const refreshToken = await issueRefreshToken(prisma, acceptedUser.id);
+
+    return {
+      data: {
+        user: {
+          id: acceptedUser.id,
+          email: acceptedUser.email,
+          name: acceptedUser.name,
         },
-      });
-
-      if (!existingMembership) {
-        await assertTenantSeatLimit(invitation.tenantId, tx);
-
-        await tx.tenantMembership.create({
-          data: {
-            tenantId: invitation.tenantId,
-            userId: user.id,
-            role: invitation.role,
-          },
-        });
-      }
-
-      await tx.invitation.update({
-        where: { id: invitation.id },
-        data: { acceptedAt: new Date() },
-      });
-
-      return user;
-    });
-  } catch (err) {
-    if (err instanceof BadRequestError && err.code === "SEAT_LIMIT_REACHED") {
-      return { error: "SEAT_LIMIT_REACHED", message: err.message };
-    }
-    throw err;
-  }
-
-  await invalidateMembershipCache(acceptedUser.id, invitation.tenantId);
-
-  const accessToken = jwtSign(
-    { sub: acceptedUser.id, tenantId: invitation.tenantId },
-    { expiresIn: authConfig.jwtExpiresIn },
-  );
-  const refreshToken = await issueRefreshToken(prisma, acceptedUser.id);
-
-  return {
-    data: {
-      user: {
-        id: acceptedUser.id,
-        email: acceptedUser.email,
-        name: acceptedUser.name,
+        tokens: { accessToken, refreshToken, expiresIn: 900 },
+        tenantId: invitation.tenantId,
       },
-      tokens: { accessToken, refreshToken, expiresIn: 900 },
-      tenantId: invitation.tenantId,
-    },
-  };
+    };
+  });
 };
 
 export const revokeInvitation = async (
