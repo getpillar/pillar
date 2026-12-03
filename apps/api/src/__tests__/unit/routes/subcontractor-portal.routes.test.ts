@@ -11,7 +11,9 @@ import { tenantContext } from "@pillar/database";
 import {
   subcontractorPortalRoutes,
   portalLoginLimiter,
+  portalAccountLockout,
 } from "@/modules/subcontractors/routes/subcontractor-portal.routes.js";
+import { buildAccountLockoutKey } from "@/common/utils/rate-limiter.util.js";
 import * as SubcontractorPortalService from "@/modules/subcontractors/services/subcontractor-portal.service.js";
 
 vi.mock(
@@ -62,6 +64,9 @@ describe("Subcontractor Portal Routes", () => {
     vi.clearAllMocks();
     await portalLoginLimiter.reset("127.0.0.1");
     await portalLoginLimiter.reset("192.168.1.100");
+    await portalAccountLockout.reset(
+      buildAccountLockoutKey("acme@example.com", tenantId),
+    );
   });
 
   describe("POST /subcontractor/portal/auth/login", () => {

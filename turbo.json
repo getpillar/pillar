@@ -35,6 +35,7 @@
         "FRONTEND_URL",
         "PORT",
         "HOST",
+        "TRUSTED_PROXIES",
         "ENCRYPTION_KEY",
         "COOKIE_SECRET",
         "ERP_WEBHOOK_SECRET",

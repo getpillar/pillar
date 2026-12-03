@@ -17,6 +17,10 @@ import {
 import {
   RateLimiter,
   enforceRateLimit,
+  AccountLockoutTracker,
+  buildAccountLockoutKey,
+  enforceAccountLockout,
+  recordAccountLockoutFailure,
 } from "@/common/utils/rate-limiter.util.js";
 
 const portalTags = ["Subcontractor Portal"];
@@ -25,6 +29,10 @@ export const portalLoginLimiter = new RateLimiter(
   5,
   60 * 1000,
   "rl:sub-portal:login:",
+  { failClosed: true },
+);
+export const portalAccountLockout = new AccountLockoutTracker(
+  "rl:sub-portal:acct-lock:",
   { failClosed: true },
 );
 
@@ -62,6 +70,18 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
       }
 
       const body = SubcontractorPortalLoginSchema.parse(request.body);
+      const accountKey = buildAccountLockoutKey(body.email, body.tenantId);
+
+      if (
+        !(await enforceAccountLockout(
+          portalAccountLockout,
+          accountKey,
+          reply,
+          "TOO_MANY_REQUESTS",
+        ))
+      ) {
+        return;
+      }
 
       const store = tenantContext.getStore();
       if (store) {
@@ -79,6 +99,15 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
         if (store) {
           store.tenantId = undefined;
         }
+        if (
+          !(await recordAccountLockoutFailure(
+            portalAccountLockout,
+            accountKey,
+            reply,
+          ))
+        ) {
+          return;
+        }
         return sendUnauthorized(
           reply,
           "INVALID_CREDENTIALS",
@@ -88,7 +117,10 @@ export const subcontractorPortalRoutes: FastifyPluginAsync = async (
 
       const { subcontractor, token } = result.data!;
 
-      await portalLoginLimiter.reset(request.ip);
+      await Promise.all([
+        portalLoginLimiter.reset(request.ip),
+        portalAccountLockout.reset(accountKey),
+      ]);
 
       return sendSuccess(reply, {
         token,
