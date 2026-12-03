@@ -3,6 +3,8 @@ export {
   envSchema,
   validateEnv,
   serverConfig,
+  DEFAULT_TRUSTED_PROXIES,
+  resolveTrustedProxies,
   authConfig,
   dbConfig,
   resolveDatabaseUrl,

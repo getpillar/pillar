@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { isIP } from "node:net";
 import { z } from "zod";
 
 // Zod Schema (single source of truth)
@@ -10,6 +11,10 @@ export const envSchema = z
       .default("development"),
     PORT: z.coerce.number().default(4000),
     HOST: z.string().default("0.0.0.0"),
+    TRUSTED_PROXIES: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
     CORS_ORIGIN: z
       .string()
       .default("http://localhost:3000")
@@ -330,6 +335,77 @@ const parsed = _env.data;
 
 //  Domain-Specific Configs
 
+export const DEFAULT_TRUSTED_PROXIES: readonly string[] = Object.freeze([
+  "127.0.0.1/32",
+  "::1/128",
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "fc00::/7",
+]);
+
+const PROXY_ADDR_KEYWORDS = new Set(["loopback", "linklocal", "uniquelocal"]);
+
+function isValidProxyEntry(entry: string): boolean {
+  if (PROXY_ADDR_KEYWORDS.has(entry.toLowerCase())) {
+    return true;
+  }
+  const slashIndex = entry.indexOf("/");
+  if (slashIndex === -1) {
+    return isIP(entry) !== 0;
+  }
+  const ipPart = entry.slice(0, slashIndex);
+  const prefixPart = entry.slice(slashIndex + 1);
+  if (!/^\d+$/.test(prefixPart)) {
+    return false;
+  }
+  const ipVersion = isIP(ipPart);
+  const prefix = Number(prefixPart);
+  if (ipVersion === 4) {
+    return prefix >= 0 && prefix <= 32;
+  }
+  if (ipVersion === 6) {
+    return prefix >= 0 && prefix <= 128;
+  }
+  return false;
+}
+
+/**
+ * Resolves explicit trusted reverse-proxy IPs/CIDRs for Fastify `trustProxy`.
+ * Never returns blind `true` so untrusted direct clients cannot spoof `X-Forwarded-For`.
+ * Defaults to loopback and RFC1918/ULA private ranges (Docker/Caddy/AWS VPC/ALB).
+ */
+export function resolveTrustedProxies(
+  rawTrustedProxies?: string,
+): string[] | false {
+  if (!rawTrustedProxies || rawTrustedProxies.trim() === "") {
+    return [...DEFAULT_TRUSTED_PROXIES];
+  }
+
+  const normalized = rawTrustedProxies.trim().toLowerCase();
+  if (normalized === "false" || normalized === "none" || normalized === "off") {
+    return false;
+  }
+
+  const entries = rawTrustedProxies
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+
+  if (entries.length === 0) {
+    return [...DEFAULT_TRUSTED_PROXIES];
+  }
+
+  const invalidEntries = entries.filter((entry) => !isValidProxyEntry(entry));
+  if (invalidEntries.length > 0) {
+    throw new Error(
+      `Invalid TRUSTED_PROXIES entry: ${invalidEntries.join(", ")}. Expected IP, CIDR, proxy-addr keyword, or "false".`,
+    );
+  }
+
+  return entries;
+}
+
 /** Server runtime settings: port, host, CORS, body limits, frontend URL */
 export const serverConfig = Object.freeze({
   nodeEnv: parsed.NODE_ENV,
@@ -338,6 +414,7 @@ export const serverConfig = Object.freeze({
   corsOrigin: parsed.CORS_ORIGIN,
   maxBodySize: parsed.MAX_BODY_SIZE,
   frontendUrl: parsed.FRONTEND_URL,
+  trustedProxies: resolveTrustedProxies(parsed.TRUSTED_PROXIES),
   isDev: parsed.NODE_ENV === "development",
   isProd: parsed.NODE_ENV === "production",
   isStaging: parsed.NODE_ENV === "staging",
