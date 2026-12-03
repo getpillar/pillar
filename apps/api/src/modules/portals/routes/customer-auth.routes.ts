@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { prisma } from "@pillar/database";
+import { prisma, tenantContext } from "@pillar/database";
 import * as CustomerService from "@/modules/portals/services/customer.service.js";
 import { CustomerLoginSchema, CustomerRegisterSchema } from "@pillar/shared";
 import { requireCustomer } from "@/common/middleware/customer-auth.guard.js";
@@ -125,6 +125,11 @@ export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
       return;
     }
 
+    const store = tenantContext.getStore();
+    if (store) {
+      store.tenantId = tenant.id;
+    }
+
     if (tenant.settings.disableCustomerPortal === true) {
       return sendForbidden(
         reply,
@@ -203,6 +208,11 @@ export const customerAuthRoutes: FastifyPluginAsync = async (fastify) => {
     const tenant = await resolveAndValidateTenant(request, reply);
     if (!tenant) {
       return;
+    }
+
+    const store = tenantContext.getStore();
+    if (store) {
+      store.tenantId = tenant.id;
     }
 
     if (tenant.settings.allowCustomerRegistration === false) {

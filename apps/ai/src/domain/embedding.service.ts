@@ -1,4 +1,4 @@
-import { prisma } from "@pillar/database";
+import { prisma, tenantContext, withTenantRls } from "@pillar/database";
 import { pillarAIConfig } from "@pillar/config";
 import { logger } from "../common/logger.js";
 import { llmCircuitBreaker } from "../common/circuit-breaker.js";
@@ -501,51 +501,59 @@ export async function ingestDocumentChunks(
     content,
   } = params;
 
-  // Clear existing embeddings for this document to allow clean re-indexing
-  await prisma.documentEmbedding.deleteMany({
-    where: { tenantId, documentId },
-  });
+  return tenantContext.run(
+    { ...(tenantContext.getStore() ?? {}), tenantId },
+    async () => {
+      // Clear existing embeddings for this document to allow clean re-indexing
+      await prisma.documentEmbedding.deleteMany({
+        where: { tenantId, documentId },
+      });
 
-  const chunks = chunkDocumentText(content);
-  if (chunks.length === 0) {
-    return { chunksIngested: 0 };
-  }
+      const chunks = chunkDocumentText(content);
+      if (chunks.length === 0) {
+        return { chunksIngested: 0 };
+      }
 
-  // Batch embed all chunks in high-throughput batches
-  const vectors = await generateEmbeddings(chunks, { tenantId, projectId });
+      // Batch embed all chunks in high-throughput batches
+      const vectors = await generateEmbeddings(chunks, {
+        tenantId,
+        projectId,
+      });
 
-  const defaultDimension = pillarAIConfig.embeddingDimension ?? 768;
-  const records = chunks.map((chunk, index) => {
-    const vector =
-      vectors[index] ?? new Array<number>(defaultDimension).fill(0);
-    return {
-      tenantId,
-      projectId: projectId || null,
-      documentId,
-      documentName,
-      documentType,
-      chunkIndex: index,
-      content: chunk,
-      vector,
-    };
-  });
+      const defaultDimension = pillarAIConfig.embeddingDimension ?? 768;
+      const records = chunks.map((chunk, index) => {
+        const vector =
+          vectors[index] ?? new Array<number>(defaultDimension).fill(0);
+        return {
+          tenantId,
+          projectId: projectId || null,
+          documentId,
+          documentName,
+          documentType,
+          chunkIndex: index,
+          content: chunk,
+          vector,
+        };
+      });
 
-  await prisma.documentEmbedding.createMany({
-    data: records,
-  });
+      await prisma.documentEmbedding.createMany({
+        data: records,
+      });
 
-  logger.info(
-    {
-      tenantId,
-      projectId,
-      documentId,
-      documentName,
-      chunksCount: chunks.length,
+      logger.info(
+        {
+          tenantId,
+          projectId,
+          documentId,
+          documentName,
+          chunksCount: chunks.length,
+        },
+        "[RAG Embedding] Successfully ingested document chunks and vectors",
+      );
+
+      return { chunksIngested: chunks.length };
     },
-    "[RAG Embedding] Successfully ingested document chunks and vectors",
   );
-
-  return { chunksIngested: chunks.length };
 }
 
 export interface SearchDocumentsParams {
@@ -622,9 +630,8 @@ export async function searchDocumentVectors(
     sql += ` ORDER BY "embedding" <=> $1::vector ASC LIMIT $${paramIndex++}`;
     sqlParams.push(limit);
 
-    const rows = await prisma.$queryRawUnsafe<PgVectorSearchResult[]>(
-      sql,
-      ...sqlParams,
+    const rows = await withTenantRls(tenantId, async (tx) =>
+      tx.$queryRawUnsafe<PgVectorSearchResult[]>(sql, ...sqlParams),
     );
 
     if (Array.isArray(rows)) {
@@ -651,18 +658,22 @@ export async function searchDocumentVectors(
     where.documentType = documentType;
   }
 
-  const candidates = await prisma.documentEmbedding.findMany({
-    where,
-    select: {
-      documentId: true,
-      documentName: true,
-      documentType: true,
-      chunkIndex: true,
-      content: true,
-      vector: true,
-    },
-    take: Math.max(limit * 50, 2000), // Explicit take to bypass 500-chunk paginationSafetyMiddleware clamp
-  });
+  const candidates = await tenantContext.run(
+    { ...(tenantContext.getStore() ?? {}), tenantId },
+    () =>
+      prisma.documentEmbedding.findMany({
+        where,
+        select: {
+          documentId: true,
+          documentName: true,
+          documentType: true,
+          chunkIndex: true,
+          content: true,
+          vector: true,
+        },
+        take: Math.max(limit * 50, 2000), // Explicit take to bypass 500-chunk paginationSafetyMiddleware clamp
+      }),
+  );
 
   const scoredResults: DocumentSearchResult[] = candidates
     .map((candidate) => {

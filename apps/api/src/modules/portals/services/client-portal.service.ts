@@ -1,7 +1,17 @@
-import { prisma } from "@pillar/database";
+import { prisma, tenantContext, withSystemRlsBypass } from "@pillar/database";
 import crypto from "node:crypto";
 import { serverConfig } from "@pillar/config";
 import { hashToken } from "@/common/utils/token.util.js";
+
+async function runInProjectTenantContext<T>(
+  tenantId: string | undefined,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (!tenantId) {
+    return fn();
+  }
+  return tenantContext.run({ tenantId }, fn);
+}
 
 const isValidTokenFormat = (token: string): boolean => {
   return typeof token === "string" && /^[a-f0-9]{64}$/i.test(token.trim());
@@ -89,25 +99,27 @@ export const getProjectOverview = async (token: string) => {
     return { error: "INVALID_TOKEN" as const };
   }
 
-  const project = await prisma.project.findFirst({
-    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      status: true,
-      city: true,
-      state: true,
-      startDate: true,
-      estimatedEnd: true,
-      coverImage: true,
-      tenant: { select: { name: true, logoUrl: true } },
-      tasks: {
-        select: { id: true, status: true },
-        where: { deletedAt: null },
+  const project = await withSystemRlsBypass(() =>
+    prisma.project.findFirst({
+      where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        status: true,
+        city: true,
+        state: true,
+        startDate: true,
+        estimatedEnd: true,
+        coverImage: true,
+        tenant: { select: { name: true, logoUrl: true } },
+        tasks: {
+          select: { id: true, status: true },
+          where: { deletedAt: null },
+        },
       },
-    },
-  });
+    }),
+  );
 
   if (!project) {
     return { error: "INVALID_TOKEN" as const };
@@ -137,21 +149,23 @@ export const getProjectProgress = async (token: string) => {
     return { error: "INVALID_TOKEN" as const };
   }
 
-  const project = await prisma.project.findFirst({
-    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
-    include: {
-      tasks: {
-        select: {
-          id: true,
-          title: true,
-          status: true,
-          progressPercent: true,
-          dueDate: true,
+  const project = await withSystemRlsBypass(() =>
+    prisma.project.findFirst({
+      where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+      include: {
+        tasks: {
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            progressPercent: true,
+            dueDate: true,
+          },
+          where: { deletedAt: null },
         },
-        where: { deletedAt: null },
       },
-    },
-  });
+    }),
+  );
 
   if (!project) {
     return { error: "INVALID_TOKEN" as const };
@@ -206,10 +220,12 @@ export const getProjectPhotos = async (
     100,
   );
 
-  const project = await prisma.project.findFirst({
-    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
-    select: { id: true },
-  });
+  const project = await withSystemRlsBypass(() =>
+    prisma.project.findFirst({
+      where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+      select: { id: true, tenantId: true },
+    }),
+  );
 
   if (!project) {
     return { error: "INVALID_TOKEN" as const };
@@ -219,22 +235,24 @@ export const getProjectPhotos = async (
   const safeCategory =
     category && ALLOWED_CATEGORIES.includes(category) ? category : undefined;
 
-  const photos = await prisma.photo.findMany({
-    where: {
-      projectId: project.id,
-      category: safeCategory ?? { in: ALLOWED_CATEGORIES },
-    },
-    select: {
-      id: true,
-      url: true,
-      thumbnailUrl: true,
-      caption: true,
-      category: true,
-      takenAt: true,
-    },
-    orderBy: { takenAt: "desc" },
-    take: safeLimit,
-  });
+  const photos = await runInProjectTenantContext(project.tenantId, () =>
+    prisma.photo.findMany({
+      where: {
+        projectId: project.id,
+        category: safeCategory ?? { in: ALLOWED_CATEGORIES },
+      },
+      select: {
+        id: true,
+        url: true,
+        thumbnailUrl: true,
+        caption: true,
+        category: true,
+        takenAt: true,
+      },
+      orderBy: { takenAt: "desc" },
+      take: safeLimit,
+    }),
+  );
 
   return { data: photos };
 };
@@ -244,29 +262,33 @@ export const getProjectTimeline = async (token: string) => {
     return { error: "INVALID_TOKEN" as const };
   }
 
-  const project = await prisma.project.findFirst({
-    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
-    select: { id: true },
-  });
+  const project = await withSystemRlsBypass(() =>
+    prisma.project.findFirst({
+      where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+      select: { id: true, tenantId: true },
+    }),
+  );
 
   if (!project) {
     return { error: "INVALID_TOKEN" as const };
   }
 
-  const tasks = await prisma.task.findMany({
-    where: { projectId: project.id, parentId: null },
-    select: {
-      id: true,
-      title: true,
-      status: true,
-      startDate: true,
-      dueDate: true,
-      progressPercent: true,
-      color: true,
-    },
-    orderBy: { startDate: "asc" },
-    take: 50,
-  });
+  const tasks = await runInProjectTenantContext(project.tenantId, () =>
+    prisma.task.findMany({
+      where: { projectId: project.id, parentId: null },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        startDate: true,
+        dueDate: true,
+        progressPercent: true,
+        color: true,
+      },
+      orderBy: { startDate: "asc" },
+      take: 50,
+    }),
+  );
 
   return { data: tasks };
 };
@@ -276,10 +298,12 @@ export const getProjectUpdates = async (token: string, limit: number = 20) => {
     return { error: "INVALID_TOKEN" as const };
   }
 
-  const project = await prisma.project.findFirst({
-    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
-    select: { id: true, tenantId: true },
-  });
+  const project = await withSystemRlsBypass(() =>
+    prisma.project.findFirst({
+      where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+      select: { id: true, tenantId: true },
+    }),
+  );
 
   if (!project) {
     return { error: "INVALID_TOKEN" as const };
@@ -287,22 +311,24 @@ export const getProjectUpdates = async (token: string, limit: number = 20) => {
 
   const parsedLimit = Math.min(Math.max(limit, 1), 50);
 
-  const updates = await prisma.projectUpdate.findMany({
-    where: {
-      projectId: project.id,
-      tenantId: project.tenantId,
-      audience: "client",
-    },
-    orderBy: { createdAt: "desc" },
-    take: parsedLimit,
-    select: {
-      id: true,
-      title: true,
-      body: true,
-      createdAt: true,
-      author: { select: { name: true } },
-    },
-  });
+  const updates = await runInProjectTenantContext(project.tenantId, () =>
+    prisma.projectUpdate.findMany({
+      where: {
+        projectId: project.id,
+        tenantId: project.tenantId,
+        audience: "client",
+      },
+      orderBy: { createdAt: "desc" },
+      take: parsedLimit,
+      select: {
+        id: true,
+        title: true,
+        body: true,
+        createdAt: true,
+        author: { select: { name: true } },
+      },
+    }),
+  );
 
   return { data: updates };
 };
@@ -312,19 +338,23 @@ export const getProjectBudget = async (token: string) => {
     return { error: "INVALID_TOKEN" as const };
   }
 
-  const project = await prisma.project.findFirst({
-    where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
-    select: { id: true, budget: true, currency: true },
-  });
+  const project = await withSystemRlsBypass(() =>
+    prisma.project.findFirst({
+      where: { clientAccessToken: hashToken(token), clientAccessEnabled: true },
+      select: { id: true, tenantId: true, budget: true, currency: true },
+    }),
+  );
 
   if (!project) {
     return { error: "INVALID_TOKEN" as const };
   }
 
-  const budgetItems = await prisma.budgetItem.findMany({
-    where: { projectId: project.id },
-    select: { estimatedCost: true, actualCost: true, category: true },
-  });
+  const budgetItems = await runInProjectTenantContext(project.tenantId, () =>
+    prisma.budgetItem.findMany({
+      where: { projectId: project.id },
+      select: { estimatedCost: true, actualCost: true, category: true },
+    }),
+  );
 
   const totalBudget =
     project.budget != null

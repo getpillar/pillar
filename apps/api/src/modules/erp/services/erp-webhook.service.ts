@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { securityConfig } from "@pillar/config";
-import { prisma } from "@pillar/database";
+import { prisma, tenantContext, withSystemRlsBypass } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
 import type { FastifyBaseLogger } from "fastify";
 import { redis } from "@/common/redis.js";
@@ -214,27 +214,29 @@ export const processWebhook = async (params: ProcessWebhookParams) => {
   let connection: { id: string; tenantId: string } | null = null;
 
   if (connectionId || tenantId) {
-    const dbConn = await prisma.erpConnection.findFirst({
-      where: {
-        OR: [
-          ...(connectionId ? [{ id: connectionId }] : []),
-          ...(tenantId
-            ? [
-                {
-                  tenantId,
-                  provider: normalizedProvider.includes("quickbooks")
-                    ? "quickbooks_online"
-                    : normalizedProvider.includes("sage")
-                      ? "sage_300"
-                      : normalizedProvider,
-                },
-              ]
-            : []),
-        ],
-        deletedAt: null,
-      },
-      select: { id: true, tenantId: true, webhookSecret: true },
-    });
+    const dbConn = await withSystemRlsBypass(() =>
+      prisma.erpConnection.findFirst({
+        where: {
+          OR: [
+            ...(connectionId ? [{ id: connectionId }] : []),
+            ...(tenantId
+              ? [
+                  {
+                    tenantId,
+                    provider: normalizedProvider.includes("quickbooks")
+                      ? "quickbooks_online"
+                      : normalizedProvider.includes("sage")
+                        ? "sage_300"
+                        : normalizedProvider,
+                  },
+                ]
+              : []),
+          ],
+          deletedAt: null,
+        },
+        select: { id: true, tenantId: true, webhookSecret: true },
+      }),
+    );
 
     if (dbConn) {
       connection = { id: dbConn.id, tenantId: dbConn.tenantId };
@@ -267,28 +269,30 @@ export const processWebhook = async (params: ProcessWebhookParams) => {
 
   if (connection) {
     try {
-      await prisma.erpSyncLog.create({
-        data: {
-          tenantId: connection.tenantId,
-          erpConnectionId: connection.id,
-          syncType: "webhook",
-          direction: "pull",
-          entityType: entityType.slice(0, 50),
-          externalId: externalId ? externalId.slice(0, 255) : null,
-          status: "success",
-          requestPayload: (body ?? {}) as Prisma.InputJsonValue,
-          startedAt: new Date(),
-          completedAt: new Date(),
-        },
-      });
+      await tenantContext.run({ tenantId: connection.tenantId }, async () => {
+        await prisma.erpSyncLog.create({
+          data: {
+            tenantId: connection.tenantId,
+            erpConnectionId: connection.id,
+            syncType: "webhook",
+            direction: "pull",
+            entityType: entityType.slice(0, 50),
+            externalId: externalId ? externalId.slice(0, 255) : null,
+            status: "success",
+            requestPayload: (body ?? {}) as Prisma.InputJsonValue,
+            startedAt: new Date(),
+            completedAt: new Date(),
+          },
+        });
 
-      await prisma.erpConnection.update({
-        where: { id: connection.id },
-        data: {
-          lastSyncAt: new Date(),
-          lastSyncStatus: "success",
-          lastSyncItemCount: count,
-        },
+        await prisma.erpConnection.update({
+          where: { id: connection.id },
+          data: {
+            lastSyncAt: new Date(),
+            lastSyncStatus: "success",
+            lastSyncItemCount: count,
+          },
+        });
       });
     } catch (logErr) {
       logger.error(logErr, "Failed to persist ERP webhook sync log.");
