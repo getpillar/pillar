@@ -89,6 +89,13 @@ describe("Caddy Configuration Hardening (P1-14)", () => {
       expect(content).toMatch(/servers\s*\{[^}]*protocols\s+h1\s+h2c/s);
     });
 
+    it("configures Caddy trusted_proxies for private ranges so upstream ALB/VPC client IPs are preserved", () => {
+      const content = fs.readFileSync(caddyfilePath, "utf-8");
+      expect(content).toMatch(
+        /servers\s*\{[^}]*trusted_proxies\s+static\s+private_ranges/s,
+      );
+    });
+
     it("configures persistent HTTP keepalive connection pooling on Caddy reverse_proxy upstreams", () => {
       const content = fs.readFileSync(caddyfilePath, "utf-8");
       // All main upstreams must have transport http keepalive configured

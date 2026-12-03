@@ -2,15 +2,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   RateLimiter,
   enforceRateLimit,
+  AccountLockoutTracker,
+  buildAccountLockoutKey,
+  enforceAccountLockout,
+  recordAccountLockoutFailure,
 } from "@/common/utils/rate-limiter.util.js";
 import { ServiceUnavailableError } from "@/common/errors.js";
 import { redis } from "@/common/redis.js";
 
 vi.mock("@/common/redis.js", () => ({
   redis: {
+    status: "ready",
     incr: vi.fn(),
     pexpire: vi.fn(),
     del: vi.fn(),
+    get: vi.fn(),
+    set: vi.fn(),
   },
 }));
 
@@ -270,6 +277,115 @@ describe("RateLimiter", () => {
         "Too many attempts",
       );
       expect(allowed2).toBe(false);
+      expect(reply503.status).toHaveBeenCalledWith(503);
+    });
+  });
+
+  describe("AccountLockoutTracker (SEC-01)", () => {
+    it("derives case-insensitive, tenant-aware, privacy-preserving SHA-256 keys", () => {
+      const k1 = buildAccountLockoutKey("  Alice@Example.COM ");
+      const k2 = buildAccountLockoutKey("alice@example.com");
+      const k3 = buildAccountLockoutKey("alice@example.com", "Tenant-1");
+      const k4 = buildAccountLockoutKey("alice@example.com", "tenant-1");
+      const k5 = buildAccountLockoutKey("alice@example.com", "tenant-2");
+
+      expect(k1).toBe(k2);
+      expect(k3).toBe(k4);
+      expect(k1).not.toBe(k3);
+      expect(k3).not.toBe(k5);
+      expect(k1).toMatch(/^[0-9a-f]{32}$/);
+      expect(k1).not.toContain("alice");
+    });
+
+    it("enforces exponential lockout durations and clears cleanly on reset", async () => {
+      const tracker = new AccountLockoutTracker("rl:test:acct-lock:", {
+        maxFailedAttempts: 3,
+        baseLockoutMs: 60_000,
+        maxLockoutMs: 300_000,
+        failureWindowMs: 600_000,
+      });
+      const accountKey = buildAccountLockoutKey("victim@example.com");
+
+      expect((await tracker.recordFailure(accountKey)).locked).toBe(false);
+      expect((await tracker.recordFailure(accountKey)).locked).toBe(false);
+
+      // 3rd failure triggers 60s lock
+      const third = await tracker.recordFailure(accountKey);
+      expect(third.locked).toBe(true);
+      expect(third.retryAfterSeconds).toBe(60);
+
+      // Subsequent failure scales to 120s -> 240s -> capped at 300s
+      vi.advanceTimersByTime(61_000);
+      expect((await tracker.checkStatus(accountKey)).locked).toBe(false);
+      expect((await tracker.recordFailure(accountKey)).retryAfterSeconds).toBe(
+        120,
+      );
+
+      vi.advanceTimersByTime(121_000);
+      expect((await tracker.recordFailure(accountKey)).retryAfterSeconds).toBe(
+        240,
+      );
+
+      vi.advanceTimersByTime(241_000);
+      expect((await tracker.recordFailure(accountKey)).retryAfterSeconds).toBe(
+        300,
+      );
+
+      await tracker.reset(accountKey);
+      const afterReset = await tracker.checkStatus(accountKey);
+      expect(afterReset.locked).toBe(false);
+      expect(afterReset.failedAttempts).toBe(0);
+    });
+
+    it("stores hashed failure/lock keys in Redis and fails closed on Redis outage", async () => {
+      const tracker = new AccountLockoutTracker("rl:auth:acct-lock:", {
+        maxFailedAttempts: 2,
+        baseLockoutMs: 30_000,
+        isTest: false,
+        failClosed: true,
+      });
+      const accountKey = buildAccountLockoutKey("redis@example.com");
+
+      vi.mocked(redis.incr).mockResolvedValueOnce(2);
+      const status = await tracker.recordFailure(accountKey);
+      expect(status.locked).toBe(true);
+      expect(redis.incr).toHaveBeenCalledWith(
+        `rl:auth:acct-lock:fail:${accountKey}`,
+      );
+      expect(redis.set).toHaveBeenCalledWith(
+        `rl:auth:acct-lock:lock:${accountKey}`,
+        expect.any(String),
+        "PX",
+        30_000,
+      );
+
+      const makeMockReply = () => {
+        const header = vi.fn();
+        const send = vi.fn();
+        const statusFn = vi.fn(() => ({ send }));
+        return { header, status: statusFn, send };
+      };
+
+      const futureTs = Date.now() + 25_000;
+      vi.mocked(redis.get).mockResolvedValueOnce(String(futureTs));
+      const reply429 = makeMockReply();
+      const allowed = await enforceAccountLockout(
+        tracker,
+        accountKey,
+        reply429 as never,
+      );
+      expect(allowed).toBe(false);
+      expect(reply429.header).toHaveBeenCalledWith("Retry-After", "25");
+      expect(reply429.status).toHaveBeenCalledWith(429);
+
+      vi.mocked(redis.incr).mockRejectedValueOnce(new Error("ECONNREFUSED"));
+      const reply503 = makeMockReply();
+      const recorded = await recordAccountLockoutFailure(
+        tracker,
+        accountKey,
+        reply503 as never,
+      );
+      expect(recorded).toBe(false);
       expect(reply503.status).toHaveBeenCalledWith(503);
     });
   });
