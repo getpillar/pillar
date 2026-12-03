@@ -2,6 +2,7 @@ import { prisma, tenantContext, withSystemRlsBypass } from "@pillar/database";
 import crypto from "node:crypto";
 import { serverConfig } from "@pillar/config";
 import { hashToken } from "@/common/utils/token.util.js";
+import { storageService } from "@/common/services/storage.service.js";
 
 async function runInProjectTenantContext<T>(
   tenantId: string | undefined,
@@ -254,7 +255,42 @@ export const getProjectPhotos = async (
     }),
   );
 
-  return { data: photos };
+  const resolvePortalMediaUrl = async (
+    rawUrl: string | null,
+  ): Promise<string | null> => {
+    if (!rawUrl) {
+      return rawUrl;
+    }
+    if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
+      return rawUrl;
+    }
+    const localPrefix = "/api/v1/storage/local/";
+    let storageKey: string | null = null;
+    if (rawUrl.startsWith(localPrefix)) {
+      storageKey = rawUrl.slice(localPrefix.length).split("?")[0] ?? null;
+    } else if (!rawUrl.startsWith("/")) {
+      storageKey = rawUrl;
+    }
+    if (!storageKey) {
+      return rawUrl;
+    }
+    return storageService.getPortalDownloadUrl({
+      relativePath: storageKey,
+      portalType: "client",
+      portalSubject: project.id,
+      expiresInSeconds: 900,
+    });
+  };
+
+  const scopedPhotos = await Promise.all(
+    photos.map(async (photo) => ({
+      ...photo,
+      url: (await resolvePortalMediaUrl(photo.url)) ?? photo.url,
+      thumbnailUrl: await resolvePortalMediaUrl(photo.thumbnailUrl),
+    })),
+  );
+
+  return { data: scopedPhotos };
 };
 
 export const getProjectTimeline = async (token: string) => {

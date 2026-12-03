@@ -116,6 +116,26 @@ export const envSchema = z
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     STRIPE_PRO_PRICE_ID: z.string().optional(),
     STRIPE_ENTERPRISE_PRICE_ID: z.string().optional(),
+
+    // Storage Security & Malware Scanning [SEC-04]
+    STORAGE_SIGNING_SECRET: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    MAX_STORAGE_MB: z.coerce.number().int().positive().default(10240),
+    CLAMAV_HOST: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+    MALWARE_SCAN_FAIL_CLOSED: z.preprocess((val) => {
+      if (typeof val !== "string") return val;
+      const normalized = val.trim().toLowerCase();
+      if (normalized === "") return undefined;
+      if (normalized === "true" || normalized === "1") return true;
+      if (normalized === "false" || normalized === "0") return false;
+      return val;
+    }, z.boolean().default(false)),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" || data.NODE_ENV === "staging") {
@@ -212,6 +232,22 @@ export const envSchema = z
           path: ["PILLAR_AI_SERVICE_KEY"],
           message: "PILLAR_AI_SERVICE_KEY must not reuse JWT_SECRET",
         });
+      }
+      if (data.STORAGE_SIGNING_SECRET) {
+        if (data.STORAGE_SIGNING_SECRET.length < 32) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["STORAGE_SIGNING_SECRET"],
+            message:
+              "STORAGE_SIGNING_SECRET must be at least 32 characters in production and staging",
+          });
+        } else if (data.STORAGE_SIGNING_SECRET === data.JWT_SECRET) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["STORAGE_SIGNING_SECRET"],
+            message: "STORAGE_SIGNING_SECRET must not reuse JWT_SECRET",
+          });
+        }
       }
 
       // Database Backup & S3 Archival Enforcement (Track 1.1)
@@ -633,6 +669,20 @@ export const stripeConfig = Object.freeze({
   isConfigured: Boolean(
     parsed.STRIPE_SECRET_KEY && parsed.STRIPE_WEBHOOK_SECRET,
   ),
+});
+
+/** Storage security, quota, signing & malware scanning settings [SEC-04] */
+export const storageSecurityConfig = Object.freeze({
+  signingSecret:
+    parsed.STORAGE_SIGNING_SECRET ||
+    crypto
+      .createHmac("sha256", parsed.JWT_SECRET)
+      .update("pillar-storage-signing-key")
+      .digest("hex"),
+  maxStorageMb: parsed.MAX_STORAGE_MB,
+  clamavHost: parsed.CLAMAV_HOST,
+  clamavPort: parsed.CLAMAV_PORT,
+  malwareScanFailClosed: parsed.MALWARE_SCAN_FAIL_CLOSED,
 });
 
 //  Backwards-Compatible Export

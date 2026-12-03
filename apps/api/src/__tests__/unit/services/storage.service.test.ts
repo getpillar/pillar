@@ -518,5 +518,58 @@ describe("StorageService — Cloud Object Storage & Local Fallback (GAP-5)", () 
         ),
       ).toBe(false);
     });
+
+    it("generates and verifies portal-scoped signed download URLs and blocks scope tampering or write reuse", async () => {
+      const portalUrl = await localStorage.getPortalDownloadUrl({
+        relativePath: `${tenantId}/${projectId}/photo.jpg`,
+        portalType: "client",
+        portalSubject: projectId,
+        expiresInSeconds: 600,
+      });
+
+      expect(portalUrl).toContain(
+        `/api/v1/storage/local/${tenantId}/${projectId}/photo.jpg?`,
+      );
+      expect(portalUrl).toContain("scope=portal");
+      expect(portalUrl).toContain("portalType=client");
+      expect(portalUrl).toContain(`portalSubject=${projectId}`);
+
+      const urlObj = new URL(portalUrl, "http://localhost:4000");
+      const expires = Number(urlObj.searchParams.get("expires"));
+      const signature = urlObj.searchParams.get("signature")!;
+      const key = `${tenantId}/${projectId}/photo.jpg`;
+
+      // Valid portal scope succeeds
+      expect(
+        localStorage.verifyLocalSignature("read", key, expires, signature, {
+          scope: "portal",
+          portalType: "client",
+          portalSubject: projectId,
+        }),
+      ).toBe(true);
+
+      // Unscoped verification rejects portal-signed signature
+      expect(
+        localStorage.verifyLocalSignature("read", key, expires, signature),
+      ).toBe(false);
+
+      // Wrong portal subject fails
+      expect(
+        localStorage.verifyLocalSignature("read", key, expires, signature, {
+          scope: "portal",
+          portalType: "client",
+          portalSubject: "99999999-9999-9999-9999-999999999999",
+        }),
+      ).toBe(false);
+
+      // Portal scope rejects write/delete
+      expect(
+        localStorage.verifyLocalSignature("write", key, expires, signature, {
+          scope: "portal",
+          portalType: "client",
+          portalSubject: projectId,
+        }),
+      ).toBe(false);
+    });
   });
 });

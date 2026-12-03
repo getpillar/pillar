@@ -15,9 +15,15 @@ import {
   HeadObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { authConfig } from "@pillar/config";
+import * as pillarConfig from "@pillar/config";
 
 export const S3_MULTIPART_PART_SIZE = 5 * 1024 * 1024; // 5 MiB (S3 minimum part size)
+
+export interface StorageSignatureScope {
+  scope: "portal";
+  portalType: "client" | "customer" | "subcontractor";
+  portalSubject: string;
+}
 
 const UPLOADS_BASE_DIR =
   process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads");
@@ -46,11 +52,27 @@ export class StorageService {
 
   constructor(config?: StorageConfig) {
     this.baseDir = config?.baseDir || UPLOADS_BASE_DIR;
+    const exportedKeys = new Set(Object.keys(pillarConfig));
+    const configRecord = pillarConfig as {
+      authConfig?: { jwtSecret?: string };
+      storageSecurityConfig?: { signingSecret?: string };
+    };
+    const configuredSecret = exportedKeys.has("storageSecurityConfig")
+      ? configRecord.storageSecurityConfig?.signingSecret
+      : undefined;
+    const jwtSecret = exportedKeys.has("authConfig")
+      ? configRecord.authConfig?.jwtSecret
+      : undefined;
     this.signingSecret =
       config?.signingSecret ||
+      configuredSecret ||
       process.env.STORAGE_SIGNING_SECRET ||
-      authConfig?.jwtSecret ||
-      "pillar-storage-secret-key-minimum-32-chars";
+      (jwtSecret
+        ? crypto
+            .createHmac("sha256", jwtSecret)
+            .update("pillar-storage-signing-key")
+            .digest("hex")
+        : "pillar-storage-secret-key-minimum-32-chars");
     this.bucket =
       config?.bucket ||
       process.env.S3_BUCKET ||
@@ -329,8 +351,13 @@ export class StorageService {
     });
 
     const writeStream = fs.createWriteStream(fullPath);
-    await pipeline(stream, byteCounter, writeStream);
-    return bytesWritten;
+    try {
+      await pipeline(stream, byteCounter, writeStream);
+      return bytesWritten;
+    } catch (err) {
+      await fs.promises.unlink(fullPath).catch(() => undefined);
+      throw err;
+    }
   }
 
   /**
@@ -609,16 +636,40 @@ export class StorageService {
     };
   }
 
+  private buildSignaturePayload(
+    action: "read" | "write" | "delete",
+    key: string,
+    expires: number,
+    portalScope?: StorageSignatureScope,
+  ): string {
+    const normalizedKey = key.replace(/\\/g, "/").replace(/^\/+/, "");
+    if (portalScope) {
+      return `${action}:${normalizedKey}:${expires}:portal:${portalScope.portalType}:${portalScope.portalSubject}`;
+    }
+    return `${action}:${normalizedKey}:${expires}`;
+  }
+
   /**
    * Generates a cryptographic HMAC-SHA256 signature for local presigned URLs.
+   * When `portalScope` is provided, binds the signature exclusively to that portal type and subject.
    */
   generateLocalSignature(
     action: "read" | "write" | "delete",
     key: string,
     expires: number,
+    portalScope?: StorageSignatureScope,
   ): string {
-    const normalizedKey = key.replace(/\\/g, "/").replace(/^\/+/, "");
-    const payload = `${action}:${normalizedKey}:${expires}`;
+    if (portalScope && action !== "read") {
+      throw new Error(
+        "Portal-scoped storage signatures only permit read access",
+      );
+    }
+    const payload = this.buildSignaturePayload(
+      action,
+      key,
+      expires,
+      portalScope,
+    );
     return crypto
       .createHmac("sha256", this.signingSecret)
       .update(payload)
@@ -633,8 +684,13 @@ export class StorageService {
     key: string,
     expires: number,
     signature: string,
+    portalScope?: StorageSignatureScope,
   ): boolean {
     if (!expires || !signature || typeof signature !== "string") {
+      return false;
+    }
+
+    if (portalScope && action !== "read") {
       return false;
     }
 
@@ -643,7 +699,12 @@ export class StorageService {
       return false;
     }
 
-    const expectedSignature = this.generateLocalSignature(action, key, expires);
+    const expectedSignature = this.generateLocalSignature(
+      action,
+      key,
+      expires,
+      portalScope,
+    );
     if (signature.length !== expectedSignature.length) {
       return false;
     }
@@ -656,6 +717,64 @@ export class StorageService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Generates a short-lived portal-scoped download URL bound to a specific external portal context.
+   */
+  async getPortalDownloadUrl(params: {
+    relativePath: string;
+    portalType: "client" | "customer" | "subcontractor";
+    portalSubject: string;
+    expiresInSeconds?: number;
+    responseContentDisposition?: string;
+  }): Promise<string> {
+    const {
+      relativePath,
+      portalType,
+      portalSubject,
+      expiresInSeconds = 900,
+      responseContentDisposition,
+    } = params;
+    const normalizedKey = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
+
+    if (this.driver === "s3" && this.s3Client) {
+      const command = new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: normalizedKey,
+        ...(responseContentDisposition && {
+          ResponseContentDisposition: responseContentDisposition,
+        }),
+      });
+      return getSignedUrl(this.s3Client, command, {
+        expiresIn: expiresInSeconds,
+      });
+    }
+
+    const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+    const portalScope: StorageSignatureScope = {
+      scope: "portal",
+      portalType,
+      portalSubject,
+    };
+    const signature = this.generateLocalSignature(
+      "read",
+      normalizedKey,
+      expires,
+      portalScope,
+    );
+    const queryParams = new URLSearchParams({
+      expires: String(expires),
+      scope: "portal",
+      portalType,
+      portalSubject,
+      signature,
+    });
+    if (responseContentDisposition?.includes("attachment")) {
+      queryParams.set("download", "true");
+    }
+
+    return `/api/v1/storage/local/${normalizedKey}?${queryParams.toString()}`;
   }
 
   /**

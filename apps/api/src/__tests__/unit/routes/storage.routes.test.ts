@@ -7,6 +7,7 @@ import {
   validatorCompiler,
 } from "fastify-type-provider-zod";
 import { errorHandler } from "@/plugins/error.plugin.js";
+import { Role } from "@pillar/shared";
 import {
   storageRoutes,
   getMimeTypeFromFilename,
@@ -20,7 +21,22 @@ const { mockVerifyLocalSignature, mockGenerateLocalSignature } = vi.hoisted(
   }),
 );
 
-// Mock storageService methods
+// Mock storageService methods and @pillar/database
+vi.mock("@pillar/database", () => ({
+  prisma: {
+    document: { findFirst: vi.fn(), aggregate: vi.fn() },
+    documentVersion: { findFirst: vi.fn(), aggregate: vi.fn() },
+    project: { findFirst: vi.fn() },
+    subcontractor: { findFirst: vi.fn() },
+    customerAccount: { findFirst: vi.fn() },
+  },
+  tenantContext: {
+    getStore: vi.fn(),
+    run: vi.fn((_c: unknown, fn: () => unknown) => fn()),
+  },
+  withSystemRlsBypass: vi.fn((fn: () => unknown) => fn()),
+}));
+
 vi.mock("@/common/services/storage.service.js", () => ({
   storageService: {
     fileExists: vi.fn(),
@@ -236,6 +252,7 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
       authenticatedApp.addHook("preHandler", async (req) => {
         req.tenantId = "tenant-1";
         req.userId = "user-123";
+        req.userRole = Role.Owner;
       });
       await authenticatedApp.register(storageRoutes, { prefix: "/storage" });
       await authenticatedApp.ready();
@@ -257,6 +274,7 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
       crossTenantApp.addHook("preHandler", async (req) => {
         req.tenantId = "tenant-other";
         req.userId = "user-other";
+        req.userRole = Role.Owner;
       });
       await crossTenantApp.register(storageRoutes, { prefix: "/storage" });
       await crossTenantApp.ready();
@@ -389,7 +407,7 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
         sizeBytes: 1500,
       });
 
-      const fileBuffer = Buffer.from("PDF file raw binary data");
+      const fileBuffer = Buffer.from("%PDF-1.4\nPDF file raw binary data");
 
       const response = await app.inject({
         method: "PUT",
@@ -417,14 +435,15 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
     });
 
     it("POST saves uploaded content with valid signature and returns 201 Created", async () => {
+      const textUploadKey = "tenant-1/project-1/notes.txt";
       vi.mocked(storageService.saveStream).mockResolvedValueOnce({
-        storagePath: uploadKey,
+        storagePath: textUploadKey,
         sizeBytes: 800,
       });
 
       const response = await app.inject({
         method: "POST",
-        url: `/storage/upload/${uploadKey}?expires=${validExpires}&signature=${validSig}`,
+        url: `/storage/upload/${textUploadKey}?expires=${validExpires}&signature=${validSig}`,
         headers: {
           "content-type": "text/plain",
         },
@@ -435,11 +454,54 @@ describe("Local Storage Provider Routes Unit Test Suite (/storage)", () => {
       expect(response.json()).toEqual({
         success: true,
         data: {
-          key: uploadKey,
+          key: textUploadKey,
           sizeBytes: 800,
-          url: `/api/v1/storage/local/${uploadKey}`,
+          url: `/api/v1/storage/local/${textUploadKey}`,
         },
       });
+    });
+
+    it("rejects disguised executables, active HTML/SVG scripts, and EICAR payloads on upload [SEC-04]", async () => {
+      const exeRes = await app.inject({
+        method: "PUT",
+        url: `/storage/upload/${uploadKey}?expires=${validExpires}&signature=${validSig}`,
+        headers: { "content-type": "application/pdf" },
+        payload: Buffer.from("MZ\x90\x00spoofed executable"),
+      });
+      expect(exeRes.statusCode).toBe(400);
+      expect(exeRes.json().error.code).toBe("DISALLOWED_FILE_SIGNATURE");
+
+      const htmlRes = await app.inject({
+        method: "PUT",
+        url: `/storage/upload/tenant-1/project-1/payload.html?expires=${validExpires}&signature=${validSig}`,
+        headers: { "content-type": "text/html" },
+        payload: Buffer.from("<html><script>alert(1)</script></html>"),
+      });
+      expect(htmlRes.statusCode).toBe(400);
+      expect(htmlRes.json().error.code).toBe("UNSUPPORTED_FILE_TYPE");
+
+      const svgRes = await app.inject({
+        method: "PUT",
+        url: `/storage/upload/tenant-1/project-1/diagram.svg?expires=${validExpires}&signature=${validSig}`,
+        headers: { "content-type": "image/svg+xml" },
+        payload: Buffer.from(
+          '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>',
+        ),
+      });
+      expect(svgRes.statusCode).toBe(400);
+      expect(svgRes.json().error.code).toBe("DISALLOWED_FILE_SIGNATURE");
+
+      const eicarRes = await app.inject({
+        method: "PUT",
+        url: `/storage/upload/tenant-1/project-1/notes.txt?expires=${validExpires}&signature=${validSig}`,
+        headers: { "content-type": "text/plain" },
+        payload: Buffer.from(
+          "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*",
+        ),
+      });
+      expect(eicarRes.statusCode).toBe(422);
+      expect(eicarRes.json().error.code).toBe("MALWARE_DETECTED");
+      expect(storageService.saveStream).not.toHaveBeenCalled();
     });
 
     it("rejects unauthenticated upload without signature with 401 Unauthorized", async () => {

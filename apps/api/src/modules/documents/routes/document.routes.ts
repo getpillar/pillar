@@ -8,7 +8,14 @@ import {
   paginatedResponseSchema,
 } from "@/common/schemas/common.schema.js";
 import * as DocumentService from "@/modules/documents/services/document.service.js";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import {
+  requireRoles,
+  verifyUserProjectAccess,
+} from "@/plugins/rbac.plugin.js";
+import {
+  UploadSecurityError,
+  sendUploadSecurityError,
+} from "@/common/utils/upload-security.util.js";
 import {
   requireTenant,
   requireUser,
@@ -255,12 +262,21 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const projectId = fields.projectId;
-      if (!projectId) {
+      if (!projectId || !z.string().uuid().safeParse(projectId).success) {
         return sendBadRequest(
           reply,
           "MISSING_PROJECT_ID",
-          "projectId field is required",
+          "Valid projectId UUID field is required",
         );
+      }
+
+      const hasProjectAccess = await verifyUserProjectAccess(
+        request,
+        reply,
+        projectId,
+      );
+      if (!hasProjectAccess) {
+        return;
       }
 
       const name = fields.name || fileData.filename;
@@ -270,18 +286,26 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         ? fields.tags.split(",").map((t) => t.trim())
         : [];
 
-      const result = await DocumentService.uploadDocumentFile({
-        tenantId,
-        userId,
-        projectId,
-        folderId,
-        name,
-        type,
-        tags,
-        filename: fileData.filename,
-        mimetype: fileData.mimetype,
-        stream: fileData.file,
-      });
+      let result;
+      try {
+        result = await DocumentService.uploadDocumentFile({
+          tenantId,
+          userId,
+          projectId,
+          folderId,
+          name,
+          type,
+          tags,
+          filename: fileData.filename,
+          mimetype: fileData.mimetype,
+          stream: fileData.file,
+        });
+      } catch (err) {
+        if (err instanceof UploadSecurityError) {
+          return sendUploadSecurityError(reply, err);
+        }
+        throw err;
+      }
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Project");
@@ -359,15 +383,23 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
 
       const changeNotes = fields.changeNotes;
 
-      const result = await DocumentService.uploadDocumentVersion({
-        documentId: id,
-        tenantId,
-        userId,
-        changeNotes,
-        filename: fileData.filename,
-        mimetype: fileData.mimetype,
-        stream: fileData.file,
-      });
+      let result;
+      try {
+        result = await DocumentService.uploadDocumentVersion({
+          documentId: id,
+          tenantId,
+          userId,
+          changeNotes,
+          filename: fileData.filename,
+          mimetype: fileData.mimetype,
+          stream: fileData.file,
+        });
+      } catch (err) {
+        if (err instanceof UploadSecurityError) {
+          return sendUploadSecurityError(reply, err);
+        }
+        throw err;
+      }
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Document");
@@ -430,6 +462,10 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         "Content-Disposition",
         `attachment; filename="${encodeURIComponent(filename)}"`,
       );
+      reply.header("X-Content-Type-Options", "nosniff");
+      reply.header("X-Frame-Options", "DENY");
+      reply.header("Content-Security-Policy", "default-src 'none'; sandbox");
+      reply.header("Cache-Control", "private, max-age=3600");
       if (sizeBytes > 0) {
         reply.header("Content-Length", sizeBytes);
       }
@@ -486,6 +522,10 @@ export const documentRoutes: FastifyPluginAsync = async (fastify) => {
         "Content-Disposition",
         `attachment; filename="${encodeURIComponent(filename)}"`,
       );
+      reply.header("X-Content-Type-Options", "nosniff");
+      reply.header("X-Frame-Options", "DENY");
+      reply.header("Content-Security-Policy", "default-src 'none'; sandbox");
+      reply.header("Cache-Control", "private, max-age=3600");
       if (sizeBytes > 0) {
         reply.header("Content-Length", sizeBytes);
       }

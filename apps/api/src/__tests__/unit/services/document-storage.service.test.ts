@@ -81,7 +81,7 @@ describe("Document Storage Service", () => {
         sizeBytes: BigInt(1024500),
       } as any);
 
-      const fakeStream = Readable.from(["fake pdf content"]);
+      const fakeStream = Readable.from(["%PDF-1.4\nfake pdf content"]);
 
       const result = await DocumentService.uploadDocumentFile({
         tenantId,
@@ -101,10 +101,37 @@ describe("Document Storage Service", () => {
         documentId: "doc-1",
         versionNumber: 1,
         fileName: "Building_Plan.pdf",
-        stream: fakeStream,
+        stream: expect.anything(),
         mimeType: "application/pdf",
       });
       expect(prisma.documentVersion.create).toHaveBeenCalled();
+    });
+
+    it("should reject spoofed executable magic bytes before creating Document or calling saveFile", async () => {
+      vi.mocked(prisma.project.findFirst).mockResolvedValue({
+        id: projectId,
+        tenantId,
+      } as any);
+
+      const spoofedExeStream = Readable.from([
+        Buffer.from("MZ\x90\x00not actually a pdf"),
+      ]);
+
+      await expect(
+        DocumentService.uploadDocumentFile({
+          tenantId,
+          userId,
+          projectId,
+          name: "Trojan.pdf",
+          type: "blueprint",
+          filename: "Trojan.pdf",
+          mimetype: "application/pdf",
+          stream: spoofedExeStream,
+        }),
+      ).rejects.toThrow(/executable/i);
+
+      expect(prisma.document.create).not.toHaveBeenCalled();
+      expect(storageService.saveFile).not.toHaveBeenCalled();
     });
   });
 
