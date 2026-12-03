@@ -264,4 +264,156 @@ describe("RBAC (Role-Based Access Control)", () => {
       expect(response.statusCode).toBe(403);
     });
   });
+
+  describe("SEC-02: RBAC Privilege Escalation Prevention", () => {
+    let managerToken: string;
+    let managerMembershipId: string;
+    let memberMembershipId: string;
+    let adminMembershipId: string;
+
+    beforeAll(async () => {
+      const { prisma } = await import("@pillar/database");
+      const { Permission } = await import("@pillar/shared");
+
+      const managerAuth = await createAuthenticatedUser(app, {
+        email: "rbac-manager@example.com",
+        tenantName: "Temp Manager Tenant",
+      });
+
+      const updatedManagerMembership = await prisma.tenantMembership.update({
+        where: {
+          tenantId_userId: {
+            tenantId: managerAuth.tenantId,
+            userId: managerAuth.user.id,
+          },
+        },
+        data: {
+          tenantId,
+          role: "manager",
+          permissions: JSON.stringify([
+            Permission.READ_PROJECTS,
+            Permission.MANAGE_USERS,
+            Permission.MANAGE_ROLES,
+          ]),
+        },
+      });
+      managerToken = managerAuth.accessToken;
+      managerMembershipId = updatedManagerMembership.id;
+
+      const memberRecord = await prisma.tenantMembership.findFirstOrThrow({
+        where: { tenantId, role: "member" },
+      });
+      memberMembershipId = memberRecord.id;
+
+      const adminRecord = await prisma.tenantMembership.findFirstOrThrow({
+        where: { tenantId, role: "admin" },
+      });
+      adminMembershipId = adminRecord.id;
+    });
+
+    it("forbids non-Owner (Manager and Admin) from inviting users as Role.Admin", async () => {
+      const managerInvite = await app.inject({
+        method: "POST",
+        url: "/api/v1/invitations",
+        headers: {
+          Authorization: `Bearer ${managerToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+        payload: {
+          email: "escalate-via-manager@example.com",
+          role: "admin",
+        },
+      });
+      expect(managerInvite.statusCode).toBe(403);
+
+      const adminInvite = await app.inject({
+        method: "POST",
+        url: "/api/v1/invitations",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+        payload: {
+          email: "escalate-via-admin@example.com",
+          role: "admin",
+        },
+      });
+      expect(adminInvite.statusCode).toBe(403);
+    });
+
+    it("forbids Manager from self-escalating role or permissions via PATCH /members/:id", async () => {
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/members/${managerMembershipId}`,
+        headers: {
+          Authorization: `Bearer ${managerToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+        payload: {
+          role: "admin",
+        },
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe("CANNOT_MODIFY_SELF");
+    });
+
+    it("forbids Manager from promoting an accomplice to Role.Admin or granting unheld permissions", async () => {
+      const { Permission } = await import("@pillar/shared");
+
+      const promoteToAdmin = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/members/${memberMembershipId}`,
+        headers: {
+          Authorization: `Bearer ${managerToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+        payload: {
+          role: "admin",
+        },
+      });
+      expect(promoteToAdmin.statusCode).toBe(403);
+
+      const grantUnheld = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/members/${memberMembershipId}`,
+        headers: {
+          Authorization: `Bearer ${managerToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+        payload: {
+          permissions: [Permission.MANAGE_BILLING, Permission.DELETE_PROJECTS],
+        },
+      });
+      expect(grantUnheld.statusCode).toBe(403);
+    });
+
+    it("forbids Admin from modifying another Admin while permitting Owner to revoke Admin", async () => {
+      const adminModifySelfOrPeer = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/members/${adminMembershipId}`,
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+        payload: {
+          role: "viewer",
+        },
+      });
+      expect(adminModifySelfOrPeer.statusCode).toBe(403);
+
+      const ownerRevokesAdmin = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/members/${adminMembershipId}`,
+        headers: {
+          Authorization: `Bearer ${ownerToken}`,
+          "X-Tenant-ID": tenantId,
+        },
+        payload: {
+          role: "manager",
+        },
+      });
+      expect(ownerRevokesAdmin.statusCode).toBe(200);
+    });
+  });
 });

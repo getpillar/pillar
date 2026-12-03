@@ -149,6 +149,33 @@ describe("InvitationService Email Dispatch Suite", () => {
       expect(result.data?.id).toBe("invite-fail-queue");
       expect(result.data?.inviteUrl).toBeDefined();
     });
+
+    it("enforces role hierarchy on createInvitation when requestingRole is provided (SEC-02)", async () => {
+      const managerInvitingAdmin = await createInvitation(
+        tenantId,
+        userId,
+        { email: "admin@partner.com", role: Role.Admin },
+        Role.Manager,
+      );
+      expect(managerInvitingAdmin.error).toBe("FORBIDDEN");
+
+      const adminInvitingAdmin = await createInvitation(
+        tenantId,
+        userId,
+        { email: "admin2@partner.com", role: Role.Admin },
+        Role.Admin,
+      );
+      expect(adminInvitingAdmin.error).toBe("FORBIDDEN");
+
+      const managerInvitingManager = await createInvitation(
+        tenantId,
+        userId,
+        { email: "mgr@partner.com", role: Role.Manager },
+        Role.Manager,
+      );
+      expect(managerInvitingManager.error).toBe("FORBIDDEN");
+      expect(prisma.invitation.create).not.toHaveBeenCalled();
+    });
   });
 
   describe("resendInvitation", () => {

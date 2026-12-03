@@ -262,6 +262,138 @@ describe("Membership Permissions Service", () => {
       });
       expect(invalidateMembershipCache).toHaveBeenCalledWith(userId, tenantId);
     });
+
+    it("disallows self-mutation via updateMemberPermissions (SEC-02)", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId,
+        role: "manager",
+        permissions: JSON.stringify([Permission.MANAGE_ROLES]),
+      } as unknown as MemberFindFirstResult);
+
+      const result = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Admin },
+        Role.Manager,
+        userId,
+        [Permission.MANAGE_ROLES],
+      );
+
+      expect(result.error).toBe("CANNOT_MODIFY_SELF");
+      expect(prisma.tenantMembership.update).not.toHaveBeenCalled();
+    });
+
+    it("forbids non-Owners from assigning or modifying Role.Admin (SEC-02)", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId: "target-user-id",
+        role: "member",
+        permissions: "[]",
+      } as unknown as MemberFindFirstResult);
+
+      const managerEscalating = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Admin },
+        Role.Manager,
+        "caller-user-id",
+        [Permission.MANAGE_ROLES, Permission.MANAGE_USERS],
+      );
+      expect(managerEscalating.error).toBe("FORBIDDEN");
+
+      const adminEscalating = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Admin },
+        Role.Admin,
+        "caller-user-id",
+      );
+      expect(adminEscalating.error).toBe("FORBIDDEN");
+
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId: "other-admin-id",
+        role: "admin",
+        permissions: "[]",
+      } as unknown as MemberFindFirstResult);
+
+      const adminModifyingAdmin = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Member },
+        Role.Admin,
+        "caller-user-id",
+      );
+      expect(adminModifyingAdmin.error).toBe("FORBIDDEN");
+      expect(prisma.tenantMembership.update).not.toHaveBeenCalled();
+    });
+
+    it("forbids granting permissions the caller does not personally hold (SEC-02)", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId: "target-user-id",
+        role: "viewer",
+        permissions: "[]",
+      } as unknown as MemberFindFirstResult);
+
+      const explicitUnheld = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        {
+          permissions: [Permission.READ_PROJECTS, Permission.MANAGE_BILLING],
+        },
+        Role.Manager,
+        "caller-user-id",
+        [Permission.READ_PROJECTS, Permission.MANAGE_ROLES],
+      );
+      expect(explicitUnheld.error).toBe("FORBIDDEN");
+
+      const implicitViaRoleDefault = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Member },
+        Role.Manager,
+        "caller-user-id",
+        [Permission.READ_PROJECTS, Permission.MANAGE_ROLES],
+      );
+      expect(implicitViaRoleDefault.error).toBe("FORBIDDEN");
+      expect(prisma.tenantMembership.update).not.toHaveBeenCalled();
+    });
+
+    it("allows Owner to assign and revoke Role.Admin (SEC-02)", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId: "target-user-id",
+        role: "manager",
+        permissions: "[]",
+      } as unknown as MemberFindFirstResult);
+
+      vi.mocked(prisma.tenantMembership.update).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId: "target-user-id",
+        role: "admin",
+        permissions: "[]",
+        user: { id: "target-user-id", name: "Target", email: "t@example.com" },
+      } as unknown as MemberUpdateResult);
+
+      const res = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Admin },
+        Role.Owner,
+        "owner-user-id",
+      );
+
+      expect(res.data).toBeDefined();
+      expect(prisma.tenantMembership.update).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("removeTenantMember", () => {
@@ -321,6 +453,138 @@ describe("Membership Permissions Service", () => {
         where: { id: memberId },
       });
       expect(invalidateMembershipCache).toHaveBeenCalledWith(userId, tenantId);
+    });
+
+    it("disallows self-mutation via updateMemberPermissions (SEC-02)", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId,
+        role: "manager",
+        permissions: JSON.stringify([Permission.MANAGE_ROLES]),
+      } as unknown as MemberFindFirstResult);
+
+      const result = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Admin },
+        Role.Manager,
+        userId,
+        [Permission.MANAGE_ROLES],
+      );
+
+      expect(result.error).toBe("CANNOT_MODIFY_SELF");
+      expect(prisma.tenantMembership.update).not.toHaveBeenCalled();
+    });
+
+    it("forbids non-Owners from assigning or modifying Role.Admin (SEC-02)", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId: "target-user-id",
+        role: "member",
+        permissions: "[]",
+      } as unknown as MemberFindFirstResult);
+
+      const managerEscalating = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Admin },
+        Role.Manager,
+        "caller-user-id",
+        [Permission.MANAGE_ROLES, Permission.MANAGE_USERS],
+      );
+      expect(managerEscalating.error).toBe("FORBIDDEN");
+
+      const adminEscalating = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Admin },
+        Role.Admin,
+        "caller-user-id",
+      );
+      expect(adminEscalating.error).toBe("FORBIDDEN");
+
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId: "other-admin-id",
+        role: "admin",
+        permissions: "[]",
+      } as unknown as MemberFindFirstResult);
+
+      const adminModifyingAdmin = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Member },
+        Role.Admin,
+        "caller-user-id",
+      );
+      expect(adminModifyingAdmin.error).toBe("FORBIDDEN");
+      expect(prisma.tenantMembership.update).not.toHaveBeenCalled();
+    });
+
+    it("forbids granting permissions the caller does not personally hold (SEC-02)", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId: "target-user-id",
+        role: "viewer",
+        permissions: "[]",
+      } as unknown as MemberFindFirstResult);
+
+      const explicitUnheld = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        {
+          permissions: [Permission.READ_PROJECTS, Permission.MANAGE_BILLING],
+        },
+        Role.Manager,
+        "caller-user-id",
+        [Permission.READ_PROJECTS, Permission.MANAGE_ROLES],
+      );
+      expect(explicitUnheld.error).toBe("FORBIDDEN");
+
+      const implicitViaRoleDefault = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Member },
+        Role.Manager,
+        "caller-user-id",
+        [Permission.READ_PROJECTS, Permission.MANAGE_ROLES],
+      );
+      expect(implicitViaRoleDefault.error).toBe("FORBIDDEN");
+      expect(prisma.tenantMembership.update).not.toHaveBeenCalled();
+    });
+
+    it("allows Owner to assign and revoke Role.Admin (SEC-02)", async () => {
+      vi.mocked(prisma.tenantMembership.findFirst).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId: "target-user-id",
+        role: "manager",
+        permissions: "[]",
+      } as unknown as MemberFindFirstResult);
+
+      vi.mocked(prisma.tenantMembership.update).mockResolvedValue({
+        id: memberId,
+        tenantId,
+        userId: "target-user-id",
+        role: "admin",
+        permissions: "[]",
+        user: { id: "target-user-id", name: "Target", email: "t@example.com" },
+      } as unknown as MemberUpdateResult);
+
+      const res = await updateMemberPermissions(
+        tenantId,
+        memberId,
+        { role: Role.Admin },
+        Role.Owner,
+        "owner-user-id",
+      );
+
+      expect(res.data).toBeDefined();
+      expect(prisma.tenantMembership.update).toHaveBeenCalledTimes(1);
     });
   });
 });
