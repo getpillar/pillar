@@ -8,7 +8,7 @@ import {
   runInTransaction,
 } from "@pillar/database";
 
-describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => {
+describe("[SEC-03] Read & Write Path RLS GUC Enforcement (Single-Roundtrip Batched set_config)", () => {
   const TENANT_ID = "00000000-0000-0000-0000-000000000001";
   const USER_ID = "00000000-0000-0000-0000-000000000002";
   const allOperationsHandler =
@@ -19,7 +19,7 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
   });
 
   describe("MUTATION_OPERATIONS Specification", () => {
-    it("should define exactly the write/mutation operations for engine-level RLS wrapping", () => {
+    it("retains MUTATION_OPERATIONS classification for write audit/middleware checks", () => {
       expect(MUTATION_OPERATIONS.has("create")).toBe(true);
       expect(MUTATION_OPERATIONS.has("createMany")).toBe(true);
       expect(MUTATION_OPERATIONS.has("update")).toBe(true);
@@ -28,7 +28,6 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
       expect(MUTATION_OPERATIONS.has("delete")).toBe(true);
       expect(MUTATION_OPERATIONS.has("deleteMany")).toBe(true);
 
-      // Verify NO read operations are present
       expect(MUTATION_OPERATIONS.has("findMany")).toBe(false);
       expect(MUTATION_OPERATIONS.has("findFirst")).toBe(false);
       expect(MUTATION_OPERATIONS.has("findUnique")).toBe(false);
@@ -38,14 +37,29 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
     });
   });
 
-  describe("Acceptance Criteria: Pure Read Operations Bypass $transaction", () => {
-    it("should execute findMany in 1 round-trip without acquiring an interactive transaction", async () => {
-      const transactionSpy = vi.spyOn(basePrisma, "$transaction");
-      const mockQuery = vi
-        .fn()
-        .mockResolvedValue([
-          { id: "proj-1", tenantId: TENANT_ID, name: "Project Alpha" },
-        ]);
+  describe("Read Operations Enforce Engine-Level RLS GUC Context via Batched set_config", () => {
+    it("wraps findMany in an RLS transaction with a single batched set_config call and injects where filters", async () => {
+      const executeRawCalls: Array<{ sql: string; values: unknown[] }> = [];
+      const mockRawTx = {
+        $executeRaw: vi.fn(
+          (strings: TemplateStringsArray, ...values: unknown[]) => {
+            executeRawCalls.push({ sql: strings.join("?"), values });
+            return Promise.resolve(1);
+          },
+        ),
+        project: {
+          findMany: vi
+            .fn()
+            .mockResolvedValue([
+              { id: "proj-1", tenantId: TENANT_ID, name: "Project Alpha" },
+            ]),
+        },
+      };
+
+      const transactionSpy = vi
+        .spyOn(basePrisma, "$transaction")
+        .mockImplementation(async (callback: any) => callback(mockRawTx));
+      const mockQuery = vi.fn();
 
       const result = await tenantContext.run(
         { tenantId: TENANT_ID, userId: USER_ID },
@@ -59,14 +73,18 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
         },
       );
 
-      // PERF-01 Acceptance Criterion: Zero $transaction calls on read queries!
-      expect(transactionSpy).not.toHaveBeenCalled();
+      expect(transactionSpy).toHaveBeenCalledTimes(1);
+      // Both app.current_tenant_id and app.current_user_id set in 1 SQL round-trip
+      expect(executeRawCalls).toHaveLength(1);
+      expect(executeRawCalls[0]?.sql).toContain(
+        "set_config('app.current_tenant_id'",
+      );
+      expect(executeRawCalls[0]?.sql).toContain(
+        "set_config('app.current_user_id'",
+      );
+      expect(executeRawCalls[0]?.values).toEqual([TENANT_ID, USER_ID]);
 
-      // Query executed directly via mockQuery in 1 round trip
-      expect(mockQuery).toHaveBeenCalledTimes(1);
-
-      // tenantMiddleware and softDeleteMiddleware properly injected filters into args
-      expect(mockQuery).toHaveBeenCalledWith(
+      expect(mockRawTx.project.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             tenantId: TENANT_ID,
@@ -74,17 +92,30 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
           }),
         }),
       );
-
       expect(result).toHaveLength(1);
     });
 
-    it("should execute findFirst in 1 round-trip without acquiring an interactive transaction", async () => {
-      const transactionSpy = vi.spyOn(basePrisma, "$transaction");
-      const mockQuery = vi.fn().mockResolvedValue({
-        id: "task-1",
-        tenantId: TENANT_ID,
-        title: "Foundation Inspection",
-      });
+    it("wraps findFirst in an RLS transaction and preserves query filters", async () => {
+      const executeRawValues: unknown[] = [];
+      const mockRawTx = {
+        $executeRaw: vi.fn(
+          (_strings: TemplateStringsArray, ...values: unknown[]) => {
+            executeRawValues.push(...values);
+            return Promise.resolve(1);
+          },
+        ),
+        task: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: "task-1",
+            tenantId: TENANT_ID,
+            title: "Foundation Inspection",
+          }),
+        },
+      };
+
+      const transactionSpy = vi
+        .spyOn(basePrisma, "$transaction")
+        .mockImplementation(async (callback: any) => callback(mockRawTx));
 
       const result = await tenantContext.run(
         { tenantId: TENANT_ID, userId: USER_ID },
@@ -93,14 +124,14 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
             model: "Task",
             operation: "findFirst",
             args: { where: { status: "COMPLETED" } },
-            query: mockQuery,
+            query: vi.fn(),
           });
         },
       );
 
-      expect(transactionSpy).not.toHaveBeenCalled();
-      expect(mockQuery).toHaveBeenCalledTimes(1);
-      expect(mockQuery).toHaveBeenCalledWith(
+      expect(transactionSpy).toHaveBeenCalledTimes(1);
+      expect(executeRawValues).toEqual([TENANT_ID, USER_ID]);
+      expect(mockRawTx.task.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             tenantId: TENANT_ID,
@@ -111,17 +142,21 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
       expect(result).toBeDefined();
     });
 
-    it("should execute findUnique rewritten to findFirst without acquiring an interactive transaction", async () => {
-      const transactionSpy = vi.spyOn(basePrisma, "$transaction");
-      const findFirstSpy = vi
-        .spyOn(basePrisma.changeOrder, "findFirst")
-        .mockResolvedValue({
-          id: "co-1",
-          tenantId: TENANT_ID,
-          coNumber: "CO-001",
-        } as any);
+    it("rewrites findUnique to findFirst inside the RLS transaction", async () => {
+      const mockRawTx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        changeOrder: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: "co-1",
+            tenantId: TENANT_ID,
+            coNumber: "CO-001",
+          }),
+        },
+      };
 
-      const mockQuery = vi.fn();
+      const transactionSpy = vi
+        .spyOn(basePrisma, "$transaction")
+        .mockImplementation(async (callback: any) => callback(mockRawTx));
 
       const result = await tenantContext.run(
         { tenantId: TENANT_ID, userId: USER_ID },
@@ -130,18 +165,13 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
             model: "ChangeOrder",
             operation: "findUnique",
             args: { where: { id: "co-1" } },
-            query: mockQuery,
+            query: vi.fn(),
           });
         },
       );
 
-      // No interactive transaction acquired
-      expect(transactionSpy).not.toHaveBeenCalled();
-
-      // Since findUnique is rewritten to findFirst by tenantMiddleware,
-      // it delegates directly to basePrisma.changeOrder.findFirst in 1 round trip
-      expect(findFirstSpy).toHaveBeenCalledTimes(1);
-      expect(findFirstSpy).toHaveBeenCalledWith(
+      expect(transactionSpy).toHaveBeenCalledTimes(1);
+      expect(mockRawTx.changeOrder.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             id: "co-1",
@@ -152,9 +182,17 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
       expect((result as any)?.coNumber).toBe("CO-001");
     });
 
-    it("should execute count and aggregate without acquiring an interactive transaction", async () => {
-      const transactionSpy = vi.spyOn(basePrisma, "$transaction");
-      const mockQuery = vi.fn().mockResolvedValue(42);
+    it("wraps count inside an RLS transaction with tenantId scoping", async () => {
+      const mockRawTx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        rFI: {
+          count: vi.fn().mockResolvedValue(42),
+        },
+      };
+
+      const transactionSpy = vi
+        .spyOn(basePrisma, "$transaction")
+        .mockImplementation(async (callback: any) => callback(mockRawTx));
 
       const result = await tenantContext.run(
         { tenantId: TENANT_ID, userId: USER_ID },
@@ -163,24 +201,57 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
             model: "RFI",
             operation: "count",
             args: { where: {} },
-            query: mockQuery,
+            query: vi.fn(),
           });
         },
       );
 
-      expect(transactionSpy).not.toHaveBeenCalled();
-      expect(mockQuery).toHaveBeenCalledTimes(1);
-      expect(mockQuery).toHaveBeenCalledWith(
+      expect(transactionSpy).toHaveBeenCalledTimes(1);
+      expect(mockRawTx.rFI.count).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ tenantId: TENANT_ID }),
         }),
       );
       expect(result).toBe(42);
     });
+
+    it("injects app.current_user_id for userId-scoped TenantMembership lookups prior to tenant selection", async () => {
+      const executeRawCalls: Array<{ sql: string; values: unknown[] }> = [];
+      const mockRawTx = {
+        $executeRaw: vi.fn(
+          (strings: TemplateStringsArray, ...values: unknown[]) => {
+            executeRawCalls.push({ sql: strings.join("?"), values });
+            return Promise.resolve(1);
+          },
+        ),
+        tenantMembership: {
+          findMany: vi.fn().mockResolvedValue([{ id: "mem-1" }]),
+        },
+      };
+
+      vi.spyOn(basePrisma, "$transaction").mockImplementation(
+        async (callback: any) => callback(mockRawTx),
+      );
+
+      await tenantContext.run({ userId: USER_ID }, async () => {
+        return allOperationsHandler({
+          model: "TenantMembership",
+          operation: "findMany",
+          args: { where: { userId: USER_ID } },
+          query: vi.fn(),
+        });
+      });
+
+      expect(executeRawCalls).toHaveLength(1);
+      expect(executeRawCalls[0]?.sql).toContain(
+        "set_config('app.current_user_id'",
+      );
+      expect(executeRawCalls[0]?.values).toEqual([USER_ID]);
+    });
   });
 
   describe("Mutation Operations Retain Defense-in-Depth RLS Mini-Transactions", () => {
-    it("should execute create within an isolated transaction with session RLS injection", async () => {
+    it("should execute create within an isolated transaction with batched session RLS injection", async () => {
       const executedRawQueries: unknown[] = [];
       const mockRawTx = {
         $executeRaw: vi
@@ -202,11 +273,7 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
 
       const transactionSpy = vi
         .spyOn(basePrisma, "$transaction")
-        .mockImplementation(async (callback: any) => {
-          return callback(mockRawTx);
-        });
-
-      const mockQuery = vi.fn();
+        .mockImplementation(async (callback: any) => callback(mockRawTx));
 
       await tenantContext.run(
         { tenantId: TENANT_ID, userId: USER_ID },
@@ -215,14 +282,13 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
             model: "Project",
             operation: "create",
             args: { data: { name: "New Project", projectType: "commercial" } },
-            query: mockQuery,
+            query: vi.fn(),
           });
         },
       );
 
-      // Mutation acquires mini-transaction for engine-level RLS
       expect(transactionSpy).toHaveBeenCalledTimes(1);
-      expect(mockRawTx.$executeRaw).toHaveBeenCalled();
+      expect(mockRawTx.$executeRaw).toHaveBeenCalledTimes(1);
       expect(executedRawQueries).toContain(TENANT_ID);
       expect(executedRawQueries).toContain(USER_ID);
       expect(mockRawTx.project.create).toHaveBeenCalledTimes(1);
@@ -250,11 +316,7 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
 
       const transactionSpy = vi
         .spyOn(basePrisma, "$transaction")
-        .mockImplementation(async (callback: any) => {
-          return callback(mockRawTx);
-        });
-
-      const mockQuery = vi.fn();
+        .mockImplementation(async (callback: any) => callback(mockRawTx));
 
       await tenantContext.run(
         { tenantId: TENANT_ID, userId: USER_ID },
@@ -263,7 +325,7 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
             model: "Task",
             operation: "update",
             args: { where: { id: "task-1" }, data: { title: "Updated Task" } },
-            query: mockQuery,
+            query: vi.fn(),
           });
         },
       );
@@ -295,11 +357,7 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
 
       const transactionSpy = vi
         .spyOn(basePrisma, "$transaction")
-        .mockImplementation(async (callback: any) => {
-          return callback(mockRawTx);
-        });
-
-      const mockQuery = vi.fn();
+        .mockImplementation(async (callback: any) => callback(mockRawTx));
 
       await tenantContext.run(
         { tenantId: TENANT_ID, userId: USER_ID },
@@ -308,20 +366,19 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
             model: "PunchListItem",
             operation: "delete",
             args: { where: { id: "punch-1" } },
-            query: mockQuery,
+            query: vi.fn(),
           });
         },
       );
 
       expect(transactionSpy).toHaveBeenCalledTimes(1);
       expect(executedRawQueries).toContain(TENANT_ID);
-      // Soft-delete middleware rewrote delete to update
       expect(mockRawTx.punchListItem.update).toHaveBeenCalledTimes(1);
     });
   });
 
   describe("Explicit Transactions (runInTransaction)", () => {
-    it("should not create nested mini-transactions when executing inside runInTransaction", async () => {
+    it("should not create nested mini-transactions when executing reads and writes inside runInTransaction", async () => {
       let txExecuteRawCount = 0;
       const mockRawTx = {
         $executeRaw: vi.fn().mockImplementation(() => {
@@ -337,25 +394,20 @@ describe("[PERF-01] Read-Path Database Optimization (Single Round-Trip)", () => 
 
       const transactionSpy = vi
         .spyOn(basePrisma, "$transaction")
-        .mockImplementation(async (callback: any) => {
-          return callback(mockRawTx);
-        });
+        .mockImplementation(async (callback: any) => callback(mockRawTx));
 
       await tenantContext.run(
         { tenantId: TENANT_ID, userId: USER_ID },
         async () => {
           return runInTransaction(async (tx) => {
-            // Executing both read and write inside explicit transaction
             await tx.project.findMany();
             await tx.project.create({ data: { name: "Nested" } as any });
           });
         },
       );
 
-      // Only the 1 outer runInTransaction was executed
       expect(transactionSpy).toHaveBeenCalledTimes(1);
-      // set_config called only once per parameter at start of outer transaction
-      expect(txExecuteRawCount).toBe(2); // tenantId + userId
+      expect(txExecuteRawCount).toBe(2); // tenantId + userId once at start of outer tx
     });
   });
 });

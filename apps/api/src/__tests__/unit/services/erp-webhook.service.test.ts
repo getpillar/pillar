@@ -17,6 +17,11 @@ vi.mock("@pillar/database", () => {
         create: vi.fn(),
       },
     },
+    tenantContext: {
+      getStore: vi.fn().mockReturnValue(undefined),
+      run: vi.fn((_ctx: any, fn: () => any) => fn()),
+    },
+    withSystemRlsBypass: vi.fn((fn: () => any) => fn()),
   };
 });
 

@@ -281,4 +281,62 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
       ),
     ).toBe(false);
   });
+
+  it("enforces non-superuser runtime DB role (pillar_app, NOBYPASSRLS) across production compose, init script, and migrations (SEC-03)", () => {
+    const prodContent = fs.readFileSync(composeProdPath, "utf-8");
+
+    const pgbouncerBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-pgbouncer-prod"),
+      prodContent.indexOf("container_name: pillar-db-backup-prod"),
+    );
+    expect(pgbouncerBlock).toMatch(
+      /DB_USER:\s*\$\{POSTGRES_APP_USER:-pillar_app\}/,
+    );
+
+    const apiBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-api-prod"),
+      prodContent.indexOf("container_name: pillar-worker-prod"),
+    );
+    expect(apiBlock).toMatch(
+      /\$\{POSTGRES_APP_USER:-pillar_app\}:.*@pgbouncer:6432/,
+    );
+
+    const workerBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-worker-prod"),
+      prodContent.indexOf("container_name: pillar-web-prod"),
+    );
+    expect(workerBlock).toMatch(
+      /\$\{POSTGRES_APP_USER:-pillar_app\}:.*@pgbouncer:6432/,
+    );
+
+    const aiBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-ai-prod"),
+      prodContent.indexOf("container_name: pillar-caddy-prod"),
+    );
+    expect(aiBlock).toMatch(
+      /\$\{POSTGRES_APP_USER:-pillar_app\}:.*@pgbouncer:6432/,
+    );
+
+    const initScriptPath = path.join(
+      rootDir,
+      "docker/postgres/init-app-role.sh",
+    );
+    expect(fs.existsSync(initScriptPath)).toBe(true);
+    const initScript = fs.readFileSync(initScriptPath, "utf-8");
+    expect(initScript).toContain("NOSUPERUSER");
+    expect(initScript).toContain("NOBYPASSRLS");
+
+    const rlsRoleMigrationPath = path.join(
+      rootDir,
+      "packages/database/prisma/migrations/20261203000000_rls_app_role/migration.sql",
+    );
+    expect(fs.existsSync(rlsRoleMigrationPath)).toBe(true);
+    const migrationSql = fs.readFileSync(rlsRoleMigrationPath, "utf-8");
+    expect(migrationSql).toContain("CREATE ROLE pillar_app");
+    expect(migrationSql).toContain("NOBYPASSRLS");
+
+    const prodEnvExample = fs.readFileSync(envExamplePath, "utf-8");
+    expect(prodEnvExample).toMatch(/POSTGRES_APP_USER=pillar_app/);
+    expect(prodEnvExample).toMatch(/POSTGRES_APP_PASSWORD=/);
+  });
 });

@@ -7,7 +7,7 @@ import {
   searchDocumentVectors,
   DEFAULT_VECTOR_DIMENSION,
 } from "../domain/embedding.service.js";
-import { prisma } from "@pillar/database";
+import { basePrisma, prisma } from "@pillar/database";
 
 describe("Document RAG & Vector Search Unit Tests (Phase 1 Task 1.1)", () => {
   beforeEach(() => {
@@ -147,8 +147,18 @@ describe("Document RAG & Vector Search Unit Tests (Phase 1 Task 1.1)", () => {
       "Concrete submittal requires 28-day cylinder compressive strength test report",
     );
 
-    vi.spyOn(prisma, "$queryRawUnsafe").mockRejectedValueOnce(
-      new Error("Database offline for unit test fallback"),
+    const failingQueryRaw = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error("Database offline for unit test fallback"),
+      );
+    vi.spyOn(basePrisma, "$transaction").mockImplementation(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      async (fn: any) =>
+        fn({
+          $executeRaw: vi.fn().mockResolvedValue(1),
+          $queryRawUnsafe: failingQueryRaw,
+        }),
     );
 
     // TYPE-CAST-REASON: Partial mock for Prisma findMany selection
@@ -186,26 +196,33 @@ describe("Document RAG & Vector Search Unit Tests (Phase 1 Task 1.1)", () => {
 
   it("should search document vectors via PostgreSQL native pgvector query when available", async () => {
     // Mock raw pgvector SQL query response
-    const queryRawSpy = vi
-      .spyOn(prisma, "$queryRawUnsafe")
-      .mockResolvedValueOnce([
-        {
-          documentId: "doc_pgv_1",
-          documentName: "Structural Spec 05120.pdf",
-          documentType: "spec",
-          chunkIndex: 2,
-          content:
-            "High-strength structural bolts specification and torque requirements",
-          score: 0.94,
-        },
-      ] as unknown as Array<{
-        documentId: string;
-        documentName: string;
-        documentType: string;
-        chunkIndex: number;
-        content: string;
-        score: number;
-      }>);
+    const queryRawSpy = vi.fn().mockResolvedValueOnce([
+      {
+        documentId: "doc_pgv_1",
+        documentName: "Structural Spec 05120.pdf",
+        documentType: "spec",
+        chunkIndex: 2,
+        content:
+          "High-strength structural bolts specification and torque requirements",
+        score: 0.94,
+      },
+    ] as unknown as Array<{
+      documentId: string;
+      documentName: string;
+      documentType: string;
+      chunkIndex: number;
+      content: string;
+      score: number;
+    }>);
+
+    vi.spyOn(basePrisma, "$transaction").mockImplementation(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      async (fn: any) =>
+        fn({
+          $executeRaw: vi.fn().mockResolvedValue(1),
+          $queryRawUnsafe: queryRawSpy,
+        }),
+    );
 
     const findManySpy = vi.spyOn(prisma.documentEmbedding, "findMany");
 

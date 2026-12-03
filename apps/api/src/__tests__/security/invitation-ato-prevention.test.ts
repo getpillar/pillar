@@ -41,6 +41,7 @@ vi.mock("@pillar/database", () => {
   };
   return {
     prisma: mockPrisma,
+    withSystemRlsBypass: vi.fn((callback) => callback(mockPrisma)),
     runInTransaction: vi.fn((callback) => callback(mockPrisma)),
   };
 });
