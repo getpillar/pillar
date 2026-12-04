@@ -71,10 +71,14 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
         request.query ?? {},
       );
 
-      const result = await ActivityService.getRecentTenantActivity(tenantId, {
-        page,
-        limit,
-      });
+      const result = await ActivityService.getRecentTenantActivity(
+        tenantId,
+        {
+          page,
+          limit,
+        },
+        { userId: request.userId, userRole: request.userRole },
+      );
 
       setPaginationHeaders(reply, result.data.meta);
       return sendSuccess(reply, result.data);
@@ -106,6 +110,7 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
         entityId,
         tenantId,
         { page, limit },
+        { userId: request.userId, userRole: request.userRole },
       );
 
       setPaginationHeaders(reply, result.data.meta);
@@ -127,7 +132,10 @@ export const activityRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const { days } = activityStatsQuerySchema.parse(request.query ?? {});
 
-      const result = await ActivityService.getActivityStats(tenantId, days);
+      const result = await ActivityService.getActivityStats(tenantId, days, {
+        userId: request.userId,
+        userRole: request.userRole,
+      });
 
       return sendSuccess(reply, result.data);
     },

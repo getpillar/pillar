@@ -166,6 +166,10 @@ describe("Permit Routes — Enterprise Schema Validation, Routing & Lifecycles",
       expect(PermitService.getExpiringPermits).toHaveBeenCalledWith(
         mockTenantId,
         expect.objectContaining({ days: 30 }),
+        expect.objectContaining({
+          userId: mockUserId,
+          userRole: Role.Manager,
+        }),
       );
     });
   });

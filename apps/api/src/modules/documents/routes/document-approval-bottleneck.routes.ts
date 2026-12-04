@@ -33,10 +33,15 @@ export const documentApprovalBottleneckRoutes: FastifyPluginAsync = async (
       const tenantId = requireTenantId(request);
       const query = bottleneckQuerySchema.parse(request.query || {});
 
-      const result = await getDocumentApprovalBottleneckSummary(
-        tenantId,
-        query.projectId,
-      );
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await getDocumentApprovalBottleneckSummary(tenantId, query.projectId)
+        : await getDocumentApprovalBottleneckSummary(
+            tenantId,
+            query.projectId,
+            { userId: request.userId, userRole: request.userRole },
+          );
       return sendSuccess(reply, result.data);
     },
   );

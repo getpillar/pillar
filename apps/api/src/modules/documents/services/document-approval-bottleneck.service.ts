@@ -1,5 +1,10 @@
 import { prisma } from "@pillar/database";
 import { notifyUsers } from "@/common/integrations/notifications.js";
+import {
+  resolveRestrictedProjectIds,
+  resolveScopedProjectFilter,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 import type {
   DocumentApprovalBottleneckResponse,
   DocumentApprovalBottleneckSummary,
@@ -19,16 +24,26 @@ function calculateDaysDifference(start: Date, end: Date): number {
 export const getDocumentApprovalBottleneckSummary = async (
   tenantId: string,
   projectId?: string,
+  accessScope?: ProjectAccessScope,
 ): Promise<{ data: DocumentApprovalBottleneckResponse }> => {
   const now = new Date();
+
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+  const projectFilter = resolveScopedProjectFilter(
+    projectId,
+    allowedProjectIds,
+  );
 
   const where: Record<string, unknown> = {
     tenantId,
     deletedAt: null,
   };
 
-  if (projectId) {
-    where.document = { projectId, deletedAt: null };
+  if (projectFilter !== undefined) {
+    where.document = { projectId: projectFilter, deletedAt: null };
   }
 
   const approvals = await prisma.documentApproval.findMany({

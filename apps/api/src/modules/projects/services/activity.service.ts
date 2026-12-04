@@ -6,6 +6,10 @@ import {
   findActiveProject,
   normalizePagination,
 } from "@/modules/projects/services/projects.util.js";
+import {
+  resolveRestrictedProjectIds,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 export function formatActivityDescription(
   action: string,
   entityType: string,
@@ -95,6 +99,7 @@ export const getRecentTenantActivity = async (
     | string
     | number
     | { page?: string | number; limit?: string | number } = "20",
+  accessScope?: ProjectAccessScope,
 ) => {
   const paginationInput =
     typeof limitOrOptions === "object" && limitOrOptions !== null
@@ -104,9 +109,17 @@ export const getRecentTenantActivity = async (
     limit: 20,
   });
 
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+
   const where: Prisma.ActivityLogWhereInput = {
     tenantId,
     deletedAt: null,
+    ...(allowedProjectIds !== undefined && {
+      projectId: { in: allowedProjectIds },
+    }),
   };
 
   const [activities, total] = await Promise.all([
@@ -145,14 +158,23 @@ export const getEntityActivity = async (
   entityId: string,
   tenantId: string,
   options?: { page?: string | number; limit?: string | number },
+  accessScope?: ProjectAccessScope,
 ) => {
   const { page, limit, skip } = normalizePagination(options, { limit: 50 });
+
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
 
   const where: Prisma.ActivityLogWhereInput = {
     entityType,
     entityId,
     tenantId,
     deletedAt: null,
+    ...(allowedProjectIds !== undefined && {
+      projectId: { in: allowedProjectIds },
+    }),
   };
 
   const [activities, total] = await Promise.all([
@@ -180,6 +202,7 @@ export const getEntityActivity = async (
 export const getActivityStats = async (
   tenantId: string,
   days: string | number = "7",
+  accessScope?: ProjectAccessScope,
 ) => {
   const parsedDays =
     typeof days === "number" ? days : Number.parseInt(String(days), 10);
@@ -191,10 +214,18 @@ export const getActivityStats = async (
   const startDate = new Date();
   startDate.setDate(startDate.getDate() - clampedDays);
 
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+
   const where: Prisma.ActivityLogWhereInput = {
     tenantId,
     deletedAt: null,
     createdAt: { gte: startDate },
+    ...(allowedProjectIds !== undefined && {
+      projectId: { in: allowedProjectIds },
+    }),
   };
 
   const [byAction, byEntityType, byUser, total] = await Promise.all([
