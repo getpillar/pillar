@@ -9,6 +9,24 @@ import { Role } from "@pillar/shared";
 import { errorHandler } from "@/plugins/error.plugin.js";
 import { clientPortalRoutes } from "@/modules/portals/routes/client-portal.routes.js";
 import * as ClientPortalService from "@/modules/portals/services/client-portal.service.js";
+import { verifyUserProjectAccess } from "@/plugins/rbac.plugin.js";
+
+vi.mock("@/plugins/rbac.plugin.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/plugins/rbac.plugin.js")>();
+  return {
+    ...actual,
+    verifyUserProjectAccess: vi.fn().mockResolvedValue(true),
+    requireProjectAccess:
+      () =>
+      async (request: any, reply: any): Promise<void> => {
+        const projectId = (request.params as Record<string, string>)?.projectId;
+        if (projectId) {
+          await verifyUserProjectAccess(request, reply, projectId);
+        }
+      },
+  };
+});
 
 // Mock ClientPortalService
 vi.mock("@/modules/portals/services/client-portal.service.js", () => ({
@@ -37,6 +55,7 @@ describe("Client Portal Routes — Security, Rate Limiting & OpenAPI Schemas", (
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    vi.mocked(verifyUserProjectAccess).mockResolvedValue(true);
     currentTenantId = undefined;
     currentUserId = undefined;
     currentRole = undefined;
@@ -117,6 +136,30 @@ describe("Client Portal Routes — Security, Rate Limiting & OpenAPI Schemas", (
       });
 
       expect(res.statusCode).toBe(403);
+    });
+
+    it("forbids unassigned manager from enabling client portal on another project", async () => {
+      setAuthContext(Role.Manager);
+      vi.mocked(verifyUserProjectAccess).mockImplementationOnce(
+        async (_req, reply) => {
+          reply.status(403).send({
+            success: false,
+            error: {
+              code: "FORBIDDEN",
+              message: "You do not have access to this project",
+            },
+          });
+          return false;
+        },
+      );
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/v1/client/projects/${mockProjectId}/enable`,
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(ClientPortalService.enableClientAccess).not.toHaveBeenCalled();
     });
   });
 
