@@ -60,10 +60,14 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const query = RetainageAgingQuerySchema.parse(request.query || {});
 
-      const result = await RetainageService.getRetainageAgingReport(
-        tenantId,
-        query,
-      );
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await RetainageService.getRetainageAgingReport(tenantId, query)
+        : await RetainageService.getRetainageAgingReport(tenantId, query, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
 
       return sendSuccess(reply, result.data);
     },

@@ -2,10 +2,124 @@ import { runInTransaction, prisma } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { reportsQueue } from "@/common/queues.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
+import {
+  resolveRestrictedProjectIds,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
+
+/**
+ * Resolves the distinct project IDs referenced by check run items via their source records.
+ */
+async function resolveCheckRunSourceProjectsMap(
+  tenantId: string,
+  items: Array<{ sourceType?: string | null; sourceId?: string | null }>,
+): Promise<Map<string, string>> {
+  const sourceProjectMap = new Map<string, string>();
+  const poIds: string[] = [];
+  const expenseIds: string[] = [];
+  const payAppIds: string[] = [];
+  const perDiemIds: string[] = [];
+  const retainageReleaseIds: string[] = [];
+
+  for (const item of items) {
+    if (!item.sourceId || !item.sourceType) continue;
+    if (item.sourceType === "purchase_order") poIds.push(item.sourceId);
+    else if (item.sourceType === "expense") expenseIds.push(item.sourceId);
+    else if (item.sourceType === "payment_application")
+      payAppIds.push(item.sourceId);
+    else if (item.sourceType === "per_diem") perDiemIds.push(item.sourceId);
+    else if (item.sourceType === "retainage_release")
+      retainageReleaseIds.push(item.sourceId);
+  }
+
+  const [pos, expenses, payApps, perDiems, releases] = await Promise.all([
+    poIds.length > 0
+      ? prisma.purchaseOrder.findMany({
+          where: { id: { in: poIds }, tenantId, deletedAt: null },
+          select: { id: true, projectId: true },
+        })
+      : [],
+    expenseIds.length > 0
+      ? prisma.expense.findMany({
+          where: { id: { in: expenseIds }, tenantId, deletedAt: null },
+          select: { id: true, projectId: true },
+        })
+      : [],
+    payAppIds.length > 0
+      ? prisma.paymentApplication.findMany({
+          where: { id: { in: payAppIds }, tenantId, deletedAt: null },
+          select: { id: true, projectId: true },
+        })
+      : [],
+    perDiemIds.length > 0
+      ? prisma.perDiemRecord.findMany({
+          where: { id: { in: perDiemIds }, tenantId, deletedAt: null },
+          select: { id: true, projectId: true },
+        })
+      : [],
+    retainageReleaseIds.length > 0
+      ? prisma.retainageRelease.findMany({
+          where: {
+            id: { in: retainageReleaseIds },
+            deletedAt: null,
+            retainageRecord: { tenantId, deletedAt: null },
+          },
+          select: {
+            id: true,
+            retainageRecord: { select: { projectId: true } },
+          },
+        })
+      : [],
+  ]);
+
+  for (const p of pos)
+    sourceProjectMap.set(`purchase_order:${p.id}`, p.projectId);
+  for (const e of expenses)
+    sourceProjectMap.set(`expense:${e.id}`, e.projectId);
+  for (const pa of payApps)
+    sourceProjectMap.set(`payment_application:${pa.id}`, pa.projectId);
+  for (const pd of perDiems)
+    sourceProjectMap.set(`per_diem:${pd.id}`, pd.projectId);
+  for (const rr of releases) {
+    if (rr.retainageRecord?.projectId) {
+      sourceProjectMap.set(
+        `retainage_release:${rr.id}`,
+        rr.retainageRecord.projectId,
+      );
+    }
+  }
+
+  return sourceProjectMap;
+}
+
+function areCheckRunItemsWithinScope(
+  items: Array<{ sourceType?: string | null; sourceId?: string | null }>,
+  createdBy: string,
+  allowedSet: Set<string>,
+  sourceProjectMap: Map<string, string>,
+  userId?: string,
+): boolean {
+  if (items.length === 0) {
+    return Boolean(userId && createdBy === userId);
+  }
+  let hasScopedProjectItem = false;
+  for (const item of items) {
+    if (!item.sourceType || !item.sourceId) continue;
+    const pid = sourceProjectMap.get(`${item.sourceType}:${item.sourceId}`);
+    if (pid) {
+      hasScopedProjectItem = true;
+      if (!allowedSet.has(pid)) {
+        return false;
+      }
+    }
+  }
+  return hasScopedProjectItem || Boolean(userId && createdBy === userId);
+}
 
 export const getCheckRuns = async (
   tenantId: string,
   options?: { page?: number; limit?: number },
+  accessScope?: ProjectAccessScope,
 ) => {
   const page = Math.max(1, options?.page ?? 1);
   const limit = Math.min(100, Math.max(1, options?.limit ?? 50));
@@ -14,10 +128,39 @@ export const getCheckRuns = async (
       ? (page - 1) * limit
       : undefined;
 
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+
+  if (allowedProjectIds === undefined) {
+    const runs = await prisma.checkRun.findMany({
+      where: { tenantId, deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      include: {
+        _count: {
+          select: {
+            items: {
+              where: { deletedAt: null },
+            },
+          },
+        },
+      },
+      take: limit,
+      ...(skip !== undefined && { skip }),
+    });
+
+    return { data: runs };
+  }
+
   const runs = await prisma.checkRun.findMany({
     where: { tenantId, deletedAt: null },
     orderBy: { createdAt: "desc" },
     include: {
+      items: {
+        where: { deletedAt: null },
+        select: { sourceType: true, sourceId: true },
+      },
       _count: {
         select: {
           items: {
@@ -30,17 +173,63 @@ export const getCheckRuns = async (
     ...(skip !== undefined && { skip }),
   });
 
-  return { data: runs };
+  const allItems = runs.flatMap((r) => r.items);
+  const sourceProjectMap = await resolveCheckRunSourceProjectsMap(
+    tenantId,
+    allItems,
+  );
+  const allowedSet = new Set(allowedProjectIds);
+
+  const filteredRuns = runs
+    .filter((run) =>
+      areCheckRunItemsWithinScope(
+        run.items,
+        run.createdBy,
+        allowedSet,
+        sourceProjectMap,
+        accessScope?.userId,
+      ),
+    )
+    .map(({ items: _items, ...run }) => run);
+
+  return { data: filteredRuns };
 };
 
-export const getCheckRunById = async (id: string, tenantId: string) => {
+export const getCheckRunById = async (
+  id: string,
+  tenantId: string,
+  accessScope?: ProjectAccessScope,
+) => {
   const run = await prisma.checkRun.findFirst({
     where: { id, tenantId, deletedAt: null },
     include: { items: { where: { deletedAt: null } } },
   });
 
   if (!run) {
-    return { error: "NOT_FOUND" };
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+  if (allowedProjectIds !== undefined) {
+    const sourceProjectMap = await resolveCheckRunSourceProjectsMap(
+      tenantId,
+      run.items,
+    );
+    const allowedSet = new Set(allowedProjectIds);
+    if (
+      !areCheckRunItemsWithinScope(
+        run.items,
+        run.createdBy,
+        allowedSet,
+        sourceProjectMap,
+        accessScope?.userId,
+      )
+    ) {
+      return { error: "FORBIDDEN" as const };
+    }
   }
 
   return { data: run };
@@ -704,13 +893,24 @@ export const deleteCheckRunItem = async (
   return { data: true };
 };
 
-export const getPendingPayables = async (tenantId: string) => {
+export const getPendingPayables = async (
+  tenantId: string,
+  accessScope?: ProjectAccessScope,
+) => {
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+
   const pendingPerDiem = await prisma.perDiemRecord.findMany({
     where: {
       tenantId,
       status: "approved",
       checkRunItemId: null,
       deletedAt: null,
+      ...(allowedProjectIds !== undefined && {
+        projectId: { in: allowedProjectIds },
+      }),
     },
     include: {
       project: true,
@@ -734,7 +934,13 @@ export const getPendingPayables = async (tenantId: string) => {
     where: {
       status: "approved",
       deletedAt: null,
-      retainageRecord: { tenantId, deletedAt: null },
+      retainageRecord: {
+        tenantId,
+        deletedAt: null,
+        ...(allowedProjectIds !== undefined && {
+          projectId: { in: allowedProjectIds },
+        }),
+      },
     },
     include: { retainageRecord: true },
   });

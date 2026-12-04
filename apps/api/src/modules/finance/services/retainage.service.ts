@@ -1,5 +1,10 @@
 import { runInTransaction, prisma } from "@pillar/database";
 import { cacheService } from "@/plugins/cache.plugin.js";
+import {
+  resolveRestrictedProjectIds,
+  resolveScopedProjectFilter,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 
 export const getProjectRetainageRecords = async (
   projectId: string,
@@ -327,6 +332,7 @@ export interface RetainageAgingReportOptions {
 export const getRetainageAgingReport = async (
   tenantId: string,
   projectIdOrOptions?: string | RetainageAgingReportOptions,
+  accessScope?: ProjectAccessScope,
 ) => {
   let projectId: string | undefined;
   let page = 1;
@@ -344,14 +350,23 @@ export const getRetainageAgingReport = async (
     }
   }
 
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+  const projectFilter = resolveScopedProjectFilter(
+    projectId,
+    allowedProjectIds,
+  );
+
   const where: Record<string, unknown> = {
     tenantId,
     deletedAt: null,
     status: { in: ["held", "partially_released"] },
   };
 
-  if (projectId) {
-    where.projectId = projectId;
+  if (projectFilter !== undefined) {
+    where.projectId = projectFilter;
   }
 
   const records = await prisma.retainageRecord.findMany({

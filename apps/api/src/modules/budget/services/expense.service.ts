@@ -4,6 +4,11 @@ import {
   validateExpenseTransition,
   isExpenseEditable,
 } from "@/modules/budget/domain/expense.rules.js";
+import {
+  resolveRestrictedProjectIds,
+  resolveScopedProjectFilter,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 
 export const getExpenses = async (
   projectId: string | undefined,
@@ -16,13 +21,23 @@ export const getExpenses = async (
     page: number;
     limit: number;
   },
+  accessScope?: ProjectAccessScope,
 ) => {
   const { category, status, startDate, endDate, page, limit } = query;
+
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+  const projectFilter = resolveScopedProjectFilter(
+    projectId,
+    allowedProjectIds,
+  );
 
   const where = {
     tenantId,
     deletedAt: null,
-    ...(projectId && { projectId }),
+    ...(projectFilter !== undefined && { projectId: projectFilter }),
     ...(category && { category }),
     ...(status && { status }),
     ...(startDate &&
@@ -50,7 +65,7 @@ export const getExpenses = async (
     where: {
       tenantId,
       deletedAt: null,
-      ...(projectId && { projectId }),
+      ...(projectFilter !== undefined && { projectId: projectFilter }),
     },
     _sum: { amount: true },
     _count: true,

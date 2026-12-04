@@ -64,11 +64,14 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const query = request.query as GetExpensesQuery;
 
-      const result = await ExpenseService.getExpenses(
-        query.projectId,
-        tenantId,
-        query,
-      );
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await ExpenseService.getExpenses(query.projectId, tenantId, query)
+        : await ExpenseService.getExpenses(query.projectId, tenantId, query, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
 
       return sendSuccess(reply, result.data);
     },
