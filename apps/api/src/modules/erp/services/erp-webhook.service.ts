@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { securityConfig } from "@pillar/config";
+import * as pillarConfig from "@pillar/config";
 import { prisma, tenantContext, withSystemRlsBypass } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
 import type { FastifyBaseLogger } from "fastify";
@@ -17,6 +17,42 @@ const ALLOWED_PROVIDERS = new Set([
 ]);
 
 const MAX_TIMESTAMP_DRIFT_MS = 5 * 60 * 1000; // 5 minutes tolerance
+
+function getGlobalErpWebhookSecret(): string | undefined {
+  const exportedKeys = new Set(Object.keys(pillarConfig));
+  const cfg = pillarConfig as {
+    securityConfig?: { erpWebhookSecret?: string };
+  };
+  return exportedKeys.has("securityConfig")
+    ? cfg.securityConfig?.erpWebhookSecret
+    : undefined;
+}
+
+function isProductionOrStaging(): boolean {
+  const exportedKeys = new Set(Object.keys(pillarConfig));
+  const cfg = pillarConfig as {
+    serverConfig?: { isProd?: boolean; isStaging?: boolean; nodeEnv?: string };
+  };
+  if (exportedKeys.has("serverConfig") && cfg.serverConfig) {
+    return Boolean(
+      cfg.serverConfig.isProd ||
+      cfg.serverConfig.isStaging ||
+      cfg.serverConfig.nodeEnv === "production" ||
+      cfg.serverConfig.nodeEnv === "staging",
+    );
+  }
+  return (
+    process.env.NODE_ENV === "production" || process.env.NODE_ENV === "staging"
+  );
+}
+
+function mapWebhookProviderToConnectionProvider(
+  normalizedProvider: string,
+): string {
+  if (normalizedProvider.includes("quickbooks")) return "quickbooks_online";
+  if (normalizedProvider.includes("sage")) return "sage_300";
+  return normalizedProvider;
+}
 
 export interface ProcessWebhookParams {
   provider: string;
@@ -164,39 +200,38 @@ export const processWebhook = async (params: ProcessWebhookParams) => {
     throw new Error("UNAUTHORIZED");
   }
 
-  // 3. Replay attack validation & deduplication
-  if (timestamp) {
-    const rawTimestamp = Array.isArray(timestamp) ? timestamp[0] : timestamp;
-    if (rawTimestamp) {
-      const parsedTime = Number.isNaN(Number(rawTimestamp))
-        ? new Date(rawTimestamp).getTime()
-        : Number(rawTimestamp) * (Number(rawTimestamp) < 1e11 ? 1000 : 1);
-
-      if (
-        !Number.isNaN(parsedTime) &&
-        Math.abs(Date.now() - parsedTime) > MAX_TIMESTAMP_DRIFT_MS
-      ) {
-        logger.warn(
-          { provider: normalizedProvider, timestamp: rawTimestamp },
-          "Webhook timestamp expired (replay attack guard).",
-        );
-        throw new Error("REPLAY_ATTACK");
-      }
-    }
+  // 3. Mandatory timestamp replay guard (must be present, parseable, and within 5-minute window)
+  const rawTimestamp = Array.isArray(timestamp) ? timestamp[0] : timestamp;
+  if (
+    !rawTimestamp ||
+    typeof rawTimestamp !== "string" ||
+    rawTimestamp.trim() === ""
+  ) {
+    logger.warn(
+      { provider: normalizedProvider },
+      "Webhook received without required timestamp header.",
+    );
+    throw new Error("UNAUTHORIZED");
   }
 
-  // Track delivery IDs or signature digest in Redis (24h TTL)
-  const rawDeliveryId = Array.isArray(deliveryId) ? deliveryId[0] : deliveryId;
-  const dedupId =
-    rawDeliveryId ||
-    crypto.createHash("sha256").update(rawSignature).digest("hex");
-  const dedupKey = `webhook:dedup:${normalizedProvider}:${dedupId}`;
+  const trimmedTimestamp = rawTimestamp.trim();
+  const numericTimestamp = Number(trimmedTimestamp);
+  const parsedTime = !Number.isNaN(numericTimestamp)
+    ? numericTimestamp * (numericTimestamp < 1e11 ? 1000 : 1)
+    : new Date(trimmedTimestamp).getTime();
 
-  const acquired = await redis.set(dedupKey, "1", "EX", 86400, "NX");
-  if (acquired !== "OK") {
+  if (!Number.isFinite(parsedTime) || parsedTime <= 0) {
     logger.warn(
-      { provider: normalizedProvider, dedupId },
-      "Duplicate webhook delivery detected (replay attack guard).",
+      { provider: normalizedProvider, timestamp: rawTimestamp },
+      "Webhook received with invalid timestamp format.",
+    );
+    throw new Error("UNAUTHORIZED");
+  }
+
+  if (Math.abs(Date.now() - parsedTime) > MAX_TIMESTAMP_DRIFT_MS) {
+    logger.warn(
+      { provider: normalizedProvider, timestamp: rawTimestamp },
+      "Webhook timestamp expired (replay attack guard).",
     );
     throw new Error("REPLAY_ATTACK");
   }
@@ -209,56 +244,97 @@ export const processWebhook = async (params: ProcessWebhookParams) => {
     throw new Error("UNAUTHORIZED");
   }
 
-  // 5. Resolve secret: Connection-specific secret from DB or global securityConfig.erpWebhookSecret
-  let resolvedSecret = securityConfig.erpWebhookSecret;
+  // 5. Resolve connection & secret with strict (connectionId, tenantId, provider) binding.
+  // Production/staging require a tenant-bound connection and per-connection webhookSecret (no global fallback).
+  const expectedProvider =
+    mapWebhookProviderToConnectionProvider(normalizedProvider);
+  const prodOrStaging = isProductionOrStaging();
+  let resolvedSecret: string | undefined;
   let connection: { id: string; tenantId: string } | null = null;
 
   if (connectionId || tenantId) {
     const dbConn = await withSystemRlsBypass(() =>
       prisma.erpConnection.findFirst({
         where: {
-          OR: [
-            ...(connectionId ? [{ id: connectionId }] : []),
-            ...(tenantId
-              ? [
-                  {
-                    tenantId,
-                    provider: normalizedProvider.includes("quickbooks")
-                      ? "quickbooks_online"
-                      : normalizedProvider.includes("sage")
-                        ? "sage_300"
-                        : normalizedProvider,
-                  },
-                ]
-              : []),
-          ],
+          ...(connectionId ? { id: connectionId } : {}),
+          ...(tenantId ? { tenantId } : {}),
+          provider: expectedProvider,
           deletedAt: null,
         },
         select: { id: true, tenantId: true, webhookSecret: true },
       }),
     );
 
-    if (dbConn) {
-      connection = { id: dbConn.id, tenantId: dbConn.tenantId };
-      if (dbConn.webhookSecret) {
-        resolvedSecret = dbConn.webhookSecret;
-      }
+    if (
+      !dbConn ||
+      (tenantId && dbConn.tenantId !== tenantId) ||
+      (connectionId && dbConn.id !== connectionId)
+    ) {
+      logger.warn(
+        {
+          provider: normalizedProvider,
+          connectionId,
+          tenantId,
+        },
+        "Webhook connection/tenant binding mismatch or connection not found.",
+      );
+      throw new Error("UNAUTHORIZED");
     }
+
+    connection = { id: dbConn.id, tenantId: dbConn.tenantId };
+    if (dbConn.webhookSecret) {
+      resolvedSecret = dbConn.webhookSecret;
+    } else if (!prodOrStaging) {
+      resolvedSecret = getGlobalErpWebhookSecret();
+    }
+  } else if (!prodOrStaging) {
+    resolvedSecret = getGlobalErpWebhookSecret();
   }
 
   if (!resolvedSecret) {
-    logger.error("ERP webhook secret is not configured.");
+    logger.error(
+      {
+        provider: normalizedProvider,
+        connectionId,
+        tenantId,
+        prodOrStaging,
+      },
+      "ERP webhook secret is not configured for connection/environment.",
+    );
     throw new Error("UNAUTHORIZED");
   }
 
-  // 6. Verify signature (supports Hex and Base64)
+  // 6. Verify signature BEFORE writing Redis deduplication keys (prevents unauthenticated dedup poisoning)
   const isValid = verifySignature(rawBody, resolvedSecret, rawSignature);
   if (!isValid) {
     logger.warn(
-      { provider: normalizedProvider },
+      { provider: normalizedProvider, connectionId: connection?.id },
       "Invalid webhook signature received.",
     );
     throw new Error("UNAUTHORIZED");
+  }
+
+  // 7. Track authenticated delivery IDs or signature digest in Redis (24h TTL)
+  const rawDeliveryId = Array.isArray(deliveryId) ? deliveryId[0] : deliveryId;
+  const dedupId =
+    rawDeliveryId ||
+    crypto.createHash("sha256").update(rawSignature).digest("hex");
+  const dedupScope = connection
+    ? `${normalizedProvider}:${connection.id}`
+    : normalizedProvider;
+  const dedupKey = `webhook:dedup:${dedupScope}:${dedupId}`;
+
+  const acquired = await redis.set(dedupKey, "1", "EX", 86400, "NX");
+  if (acquired !== "OK") {
+    logger.warn(
+      {
+        provider: normalizedProvider,
+        dedupId,
+        connectionId: connection?.id,
+      },
+      "Duplicate webhook delivery detected (replay attack guard).",
+    );
+    throw new Error("REPLAY_ATTACK");
   }
 
   // 7. Extract event metadata and persist audit log if connection is resolved
