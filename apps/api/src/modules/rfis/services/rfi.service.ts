@@ -6,6 +6,7 @@ import { notifyMentions } from "@/modules/notifications/services/mention.service
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { resolveAssignee } from "@/modules/rfis/services/rfi-routing.service.js";
 import { storageService } from "@/common/services/storage.service.js";
+import { prepareValidatedUploadStream } from "@/common/utils/upload-security.util.js";
 import type { Prisma } from "@pillar/database";
 import { Role } from "@pillar/shared";
 import { getUserAllowedProjectIds } from "@/plugins/rbac.plugin.js";
@@ -865,6 +866,14 @@ export const uploadRFIAttachment = async (params: {
     return { error: "NOT_FOUND" as const };
   }
 
+  const { validatedStream, resolvedMimeType } =
+    await prepareValidatedUploadStream({
+      stream,
+      filename,
+      contentType: mimetype,
+      tenantId,
+    });
+
   const safeFileName = path.basename(filename).replace(/[^a-zA-Z0-9_.-]/g, "_");
 
   const { storagePath, sizeBytes } = await storageService.saveFile({
@@ -873,8 +882,8 @@ export const uploadRFIAttachment = async (params: {
     documentId: `rfi_${rfi.id}`,
     versionNumber: 1,
     fileName: safeFileName,
-    stream,
-    mimeType: mimetype,
+    stream: validatedStream,
+    mimeType: resolvedMimeType,
   });
 
   const attachment = await prisma.rFIAttachment.create({
@@ -883,7 +892,7 @@ export const uploadRFIAttachment = async (params: {
       rfiId: rfi.id,
       fileName: filename,
       fileUrl: storagePath,
-      fileType: mimetype || "application/octet-stream",
+      fileType: resolvedMimeType,
       fileSize: sizeBytes,
       description: description || null,
       uploadedBy: userId,
@@ -1012,6 +1021,11 @@ export const getRFIAttachmentFileStream = async (params: {
         sizeBytes: attachment.fileSize,
       },
     };
+  }
+
+  const exists = await storageService.fileExists(attachment.fileUrl);
+  if (!exists) {
+    return { error: "PHYSICAL_FILE_MISSING" as const };
   }
 
   const stream = await storageService.getFileStream(attachment.fileUrl);

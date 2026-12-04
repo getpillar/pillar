@@ -26,6 +26,10 @@ import {
 import * as RFIService from "@/modules/rfis/services/rfi.service.js";
 import rfiRoutingRoutes from "@/modules/rfis/routes/rfi-routing.routes.js";
 import {
+  UploadSecurityError,
+  sendUploadSecurityError,
+} from "@/common/utils/upload-security.util.js";
+import {
   sendSuccess,
   sendCreated,
   sendNotFound,
@@ -528,15 +532,23 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
-        const result = await RFIService.uploadRFIAttachment({
-          rfiId: id,
-          tenantId,
-          userId,
-          filename: fileData.filename,
-          mimetype: fileData.mimetype,
-          stream: fileData.file,
-          description: fields.description,
-        });
+        let result;
+        try {
+          result = await RFIService.uploadRFIAttachment({
+            rfiId: id,
+            tenantId,
+            userId,
+            filename: fileData.filename,
+            mimetype: fileData.mimetype,
+            stream: fileData.file,
+            description: fields.description,
+          });
+        } catch (err) {
+          if (err instanceof UploadSecurityError) {
+            return sendUploadSecurityError(reply, err);
+          }
+          throw err;
+        }
 
         if (result.error === "NOT_FOUND") {
           return sendNotFound(reply, "RFI");
@@ -613,6 +625,12 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Attachment");
       }
+      if (result.error === "PHYSICAL_FILE_MISSING") {
+        return sendNotFound(reply, "Physical File");
+      }
+      if (!result.data) {
+        return sendNotFound(reply, "Attachment");
+      }
 
       const { stream, redirectUrl, filename, mimeType } = result.data;
 
@@ -629,6 +647,10 @@ export const rfiRoutes: FastifyPluginAsync = async (fastify) => {
         "Content-Disposition",
         `attachment; filename="${encodeURIComponent(filename)}"`,
       );
+      reply.header("X-Content-Type-Options", "nosniff");
+      reply.header("X-Frame-Options", "DENY");
+      reply.header("Content-Security-Policy", "default-src 'none'; sandbox");
+      reply.header("Cache-Control", "private, max-age=3600");
 
       return reply.send(stream);
     },

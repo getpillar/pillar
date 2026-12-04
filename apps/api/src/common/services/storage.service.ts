@@ -19,6 +19,42 @@ import * as pillarConfig from "@pillar/config";
 
 export const S3_MULTIPART_PART_SIZE = 5 * 1024 * 1024; // 5 MiB (S3 minimum part size)
 
+const DANGEROUS_S3_INLINE_EXTENSIONS = new Set([
+  ".html",
+  ".htm",
+  ".xhtml",
+  ".shtml",
+  ".mhtml",
+  ".mht",
+  ".svg",
+  ".svgz",
+  ".xml",
+  ".xsl",
+  ".xslt",
+  ".js",
+  ".mjs",
+  ".css",
+  ".swf",
+  ".exe",
+  ".bat",
+  ".sh",
+]);
+
+function resolveS3ContentDisposition(
+  key: string,
+  explicitDisposition?: string,
+): string | undefined {
+  if (explicitDisposition) {
+    return explicitDisposition;
+  }
+  const ext = path.extname(key).toLowerCase();
+  if (DANGEROUS_S3_INLINE_EXTENSIONS.has(ext)) {
+    const filename = path.basename(key);
+    return `attachment; filename="${encodeURIComponent(filename)}"`;
+  }
+  return undefined;
+}
+
 export interface StorageSignatureScope {
   scope: "portal";
   portalType: "client" | "customer" | "subcontractor";
@@ -739,11 +775,15 @@ export class StorageService {
     const normalizedKey = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
 
     if (this.driver === "s3" && this.s3Client) {
+      const resolvedDisposition = resolveS3ContentDisposition(
+        normalizedKey,
+        responseContentDisposition,
+      );
       const command = new GetObjectCommand({
         Bucket: this.bucket,
         Key: normalizedKey,
-        ...(responseContentDisposition && {
-          ResponseContentDisposition: responseContentDisposition,
+        ...(resolvedDisposition && {
+          ResponseContentDisposition: resolvedDisposition,
         }),
       });
       return getSignedUrl(this.s3Client, command, {
@@ -788,11 +828,15 @@ export class StorageService {
     const normalizedKey = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
 
     if (this.driver === "s3" && this.s3Client) {
+      const resolvedDisposition = resolveS3ContentDisposition(
+        normalizedKey,
+        responseContentDisposition,
+      );
       const command = new GetObjectCommand({
         Bucket: this.bucket,
         Key: normalizedKey,
-        ...(responseContentDisposition && {
-          ResponseContentDisposition: responseContentDisposition,
+        ...(resolvedDisposition && {
+          ResponseContentDisposition: resolvedDisposition,
         }),
       });
       return getSignedUrl(this.s3Client, command, {

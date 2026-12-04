@@ -27,6 +27,10 @@ import {
 import * as SubmittalService from "@/modules/submittals/services/submittal.service.js";
 import * as SubmittalWorkflowService from "@/modules/submittals/services/submittal-workflow.service.js";
 import {
+  UploadSecurityError,
+  sendUploadSecurityError,
+} from "@/common/utils/upload-security.util.js";
+import {
   sendSuccess,
   sendCreated,
   sendNotFound,
@@ -490,15 +494,23 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
           }
         }
 
-        const result = await SubmittalService.uploadSubmittalAttachment({
-          submittalId: id,
-          tenantId,
-          userId,
-          filename: fileData.filename,
-          mimetype: fileData.mimetype,
-          stream: fileData.file,
-          description: fields.description,
-        });
+        let result;
+        try {
+          result = await SubmittalService.uploadSubmittalAttachment({
+            submittalId: id,
+            tenantId,
+            userId,
+            filename: fileData.filename,
+            mimetype: fileData.mimetype,
+            stream: fileData.file,
+            description: fields.description,
+          });
+        } catch (err) {
+          if (err instanceof UploadSecurityError) {
+            return sendUploadSecurityError(reply, err);
+          }
+          throw err;
+        }
 
         if (result.error === "NOT_FOUND") {
           return sendNotFound(reply, "Submittal");
@@ -578,6 +590,12 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Attachment");
       }
+      if (result.error === "PHYSICAL_FILE_MISSING") {
+        return sendNotFound(reply, "Physical File");
+      }
+      if (!result.data) {
+        return sendNotFound(reply, "Attachment");
+      }
 
       const { stream, redirectUrl, filename, mimeType } = result.data;
 
@@ -594,6 +612,10 @@ export const submittalRoutes: FastifyPluginAsync = async (fastify) => {
         "Content-Disposition",
         `attachment; filename="${encodeURIComponent(filename)}"`,
       );
+      reply.header("X-Content-Type-Options", "nosniff");
+      reply.header("X-Frame-Options", "DENY");
+      reply.header("Content-Security-Policy", "default-src 'none'; sandbox");
+      reply.header("Cache-Control", "private, max-age=3600");
 
       return reply.send(stream);
     },
