@@ -53,6 +53,7 @@ export interface RequestTelemetry {
 export const tenantContext = new AsyncLocalStorage<{
   tenantId?: string;
   userId?: string;
+  allowedProjectIds?: string[];
   telemetry?: RequestTelemetry;
   tx?: Prisma.TransactionClient;
   captureOldData?: boolean;
