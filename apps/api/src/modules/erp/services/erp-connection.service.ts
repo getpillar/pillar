@@ -15,7 +15,74 @@ import {
   createErpAdapter,
   UnsupportedErpProviderError,
 } from "@/modules/erp/adapters/adapter-factory.js";
+import {
+  assertSafeErpOutboundUrl,
+  SsrfValidationError,
+} from "@/common/utils/ssrf.util.js";
 import { logger } from "@/common/logger.js";
+
+const VALID_REALM_ID_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
+
+async function validateErpCredentialsInput(
+  provider: string,
+  rawCredentials?: string,
+): Promise<{ valid: true } | { valid: false; message: string }> {
+  if (!rawCredentials) {
+    return { valid: true };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawCredentials);
+  } catch {
+    // Non-JSON opaque/encrypted token string — no baseUrl field to validate
+    return { valid: true };
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { valid: true };
+  }
+
+  const record = parsed as Record<string, unknown>;
+  if (
+    record.baseUrl !== undefined &&
+    record.baseUrl !== null &&
+    record.baseUrl !== ""
+  ) {
+    if (typeof record.baseUrl !== "string") {
+      return {
+        valid: false,
+        message: "ERP credentials baseUrl must be a string",
+      };
+    }
+    try {
+      await assertSafeErpOutboundUrl(record.baseUrl, {
+        provider,
+        purpose: "api",
+      });
+    } catch (err) {
+      if (err instanceof SsrfValidationError) {
+        return { valid: false, message: err.message };
+      }
+      throw err;
+    }
+  }
+
+  if (
+    record.realmId !== undefined &&
+    record.realmId !== null &&
+    record.realmId !== ""
+  ) {
+    if (
+      typeof record.realmId !== "string" ||
+      !VALID_REALM_ID_REGEX.test(record.realmId)
+    ) {
+      return { valid: false, message: "Invalid QuickBooks realmId format" };
+    }
+  }
+
+  return { valid: true };
+}
 
 const engine = new ErpSyncEngine(prisma);
 
@@ -124,6 +191,17 @@ export const createConnection = async (
     return {
       error: "PROVIDER_NOT_SUPPORTED" as const,
       message: `ERP provider '${body.provider}' is not fully implemented yet. Currently supported providers: QuickBooks Online.`,
+    };
+  }
+
+  const credCheck = await validateErpCredentialsInput(
+    body.provider,
+    body.credentials,
+  );
+  if (!credCheck.valid) {
+    return {
+      error: "INVALID_CREDENTIALS" as const,
+      message: credCheck.message,
     };
   }
 
@@ -243,6 +321,19 @@ export const updateConnection = async (
 
   if (!existing) {
     return { error: "NOT_FOUND" as const };
+  }
+
+  if (body.credentials !== undefined) {
+    const credCheck = await validateErpCredentialsInput(
+      existing.provider,
+      body.credentials,
+    );
+    if (!credCheck.valid) {
+      return {
+        error: "INVALID_CREDENTIALS" as const,
+        message: credCheck.message,
+      };
+    }
   }
 
   const updateData: Record<string, unknown> = {};

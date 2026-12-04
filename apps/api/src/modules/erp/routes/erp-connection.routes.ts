@@ -115,6 +115,14 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      if (result.error === "INVALID_CREDENTIALS") {
+        return sendBadRequest(
+          reply,
+          "INVALID_CREDENTIALS",
+          result.message || "Invalid ERP connection credentials",
+        );
+      }
+
       request.log.info(
         {
           tenantId,
@@ -357,6 +365,14 @@ export const erpConnectionRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Connection");
+      }
+
+      if (result.error === "INVALID_CREDENTIALS") {
+        return sendBadRequest(
+          reply,
+          "INVALID_CREDENTIALS",
+          result.message || "Invalid ERP connection credentials",
+        );
       }
 
       request.log.info(

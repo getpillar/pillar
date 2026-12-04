@@ -54,6 +54,7 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
   } as any;
 
   const testSecret = "test-global-webhook-secret-12345";
+  const freshTimestamp = () => String(Date.now());
   const rawBody = JSON.stringify({
     eventNotifications: [
       {
@@ -80,6 +81,7 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
       const result = await processWebhook({
         provider: "quickbooks_online",
         signature: base64Sig,
+        timestamp: freshTimestamp(),
         body: JSON.parse(rawBody),
         rawBody,
         logger: mockLogger,
@@ -108,6 +110,7 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
       const result = await processWebhook({
         provider: "procore",
         signature: hexSig,
+        timestamp: freshTimestamp(),
         body: JSON.parse(procoreBody),
         rawBody: procoreBody,
         logger: mockLogger,
@@ -132,6 +135,7 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
       const result = await processWebhook({
         provider: "custom",
         signature: prefixedSig,
+        timestamp: freshTimestamp(),
         body: JSON.parse(rawBody),
         rawBody,
         logger: mockLogger,
@@ -147,12 +151,15 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
         processWebhook({
           provider: "quickbooks_online",
           signature: invalidSig,
+          timestamp: freshTimestamp(),
+          deliveryId: "attacker-poison-attempt",
           body: JSON.parse(rawBody),
           rawBody,
           logger: mockLogger,
         }),
       ).rejects.toThrow("UNAUTHORIZED");
 
+      expect(redis.set).not.toHaveBeenCalled();
       expect(mockLogger.warn).toHaveBeenCalledWith(
         expect.objectContaining({ provider: "quickbooks_online" }),
         "Invalid webhook signature received.",
@@ -237,6 +244,44 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
       ).rejects.toThrow("REPLAY_ATTACK");
     });
 
+    it("rejects request when timestamp header is omitted (UNAUTHORIZED)", async () => {
+      const hexSig = crypto
+        .createHmac("sha256", testSecret)
+        .update(rawBody)
+        .digest("hex");
+
+      await expect(
+        processWebhook({
+          provider: "sage_300",
+          signature: hexSig,
+          timestamp: undefined,
+          body: JSON.parse(rawBody),
+          rawBody,
+          logger: mockLogger,
+        }),
+      ).rejects.toThrow("UNAUTHORIZED");
+      expect(redis.set).not.toHaveBeenCalled();
+    });
+
+    it("rejects request when timestamp header is malformed (UNAUTHORIZED)", async () => {
+      const hexSig = crypto
+        .createHmac("sha256", testSecret)
+        .update(rawBody)
+        .digest("hex");
+
+      await expect(
+        processWebhook({
+          provider: "sage_300",
+          signature: hexSig,
+          timestamp: "not-a-valid-timestamp",
+          body: JSON.parse(rawBody),
+          rawBody,
+          logger: mockLogger,
+        }),
+      ).rejects.toThrow("UNAUTHORIZED");
+      expect(redis.set).not.toHaveBeenCalled();
+    });
+
     it("rejects duplicate delivery when Redis deduplication key already exists (REPLAY_ATTACK)", async () => {
       vi.mocked(redis.set).mockResolvedValue(null as any); // NX failed
 
@@ -249,6 +294,7 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
         processWebhook({
           provider: "sage_300",
           signature: hexSig,
+          timestamp: freshTimestamp(),
           body: JSON.parse(rawBody),
           rawBody,
           logger: mockLogger,
@@ -266,6 +312,7 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
       const result = await processWebhook({
         provider: "procore",
         signature: hexSig,
+        timestamp: freshTimestamp(),
         deliveryId,
         body: JSON.parse(rawBody),
         rawBody,
@@ -295,6 +342,7 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
       const result = await processWebhook({
         provider: "sage_300",
         signature: hexSig,
+        timestamp: freshTimestamp(),
         body: JSON.parse(rawBody),
         rawBody,
         logger: mockLogger,
@@ -334,6 +382,7 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
       const result = await processWebhook({
         provider: "quickbooks_online",
         signature: customSig,
+        timestamp: freshTimestamp(),
         connectionId,
         tenantId,
         body: JSON.parse(rawBody),
@@ -371,6 +420,85 @@ describe("ERP Webhook Service (Task M-10: Webhook Verification, Replay Protectio
           entityType: "invoice",
         }),
       );
+    });
+
+    it("rejects mismatched (connectionId, tenantId) binding with UNAUTHORIZED without global fallback", async () => {
+      vi.mocked(prisma.erpConnection.findFirst).mockResolvedValueOnce(null);
+
+      const globalSig = crypto
+        .createHmac("sha256", testSecret)
+        .update(rawBody)
+        .digest("base64");
+
+      await expect(
+        processWebhook({
+          provider: "quickbooks_online",
+          signature: globalSig,
+          timestamp: freshTimestamp(),
+          connectionId: "conn-tenant-a",
+          tenantId: "tenant-b",
+          body: JSON.parse(rawBody),
+          rawBody,
+          logger: mockLogger,
+        }),
+      ).rejects.toThrow("UNAUTHORIZED");
+
+      expect(prisma.erpConnection.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: "conn-tenant-a",
+            tenantId: "tenant-b",
+            provider: "quickbooks_online",
+            deletedAt: null,
+          }),
+        }),
+      );
+      expect(prisma.erpSyncLog.create).not.toHaveBeenCalled();
+      expect(systemQueue.add).not.toHaveBeenCalled();
+    });
+
+    it("disables global ERP_WEBHOOK_SECRET fallback in production when connection has no webhookSecret", async () => {
+      const prevNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+
+      try {
+        vi.mocked(prisma.erpConnection.findFirst).mockResolvedValueOnce({
+          id: "conn-prod-1",
+          tenantId: "tenant-prod-1",
+          webhookSecret: null,
+        } as any);
+
+        const globalSig = crypto
+          .createHmac("sha256", testSecret)
+          .update(rawBody)
+          .digest("base64");
+
+        await expect(
+          processWebhook({
+            provider: "quickbooks_online",
+            signature: globalSig,
+            timestamp: freshTimestamp(),
+            connectionId: "conn-prod-1",
+            tenantId: "tenant-prod-1",
+            body: JSON.parse(rawBody),
+            rawBody,
+            logger: mockLogger,
+          }),
+        ).rejects.toThrow("UNAUTHORIZED");
+
+        await expect(
+          processWebhook({
+            provider: "quickbooks_online",
+            signature: globalSig,
+            timestamp: freshTimestamp(),
+            body: JSON.parse(rawBody),
+            rawBody,
+            logger: mockLogger,
+          }),
+        ).rejects.toThrow("UNAUTHORIZED");
+      } finally {
+        process.env.NODE_ENV = prevNodeEnv;
+      }
     });
   });
 });

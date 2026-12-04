@@ -68,7 +68,8 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
         request.headers["x-erp-timestamp"] ||
         request.headers["x-request-timestamp"] ||
         request.headers["x-signature-timestamp"] ||
-        request.headers["webhook-timestamp"];
+        request.headers["webhook-timestamp"] ||
+        request.headers["x-webhook-timestamp"];
 
       const deliveryId =
         request.headers["x-delivery-id"] ||
@@ -78,13 +79,29 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
         request.headers["x-procore-event-id"] ||
         request.headers["intuit-event-id"];
 
-      const tenantId =
-        (request.headers["x-tenant-id"] as string | undefined) ||
-        query.tenantId;
+      const rawTenantHeader = request.headers["x-tenant-id"];
+      const rawConnectionHeader = request.headers["x-connection-id"];
+      const headerTenantId =
+        typeof rawTenantHeader === "string" ? rawTenantHeader : undefined;
+      const headerConnectionId =
+        typeof rawConnectionHeader === "string"
+          ? rawConnectionHeader
+          : undefined;
 
-      const connectionId =
-        (request.headers["x-connection-id"] as string | undefined) ||
-        query.connectionId;
+      const uuidCheck = z.string().uuid();
+      if (
+        (headerTenantId && !uuidCheck.safeParse(headerTenantId).success) ||
+        (headerConnectionId && !uuidCheck.safeParse(headerConnectionId).success)
+      ) {
+        return sendBadRequest(
+          reply,
+          "INVALID_IDENTIFIER",
+          "Invalid X-Tenant-ID or X-Connection-ID header format",
+        );
+      }
+
+      const tenantId = headerTenantId || query.tenantId;
+      const connectionId = headerConnectionId || query.connectionId;
 
       request.log.info(
         { provider, tenantId, connectionId, deliveryId },
@@ -120,7 +137,7 @@ export const erpWebhookRoutes: FastifyPluginAsync = async (fastify) => {
           return sendUnauthorized(
             reply,
             "UNAUTHORIZED",
-            "Invalid webhook signature or unconfigured secret",
+            "Invalid webhook signature, missing timestamp, or unconfigured secret",
           );
         }
         if (errorMessage === "REPLAY_ATTACK") {

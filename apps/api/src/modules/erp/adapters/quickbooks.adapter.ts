@@ -7,6 +7,12 @@ import type {
 import type { ErpConnection, PrismaClient } from "@pillar/database";
 import { decryptField } from "@pillar/database";
 import { logger } from "@/common/logger.js";
+import {
+  assertAllowedErpBaseUrlSync,
+  assertSafeErpOutboundUrl,
+} from "@/common/utils/ssrf.util.js";
+
+const VALID_REALM_ID_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
 
 export interface QuickBooksCredentials {
   realmId: string;
@@ -86,8 +92,20 @@ export class QuickBooksAdapter implements ErpAdapter {
     };
   }
 
+  private assertValidRealmId(realmId: string): string {
+    if (!VALID_REALM_ID_REGEX.test(realmId)) {
+      throw new Error("Invalid QuickBooks realmId format");
+    }
+    return realmId;
+  }
+
   private getBaseUrl(creds: QuickBooksCredentials): string {
-    if (creds.baseUrl) return creds.baseUrl.replace(/\/+$/, "");
+    if (creds.baseUrl) {
+      return assertAllowedErpBaseUrlSync(creds.baseUrl, {
+        provider: "quickbooks_online",
+        purpose: "api",
+      });
+    }
     return creds.environment === "production"
       ? "https://quickbooks.api.intuit.com"
       : "https://sandbox-quickbooks.api.intuit.com";
@@ -99,9 +117,16 @@ export class QuickBooksAdapter implements ErpAdapter {
     isRetry = false,
   ): Promise<T> {
     const creds = this.getCredentials();
-    const baseUrl = this.getBaseUrl(creds);
+    const rawBaseUrl = this.getBaseUrl(creds);
+    const safeBaseUrl = await assertSafeErpOutboundUrl(rawBaseUrl, {
+      provider: "quickbooks_online",
+      purpose: "api",
+    });
     const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
-    const url = `${baseUrl}${cleanEndpoint}`;
+    if (cleanEndpoint.includes("://") || cleanEndpoint.startsWith("//")) {
+      throw new Error("Invalid QuickBooks API endpoint path");
+    }
+    const url = `${safeBaseUrl}${cleanEndpoint}`;
 
     const headers: Record<string, string> = {
       Authorization: `Bearer ${creds.accessToken}`,
@@ -116,6 +141,7 @@ export class QuickBooksAdapter implements ErpAdapter {
     const response = await fetch(url, {
       ...options,
       headers,
+      redirect: "manual",
       signal: AbortSignal.timeout(30000),
     });
 
@@ -173,7 +199,8 @@ export class QuickBooksAdapter implements ErpAdapter {
       );
     }
 
-    const endpoint = `/v3/company/${creds.realmId}/companyinfo/${creds.realmId}?minorversion=65`;
+    const realmId = this.assertValidRealmId(creds.realmId);
+    const endpoint = `/v3/company/${realmId}/companyinfo/${realmId}?minorversion=65`;
     const result = await this.request<{
       CompanyInfo?: { CompanyName?: string; Id?: string };
     }>(endpoint, { method: "GET" });
@@ -204,8 +231,14 @@ export class QuickBooksAdapter implements ErpAdapter {
       return;
     }
 
-    const tokenUrl =
-      "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer";
+    const tokenUrl = await assertSafeErpOutboundUrl(
+      "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
+      {
+        provider: "quickbooks_online",
+        purpose: "oauth",
+        allowBasePath: true,
+      },
+    );
     const authHeader = `Basic ${Buffer.from(
       `${creds.clientId}:${creds.clientSecret}`,
     ).toString("base64")}`;
@@ -223,6 +256,7 @@ export class QuickBooksAdapter implements ErpAdapter {
         Accept: "application/json",
       },
       body: body.toString(),
+      redirect: "manual",
       signal: AbortSignal.timeout(30000),
     });
 
@@ -276,6 +310,7 @@ export class QuickBooksAdapter implements ErpAdapter {
     if (!creds.realmId) {
       throw new Error("Missing QuickBooks realmId in credentials");
     }
+    const realmId = this.assertValidRealmId(creds.realmId);
 
     const exp = (expense || {}) as Record<string, unknown>;
     const rawAmount = exp.amount;
@@ -327,7 +362,7 @@ export class QuickBooksAdapter implements ErpAdapter {
       PrivateNote: `Pillar Expense ID: ${exp.id || ""}`,
     };
 
-    const endpoint = `/v3/company/${creds.realmId}/purchase?minorversion=65`;
+    const endpoint = `/v3/company/${realmId}/purchase?minorversion=65`;
     const result = await this.request<{ Purchase?: { Id: string } }>(endpoint, {
       method: "POST",
       body: JSON.stringify(payload),
@@ -346,10 +381,11 @@ export class QuickBooksAdapter implements ErpAdapter {
     if (!creds.realmId) {
       return [];
     }
+    const realmId = this.assertValidRealmId(creds.realmId);
 
     const sinceIso = since.toISOString();
     const query = `SELECT * FROM Purchase WHERE MetaData.LastUpdatedTime > '${sinceIso}' MAXRESULTS 100`;
-    const endpoint = `/v3/company/${creds.realmId}/query?query=${encodeURIComponent(query)}&minorversion=65`;
+    const endpoint = `/v3/company/${realmId}/query?query=${encodeURIComponent(query)}&minorversion=65`;
 
     const result = await this.request<
       QuickBooksQueryResponse<{
@@ -390,6 +426,7 @@ export class QuickBooksAdapter implements ErpAdapter {
     if (!creds.realmId) {
       throw new Error("Missing QuickBooks realmId in credentials");
     }
+    const realmId = this.assertValidRealmId(creds.realmId);
 
     const p = (po || {}) as Record<string, unknown>;
     const rawTotal = p.totalAmount || p.subtotal;
@@ -438,7 +475,7 @@ export class QuickBooksAdapter implements ErpAdapter {
       Memo: `Pillar PO: ${poNumber} (ID: ${p.id || ""})`,
     };
 
-    const endpoint = `/v3/company/${creds.realmId}/purchaseorder?minorversion=65`;
+    const endpoint = `/v3/company/${realmId}/purchaseorder?minorversion=65`;
     const result = await this.request<{ PurchaseOrder?: { Id: string } }>(
       endpoint,
       {
@@ -460,10 +497,11 @@ export class QuickBooksAdapter implements ErpAdapter {
     if (!creds.realmId) {
       return [];
     }
+    const realmId = this.assertValidRealmId(creds.realmId);
 
     const sinceIso = since.toISOString();
     const query = `SELECT * FROM PurchaseOrder WHERE MetaData.LastUpdatedTime > '${sinceIso}' MAXRESULTS 100`;
-    const endpoint = `/v3/company/${creds.realmId}/query?query=${encodeURIComponent(query)}&minorversion=65`;
+    const endpoint = `/v3/company/${realmId}/query?query=${encodeURIComponent(query)}&minorversion=65`;
 
     const result = await this.request<
       QuickBooksQueryResponse<{
@@ -492,6 +530,7 @@ export class QuickBooksAdapter implements ErpAdapter {
     if (!creds.realmId) {
       throw new Error("Missing QuickBooks realmId in credentials");
     }
+    const realmId = this.assertValidRealmId(creds.realmId);
 
     const b = (item || {}) as Record<string, unknown>;
     const name =
@@ -505,7 +544,7 @@ export class QuickBooksAdapter implements ErpAdapter {
       Classification: "Expense",
     };
 
-    const endpoint = `/v3/company/${creds.realmId}/account?minorversion=65`;
+    const endpoint = `/v3/company/${realmId}/account?minorversion=65`;
     const result = await this.request<{ Account?: { Id: string } }>(endpoint, {
       method: "POST",
       body: JSON.stringify(payload),
@@ -546,7 +585,8 @@ export class QuickBooksAdapter implements ErpAdapter {
     }
 
     const query = "SELECT * FROM Account WHERE Active = true MAXRESULTS 500";
-    const endpoint = `/v3/company/${creds.realmId}/query?query=${encodeURIComponent(query)}&minorversion=65`;
+    const realmId = this.assertValidRealmId(creds.realmId);
+    const endpoint = `/v3/company/${realmId}/query?query=${encodeURIComponent(query)}&minorversion=65`;
 
     const result = await this.request<
       QuickBooksQueryResponse<{
