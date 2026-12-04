@@ -69,8 +69,14 @@ const DANGEROUS_INLINE_EXTENSIONS = new Set([
   ".html",
   ".htm",
   ".xhtml",
+  ".shtml",
+  ".mhtml",
+  ".mht",
   ".svg",
+  ".svgz",
   ".xml",
+  ".xsl",
+  ".xslt",
   ".js",
   ".mjs",
   ".css",
@@ -188,19 +194,27 @@ async function resolveStorageProjectId(
 }
 
 async function verifyPortalScopeAuthorization(
+  key: string,
   keyTenantId: string | undefined,
   keyProjectId: string | undefined,
   portalScope: StorageSignatureScope,
 ): Promise<boolean> {
+  if (!keyTenantId) {
+    return false;
+  }
+
   const { portalType, portalSubject } = portalScope;
 
   if (portalType === "client") {
-    if (
-      keyProjectId &&
-      uuidSchema.safeParse(keyProjectId).success &&
-      keyProjectId !== portalSubject
-    ) {
-      return false;
+    if (keyProjectId && uuidSchema.safeParse(keyProjectId).success) {
+      if (keyProjectId !== portalSubject) {
+        return false;
+      }
+    } else {
+      const resolvedProjectId = await resolveStorageProjectId(key, keyTenantId);
+      if (resolvedProjectId !== portalSubject) {
+        return false;
+      }
     }
 
     if (
@@ -218,7 +232,7 @@ async function verifyPortalScopeAuthorization(
           select: { id: true, tenantId: true },
         }),
       );
-      if (!project || (keyTenantId && project.tenantId !== keyTenantId)) {
+      if (!project || project.tenantId !== keyTenantId) {
         return false;
       }
     }
@@ -235,14 +249,14 @@ async function verifyPortalScopeAuthorization(
         prisma.subcontractor.findFirst({
           where: {
             id: portalSubject,
-            portalEnabled: true,
-            status: "active",
+            isActive: true,
             deletedAt: null,
+            portalSecretHash: { not: null },
           },
           select: { id: true, tenantId: true },
         }),
       );
-      if (!sub || (keyTenantId && sub.tenantId !== keyTenantId)) {
+      if (!sub || sub.tenantId !== keyTenantId) {
         return false;
       }
     }
@@ -259,12 +273,13 @@ async function verifyPortalScopeAuthorization(
         prisma.customerAccount.findFirst({
           where: {
             id: portalSubject,
-            portalEnabled: true,
+            isActive: true,
+            deletedAt: null,
           },
           select: { id: true, tenantId: true },
         }),
       );
-      if (!customer || (keyTenantId && customer.tenantId !== keyTenantId)) {
+      if (!customer || customer.tenantId !== keyTenantId) {
         return false;
       }
     }
@@ -380,6 +395,7 @@ async function verifyStorageAccess(
 
     if (portalScope) {
       const portalAuthorized = await verifyPortalScopeAuthorization(
+        key,
         keyTenantId,
         keyParts[1],
         portalScope,

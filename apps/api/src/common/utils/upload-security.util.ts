@@ -16,6 +16,12 @@ export const BLOCKED_EXTENSIONS = new Set([
   ".html",
   ".htm",
   ".xhtml",
+  ".shtml",
+  ".mhtml",
+  ".mht",
+  ".svgz",
+  ".xsl",
+  ".xslt",
   ".js",
   ".mjs",
   ".cjs",
@@ -184,7 +190,10 @@ function startsWithBytes(
   return true;
 }
 
-function stripLeadingBomAndWhitespace(buffer: Buffer, maxOffset = 16): Buffer {
+function stripLeadingBomAndWhitespace(
+  buffer: Buffer,
+  maxOffset = buffer.length,
+): Buffer {
   let offset = 0;
   if (
     buffer.length >= 3 &&
@@ -194,7 +203,8 @@ function stripLeadingBomAndWhitespace(buffer: Buffer, maxOffset = 16): Buffer {
   ) {
     offset = 3;
   }
-  while (offset < buffer.length && offset < maxOffset) {
+  const limit = Math.min(buffer.length, maxOffset);
+  while (offset < limit) {
     const byte = buffer.at(offset);
     if (byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d) {
       offset += 1;
@@ -242,13 +252,14 @@ export function hasDangerousExecutableOrHtmlSignature(
     return "Executable script shebang signature detected";
   }
 
-  const trimmedText = stripLeadingBomAndWhitespace(head, 64)
+  const trimmedText = stripLeadingBomAndWhitespace(head)
     .toString("utf8")
     .toLowerCase();
 
   if (
     trimmedText.startsWith("<!doctype html") ||
     trimmedText.startsWith("<html") ||
+    trimmedText.startsWith("<?php") ||
     /<script[\s>]/i.test(trimmedText)
   ) {
     return "Disallowed active HTML/script signature detected";
@@ -268,6 +279,10 @@ export function hasActiveSvgPayload(content: Buffer): boolean {
     /javascript\s*:/i,
     /vbscript\s*:/i,
     /data\s*:\s*text\/html/i,
+    /data\s*:\s*image\/svg\+xml/i,
+    /data\s*:\s*application\/xhtml\+xml/i,
+    /attributeName\s*=\s*["']\s*(?:on[a-z]+|href)\b/i,
+    /<!\s*entity\b/i,
     /<\s*foreignObject\b/i,
     /<\s*iframe\b/i,
     /<\s*embed\b/i,
@@ -671,7 +686,10 @@ export async function scanBufferForMalware(buffer: Buffer): Promise<void> {
 export async function getTenantStorageUsageBytes(
   tenantId: string,
 ): Promise<number> {
+  let totalBytes = 0;
+
   try {
+    let docBytesRecorded = false;
     if (
       prisma.documentVersion &&
       typeof prisma.documentVersion.aggregate === "function"
@@ -686,18 +704,51 @@ export async function getTenantStorageUsageBytes(
       });
       const versionSum = versionAgg?._sum?.sizeBytes;
       if (versionSum !== null && versionSum !== undefined) {
-        return Number(versionSum);
+        totalBytes += Number(versionSum);
+        docBytesRecorded = true;
       }
     }
 
-    if (prisma.document && typeof prisma.document.aggregate === "function") {
+    if (
+      !docBytesRecorded &&
+      prisma.document &&
+      typeof prisma.document.aggregate === "function"
+    ) {
       const docAgg = await prisma.document.aggregate({
         where: { tenantId, deletedAt: null },
         _sum: { sizeBytes: true },
       });
       const docSum = docAgg?._sum?.sizeBytes;
       if (docSum !== null && docSum !== undefined) {
-        return Number(docSum);
+        totalBytes += Number(docSum);
+      }
+    }
+
+    if (
+      prisma.rFIAttachment &&
+      typeof prisma.rFIAttachment.aggregate === "function"
+    ) {
+      const rfiAgg = await prisma.rFIAttachment.aggregate({
+        where: { tenantId, deletedAt: null },
+        _sum: { fileSize: true },
+      });
+      const rfiSum = rfiAgg?._sum?.fileSize;
+      if (rfiSum !== null && rfiSum !== undefined) {
+        totalBytes += Number(rfiSum);
+      }
+    }
+
+    if (
+      prisma.submittalAttachment &&
+      typeof prisma.submittalAttachment.aggregate === "function"
+    ) {
+      const subAgg = await prisma.submittalAttachment.aggregate({
+        where: { tenantId, deletedAt: null },
+        _sum: { fileSize: true },
+      });
+      const subSum = subAgg?._sum?.fileSize;
+      if (subSum !== null && subSum !== undefined) {
+        totalBytes += Number(subSum);
       }
     }
   } catch (err) {
@@ -706,7 +757,7 @@ export async function getTenantStorageUsageBytes(
       "[UploadSecurity] Failed to query tenant storage usage",
     );
   }
-  return 0;
+  return totalBytes;
 }
 
 /**
@@ -851,7 +902,9 @@ export async function prepareValidatedUploadStream(params: {
 
   const replayed = Readable.from(replayAndPull());
   const isSvg = path.extname(filename).toLowerCase() === ".svg";
+  const OVERLAP_BYTES = 256;
   let seenBytes = 0;
+  let tailBuffer: Buffer = Buffer.alloc(0);
 
   const guardTransform = new Transform({
     transform(chunk: Buffer, _encoding, callback) {
@@ -871,7 +924,10 @@ export async function prepareValidatedUploadStream(params: {
         return;
       }
 
-      if (chunk.includes(EICAR_SIGNATURE)) {
+      const scanBuffer =
+        tailBuffer.length > 0 ? Buffer.concat([tailBuffer, chunk]) : chunk;
+
+      if (scanBuffer.includes(EICAR_SIGNATURE)) {
         callback(
           new UploadSecurityError(
             "MALWARE_DETECTED",
@@ -882,7 +938,7 @@ export async function prepareValidatedUploadStream(params: {
         return;
       }
 
-      if (isSvg && hasActiveSvgPayload(chunk)) {
+      if (isSvg && hasActiveSvgPayload(scanBuffer)) {
         callback(
           new UploadSecurityError(
             "DISALLOWED_FILE_SIGNATURE",
@@ -892,6 +948,11 @@ export async function prepareValidatedUploadStream(params: {
         );
         return;
       }
+
+      tailBuffer =
+        scanBuffer.length > OVERLAP_BYTES
+          ? scanBuffer.subarray(scanBuffer.length - OVERLAP_BYTES)
+          : scanBuffer;
 
       callback(null, chunk);
     },

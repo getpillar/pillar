@@ -3,6 +3,7 @@ import type { Readable } from "node:stream";
 import { prisma, runInTransaction } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { storageService } from "@/common/services/storage.service.js";
+import { prepareValidatedUploadStream } from "@/common/utils/upload-security.util.js";
 
 export const getSubmittals = async (
   projectId: string,
@@ -474,6 +475,14 @@ export const uploadSubmittalAttachment = async (params: {
     return { error: "NOT_FOUND" as const };
   }
 
+  const { validatedStream, resolvedMimeType } =
+    await prepareValidatedUploadStream({
+      stream,
+      filename,
+      contentType: mimetype,
+      tenantId,
+    });
+
   const safeFileName = path.basename(filename).replace(/[^a-zA-Z0-9_.-]/g, "_");
 
   const { storagePath, sizeBytes } = await storageService.saveFile({
@@ -482,8 +491,8 @@ export const uploadSubmittalAttachment = async (params: {
     documentId: `submittal_${submittal.id}`,
     versionNumber: 1,
     fileName: safeFileName,
-    stream,
-    mimeType: mimetype,
+    stream: validatedStream,
+    mimeType: resolvedMimeType,
   });
 
   const attachment = await prisma.submittalAttachment.create({
@@ -492,7 +501,7 @@ export const uploadSubmittalAttachment = async (params: {
       submittalId: submittal.id,
       fileName: filename,
       fileUrl: storagePath,
-      fileType: mimetype || "application/octet-stream",
+      fileType: resolvedMimeType,
       fileSize: sizeBytes,
       description: description || null,
       uploadedBy: userId,
@@ -624,6 +633,11 @@ export const getSubmittalAttachmentFileStream = async (params: {
         sizeBytes: attachment.fileSize,
       },
     };
+  }
+
+  const exists = await storageService.fileExists(attachment.fileUrl);
+  if (!exists) {
+    return { error: "PHYSICAL_FILE_MISSING" as const };
   }
 
   const stream = await storageService.getFileStream(attachment.fileUrl);
