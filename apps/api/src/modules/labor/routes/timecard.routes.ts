@@ -157,7 +157,14 @@ export const timecardRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const query = weeklySummaryQuerySchema.parse(request.query);
 
-      const result = await TimecardService.getWeeklySummary(tenantId, query);
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await TimecardService.getWeeklySummary(tenantId, query)
+        : await TimecardService.getWeeklySummary(tenantId, query, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
 
       return sendSuccess(reply, result.data);
     },

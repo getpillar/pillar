@@ -188,17 +188,37 @@ export const getProjectEVMMetrics = async (
   return { data: resultData };
 };
 
+import {
+  getScopeCacheSuffix,
+  resolveRestrictedProjectIds,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
+
 export const getPortfolioEVMMetrics = async (
   tenantId: string,
+  accessScope?: ProjectAccessScope,
 ): Promise<{ data: PortfolioEVMResponse }> => {
-  const cacheKey = `analytics:${tenantId}:evm:portfolio`;
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+  const cacheKey =
+    allowedProjectIds === undefined
+      ? `analytics:${tenantId}:evm:portfolio`
+      : `analytics:${tenantId}:evm:portfolio:${getScopeCacheSuffix(accessScope)}`;
   const cached = await cacheService.get<PortfolioEVMResponse>(cacheKey);
   if (cached) {
     return { data: cached };
   }
 
   const projects = await prisma.project.findMany({
-    where: { tenantId, deletedAt: null },
+    where: {
+      tenantId,
+      deletedAt: null,
+      ...(allowedProjectIds !== undefined && {
+        id: { in: allowedProjectIds },
+      }),
+    },
     select: {
       id: true,
       name: true,

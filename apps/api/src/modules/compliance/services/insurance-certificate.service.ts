@@ -5,6 +5,10 @@ import type {
   UpdateInsuranceCertificateInput,
 } from "@pillar/shared";
 import type { ListInsuranceCertificatesQuery } from "@/modules/compliance/schemas/insurance-certificate.schema.js";
+import {
+  resolveRestrictedProjectIds,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 
 export function enrichCertificate(cert: Record<string, unknown>) {
   const now = new Date();
@@ -29,15 +33,26 @@ export function enrichCertificate(cert: Record<string, unknown>) {
 export const getInsuranceCertificates = async (
   tenantId: string,
   query: Partial<ListInsuranceCertificatesQuery> = {},
+  accessScope?: ProjectAccessScope,
 ) => {
   const { status, certificateType, search } = query;
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
   const skip = (page - 1) * limit;
 
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+  const scopeFilter: Prisma.InsuranceCertificateWhereInput =
+    allowedProjectIds !== undefined
+      ? { OR: [{ projectId: { in: allowedProjectIds } }, { projectId: null }] }
+      : {};
+
   const where: Prisma.InsuranceCertificateWhereInput = {
     tenantId,
     deletedAt: null,
+    ...scopeFilter,
     ...(status && { status }),
     ...(certificateType && { certificateType }),
     ...(search && {
@@ -174,6 +189,7 @@ export const getSubcontractorInsuranceCertificates = async (
 export const getExpiringInsuranceCertificates = async (
   tenantId: string,
   query: { page?: number | string; limit?: number | string } = {},
+  accessScope?: ProjectAccessScope,
 ) => {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
@@ -182,11 +198,19 @@ export const getExpiringInsuranceCertificates = async (
   const now = new Date();
   const ninetyDaysFromNow = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
 
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+
   const where: Prisma.InsuranceCertificateWhereInput = {
     tenantId,
     status: { in: ["active", "expiring_soon"] },
     expirationDate: { lte: ninetyDaysFromNow },
     deletedAt: null,
+    ...(allowedProjectIds !== undefined && {
+      OR: [{ projectId: { in: allowedProjectIds } }, { projectId: null }],
+    }),
   };
 
   const [expiring, total] = await Promise.all([

@@ -37,9 +37,15 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
 
-      const result =
-        await ComplianceDashboardService.getComplianceOverview(tenantId);
+      const result = isAdmin
+        ? await ComplianceDashboardService.getComplianceOverview(tenantId)
+        : await ComplianceDashboardService.getComplianceOverview(tenantId, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
 
       return sendSuccess(reply, result.data);
     },
@@ -58,9 +64,15 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
 
-      const result =
-        await ComplianceDashboardService.getDashboardSummary(tenantId);
+      const result = isAdmin
+        ? await ComplianceDashboardService.getDashboardSummary(tenantId)
+        : await ComplianceDashboardService.getDashboardSummary(tenantId, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
 
       return sendSuccess(reply, result.data);
     },
@@ -81,11 +93,15 @@ export const complianceDashboardRoutes: FastifyPluginAsync = async (
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const query = listComplianceAlertsQuerySchema.parse(request.query ?? {});
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
 
-      const result = await ComplianceDashboardService.getAlerts(
-        tenantId,
-        query,
-      );
+      const result = isAdmin
+        ? await ComplianceDashboardService.getAlerts(tenantId, query)
+        : await ComplianceDashboardService.getAlerts(tenantId, query, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
 
       return reply.status(200).send({
         success: true,

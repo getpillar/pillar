@@ -103,10 +103,14 @@ export const safetyIncidentRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const query = getSafetyIncidentsQuerySchema.parse(request.query || {});
 
-      const result = await SafetyIncidentService.getSafetyIncidents(
-        tenantId,
-        query,
-      );
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await SafetyIncidentService.getSafetyIncidents(tenantId, query)
+        : await SafetyIncidentService.getSafetyIncidents(tenantId, query, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
 
       return sendSuccess(reply, result.data);
     },

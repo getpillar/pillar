@@ -31,7 +31,14 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
-      const result = await AnalyticsService.getAnalyticsSummary(tenantId);
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await AnalyticsService.getAnalyticsSummary(tenantId)
+        : await AnalyticsService.getAnalyticsSummary(tenantId, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
 
       return sendSuccess(reply, result.data);
     },
@@ -246,16 +253,32 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
         .header("X-Content-Type-Options", "nosniff")
         .header("Content-Disposition", `attachment; filename="${filename}"`);
 
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const accessScope = isAdmin
+        ? undefined
+        : { userId: request.userId, userRole: request.userRole };
+
       if (
         "streamAnalyticsExport" in AnalyticsService &&
         typeof AnalyticsService.streamAnalyticsExport === "function"
       ) {
         return reply.send(
-          Readable.from(AnalyticsService.streamAnalyticsExport(tenantId, type)),
+          Readable.from(
+            accessScope
+              ? AnalyticsService.streamAnalyticsExport(
+                  tenantId,
+                  type,
+                  accessScope,
+                )
+              : AnalyticsService.streamAnalyticsExport(tenantId, type),
+          ),
         );
       }
 
-      const csvData = await AnalyticsService.exportAnalytics(tenantId, type);
+      const csvData = accessScope
+        ? await AnalyticsService.exportAnalytics(tenantId, type, accessScope)
+        : await AnalyticsService.exportAnalytics(tenantId, type);
       return reply.send(csvData);
     },
   );

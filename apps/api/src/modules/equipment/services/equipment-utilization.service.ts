@@ -1,5 +1,11 @@
 import { prisma } from "@pillar/database";
 import { cacheService } from "@/plugins/cache.plugin.js";
+import {
+  getScopeCacheSuffix,
+  resolveRestrictedProjectIds,
+  resolveScopedProjectFilter,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 import type {
   EquipmentUtilizationSummaryResponse,
   EquipmentIdleCostItem,
@@ -39,11 +45,26 @@ function getDailyRate(
 export const getEquipmentUtilizationSummary = async (
   tenantId: string,
   query?: { projectId?: string; days?: number; category?: string },
+  accessScope?: ProjectAccessScope,
 ): Promise<{ data: EquipmentUtilizationSummaryResponse }> => {
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+  const projectFilter = resolveScopedProjectFilter(
+    query?.projectId,
+    allowedProjectIds,
+  );
+
   const cacheKey = cacheService.generateListCacheKey(
     "equipment-utilization",
     tenantId,
-    query as Record<string, unknown> | undefined,
+    {
+      ...(query as Record<string, unknown> | undefined),
+      ...(allowedProjectIds !== undefined && {
+        scope: getScopeCacheSuffix(accessScope),
+      }),
+    },
   );
 
   const cached =
@@ -65,8 +86,8 @@ export const getEquipmentUtilizationSummary = async (
     status: { notIn: ["retired"] },
   };
 
-  if (query?.projectId) {
-    where.currentProjectId = query.projectId;
+  if (projectFilter !== undefined) {
+    where.currentProjectId = projectFilter;
   }
   if (query?.category) {
     where.category = query.category;

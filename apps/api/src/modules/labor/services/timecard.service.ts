@@ -8,6 +8,11 @@ import {
   isValidIanaTimezone,
 } from "@/modules/labor/domain/timezone.rules.js";
 import type { ProjectTimecardsQuery } from "@/modules/labor/schemas/labor.schema.js";
+import {
+  resolveRestrictedProjectIds,
+  resolveScopedProjectFilter,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 
 export type ClockInResult =
   | {
@@ -347,9 +352,23 @@ export const getProjectTimecards = async (
 export const getWeeklySummary = async (
   tenantId: string,
   query: { projectId?: string },
+  accessScope?: ProjectAccessScope,
 ) => {
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+  const projectFilter = resolveScopedProjectFilter(
+    query.projectId,
+    allowedProjectIds,
+  );
+
   let timezone = "UTC";
-  if (query.projectId) {
+  if (
+    query.projectId &&
+    (allowedProjectIds === undefined ||
+      allowedProjectIds.includes(query.projectId))
+  ) {
     const project = await prisma.project.findFirst({
       where: { id: query.projectId, tenantId },
       select: { timezone: true, state: true },
@@ -367,8 +386,8 @@ export const getWeeklySummary = async (
     cardDate: { gte: weekAgo },
   };
 
-  if (query.projectId) {
-    where.projectId = query.projectId;
+  if (projectFilter !== undefined) {
+    where.projectId = projectFilter;
   }
 
   const timecards = await prisma.timecard.findMany({
