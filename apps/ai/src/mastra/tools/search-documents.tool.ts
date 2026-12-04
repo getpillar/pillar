@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
+import { tenantContext } from "@pillar/database";
 import { searchDocumentVectors } from "../../domain/embedding.service.js";
 import { traceAsync } from "../../common/tracer.js";
 
@@ -48,9 +49,12 @@ export const searchDocumentsTool = createTool({
         },
       },
       async (span) => {
+        const allowedProjectIds = tenantContext.getStore()?.allowedProjectIds;
+
         const results = await searchDocumentVectors({
           tenantId,
           projectId,
+          allowedProjectIds,
           query,
           documentType,
           limit: limit || 5,

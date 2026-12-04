@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { pillarAIConfig } from "@pillar/config";
 
+const mockAITenantBudget = vi.hoisted(() => ({
+  findUnique: vi.fn().mockResolvedValue(null),
+  upsert: vi.fn().mockResolvedValue({}),
+}));
+
 vi.mock("@pillar/database", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   const actualPrisma = actual.prisma as Record<string, unknown>;
@@ -9,22 +14,24 @@ vi.mock("@pillar/database", async (importOriginal) => {
     prisma: new Proxy(actualPrisma, {
       get(target, prop, receiver) {
         if (prop === "aITenantBudget") {
-          return {
-            findUnique: vi.fn().mockResolvedValue(null),
-            upsert: vi.fn().mockResolvedValue({}),
-          };
+          return mockAITenantBudget;
         }
         return Reflect.get(target, prop, receiver);
       },
     }),
   };
 });
+import { redis } from "../common/redis.js";
 import {
   checkTenantRateLimit,
   checkTenantBudget,
   recordTenantTokenUsage,
   resetTenantBudget,
   setTenantBudgetForTesting,
+  getCurrentMonthKey,
+  getTokensRedisKey,
+  getSpendRedisKey,
+  getResetAtRedisKey,
   DEFAULT_MONTHLY_TOKEN_BUDGET,
   DEFAULT_MONTHLY_SPEND_CAP_USD,
 } from "../common/tenant-budget.service.js";
@@ -44,6 +51,8 @@ describe("Per-Tenant Token Budget & Rate Limiting (Phase 1.2)", () => {
 
   beforeEach(async () => {
     vi.restoreAllMocks();
+    mockAITenantBudget.findUnique.mockReset().mockResolvedValue(null);
+    mockAITenantBudget.upsert.mockReset().mockResolvedValue({});
     clearTenantConcurrencyForTesting();
     await resetTenantBudget(tenantId);
     await resetTenantBudget(tenantId2);
@@ -276,6 +285,131 @@ describe("Per-Tenant Token Budget & Rate Limiting (Phase 1.2)", () => {
       // Clean up
       for (let i = 0; i < 5; i++) {
         await releaseTenantConcurrency(tenantId);
+      }
+    });
+  });
+
+  describe("SEC-06: PostgreSQL AITenantBudget Override & Redis Reconciliation", () => {
+    it("enforces custom DB monthlyTokenBudget and monthlySpendCapUsd even when Redis keys already exist", async () => {
+      const originalStatus = redis.status;
+      (redis as unknown as { status: string }).status = "ready";
+      const monthKey = getCurrentMonthKey();
+      const tokensKey = getTokensRedisKey(tenantId, monthKey);
+      const spendKey = getSpendRedisKey(tenantId, monthKey);
+      const resetAtKey = getResetAtRedisKey(tenantId, monthKey);
+
+      vi.spyOn(redis, "get").mockImplementation(
+        async (key: string | Buffer) => {
+          const keyStr = String(key);
+          if (keyStr === tokensKey) return "60000";
+          if (keyStr === spendKey) return "2.000000";
+          if (keyStr === resetAtKey) return null;
+          return null;
+        },
+      );
+      const setSpy = vi.spyOn(redis, "set").mockResolvedValue("OK");
+
+      mockAITenantBudget.findUnique.mockResolvedValueOnce({
+        monthlyTokenBudget: 50_000,
+        monthlySpendCapUsd: 10.0,
+        currentMonthTokensUsed: 55_000,
+        currentMonthSpendUsd: 1.5,
+      });
+
+      try {
+        const result = await checkTenantBudget(tenantId);
+        expect(result.allowed).toBe(false);
+        expect(result.tokenBudget).toBe(50_000);
+        expect(result.spendCapUsd).toBe(10.0);
+        expect(result.currentTokens).toBe(60_000);
+        expect(result.reason).toContain("50,000 tokens");
+        expect(setSpy).not.toHaveBeenCalledWith(
+          tokensKey,
+          55_000,
+          "EX",
+          expect.any(Number),
+        );
+      } finally {
+        (redis as unknown as { status: string }).status = originalStatus;
+      }
+    });
+
+    it("syncs higher DB usage overrides and authoritative resets back into Redis", async () => {
+      const originalStatus = redis.status;
+      (redis as unknown as { status: string }).status = "ready";
+      const monthKey = getCurrentMonthKey();
+      const tokensKey = getTokensRedisKey(tenantId, monthKey);
+      const spendKey = getSpendRedisKey(tenantId, monthKey);
+      const resetAtKey = getResetAtRedisKey(tenantId, monthKey);
+      const oldResetAt = new Date("2026-12-01T00:00:00.000Z");
+      const newResetAt = new Date("2026-12-04T00:00:00.000Z");
+
+      // 1. DB usage higher than Redis counter -> syncs higher DB value to Redis
+      vi.spyOn(redis, "get").mockImplementation(
+        async (key: string | Buffer) => {
+          const keyStr = String(key);
+          if (keyStr === tokensKey) return "1000";
+          if (keyStr === spendKey) return "0.100000";
+          if (keyStr === resetAtKey) return oldResetAt.toISOString();
+          return null;
+        },
+      );
+      const setSpy = vi.spyOn(redis, "set").mockResolvedValue("OK");
+
+      mockAITenantBudget.findUnique.mockResolvedValueOnce({
+        monthlyTokenBudget: 500_000,
+        monthlySpendCapUsd: 25.0,
+        currentMonthTokensUsed: 120_000,
+        currentMonthSpendUsd: 4.5,
+        resetAt: oldResetAt,
+      });
+
+      try {
+        const syncedResult = await checkTenantBudget(tenantId);
+        expect(syncedResult.allowed).toBe(true);
+        expect(syncedResult.currentTokens).toBe(120_000);
+        expect(syncedResult.currentSpendUsd).toBe(4.5);
+        expect(syncedResult.tokenBudget).toBe(500_000);
+        expect(setSpy).toHaveBeenCalledWith(
+          tokensKey,
+          120_000,
+          "EX",
+          expect.any(Number),
+        );
+        expect(setSpy).toHaveBeenCalledWith(
+          spendKey,
+          "4.500000",
+          "EX",
+          expect.any(Number),
+        );
+
+        // 2. Authoritative resetAt change in DB -> overwrites stale Redis counter
+        setSpy.mockClear();
+        mockAITenantBudget.findUnique.mockResolvedValueOnce({
+          monthlyTokenBudget: 500_000,
+          monthlySpendCapUsd: 25.0,
+          currentMonthTokensUsed: 0,
+          currentMonthSpendUsd: 0,
+          resetAt: newResetAt,
+        });
+
+        const resetResult = await checkTenantBudget(tenantId);
+        expect(resetResult.allowed).toBe(true);
+        expect(resetResult.currentTokens).toBe(0);
+        expect(setSpy).toHaveBeenCalledWith(
+          tokensKey,
+          0,
+          "EX",
+          expect.any(Number),
+        );
+        expect(setSpy).toHaveBeenCalledWith(
+          resetAtKey,
+          newResetAt.toISOString(),
+          "EX",
+          expect.any(Number),
+        );
+      } finally {
+        (redis as unknown as { status: string }).status = originalStatus;
       }
     });
   });

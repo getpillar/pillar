@@ -6,6 +6,7 @@ import sensible from "@fastify/sensible";
 import { z } from "zod";
 import { pillarAIConfig, serverConfig } from "@pillar/config";
 import { prisma, setDbLogger, tenantContext } from "@pillar/database";
+import { Role } from "@pillar/shared";
 import { logger } from "./common/logger.js";
 import { shouldStartPillarAIServer } from "./common/startup-guard.js";
 import {
@@ -30,7 +31,12 @@ import { constructionPMAgent } from "./mastra/agents/construction-pm.agent.js";
 import { ingestDocumentChunks } from "./domain/embedding.service.js";
 import { processHumanApproval } from "./domain/autonomous-approval.service.js";
 import { evaluateProjectAIHealth } from "./domain/project-health-evaluator.service.js";
-import { aiAuthPlugin, requireChatRole } from "./common/auth.js";
+import {
+  aiAuthPlugin,
+  getUserAllowedProjectIds,
+  requireChatRole,
+  verifyProjectAccess,
+} from "./common/auth.js";
 import {
   checkTenantRateLimit,
   checkTenantBudget,
@@ -165,6 +171,10 @@ export async function buildApp() {
 
     if (!tenantId) {
       return reply.badRequest("tenantId is required");
+    }
+
+    if (!(await verifyProjectAccess(request, reply, projectId))) {
+      return reply;
     }
 
     // 1. Per-tenant rate limit check (max 20 requests per minute)
@@ -305,10 +315,27 @@ export async function buildApp() {
               }))
             : undefined;
 
-          const [memoryContext, orgLearningContext] = await Promise.all([
-            formatProjectMemoryContext(tenantId, projectId),
-            formatOrgLearningContext(tenantId),
-          ]);
+          const allowedProjectIds =
+            !request.isM2M &&
+            request.userRole !== Role.Owner &&
+            request.userRole !== Role.Admin &&
+            userId
+              ? await getUserAllowedProjectIds(tenantId, userId)
+              : undefined;
+
+          const [memoryContext, orgLearningContext] = await tenantContext.run(
+            {
+              ...(tenantContext.getStore() ?? {}),
+              tenantId,
+              userId,
+              allowedProjectIds,
+            },
+            () =>
+              Promise.all([
+                formatProjectMemoryContext(tenantId, projectId),
+                formatOrgLearningContext(tenantId),
+              ]),
+          );
 
           const prompt = buildChatPrompt(
             sanitizedMessage,
@@ -345,67 +372,74 @@ export async function buildApp() {
             });
 
             try {
-              await tenantContext.run({ tenantId, userId }, async () => {
-                const streamResult = await constructionPMAgent.stream(prompt, {
-                  abortSignal: controller.signal,
-                });
-
-                for await (const chunk of streamResult.textStream) {
-                  if (chunk) {
-                    responseText += chunk;
-                    reply.raw.write(
-                      `data: ${JSON.stringify({ type: "token", token: chunk })}\n\n`,
-                    );
-                  }
-                }
-
-                validateOutput(
-                  responseText,
-                  z.string().min(1, "LLM agent output text cannot be empty"),
-                );
-
-                const filterResult = filterOutputContent(responseText);
-                if (filterResult.hasPii || filterResult.hasSecrets) {
-                  app.log.warn(
+              await tenantContext.run(
+                { tenantId, userId, allowedProjectIds },
+                async () => {
+                  const streamResult = await constructionPMAgent.stream(
+                    prompt,
                     {
-                      tenantId,
-                      projectId,
-                      detectedTypes: filterResult.detectedTypes,
-                      matchCount: filterResult.matchCount,
+                      abortSignal: controller.signal,
                     },
-                    "[Guardrail Warning] Sensitive PII or secrets detected and sanitized in streaming chat response",
                   );
-                  responseText = filterResult.filteredText;
-                }
 
-                llmCircuitBreaker.recordSuccess();
-
-                try {
-                  const usage = await streamResult.usage;
-                  if (usage) {
-                    const usageObj = usage as Record<
-                      string,
-                      number | undefined
-                    >;
-                    inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
-                    outputTokens =
-                      usageObj.completionTokens ?? usageObj.outputTokens;
-                    if (
-                      inputTokens !== undefined &&
-                      outputTokens !== undefined
-                    ) {
-                      estimatedCostUsd = Number(
-                        (
-                          inputTokens * 0.00000015 +
-                          outputTokens * 0.0000006
-                        ).toFixed(6),
+                  for await (const chunk of streamResult.textStream) {
+                    if (chunk) {
+                      responseText += chunk;
+                      reply.raw.write(
+                        `data: ${JSON.stringify({ type: "token", token: chunk })}\n\n`,
                       );
                     }
                   }
-                } catch {
-                  // Usage may be unavailable if stream was aborted
-                }
-              });
+
+                  validateOutput(
+                    responseText,
+                    z.string().min(1, "LLM agent output text cannot be empty"),
+                  );
+
+                  const filterResult = filterOutputContent(responseText);
+                  if (filterResult.hasPii || filterResult.hasSecrets) {
+                    app.log.warn(
+                      {
+                        tenantId,
+                        projectId,
+                        detectedTypes: filterResult.detectedTypes,
+                        matchCount: filterResult.matchCount,
+                      },
+                      "[Guardrail Warning] Sensitive PII or secrets detected and sanitized in streaming chat response",
+                    );
+                    responseText = filterResult.filteredText;
+                  }
+
+                  llmCircuitBreaker.recordSuccess();
+
+                  try {
+                    const usage = await streamResult.usage;
+                    if (usage) {
+                      const usageObj = usage as Record<
+                        string,
+                        number | undefined
+                      >;
+                      inputTokens =
+                        usageObj.promptTokens ?? usageObj.inputTokens;
+                      outputTokens =
+                        usageObj.completionTokens ?? usageObj.outputTokens;
+                      if (
+                        inputTokens !== undefined &&
+                        outputTokens !== undefined
+                      ) {
+                        estimatedCostUsd = Number(
+                          (
+                            inputTokens * 0.00000015 +
+                            outputTokens * 0.0000006
+                          ).toFixed(6),
+                        );
+                      }
+                    }
+                  } catch {
+                    // Usage may be unavailable if stream was aborted
+                  }
+                },
+              );
             } catch (err: unknown) {
               errorMsg = (err as Error).message || String(err);
               status = errorMsg.includes("Guardrail")
@@ -524,53 +558,56 @@ export async function buildApp() {
 
           // Cache miss: Execute agent reasoning
           try {
-            await tenantContext.run({ tenantId, userId }, async () => {
-              const response = await constructionPMAgent.generate(prompt, {
-                abortSignal: controller.signal,
-              });
+            await tenantContext.run(
+              { tenantId, userId, allowedProjectIds },
+              async () => {
+                const response = await constructionPMAgent.generate(prompt, {
+                  abortSignal: controller.signal,
+                });
 
-              responseText = response?.text || "";
+                responseText = response?.text || "";
 
-              validateOutput(
-                responseText,
-                z.string().min(1, "LLM agent output text cannot be empty"),
-              );
-
-              const filterResult = filterOutputContent(responseText);
-              if (filterResult.hasPii || filterResult.hasSecrets) {
-                app.log.warn(
-                  {
-                    tenantId,
-                    projectId,
-                    detectedTypes: filterResult.detectedTypes,
-                    matchCount: filterResult.matchCount,
-                  },
-                  "[Guardrail Warning] Sensitive PII or secrets detected and sanitized in chat response",
+                validateOutput(
+                  responseText,
+                  z.string().min(1, "LLM agent output text cannot be empty"),
                 );
-                responseText = filterResult.filteredText;
-              }
 
-              llmCircuitBreaker.recordSuccess();
-
-              if (response && response.usage) {
-                const usageObj = response.usage as Record<
-                  string,
-                  number | undefined
-                >;
-                inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
-                outputTokens =
-                  usageObj.completionTokens ?? usageObj.outputTokens;
-
-                if (inputTokens !== undefined && outputTokens !== undefined) {
-                  estimatedCostUsd = Number(
-                    (
-                      inputTokens * 0.00000015 +
-                      outputTokens * 0.0000006
-                    ).toFixed(6),
+                const filterResult = filterOutputContent(responseText);
+                if (filterResult.hasPii || filterResult.hasSecrets) {
+                  app.log.warn(
+                    {
+                      tenantId,
+                      projectId,
+                      detectedTypes: filterResult.detectedTypes,
+                      matchCount: filterResult.matchCount,
+                    },
+                    "[Guardrail Warning] Sensitive PII or secrets detected and sanitized in chat response",
                   );
+                  responseText = filterResult.filteredText;
                 }
-              }
-            });
+
+                llmCircuitBreaker.recordSuccess();
+
+                if (response && response.usage) {
+                  const usageObj = response.usage as Record<
+                    string,
+                    number | undefined
+                  >;
+                  inputTokens = usageObj.promptTokens ?? usageObj.inputTokens;
+                  outputTokens =
+                    usageObj.completionTokens ?? usageObj.outputTokens;
+
+                  if (inputTokens !== undefined && outputTokens !== undefined) {
+                    estimatedCostUsd = Number(
+                      (
+                        inputTokens * 0.00000015 +
+                        outputTokens * 0.0000006
+                      ).toFixed(6),
+                    );
+                  }
+                }
+              },
+            );
           } catch (err: unknown) {
             errorMsg = (err as Error).message || String(err);
             status = errorMsg.includes("Guardrail")
@@ -675,65 +712,85 @@ export async function buildApp() {
       documentType?: string;
       content: string;
     };
-  }>("/documents/embed", async (request, reply) => {
-    const validatedBody = documentEmbedBodySchema.parse(request.body || {});
-    const tenantId = request.tenantId || validatedBody.tenantId;
-    const { projectId, documentId, documentName, documentType, content } =
-      validatedBody;
+  }>(
+    "/documents/embed",
+    { preHandler: [requireChatRole] },
+    async (request, reply) => {
+      const validatedBody = documentEmbedBodySchema.parse(request.body || {});
+      const tenantId = request.tenantId || validatedBody.tenantId;
+      const { projectId, documentId, documentName, documentType, content } =
+        validatedBody;
 
-    if (!tenantId) {
-      return reply.badRequest("tenantId is required");
-    }
+      if (!tenantId) {
+        return reply.badRequest("tenantId is required");
+      }
 
-    const traceparentHeader = request.headers.traceparent as string | undefined;
-
-    return traceAsync(
-      {
-        name: "http-post-documents-embed",
-        traceparent: traceparentHeader,
-        attributes: {
-          tenantId,
-          projectId: projectId || "none",
-          documentId,
-          documentName,
-        },
-      },
-      async (span) => {
-        reply.header(
-          "traceparent",
-          formatTraceparent(span.traceId, span.spanId),
+      if (projectId) {
+        if (!(await verifyProjectAccess(request, reply, projectId))) {
+          return reply;
+        }
+      } else if (
+        !request.isM2M &&
+        request.userRole !== Role.Owner &&
+        request.userRole !== Role.Admin
+      ) {
+        return reply.forbidden(
+          "Project ID is required for non-admin document ingestion",
         );
+      }
 
-        try {
-          const { chunksIngested } = await ingestDocumentChunks({
+      const traceparentHeader = request.headers.traceparent as
+        | string
+        | undefined;
+
+      return traceAsync(
+        {
+          name: "http-post-documents-embed",
+          traceparent: traceparentHeader,
+          attributes: {
             tenantId,
-            projectId,
+            projectId: projectId || "none",
             documentId,
             documentName,
-            documentType,
-            content,
-          });
-
-          span.attributes.chunksIngested = chunksIngested;
-
-          return {
-            success: true,
-            documentId,
-            chunksIngested,
-            message: `Successfully ingested ${chunksIngested} document vector chunks for RAG retrieval`,
-          };
-        } catch (err: unknown) {
-          app.log.error(
-            { err, tenantId, documentId },
-            "Failed to ingest document chunks for vector search",
+          },
+        },
+        async (span) => {
+          reply.header(
+            "traceparent",
+            formatTraceparent(span.traceId, span.spanId),
           );
-          return reply.internalServerError(
-            "Failed to ingest document embeddings",
-          );
-        }
-      },
-    );
-  });
+
+          try {
+            const { chunksIngested } = await ingestDocumentChunks({
+              tenantId,
+              projectId,
+              documentId,
+              documentName,
+              documentType,
+              content,
+            });
+
+            span.attributes.chunksIngested = chunksIngested;
+
+            return {
+              success: true,
+              documentId,
+              chunksIngested,
+              message: `Successfully ingested ${chunksIngested} document vector chunks for RAG retrieval`,
+            };
+          } catch (err: unknown) {
+            app.log.error(
+              { err, tenantId, documentId },
+              "Failed to ingest document chunks for vector search",
+            );
+            return reply.internalServerError(
+              "Failed to ingest document embeddings",
+            );
+          }
+        },
+      );
+    },
+  );
 
   // Human-in-the-Loop Intelligence Card Approval Endpoint (POST /cards/approve)
   app.post<{
@@ -744,74 +801,103 @@ export async function buildApp() {
       decision: "approve" | "reject";
       notes?: string;
     };
-  }>("/cards/approve", async (request, reply) => {
-    const validatedBody = cardApproveBodySchema.parse(request.body || {});
-    const tenantId = request.tenantId || validatedBody.tenantId;
-    const userId = request.userId || validatedBody.userId;
-    const { cardId, decision, notes } = validatedBody;
+  }>(
+    "/cards/approve",
+    { preHandler: [requireChatRole] },
+    async (request, reply) => {
+      const validatedBody = cardApproveBodySchema.parse(request.body || {});
+      const tenantId = request.tenantId || validatedBody.tenantId;
+      const userId = request.userId || validatedBody.userId;
+      const { cardId, decision, notes } = validatedBody;
 
-    if (!tenantId || !userId) {
-      return reply.badRequest("tenantId and userId are required");
-    }
+      if (!tenantId || !userId) {
+        return reply.badRequest("tenantId and userId are required");
+      }
 
-    const traceparentHeader = request.headers.traceparent as string | undefined;
-
-    return traceAsync(
-      {
-        name: "http-post-cards-approve",
-        traceparent: traceparentHeader,
-        attributes: {
-          tenantId,
-          userId,
-          cardId,
-          decision,
-        },
-      },
-      async (span) => {
-        reply.header(
-          "traceparent",
-          formatTraceparent(span.traceId, span.spanId),
+      if (
+        !request.isM2M &&
+        request.userRole !== Role.Owner &&
+        request.userRole !== Role.Admin
+      ) {
+        const card = await tenantContext.run(
+          { ...(tenantContext.getStore() ?? {}), tenantId, userId },
+          () =>
+            prisma.intelligenceCard.findFirst({
+              where: { id: cardId, tenantId },
+              select: { id: true, projectId: true },
+            }),
         );
 
-        try {
-          const result = await processHumanApproval({
+        if (!card) {
+          return reply.notFound(`IntelligenceCard '${cardId}' not found`);
+        }
+
+        if (!(await verifyProjectAccess(request, reply, card.projectId))) {
+          return reply;
+        }
+      }
+
+      const traceparentHeader = request.headers.traceparent as
+        | string
+        | undefined;
+
+      return traceAsync(
+        {
+          name: "http-post-cards-approve",
+          traceparent: traceparentHeader,
+          attributes: {
             tenantId,
             userId,
             cardId,
             decision,
-            notes,
-          });
-
-          span.attributes.status = result.status;
-
-          return {
-            success: true,
-            cardId: result.cardId,
-            status: result.status,
-            reviewedById: result.reviewedById,
-            reviewedAt: result.reviewedAt,
-            summary: result.summary,
-          };
-        } catch (err: unknown) {
-          const errorMsg = (err as Error).message || String(err);
-          app.log.error(
-            { err, tenantId, cardId },
-            "Failed to process human PM intelligence card approval decision",
+          },
+        },
+        async (span) => {
+          reply.header(
+            "traceparent",
+            formatTraceparent(span.traceId, span.spanId),
           );
 
-          if (errorMsg.includes("not found")) {
-            return reply.notFound(errorMsg);
+          try {
+            const result = await processHumanApproval({
+              tenantId,
+              userId,
+              cardId,
+              decision,
+              notes,
+            });
+
+            span.attributes.status = result.status;
+
+            return {
+              success: true,
+              cardId: result.cardId,
+              status: result.status,
+              reviewedById: result.reviewedById,
+              reviewedAt: result.reviewedAt,
+              summary: result.summary,
+            };
+          } catch (err: unknown) {
+            const errorMsg = (err as Error).message || String(err);
+            app.log.error(
+              { err, tenantId, cardId },
+              "Failed to process human PM intelligence card approval decision",
+            );
+
+            if (errorMsg.includes("not found")) {
+              return reply.notFound(errorMsg);
+            }
+            if (errorMsg.includes("cannot be updated")) {
+              return reply.badRequest(errorMsg);
+            }
+            return reply.internalServerError(
+              "Failed to process card approval decision",
+            );
           }
-          if (errorMsg.includes("cannot be updated")) {
-            return reply.badRequest(errorMsg);
-          }
-          return reply.internalServerError(
-            "Failed to process card approval decision",
-          );
-        }
-      },
-    );
-  });
+        },
+      );
+    },
+  );
 
   // Project AI Health Assessment Endpoint (GET & POST /projects/:projectId/health-assessment)
   app.route<{
@@ -821,6 +907,7 @@ export async function buildApp() {
   }>({
     method: ["GET", "POST"],
     url: "/projects/:projectId/health-assessment",
+    preHandler: [requireChatRole],
     handler: async (request, reply) => {
       const { projectId } = projectHealthAssessmentParamsSchema.parse(
         request.params,
@@ -841,6 +928,10 @@ export async function buildApp() {
 
       if (!tenantId) {
         return reply.badRequest("tenantId is required");
+      }
+
+      if (!(await verifyProjectAccess(request, reply, projectId))) {
+        return reply;
       }
 
       const traceparentHeader = request.headers.traceparent as
@@ -939,5 +1030,11 @@ const isDirectExecution =
   Boolean(process.argv[1]?.endsWith("server.ts"));
 
 if (isDirectExecution) {
-  start();
+  start().catch((err) => {
+    logger.fatal(
+      { err },
+      "[PillarAI] Server startup aborted due to fatal configuration or boot error",
+    );
+    process.exit(1);
+  });
 }

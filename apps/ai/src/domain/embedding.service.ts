@@ -559,6 +559,7 @@ export async function ingestDocumentChunks(
 export interface SearchDocumentsParams {
   tenantId: string;
   projectId?: string;
+  allowedProjectIds?: string[];
   query: string;
   documentType?: string;
   limit?: number;
@@ -585,11 +586,24 @@ export async function searchDocumentVectors(
   const {
     tenantId,
     projectId,
+    allowedProjectIds,
     query,
     documentType,
     limit = 5,
     minScore = 0.05,
   } = params;
+
+  const effectiveAllowedProjectIds =
+    allowedProjectIds ?? tenantContext.getStore()?.allowedProjectIds;
+
+  if (effectiveAllowedProjectIds !== undefined) {
+    if (effectiveAllowedProjectIds.length === 0) {
+      return [];
+    }
+    if (projectId && !effectiveAllowedProjectIds.includes(projectId)) {
+      return [];
+    }
+  }
 
   const queryVector = await generateEmbedding(query, { tenantId, projectId });
 
@@ -615,6 +629,9 @@ export async function searchDocumentVectors(
     if (projectId) {
       sql += ` AND "projectId" = $${paramIndex++}`;
       sqlParams.push(projectId);
+    } else if (effectiveAllowedProjectIds !== undefined) {
+      sql += ` AND "projectId" = ANY($${paramIndex++}::text[])`;
+      sqlParams.push(effectiveAllowedProjectIds);
     }
 
     if (documentType && documentType !== "all") {
@@ -653,7 +670,11 @@ export async function searchDocumentVectors(
 
   // 2. Fallback in-memory search with explicit take limit to prevent silent 500-chunk pagination clamp
   const where: Record<string, unknown> = { tenantId };
-  if (projectId) where.projectId = projectId;
+  if (projectId) {
+    where.projectId = projectId;
+  } else if (effectiveAllowedProjectIds !== undefined) {
+    where.projectId = { in: effectiveAllowedProjectIds };
+  }
   if (documentType && documentType !== "all") {
     where.documentType = documentType;
   }

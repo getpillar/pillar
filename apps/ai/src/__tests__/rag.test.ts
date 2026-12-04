@@ -7,7 +7,7 @@ import {
   searchDocumentVectors,
   DEFAULT_VECTOR_DIMENSION,
 } from "../domain/embedding.service.js";
-import { basePrisma, prisma } from "@pillar/database";
+import { basePrisma, prisma, tenantContext } from "@pillar/database";
 
 describe("Document RAG & Vector Search Unit Tests (Phase 1 Task 1.1)", () => {
   beforeEach(() => {
@@ -301,5 +301,126 @@ describe("Document RAG & Vector Search Unit Tests (Phase 1 Task 1.1)", () => {
         take: 2000, // Explicit limit ensures paginationSafetyMiddleware doesn't silently clamp to 500
       }),
     );
+  });
+
+  describe("SEC-06: Project-Scoped Vector RAG Isolation", () => {
+    it("restricts native pgvector SQL query to allowedProjectIds when projectId is omitted inside user tenantContext", async () => {
+      const queryRawSpy = vi.fn().mockResolvedValueOnce([
+        {
+          documentId: "doc_scoped_1",
+          documentName: "Assigned Project Spec.pdf",
+          documentType: "spec",
+          chunkIndex: 0,
+          content: "Assigned project concrete curing requirement",
+          score: 0.91,
+        },
+      ]);
+
+      vi.spyOn(basePrisma, "$transaction").mockImplementation(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        async (fn: any) =>
+          fn({
+            $executeRaw: vi.fn().mockResolvedValue(1),
+            $queryRawUnsafe: queryRawSpy,
+          }),
+      );
+
+      const results = await tenantContext.run(
+        {
+          tenantId: "tenant_acl",
+          userId: "user_mgr",
+          allowedProjectIds: ["proj_a", "proj_b"],
+        },
+        () =>
+          searchDocumentVectors({
+            tenantId: "tenant_acl",
+            query: "concrete curing",
+            limit: 5,
+          }),
+      );
+
+      expect(results).toHaveLength(1);
+      expect(results[0]?.documentId).toBe("doc_scoped_1");
+      expect(queryRawSpy).toHaveBeenCalledTimes(1);
+      const [sqlQuery, ...sqlParams] = queryRawSpy.mock.calls[0]!;
+      expect(sqlQuery).toContain('"projectId" = ANY($3::text[])');
+      expect(sqlParams[2]).toEqual(["proj_a", "proj_b"]);
+    });
+
+    it("returns empty array immediately when requested projectId is outside allowedProjectIds", async () => {
+      const txSpy = vi.spyOn(basePrisma, "$transaction");
+      const findManySpy = vi.spyOn(prisma.documentEmbedding, "findMany");
+
+      const results = await searchDocumentVectors({
+        tenantId: "tenant_acl",
+        projectId: "proj_unassigned",
+        allowedProjectIds: ["proj_a"],
+        query: "secret budget detail",
+      });
+
+      expect(results).toEqual([]);
+      expect(txSpy).not.toHaveBeenCalled();
+      expect(findManySpy).not.toHaveBeenCalled();
+    });
+
+    it("returns empty array immediately when user has zero allowedProjectIds", async () => {
+      const txSpy = vi.spyOn(basePrisma, "$transaction");
+      const findManySpy = vi.spyOn(prisma.documentEmbedding, "findMany");
+
+      const results = await tenantContext.run(
+        {
+          tenantId: "tenant_acl",
+          userId: "user_no_projects",
+          allowedProjectIds: [],
+        },
+        () =>
+          searchDocumentVectors({
+            tenantId: "tenant_acl",
+            query: "any spec",
+          }),
+      );
+
+      expect(results).toEqual([]);
+      expect(txSpy).not.toHaveBeenCalled();
+      expect(findManySpy).not.toHaveBeenCalled();
+    });
+
+    it("applies projectId IN filter in Prisma fallback when pgvector raw query fails", async () => {
+      const sampleVector = await generateEmbedding("Assigned project fallback");
+
+      vi.spyOn(basePrisma, "$transaction").mockRejectedValueOnce(
+        new Error("pgvector unavailable"),
+      );
+      const findManySpy = vi
+        .spyOn(prisma.documentEmbedding, "findMany")
+        .mockResolvedValueOnce([
+          {
+            documentId: "doc_fb_scoped",
+            documentName: "Assigned.pdf",
+            documentType: "spec",
+            chunkIndex: 0,
+            content: "Assigned project fallback",
+            vector: sampleVector,
+          },
+        ] as unknown as Awaited<
+          ReturnType<typeof prisma.documentEmbedding.findMany>
+        >);
+
+      const results = await searchDocumentVectors({
+        tenantId: "tenant_acl",
+        allowedProjectIds: ["proj_a", "proj_b"],
+        query: "Assigned project fallback",
+      });
+
+      expect(results).toHaveLength(1);
+      expect(findManySpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenantId: "tenant_acl",
+            projectId: { in: ["proj_a", "proj_b"] },
+          }),
+        }),
+      );
+    });
   });
 });

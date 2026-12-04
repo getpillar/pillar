@@ -2,7 +2,12 @@ import crypto from "node:crypto";
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import type { Redis } from "ioredis";
 import { z } from "zod";
-import { authConfig, pillarAIConfig, serverConfig } from "@pillar/config";
+import {
+  authConfig,
+  deriveLegacyPillarAIServiceKey,
+  pillarAIConfig,
+  serverConfig,
+} from "@pillar/config";
 import { prisma, tenantContext } from "@pillar/database";
 import { Role, TTLCache } from "@pillar/shared";
 import { redis, createRedisConnection } from "./redis.js";
@@ -289,6 +294,15 @@ export function verifyM2MServiceKey(providedKey: string): boolean {
     return false;
   }
 
+  // Explicitly reject deterministic JWT-derived keys in production and staging
+  if (
+    (serverConfig.isProd || serverConfig.isStaging) &&
+    authConfig.jwtSecret &&
+    providedKey === deriveLegacyPillarAIServiceKey(authConfig.jwtSecret)
+  ) {
+    return false;
+  }
+
   const providedBuffer = Buffer.from(providedKey);
   const keyBuffer = Buffer.from(serviceKey);
 
@@ -515,11 +529,17 @@ const aiAuthPluginAsync: FastifyPluginAsync = async (fastify) => {
           return reply.unauthorized(message);
         }
 
-        // Subcontractor tokens are restricted to dedicated subcontractor portal
+        // Portal and external non-employee tokens are restricted from AI service routes
         if (decoded.type === "subcontractor") {
           return reply.forbidden(
             "Subcontractor tokens are not allowed on AI service",
           );
+        }
+        if (
+          decoded.type === "customer" ||
+          (decoded.type !== undefined && decoded.type !== "employee")
+        ) {
+          return reply.forbidden("Portal tokens are not allowed on AI service");
         }
 
         request.userId = decoded.sub;
@@ -612,5 +632,117 @@ export async function requireChatRole(
     return reply.forbidden(
       "Insufficient permissions: AI chat requires owner, admin, or manager role",
     );
+  }
+}
+
+/**
+ * Resolves all project IDs the authenticated user is permitted to access
+ * (explicit ProjectMember assignment or project creator) within the tenant.
+ */
+export async function getUserAllowedProjectIds(
+  tenantId: string,
+  userId: string,
+): Promise<string[]> {
+  return tenantContext.run(
+    { ...(tenantContext.getStore() ?? {}), tenantId, userId },
+    async () => {
+      const [memberships, createdProjects] = await Promise.all([
+        prisma.projectMember.findMany({
+          where: {
+            userId,
+            tenantId,
+            deletedAt: null,
+          },
+          select: { projectId: true },
+        }),
+        prisma.project.findMany({
+          where: {
+            createdBy: userId,
+            tenantId,
+            deletedAt: null,
+          },
+          select: { id: true },
+        }),
+      ]);
+
+      return Array.from(
+        new Set([
+          ...memberships.map((m) => m.projectId),
+          ...createdProjects.map((p) => p.id),
+        ]),
+      );
+    },
+  );
+}
+
+/**
+ * Verifies project-level ACL access (ProjectMember or project creator).
+ * M2M service calls and Owner/Admin roles retain tenant-wide access.
+ * Sends 403 Forbidden and returns false when access is denied.
+ */
+export async function verifyProjectAccess(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  projectId: string,
+): Promise<boolean> {
+  if (
+    request.isM2M ||
+    request.userRole === Role.Owner ||
+    request.userRole === Role.Admin
+  ) {
+    return true;
+  }
+
+  const tenantId = request.tenantId;
+  const userId = request.userId;
+
+  if (!tenantId || !userId) {
+    reply.forbidden("Authentication and tenant context required");
+    return false;
+  }
+
+  try {
+    return await tenantContext.run(
+      { ...(tenantContext.getStore() ?? {}), tenantId, userId },
+      async () => {
+        const membership = await prisma.projectMember.findFirst({
+          where: {
+            projectId,
+            tenantId,
+            userId,
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
+
+        if (membership) {
+          return true;
+        }
+
+        const project = await prisma.project.findFirst({
+          where: {
+            id: projectId,
+            tenantId,
+            createdBy: userId,
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
+
+        if (project) {
+          return true;
+        }
+
+        reply.forbidden("You do not have access to this project");
+        return false;
+      },
+    );
+  } catch (error) {
+    logger.error(
+      { error, tenantId, projectId, userId },
+      "[PillarAI Auth] Error verifying project-level access",
+    );
+    reply.forbidden("Unable to verify project access");
+    return false;
   }
 }

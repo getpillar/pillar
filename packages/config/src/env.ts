@@ -109,7 +109,10 @@ export const envSchema = z
         .optional(),
     ),
     PILLAR_AI_MAX_CONCURRENT_PER_TENANT: z.coerce.number().default(5),
-    PILLAR_AI_SERVICE_KEY: z.string().optional(),
+    PILLAR_AI_SERVICE_KEY: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
 
     // Stripe Billing & Subscriptions
     STRIPE_SECRET_KEY: z.string().optional(),
@@ -223,15 +226,60 @@ export const envSchema = z
             "COOKIE_SECRET must be at least 32 characters in production and staging",
         });
       }
-      if (
-        data.PILLAR_AI_SERVICE_KEY &&
-        data.PILLAR_AI_SERVICE_KEY === data.JWT_SECRET
-      ) {
+      if (data.PILLAR_AI_ENABLED && !data.PILLAR_AI_SERVICE_KEY) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["PILLAR_AI_SERVICE_KEY"],
-          message: "PILLAR_AI_SERVICE_KEY must not reuse JWT_SECRET",
+          message:
+            "PILLAR_AI_SERVICE_KEY is required in production and staging when PILLAR_AI_ENABLED is true",
         });
+      }
+      if (data.PILLAR_AI_SERVICE_KEY) {
+        const lowerServiceKey = data.PILLAR_AI_SERVICE_KEY.toLowerCase();
+        const INSECURE_SERVICE_KEY_PATTERNS = [
+          "change-in-production",
+          "development-secret",
+          "your-super-secret",
+          "changeme",
+          "placeholder",
+          "default-secret",
+        ];
+        if (data.PILLAR_AI_SERVICE_KEY === data.JWT_SECRET) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["PILLAR_AI_SERVICE_KEY"],
+            message: "PILLAR_AI_SERVICE_KEY must not reuse JWT_SECRET",
+          });
+        } else if (
+          data.PILLAR_AI_SERVICE_KEY ===
+          deriveLegacyPillarAIServiceKey(data.JWT_SECRET)
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["PILLAR_AI_SERVICE_KEY"],
+            message:
+              "PILLAR_AI_SERVICE_KEY must not use a deterministic key derived from JWT_SECRET",
+          });
+        } else if (data.PILLAR_AI_SERVICE_KEY.length < 32) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["PILLAR_AI_SERVICE_KEY"],
+            message:
+              "PILLAR_AI_SERVICE_KEY must be at least 32 characters in production and staging",
+          });
+        } else if (
+          INSECURE_SERVICE_KEY_PATTERNS.some((pattern) =>
+            lowerServiceKey.includes(pattern),
+          ) ||
+          /^(.)\1+$/.test(data.PILLAR_AI_SERVICE_KEY)
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["PILLAR_AI_SERVICE_KEY"],
+            message:
+              "PILLAR_AI_SERVICE_KEY must be a cryptographically secure key and cannot use placeholder, default, or repeating values in production and staging",
+          });
+        }
       }
       if (data.STORAGE_SIGNING_SECRET) {
         if (data.STORAGE_SIGNING_SECRET.length < 32) {
@@ -618,6 +666,41 @@ export function resolvePillarAIUrl(config: {
   return `http://${host}:${config.PILLAR_AI_PORT}`;
 }
 
+/**
+ * Computes the legacy development/test HMAC-derived M2M key from JWT_SECRET.
+ * Used exclusively as a local non-production fallback and for validating that
+ * production/staging environments never deploy with a JWT-derived key.
+ */
+export function deriveLegacyPillarAIServiceKey(jwtSecret: string): string {
+  return crypto
+    .createHmac("sha256", jwtSecret)
+    .update("pillar-ai-m2m-key")
+    .digest("hex");
+}
+
+/**
+ * Resolves the PillarAI internal M2M service key:
+ * - In `production` / `staging`, NEVER derives a deterministic fallback from JWT_SECRET.
+ *   Returns an explicit `PILLAR_AI_SERVICE_KEY` or empty string (forcing startup/config rejection when enabled).
+ * - In `development` / `test`, allows an explicit key or a local HMAC fallback for developer ergonomics.
+ */
+export function resolvePillarAIServiceKey(config: {
+  PILLAR_AI_SERVICE_KEY?: string;
+  JWT_SECRET: string;
+  NODE_ENV: string;
+}): string {
+  if (
+    config.PILLAR_AI_SERVICE_KEY &&
+    config.PILLAR_AI_SERVICE_KEY.trim() !== ""
+  ) {
+    return config.PILLAR_AI_SERVICE_KEY;
+  }
+  if (config.NODE_ENV === "production" || config.NODE_ENV === "staging") {
+    return "";
+  }
+  return deriveLegacyPillarAIServiceKey(config.JWT_SECRET);
+}
+
 /** PillarAI Configuration */
 export const pillarAIConfig = Object.freeze({
   enabled: parsed.PILLAR_AI_ENABLED,
@@ -632,12 +715,7 @@ export const pillarAIConfig = Object.freeze({
   port: parsed.PILLAR_AI_PORT,
   url: resolvePillarAIUrl(parsed),
   maxConcurrentPerTenant: parsed.PILLAR_AI_MAX_CONCURRENT_PER_TENANT,
-  serviceKey:
-    parsed.PILLAR_AI_SERVICE_KEY ||
-    crypto
-      .createHmac("sha256", parsed.JWT_SECRET)
-      .update("pillar-ai-m2m-key")
-      .digest("hex"),
+  serviceKey: resolvePillarAIServiceKey(parsed),
 });
 
 /** Database backup & disaster recovery settings (Track 1.1) */

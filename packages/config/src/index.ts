@@ -18,6 +18,8 @@ export {
   emailConfig,
   pillarAIConfig,
   resolvePillarAIUrl,
+  resolvePillarAIServiceKey,
+  deriveLegacyPillarAIServiceKey,
   backupConfig,
   stripeConfig,
   storageSecurityConfig,
