@@ -146,8 +146,14 @@ export async function checkTenantRateLimit(
   };
 }
 
+export function getResetAtRedisKey(tenantId: string, monthKey: string): string {
+  return `pillar-ai:budget:reset_at:${tenantId}:${monthKey}`;
+}
+
 /**
  * Checks whether the tenant has remaining token and spend budget for the current month.
+ * Always consults PostgreSQL AITenantBudget for configured limits and overrides even when
+ * Redis usage counters already exist, syncing any DB overrides back into Redis.
  */
 export async function checkTenantBudget(
   tenantId: string,
@@ -165,59 +171,136 @@ export async function checkTenantBudget(
   const monthKey = getCurrentMonthKey();
   const tokensKey = getTokensRedisKey(tenantId, monthKey);
   const spendKey = getSpendRedisKey(tenantId, monthKey);
+  const resetAtKey = getResetAtRedisKey(tenantId, monthKey);
 
   let currentTokens = 0;
   let currentSpendUsd = 0;
   let tokenBudget = DEFAULT_MONTHLY_TOKEN_BUDGET;
   let spendCapUsd = DEFAULT_MONTHLY_SPEND_CAP_USD;
 
+  let dbBudget: {
+    monthlyTokenBudget: number;
+    monthlySpendCapUsd: unknown;
+    currentMonthTokensUsed: number;
+    currentMonthSpendUsd: unknown;
+    resetAt?: Date | string;
+  } | null = null;
+
+  try {
+    dbBudget = await prisma.aITenantBudget.findUnique({
+      where: { tenantId },
+    });
+  } catch {
+    // DB unmigrated or unavailable
+  }
+
+  if (dbBudget) {
+    tokenBudget = dbBudget.monthlyTokenBudget;
+    spendCapUsd = Number(dbBudget.monthlySpendCapUsd);
+  }
+
+  const dbTokens = dbBudget ? dbBudget.currentMonthTokensUsed : 0;
+  const dbSpendUsd = dbBudget ? Number(dbBudget.currentMonthSpendUsd) : 0;
+  const dbResetAtIso = dbBudget?.resetAt
+    ? new Date(dbBudget.resetAt).toISOString()
+    : undefined;
+
   if (isRedisReady()) {
     try {
-      const [cachedTokens, cachedSpend] = await Promise.all([
+      const [cachedTokens, cachedSpend, cachedResetAt] = await Promise.all([
         redis.get(tokensKey),
         redis.get(spendKey),
+        redis.get(resetAtKey),
       ]);
 
-      if (cachedTokens !== null && cachedSpend !== null) {
-        currentTokens = parseInt(cachedTokens, 10) || 0;
-        currentSpendUsd = parseFloat(cachedSpend) || 0;
-      } else {
-        // Warm from DB if available
-        try {
-          const dbBudget = await prisma.aITenantBudget.findUnique({
-            where: { tenantId },
-          });
+      const resetOccurred = Boolean(
+        dbBudget &&
+        dbResetAtIso &&
+        cachedResetAt &&
+        cachedResetAt !== dbResetAtIso,
+      );
 
-          if (dbBudget) {
-            tokenBudget = dbBudget.monthlyTokenBudget;
-            spendCapUsd = Number(dbBudget.monthlySpendCapUsd);
-            currentTokens = dbBudget.currentMonthTokensUsed;
-            currentSpendUsd = Number(dbBudget.currentMonthSpendUsd);
+      if (cachedTokens !== null && cachedSpend !== null && !resetOccurred) {
+        const redisTokens = parseInt(cachedTokens, 10) || 0;
+        const redisSpendUsd = parseFloat(cachedSpend) || 0;
 
-            await Promise.all([
-              redis.set(tokensKey, currentTokens, "EX", MONTH_TTL_SECONDS),
-              redis.set(
-                spendKey,
-                currentSpendUsd.toFixed(6),
-                "EX",
-                MONTH_TTL_SECONDS,
-              ),
-            ]);
-          }
-        } catch {
-          // DB unmigrated or unavailable
+        currentTokens = dbBudget
+          ? Math.max(redisTokens, dbTokens)
+          : redisTokens;
+        currentSpendUsd = dbBudget
+          ? Math.max(redisSpendUsd, dbSpendUsd)
+          : redisSpendUsd;
+
+        const redisUpdates: Promise<unknown>[] = [];
+        if (dbBudget && currentTokens > redisTokens) {
+          redisUpdates.push(
+            redis.set(tokensKey, currentTokens, "EX", MONTH_TTL_SECONDS),
+          );
         }
+        if (dbBudget && currentSpendUsd > redisSpendUsd) {
+          redisUpdates.push(
+            redis.set(
+              spendKey,
+              currentSpendUsd.toFixed(6),
+              "EX",
+              MONTH_TTL_SECONDS,
+            ),
+          );
+        }
+        if (dbResetAtIso && !cachedResetAt) {
+          redisUpdates.push(
+            redis.set(resetAtKey, dbResetAtIso, "EX", MONTH_TTL_SECONDS),
+          );
+        }
+        if (redisUpdates.length > 0) {
+          await Promise.all(redisUpdates);
+        }
+      } else if (dbBudget) {
+        // Warm or apply authoritative DB reset to Redis
+        currentTokens = dbTokens;
+        currentSpendUsd = dbSpendUsd;
+        const warmWrites: Promise<unknown>[] = [
+          redis.set(tokensKey, currentTokens, "EX", MONTH_TTL_SECONDS),
+          redis.set(
+            spendKey,
+            currentSpendUsd.toFixed(6),
+            "EX",
+            MONTH_TTL_SECONDS,
+          ),
+        ];
+        if (dbResetAtIso) {
+          warmWrites.push(
+            redis.set(resetAtKey, dbResetAtIso, "EX", MONTH_TTL_SECONDS),
+          );
+        }
+        await Promise.all(warmWrites);
       }
     } catch (err) {
       logger.error(
         { err, tenantId },
         "[TenantBudget] Error reading budget from Redis; falling back to in-memory",
       );
+      currentTokens = Math.max(
+        inMemoryTokenUsage.get(tokensKey) || 0,
+        dbTokens,
+      );
+      currentSpendUsd = Math.max(
+        inMemorySpendUsage.get(spendKey) || 0,
+        dbSpendUsd,
+      );
     }
   } else {
-    // Read from in-memory fallback
-    currentTokens = inMemoryTokenUsage.get(tokensKey) || 0;
-    currentSpendUsd = inMemorySpendUsage.get(spendKey) || 0;
+    // Read from in-memory fallback and reconcile with DB overrides
+    const memTokens = inMemoryTokenUsage.get(tokensKey) || 0;
+    const memSpendUsd = inMemorySpendUsage.get(spendKey) || 0;
+    currentTokens = dbBudget ? Math.max(memTokens, dbTokens) : memTokens;
+    currentSpendUsd = dbBudget
+      ? Math.max(memSpendUsd, dbSpendUsd)
+      : memSpendUsd;
+    if (dbBudget) {
+      inMemoryTokenUsage.set(tokensKey, currentTokens);
+      inMemorySpendUsage.set(spendKey, currentSpendUsd);
+    }
   }
 
   // Check token budget threshold
@@ -381,6 +464,7 @@ export async function resetTenantBudget(tenantId: string): Promise<void> {
   const monthKey = getCurrentMonthKey();
   const tokensKey = getTokensRedisKey(tenantId, monthKey);
   const spendKey = getSpendRedisKey(tenantId, monthKey);
+  const resetAtKey = getResetAtRedisKey(tenantId, monthKey);
 
   inMemoryTokenUsage.delete(tokensKey);
   inMemorySpendUsage.delete(spendKey);
@@ -394,7 +478,11 @@ export async function resetTenantBudget(tenantId: string): Promise<void> {
 
   if (isRedisReady()) {
     try {
-      await Promise.all([redis.del(tokensKey), redis.del(spendKey)]);
+      await Promise.all([
+        redis.del(tokensKey),
+        redis.del(spendKey),
+        redis.del(resetAtKey),
+      ]);
     } catch {
       // ignore
     }
