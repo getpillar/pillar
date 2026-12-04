@@ -61,7 +61,14 @@ export const evmRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
 
       try {
-        const result = await getPortfolioEVMMetrics(tenantId);
+        const isAdmin =
+          request.userRole === Role.Owner || request.userRole === Role.Admin;
+        const result = isAdmin
+          ? await getPortfolioEVMMetrics(tenantId)
+          : await getPortfolioEVMMetrics(tenantId, {
+              userId: request.userId,
+              userRole: request.userRole,
+            });
         return sendSuccess(reply, result.data);
       } catch (error: unknown) {
         return sendBadRequest(

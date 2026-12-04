@@ -60,6 +60,8 @@ export const projectRoutes: FastifyPluginAsync = async (fastify) => {
         includeArchived,
         page,
         limit,
+        userId: request.userId,
+        userRole: request.userRole,
       });
 
       const paginationMeta =

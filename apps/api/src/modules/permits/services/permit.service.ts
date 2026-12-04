@@ -1,5 +1,9 @@
 import { prisma, type Prisma } from "@pillar/database";
 import { calculatePermitStatus } from "@/modules/permits/domain/permit.rules.js";
+import {
+  resolveRestrictedProjectIds,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 import type {
   CreatePermitInput,
   UpdatePermitInput,
@@ -255,6 +259,7 @@ export const deletePermit = async (id: string, tenantId: string) => {
 export const getExpiringPermits = async (
   tenantId: string,
   query: ExpiringPermitQueryInput = {},
+  accessScope?: ProjectAccessScope,
 ) => {
   const days = Math.min(365, Math.max(1, Number(query.days) || 60));
   const page = Math.max(1, Number(query.page) || 1);
@@ -264,11 +269,19 @@ export const getExpiringPermits = async (
   const now = new Date();
   const thresholdDate = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
 
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+
   const where: Prisma.PermitWhereInput = {
     tenantId,
     status: "approved",
     expiresAt: { lte: thresholdDate },
     deletedAt: null,
+    ...(allowedProjectIds !== undefined && {
+      projectId: { in: allowedProjectIds },
+    }),
   };
 
   const [expiring, total] = await Promise.all([

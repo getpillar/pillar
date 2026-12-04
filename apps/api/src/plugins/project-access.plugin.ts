@@ -17,8 +17,6 @@ const PUBLIC_PREFIXES = [
   "/client/portal",
   "/api/v1/client/view",
   "/client/view",
-  "/api/v1/client",
-  "/client",
   "/api/v1/customer",
   "/customer",
   "/api/v1/sub-portal",
@@ -180,6 +178,94 @@ export const ENTITY_RESOLVERS: Record<string, EntityProjectResolver> = {
     });
     return res?.projectId ?? null;
   },
+  expenses: async (id, tenantId) => {
+    const res = await prisma.expense.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  budget: async (id, tenantId) => {
+    const res = await prisma.budgetItem.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "lien-waivers": async (id, tenantId) => {
+    const res = await prisma.lienWaiver.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  retainage: async (id, tenantId) => {
+    const res = await prisma.retainageRecord.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "bim-models": async (id, tenantId) => {
+    const res = await prisma.bimModel.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "fuel-logs": async (id, tenantId) => {
+    const res = await prisma.fuelLog.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "mileage-logs": async (id, tenantId) => {
+    const res = await prisma.mileageLog.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "tool-box-talks": async (id, tenantId) => {
+    const res = await prisma.toolBoxTalk.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  "insurance-certificates": async (id, tenantId) => {
+    const res = await prisma.insuranceCertificate.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { projectId: true },
+    });
+    return res?.projectId ?? null;
+  },
+  approvals: async (id, tenantId) => {
+    const res = await prisma.documentApproval.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { document: { select: { projectId: true } } },
+    });
+    return res?.document?.projectId ?? null;
+  },
+  pins: async (id, tenantId) => {
+    const res = await prisma.blueprintPin.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: {
+        documentVersion: {
+          select: { document: { select: { projectId: true } } },
+        },
+      },
+    });
+    return res?.documentVersion?.document?.projectId ?? null;
+  },
+  "document-versions": async (id, tenantId) => {
+    const res = await prisma.documentVersion.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      select: { document: { select: { projectId: true } } },
+    });
+    return res?.document?.projectId ?? null;
+  },
 };
 
 export async function resolveEntityProjectId(
@@ -326,20 +412,95 @@ const projectAccessPluginAsync: FastifyPluginAsync = async (fastify) => {
       }
     }
 
-    // E. Route parameter: :id when the route targets an entity belonging to a project
+    // E. Route parameter resolution for project-scoped nested entities (:id, :documentId, :documentVersionId, :cardId)
     if (
       !projectId &&
-      typeof params.id === "string" &&
-      uuidSchema.safeParse(params.id).success &&
       request.userRole !== Role.Owner &&
       request.userRole !== Role.Admin
     ) {
-      const routePattern = request.routeOptions?.url || pathname;
-      const entityType = detectEntityType(routePattern, pathname);
-      if (entityType) {
+      if (
+        typeof params.documentId === "string" &&
+        uuidSchema.safeParse(params.documentId).success
+      ) {
         const resolved = await resolveEntityProjectId(
-          entityType,
-          params.id,
+          "documents",
+          params.documentId,
+          request.tenantId,
+        );
+        if (resolved) {
+          projectId = resolved;
+        }
+      } else if (
+        typeof params.documentVersionId === "string" &&
+        uuidSchema.safeParse(params.documentVersionId).success
+      ) {
+        const resolved = await resolveEntityProjectId(
+          "document-versions",
+          params.documentVersionId,
+          request.tenantId,
+        );
+        if (resolved) {
+          projectId = resolved;
+        }
+      } else if (
+        typeof params.cardId === "string" &&
+        uuidSchema.safeParse(params.cardId).success
+      ) {
+        const card = await prisma.intelligenceCard.findFirst({
+          where: { id: params.cardId, tenantId: request.tenantId },
+          select: { projectId: true },
+        });
+        if (card?.projectId) {
+          projectId = card.projectId;
+        }
+      } else if (
+        typeof params.id === "string" &&
+        uuidSchema.safeParse(params.id).success
+      ) {
+        const routePattern = request.routeOptions?.url || pathname;
+        const entityType = detectEntityType(routePattern, pathname);
+        if (entityType) {
+          const resolved = await resolveEntityProjectId(
+            entityType,
+            params.id,
+            request.tenantId,
+          );
+          if (resolved) {
+            projectId = resolved;
+          }
+        }
+      }
+    }
+
+    // F. Resolve body documentId / documentVersionId when body omitted projectId
+    if (
+      !projectId &&
+      request.body &&
+      typeof request.body === "object" &&
+      !Array.isArray(request.body) &&
+      request.userRole !== Role.Owner &&
+      request.userRole !== Role.Admin
+    ) {
+      const bodyObj = request.body as Record<string, unknown>;
+      if (
+        typeof bodyObj.documentId === "string" &&
+        uuidSchema.safeParse(bodyObj.documentId).success
+      ) {
+        const resolved = await resolveEntityProjectId(
+          "documents",
+          bodyObj.documentId,
+          request.tenantId,
+        );
+        if (resolved) {
+          projectId = resolved;
+        }
+      } else if (
+        typeof bodyObj.documentVersionId === "string" &&
+        uuidSchema.safeParse(bodyObj.documentVersionId).success
+      ) {
+        const resolved = await resolveEntityProjectId(
+          "document-versions",
+          bodyObj.documentVersionId,
           request.tenantId,
         );
         if (resolved) {

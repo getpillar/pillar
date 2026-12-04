@@ -50,10 +50,18 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
         request.query ?? {},
       );
 
-      const result = await InsuranceCertificateService.getInsuranceCertificates(
-        tenantId,
-        query,
-      );
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await InsuranceCertificateService.getInsuranceCertificates(
+            tenantId,
+            query,
+          )
+        : await InsuranceCertificateService.getInsuranceCertificates(
+            tenantId,
+            query,
+            { userId: request.userId, userRole: request.userRole },
+          );
 
       return reply.status(200).send({
         success: true,
@@ -195,11 +203,18 @@ export const insuranceCertificateRoutes: FastifyPluginAsync = async (
       const tenantId = requireTenantId(request);
       const query = paginationQuerySchema.parse(request.query ?? {});
 
-      const result =
-        await InsuranceCertificateService.getExpiringInsuranceCertificates(
-          tenantId,
-          query,
-        );
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await InsuranceCertificateService.getExpiringInsuranceCertificates(
+            tenantId,
+            query,
+          )
+        : await InsuranceCertificateService.getExpiringInsuranceCertificates(
+            tenantId,
+            query,
+            { userId: request.userId, userRole: request.userRole },
+          );
 
       return reply.status(200).send({
         success: true,

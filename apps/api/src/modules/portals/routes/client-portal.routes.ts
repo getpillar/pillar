@@ -7,7 +7,7 @@ import {
 } from "@/modules/portals/schemas/client-portal.schema.js";
 import * as ClientPortalService from "@/modules/portals/services/client-portal.service.js";
 import { Role } from "@pillar/shared";
-import { requireRoles } from "@/plugins/rbac.plugin.js";
+import { requireProjectAccess, requireRoles } from "@/plugins/rbac.plugin.js";
 import {
   requireTenant,
   requireUser,
@@ -43,6 +43,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requireProjectAccess(),
       ],
       schema: {
         tags: clientPortalTags,
@@ -76,6 +77,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requireProjectAccess(),
       ],
       schema: {
         tags: clientPortalTags,
@@ -101,6 +103,7 @@ export const clientPortalRoutes: FastifyPluginAsync = async (fastify) => {
         requireTenant,
         requireUser,
         requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+        requireProjectAccess(),
       ],
       schema: {
         tags: clientPortalTags,

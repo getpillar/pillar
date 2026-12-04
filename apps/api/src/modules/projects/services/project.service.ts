@@ -6,6 +6,11 @@ import type {
   UpdateProjectDTO,
 } from "@/modules/projects/schemas/project.schema.js";
 import { cacheService } from "@/plugins/cache.plugin.js";
+import {
+  getScopeCacheSuffix,
+  resolveRestrictedProjectIds,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 
 const TERMINAL_PO_STATUSES = ["closed", "void"];
 
@@ -88,8 +93,28 @@ export const getProjects = async (params: {
   includeArchived?: boolean;
   page: number;
   limit: number;
+  userId?: string;
+  userRole?: ProjectAccessScope["userRole"];
+  allowedProjectIds?: string[];
 }) => {
-  const { tenantId, status, search, includeArchived, page, limit } = params;
+  const {
+    tenantId,
+    status,
+    search,
+    includeArchived,
+    page,
+    limit,
+    userId,
+    userRole,
+    allowedProjectIds: explicitAllowedProjectIds,
+  } = params;
+
+  const accessScope: ProjectAccessScope | undefined =
+    userId !== undefined ||
+    userRole !== undefined ||
+    explicitAllowedProjectIds !== undefined
+      ? { userId, userRole, allowedProjectIds: explicitAllowedProjectIds }
+      : undefined;
 
   const cacheKey = cacheService.generateListCacheKey("projects", tenantId, {
     status,
@@ -97,15 +122,24 @@ export const getProjects = async (params: {
     includeArchived,
     page,
     limit,
+    scope: getScopeCacheSuffix(accessScope),
   });
   const cached = await cacheService.get(cacheKey);
   if (cached) {
     return cached;
   }
 
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+
   const where: Prisma.ProjectWhereInput = {
     tenantId,
     deletedAt: null,
+    ...(allowedProjectIds !== undefined && {
+      id: { in: allowedProjectIds },
+    }),
     ...(status
       ? { status }
       : !includeArchived

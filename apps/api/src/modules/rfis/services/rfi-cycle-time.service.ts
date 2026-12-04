@@ -1,5 +1,10 @@
 import { prisma } from "@pillar/database";
 import { notifyUsers } from "@/common/integrations/notifications.js";
+import {
+  resolveRestrictedProjectIds,
+  resolveScopedProjectFilter,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 import type {
   CycleTimeIntelligenceResponse,
   CycleTimeMetrics,
@@ -28,14 +33,24 @@ const ALL_BALL_IN_COURT_PARTIES: BallInCourt[] = [
 export const getCycleTimeIntelligence = async (
   tenantId: string,
   projectId?: string,
+  accessScope?: ProjectAccessScope,
 ): Promise<{ data: CycleTimeIntelligenceResponse }> => {
   const now = new Date();
 
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+  const projectFilter = resolveScopedProjectFilter(
+    projectId,
+    allowedProjectIds,
+  );
+
   const rfiWhere: Record<string, unknown> = { tenantId, deletedAt: null };
   const submittalWhere: Record<string, unknown> = { tenantId, deletedAt: null };
-  if (projectId) {
-    rfiWhere.projectId = projectId;
-    submittalWhere.projectId = projectId;
+  if (projectFilter !== undefined) {
+    rfiWhere.projectId = projectFilter;
+    submittalWhere.projectId = projectFilter;
   }
 
   const [rfis, submittals] = await Promise.all([

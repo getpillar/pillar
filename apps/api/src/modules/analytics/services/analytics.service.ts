@@ -9,6 +9,11 @@ import { stringify } from "csv-stringify/sync";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import { sanitizeRecordForCsv } from "@/common/utils/csv.util.js";
 import { runWithDbTimeout } from "@/common/utils/db-timeout.util.js";
+import {
+  getScopeCacheSuffix,
+  resolveRestrictedProjectIds,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 
 const withTimeout = <T>(
   promise: Promise<T>,
@@ -44,12 +49,29 @@ const withTimeout = <T>(
 
 export const ANALYTICS_CACHE_TTL_SECONDS = 900; // 15 minutes for executive analytics dashboards
 
-export const getAnalyticsSummary = async (tenantId: string) => {
-  const cacheKey = `analytics:${tenantId}:summary`;
+export const getAnalyticsSummary = async (
+  tenantId: string,
+  accessScope?: ProjectAccessScope,
+) => {
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
+  const cacheKey =
+    allowedProjectIds === undefined
+      ? `analytics:${tenantId}:summary`
+      : `analytics:${tenantId}:summary:${getScopeCacheSuffix(accessScope)}`;
   const cached = await cacheService.get(cacheKey);
   if (cached) {
     return { data: cached as Record<string, unknown> };
   }
+
+  const projectFilter =
+    allowedProjectIds !== undefined
+      ? { projectId: { in: allowedProjectIds } }
+      : {};
+  const projectIdFilter =
+    allowedProjectIds !== undefined ? { id: { in: allowedProjectIds } } : {};
 
   const now = new Date();
 
@@ -57,7 +79,7 @@ export const getAnalyticsSummary = async (tenantId: string) => {
   const criticalQueries = runWithDbTimeout(10000, (db) =>
     Promise.all([
       db.project.findMany({
-        where: { tenantId, deletedAt: null },
+        where: { tenantId, deletedAt: null, ...projectIdFilter },
         select: {
           id: true,
           name: true,
@@ -70,32 +92,32 @@ export const getAnalyticsSummary = async (tenantId: string) => {
       }),
       db.budgetItem.groupBy({
         by: ["projectId"],
-        where: { tenantId, deletedAt: null },
+        where: { tenantId, deletedAt: null, ...projectFilter },
         _sum: { estimatedCost: true, actualCost: true },
       }),
       db.budgetItem.groupBy({
         by: ["status"],
-        where: { tenantId, deletedAt: null },
+        where: { tenantId, deletedAt: null, ...projectFilter },
         _count: true,
       }),
       db.task.groupBy({
         by: ["projectId", "status"],
-        where: { tenantId, deletedAt: null },
+        where: { tenantId, deletedAt: null, ...projectFilter },
         _count: true,
       }),
       db.budgetItem.groupBy({
         by: ["category"],
-        where: { tenantId, deletedAt: null },
+        where: { tenantId, deletedAt: null, ...projectFilter },
         _sum: { estimatedCost: true, actualCost: true },
       }),
       db.expense.groupBy({
         by: ["category"],
-        where: { tenantId, deletedAt: null },
+        where: { tenantId, deletedAt: null, ...projectFilter },
         _sum: { amount: true },
         _count: true,
       }),
       db.expense.findMany({
-        where: { tenantId, deletedAt: null },
+        where: { tenantId, deletedAt: null, ...projectFilter },
         select: {
           id: true,
           description: true,
@@ -117,6 +139,7 @@ export const getAnalyticsSummary = async (tenantId: string) => {
       db.task.count({
         where: {
           tenantId,
+          ...projectFilter,
           status: { not: "completed" },
           dueDate: { lt: now },
           deletedAt: null,
@@ -125,6 +148,7 @@ export const getAnalyticsSummary = async (tenantId: string) => {
       db.rFI.findMany({
         where: {
           tenantId,
+          ...projectFilter,
           status: { notIn: ["closed", "void", "answered"] },
           deletedAt: null,
         },
@@ -136,6 +160,7 @@ export const getAnalyticsSummary = async (tenantId: string) => {
       db.safetyIncident.findMany({
         where: {
           tenantId,
+          ...projectFilter,
           status: { notIn: ["resolved", "closed"] },
         },
         select: {
@@ -335,6 +360,12 @@ export const invalidateAnalyticsSummary = async (
   tenantId: string,
 ): Promise<void> => {
   await cacheService.del(`analytics:${tenantId}:summary`);
+  if (typeof cacheService.invalidateByTenantAndPattern === "function") {
+    await cacheService.invalidateByTenantAndPattern(
+      tenantId,
+      `analytics:${tenantId}:summary:*`,
+    );
+  }
 };
 
 export const getSubcontractorPerformance = async (tenantId: string) => {
@@ -534,9 +565,10 @@ const ANALYTICS_EXPORT_MAX_ROWS = 10_000;
 export async function* streamAnalyticsExport(
   tenantId: string,
   type: "portfolio" | "expenses" | "subcontractors",
+  accessScope?: ProjectAccessScope,
 ): AsyncGenerator<string> {
   if (type === "portfolio") {
-    const summary = await getAnalyticsSummary(tenantId);
+    const summary = await getAnalyticsSummary(tenantId, accessScope);
     const records = (
       summary.data.projectBreakdown as AnalyticsProjectSummary[]
     ).map((p) =>
@@ -575,6 +607,10 @@ export async function* streamAnalyticsExport(
   }
 
   if (type === "expenses") {
+    const allowedProjectIds = await resolveRestrictedProjectIds(
+      tenantId,
+      accessScope,
+    );
     let cursorId: string | undefined;
     let exportedRows = 0;
     let isFirstBatch = true;
@@ -587,7 +623,13 @@ export async function* streamAnalyticsExport(
 
       const batch = await runWithDbTimeout(15000, (db) =>
         db.expense.findMany({
-          where: { tenantId, deletedAt: null },
+          where: {
+            tenantId,
+            deletedAt: null,
+            ...(allowedProjectIds !== undefined && {
+              projectId: { in: allowedProjectIds },
+            }),
+          },
           include: { project: { select: { name: true } } },
           orderBy: [{ expenseDate: "desc" }, { id: "desc" }],
           take: takeCount,
@@ -643,9 +685,14 @@ export async function* streamAnalyticsExport(
 export const exportAnalytics = async (
   tenantId: string,
   type: "portfolio" | "expenses" | "subcontractors",
+  accessScope?: ProjectAccessScope,
 ): Promise<string> => {
   const chunks: string[] = [];
-  for await (const chunk of streamAnalyticsExport(tenantId, type)) {
+  for await (const chunk of streamAnalyticsExport(
+    tenantId,
+    type,
+    accessScope,
+  )) {
     chunks.push(chunk);
   }
   return chunks.join("");

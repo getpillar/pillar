@@ -87,6 +87,70 @@ export const generateProjectAccessCacheKey = (
   userId: string,
 ): string => `project-access:${tenantId}:${projectId}:${userId}`;
 
+export interface ProjectAccessScope {
+  userId?: string;
+  userRole?: Role | string;
+  allowedProjectIds?: string[];
+}
+
+/**
+ * Resolves the restricted set of project IDs for non-Owner/non-Admin users.
+ * Returns `undefined` when caller has tenant-wide visibility (Owner/Admin or no scope passed),
+ * or `[]` (fail closed) if a non-admin caller is missing `userId`.
+ */
+export async function resolveRestrictedProjectIds(
+  tenantId: string,
+  scope?: ProjectAccessScope,
+): Promise<string[] | undefined> {
+  if (!scope) {
+    return undefined;
+  }
+  if (scope.allowedProjectIds !== undefined) {
+    return scope.allowedProjectIds;
+  }
+  if (scope.userRole === Role.Owner || scope.userRole === Role.Admin) {
+    return undefined;
+  }
+  if (!scope.userId) {
+    return [];
+  }
+  return getUserAllowedProjectIds(tenantId, scope.userId);
+}
+
+/**
+ * Computes a Prisma `projectId` filter respecting both an optional requested projectId
+ * and a restricted user's allowed project IDs.
+ */
+export function resolveScopedProjectFilter(
+  requestedProjectId: string | undefined,
+  allowedProjectIds: string[] | undefined,
+): string | { in: string[] } | undefined {
+  if (allowedProjectIds !== undefined) {
+    if (requestedProjectId) {
+      return allowedProjectIds.includes(requestedProjectId)
+        ? requestedProjectId
+        : { in: [] };
+    }
+    return { in: allowedProjectIds };
+  }
+  return requestedProjectId;
+}
+
+/**
+ * Returns a deterministic cache scope partition key ("admin", "user:<id>", or "anon")
+ * so list/portfolio caches for Owners/Admins never leak into restricted users' responses.
+ */
+export function getScopeCacheSuffix(scope?: ProjectAccessScope): string {
+  if (!scope) return "unscoped";
+  if (scope.allowedProjectIds !== undefined) {
+    return `projects:${[...scope.allowedProjectIds].sort().join(",")}`;
+  }
+  if (scope.userRole === Role.Owner || scope.userRole === Role.Admin) {
+    return "admin";
+  }
+  return scope.userId ? `user:${scope.userId}` : "anon";
+}
+
 export const invalidateProjectAccessCache = async (
   tenantId: string,
   projectId: string,

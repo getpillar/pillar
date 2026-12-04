@@ -1,17 +1,29 @@
 import { prisma, runInTransaction } from "@pillar/database";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { notifyUsers } from "@/common/integrations/notifications.js";
+import {
+  resolveRestrictedProjectIds,
+  type ProjectAccessScope,
+} from "@/plugins/rbac.plugin.js";
 
 export const getSafetyIncidents = async (
   tenantId: string,
   params: { status?: string; severity?: string; type?: string },
+  accessScope?: ProjectAccessScope,
 ) => {
   const { status, severity, type } = params;
+  const allowedProjectIds = await resolveRestrictedProjectIds(
+    tenantId,
+    accessScope,
+  );
 
   const incidents = await prisma.safetyIncident.findMany({
     where: {
       tenantId,
       deletedAt: null,
+      ...(allowedProjectIds !== undefined && {
+        projectId: { in: allowedProjectIds },
+      }),
       ...(status && { status }),
       ...(severity && { severity }),
       ...(type && { incidentType: type }),

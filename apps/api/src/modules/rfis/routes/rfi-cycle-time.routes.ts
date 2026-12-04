@@ -32,8 +32,15 @@ export const rfiCycleTimeRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const query = CycleTimeQuerySchema.parse(request.query || {});
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
 
-      const result = await getCycleTimeIntelligence(tenantId, query.projectId);
+      const result = isAdmin
+        ? await getCycleTimeIntelligence(tenantId, query.projectId)
+        : await getCycleTimeIntelligence(tenantId, query.projectId, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
       return sendSuccess(reply, result.data);
     },
   );

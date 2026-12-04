@@ -105,6 +105,8 @@ describe("Retainage Routes — Tenant, Auth, Schema Validation & CRUD", () => {
 
     it("returns aging report with valid query", async () => {
       currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentRole = Role.Admin;
       const mockReport = {
         overallBuckets: {
           under30Days: 1000,

@@ -17,6 +17,7 @@ import {
   sendSuccess,
   sendCreated,
   sendNotFound,
+  sendForbidden,
   sendConflict,
   sendBadRequest,
 } from "@/common/utils/response.util.js";
@@ -36,7 +37,11 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/",
     {
-      preHandler: [requireTenant],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
       schema: {
         tags: checkRunTags,
         summary: "Get Check Runs",
@@ -47,7 +52,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const query = paginationQuerySchema.parse(request.query ?? {});
 
-      const result = await CheckRunService.getCheckRuns(tenantId, query);
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await CheckRunService.getCheckRuns(tenantId, query)
+        : await CheckRunService.getCheckRuns(tenantId, query, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
 
       return sendSuccess(reply, result.data);
     },
@@ -56,7 +68,11 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/pending-payables",
     {
-      preHandler: [requireTenant],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
       schema: {
         tags: checkRunTags,
         summary: "Get Pending Payables for Check Runs",
@@ -65,7 +81,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const tenantId = requireTenantId(request);
 
-      const result = await CheckRunService.getPendingPayables(tenantId);
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await CheckRunService.getPendingPayables(tenantId)
+        : await CheckRunService.getPendingPayables(tenantId, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
 
       return sendSuccess(reply, result.data);
     },
@@ -74,7 +97,11 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/:id",
     {
-      preHandler: [requireTenant],
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
       schema: {
         tags: checkRunTags,
         summary: "Get a Check Run by ID",
@@ -85,7 +112,22 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = idParamSchema.parse(request.params);
       const tenantId = requireTenantId(request);
 
-      const result = await CheckRunService.getCheckRunById(id, tenantId);
+      const isAdmin =
+        request.userRole === Role.Owner || request.userRole === Role.Admin;
+      const result = isAdmin
+        ? await CheckRunService.getCheckRunById(id, tenantId)
+        : await CheckRunService.getCheckRunById(id, tenantId, {
+            userId: request.userId,
+            userRole: request.userRole,
+          });
+
+      if (result.error === "FORBIDDEN") {
+        return sendForbidden(
+          reply,
+          "FORBIDDEN",
+          "You do not have access to this check run",
+        );
+      }
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Check run");

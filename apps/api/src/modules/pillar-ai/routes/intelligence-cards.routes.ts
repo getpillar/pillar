@@ -12,8 +12,13 @@ import type {
   DailyCostBreakdown,
   ProjectAIHealthAssessment,
 } from "@pillar/shared";
+import { Role } from "@pillar/shared";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import { requireEntitlement } from "@/plugins/entitlement.plugin.js";
+import {
+  resolveRestrictedProjectIds,
+  resolveScopedProjectFilter,
+} from "@/plugins/rbac.plugin.js";
 import {
   cardIdParamSchema,
   conversationIdParamSchema,
@@ -78,6 +83,27 @@ export function buildPillarAIUrl(path: string): string {
 }
 
 export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
+  const resolveScopedProject = async (
+    request: FastifyRequest,
+    requestedProjectId?: string,
+  ): Promise<string | { in: string[] } | undefined> => {
+    const isRestricted =
+      Boolean(request.userRole) &&
+      request.userRole !== Role.Owner &&
+      request.userRole !== Role.Admin;
+    if (!isRestricted || !request.tenantId) {
+      return requestedProjectId;
+    }
+    const allowedProjectIds = await resolveRestrictedProjectIds(
+      request.tenantId,
+      {
+        userId: getUserId(request.user) ?? request.userId,
+        userRole: request.userRole,
+      },
+    );
+    return resolveScopedProjectFilter(requestedProjectId, allowedProjectIds);
+  };
+
   // Gate all PillarAI features behind the "pillar_ai" entitlement (excluding public /health check)
   fastify.addHook("preHandler", async (request, reply) => {
     if (request.url.endsWith("/health") || request.url.includes("/health?")) {
@@ -160,10 +186,11 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
     async (request) => {
       const tenantId = request.tenantId;
       const { projectId, startDate, endDate } = request.query;
+      const projectFilter = await resolveScopedProject(request, projectId);
 
       const where: Record<string, unknown> = {};
       if (tenantId) where.tenantId = tenantId;
-      if (projectId) where.projectId = projectId;
+      if (projectFilter !== undefined) where.projectId = projectFilter;
 
       if (startDate || endDate) {
         const createdAtFilter: Record<string, Date> = {};
@@ -749,9 +776,10 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
       const take = Math.min(Math.max(Number(limit), 1), 50);
       const skip = (Math.max(Number(page), 1) - 1) * take;
 
+      const projectFilter = await resolveScopedProject(request, projectId);
       const where: Record<string, unknown> = {
         tenantId,
-        ...(projectId ? { projectId } : {}),
+        ...(projectFilter !== undefined ? { projectId: projectFilter } : {}),
         ...(userId ? { userId } : {}),
       };
 
@@ -937,10 +965,11 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
         Math.max(1, typeof limit === "number" ? limit : parseInt(limit, 10)),
       );
       const skip = (pageNum - 1) * limitNum;
+      const projectFilter = await resolveScopedProject(request, projectId);
 
       const where: Record<string, unknown> = {};
       if (tenantId) where.tenantId = tenantId;
-      if (projectId) where.projectId = projectId;
+      if (projectFilter !== undefined) where.projectId = projectFilter;
       if (status) where.status = status;
       if (severity) where.severity = severity;
 
@@ -1226,9 +1255,10 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
         100,
         Math.max(1, typeof limit === "number" ? limit : parseInt(limit, 10)),
       );
+      const projectFilter = await resolveScopedProject(request, projectId);
       const where: Record<string, unknown> = {};
       if (tenantId) where.tenantId = tenantId;
-      if (projectId) where.projectId = projectId;
+      if (projectFilter !== undefined) where.projectId = projectFilter;
       if (status) where.status = status;
 
       const runs = await prisma.pillarAIRunLog.findMany({

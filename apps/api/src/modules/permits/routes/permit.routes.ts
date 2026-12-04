@@ -80,7 +80,13 @@ export const permitRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const query = expiringPermitQuerySchema.parse(request.query ?? {});
 
-      const result = await PermitService.getExpiringPermits(tenantId, query);
+      const result =
+        request.userRole === Role.Owner || request.userRole === Role.Admin
+          ? await PermitService.getExpiringPermits(tenantId, query)
+          : await PermitService.getExpiringPermits(tenantId, query, {
+              userId: request.userId,
+              userRole: request.userRole,
+            });
 
       reply.header("X-Total-Count", String(result.pagination.total));
       reply.header("X-Page", String(result.pagination.page));

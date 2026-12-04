@@ -85,6 +85,8 @@ describe("Safety Incident Routes — Tenant Guard, Auth, Type Filter & Operation
 
     it("returns list of safety incidents", async () => {
       currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentRole = Role.Admin;
       const mockList = [{ id: mockIncidentId, ...validCreatePayload }];
       vi.mocked(SafetyIncidentService.getSafetyIncidents).mockResolvedValueOnce(
         {
