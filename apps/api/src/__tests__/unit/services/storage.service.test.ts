@@ -396,6 +396,25 @@ describe("StorageService — Cloud Object Storage & Local Fallback (GAP-5)", () 
       expect(url).toContain("expires=1800");
     });
 
+    it("forces attachment ResponseContentDisposition on S3 presigned URLs for dangerous inline extensions", async () => {
+      const { getSignedUrl } = await import("@aws-sdk/s3-request-presigner");
+      vi.mocked(getSignedUrl).mockClear();
+
+      await s3Storage.getPresignedDownloadUrl(
+        `${tenantId}/${projectId}/${documentId}/diagram.svg`,
+        900,
+      );
+
+      expect(getSignedUrl).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          _type: "GetObjectCommand",
+          ResponseContentDisposition: 'attachment; filename="diagram.svg"',
+        }),
+        { expiresIn: 900 },
+      );
+    });
+
     it("generates presigned upload URL with content type", async () => {
       const url = await s3Storage.getPresignedUploadUrl(
         `${tenantId}/${projectId}/direct_upload.png`,
