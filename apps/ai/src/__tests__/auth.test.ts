@@ -457,7 +457,7 @@ describe("PillarAI Authentication & Authorization System (Phase 1.1)", () => {
       llmCircuitBreaker.reset();
     });
 
-    it("allows Manager role to invoke chat", async () => {
+    it("allows Manager role assigned to project to invoke chat", async () => {
       const { llmCircuitBreaker } =
         await import("../common/circuit-breaker.js");
       llmCircuitBreaker.trip("Fast fail for RBAC check");
@@ -476,6 +476,11 @@ describe("PillarAI Authentication & Authorization System (Phase 1.1)", () => {
       } as unknown as Awaited<
         ReturnType<typeof prisma.tenantMembership.findUnique>
       >);
+      vi.spyOn(prisma.projectMember, "findFirst").mockResolvedValue({
+        id: "pm_1",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.projectMember.findFirst>
+      >);
 
       const response = await app.inject({
         method: "POST",
@@ -489,6 +494,77 @@ describe("PillarAI Authentication & Authorization System (Phase 1.1)", () => {
 
       expect(response.statusCode).toBe(503);
       llmCircuitBreaker.reset();
+    });
+
+    it("allows Manager role who created the project (creator fallback) to invoke chat", async () => {
+      const { llmCircuitBreaker } =
+        await import("../common/circuit-breaker.js");
+      llmCircuitBreaker.trip("Fast fail for RBAC check");
+
+      const token = signHS256Jwt(
+        {
+          sub: userId,
+          tenantId: tenantId1,
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        secret,
+      );
+
+      vi.spyOn(prisma.tenantMembership, "findUnique").mockResolvedValue({
+        role: "manager",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.tenantMembership.findUnique>
+      >);
+      vi.spyOn(prisma.projectMember, "findFirst").mockResolvedValue(null);
+      vi.spyOn(prisma.project, "findFirst").mockResolvedValue({
+        id: projectId,
+      } as unknown as Awaited<ReturnType<typeof prisma.project.findFirst>>);
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/chat",
+        headers: { Authorization: `Bearer ${token}` },
+        payload: {
+          projectId,
+          message: "Review project timeline",
+        },
+      });
+
+      expect(response.statusCode).toBe(503);
+      llmCircuitBreaker.reset();
+    });
+
+    it("denies Manager role on an unassigned project from invoking chat with 403 Forbidden", async () => {
+      const token = signHS256Jwt(
+        {
+          sub: userId,
+          tenantId: tenantId1,
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        secret,
+      );
+
+      vi.spyOn(prisma.tenantMembership, "findUnique").mockResolvedValue({
+        role: "manager",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.tenantMembership.findUnique>
+      >);
+      vi.spyOn(prisma.projectMember, "findFirst").mockResolvedValue(null);
+      vi.spyOn(prisma.project, "findFirst").mockResolvedValue(null);
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/chat",
+        headers: { Authorization: `Bearer ${token}` },
+        payload: {
+          projectId,
+          message: "Access unassigned project",
+        },
+      });
+
+      expect(response.statusCode).toBe(403);
+      const data = JSON.parse(response.body);
+      expect(data.message).toContain("You do not have access to this project");
     });
 
     it("denies Member role from invoking chat with 403 Forbidden", async () => {
@@ -674,6 +750,289 @@ describe("PillarAI Authentication & Authorization System (Phase 1.1)", () => {
       expect(response.statusCode).toBe(403);
       const data = JSON.parse(response.body);
       expect(data.message).toContain("Subcontractor tokens are not allowed");
+    });
+
+    it("blocks customer portal tokens and non-employee token types from AI service", async () => {
+      for (const tokenType of ["customer", "vendor_portal"]) {
+        const token = signHS256Jwt(
+          { sub: userId, tenantId: tenantId1, type: tokenType },
+          secret,
+        );
+
+        const response = await app.inject({
+          method: "POST",
+          url: "/chat",
+          headers: { Authorization: `Bearer ${token}` },
+          payload: {
+            projectId,
+            message: "External portal user trying to call chat",
+          },
+        });
+
+        expect(response.statusCode).toBe(403);
+        const data = JSON.parse(response.body);
+        expect(data.message).toContain("Portal tokens are not allowed");
+      }
+    });
+  });
+
+  describe("SEC-06: RBAC & Project ACL Enforcement on /documents/embed, /cards/approve, and /projects/:projectId/health-assessment", () => {
+    it.each(["viewer", "member", "client"])(
+      "denies %s role on POST /documents/embed with 403 Forbidden",
+      async (role) => {
+        const token = signHS256Jwt(
+          {
+            sub: userId,
+            tenantId: tenantId1,
+            exp: Math.floor(Date.now() / 1000) + 900,
+          },
+          secret,
+        );
+
+        vi.spyOn(prisma.tenantMembership, "findUnique").mockResolvedValue({
+          role,
+        } as unknown as Awaited<
+          ReturnType<typeof prisma.tenantMembership.findUnique>
+        >);
+
+        const response = await app.inject({
+          method: "POST",
+          url: "/documents/embed",
+          headers: { Authorization: `Bearer ${token}` },
+          payload: {
+            projectId,
+            documentId: "doc_unauthorized",
+            documentName: "specs.pdf",
+            content: "Sensitive document text",
+          },
+        });
+
+        expect(response.statusCode).toBe(403);
+      },
+    );
+
+    it.each(["viewer", "member", "client"])(
+      "denies %s role on POST /cards/approve with 403 Forbidden",
+      async (role) => {
+        const token = signHS256Jwt(
+          {
+            sub: userId,
+            tenantId: tenantId1,
+            exp: Math.floor(Date.now() / 1000) + 900,
+          },
+          secret,
+        );
+
+        vi.spyOn(prisma.tenantMembership, "findUnique").mockResolvedValue({
+          role,
+        } as unknown as Awaited<
+          ReturnType<typeof prisma.tenantMembership.findUnique>
+        >);
+
+        const response = await app.inject({
+          method: "POST",
+          url: "/cards/approve",
+          headers: { Authorization: `Bearer ${token}` },
+          payload: {
+            cardId: "card_123",
+            decision: "approve",
+          },
+        });
+
+        expect(response.statusCode).toBe(403);
+      },
+    );
+
+    it.each(["viewer", "member", "client"])(
+      "denies %s role on GET and POST /projects/:projectId/health-assessment with 403 Forbidden",
+      async (role) => {
+        const token = signHS256Jwt(
+          {
+            sub: userId,
+            tenantId: tenantId1,
+            exp: Math.floor(Date.now() / 1000) + 900,
+          },
+          secret,
+        );
+
+        vi.spyOn(prisma.tenantMembership, "findUnique").mockResolvedValue({
+          role,
+        } as unknown as Awaited<
+          ReturnType<typeof prisma.tenantMembership.findUnique>
+        >);
+
+        const getRes = await app.inject({
+          method: "GET",
+          url: `/projects/${projectId}/health-assessment`,
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        expect(getRes.statusCode).toBe(403);
+
+        const postRes = await app.inject({
+          method: "POST",
+          url: `/projects/${projectId}/health-assessment`,
+          headers: { Authorization: `Bearer ${token}` },
+          payload: { forceFreshAi: false },
+        });
+        expect(postRes.statusCode).toBe(403);
+      },
+    );
+
+    it("denies Manager role on /documents/embed when unassigned to project or omitting projectId", async () => {
+      const token = signHS256Jwt(
+        {
+          sub: userId,
+          tenantId: tenantId1,
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        secret,
+      );
+
+      vi.spyOn(prisma.tenantMembership, "findUnique").mockResolvedValue({
+        role: "manager",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.tenantMembership.findUnique>
+      >);
+      vi.spyOn(prisma.projectMember, "findFirst").mockResolvedValue(null);
+      vi.spyOn(prisma.project, "findFirst").mockResolvedValue(null);
+
+      const unassignedRes = await app.inject({
+        method: "POST",
+        url: "/documents/embed",
+        headers: { Authorization: `Bearer ${token}` },
+        payload: {
+          projectId,
+          documentId: "doc_unassigned",
+          documentName: "plan.pdf",
+          content: "Protected plan content",
+        },
+      });
+      expect(unassignedRes.statusCode).toBe(403);
+      expect(JSON.parse(unassignedRes.body).message).toContain(
+        "You do not have access to this project",
+      );
+
+      const missingProjectRes = await app.inject({
+        method: "POST",
+        url: "/documents/embed",
+        headers: { Authorization: `Bearer ${token}` },
+        payload: {
+          documentId: "doc_no_project",
+          documentName: "global.pdf",
+          content: "Should require projectId for Manager",
+        },
+      });
+      expect(missingProjectRes.statusCode).toBe(403);
+      expect(JSON.parse(missingProjectRes.body).message).toContain(
+        "Project ID is required for non-admin document ingestion",
+      );
+    });
+
+    it("allows Manager assigned to project on POST /documents/embed", async () => {
+      const token = signHS256Jwt(
+        {
+          sub: userId,
+          tenantId: tenantId1,
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        secret,
+      );
+
+      vi.spyOn(prisma.tenantMembership, "findUnique").mockResolvedValue({
+        role: "manager",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.tenantMembership.findUnique>
+      >);
+      vi.spyOn(prisma.projectMember, "findFirst").mockResolvedValue({
+        id: "pm_mgr_1",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.projectMember.findFirst>
+      >);
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/documents/embed",
+        headers: { Authorization: `Bearer ${token}` },
+        payload: {
+          projectId,
+          documentId: "doc_mgr_allowed",
+          documentName: "spec.pdf",
+          content: "Allowed spec chunk content",
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(JSON.parse(response.body).success).toBe(true);
+    });
+
+    it("denies Manager role on POST /cards/approve for a card in an unassigned project", async () => {
+      const token = signHS256Jwt(
+        {
+          sub: userId,
+          tenantId: tenantId1,
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        secret,
+      );
+
+      vi.spyOn(prisma.tenantMembership, "findUnique").mockResolvedValue({
+        role: "manager",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.tenantMembership.findUnique>
+      >);
+      vi.spyOn(prisma.intelligenceCard, "findFirst").mockResolvedValue({
+        id: "card_other_project",
+        projectId,
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.intelligenceCard.findFirst>
+      >);
+      vi.spyOn(prisma.projectMember, "findFirst").mockResolvedValue(null);
+      vi.spyOn(prisma.project, "findFirst").mockResolvedValue(null);
+
+      const response = await app.inject({
+        method: "POST",
+        url: "/cards/approve",
+        headers: { Authorization: `Bearer ${token}` },
+        payload: {
+          cardId: "card_other_project",
+          decision: "approve",
+        },
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(JSON.parse(response.body).message).toContain(
+        "You do not have access to this project",
+      );
+    });
+
+    it("denies Manager role on GET /projects/:projectId/health-assessment for an unassigned project", async () => {
+      const token = signHS256Jwt(
+        {
+          sub: userId,
+          tenantId: tenantId1,
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        secret,
+      );
+
+      vi.spyOn(prisma.tenantMembership, "findUnique").mockResolvedValue({
+        role: "manager",
+      } as unknown as Awaited<
+        ReturnType<typeof prisma.tenantMembership.findUnique>
+      >);
+      vi.spyOn(prisma.projectMember, "findFirst").mockResolvedValue(null);
+      vi.spyOn(prisma.project, "findFirst").mockResolvedValue(null);
+
+      const response = await app.inject({
+        method: "GET",
+        url: `/projects/${projectId}/health-assessment`,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(JSON.parse(response.body).message).toContain(
+        "You do not have access to this project",
+      );
     });
   });
 
