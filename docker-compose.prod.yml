@@ -18,10 +18,26 @@ services:
         "statement_timeout=30000",
         "-c",
         "idle_in_transaction_session_timeout=60000",
+        "-c",
+        "wal_level=replica",
+        "-c",
+        "archive_mode=on",
+        "-c",
+        "archive_command=/usr/local/bin/archive-wal.sh %p %f",
+        "-c",
+        "archive_timeout=60s",
+        "-c",
+        "max_wal_senders=5",
+        "-c",
+        "wal_keep_size=512MB",
+        "-c",
+        "checkpoint_timeout=10min",
       ]
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - postgres_archive:/var/lib/postgresql/archive
       - ./docker/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/01-init-app-role.sh:ro
+      - ./docker/postgres/archive-wal.sh:/usr/local/bin/archive-wal.sh:ro
     healthcheck:
       test:
         [
@@ -123,6 +139,41 @@ services:
         reservations:
           cpus: "0.1"
           memory: 128M
+
+  db-wal-shipper:
+    image: amazon/aws-cli:2
+    container_name: pillar-db-wal-shipper-prod
+    restart: always
+    entrypoint: ["/bin/bash", "/usr/local/bin/ship-wal.sh"]
+    environment:
+      WAL_ARCHIVE_DIR: /wal-archive
+      WAL_ARCHIVE_SYNC_INTERVAL_SECONDS: ${WAL_ARCHIVE_SYNC_INTERVAL_SECONDS:-60}
+      WAL_LOCAL_RETENTION_MINUTES: ${WAL_LOCAL_RETENTION_MINUTES:-1440}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_WAL_S3_PREFIX: ${BACKUP_WAL_S3_PREFIX:-wal}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_S3_ENDPOINT: ${AWS_S3_ENDPOINT:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
+      BACKUP_DR_S3_BUCKET: ${BACKUP_DR_S3_BUCKET:-}
+      BACKUP_DR_AWS_REGION: ${BACKUP_DR_AWS_REGION:-us-west-2}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
+    volumes:
+      - postgres_archive:/wal-archive
+      - ./scripts/ship-wal.sh:/usr/local/bin/ship-wal.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - pillar-network
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+        reservations:
+          cpus: "0.05"
+          memory: 64M
 
   redis:
     image: redis:7-alpine
@@ -394,6 +445,8 @@ services:
 volumes:
   postgres_data:
     name: pillar-postgres-data-prod
+  postgres_archive:
+    name: pillar-postgres-archive-prod
   redis_data:
     name: pillar-redis-data-prod
   caddy_data:

@@ -126,6 +126,18 @@ export const envSchema = z
     BACKUP_KEEP_MONTHS: z.coerce.number().default(6),
     AWS_S3_ENDPOINT: z.string().optional(),
     AWS_REGION: z.string().default("us-east-1"),
+    BACKUP_DR_S3_BUCKET: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    BACKUP_DR_AWS_REGION: z.string().default("us-west-2"),
+    WAL_ARCHIVE_SYNC_INTERVAL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(10)
+      .max(300)
+      .default(60),
+    WAL_LOCAL_RETENTION_MINUTES: z.coerce.number().int().min(60).default(1440),
 
     // PillarAI Configuration
     PILLAR_AI_ENABLED: z.coerce.boolean().default(false),
@@ -342,8 +354,8 @@ export const envSchema = z
         }
       }
 
-      // Database Backup & S3 Archival Enforcement (Track 1.1)
-      if (data.BACKUP_S3_BUCKET) {
+      // Database Backup & S3 Archival Enforcement (Track 1.1 / REL-01)
+      if (data.BACKUP_S3_BUCKET || data.BACKUP_DR_S3_BUCKET) {
         if (!data.BACKUP_AWS_ACCESS_KEY_ID) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -810,6 +822,10 @@ export const backupConfig = Object.freeze({
   keepMonths: parsed.BACKUP_KEEP_MONTHS,
   s3Endpoint: parsed.AWS_S3_ENDPOINT,
   region: parsed.AWS_REGION,
+  drS3Bucket: parsed.BACKUP_DR_S3_BUCKET,
+  drRegion: parsed.BACKUP_DR_AWS_REGION,
+  walSyncIntervalSeconds: parsed.WAL_ARCHIVE_SYNC_INTERVAL_SECONDS,
+  walLocalRetentionMinutes: parsed.WAL_LOCAL_RETENTION_MINUTES,
   isConfigured: Boolean(
     parsed.BACKUP_S3_BUCKET &&
     parsed.BACKUP_AWS_ACCESS_KEY_ID &&
