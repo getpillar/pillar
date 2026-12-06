@@ -16,6 +16,7 @@ describe("PROD-001: Encryption Key & Config Validation", () => {
     COOKIE_SECRET: "distinct-cookie-secret-for-production-min-32-chars",
     DATABASE_URL: "postgresql://user:pass@localhost:5432/pillar_prod",
     REDIS_URL: "redis://localhost:6379",
+    S3_BUCKET: "pillar-prod-storage",
   };
 
   describe("Environment Schema Validation", () => {
