@@ -4,7 +4,11 @@ import axios, {
   type AxiosResponse,
   type AxiosError,
 } from "axios";
-import { api, _resetRefreshPromiseForTesting } from "@/lib/api/core";
+import {
+  api,
+  refreshAuthToken,
+  _resetRefreshPromiseForTesting,
+} from "@/lib/api/core";
 import { useAuthStore } from "@/features/auth";
 import { useCustomerAuthStore } from "@/features/portals/customer/stores/customerAuth.store";
 
@@ -335,6 +339,68 @@ describe("API Core Client", () => {
       await expect(responseErrorHandler(customerErr)).rejects.toBe(customerErr);
       expect(axios.post).not.toHaveBeenCalled();
       expect(customerLogoutSpy).toHaveBeenCalled();
+    });
+
+    it("should send X-Tenant-ID on /auth/refresh when currentTenantId is active (SEC-08)", async () => {
+      useAuthStore.setState({
+        accessToken: "expired-token",
+        currentTenantId: "tenant-workspace-2",
+      });
+
+      vi.mocked(axios.post).mockResolvedValueOnce({
+        data: {
+          data: {
+            accessToken: "refreshed-tenant-2-token",
+          },
+        },
+      } as AxiosResponse);
+
+      apiMock.mockResolvedValueOnce({
+        data: { success: true },
+      });
+
+      const error = {
+        response: { status: 401 },
+        config: {
+          url: "/projects",
+          headers: {} as Record<string, string>,
+        },
+      };
+
+      await responseErrorHandler(error);
+
+      expect(axios.post).toHaveBeenCalledWith(
+        "/api/v1/auth/refresh",
+        {},
+        {
+          withCredentials: true,
+          headers: { "X-Tenant-ID": "tenant-workspace-2" },
+        },
+      );
+      expect(useAuthStore.getState().accessToken).toBe(
+        "refreshed-tenant-2-token",
+      );
+    });
+
+    it("refreshAuthToken preserves explicit tenantId override", async () => {
+      vi.mocked(axios.post).mockResolvedValueOnce({
+        data: {
+          data: {
+            accessToken: "explicit-tenant-token",
+          },
+        },
+      } as AxiosResponse);
+
+      const token = await refreshAuthToken("tenant-explicit-99");
+      expect(token).toBe("explicit-tenant-token");
+      expect(axios.post).toHaveBeenCalledWith(
+        "/api/v1/auth/refresh",
+        {},
+        {
+          withCredentials: true,
+          headers: { "X-Tenant-ID": "tenant-explicit-99" },
+        },
+      );
     });
   });
 });
