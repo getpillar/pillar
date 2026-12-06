@@ -176,7 +176,60 @@ export const envSchema = z
     STRIPE_PRO_PRICE_ID: z.string().optional(),
     STRIPE_ENTERPRISE_PRICE_ID: z.string().optional(),
 
-    // Storage Security & Malware Scanning [SEC-04]
+    // Storage Security, Durability & Malware Scanning [SEC-04 / REL-02]
+    STORAGE_DRIVER: z.enum(["auto", "s3", "local"]).default("auto"),
+    S3_BUCKET: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    AWS_S3_BUCKET: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    S3_REGION: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    S3_ENDPOINT: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().url("S3_ENDPOINT must be a valid URL").optional(),
+    ),
+    S3_FORCE_PATH_STYLE: z.preprocess((val) => {
+      if (typeof val !== "string") return val;
+      const normalized = val.trim().toLowerCase();
+      if (normalized === "") return undefined;
+      if (normalized === "true" || normalized === "1") return true;
+      if (normalized === "false" || normalized === "0") return false;
+      return val;
+    }, z.boolean().default(false)),
+    S3_ACCESS_KEY_ID: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    AWS_ACCESS_KEY_ID: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    S3_SECRET_ACCESS_KEY: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    AWS_SECRET_ACCESS_KEY: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    S3_SSE_MODE: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.enum(["AES256", "aws:kms"]).optional(),
+    ),
+    S3_KMS_KEY_ID: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
+    UPLOADS_DIR: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.string().optional(),
+    ),
     STORAGE_SIGNING_SECRET: z.preprocess(
       (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
       z.string().optional(),
@@ -413,6 +466,47 @@ export const envSchema = z
             });
           }
         }
+      }
+
+      // Durable Object Storage Enforcement [REL-02]
+      if (data.STORAGE_DRIVER === "local") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["STORAGE_DRIVER"],
+          message:
+            "STORAGE_DRIVER cannot be 'local' in production or staging; durable object storage (s3) is required",
+        });
+      }
+
+      const resolvedS3Bucket = data.S3_BUCKET || data.AWS_S3_BUCKET;
+      if (
+        (data.NODE_ENV === "production" || data.STORAGE_DRIVER === "s3") &&
+        !resolvedS3Bucket
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["S3_BUCKET"],
+          message:
+            "S3_BUCKET (or AWS_S3_BUCKET) is required in production and whenever STORAGE_DRIVER=s3 to prevent volatile container disk loss",
+        });
+      }
+
+      const resolvedS3AccessKey =
+        data.S3_ACCESS_KEY_ID || data.AWS_ACCESS_KEY_ID;
+      const resolvedS3SecretKey =
+        data.S3_SECRET_ACCESS_KEY || data.AWS_SECRET_ACCESS_KEY;
+      if (
+        (resolvedS3AccessKey && !resolvedS3SecretKey) ||
+        (!resolvedS3AccessKey && resolvedS3SecretKey)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [
+            resolvedS3AccessKey ? "S3_SECRET_ACCESS_KEY" : "S3_ACCESS_KEY_ID",
+          ],
+          message:
+            "Both S3 access key ID and secret access key must be provided together when using static S3 credentials",
+        });
       }
 
       // Stripe Webhook Secret Enforcement (Track 2.2 / Bug 3)
@@ -857,6 +951,21 @@ export const storageSecurityConfig = Object.freeze({
   clamavHost: parsed.CLAMAV_HOST,
   clamavPort: parsed.CLAMAV_PORT,
   malwareScanFailClosed: parsed.MALWARE_SCAN_FAIL_CLOSED,
+});
+
+/** Durable object storage configuration [REL-02] */
+export const storageConfig = Object.freeze({
+  requestedDriver: parsed.STORAGE_DRIVER,
+  bucket: parsed.S3_BUCKET || parsed.AWS_S3_BUCKET,
+  region: parsed.S3_REGION || parsed.AWS_REGION,
+  endpoint: parsed.S3_ENDPOINT,
+  forcePathStyle: parsed.S3_FORCE_PATH_STYLE || Boolean(parsed.S3_ENDPOINT),
+  accessKeyId: parsed.S3_ACCESS_KEY_ID || parsed.AWS_ACCESS_KEY_ID,
+  secretAccessKey: parsed.S3_SECRET_ACCESS_KEY || parsed.AWS_SECRET_ACCESS_KEY,
+  sseMode: parsed.S3_SSE_MODE,
+  kmsKeyId: parsed.S3_KMS_KEY_ID,
+  uploadsDir: parsed.UPLOADS_DIR,
+  isS3Configured: Boolean(parsed.S3_BUCKET || parsed.AWS_S3_BUCKET),
 });
 
 //  Backwards-Compatible Export

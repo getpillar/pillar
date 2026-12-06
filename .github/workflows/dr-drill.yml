@@ -35,6 +35,8 @@ jobs:
           CORS_ORIGIN: https://pillar.example.com
           FRONTEND_URL: https://pillar.example.com
           PILLAR_AI_SERVICE_KEY: ci-validation-service-key-32-chars-minimum
+          STORAGE_DRIVER: s3
+          S3_BUCKET: ci-validation-storage-bucket
         run: |
           docker compose -f docker-compose.prod.yml config --quiet
 
