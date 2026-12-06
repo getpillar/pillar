@@ -625,14 +625,25 @@ export class StorageService {
   }
 
   /**
-   * Save a buffer (e.g. gzipped audit archive, PDF export) to storage
+   * Save a buffer (e.g. gzipped audit archive, PDF export) to storage.
+   * Supports S3 Object Lock (WORM) retention and SHA-256 checksums for compliance archives.
    */
   async saveArchiveBuffer(
     relativePath: string,
     buffer: Buffer,
     mimeType = "application/gzip",
-  ): Promise<{ storagePath: string; sizeBytes: number }> {
-    return this.saveBuffer(relativePath, buffer, mimeType);
+    options?: {
+      objectLockMode?: "GOVERNANCE" | "COMPLIANCE";
+      objectLockRetainUntilDate?: Date;
+      sha256Base64?: string;
+    },
+  ): Promise<{
+    storagePath: string;
+    sizeBytes: number;
+    sha256Hex?: string;
+    wormLocked?: boolean;
+  }> {
+    return this.saveBuffer(relativePath, buffer, mimeType, options);
   }
 
   /**
@@ -642,11 +653,28 @@ export class StorageService {
     relativePath: string,
     buffer: Buffer,
     mimeType = "application/octet-stream",
-  ): Promise<{ storagePath: string; sizeBytes: number }> {
+    options?: {
+      objectLockMode?: "GOVERNANCE" | "COMPLIANCE";
+      objectLockRetainUntilDate?: Date;
+      sha256Base64?: string;
+    },
+  ): Promise<{
+    storagePath: string;
+    sizeBytes: number;
+    sha256Hex?: string;
+    wormLocked?: boolean;
+  }> {
     const normalizedKey = relativePath.replace(/\\/g, "/");
     const fullPath = this.assertSafePath(normalizedKey);
+    const sha256Hex = crypto.createHash("sha256").update(buffer).digest("hex");
+    const sha256Base64 =
+      options?.sha256Base64 ||
+      crypto.createHash("sha256").update(buffer).digest("base64");
 
     if (this.driver === "s3" && this.s3Client) {
+      const wormLocked = Boolean(
+        options?.objectLockMode && options?.objectLockRetainUntilDate,
+      );
       await this.s3Client.send(
         new PutObjectCommand({
           Bucket: this.bucket,
@@ -654,11 +682,20 @@ export class StorageService {
           Body: buffer,
           ContentLength: buffer.length,
           ContentType: mimeType,
+          ChecksumSHA256: sha256Base64,
+          ...(wormLocked
+            ? {
+                ObjectLockMode: options!.objectLockMode,
+                ObjectLockRetainUntilDate: options!.objectLockRetainUntilDate,
+              }
+            : {}),
         }),
       );
       return {
         storagePath: normalizedKey,
         sizeBytes: buffer.length,
+        sha256Hex,
+        wormLocked,
       };
     }
 
@@ -669,6 +706,8 @@ export class StorageService {
     return {
       storagePath: relativePath,
       sizeBytes: buffer.length,
+      sha256Hex,
+      wormLocked: false,
     };
   }
 

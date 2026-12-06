@@ -156,6 +156,7 @@ export async function buildApp() {
       {
         tenantId: undefined,
         userId: undefined,
+        captureOldData: true,
         telemetry: { queryCount: 0, slowQueries: 0, querySignatures: {} },
       },
       done,
@@ -370,8 +371,15 @@ export async function buildApp() {
 
   dbEventEmitter.on("mutation", onMutation);
 
-  // Bridge audit logs to BullMQ for asynchronous, resilient persistence
+  // Bridge audit logs to BullMQ only as an async fallback when not already persisted synchronously in tx
   const onAuditLog = (payload: unknown) => {
+    if (
+      payload &&
+      typeof payload === "object" &&
+      (payload as { persistedSync?: boolean }).persistedSync === true
+    ) {
+      return;
+    }
     systemQueue
       .add("write-audit-log", payload, {
         attempts: 3,

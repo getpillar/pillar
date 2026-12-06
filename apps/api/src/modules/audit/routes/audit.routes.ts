@@ -17,6 +17,10 @@ const recordParamSchema = z.object({
   recordId: z.string().min(1, "Record ID is required"),
 });
 
+const verifyIntegrityQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50000).optional(),
+});
+
 export const auditRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/archive",
@@ -110,6 +114,23 @@ export const auditRoutes: FastifyPluginAsync = async (fastify) => {
           `attachment; filename="audit_compliance_report_${Date.now()}.csv"`,
         )
         .send(csvData);
+    },
+  );
+
+  fastify.get(
+    "/verify-integrity",
+    {
+      preHandler: [requireTenant, requireRoles([Role.Owner, Role.Admin])],
+      schema: {
+        querystring: verifyIntegrityQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const query = request.query as z.infer<typeof verifyIntegrityQuerySchema>;
+
+      const report = await AuditService.verifyAuditChain(tenantId, query);
+      return sendSuccess(reply, report);
     },
   );
 };

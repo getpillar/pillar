@@ -5,6 +5,7 @@ import {
   withSystemRlsBypass,
   tenantContext,
   prisma,
+  appendTamperEvidentAuditLog,
   type PrismaClient,
 } from "@pillar/database";
 import { logger } from "@/common/logger.js";
@@ -42,16 +43,16 @@ async function recordAuthAuditLog(params: {
       await tenantContext.run(
         { tenantId: params.tenantId, userId: params.userId },
         () =>
-          prisma.systemAuditLog.create({
-            data: {
+          runInTransaction((tx) =>
+            appendTamperEvidentAuditLog(tx, {
               tenantId: params.tenantId!,
-              userId: params.userId,
+              userId: params.userId ?? null,
               action: params.action,
               model: "User",
               recordId: params.userId || "system",
-              newData: (params.details || {}) as Prisma.InputJsonValue,
-            },
-          }),
+              newData: (params.details || {}) as Record<string, unknown>,
+            }),
+          ),
       );
     }
   } catch (err) {

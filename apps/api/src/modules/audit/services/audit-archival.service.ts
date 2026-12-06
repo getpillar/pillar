@@ -1,7 +1,9 @@
+import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { promisify } from "node:util";
 import type { PrismaClient } from "@pillar/database";
 import { prisma as defaultPrisma } from "@pillar/database";
+import { auditConfig } from "@pillar/config";
 import { storageService } from "@/common/services/storage.service.js";
 import { logger } from "@/common/logger.js";
 import { pLimitMap } from "@/common/utils/async.util.js";
@@ -10,6 +12,9 @@ const gzip = promisify(zlib.gzip);
 
 export interface ArchivalOptions {
   retentionDays?: number;
+  wormRetentionDays?: number;
+  wormLockMode?: "GOVERNANCE" | "COMPLIANCE";
+  wormEnabled?: boolean;
   batchSize?: number;
   dryRun?: boolean;
   concurrency?: number;
@@ -23,6 +28,9 @@ export interface TenantArchivalResult {
   dryRun: boolean;
   archiveFiles: string[];
   totalBytesCompressed: number;
+  wormEnabled: boolean;
+  wormLockMode?: "GOVERNANCE" | "COMPLIANCE";
+  wormRetainUntilDate?: Date;
   durationMs: number;
 }
 
@@ -40,11 +48,13 @@ export interface GlobalArchivalSummary {
 
 export class AuditArchivalService {
   public static readonly DEFAULT_RETENTION_DAYS = 90;
+  public static readonly DEFAULT_WORM_RETENTION_DAYS = 2555; // 7 years financial retention
   public static readonly DEFAULT_BATCH_SIZE = 1000;
 
   /**
    * Archives and prunes audit logs for a single tenant older than retentionDays (default 90).
-   * Ensures data is safely written to compressed cold storage before deleting from primary DB.
+   * Packages hash-chain metadata, writes compressed cold archive with optional S3 Object Lock (WORM),
+   * verifies storage existence, and authorizes trigger-guarded deletion inside a transaction.
    */
   static async archiveTenantAuditLogs(
     tenantId: string,
@@ -57,6 +67,18 @@ export class AuditArchivalService {
       (process.env.AUDIT_LOG_RETENTION_DAYS
         ? parseInt(process.env.AUDIT_LOG_RETENTION_DAYS, 10)
         : this.DEFAULT_RETENTION_DAYS);
+    const wormEnabled = options.wormEnabled ?? auditConfig.wormEnabled;
+    const wormLockMode = options.wormLockMode ?? auditConfig.wormLockMode;
+    const wormRetentionDays = Math.max(
+      retentionDays,
+      options.wormRetentionDays ??
+        auditConfig.wormRetentionDays ??
+        this.DEFAULT_WORM_RETENTION_DAYS,
+    );
+    const wormRetainUntilDate = wormEnabled
+      ? new Date(Date.now() + wormRetentionDays * 24 * 60 * 60 * 1000)
+      : undefined;
+
     const batchSize = options.batchSize ?? this.DEFAULT_BATCH_SIZE;
     const dryRun = options.dryRun ?? false;
 
@@ -79,9 +101,7 @@ export class AuditArchivalService {
             lt: cutoffDate,
           },
         },
-        orderBy: {
-          createdAt: "asc",
-        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         take: batchSize,
       });
 
@@ -96,9 +116,6 @@ export class AuditArchivalService {
         logs[logs.length - 1]?.createdAt.toISOString() ?? "";
 
       if (dryRun) {
-        archivedCount += logs.length;
-        prunedCount += logs.length;
-        // In dry run, process only the first preview batch or count total
         const remainingCount = await db.systemAuditLog.count({
           where: {
             tenantId,
@@ -111,9 +128,18 @@ export class AuditArchivalService {
         break;
       }
 
-      // Package payload with full fidelity audit metadata
+      const firstRecord = logs[0] as (typeof logs)[number] & {
+        prevHash?: string | null;
+        entryHash?: string | null;
+      };
+      const lastRecord = logs[logs.length - 1] as (typeof logs)[number] & {
+        prevHash?: string | null;
+        entryHash?: string | null;
+      };
+
+      // Package payload with full fidelity audit + hash-chain metadata
       const archivePayload = {
-        version: "1.0",
+        version: "1.1",
         tenantId,
         retentionDays,
         cutoffDate: cutoffDate.toISOString(),
@@ -123,24 +149,47 @@ export class AuditArchivalService {
           oldest: oldestRecordDate,
           newest: newestRecordDate,
         },
-        records: logs.map((log) => ({
-          id: log.id,
-          tenantId: log.tenantId,
-          userId: log.userId,
-          action: log.action,
-          model: log.model,
-          recordId: log.recordId,
-          oldData: log.oldData,
-          newData: log.newData,
-          createdAt: log.createdAt.toISOString(),
-        })),
+        chainRange: {
+          startPrevHash: firstRecord?.prevHash ?? null,
+          endEntryHash: lastRecord?.entryHash ?? null,
+        },
+        wormPolicy: wormEnabled
+          ? {
+              mode: wormLockMode,
+              retentionDays: wormRetentionDays,
+              retainUntilDate: wormRetainUntilDate?.toISOString(),
+            }
+          : null,
+        records: logs.map((log) => {
+          const typedLog = log as typeof log & {
+            prevHash?: string | null;
+            entryHash?: string | null;
+          };
+          return {
+            id: log.id,
+            tenantId: log.tenantId,
+            userId: log.userId,
+            action: log.action,
+            model: log.model,
+            recordId: log.recordId,
+            oldData: log.oldData,
+            newData: log.newData,
+            prevHash: typedLog.prevHash ?? null,
+            entryHash: typedLog.entryHash ?? null,
+            createdAt: log.createdAt.toISOString(),
+          };
+        }),
       };
 
-      // Gzip compress the JSON payload
+      // Gzip compress the JSON payload and compute integrity digest
       const uncompressedJson = JSON.stringify(archivePayload);
       const compressedBuffer = await gzip(
         Buffer.from(uncompressedJson, "utf8"),
       );
+      const sha256Base64 = crypto
+        .createHash("sha256")
+        .update(compressedBuffer)
+        .digest("base64");
 
       // Partition archive path: archives/audit/{tenantId}/{year}/{month}/...
       const now = new Date();
@@ -150,10 +199,20 @@ export class AuditArchivalService {
       const fileName = `audit_${tenantId}_${timestamp}_batch${archiveFiles.length + 1}.json.gz`;
       const relativePath = `archives/audit/${tenantId}/${year}/${month}/${fileName}`;
 
-      // Write archive to storage
+      // Write archive to storage with WORM / SHA-256 options when enabled
       const saveResult = await storageService.saveArchiveBuffer(
         relativePath,
         compressedBuffer,
+        "application/gzip",
+        {
+          sha256Base64,
+          ...(wormEnabled && wormRetainUntilDate
+            ? {
+                objectLockMode: wormLockMode,
+                objectLockRetainUntilDate: wormRetainUntilDate,
+              }
+            : {}),
+        },
       );
 
       // Verify file exists on storage before database deletion
@@ -170,23 +229,43 @@ export class AuditArchivalService {
       totalBytesCompressed += saveResult.sizeBytes;
       archivedCount += logs.length;
 
-      // Safely delete verified archived records using exact IDs and tenantId scope
-      const deleteResult = await db.systemAuditLog.deleteMany({
-        where: {
-          id: { in: logIds },
-          tenantId,
-        },
-      });
+      // Safely delete verified archived records inside an archival-authorized transaction
+      // so the PostgreSQL append-only immutability trigger permits only verified pruning.
+      let deletedCount = 0;
+      if (typeof db.$transaction === "function") {
+        const deleteResult = await db.$transaction(async (tx) => {
+          if (typeof tx.$executeRaw === "function") {
+            await tx.$executeRaw`SELECT set_config('app.audit_archival_prune', 'on', true);`;
+          }
+          return tx.systemAuditLog.deleteMany({
+            where: {
+              id: { in: logIds },
+              tenantId,
+            },
+          });
+        });
+        deletedCount = deleteResult.count;
+      } else {
+        const deleteResult = await db.systemAuditLog.deleteMany({
+          where: {
+            id: { in: logIds },
+            tenantId,
+          },
+        });
+        deletedCount = deleteResult.count;
+      }
 
-      prunedCount += deleteResult.count;
+      prunedCount += deletedCount;
 
       logger.info(
         {
           tenantId,
           batchArchived: logs.length,
-          batchPruned: deleteResult.count,
+          batchPruned: deletedCount,
           archivePath: saveResult.storagePath,
           compressedBytes: saveResult.sizeBytes,
+          wormEnabled,
+          wormLockMode: wormEnabled ? wormLockMode : undefined,
         },
         "[AuditArchival] Successfully archived and pruned audit batch",
       );
@@ -207,6 +286,8 @@ export class AuditArchivalService {
       dryRun,
       archiveFiles,
       totalBytesCompressed,
+      wormEnabled,
+      ...(wormEnabled ? { wormLockMode, wormRetainUntilDate } : {}),
       durationMs,
     };
   }
