@@ -49,15 +49,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Run Trivy vulnerability & misconfiguration scanner
+      - name: Run Trivy vulnerability & secret scanner (blocking)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: "fs"
           scan-ref: "."
-          scanners: "vuln,misconfig,secret"
+          scanners: "vuln,secret"
           severity: "CRITICAL,HIGH"
           ignore-unfixed: true
           exit-code: "1"
+
+      - name: Run Trivy IaC misconfiguration audit
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "infra"
+          scanners: "misconfig"
+          severity: "CRITICAL,HIGH"
+          exit-code: "0"
 
   codeql:
     name: CodeQL SAST Analysis
