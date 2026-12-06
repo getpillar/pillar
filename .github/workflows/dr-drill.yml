@@ -1,0 +1,127 @@
+name: Weekly DR & PITR Restore Verification
+
+on:
+  schedule:
+    # Every Sunday at 04:00 UTC
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-compose-and-scripts:
+    name: Validate Compose & Backup Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Bash script syntax
+        run: |
+          bash -n docker/postgres/archive-wal.sh
+          bash -n scripts/ship-wal.sh
+          bash -n scripts/backup-db.sh
+          bash -n scripts/restore-db.sh
+
+      - name: Validate production Docker Compose config
+        env:
+          POSTGRES_PASSWORD: ci-validation-password
+          REDIS_PASSWORD: ci-validation-password
+          JWT_SECRET: ci-validation-secret-minimum-32-characters-long
+          COOKIE_SECRET: ci-validation-secret-minimum-32-characters-long
+          ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          DOMAIN: pillar.example.com
+          CORS_ORIGIN: https://pillar.example.com
+          FRONTEND_URL: https://pillar.example.com
+          PILLAR_AI_SERVICE_KEY: ci-validation-service-key-32-chars-minimum
+        run: |
+          docker compose -f docker-compose.prod.yml config --quiet
+
+  pitr-and-dump-restore-drill:
+    name: Automated PITR & Logical Restore Drill
+    runs-on: ubuntu-latest
+    needs: verify-compose-and-scripts
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run synthetic WAL + PITR + logical restore drill
+        env:
+          BACKUP_ENCRYPTION_KEY: "ci-dr-drill-encryption-key-min-32chars"
+          POSTGRES_USER: postgres
+          POSTGRES_DB: pillar
+          POSTGRES_PASSWORD: drill_password
+        run: |
+          set -euo pipefail
+          DRILL_ROOT="$(mktemp -d)"
+          WAL_DIR="${DRILL_ROOT}/wal"
+          BACKUP_DIR="${DRILL_ROOT}/backups"
+          mkdir -p "${WAL_DIR}" "${BACKUP_DIR}"
+          chmod 0777 "${WAL_DIR}"
+
+          trap 'docker rm -f pillar-db >/dev/null 2>&1 || true; rm -rf "${DRILL_ROOT}"' EXIT
+
+          docker run -d --name pillar-db \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD=drill_password \
+            -e POSTGRES_DB=pillar \
+            -v "${WAL_DIR}:/var/lib/postgresql/archive" \
+            -v "${PWD}/docker/postgres/archive-wal.sh:/usr/local/bin/archive-wal.sh:ro" \
+            pgvector/pgvector:pg16 \
+            postgres \
+            -c wal_level=replica \
+            -c archive_mode=on \
+            -c "archive_command=/usr/local/bin/archive-wal.sh %p %f" \
+            -c archive_timeout=60s
+
+          until docker exec pillar-db pg_isready -U postgres -d pillar >/dev/null 2>&1; do
+            sleep 1
+          done
+
+          docker exec pillar-db psql -U postgres -d pillar -c "
+            CREATE EXTENSION IF NOT EXISTS vector;
+            CREATE TABLE dr_drill_events (id SERIAL PRIMARY KEY, marker TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT now());
+            INSERT INTO dr_drill_events (marker) VALUES ('before-basebackup');
+          "
+
+          # 1. Logical dump + verify-only drill
+          BACKUP_DIR="${BACKUP_DIR}" POSTGRES_HOST=127.0.0.1 ./scripts/backup-db.sh --mode dump
+          ./scripts/restore-db.sh --verify-only --file "$(ls -t "${BACKUP_DIR}"/*.sql.gz.enc | head -n 1)"
+
+          # 2. Physical pg_basebackup + WAL PITR drill
+          BACKUP_DIR="${BACKUP_DIR}" POSTGRES_HOST=127.0.0.1 ./scripts/backup-db.sh --mode basebackup
+          BASEBACKUP_FILE="$(ls -t "${BACKUP_DIR}"/*.basebackup.tar.gz.enc | head -n 1)"
+
+          docker exec pillar-db psql -U postgres -d pillar -c "
+            INSERT INTO dr_drill_events (marker) VALUES ('after-basebackup-committed');
+          "
+          PITR_TARGET="$(docker exec pillar-db psql -U postgres -d pillar -t -A -c "SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS\" UTC\"');")"
+          sleep 2
+
+          # Simulated accidental destructive write after target timestamp
+          docker exec pillar-db psql -U postgres -d pillar -c "
+            DROP TABLE dr_drill_events;
+            SELECT pg_switch_wal();
+          "
+          sleep 2
+
+          ./scripts/restore-db.sh \
+            --verify-only \
+            --pitr-target "${PITR_TARGET}" \
+            --basebackup "${BASEBACKUP_FILE}" \
+            --wal-dir "${WAL_DIR}"
+
+      - name: Verify live S3 production snapshot (when S3 secrets are configured)
+        env:
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          if [ -z "${BACKUP_S3_BUCKET}" ]; then
+            echo "BACKUP_S3_BUCKET secret not configured; skipping live S3 verification step."
+            exit 0
+          fi
+          ./scripts/restore-db.sh --verify-only
