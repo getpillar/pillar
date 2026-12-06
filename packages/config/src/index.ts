@@ -15,6 +15,8 @@ export {
   redisConfig,
   monitoringConfig,
   securityConfig,
+  parsePreviousEncryptionKeys,
+  auditConfig,
   emailConfig,
   pillarAIConfig,
   resolvePillarAIUrl,

@@ -9,6 +9,8 @@ model SystemAuditLog {
   recordId  String   @db.VarChar(100) // The ID of the modified record
   oldData   Json? // State before mutation
   newData   Json? // State after mutation
+  prevHash  String?  @db.VarChar(64) // SHA-256 entryHash of preceding tenant log entry
+  entryHash String?  @db.VarChar(64) // Tamper-evident SHA-256 digest of this audit entry
   createdAt DateTime @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -17,6 +19,7 @@ model SystemAuditLog {
   @@index([tenantId])
   @@index([tenantId, model])
   @@index([tenantId, model, recordId])
+  @@index([tenantId, createdAt])
   @@index([createdAt])
   @@index([userId])
 

@@ -1,6 +1,7 @@
 export { PrismaClient } from "@prisma/client";
 export * from "@prisma/client";
 export * from "./crypto.js";
+export * from "./audit-hash.js";
 export * from "./middlewares/pagination-safety.middleware.js";
 export * from "./middlewares/soft-delete.middleware.js";
 export * from "./middlewares/tenant.middleware.js";

@@ -34,12 +34,24 @@ export interface SystemAuditLogItem {
   recordId: string;
   oldData: Record<string, unknown> | null;
   newData: Record<string, unknown> | null;
+  prevHash?: string | null;
+  entryHash?: string | null;
   createdAt: string | Date;
   user?: {
     id: string;
     name: string;
     email: string;
   } | null;
+}
+
+export interface AuditIntegrityReport {
+  tenantId: string;
+  valid: boolean;
+  checkedCount: number;
+  hashedCount: number;
+  unhashedLegacyCount: number;
+  brokenAtLogId?: string;
+  reason?: string;
 }
 
 export interface RecordFieldChange {
