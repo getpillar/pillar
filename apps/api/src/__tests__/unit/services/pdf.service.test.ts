@@ -192,7 +192,8 @@ describe("PdfService Suite", () => {
   });
 
   describe("processPdfJob", () => {
-    it("should process lien-waiver job and update database", async () => {
+    it("should process lien-waiver job, persist permanent storageKey (not expiring URL) in DB, and return readable documentUrl", async () => {
+      const { prisma } = await import("@pillar/database");
       const result = await pdfService.processPdfJob({
         documentType: "lien-waiver",
         tenantId: "tenant-1",
@@ -205,8 +206,46 @@ describe("PdfService Suite", () => {
       });
 
       expect(result.success).toBe(true);
+      expect(result.storageKey).toBe(
+        "tenant-1/proj-101/lien-waivers/lien-waiver-waiver-999.pdf",
+      );
       expect(result.documentUrl).toContain("lien-waiver-waiver-999.pdf");
       expect(result.filename).toBe("lien-waiver-waiver-999.pdf");
+      expect(prisma.lienWaiver.updateMany).toHaveBeenCalledWith({
+        where: { id: "waiver-999", tenantId: "tenant-1" },
+        data: {
+          documentUrl:
+            "tenant-1/proj-101/lien-waivers/lien-waiver-waiver-999.pdf",
+          status: "PENDING_SIGNATURE",
+        },
+      });
+    });
+
+    it("should persist permanent storageKey for owner-weekly-report jobs without expiring query params", async () => {
+      const { prisma } = await import("@pillar/database");
+      const result = await pdfService.processPdfJob({
+        documentType: "owner-weekly-report",
+        tenantId: "tenant-1",
+        projectId: "proj-101",
+        recordId: "rep-777",
+        data: {
+          startDate: "2026-06-01T00:00:00.000Z",
+          endDate: "2026-06-07T00:00:00.000Z",
+        },
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.storageKey).toBe(
+        "tenant-1/proj-101/owner-reports/owner-report-rep-777.pdf",
+      );
+      expect(prisma.ownerWeeklyReport.updateMany).toHaveBeenCalledWith({
+        where: { id: "rep-777", tenantId: "tenant-1" },
+        data: {
+          documentUrl:
+            "tenant-1/proj-101/owner-reports/owner-report-rep-777.pdf",
+          status: "COMPLETED",
+        },
+      });
     });
 
     it("should process custom docDefinition job", async () => {

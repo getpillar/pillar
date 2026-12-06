@@ -115,6 +115,7 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
         "2fd1f1027d66eb81875521ded6a7d4334441d59e2d0108e32285941466282f34",
       DATABASE_URL: "postgresql://user:pass@postgres:5432/pillar",
       REDIS_URL: "redis://redis:6379",
+      S3_BUCKET: "pillar-prod-storage",
     };
 
     // 1. Default in production/staging without explicit PILLAR_AI_URL -> pillar-ai DNS

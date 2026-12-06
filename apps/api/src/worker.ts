@@ -139,7 +139,7 @@ export const jobProcessor = async (job: Job) => {
           logger.info(
             `[Worker] Generating Lien Waiver PDF for project: ${job.data.projectId}`,
           );
-          const waiverUrl = await generateLienWaiverPdf({
+          const waiverStorageKey = await generateLienWaiverPdf({
             tenantId: job.data.tenantId,
             projectId: job.data.projectId,
             waiverId: job.data.waiverId,
@@ -148,16 +148,21 @@ export const jobProcessor = async (job: Job) => {
           });
           await prisma.lienWaiver.updateMany({
             where: { id: job.data.waiverId, tenantId: job.data.tenantId },
-            data: { documentUrl: waiverUrl, status: "PENDING_SIGNATURE" },
+            data: {
+              documentUrl: waiverStorageKey,
+              status: "PENDING_SIGNATURE",
+            },
           });
-          logger.info(`[Worker] Lien Waiver generated: ${waiverUrl}`);
+          logger.info(
+            `[Worker] Lien Waiver generated at storageKey=${waiverStorageKey}`,
+          );
           break;
         }
         case "generate-owner-report": {
           logger.info(
             `[Worker] Generating Owner Report PDF for project: ${job.data.projectId}`,
           );
-          const reportUrl = await generateOwnerWeeklyReportPdf({
+          const reportStorageKey = await generateOwnerWeeklyReportPdf({
             tenantId: job.data.tenantId,
             projectId: job.data.projectId,
             reportId: job.data.reportId,
@@ -166,9 +171,11 @@ export const jobProcessor = async (job: Job) => {
           });
           await prisma.ownerWeeklyReport.updateMany({
             where: { id: job.data.reportId, tenantId: job.data.tenantId },
-            data: { documentUrl: reportUrl, status: "COMPLETED" },
+            data: { documentUrl: reportStorageKey, status: "COMPLETED" },
           });
-          logger.info(`[Worker] Owner Report generated: ${reportUrl}`);
+          logger.info(
+            `[Worker] Owner Report generated at storageKey=${reportStorageKey}`,
+          );
           break;
         }
         case "generate-project-forecast":

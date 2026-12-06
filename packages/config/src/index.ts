@@ -25,6 +25,7 @@ export {
   backupConfig,
   stripeConfig,
   storageSecurityConfig,
+  storageConfig,
 } from "./env.js";
 export * from "./app.config.js";
 export * from "./logger.config.js";

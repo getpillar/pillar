@@ -328,6 +328,7 @@ describe("Security: Stripe Webhook Cryptographic Verification & Fail-Closed Guar
       REDIS_URL: "redis://localhost:6379",
       ENCRYPTION_KEY:
         "2fd1f1027d66eb81875521ded6a7d4334441d59e2d0108e32285941466282f34",
+      S3_BUCKET: "pillar-prod-storage",
     };
 
     it("REJECTS production environment when STRIPE_SECRET_KEY is provided but STRIPE_WEBHOOK_SECRET is missing", () => {

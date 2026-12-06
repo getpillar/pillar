@@ -591,4 +591,127 @@ describe("StorageService — Cloud Object Storage & Local Fallback (GAP-5)", () 
       ).toBe(false);
     });
   });
+
+  describe("Production Durability Enforcement & Read-Time URL Resolution (REL-02)", () => {
+    it("throws on startup in production/staging when local driver or missing S3 bucket is configured", () => {
+      const prevNodeEnv = process.env.NODE_ENV;
+      const prevDriver = process.env.STORAGE_DRIVER;
+      const prevBucket = process.env.S3_BUCKET;
+      const prevAwsBucket = process.env.AWS_S3_BUCKET;
+
+      try {
+        process.env.NODE_ENV = "production";
+        delete process.env.S3_BUCKET;
+        delete process.env.AWS_S3_BUCKET;
+        delete process.env.STORAGE_DRIVER;
+
+        expect(() => new StorageService({ driver: "local" })).toThrow(
+          /REL-02.*local/i,
+        );
+        expect(() => new StorageService({ driver: "auto" })).toThrow(
+          /REL-02.*S3_BUCKET/i,
+        );
+        expect(() => new StorageService({ driver: "s3" })).toThrow(
+          /REL-02.*S3_BUCKET/i,
+        );
+
+        process.env.NODE_ENV = "staging";
+        expect(() => new StorageService({ driver: "local" })).toThrow(
+          /REL-02.*local/i,
+        );
+      } finally {
+        process.env.NODE_ENV = prevNodeEnv;
+        if (prevDriver === undefined) delete process.env.STORAGE_DRIVER;
+        else process.env.STORAGE_DRIVER = prevDriver;
+        if (prevBucket === undefined) delete process.env.S3_BUCKET;
+        else process.env.S3_BUCKET = prevBucket;
+        if (prevAwsBucket === undefined) delete process.env.AWS_S3_BUCKET;
+        else process.env.AWS_S3_BUCKET = prevAwsBucket;
+      }
+    });
+
+    it("auto-selects s3 in production when S3_BUCKET is set even with IAM roles (no static keys)", () => {
+      const prevNodeEnv = process.env.NODE_ENV;
+      const prevBucket = process.env.S3_BUCKET;
+
+      try {
+        process.env.NODE_ENV = "production";
+        process.env.S3_BUCKET = "pillar-prod-docs";
+
+        const iamStorage = new StorageService({ driver: "auto" });
+        expect(iamStorage.getDriver()).toBe("s3");
+        expect(iamStorage.getBucket()).toBe("pillar-prod-docs");
+      } finally {
+        process.env.NODE_ENV = prevNodeEnv;
+        if (prevBucket === undefined) delete process.env.S3_BUCKET;
+        else process.env.S3_BUCKET = prevBucket;
+      }
+    });
+
+    it("attaches SSE-KMS parameters to PutObjectCommand when configured", async () => {
+      mockSend.mockResolvedValue({});
+      const kmsStorage = new StorageService({
+        driver: "s3",
+        bucket: "pillar-kms-bucket",
+        region: "us-east-1",
+        accessKeyId: "mock-key",
+        secretAccessKey: "mock-secret",
+        sseMode: "aws:kms",
+        kmsKeyId: "arn:aws:kms:us-east-1:123456789012:key/test-key",
+      });
+
+      await kmsStorage.saveBuffer(
+        `${tenantId}/${projectId}/lien-waivers/lw-kms.pdf`,
+        Buffer.from("%PDF-1.4"),
+        "application/pdf",
+      );
+
+      expect(mockSend).toHaveBeenCalledWith(
+        expect.objectContaining({
+          _type: "PutObjectCommand",
+          ServerSideEncryption: "aws:kms",
+          SSEKMSKeyId: "arn:aws:kms:us-east-1:123456789012:key/test-key",
+        }),
+      );
+    });
+
+    it("resolves immutable storage keys and legacy expired presigned URLs into fresh signed download URLs on read", async () => {
+      const s3Storage = new StorageService({
+        driver: "s3",
+        bucket: "pillar-production-storage",
+        region: "us-east-1",
+        accessKeyId: "mock-key",
+        secretAccessKey: "mock-secret",
+      });
+
+      const key = `${tenantId}/${projectId}/lien-waivers/lien-waiver-123.pdf`;
+      const freshFromKey = await s3Storage.resolveDocumentUrl(key, 1800);
+      expect(freshFromKey).toBe(
+        `https://s3.amazonaws.com/mock-bucket/${key}?expires=1800`,
+      );
+
+      const legacyExpiredS3Url = `https://s3.us-east-1.amazonaws.com/pillar-production-storage/${key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=3600&X-Amz-Signature=deadbeef`;
+      const reSignedFromLegacyS3 = await s3Storage.resolveDocumentUrl(
+        legacyExpiredS3Url,
+        900,
+      );
+      expect(reSignedFromLegacyS3).toBe(
+        `https://s3.amazonaws.com/mock-bucket/${key}?expires=900`,
+      );
+
+      const legacyLocalUrl = `/api/v1/storage/local/${key}?expires=1000&signature=oldsig`;
+      const reSignedFromLocal =
+        await s3Storage.resolveDocumentUrl(legacyLocalUrl);
+      expect(reSignedFromLocal).toBe(
+        `https://s3.amazonaws.com/mock-bucket/${key}?expires=3600`,
+      );
+
+      // External / non-key URLs and nulls remain intact
+      expect(
+        await s3Storage.resolveDocumentUrl("https://example.com/static.pdf"),
+      ).toBe("https://example.com/static.pdf");
+      expect(await s3Storage.resolveDocumentUrl(null)).toBeNull();
+      expect(await s3Storage.resolveDocumentUrl(undefined)).toBeNull();
+    });
+  });
 });

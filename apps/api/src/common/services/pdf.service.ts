@@ -57,6 +57,7 @@ export interface GeneratePdfJobData {
 
 export interface PdfJobResult {
   success: boolean;
+  storageKey?: string;
   documentUrl: string;
   filename: string;
 }
@@ -98,7 +99,9 @@ export class PdfService {
   }
 
   /**
-   * Saves or uploads the generated PDF buffer and returns a URL.
+   * Saves or uploads the generated PDF buffer and returns its permanent immutable
+   * storage key (never a short-lived expiring presigned URL). Callers serving
+   * client responses resolve fresh signed URLs via `storageService.resolveDocumentUrl`.
    */
   public async persistPdf(
     buffer: Buffer,
@@ -127,8 +130,12 @@ export class PdfService {
       relativeKey = path.posix.join("reports", safeFilename);
     }
 
-    await storageService.saveBuffer(relativeKey, buffer, "application/pdf");
-    return storageService.getPresignedDownloadUrl(relativeKey);
+    const saved = await storageService.saveBuffer(
+      relativeKey,
+      buffer,
+      "application/pdf",
+    );
+    return saved.storagePath;
   }
 
   /**
@@ -384,7 +391,7 @@ export class PdfService {
    * Handles execution of a BullMQ PDF generation job.
    */
   public async processPdfJob(data: GeneratePdfJobData): Promise<PdfJobResult> {
-    let documentUrl = "";
+    let storageKey = "";
     let filename = `document-${Date.now()}.pdf`;
 
     switch (data.documentType) {
@@ -395,7 +402,7 @@ export class PdfService {
         const amount = (data.data?.amount as number | string) || 0;
 
         filename = `lien-waiver-${waiverId}.pdf`;
-        documentUrl = await this.generateLienWaiverPdf({
+        storageKey = await this.generateLienWaiverPdf({
           tenantId: data.tenantId,
           projectId,
           waiverId,
@@ -406,7 +413,7 @@ export class PdfService {
         if (waiverId) {
           await prisma.lienWaiver.updateMany({
             where: { id: waiverId, tenantId: data.tenantId },
-            data: { documentUrl, status: "PENDING_SIGNATURE" },
+            data: { documentUrl: storageKey, status: "PENDING_SIGNATURE" },
           });
         }
         break;
@@ -422,7 +429,7 @@ export class PdfService {
           : new Date();
 
         filename = `owner-report-${reportId}.pdf`;
-        documentUrl = await this.generateOwnerWeeklyReportPdf({
+        storageKey = await this.generateOwnerWeeklyReportPdf({
           tenantId: data.tenantId,
           projectId,
           reportId,
@@ -433,7 +440,7 @@ export class PdfService {
         if (reportId) {
           await prisma.ownerWeeklyReport.updateMany({
             where: { id: reportId, tenantId: data.tenantId },
-            data: { documentUrl, status: "COMPLETED" },
+            data: { documentUrl: storageKey, status: "COMPLETED" },
           });
         }
         break;
@@ -441,17 +448,14 @@ export class PdfService {
       case "daily-report": {
         const reportId = data.recordId || (data.data?.reportId as string);
         filename = `daily-report-${reportId}.pdf`;
-        documentUrl = await this.generateDailyReportPdf(
-          reportId,
-          data.tenantId,
-        );
+        storageKey = await this.generateDailyReportPdf(reportId, data.tenantId);
         break;
       }
       case "custom":
       default: {
         if (data.docDefinition) {
           const buffer = await this.generatePdfBuffer(data.docDefinition);
-          documentUrl = await this.persistPdf(buffer, filename, {
+          storageKey = await this.persistPdf(buffer, filename, {
             tenantId: data.tenantId,
             projectId: data.projectId,
             category: "custom",
@@ -465,11 +469,14 @@ export class PdfService {
       }
     }
 
+    const documentUrl = await storageService.resolveDocumentUrl(storageKey);
+
     logger.info(
-      `[PdfService] Generated ${data.documentType} PDF: ${documentUrl}`,
+      `[PdfService] Generated ${data.documentType} PDF at storageKey=${storageKey}`,
     );
     return {
       success: true,
+      storageKey,
       documentUrl,
       filename,
     };

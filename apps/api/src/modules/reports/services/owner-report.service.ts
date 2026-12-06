@@ -1,5 +1,6 @@
 import { prisma } from "@pillar/database";
 import { reportsQueue } from "@/common/queues.js";
+import { storageService } from "@/common/services/storage.service.js";
 import type { CreateOwnerReportInput, OwnerReportsQuery } from "@pillar/shared";
 
 /**
@@ -36,7 +37,14 @@ export const getOwnerReports = async (
     ...(page ? { skip: (page - 1) * limit, take: limit } : { take: limit }),
   });
 
-  return { data: reports };
+  const resolvedReports = await Promise.all(
+    reports.map(async (report) => ({
+      ...report,
+      documentUrl: await storageService.resolveDocumentUrl(report.documentUrl),
+    })),
+  );
+
+  return { data: resolvedReports };
 };
 
 /**
@@ -55,7 +63,12 @@ export const getOwnerReportById = async (
     return { error: "NOT_FOUND" as const };
   }
 
-  return { data: report };
+  return {
+    data: {
+      ...report,
+      documentUrl: await storageService.resolveDocumentUrl(report.documentUrl),
+    },
+  };
 };
 
 /**

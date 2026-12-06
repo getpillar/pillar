@@ -16,6 +16,7 @@ describe("PROD-002: JWT Secret Production Strength & Placeholder Validation", ()
     DATABASE_URL: "postgresql://user:pass@localhost:5432/pillar_prod",
     REDIS_URL: "redis://localhost:6379",
     ENCRYPTION_KEY: VALID_ENCRYPTION_KEY,
+    S3_BUCKET: "pillar-prod-storage",
   };
 
   describe("Production Mode Validation", () => {
