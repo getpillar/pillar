@@ -166,8 +166,39 @@ describe("PROD-013: Automated Database Backup & Disaster Recovery Config", () =>
       expect(typeof backupConfig.keepWeeks).toBe("number");
       expect(typeof backupConfig.keepMonths).toBe("number");
       expect(typeof backupConfig.region).toBe("string");
+      expect(typeof backupConfig.drRegion).toBe("string");
+      expect(typeof backupConfig.walSyncIntervalSeconds).toBe("number");
+      expect(typeof backupConfig.walLocalRetentionMinutes).toBe("number");
       expect(typeof backupConfig.isConfigured).toBe("boolean");
       expect(Object.isFrozen(backupConfig)).toBe(true);
+    });
+
+    it("enforces bounded WAL sync interval (<= 300s) and cross-region DR bucket credentials (REL-01)", () => {
+      const validWalConfig = envSchema.safeParse({
+        ...BASE_PROD_ENV,
+        BACKUP_S3_BUCKET: "pillar-backups-prod",
+        BACKUP_DR_S3_BUCKET: "pillar-backups-dr",
+        BACKUP_DR_AWS_REGION: "us-west-2",
+        BACKUP_AWS_ACCESS_KEY_ID: "AKIAIOSFODNN7EXAMPLE",
+        BACKUP_AWS_SECRET_ACCESS_KEY:
+          "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        BACKUP_ENCRYPTION_KEY: VALID_BACKUP_KEY,
+        WAL_ARCHIVE_SYNC_INTERVAL_SECONDS: 60,
+        WAL_LOCAL_RETENTION_MINUTES: 1440,
+      });
+      expect(validWalConfig.success).toBe(true);
+
+      const exceedingRpo = envSchema.safeParse({
+        ...BASE_PROD_ENV,
+        WAL_ARCHIVE_SYNC_INTERVAL_SECONDS: 600,
+      });
+      expect(exceedingRpo.success).toBe(false);
+
+      const drBucketMissingCreds = envSchema.safeParse({
+        ...BASE_PROD_ENV,
+        BACKUP_DR_S3_BUCKET: "pillar-backups-dr",
+      });
+      expect(drBucketMissingCreds.success).toBe(false);
     });
   });
 });
