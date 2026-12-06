@@ -1,18 +1,37 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
+
+export interface AuthMembership {
+  tenantId: string;
+  tenantName: string;
+  tenantSlug: string;
+  role: string;
+}
+
+export interface AuthSession {
+  accessToken: string;
+  tenantId: string;
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    memberships?: AuthMembership[];
+  };
+  memberships: AuthMembership[];
+}
 
 // Since this is a black-box E2E test, we use the UI or API to establish state.
-// We'll create a fixture that logs in a user and saves the state.
-
+// We register via page.request so the HttpOnly refreshToken cookie is stored in
+// the browser context, matching SEC-08 memory-only accessToken session behavior.
 export const test = base.extend<{
-  authenticatedPage: import("@playwright/test").Page;
+  authSession: AuthSession;
+  authenticatedPage: Page;
 }>({
-  authenticatedPage: async ({ page, request }, use) => {
-    // 1. Register a test user via API
+  authSession: async ({ page }, use) => {
     const uniqueId = crypto.randomUUID();
     const email = `e2e-${uniqueId}@example.com`;
     const password = "E2ePassword123!";
 
-    const response = await request.post("/api/v1/auth/register", {
+    const response = await page.request.post("/api/v1/auth/register", {
       data: {
         email,
         password,
@@ -28,7 +47,7 @@ export const test = base.extend<{
 
     const resData = await response.json();
     const { user, tokens, tenantId } = resData.data;
-    const memberships = Array.isArray(user?.memberships)
+    const memberships: AuthMembership[] = Array.isArray(user?.memberships)
       ? user.memberships.map(
           (m: {
             tenantId: string;
@@ -44,38 +63,40 @@ export const test = base.extend<{
         )
       : [];
 
-    // 2. Seed session storage auth state for fast, reliable E2E test setup
+    await use({
+      accessToken: tokens.accessToken,
+      tenantId,
+      user,
+      memberships,
+    });
+  },
+
+  authenticatedPage: async ({ page, authSession }, use) => {
+    // Seed non-sensitive session metadata in sessionStorage (zero JWTs)
+    // so AuthBootstrap restores the in-memory accessToken from the HttpOnly cookie.
     await page.goto("/login");
     await page.evaluate(
-      ({ user, tokens, tenantId, memberships }) => {
+      ({ tenantId, memberships }) => {
         sessionStorage.setItem(
           "pillar-auth",
           JSON.stringify({
             state: {
-              user,
-              accessToken: tokens.accessToken,
-              refreshToken: tokens.refreshToken,
+              hasSession: true,
               currentTenantId: tenantId,
               memberships,
-              isAuthenticated: true,
-              isLoading: false,
             },
             version: 0,
           }),
         );
       },
-      { user, tokens, tenantId, memberships },
+      { tenantId: authSession.tenantId, memberships: authSession.memberships },
     );
 
-    // 3. Navigate directly to dashboard
+    // Navigate to dashboard and wait for silent refresh + bootstrap to settle
     await page.goto("/dashboard");
     await expect(page).toHaveURL("/dashboard", { timeout: 15000 });
 
-    // 4. Yield the authenticated page
     await use(page);
-
-    // 5. Clean up (optional, but good practice)
-    // Could delete the user via API here if we had an endpoint
   },
 });
 

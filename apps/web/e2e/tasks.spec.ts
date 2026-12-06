@@ -3,19 +3,15 @@ import { test, expect } from "./fixtures/auth.fixture.js";
 test.describe("Task Management", () => {
   test("user can create and complete a task", async ({
     authenticatedPage: page,
+    authSession,
     request,
   }) => {
-    const authState = await page.evaluate(() => {
-      const storage = sessionStorage.getItem("pillar-auth");
-      return storage ? JSON.parse(storage).state : {};
-    });
-
-    // Create a project via API first
+    // Create a project via API using the in-memory fixture token (never stored in sessionStorage)
     const response = await request.post("/api/v1/projects", {
       data: { name: "Task Project", projectType: "residential" },
       headers: {
-        Authorization: `Bearer ${authState.accessToken}`,
-        "X-Tenant-ID": authState.currentTenantId,
+        Authorization: `Bearer ${authSession.accessToken}`,
+        "X-Tenant-ID": authSession.tenantId,
         "Idempotency-Key": crypto.randomUUID(),
       },
     });
