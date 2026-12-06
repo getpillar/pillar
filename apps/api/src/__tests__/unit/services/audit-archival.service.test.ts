@@ -122,12 +122,99 @@ describe("AuditArchivalService (STG-1)", () => {
       expect(capturedBuffer).not.toBeNull();
       const decompressed = await gunzip(capturedBuffer!);
       const parsed = JSON.parse(decompressed.toString("utf8"));
-      expect(parsed.version).toBe("1.0");
+      expect(parsed.version).toBe("1.1");
       expect(parsed.tenantId).toBe("tenant-1");
       expect(parsed.records).toHaveLength(2);
       expect(parsed.records[0].id).toBe("log-1");
       expect(parsed.records[0].model).toBe("Expense");
       expect(parsed.records[1].id).toBe("log-2");
+    });
+
+    it("should enforce S3 WORM Object Lock options, package chainRange, and authorize trigger-guarded deletion in tx (SEC-09)", async () => {
+      const oldDate = new Date(Date.now() - 120 * 24 * 60 * 60 * 1000);
+      const mockTxExecuteRaw = vi.fn().mockResolvedValue(1);
+      const mockTxDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
+      const txDb = {
+        ...mockPrisma,
+        $transaction: vi.fn(
+          async (
+            cb: (tx: {
+              $executeRaw: typeof mockTxExecuteRaw;
+              systemAuditLog: { deleteMany: typeof mockTxDeleteMany };
+            }) => Promise<unknown>,
+          ) =>
+            cb({
+              $executeRaw: mockTxExecuteRaw,
+              systemAuditLog: { deleteMany: mockTxDeleteMany },
+            }),
+        ),
+      };
+
+      mockPrisma.systemAuditLog.findMany.mockResolvedValueOnce([
+        {
+          id: "log-worm-1",
+          tenantId: "tenant-1",
+          userId: "user-1",
+          action: "create",
+          model: "PaymentApplication",
+          recordId: "pa-1",
+          oldData: null,
+          newData: { total: 50000 },
+          prevHash: "0".repeat(64),
+          entryHash: "a".repeat(64),
+          createdAt: oldDate,
+        },
+      ]);
+
+      let capturedBuffer: Buffer | null = null;
+      let capturedOptions: Record<string, unknown> | undefined;
+      vi.spyOn(storageService, "saveArchiveBuffer").mockImplementation(
+        async (storagePath, buffer, _mime, opts) => {
+          capturedBuffer = buffer;
+          capturedOptions = opts as Record<string, unknown>;
+          return {
+            storagePath,
+            sizeBytes: buffer.length,
+            wormLocked: true,
+          };
+        },
+      );
+
+      const result = await AuditArchivalService.archiveTenantAuditLogs(
+        "tenant-1",
+        {
+          retentionDays: 90,
+          wormEnabled: true,
+          wormLockMode: "COMPLIANCE",
+          wormRetentionDays: 2555,
+        },
+        txDb as unknown as PrismaClient,
+      );
+
+      expect(result.wormEnabled).toBe(true);
+      expect(result.wormLockMode).toBe("COMPLIANCE");
+      expect(result.wormRetainUntilDate).toBeInstanceOf(Date);
+      expect(capturedOptions?.objectLockMode).toBe("COMPLIANCE");
+      expect(capturedOptions?.objectLockRetainUntilDate).toBeInstanceOf(Date);
+      expect(typeof capturedOptions?.sha256Base64).toBe("string");
+
+      // Verify transaction authorized PostgreSQL immutability trigger before deleteMany
+      expect(txDb.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockTxExecuteRaw).toHaveBeenCalledTimes(1);
+      expect(mockTxDeleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ["log-worm-1"] }, tenantId: "tenant-1" },
+      });
+
+      const parsed = JSON.parse(
+        (await gunzip(capturedBuffer!)).toString("utf8"),
+      );
+      expect(parsed.chainRange).toEqual({
+        startPrevHash: "0".repeat(64),
+        endEntryHash: "a".repeat(64),
+      });
+      expect(parsed.wormPolicy.mode).toBe("COMPLIANCE");
+      expect(parsed.wormPolicy.retentionDays).toBe(2555);
+      expect(parsed.records[0].entryHash).toBe("a".repeat(64));
     });
 
     it("should abort deletion if storage verification fails", async () => {

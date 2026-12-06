@@ -16,6 +16,7 @@ vi.mock("@/modules/audit/services/audit.service.js", () => ({
     listAuditLogs: vi.fn(),
     getRecordHistory: vi.fn(),
     exportAuditLogsCsv: vi.fn(),
+    verifyAuditChain: vi.fn(),
   },
 }));
 
@@ -225,6 +226,41 @@ describe("Audit Routes Unit Tests", () => {
       });
 
       expect(res.statusCode).toBe(403);
+    });
+  });
+
+  describe("GET /audit-logs/verify-integrity", () => {
+    it("should return hash-chain integrity report for Admin/Owner", async () => {
+      (AuditService.verifyAuditChain as any).mockResolvedValueOnce({
+        tenantId: mockTenantId,
+        valid: true,
+        checkedCount: 5,
+        hashedCount: 5,
+        unhashedLegacyCount: 0,
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/audit-logs/verify-integrity?limit=500",
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data.valid).toBe(true);
+      expect(AuditService.verifyAuditChain).toHaveBeenCalledWith(mockTenantId, {
+        limit: 500,
+      });
+    });
+
+    it("should return 403 when caller is Member", async () => {
+      currentRole = Role.Member;
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/audit-logs/verify-integrity",
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(AuditService.verifyAuditChain).not.toHaveBeenCalled();
     });
   });
 });
