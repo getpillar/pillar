@@ -100,7 +100,14 @@ export function OnboardingPage() {
           </span>
           <button
             type="button"
-            onClick={() => logout()}
+            onClick={async () => {
+              try {
+                await authApi.logout?.();
+              } catch {
+                // Proceed with local logout even if server revocation fails
+              }
+              logout();
+            }}
             className="text-red-400 hover:text-red-300 font-medium flex items-center gap-1 transition-colors flex-shrink-0"
           >
             <LogOut className="w-3.5 h-3.5" />

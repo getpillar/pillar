@@ -28,6 +28,7 @@ import {
   acceptInvitationSchema,
   tokenParamSchema,
 } from "@/modules/invitations/schemas/invitation.schema.js";
+import { cookieOptions } from "@/modules/auth/routes/auth.routes.js";
 
 const invitationTags = ["Team Management", "Invitations"];
 
@@ -120,6 +121,17 @@ export const invitationRoutes: FastifyPluginAsync = async (fastify) => {
           "SEAT_LIMIT_REACHED",
           result.message ||
             "Tenant seat limit reached. Upgrade your subscription to add team members.",
+        );
+      }
+
+      if (
+        typeof reply.setCookie === "function" &&
+        result.data?.tokens?.refreshToken
+      ) {
+        reply.setCookie(
+          "refreshToken",
+          result.data.tokens.refreshToken,
+          cookieOptions,
         );
       }
 
