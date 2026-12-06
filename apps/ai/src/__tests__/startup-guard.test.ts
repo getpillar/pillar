@@ -72,6 +72,7 @@ describe("AI Service Startup Guards", () => {
         COOKIE_SECRET: "distinct-cookie-secret-for-production-min-32-chars",
         ENCRYPTION_KEY:
           "2fd1f1027d66eb81875521ded6a7d4334441d59e2d0108e32285941466282f34",
+        S3_BUCKET: "pillar-prod-storage",
         PILLAR_AI_ENABLED: "true",
       };
 
