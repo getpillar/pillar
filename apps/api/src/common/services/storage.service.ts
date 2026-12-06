@@ -73,6 +73,8 @@ export interface StorageConfig {
   forcePathStyle?: boolean;
   accessKeyId?: string;
   secretAccessKey?: string;
+  sseMode?: "AES256" | "aws:kms";
+  kmsKeyId?: string;
   signingSecret?: string;
 }
 
@@ -82,6 +84,8 @@ export class StorageService {
   private region: string;
   private endpoint?: string;
   private forcePathStyle: boolean;
+  private sseMode?: "AES256" | "aws:kms";
+  private kmsKeyId?: string;
   private driver: "s3" | "local";
   private s3Client: S3Client | null = null;
   private signingSecret: string;
@@ -109,11 +113,9 @@ export class StorageService {
             .update("pillar-storage-signing-key")
             .digest("hex")
         : "pillar-storage-secret-key-minimum-32-chars");
-    this.bucket =
-      config?.bucket ||
-      process.env.S3_BUCKET ||
-      process.env.AWS_S3_BUCKET ||
-      "pillar-storage";
+    const explicitBucket =
+      config?.bucket || process.env.S3_BUCKET || process.env.AWS_S3_BUCKET;
+    this.bucket = explicitBucket || "pillar-storage";
     this.region =
       config?.region ||
       process.env.S3_REGION ||
@@ -126,6 +128,12 @@ export class StorageService {
       Boolean(process.env.S3_ENDPOINT);
     this.forcePathStyle = config?.forcePathStyle ?? envForcePathStyle;
 
+    this.kmsKeyId = config?.kmsKeyId || process.env.S3_KMS_KEY_ID || undefined;
+    const rawSseMode =
+      config?.sseMode ||
+      (process.env.S3_SSE_MODE as "AES256" | "aws:kms" | undefined);
+    this.sseMode = rawSseMode || (this.kmsKeyId ? "aws:kms" : undefined);
+
     const accessKeyId =
       config?.accessKeyId ||
       process.env.AWS_ACCESS_KEY_ID ||
@@ -135,26 +143,47 @@ export class StorageService {
       process.env.AWS_SECRET_ACCESS_KEY ||
       process.env.S3_SECRET_ACCESS_KEY;
 
-    // Driver selection
+    // Driver selection & production durability enforcement [REL-02]
+    const isProdOrStaging =
+      process.env.NODE_ENV === "production" ||
+      process.env.NODE_ENV === "staging";
     const requestedDriver =
       config?.driver ||
-      (process.env.STORAGE_DRIVER as "s3" | "local") ||
+      (process.env.STORAGE_DRIVER as "s3" | "local" | "auto") ||
       "auto";
 
-    if (requestedDriver === "s3") {
-      this.driver = "s3";
-    } else if (requestedDriver === "local") {
+    if (requestedDriver === "local") {
+      if (isProdOrStaging) {
+        throw new Error(
+          "REL-02: Volatile local filesystem storage driver is forbidden in production/staging; configure STORAGE_DRIVER=s3 and S3_BUCKET.",
+        );
+      }
       this.driver = "local";
+    } else if (requestedDriver === "s3") {
+      if (isProdOrStaging && !explicitBucket) {
+        throw new Error(
+          "REL-02: S3_BUCKET (or AWS_S3_BUCKET) must be configured when STORAGE_DRIVER=s3 in production/staging.",
+        );
+      }
+      this.driver = "s3";
     } else {
-      // Auto: select S3 if credentials or custom endpoint + bucket are present
+      // Auto: in production/staging require S3 bucket and select S3 (supports IAM roles);
+      // in dev/test select S3 if credentials or custom endpoint + bucket are present.
       const hasCredentials = Boolean(accessKeyId && secretAccessKey);
       const hasEndpoint = Boolean(this.endpoint);
-      const hasBucket = Boolean(
-        process.env.S3_BUCKET || process.env.AWS_S3_BUCKET,
-      );
+      const hasBucket = Boolean(explicitBucket);
 
-      this.driver =
-        (hasCredentials || hasEndpoint) && hasBucket ? "s3" : "local";
+      if (isProdOrStaging) {
+        if (!hasBucket) {
+          throw new Error(
+            "REL-02: Durable S3 object storage (S3_BUCKET or AWS_S3_BUCKET) is required in production/staging; volatile local disk fallback is disabled.",
+          );
+        }
+        this.driver = "s3";
+      } else {
+        this.driver =
+          (hasCredentials || hasEndpoint) && hasBucket ? "s3" : "local";
+      }
     }
 
     if (this.driver === "s3") {
@@ -189,6 +218,21 @@ export class StorageService {
 
   getS3Client(): S3Client | null {
     return this.s3Client;
+  }
+
+  private getSseParams(): {
+    ServerSideEncryption?: "AES256" | "aws:kms";
+    SSEKMSKeyId?: string;
+  } {
+    if (!this.sseMode) {
+      return {};
+    }
+    return {
+      ServerSideEncryption: this.sseMode,
+      ...(this.sseMode === "aws:kms" && this.kmsKeyId
+        ? { SSEKMSKeyId: this.kmsKeyId }
+        : {}),
+    };
   }
 
   /**
@@ -250,6 +294,7 @@ export class StorageService {
             Bucket: this.bucket,
             Key: key,
             ContentType: contentType,
+            ...this.getSseParams(),
           }),
         );
         uploadId = createRes.UploadId;
@@ -327,6 +372,7 @@ export class StorageService {
             Body: singleBody,
             ContentLength: singleBody.length,
             ContentType: contentType,
+            ...this.getSseParams(),
           }),
         );
         return totalBytes;
@@ -683,6 +729,7 @@ export class StorageService {
           ContentLength: buffer.length,
           ContentType: mimeType,
           ChecksumSHA256: sha256Base64,
+          ...this.getSseParams(),
           ...(wormLocked
             ? {
                 ObjectLockMode: options!.objectLockMode,
@@ -899,6 +946,96 @@ export class StorageService {
     }
 
     return `/api/v1/storage/local/${normalizedKey}?${queryParams.toString()}`;
+  }
+
+  /**
+   * Extracts a normalized storage key from either a stored relative key
+   * (e.g. `tenant/project/category/file.pdf`), a `storage://` URI, or a
+   * legacy presigned URL (`/api/v1/storage/local/...` or AWS `X-Amz-Signature`).
+   * Returns `null` for external/opaque URLs that are not managed keys.
+   */
+  extractStorageKey(storedValue: string): string | null {
+    const trimmed = storedValue.trim();
+    if (!trimmed) {
+      return null;
+    }
+
+    if (trimmed.startsWith("storage://")) {
+      const key = trimmed.slice("storage://".length).replace(/^\/+/, "");
+      return key && !key.includes("..") ? key : null;
+    }
+
+    const LOCAL_SIGNED_PREFIX = "/api/v1/storage/local/";
+    if (trimmed.startsWith(LOCAL_SIGNED_PREFIX)) {
+      const pathPart = trimmed.split("?")[0] ?? "";
+      const rawKey = pathPart.slice(LOCAL_SIGNED_PREFIX.length);
+      try {
+        const decoded = decodeURIComponent(rawKey).replace(/^\/+/, "");
+        return decoded && !decoded.includes("..") ? decoded : null;
+      } catch {
+        return null;
+      }
+    }
+
+    if (/^https?:\/\//i.test(trimmed)) {
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.pathname.startsWith(LOCAL_SIGNED_PREFIX)) {
+          const decoded = decodeURIComponent(
+            parsed.pathname.slice(LOCAL_SIGNED_PREFIX.length),
+          ).replace(/^\/+/, "");
+          return decoded && !decoded.includes("..") ? decoded : null;
+        }
+        if (parsed.searchParams.has("X-Amz-Signature")) {
+          let key = decodeURIComponent(parsed.pathname).replace(/^\/+/, "");
+          if (this.bucket && key.startsWith(`${this.bucket}/`)) {
+            key = key.slice(this.bucket.length + 1);
+          }
+          return key && !key.includes("..") ? key : null;
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    if (trimmed.startsWith("/")) {
+      return null;
+    }
+
+    const normalized = trimmed.replace(/\\/g, "/").replace(/^\/+/, "");
+    return normalized && !normalized.includes("..") ? normalized : null;
+  }
+
+  /**
+   * Resolves a persisted document reference (`storageKey` or legacy presigned URL)
+   * into a fresh short-lived signed download URL on read. Non-key external URLs
+   * pass through unchanged.
+   */
+  async resolveDocumentUrl(
+    storedValue: string,
+    expiresInSeconds?: number,
+  ): Promise<string>;
+  async resolveDocumentUrl(
+    storedValue: null | undefined,
+    expiresInSeconds?: number,
+  ): Promise<null>;
+  async resolveDocumentUrl(
+    storedValue: string | null | undefined,
+    expiresInSeconds?: number,
+  ): Promise<string | null>;
+  async resolveDocumentUrl(
+    storedValue: string | null | undefined,
+    expiresInSeconds = 3600,
+  ): Promise<string | null> {
+    if (!storedValue) {
+      return null;
+    }
+    const storageKey = this.extractStorageKey(storedValue);
+    if (!storageKey) {
+      return storedValue;
+    }
+    return this.getPresignedDownloadUrl(storageKey, expiresInSeconds);
   }
 
   /**

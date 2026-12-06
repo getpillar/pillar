@@ -7,6 +7,13 @@ import type {
 } from "@pillar/shared";
 import { reportsQueue } from "@/common/queues.js";
 import { notifyUsers } from "@/common/integrations/notifications.js";
+import { storageService } from "@/common/services/storage.service.js";
+
+async function resolveWaiverDocumentUrl(
+  documentUrl: string | null,
+): Promise<string | null> {
+  return storageService.resolveDocumentUrl(documentUrl);
+}
 
 export const getProjectLienWaivers = async (
   projectId: string,
@@ -52,18 +59,21 @@ export const getProjectLienWaivers = async (
       : [];
   const vendorMap = new Map(vendors.map((v) => [v.id, v]));
 
-  const data = waivers.map((w) => ({
-    ...w,
-    amount: Number(w.amount),
-    vendor:
-      w.vendorId && vendorMap.has(w.vendorId)
-        ? {
-            id: w.vendorId,
-            name: vendorMap.get(w.vendorId)!.companyName,
-            email: vendorMap.get(w.vendorId)!.email,
-          }
-        : null,
-  }));
+  const data = await Promise.all(
+    waivers.map(async (w) => ({
+      ...w,
+      documentUrl: await resolveWaiverDocumentUrl(w.documentUrl),
+      amount: Number(w.amount),
+      vendor:
+        w.vendorId && vendorMap.has(w.vendorId)
+          ? {
+              id: w.vendorId,
+              name: vendorMap.get(w.vendorId)!.companyName,
+              email: vendorMap.get(w.vendorId)!.email,
+            }
+          : null,
+    })),
+  );
 
   return { data };
 };
@@ -94,6 +104,7 @@ export const getLienWaiverById = async (id: string, tenantId: string) => {
   return {
     data: {
       ...waiver,
+      documentUrl: await resolveWaiverDocumentUrl(waiver.documentUrl),
       amount: Number(waiver.amount),
       vendor,
     },
@@ -209,6 +220,7 @@ export const requestLienWaiverSignature = async (
   return {
     data: {
       ...updated,
+      documentUrl: await resolveWaiverDocumentUrl(updated.documentUrl),
       amount: Number(updated.amount),
     },
   };
@@ -266,6 +278,7 @@ export const signLienWaiver = async (
   return {
     data: {
       ...updated,
+      documentUrl: await resolveWaiverDocumentUrl(updated.documentUrl),
       amount: Number(updated.amount),
     },
   };
@@ -333,6 +346,7 @@ export const convertLienWaiverToUnconditional = async (
   return {
     data: {
       ...updated,
+      documentUrl: await resolveWaiverDocumentUrl(updated.documentUrl),
       amount: Number(updated.amount),
     },
   };
@@ -386,6 +400,7 @@ export const rejectLienWaiver = async (
   return {
     data: {
       ...updated,
+      documentUrl: await resolveWaiverDocumentUrl(updated.documentUrl),
       amount: Number(updated.amount),
     },
   };
