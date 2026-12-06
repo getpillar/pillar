@@ -1,12 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { get, set, del } from "idb-keyval";
 import { BrowserRouter } from "react-router-dom";
 import * as Sentry from "@sentry/react";
 import App from "@/App";
+import { queryClient, REACT_QUERY_CACHE_KEY } from "@/lib/query-client";
 import "./styles/index.css";
 import { registerSW } from "virtual:pwa-register";
 
@@ -28,19 +28,8 @@ if (import.meta.env.VITE_SENTRY_DSN) {
   });
 }
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      gcTime: 1000 * 60 * 60 * 24 * 7, // 7 days
-      staleTime: 1000 * 60 * 5, // 5 minutes
-      retry: 1,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: true,
-    },
-  },
-});
-
 const asyncStoragePersister = createAsyncStoragePersister({
+  key: REACT_QUERY_CACHE_KEY,
   storage: {
     getItem: async (key) => await get(key),
     setItem: async (key, value) => await set(key, value),

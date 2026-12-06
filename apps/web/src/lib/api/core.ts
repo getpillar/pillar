@@ -92,6 +92,42 @@ export const _resetRefreshPromiseForTesting = () => {
   refreshPromise = null;
 };
 
+/**
+ * Refreshes the in-memory access token using the HttpOnly refreshToken cookie.
+ * Deduplicates concurrent refresh calls and preserves the active X-Tenant-ID.
+ */
+export function refreshAuthToken(tenantId?: string | null): Promise<string> {
+  if (!refreshPromise) {
+    const activeTenantId =
+      tenantId !== undefined
+        ? tenantId
+        : useAuthStore.getState().currentTenantId;
+
+    const requestConfig = activeTenantId
+      ? {
+          withCredentials: true,
+          headers: { "X-Tenant-ID": activeTenantId },
+        }
+      : { withCredentials: true };
+
+    refreshPromise = axios
+      .post("/api/v1/auth/refresh", {}, requestConfig)
+      .then((res) => {
+        const newToken: string = res.data.data.accessToken;
+        const { updateTokens } = useAuthStore.getState();
+        updateTokens({
+          accessToken: newToken,
+        });
+        return newToken;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+
+  return refreshPromise;
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -235,24 +271,14 @@ api.interceptors.response.use(
       if (!config._retry) {
         config._retry = true;
 
-        if (!refreshPromise) {
-          refreshPromise = axios
-            .post("/api/v1/auth/refresh", {}, { withCredentials: true })
-            .then((res) => {
-              const newToken: string = res.data.data.accessToken;
-              const { updateTokens } = useAuthStore.getState();
-              updateTokens({
-                accessToken: newToken,
-              });
-              return newToken;
-            })
-            .finally(() => {
-              refreshPromise = null;
-            });
-        }
-
         try {
-          const accessToken = await refreshPromise;
+          const headerTenantId =
+            typeof config.headers?.get === "function"
+              ? (config.headers.get("X-Tenant-ID") as string | undefined)
+              : (config.headers?.["X-Tenant-ID"] as string | undefined);
+          const accessToken = await refreshAuthToken(
+            headerTenantId ?? useAuthStore.getState().currentTenantId,
+          );
           if (config.headers) {
             if (typeof config.headers.set === "function") {
               config.headers.set("Authorization", `Bearer ${accessToken}`);

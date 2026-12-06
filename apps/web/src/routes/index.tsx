@@ -2,6 +2,7 @@ import { Suspense, useEffect, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuthStore } from "@/features/auth";
 import { authApi } from "@/lib/api";
+import { refreshAuthToken } from "@/lib/api/core";
 import { LoadingSpinner } from "@/components/ui";
 import { PublicRoutes } from "@/routes/public.routes";
 import { ProtectedRoutes } from "@/routes/protected.routes";
@@ -19,6 +20,7 @@ const OnboardingPage = lazy(() =>
 export function AuthBootstrap() {
   const {
     accessToken,
+    hasSession,
     user,
     currentTenantId,
     restoreAuth,
@@ -29,7 +31,14 @@ export function AuthBootstrap() {
   useEffect(() => {
     let cancelled = false;
 
-    if (!accessToken || user) {
+    if (accessToken && user) {
+      setLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (!accessToken && !hasSession) {
       setLoading(false);
       return () => {
         cancelled = true;
@@ -37,6 +46,19 @@ export function AuthBootstrap() {
     }
 
     setLoading(true);
+
+    if (!accessToken && hasSession) {
+      // Silently restore in-memory access token from HttpOnly refresh cookie,
+      // preserving active workspace via X-Tenant-ID.
+      refreshAuthToken(currentTenantId).catch(() => {
+        if (cancelled) return;
+        logout();
+      });
+
+      return () => {
+        cancelled = true;
+      };
+    }
 
     authApi
       .me()
@@ -60,7 +82,15 @@ export function AuthBootstrap() {
     return () => {
       cancelled = true;
     };
-  }, [accessToken, currentTenantId, logout, restoreAuth, setLoading, user]);
+  }, [
+    accessToken,
+    hasSession,
+    currentTenantId,
+    logout,
+    restoreAuth,
+    setLoading,
+    user,
+  ]);
 
   return null;
 }

@@ -51,19 +51,10 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /\/api\/v1\/.*/i,
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "api-cache",
-              expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 60 * 60 * 24, // 1 day
-              },
-              networkTimeoutSeconds: 5, // Fallback to cache if network is too slow
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
+            // Never cache authenticated API responses in Workbox CacheStorage
+            // to prevent cross-tenant/cross-user data leakage on shared devices.
+            urlPattern: /\/api\/.*/i,
+            handler: "NetworkOnly",
           },
         ],
       },

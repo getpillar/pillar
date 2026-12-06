@@ -29,7 +29,7 @@ type AcceptInvitationResponse = {
 };
 
 async function readJson<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
-  const response = await fetch(input, init);
+  const response = await fetch(input, { credentials: "include", ...init });
   const payload = (await response.json()) as
     | T
     | { error?: { message?: string } };

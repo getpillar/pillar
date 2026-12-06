@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import * as Sentry from "@sentry/react";
 import type { AuthUser } from "@pillar/shared";
+import { clearClientCaches } from "@/lib/cache-cleanup";
 
 export interface TenantMembershipInfo {
   tenantId: string;
@@ -17,6 +18,7 @@ interface AuthState {
   accessToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  hasSession: boolean;
   currentTenantId: string | null;
   memberships: TenantMembershipInfo[];
   setAuth: (
@@ -36,16 +38,6 @@ interface AuthState {
   switchTenant: (tenantId: string) => Promise<void>;
   setLoading: (loading: boolean) => void;
   logout: () => void;
-}
-
-/** Decode JWT payload and check if it's expired */
-function isTokenExpired(token: string): boolean {
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    return !payload.exp || payload.exp * 1000 < Date.now();
-  } catch {
-    return true;
-  }
 }
 
 /** Extract normalized memberships from user profile or explicit list */
@@ -74,6 +66,7 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       isAuthenticated: false,
       isLoading: false,
+      hasSession: false,
       currentTenantId: null,
       memberships: [],
       setAuth: (user, tokens, tenantId, memberships) => {
@@ -101,6 +94,7 @@ export const useAuthStore = create<AuthState>()(
           accessToken: tokens.accessToken,
           isAuthenticated: true,
           isLoading: false,
+          hasSession: true,
           currentTenantId: effectiveTenantId || null,
           memberships: resolvedMemberships,
         });
@@ -127,6 +121,7 @@ export const useAuthStore = create<AuthState>()(
             user,
             isAuthenticated: !!state.accessToken,
             isLoading: false,
+            hasSession: !!state.accessToken,
             currentTenantId: effectiveTenantId,
             memberships: resolvedMemberships,
           };
@@ -136,6 +131,7 @@ export const useAuthStore = create<AuthState>()(
         set({
           accessToken: tokens.accessToken,
           isAuthenticated: true,
+          hasSession: true,
         }),
       setMemberships: (memberships) => set({ memberships }),
       setTenantContext: (tenantId, tokens, memberships) => {
@@ -144,6 +140,8 @@ export const useAuthStore = create<AuthState>()(
         }
         set((state) => ({
           accessToken: tokens.accessToken,
+          isAuthenticated: true,
+          hasSession: true,
           currentTenantId: tenantId,
           memberships,
           user: state.user
@@ -167,9 +165,13 @@ export const useAuthStore = create<AuthState>()(
           const data = response.data?.data;
 
           if (data?.tokens?.accessToken && data?.tenantId) {
+            // Purge previous tenant's cached data before updating context
+            await clearClientCaches();
             Sentry.setTag("tenantId", data.tenantId);
             set({
               accessToken: data.tokens.accessToken,
+              isAuthenticated: true,
+              hasSession: true,
               currentTenantId: data.tenantId,
             });
 
@@ -196,31 +198,35 @@ export const useAuthStore = create<AuthState>()(
           accessToken: null,
           isAuthenticated: false,
           isLoading: false,
+          hasSession: false,
           currentTenantId: null,
           memberships: [],
         });
+        void clearClientCaches({ clearSyncQueue: true });
       },
     }),
     {
       name: "pillar-auth",
       storage: createJSONStorage(() => sessionStorage),
-      // accessToken, currentTenantId, and memberships are persisted to
-      // sessionStorage so sessions survive reloads without cross-tenant pollution.
+      // Never persist accessToken (JWTs live in memory only to mitigate XSS).
+      // Only non-sensitive session hint, currentTenantId, and memberships persist.
       partialize: (state) => ({
-        accessToken: state.accessToken,
+        hasSession: state.hasSession,
         currentTenantId: state.currentTenantId,
         memberships: state.memberships,
       }),
-      // On hydration, validate the token is not expired
+      // On hydration, strip any legacy token and signal AuthBootstrap to silently refresh
       onRehydrateStorage: () => (state) => {
         if (!state) return;
-
-        if (state.accessToken && !isTokenExpired(state.accessToken)) {
-          state.isAuthenticated = true;
-          // Wait for AuthBootstrap /auth/me hydration before routing if memberships aren't cached yet
-          state.isLoading = !state.user && state.memberships.length === 0;
+        state.accessToken = null;
+        if (state.hasSession || state.currentTenantId) {
+          state.hasSession = true;
+          state.isAuthenticated = false;
+          state.isLoading = true;
         } else {
-          state.logout();
+          state.hasSession = false;
+          state.isAuthenticated = false;
+          state.isLoading = false;
         }
       },
     },

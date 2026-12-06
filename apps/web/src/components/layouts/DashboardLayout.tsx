@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { Menu, X, FolderKanban, Sparkles } from "lucide-react";
 import { useAuthStore } from "@/features/auth";
+import { authApi } from "@/lib/api";
 import { NetworkStatus } from "@/components/ui/NetworkStatus";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { Breadcrumbs, TenantSwitcher } from "@/components/ui";
@@ -41,7 +42,12 @@ export function DashboardLayout() {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await authApi.logout?.();
+    } catch {
+      // Proceed with local logout and cache purge even if server request fails
+    }
     logout();
     navigate("/login");
   };
