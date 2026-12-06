@@ -1,6 +1,7 @@
-import { prisma } from "@pillar/database";
+import { prisma, verifyAuditHashChain } from "@pillar/database";
 import type {
   AuditAction,
+  AuditIntegrityReport,
   GetAuditLogsQuery,
   RecordAuditDiff,
   RecordFieldChange,
@@ -169,5 +170,22 @@ export class AuditService {
     ].join("\n");
 
     return csvContent;
+  }
+
+  /**
+   * Verifies cryptographic hash-chain integrity across a tenant's audit logs.
+   */
+  static async verifyAuditChain(
+    tenantId: string,
+    options?: { limit?: number },
+  ): Promise<AuditIntegrityReport> {
+    const take = Math.min(Math.max(options?.limit ?? 10000, 1), 50000);
+    const logs = await prisma.systemAuditLog.findMany({
+      where: { tenantId },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take,
+    });
+
+    return verifyAuditHashChain(tenantId, logs);
   }
 }

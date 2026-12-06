@@ -154,6 +154,42 @@ describe("dbEventEmitter Cache Invalidation & Event Logging (PROD-019)", () => {
     );
   });
 
+  it("should skip BullMQ enqueueing when audit:log was already persisted synchronously in transaction", async () => {
+    const addSpy = vi.spyOn(systemQueue, "add").mockResolvedValue({} as never);
+    addSpy.mockClear();
+
+    dbEventEmitter.emit("audit:log", {
+      tenantId: "tenant-sync-audit",
+      userId: "user-1",
+      action: "update",
+      model: "Expense",
+      recordId: "exp-1",
+      persistedSync: true,
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    expect(addSpy).not.toHaveBeenCalled();
+
+    // Non-sync fallback still enqueues to BullMQ
+    dbEventEmitter.emit("audit:log", {
+      tenantId: "tenant-fallback-audit",
+      userId: "user-1",
+      action: "create",
+      model: "Project",
+      recordId: "proj-1",
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    expect(addSpy).toHaveBeenCalledTimes(1);
+    expect(addSpy).toHaveBeenCalledWith(
+      "write-audit-log",
+      expect.objectContaining({ tenantId: "tenant-fallback-audit" }),
+      expect.any(Object),
+    );
+  });
+
   it("should clean up event listeners when app is closed to prevent listener leaks", async () => {
     const testApp = await buildApp();
     await testApp.ready();

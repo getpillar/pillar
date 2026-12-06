@@ -61,7 +61,51 @@ export const envSchema = z
         "ENCRYPTION_KEY must be exactly 64 hex characters (32 bytes)",
       )
       .optional(),
+    CRYPTO_KEY_VERSION: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z
+        .string()
+        .regex(
+          /^v\d+$/,
+          "CRYPTO_KEY_VERSION must follow version format like v1, v2",
+        )
+        .default("v1"),
+    ),
+    ENCRYPTION_KEYS_PREVIOUS: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z
+        .string()
+        .refine(
+          (raw) =>
+            raw
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .every((entry) => /^v\d+:[0-9a-fA-F]{64}$/.test(entry)),
+          "ENCRYPTION_KEYS_PREVIOUS must be comma-separated <version>:<64-hex> entries (e.g. v1:<64hex>)",
+        )
+        .optional(),
+    ),
     ERP_WEBHOOK_SECRET: z.string().optional(),
+
+    // Audit WORM Archival Configuration [SEC-09]
+    AUDIT_WORM_ENABLED: z.preprocess((val) => {
+      if (typeof val !== "string") return val;
+      const normalized = val.trim().toLowerCase();
+      if (normalized === "") return undefined;
+      if (normalized === "true" || normalized === "1") return true;
+      if (normalized === "false" || normalized === "0") return false;
+      return val;
+    }, z.boolean().default(false)),
+    AUDIT_WORM_LOCK_MODE: z
+      .enum(["GOVERNANCE", "COMPLIANCE"])
+      .default("GOVERNANCE"),
+    AUDIT_WORM_RETENTION_DAYS: z.coerce
+      .number()
+      .int()
+      .min(30)
+      .max(3650)
+      .default(2555), // 7 years financial retention
 
     // Email Configuration (SMTP / Transporter)
     SMTP_HOST: z.string().optional(),
@@ -627,11 +671,47 @@ export const monitoringConfig = Object.freeze({
   logLevel: parsed.LOG_LEVEL,
 });
 
-/** Security: encryption, webhook verification, cookie secret */
+/**
+ * Parses comma-separated `version:hexKey` entries from ENCRYPTION_KEYS_PREVIOUS.
+ */
+export function parsePreviousEncryptionKeys(
+  raw?: string,
+): Record<string, string> {
+  if (!raw || raw.trim() === "") {
+    return {};
+  }
+  const map: Record<string, string> = {};
+  for (const entry of raw.split(",")) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const colonIdx = trimmed.indexOf(":");
+    if (colonIdx <= 0) continue;
+    const version = trimmed.slice(0, colonIdx).trim();
+    const hexKey = trimmed.slice(colonIdx + 1).trim();
+    if (/^v\d+$/.test(version) && /^[0-9a-fA-F]{64}$/.test(hexKey)) {
+      // eslint-disable-next-line security/detect-object-injection
+      map[version] = hexKey;
+    }
+  }
+  return map;
+}
+
+/** Security: encryption, key rotation, webhook verification, cookie secret */
 export const securityConfig = Object.freeze({
   encryptionKey: parsed.ENCRYPTION_KEY,
+  encryptionKeyVersion: parsed.CRYPTO_KEY_VERSION,
+  previousEncryptionKeys: Object.freeze(
+    parsePreviousEncryptionKeys(parsed.ENCRYPTION_KEYS_PREVIOUS),
+  ),
   erpWebhookSecret: parsed.ERP_WEBHOOK_SECRET,
   cookieSecret: parsed.COOKIE_SECRET || parsed.JWT_SECRET,
+});
+
+/** Audit log WORM & retention configuration [SEC-09] */
+export const auditConfig = Object.freeze({
+  wormEnabled: parsed.AUDIT_WORM_ENABLED,
+  wormLockMode: parsed.AUDIT_WORM_LOCK_MODE,
+  wormRetentionDays: parsed.AUDIT_WORM_RETENTION_DAYS,
 });
 
 /** Email & SMTP settings */

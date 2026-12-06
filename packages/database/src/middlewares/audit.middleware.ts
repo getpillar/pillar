@@ -1,3 +1,7 @@
+import {
+  appendTamperEvidentAuditLog,
+  type AuditLogWriterClient,
+} from "../audit-hash.js";
 import type { PrismaMiddleware, DynamicPrisma } from "./middleware.types.js";
 
 const SENSITIVE_KEYS = new Set([
@@ -12,6 +16,32 @@ const SENSITIVE_KEYS = new Set([
   "privatekey",
   "apikey",
 ]);
+
+/**
+ * Financial, governance, and identity models whose updates/deletes must ALWAYS
+ * record before/after snapshots even when `captureOldData` is not set in context.
+ */
+export const REGULATED_AUDIT_MODELS = new Set([
+  "PaymentApplication",
+  "CheckRun",
+  "CheckRunItem",
+  "Expense",
+  "BudgetItem",
+  "BudgetTransfer",
+  "ChangeOrder",
+  "PurchaseOrder",
+  "VendorInvoice",
+  "RetainageRecord",
+  "LienWaiver",
+  "FinancialLedgerRecord",
+  "TenantMembership",
+  "User",
+  "Invitation",
+  "ErpConnection",
+  "Subscription",
+]);
+
+const MAX_BULK_AUDIT_RECORDS = 500;
 
 export const redactSensitiveAuditData = (data: unknown): unknown => {
   if (!data || typeof data !== "object") return data;
@@ -31,6 +61,35 @@ export const redactSensitiveAuditData = (data: unknown): unknown => {
   return redacted;
 };
 
+function sanitizeAuditSnapshot(
+  snapshot: Record<string, unknown> | null,
+): Record<string, unknown> | null {
+  if (!snapshot) return null;
+  return redactSensitiveAuditData(
+    JSON.parse(JSON.stringify(snapshot)),
+  ) as Record<string, unknown>;
+}
+
+function buildScopedWhere(
+  whereArgs: Record<string, unknown> | undefined,
+  model: string,
+  tenantId: string,
+  tenantModels: string[],
+  softDeletableModels: string[],
+): Record<string, unknown> {
+  const auditWhere: Record<string, unknown> = whereArgs ? { ...whereArgs } : {};
+  if (tenantModels.includes(model)) {
+    auditWhere.tenantId = tenantId;
+  }
+  if (
+    softDeletableModels.includes(model) &&
+    auditWhere.deletedAt === undefined
+  ) {
+    auditWhere.deletedAt = null;
+  }
+  return auditWhere;
+}
+
 export const auditMiddleware: PrismaMiddleware = async (params, next) => {
   const { model, operation, args, context } = params;
   const {
@@ -45,6 +104,8 @@ export const auditMiddleware: PrismaMiddleware = async (params, next) => {
   } = context;
 
   let oldData: Record<string, unknown> | null = null;
+  let preFetchedBulkRecords: Record<string, unknown>[] | null = null;
+
   const isMutation = [
     "create",
     "update",
@@ -54,99 +115,208 @@ export const auditMiddleware: PrismaMiddleware = async (params, next) => {
     "updateMany",
     "deleteMany",
   ].includes(operation);
-  const isAuditable =
-    tenantId && model !== "SystemAuditLog" && model !== "ActivityLog";
+  const isAuditable = Boolean(
+    tenantId && model !== "SystemAuditLog" && model !== "ActivityLog",
+  );
+  const shouldCaptureBefore =
+    Boolean(captureOldData) || REGULATED_AUDIT_MODELS.has(model);
 
-  // APP-3: Eliminate synchronous pre-fetch SELECT queries.
-  // - For 'delete': Prisma returns the deleted row in `result` (via RETURNING *), so oldData
-  //   is obtained directly from `result` after next() without any pre-fetch query.
-  // - For 'update' / 'upsert': Pre-fetch is only executed if `captureOldData` is explicitly requested in context.
-  // - For 'create' / 'createMany' / 'updateMany' / 'deleteMany': Pre-fetch is completely skipped.
-  if (
-    captureOldData &&
-    isAuditable &&
-    isMutation &&
-    ["update", "upsert"].includes(operation)
-  ) {
-    const whereArgs = args.where as Record<string, unknown>;
-    if (whereArgs?.id) {
+  const currentClient = tx || basePrisma;
+  const delegateKey = model.charAt(0).toLowerCase() + model.slice(1);
+  // eslint-disable-next-line security/detect-object-injection
+  const delegate = (currentClient as unknown as DynamicPrisma)?.[delegateKey];
+
+  if (isAuditable && tenantId && isMutation && shouldCaptureBefore) {
+    const whereArgs = args.where as Record<string, unknown> | undefined;
+
+    if (["update", "upsert"].includes(operation) && whereArgs) {
+      const hasSingleFilter =
+        Boolean(whereArgs.id) || Object.keys(whereArgs).length > 0;
+      if (hasSingleFilter && typeof delegate?.findFirst === "function") {
+        try {
+          const singleWhere = whereArgs.id
+            ? buildScopedWhere(
+                { id: whereArgs.id },
+                model,
+                tenantId,
+                tenantModels,
+                softDeletableModels,
+              )
+            : buildScopedWhere(
+                whereArgs,
+                model,
+                tenantId,
+                tenantModels,
+                softDeletableModels,
+              );
+          oldData = (await delegate.findFirst({
+            where: singleWhere,
+          })) as Record<string, unknown> | null;
+        } catch (e) {
+          dbLogger.error(`Audit log pre-fetch failed for ${model}`, e);
+        }
+      }
+    } else if (
+      ["updateMany", "deleteMany"].includes(operation) &&
+      typeof delegate?.findMany === "function"
+    ) {
       try {
-        const auditWhere: Record<string, unknown> = { id: whereArgs.id };
-        if (tenantId && tenantModels.includes(model)) {
-          auditWhere.tenantId = tenantId;
+        const bulkWhere = buildScopedWhere(
+          whereArgs,
+          model,
+          tenantId,
+          tenantModels,
+          softDeletableModels,
+        );
+        const rows = await delegate.findMany({
+          where: bulkWhere,
+          take: MAX_BULK_AUDIT_RECORDS,
+        });
+        if (Array.isArray(rows) && rows.length > 0) {
+          preFetchedBulkRecords = rows as Record<string, unknown>[];
         }
-        if (softDeletableModels.includes(model)) {
-          auditWhere.deletedAt = null;
-        }
-
-        const currentClient = tx || basePrisma;
-        const delegateKey = model.charAt(0).toLowerCase() + model.slice(1);
-
-        // eslint-disable-next-line security/detect-object-injection
-        const delegate = (currentClient as unknown as DynamicPrisma)[
-          delegateKey
-        ];
-        oldData = (await delegate?.findFirst({
-          where: auditWhere,
-        })) as Record<string, unknown> | null;
       } catch (e) {
-        dbLogger.error(`Audit log pre-fetch failed for ${model}`, e);
+        dbLogger.error(`Audit log bulk pre-fetch failed for ${model}`, e);
       }
     }
   }
 
   const result = await next();
 
-  if (isAuditable && isMutation) {
-    try {
-      let newData: Record<string, unknown> | null = null;
-      let recordId = "bulk";
+  if (isAuditable && tenantId && isMutation) {
+    const entries: Array<{
+      recordId: string;
+      oldData: Record<string, unknown> | null;
+      newData: Record<string, unknown> | null;
+    }> = [];
 
-      if (["create", "update"].includes(operation)) {
-        newData = result as Record<string, unknown> | null;
-        recordId = (newData?.id as string) || "unknown";
+    try {
+      if (["create", "update", "upsert"].includes(operation)) {
+        const newData = result as Record<string, unknown> | null;
+        const where = args.where as Record<string, unknown> | undefined;
+        const recordId =
+          (newData?.id as string) || (where?.id as string) || "unknown";
+        entries.push({ recordId, oldData, newData });
       } else if (operation === "delete") {
-        const where = args.where as Record<string, unknown>;
-        // If oldData was not pre-fetched, capture it directly from the delete result (PostgreSQL RETURNING *)
+        const where = args.where as Record<string, unknown> | undefined;
         if (!oldData && result && typeof result === "object") {
           oldData = result as Record<string, unknown>;
         }
-        recordId =
+        const recordId =
           (oldData?.id as string) || (where?.id as string) || "unknown";
+        entries.push({ recordId, oldData, newData: null });
+      } else if (
+        ["updateMany", "deleteMany"].includes(operation) &&
+        preFetchedBulkRecords &&
+        preFetchedBulkRecords.length > 0
+      ) {
+        const updatePatch =
+          operation === "updateMany" &&
+          args.data &&
+          typeof args.data === "object"
+            ? (args.data as Record<string, unknown>)
+            : null;
+        for (const row of preFetchedBulkRecords) {
+          const recId = typeof row.id === "string" && row.id ? row.id : "bulk";
+          entries.push({
+            recordId: recId,
+            oldData: row,
+            newData: updatePatch ? { ...row, ...updatePatch } : null,
+          });
+        }
+      } else if (operation === "createMany" && Array.isArray(result)) {
+        for (const item of result as Record<string, unknown>[]) {
+          const recId =
+            typeof item?.id === "string" && item.id ? item.id : "bulk";
+          entries.push({
+            recordId: recId,
+            oldData: null,
+            newData: item ?? null,
+          });
+        }
+      } else {
+        const batchNewData =
+          operation === "createMany"
+            ? ({
+                result,
+                data: Array.isArray(args.data)
+                  ? (args.data as unknown[]).slice(0, 50)
+                  : args.data,
+              } as Record<string, unknown>)
+            : (result as Record<string, unknown> | null);
+        entries.push({
+          recordId: "bulk",
+          oldData: null,
+          newData: batchNewData ?? null,
+        });
+      }
+    } catch (e) {
+      dbLogger.error(`Audit log snapshot building failed for ${model}`, e);
+    }
+
+    const txAuditClient = tx as unknown as AuditLogWriterClient | undefined;
+    const canPersistSync = Boolean(
+      txAuditClient?.systemAuditLog &&
+      typeof txAuditClient.systemAuditLog.create === "function",
+    );
+
+    for (const entry of entries) {
+      const safeOldData = sanitizeAuditSnapshot(entry.oldData);
+      const safeNewData = sanitizeAuditSnapshot(entry.newData);
+
+      let persistedMeta:
+        | {
+            id: string;
+            prevHash: string;
+            entryHash: string;
+            createdAt: Date;
+          }
+        | undefined;
+
+      if (canPersistSync && txAuditClient) {
+        persistedMeta = await appendTamperEvidentAuditLog(txAuditClient, {
+          tenantId,
+          userId: userId || null,
+          action: operation,
+          model,
+          recordId: entry.recordId,
+          oldData: safeOldData,
+          newData: safeNewData,
+        });
       }
 
-      const safeOldData = oldData
-        ? (redactSensitiveAuditData(
-            JSON.parse(JSON.stringify(oldData)),
-          ) as Record<string, unknown>)
-        : null;
-      const safeNewData = newData
-        ? (redactSensitiveAuditData(
-            JSON.parse(JSON.stringify(newData)),
-          ) as Record<string, unknown>)
-        : null;
+      try {
+        context.dbEventEmitter.emit("audit:log", {
+          tenantId,
+          userId: userId || null,
+          action: operation,
+          model,
+          recordId: entry.recordId,
+          oldData: safeOldData,
+          newData: safeNewData,
+          ...(persistedMeta
+            ? {
+                id: persistedMeta.id,
+                prevHash: persistedMeta.prevHash,
+                entryHash: persistedMeta.entryHash,
+                createdAt: persistedMeta.createdAt,
+                persistedSync: true,
+              }
+            : {}),
+        });
 
-      context.dbEventEmitter.emit("audit:log", {
-        tenantId,
-        userId: userId || null,
-        action: operation,
-        model,
-        recordId,
-        oldData: safeOldData,
-        newData: safeNewData,
-      });
-
-      context.dbEventEmitter.emit("mutation", {
-        model,
-        operation,
-        tenantId,
-        userId: userId || null,
-        recordId,
-        oldData: safeOldData,
-        newData: safeNewData,
-      });
-    } catch (e) {
-      dbLogger.error(`Audit log post-processing failed for ${model}`, e);
+        context.dbEventEmitter.emit("mutation", {
+          model,
+          operation,
+          tenantId,
+          userId: userId || null,
+          recordId: entry.recordId,
+          oldData: safeOldData,
+          newData: safeNewData,
+        });
+      } catch (e) {
+        dbLogger.error(`Audit log event emission failed for ${model}`, e);
+      }
     }
   }
 

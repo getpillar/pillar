@@ -119,8 +119,9 @@ describe("PROD-001: Encryption Key & Config Validation", () => {
       expect(encrypted.startsWith("aes256gcm:")).toBe(true);
 
       const parts = encrypted.slice("aes256gcm:".length).split(":");
-      expect(parts).toHaveLength(3);
-      const [iv, authTag, cipherText] = parts;
+      expect(parts).toHaveLength(4);
+      const [keyVersion, iv, authTag, cipherText] = parts;
+      expect(keyVersion).toMatch(/^v\d+$/);
       expect(iv).toBeDefined();
       expect(authTag).toBeDefined();
       expect(cipherText).toBeDefined();
@@ -155,9 +156,9 @@ describe("PROD-001: Encryption Key & Config Validation", () => {
     it("should fail gracefully or throw on tampered ciphertext", () => {
       const encrypted = encryptField("tamper-proof-value");
       const parts = encrypted.split(":");
-      // Tamper the auth tag so GCM verification fails
-      if (parts[2]) {
-        parts[2] = (parts[2][0] === "a" ? "b" : "a") + parts[2].slice(1);
+      // Format: aes256gcm:<version>:<iv>:<authTag>:<cipherText> — tamper the authTag (index 3)
+      if (parts[3]) {
+        parts[3] = (parts[3][0] === "a" ? "b" : "a") + parts[3].slice(1);
       }
       const tampered = parts.join(":");
 

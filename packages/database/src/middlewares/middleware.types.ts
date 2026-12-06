@@ -5,7 +5,7 @@ export type DynamicPrisma = Record<
   string,
   {
     findFirst: (args: unknown) => Promise<unknown>;
-    [key: string]: (args: unknown) => Promise<unknown>;
+    [key: string]: ((args: unknown) => Promise<unknown>) | undefined;
   }
 >;
 
