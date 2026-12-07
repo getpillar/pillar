@@ -8,6 +8,7 @@ import { pillarAIConfig, serverConfig } from "@pillar/config";
 import { prisma, setDbLogger, tenantContext } from "@pillar/database";
 import { Role } from "@pillar/shared";
 import { logger } from "./common/logger.js";
+import { redis } from "./common/redis.js";
 import { shouldStartPillarAIServer } from "./common/startup-guard.js";
 import {
   llmCircuitBreaker,
@@ -148,6 +149,81 @@ export async function buildApp() {
       circuitBreaker: llmCircuitBreaker.getStats(),
       timestamp: new Date().toISOString(),
     };
+  });
+
+  // Liveness probe (GET /health/live)
+  app.get("/health/live", async () => {
+    return { status: "ok", service: "pillar-ai" };
+  });
+
+  // Readiness probe (GET /health/ready) - returns 503 when PostgreSQL or Redis fails
+  app.get("/health/ready", async (_request, reply) => {
+    const PROBE_TIMEOUT_MS = 2000;
+    const withTimeout = async <T>(p: Promise<T>, msg: string): Promise<T> => {
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        return await Promise.race([
+          p,
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(msg)), PROBE_TIMEOUT_MS);
+            timer.unref();
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+
+    let dbStatus: "healthy" | "unhealthy" = "unhealthy";
+    let dbMessage: string | undefined;
+    try {
+      await withTimeout(prisma.$queryRaw`SELECT 1`, "Database probe timed out");
+      dbStatus = "healthy";
+    } catch (err) {
+      dbMessage = err instanceof Error ? err.message : String(err);
+    }
+
+    let redisStatus: "healthy" | "unhealthy" = "unhealthy";
+    let redisMessage: string | undefined;
+    try {
+      const currentStatus = (redis as { status?: string }).status;
+      if (
+        currentStatus === "reconnecting" ||
+        currentStatus === "close" ||
+        currentStatus === "end"
+      ) {
+        throw new Error(`Redis connection is ${currentStatus}`);
+      }
+      const pong = await withTimeout(redis.ping(), "Redis probe timed out");
+      if (pong === "PONG") {
+        redisStatus = "healthy";
+      } else {
+        redisMessage = `Unexpected Redis ping response: ${pong}`;
+      }
+    } catch (err) {
+      redisMessage = err instanceof Error ? err.message : String(err);
+    }
+
+    const ready = dbStatus === "healthy" && redisStatus === "healthy";
+    return reply.status(ready ? 200 : 503).send({
+      status: ready ? "ok" : "unhealthy",
+      service: "pillar-ai",
+      enabled: pillarAIConfig.enabled,
+      db: dbStatus === "healthy" ? "ok" : "error",
+      redis: redisStatus === "healthy" ? "ok" : "error",
+      services: {
+        database: {
+          status: dbStatus,
+          ...(dbMessage ? { message: dbMessage } : {}),
+        },
+        redis: {
+          status: redisStatus,
+          ...(redisMessage ? { message: redisMessage } : {}),
+        },
+      },
+      circuitBreaker: llmCircuitBreaker.getStats(),
+      timestamp: new Date().toISOString(),
+    });
   });
 
   // Conversational AI Endpoint (POST /chat)
