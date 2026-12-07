@@ -1,5 +1,6 @@
 import { FastifyInstance } from "fastify";
 import { auditRoutes } from "@/modules/audit/index.js";
+import { dlqRoutes } from "@/modules/queues/index.js";
 import { intelligenceCardRoutes } from "@/modules/pillar-ai/index.js";
 import { analyticsRoutes, evmRoutes } from "@/modules/analytics/index.js";
 import { authRoutes } from "@/modules/auth/index.js";
@@ -345,6 +346,11 @@ export async function registerV1Routes(app: FastifyInstance) {
       // System Audit Logs
       await instance.register(auditRoutes, {
         prefix: "/audit-logs",
+      });
+
+      // BullMQ Dead-Letter Queue (DLQ) Inspection & Replay
+      await instance.register(dlqRoutes, {
+        prefix: "/queues",
       });
     },
     { prefix: "/" }, // This prefix will be relative to wherever registerV1Routes is mounted
