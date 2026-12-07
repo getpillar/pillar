@@ -15,6 +15,7 @@ import fastifyMultipart from "@fastify/multipart";
 import { prisma, tenantContext, dbEventEmitter } from "@pillar/database";
 import { redis } from "@/common/redis.js";
 import { systemQueue } from "@/common/queues.js";
+import { emailService } from "@/common/services/email.service.js";
 import { serverConfig, authConfig, pillarAIConfig } from "@pillar/config";
 import { pillarAIPublisher } from "@/modules/pillar-ai/index.js";
 import {
@@ -402,6 +403,7 @@ export async function buildApp() {
   app.addHook("onClose", async () => {
     dbEventEmitter.off("mutation", onMutation);
     dbEventEmitter.off("audit:log", onAuditLog);
+    emailService.close();
     await prisma.$disconnect();
   });
 

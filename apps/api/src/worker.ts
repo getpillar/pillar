@@ -56,6 +56,7 @@ logger.info("Starting BullMQ Background Worker...");
 
 export const GLOBAL_JOB_TYPES = new Set([
   "run-compliance-scan",
+  "password-reset-email",
   SCHEDULED_JOBS.CLEANUP_EXPIRED_TOKENS,
   SCHEDULED_JOBS.PRECOMPUTE_ANALYTICS,
   SCHEDULED_JOBS.ARCHIVE_AUDIT_LOGS,
@@ -108,11 +109,14 @@ export const jobProcessor = async (job: Job) => {
             notificationId: job.data.notificationId,
           });
 
-          if (
-            emailResult.success &&
-            job.data.notificationId &&
-            job.data.tenantId
-          ) {
+          if (!emailResult.success) {
+            throw new Error(
+              emailResult.error ||
+                `Notification email delivery failed for ${job.data.to}`,
+            );
+          }
+
+          if (job.data.notificationId && job.data.tenantId) {
             await prisma.notification.updateMany({
               where: {
                 id: job.data.notificationId,
@@ -142,8 +146,34 @@ export const jobProcessor = async (job: Job) => {
             inviteUrl: job.data.inviteUrl,
             expiresAt: job.data.expiresAt,
           });
+          if (!emailResult.success) {
+            throw new Error(
+              emailResult.error ||
+                `Invitation email delivery failed for ${job.data.to}`,
+            );
+          }
           logger.info(
             `[Worker] Invitation email processed for ${job.data.to}: success=${emailResult.success}`,
+          );
+          break;
+        }
+        case "password-reset-email": {
+          logger.info(
+            `[Worker] Sending password reset email to: ${job.data.to}`,
+          );
+          const emailResult = await emailService.sendPasswordResetEmail({
+            to: job.data.to,
+            recipientName: job.data.recipientName,
+            resetToken: job.data.resetToken,
+          });
+          if (!emailResult.success) {
+            throw new Error(
+              emailResult.error ||
+                `Password reset email delivery failed for ${job.data.to}`,
+            );
+          }
+          logger.info(
+            `[Worker] Password reset email processed for ${job.data.to}: success=${emailResult.success}`,
           );
           break;
         }
@@ -694,6 +724,7 @@ const shutdown = async (signal: string) => {
     logger.warn({ err }, "[Worker] Failed to remove heartbeat on shutdown");
   }
   await Promise.all(workers.map((w) => w.close()));
+  emailService.close?.();
   connection.disconnect();
   try {
     await prisma.$disconnect?.();

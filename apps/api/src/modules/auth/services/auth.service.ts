@@ -21,6 +21,7 @@ import {
   invalidateMembershipCache,
 } from "@/common/services/auth-cache.service.js";
 import { emailService } from "@/common/services/email.service.js";
+import { notificationsQueue } from "@/common/queues.js";
 
 export { assertTenantSeatLimit } from "@/modules/invitations/services/invitation.service.js";
 
@@ -778,11 +779,42 @@ export const requestPasswordReset = async (email: string) => {
   });
 
   try {
-    await emailService.sendPasswordResetEmail({
-      to: normalizedEmail,
-      recipientName: user.name,
-      resetToken: rawToken,
-    });
+    if (!serverConfig.isTest) {
+      try {
+        await notificationsQueue.add(
+          "password-reset-email",
+          {
+            tenantId: primaryTenantId,
+            userId: user.id,
+            to: normalizedEmail,
+            recipientName: user.name,
+            resetToken: rawToken,
+          },
+          {
+            attempts: 3,
+            backoff: { type: "exponential", delay: 2000 },
+            removeOnComplete: true,
+            removeOnFail: { count: 100 },
+          },
+        );
+      } catch (queueErr) {
+        logger.warn(
+          { err: queueErr, userId: user.id },
+          "Failed to enqueue password reset email; falling back to direct dispatch",
+        );
+        await emailService.sendPasswordResetEmail({
+          to: normalizedEmail,
+          recipientName: user.name,
+          resetToken: rawToken,
+        });
+      }
+    } else {
+      await emailService.sendPasswordResetEmail({
+        to: normalizedEmail,
+        recipientName: user.name,
+        resetToken: rawToken,
+      });
+    }
   } catch (err) {
     logger.error(
       { err, userId: user.id, email: normalizedEmail },

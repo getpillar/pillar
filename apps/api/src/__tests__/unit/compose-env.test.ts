@@ -377,4 +377,23 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
     expect(aiWorkerBlock).toMatch(/interval:\s*15s/);
     expect(aiWorkerBlock).toMatch(/retries:\s*3/);
   });
+
+  it("configures Nodemailer STARTTLS/pool and email webhook env vars in compose and env.production.example (REL-04)", () => {
+    const prodContent = fs.readFileSync(composeProdPath, "utf-8");
+    const prodEnvExample = fs.readFileSync(envExamplePath, "utf-8");
+
+    expect(prodContent).toMatch(/EMAIL_PROVIDER:\s*\$\{EMAIL_PROVIDER:-smtp\}/);
+    expect(prodContent).toMatch(
+      /SMTP_REQUIRE_TLS:\s*\$\{SMTP_REQUIRE_TLS:-true\}/,
+    );
+    expect(prodContent).toMatch(/SMTP_POOL:\s*\$\{SMTP_POOL:-true\}/);
+    expect(prodContent).toMatch(
+      /EMAIL_WEBHOOK_SECRET:\s*\$\{EMAIL_WEBHOOK_SECRET:-\}/,
+    );
+
+    expect(prodEnvExample).toMatch(/EMAIL_PROVIDER=smtp/);
+    expect(prodEnvExample).toMatch(/SMTP_REQUIRE_TLS=true/);
+    expect(prodEnvExample).toMatch(/SMTP_POOL=true/);
+    expect(prodEnvExample).toMatch(/EMAIL_WEBHOOK_SECRET=/);
+  });
 });

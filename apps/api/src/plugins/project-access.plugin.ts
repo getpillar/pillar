@@ -26,6 +26,8 @@ const PUBLIC_PREFIXES = [
   "/erp/webhooks",
   "/api/v1/billing/webhook",
   "/billing/webhook",
+  "/api/v1/email/webhooks",
+  "/email/webhooks",
   "/api/v1/storage",
   "/storage",
 ];

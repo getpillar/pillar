@@ -1,8 +1,13 @@
+import nodemailer from "nodemailer";
+import type { Transporter } from "nodemailer";
 import { emailConfig, serverConfig } from "@pillar/config";
+import { redis } from "@/common/redis.js";
 import { logger } from "@/common/logger.js";
 
 export interface SendEmailOptions {
   to: string | string[];
+  cc?: string | string[];
+  bcc?: string | string[];
   subject: string;
   text?: string;
   html?: string;
@@ -42,6 +47,7 @@ export interface EmailSendResult {
   messageId?: string;
   error?: string;
   mock?: boolean;
+  suppressedRecipients?: string[];
 }
 
 export interface SentEmailRecord extends SendEmailOptions {
@@ -49,35 +55,102 @@ export interface SentEmailRecord extends SendEmailOptions {
   messageId: string;
 }
 
-const MAX_DEV_SENT_EMAIL_BUFFER = 100;
+export interface SmtpTransportOverride {
+  provider?: "smtp" | "resend";
+  host?: string;
+  port?: number;
+  user?: string;
+  pass?: string;
+  secure?: boolean;
+  requireTls?: boolean;
+  pool?: boolean;
+  maxConnections?: number;
+  rejectUnauthorized?: boolean;
+  resendApiKey?: string;
+}
+
+export const EMAIL_SUPPRESSION_KEY_PREFIX = "email:suppressed:";
+const MAX_TEST_SENT_EMAIL_BUFFER = 500;
+
+export function getEmailSuppressionKey(email: string): string {
+  return `${EMAIL_SUPPRESSION_KEY_PREFIX}${email.trim().toLowerCase()}`;
+}
+
+function normalizeRecipientList(value?: string | string[]): string[] {
+  if (!value) {
+    return [];
+  }
+  const items = Array.isArray(value) ? value : [value];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of items) {
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const lower = trimmed.toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      result.push(trimmed);
+    }
+  }
+  return result;
+}
 
 class EmailService {
   private sentEmails: SentEmailRecord[] = [];
+  private smtpTransporter: Transporter | null = null;
+  private smtpTransporterCacheKey: string | null = null;
+  private transportOverride: SmtpTransportOverride | null = null;
 
   /**
-   * Records sent email locally only in test or local development environments.
-   * Never retains email bodies/tokens in production or staging memory.
+   * Overrides transport settings during automated unit/integration tests
+   * (e.g. pointing Nodemailer at an ephemeral local SMTP/STARTTLS mock server).
    */
-  private recordLocalSentEmail(record: SentEmailRecord): void {
+  public setTransportOverrideForTesting(
+    override: SmtpTransportOverride | null,
+  ): void {
+    this.transportOverride = override;
+    this.close();
+  }
+
+  /**
+   * Closes any active pooled Nodemailer SMTP connections during graceful shutdown.
+   */
+  public close(): void {
+    if (this.smtpTransporter) {
+      try {
+        this.smtpTransporter.close();
+      } catch (err) {
+        logger.warn({ err }, "[EmailService] Error closing SMTP transporter");
+      }
+      this.smtpTransporter = null;
+      this.smtpTransporterCacheKey = null;
+    }
+  }
+
+  /**
+   * Records sent email locally ONLY in test environments.
+   * Never retains email bodies, invitations, or reset tokens in dev/staging/prod memory.
+   */
+  private recordTestSentEmail(record: SentEmailRecord): void {
     const nodeEnv = process.env.NODE_ENV;
     if (
       serverConfig.isProd ||
       serverConfig.isStaging ||
+      serverConfig.isDev ||
       nodeEnv === "production" ||
-      nodeEnv === "staging"
+      nodeEnv === "staging" ||
+      nodeEnv === "development"
     ) {
       return;
     }
 
-    if (!serverConfig.isTest && !serverConfig.isDev && nodeEnv !== "test") {
+    if (!serverConfig.isTest && nodeEnv !== "test") {
       return;
     }
 
     this.sentEmails.push(record);
-    if (!serverConfig.isTest && nodeEnv !== "test") {
-      while (this.sentEmails.length > MAX_DEV_SENT_EMAIL_BUFFER) {
-        this.sentEmails.shift();
-      }
+    while (this.sentEmails.length > MAX_TEST_SENT_EMAIL_BUFFER) {
+      this.sentEmails.shift();
     }
   }
 
@@ -89,7 +162,7 @@ class EmailService {
   }
 
   /**
-   * Retrieves recorded emails (used for test assertions and debugging).
+   * Retrieves recorded emails (used for test assertions).
    */
   public getSentEmails(): SentEmailRecord[] {
     return [...this.sentEmails];
@@ -694,153 +767,290 @@ class EmailService {
   }
 
   /**
-   * Core dispatch method sending via SMTP or local fallback.
+   * Filters out recipients suppressed due to prior hard bounces or spam complaints.
+   * Fails open if Redis is temporarily unavailable so critical emails aren't blocked.
+   */
+  private async filterSuppressedRecipients(
+    recipients: string[],
+  ): Promise<{ allowed: string[]; suppressed: string[] }> {
+    if (recipients.length === 0) {
+      return { allowed: [], suppressed: [] };
+    }
+
+    const redisStatus = (redis as { status?: string }).status;
+    if (
+      redisStatus !== "ready" &&
+      redisStatus !== "connect" &&
+      typeof redis.mget !== "function"
+    ) {
+      return { allowed: recipients, suppressed: [] };
+    }
+
+    try {
+      const keys = recipients.map((addr) => getEmailSuppressionKey(addr));
+      const values = await redis.mget(...keys);
+      const allowed: string[] = [];
+      const suppressed: string[] = [];
+
+      recipients.forEach((addr, idx) => {
+        // eslint-disable-next-line security/detect-object-injection
+        if (values[idx]) {
+          suppressed.push(addr);
+        } else {
+          allowed.push(addr);
+        }
+      });
+
+      return { allowed, suppressed };
+    } catch (err) {
+      logger.warn(
+        { err },
+        "[EmailService] Suppression lookup failed; failing open for delivery",
+      );
+      return { allowed: recipients, suppressed: [] };
+    }
+  }
+
+  /**
+   * Core dispatch method sending via Nodemailer SMTP (with STARTTLS + pooling),
+   * Resend HTTP API, or local test mock capture when unconfigured / in test mode.
    */
   public async sendMail(options: SendEmailOptions): Promise<EmailSendResult> {
-    const messageId = `<${Date.now()}.${Math.random().toString(36).substring(2, 9)}@pillar.build>`;
+    const generatedMessageId = `<${Date.now()}.${Math.random().toString(36).substring(2, 9)}@pillar.build>`;
     const from = options.from || emailConfig.from;
+
+    const rawTo = normalizeRecipientList(options.to);
+    const rawCc = normalizeRecipientList(options.cc);
+    const rawBcc = normalizeRecipientList(options.bcc);
 
     const record: SentEmailRecord = {
       ...options,
       from,
       sentAt: new Date(),
-      messageId,
+      messageId: generatedMessageId,
     };
 
-    // If SMTP is configured and we're not in a test environment, attempt network delivery
-    if (emailConfig.isConfigured && !serverConfig.isTest) {
+    const override = this.transportOverride;
+    const provider = override?.provider ?? emailConfig.provider;
+    const isTransportConfigured = override
+      ? provider === "resend"
+        ? Boolean(override.resendApiKey)
+        : Boolean(override.host)
+      : emailConfig.isConfigured;
+
+    const shouldAttemptNetworkDelivery =
+      Boolean(override) || (isTransportConfigured && !serverConfig.isTest);
+
+    if (shouldAttemptNetworkDelivery) {
+      const [toFilter, ccFilter, bccFilter] = await Promise.all([
+        this.filterSuppressedRecipients(rawTo),
+        this.filterSuppressedRecipients(rawCc),
+        this.filterSuppressedRecipients(rawBcc),
+      ]);
+
+      const suppressedRecipients = [
+        ...toFilter.suppressed,
+        ...ccFilter.suppressed,
+        ...bccFilter.suppressed,
+      ];
+
+      if (suppressedRecipients.length > 0) {
+        logger.warn(
+          { suppressedRecipients, subject: options.subject },
+          "[EmailService] Skipping suppressed recipient(s) due to prior hard bounce or complaint",
+        );
+      }
+
+      if (
+        toFilter.allowed.length === 0 &&
+        ccFilter.allowed.length === 0 &&
+        bccFilter.allowed.length === 0
+      ) {
+        return {
+          success: true,
+          messageId: generatedMessageId,
+          mock: false,
+          suppressedRecipients,
+        };
+      }
+
+      const filteredRecord: SentEmailRecord = {
+        ...record,
+        to: toFilter.allowed,
+        ...(ccFilter.allowed.length > 0 ? { cc: ccFilter.allowed } : {}),
+        ...(bccFilter.allowed.length > 0 ? { bcc: bccFilter.allowed } : {}),
+      };
+
       try {
-        await this.dispatchSmtp(record);
-        this.recordLocalSentEmail(record);
+        const externalMessageId =
+          provider === "resend"
+            ? await this.dispatchResend(filteredRecord, override)
+            : await this.dispatchSmtp(filteredRecord, override);
+
+        const finalMessageId = externalMessageId || generatedMessageId;
+        this.recordTestSentEmail({
+          ...filteredRecord,
+          messageId: finalMessageId,
+        });
+
         logger.info(
-          `[EmailService] Dispatched email ${messageId} to ${Array.isArray(options.to) ? options.to.join(", ") : options.to}`,
+          {
+            provider,
+            messageId: finalMessageId,
+            recipientCount:
+              toFilter.allowed.length +
+              ccFilter.allowed.length +
+              bccFilter.allowed.length,
+          },
+          "[EmailService] Dispatched email successfully",
         );
-        return { success: true, messageId, mock: false };
+
+        return {
+          success: true,
+          messageId: finalMessageId,
+          mock: false,
+          ...(suppressedRecipients.length > 0 ? { suppressedRecipients } : {}),
+        };
       } catch (err) {
-        const errorMsg = (err as Error).message;
+        const errorMsg = err instanceof Error ? err.message : String(err);
         logger.error(
-          `[EmailService] SMTP delivery failed for ${messageId}: ${errorMsg}`,
+          { err, provider, messageId: generatedMessageId },
+          `[EmailService] ${provider.toUpperCase()} delivery failed: ${errorMsg}`,
         );
-        this.recordLocalSentEmail(record);
-        return { success: false, messageId, error: errorMsg };
+        return {
+          success: false,
+          messageId: generatedMessageId,
+          error: errorMsg,
+          ...(suppressedRecipients.length > 0 ? { suppressedRecipients } : {}),
+        };
       }
     }
 
     // Default / Mock / Dev / Test delivery
-    this.recordLocalSentEmail(record);
+    this.recordTestSentEmail(record);
     logger.info(
-      `[EmailService] (Local/Test) Simulated email delivery ${messageId} to ${Array.isArray(options.to) ? options.to.join(", ") : options.to} — Subject: "${options.subject}"`,
+      `[EmailService] (Local/Test) Simulated email delivery ${generatedMessageId} to ${rawTo.join(", ")} — Subject: "${options.subject}"`,
     );
 
-    return { success: true, messageId, mock: true };
+    return { success: true, messageId: generatedMessageId, mock: true };
   }
 
-  /**
-   * Lightweight SMTP dispatcher using built-in Node sockets when configured.
-   */
-  private async dispatchSmtp(record: SentEmailRecord): Promise<void> {
-    const host = emailConfig.host;
-    const port = emailConfig.port;
-
+  private getOrCreateSmtpTransporter(
+    override?: SmtpTransportOverride | null,
+  ): Transporter {
+    const host = override?.host ?? emailConfig.host;
     if (!host) {
       throw new Error("SMTP host not configured");
     }
 
-    // Dynamic import to avoid holding socket handles in memory when unused
-    const net = await import("node:net");
-    const tls = await import("node:tls");
+    const port = override?.port ?? emailConfig.port;
+    const secure = override?.secure ?? emailConfig.secure;
+    const requireTls = override?.requireTls ?? emailConfig.requireTls;
+    const pool = override?.pool ?? emailConfig.pool;
+    const maxConnections =
+      override?.maxConnections ?? emailConfig.maxConnections;
+    const user = override?.user ?? emailConfig.user;
+    const pass = override?.pass ?? emailConfig.pass;
+    const rejectUnauthorized =
+      override?.rejectUnauthorized ??
+      (serverConfig.isProd || serverConfig.isStaging);
 
-    return new Promise((resolve, reject) => {
-      const socket = emailConfig.secure
-        ? tls.connect({ host, port, rejectUnauthorized: serverConfig.isProd })
-        : net.createConnection({ host, port });
+    const cacheKey = `${host}:${port}:${secure}:${requireTls}:${pool}:${maxConnections}:${user || ""}:${rejectUnauthorized}`;
 
-      let stage = 0;
-      const recipients = Array.isArray(record.to) ? record.to : [record.to];
+    if (this.smtpTransporter && this.smtpTransporterCacheKey === cacheKey) {
+      return this.smtpTransporter;
+    }
 
-      socket.setTimeout(10000, () => {
-        socket.destroy();
-        reject(new Error("SMTP connection timed out"));
-      });
+    this.close();
 
-      socket.on("error", (err) => {
-        reject(err);
-      });
-
-      socket.on("data", (chunk) => {
-        const response = chunk.toString();
-        const code = parseInt(response.slice(0, 3), 10);
-
-        if (code >= 400) {
-          socket.end("QUIT\r\n");
-          return reject(new Error(`SMTP error (${code}): ${response.trim()}`));
-        }
-
-        switch (stage) {
-          case 0: // Connected, send EHLO
-            socket.write(`EHLO pillar.build\r\n`);
-            stage++;
-            break;
-          case 1: // EHLO response, send AUTH LOGIN or MAIL FROM
-            if (emailConfig.user && emailConfig.pass) {
-              socket.write(`AUTH LOGIN\r\n`);
-              stage = 10;
-            } else {
-              socket.write(`MAIL FROM:<${record.from}>\r\n`);
-              stage = 2;
-            }
-            break;
-          case 10: // AUTH LOGIN username
-            socket.write(
-              `${Buffer.from(emailConfig.user!).toString("base64")}\r\n`,
-            );
-            stage = 11;
-            break;
-          case 11: // AUTH LOGIN password
-            socket.write(
-              `${Buffer.from(emailConfig.pass!).toString("base64")}\r\n`,
-            );
-            stage = 12;
-            break;
-          case 12: // Auth successful, send MAIL FROM
-            socket.write(`MAIL FROM:<${record.from}>\r\n`);
-            stage = 2;
-            break;
-          case 2: // MAIL FROM response, send RCPT TO for first recipient
-            socket.write(`RCPT TO:<${recipients[0]}>\r\n`);
-            stage = 3;
-            break;
-          case 3: // RCPT TO response, send DATA
-            socket.write(`DATA\r\n`);
-            stage = 4;
-            break;
-          case 4: {
-            // DATA response, send headers and body
-            const headers = [
-              `From: ${record.from}`,
-              `To: ${recipients.join(", ")}`,
-              `Subject: ${record.subject}`,
-              `Message-ID: ${record.messageId}`,
-              `Date: ${new Date().toUTCString()}`,
-              `MIME-Version: 1.0`,
-              `Content-Type: text/html; charset=UTF-8`,
-              `Content-Transfer-Encoding: 8bit`,
-              "",
-              record.html || record.text || "",
-              ".\r\n",
-            ].join("\r\n");
-
-            socket.write(headers);
-            stage = 5;
-            break;
-          }
-          case 5: // Message accepted, send QUIT and resolve
-            socket.write(`QUIT\r\n`);
-            resolve();
-            break;
-        }
-      });
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      requireTLS: !secure && requireTls,
+      pool,
+      maxConnections,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
+      tls: {
+        rejectUnauthorized,
+      },
+      ...(user && pass ? { auth: { user, pass } } : {}),
     });
+
+    this.smtpTransporter = transporter;
+    this.smtpTransporterCacheKey = cacheKey;
+    return transporter;
+  }
+
+  /**
+   * Dispatches email via Nodemailer with proper STARTTLS negotiation, connection pooling,
+   * MIME encoding, and full multi-recipient (to, cc, bcc) RCPT TO delivery.
+   */
+  private async dispatchSmtp(
+    record: SentEmailRecord,
+    override?: SmtpTransportOverride | null,
+  ): Promise<string> {
+    const transporter = this.getOrCreateSmtpTransporter(override);
+    const info = await transporter.sendMail({
+      from: record.from,
+      to: record.to,
+      cc: record.cc,
+      bcc: record.bcc,
+      replyTo: record.replyTo,
+      subject: record.subject,
+      text: record.text,
+      html: record.html,
+      messageId: record.messageId,
+    });
+    return info.messageId;
+  }
+
+  /**
+   * Dispatches email via the Resend HTTPS transactional email API.
+   */
+  private async dispatchResend(
+    record: SentEmailRecord,
+    override?: SmtpTransportOverride | null,
+  ): Promise<string> {
+    const apiKey = override?.resendApiKey ?? emailConfig.resendApiKey;
+    if (!apiKey) {
+      throw new Error("RESEND_API_KEY is not configured");
+    }
+
+    const to = normalizeRecipientList(record.to);
+    const cc = normalizeRecipientList(record.cc);
+    const bcc = normalizeRecipientList(record.bcc);
+
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: record.from,
+        to,
+        ...(cc.length > 0 ? { cc } : {}),
+        ...(bcc.length > 0 ? { bcc } : {}),
+        ...(record.replyTo ? { reply_to: record.replyTo } : {}),
+        subject: record.subject,
+        ...(record.html ? { html: record.html } : {}),
+        ...(record.text ? { text: record.text } : {}),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => "");
+      throw new Error(
+        `Resend API error (${response.status}): ${errorText || response.statusText}`,
+      );
+    }
+
+    const data = (await response.json()) as { id?: string };
+    return data.id || record.messageId;
   }
 }
 

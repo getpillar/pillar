@@ -66,7 +66,10 @@ import {
   timecardRoutes,
   workerRoutes,
 } from "@/modules/labor/index.js";
-import { notificationRoutes } from "@/modules/notifications/index.js";
+import {
+  emailWebhookRoutes,
+  notificationRoutes,
+} from "@/modules/notifications/index.js";
 import { permitRoutes } from "@/modules/permits/index.js";
 import {
   clientPortalRoutes,
@@ -125,6 +128,9 @@ export async function registerV1Routes(app: FastifyInstance) {
 
   // Stripe Webhooks (no auth required)
   await app.register(billingWebhookRoutes, { prefix: "/billing" });
+
+  // Email Bounce/Complaint Webhooks (no auth required; HMAC-signed)
+  await app.register(emailWebhookRoutes, { prefix: "/email" });
 
   // Storage Routes (Local file driver download and upload endpoints - GAP-02)
   await app.register(storageRoutes, { prefix: "/storage" });

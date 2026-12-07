@@ -42,6 +42,8 @@ const PUBLIC_PATHS = [
   "/billing/webhook",
   "/api/v1/erp/webhooks",
   "/erp/webhooks",
+  "/api/v1/email/webhooks",
+  "/email/webhooks",
 ];
 
 export { membershipCache, invalidateMembershipCache };

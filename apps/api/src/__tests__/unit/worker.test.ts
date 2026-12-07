@@ -43,6 +43,8 @@ vi.mock("../../common/services/email.service.js", () => ({
   emailService: {
     sendNotificationEmail: vi.fn().mockResolvedValue({ success: true }),
     sendInvitationEmail: vi.fn().mockResolvedValue({ success: true }),
+    sendPasswordResetEmail: vi.fn().mockResolvedValue({ success: true }),
+    close: vi.fn(),
   },
 }));
 
@@ -612,5 +614,85 @@ describe("Background Job Processors (worker.ts)", () => {
       "[Worker] Unknown job type: non-existent-job",
     );
     expect(result).toEqual({ success: true }); // It doesn't crash
+  });
+
+  it("should throw on failed send-email and invitation-email deliveries to trigger BullMQ retries and DLQ", async () => {
+    const { emailService } =
+      await import("../../common/services/email.service.js");
+
+    vi.mocked(emailService.sendNotificationEmail).mockResolvedValueOnce({
+      success: false,
+      error: "SMTP 421 Service temporarily unavailable",
+    });
+
+    await expect(
+      processor({
+        id: "job-email-retry-1",
+        name: "send-email",
+        data: {
+          to: "worker@pillar.build",
+          title: "Urgent Notice",
+          message: "Body",
+          tenantId: "t1",
+        },
+      } as Job),
+    ).rejects.toThrow(/SMTP 421/);
+
+    vi.mocked(emailService.sendInvitationEmail).mockResolvedValueOnce({
+      success: false,
+      error: "SMTP 550 Relay error",
+    });
+
+    await expect(
+      processor({
+        id: "job-invite-retry-1",
+        name: "invitation-email",
+        data: {
+          tenantId: "t1",
+          to: "invitee@pillar.build",
+          tenantName: "Acme",
+          role: "member",
+          inviteUrl: "https://pillar.build/invite/abc",
+        },
+      } as Job),
+    ).rejects.toThrow(/SMTP 550/);
+  });
+
+  it("should process password-reset-email job and throw on delivery failure", async () => {
+    const { emailService } =
+      await import("../../common/services/email.service.js");
+
+    const ok = await processor({
+      id: "job-pwd-reset-1",
+      name: "password-reset-email",
+      data: {
+        to: "user@pillar.build",
+        recipientName: "Alex",
+        resetToken: "reset-tok-123",
+      },
+    } as Job);
+
+    expect(ok).toEqual({ success: true });
+    expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith({
+      to: "user@pillar.build",
+      recipientName: "Alex",
+      resetToken: "reset-tok-123",
+    });
+
+    vi.mocked(emailService.sendPasswordResetEmail).mockResolvedValueOnce({
+      success: false,
+      error: "Resend API error (502)",
+    });
+
+    await expect(
+      processor({
+        id: "job-pwd-reset-fail",
+        name: "password-reset-email",
+        data: {
+          to: "user@pillar.build",
+          resetToken: "reset-tok-456",
+        },
+      } as Job),
+    ).rejects.toThrow(/Resend API error/);
   });
 });
