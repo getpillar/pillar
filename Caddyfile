@@ -105,3 +105,23 @@ pillar.divyanshusoni.com, api.pillar.divyanshusoni.com {
     }
 }
 
+# Documentation Portal (apps/docs)
+docs.pillar.divyanshusoni.com {
+    encode gzip zstd
+
+    header {
+        X-Frame-Options "SAMEORIGIN"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        -Server
+    }
+
+    reverse_proxy docs:3001 {
+        transport http {
+            keepalive 90s
+            keepalive_idle_conns 50
+        }
+    }
+}
+

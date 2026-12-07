@@ -415,6 +415,43 @@ services:
           cpus: "0.1"
           memory: 64M
 
+  docs:
+    build:
+      context: .
+      dockerfile: apps/docs/Dockerfile
+      target: runner
+    image: ${DOCS_IMAGE:-pillar-docs:latest}
+    container_name: pillar-docs-prod
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOSTNAME: 0.0.0.0
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--no-verbose",
+          "--tries=1",
+          "--spider",
+          "http://localhost:3001/",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    networks:
+      - pillar-network
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+        reservations:
+          cpus: "0.1"
+          memory: 128M
+
   ai:
     build:
       context: .
@@ -491,6 +528,7 @@ services:
       - pillar-network
     depends_on:
       - web
+      - docs
       - api
       - ai
     deploy:
