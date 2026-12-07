@@ -4,6 +4,24 @@ import { z } from "zod";
 
 // Zod Schema (single source of truth)
 
+function parseBooleanEnv(defaultValue: boolean) {
+  return z.preprocess((val) => {
+    if (typeof val !== "string") return val;
+    const normalized = val.trim().toLowerCase();
+    if (normalized === "") return undefined;
+    if (normalized === "true" || normalized === "1") return true;
+    if (normalized === "false" || normalized === "0") return false;
+    return val;
+  }, z.boolean().default(defaultValue));
+}
+
+function emptyStringToUndefined<T extends z.ZodTypeAny>(schema: T) {
+  return z.preprocess(
+    (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+    schema,
+  );
+}
+
 export const envSchema = z
   .object({
     NODE_ENV: z
@@ -107,13 +125,24 @@ export const envSchema = z
       .max(3650)
       .default(2555), // 7 years financial retention
 
-    // Email Configuration (SMTP / Transporter)
-    SMTP_HOST: z.string().optional(),
-    SMTP_PORT: z.coerce.number().default(587),
-    SMTP_USER: z.string().optional(),
-    SMTP_PASS: z.string().optional(),
-    SMTP_SECURE: z.coerce.boolean().default(false),
+    // Email Configuration (SMTP / Nodemailer / Transactional HTTP APIs) [REL-04]
+    EMAIL_PROVIDER: z.enum(["smtp", "resend"]).default("smtp"),
+    SMTP_HOST: emptyStringToUndefined(z.string().optional()),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    SMTP_USER: emptyStringToUndefined(z.string().optional()),
+    SMTP_PASS: emptyStringToUndefined(z.string().optional()),
+    SMTP_SECURE: parseBooleanEnv(false),
+    SMTP_REQUIRE_TLS: parseBooleanEnv(true),
+    SMTP_POOL: parseBooleanEnv(true),
+    SMTP_MAX_CONNECTIONS: z.coerce.number().int().min(1).max(50).default(5),
+    RESEND_API_KEY: emptyStringToUndefined(z.string().optional()),
     EMAIL_FROM: z.string().default("notifications@pillar.build"),
+    EMAIL_WEBHOOK_SECRET: emptyStringToUndefined(z.string().optional()),
+    EMAIL_SUPPRESSION_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(60)
+      .default(90 * 24 * 3600),
 
     // Database Backup & S3 Archival Configuration (Track 1.1)
     BACKUP_S3_BUCKET: z.string().optional(),
@@ -869,15 +898,25 @@ export const auditConfig = Object.freeze({
   wormRetentionDays: parsed.AUDIT_WORM_RETENTION_DAYS,
 });
 
-/** Email & SMTP settings */
+/** Email & SMTP settings [REL-04] */
 export const emailConfig = Object.freeze({
+  provider: parsed.EMAIL_PROVIDER,
   host: parsed.SMTP_HOST,
   port: parsed.SMTP_PORT,
   user: parsed.SMTP_USER,
   pass: parsed.SMTP_PASS,
   secure: parsed.SMTP_SECURE,
+  requireTls: parsed.SMTP_REQUIRE_TLS,
+  pool: parsed.SMTP_POOL,
+  maxConnections: parsed.SMTP_MAX_CONNECTIONS,
+  resendApiKey: parsed.RESEND_API_KEY,
   from: parsed.EMAIL_FROM,
-  isConfigured: Boolean(parsed.SMTP_HOST && parsed.SMTP_USER),
+  webhookSecret: parsed.EMAIL_WEBHOOK_SECRET,
+  suppressionTtlSeconds: parsed.EMAIL_SUPPRESSION_TTL_SECONDS,
+  isConfigured:
+    parsed.EMAIL_PROVIDER === "resend"
+      ? Boolean(parsed.RESEND_API_KEY)
+      : Boolean(parsed.SMTP_HOST),
 });
 
 /**
