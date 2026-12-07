@@ -230,4 +230,123 @@ describe("Comprehensive Health Check Service (Rank 19)", () => {
       expect(response.commitSha).toBe("a1b2c3d4e5f6");
     });
   });
+
+  describe("Readiness Probe Mode (REL-03)", () => {
+    it("returns 200 OK when PostgreSQL, Redis, BullMQ queues, and worker heartbeat are healthy", async () => {
+      const { response, statusCode } = await healthService.checkHealth({
+        readiness: true,
+      });
+
+      expect(statusCode).toBe(200);
+      expect(response.status).toBe("ok");
+      expect(response.db).toBe("ok");
+      expect(response.redis).toBe("ok");
+      expect(response.services.queues.status).toBe("healthy");
+      expect(response.services.worker.status).toBe("healthy");
+    });
+
+    it("immediately returns 503 Service Unavailable when Redis ping fails (even after a cached /health 200)", async () => {
+      // Warm standard /health cache with healthy response
+      const standardHealthy = await healthService.checkHealth();
+      expect(standardHealthy.statusCode).toBe(200);
+
+      // Now Redis goes down
+      (redis.ping as any).mockRejectedValueOnce(
+        new Error("ECONNREFUSED 127.0.0.1:6379"),
+      );
+
+      const { response, statusCode } = await healthService.checkHealth({
+        readiness: true,
+      });
+
+      expect(statusCode).toBe(503);
+      expect(response.status).toBe("unhealthy");
+      expect(response.redis).toBe("error");
+      expect(response.services.redis.status).toBe("unhealthy");
+      expect(response.services.queues.status).toBe("unhealthy");
+    });
+
+    it("returns 503 Service Unavailable when Redis client status is reconnecting/closed", async () => {
+      (redis as any).status = "reconnecting";
+      try {
+        const { response, statusCode } = await healthService.checkHealth({
+          readiness: true,
+        });
+
+        expect(statusCode).toBe(503);
+        expect(response.status).toBe("unhealthy");
+        expect(response.redis).toBe("error");
+        expect(response.services.redis.status).toBe("unhealthy");
+        expect(response.services.redis.message).toContain("reconnecting");
+      } finally {
+        delete (redis as any).status;
+      }
+    });
+
+    it("returns 503 Service Unavailable when Redis returns unexpected ping response", async () => {
+      (redis.ping as any).mockResolvedValueOnce("LOADING");
+
+      const { response, statusCode } = await healthService.checkHealth({
+        readiness: true,
+      });
+
+      expect(statusCode).toBe(503);
+      expect(response.status).toBe("unhealthy");
+      expect(response.redis).toBe("error");
+      expect(response.services.redis.status).toBe("unhealthy");
+    });
+
+    it("returns 503 Service Unavailable when BullMQ queue Redis client is disconnected", async () => {
+      (systemQueue as any).client = Promise.resolve({
+        status: "reconnecting",
+      });
+
+      const { response, statusCode } = await healthService.checkHealth({
+        readiness: true,
+      });
+
+      expect(statusCode).toBe(503);
+      expect(response.status).toBe("unhealthy");
+      expect(response.services.queues.status).toBe("unhealthy");
+      expect(response.services.queues.message).toContain("reconnecting");
+    });
+
+    it("returns 503 Service Unavailable when BullMQ queue client ping fails", async () => {
+      (notificationsQueue as any).client = Promise.resolve({
+        status: "ready",
+        ping: vi.fn().mockRejectedValueOnce(new Error("Queue socket closed")),
+      });
+
+      const { response, statusCode } = await healthService.checkHealth({
+        readiness: true,
+      });
+
+      expect(statusCode).toBe(503);
+      expect(response.status).toBe("unhealthy");
+      expect(response.services.queues.status).toBe("unhealthy");
+      expect(response.services.queues.message).toContain("Queue socket closed");
+    });
+
+    it("returns 200 Degraded (keeping API pod in LB rotation) when only worker heartbeat is missing or stale", async () => {
+      (redis.get as any).mockResolvedValueOnce(
+        JSON.stringify({
+          timestamp: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+          pid: 1234,
+          uptime: 100,
+        }),
+      );
+
+      const { response, statusCode } = await healthService.checkHealth({
+        readiness: true,
+      });
+
+      expect(statusCode).toBe(200);
+      expect(response.status).toBe("degraded");
+      expect(response.services.database.status).toBe("healthy");
+      expect(response.services.redis.status).toBe("healthy");
+      expect(response.services.queues.status).toBe("healthy");
+      expect(response.services.worker.status).toBe("degraded");
+      expect(response.services.worker.message).toContain("stale");
+    });
+  });
 });

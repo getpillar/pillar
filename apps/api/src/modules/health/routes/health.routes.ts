@@ -79,7 +79,8 @@ export const healthRoutes: FastifyPluginAsync = async (app) => {
         tags: healthTags,
         summary: "Container readiness probe",
         description:
-          "Verifies critical infrastructure dependencies before accepting traffic",
+          "Verifies critical infrastructure dependencies (PostgreSQL, Redis, and BullMQ queues) before accepting traffic; returns 503 when critical dependencies fail",
+        querystring: healthQuerySchema,
         response: {
           200: healthCheckResponseSchema,
           503: healthCheckResponseSchema,
@@ -87,7 +88,16 @@ export const healthRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request, reply) => {
-      const { response, statusCode } = await healthService.checkHealth();
+      const query = healthQuerySchema.parse(request.query ?? {});
+      const skipCache = Boolean(
+        query.fresh !== undefined &&
+        query.fresh !== "false" &&
+        query.fresh !== "0",
+      );
+      const { response, statusCode } = await healthService.checkHealth({
+        skipCache,
+        readiness: true,
+      });
 
       if (statusCode !== 200 || response.status !== "ok") {
         request.log.warn(

@@ -10,7 +10,7 @@
 # AWS ALB Target Group Unencrypted Health Check Listener (:80)
 # Prevents 308 redirect failures on ALB health checks to http://<instance-ip>/health
 :80 {
-    @health path /health /api/health
+    @health path /health /health/live /health/ready /api/health
     handle @health {
         reverse_proxy api:4000 {
             transport http {
@@ -83,8 +83,9 @@ pillar.divyanshusoni.com, api.pillar.divyanshusoni.com {
         }
     }
 
-    # API Health Check Endpoint
-    route /health {
+    # API Health & Readiness Check Endpoints
+    @api_health path /health /health/live /health/ready
+    route @api_health {
         reverse_proxy api:4000 {
             transport http {
                 keepalive 90s

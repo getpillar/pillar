@@ -6,6 +6,7 @@ import {
   bulkImportsQueue,
   analyticsQueue,
   systemQueue,
+  pillarAIQueue,
 } from "@/common/queues.js";
 
 export const queuePlugin = fp(async (fastify) => {
@@ -24,6 +25,7 @@ export const queuePlugin = fp(async (fastify) => {
       bulkImportsQueue.close(),
       analyticsQueue.close(),
       systemQueue.close(),
+      pillarAIQueue.close(),
     ]);
   });
 });

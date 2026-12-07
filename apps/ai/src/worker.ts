@@ -2,7 +2,18 @@ import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import { createRedisConnection } from "./common/redis.js";
 import { logger } from "./common/logger.js";
-import { pillarAIConfig } from "@pillar/config";
+import {
+  dlqConfig,
+  pillarAIConfig,
+  recordAndAlertDlqFailure,
+  serverConfig,
+  startWorkerHealthServer,
+  workerConfig,
+  type DlqJobLike,
+  type DlqRedisLike,
+  type WorkerHealthServerHandle,
+  type WorkerReadinessResult,
+} from "@pillar/config";
 import { prisma, tenantContext } from "@pillar/database";
 import {
   acquireTenantConcurrency,
@@ -21,11 +32,16 @@ const isDirectExecution =
   Boolean(process.argv[1]?.endsWith("worker.js")) ||
   Boolean(process.argv[1]?.endsWith("worker.ts"));
 
+const isTestRuntime = serverConfig.isTest || process.env.VITEST === "true";
+
 if (isDirectExecution && !shouldStartPillarAIWorker()) {
   process.exit(0);
 }
 
 const connection = createRedisConnection();
+export const AI_WORKER_HEARTBEAT_KEY = "ai:worker:heartbeat";
+export const AI_WORKER_HEARTBEAT_INTERVAL_MS = workerConfig.heartbeatIntervalMs;
+export const AI_WORKER_HEARTBEAT_TTL_SECONDS = workerConfig.heartbeatTtlSeconds;
 
 const OUTBOX_RETENTION_DAYS = 7;
 const OUTBOX_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6-hour interval
@@ -65,20 +81,24 @@ logger.info(
 );
 
 // Trigger initial cleanups on worker startup and schedule periodic sweeps
-purgeExpiredOutboxRecords().catch(() => {});
-autoResolveExpiredCards().catch(() => {});
+let cleanupInterval: NodeJS.Timeout | undefined;
+let cardExpirationInterval: NodeJS.Timeout | undefined;
+if (!isTestRuntime) {
+  purgeExpiredOutboxRecords().catch(() => {});
+  autoResolveExpiredCards().catch(() => {});
 
-const cleanupInterval = setInterval(
-  purgeExpiredOutboxRecords,
-  OUTBOX_CLEANUP_INTERVAL_MS,
-);
-cleanupInterval.unref();
+  cleanupInterval = setInterval(
+    purgeExpiredOutboxRecords,
+    OUTBOX_CLEANUP_INTERVAL_MS,
+  );
+  cleanupInterval.unref();
 
-const cardExpirationInterval = setInterval(
-  autoResolveExpiredCards,
-  CARD_EXPIRATION_SWEEP_INTERVAL_MS,
-);
-cardExpirationInterval.unref();
+  cardExpirationInterval = setInterval(
+    autoResolveExpiredCards,
+    CARD_EXPIRATION_SWEEP_INTERVAL_MS,
+  );
+  cardExpirationInterval.unref();
+}
 
 const jobProcessor = async (job: Job) => {
   const tenantId = job.data?.tenantId;
@@ -169,6 +189,22 @@ const jobProcessor = async (job: Job) => {
   return { success: true };
 };
 
+export const handleAIWorkerJobFailure = async (
+  job: DlqJobLike | undefined | null,
+  err: Error,
+  redisClient: DlqRedisLike = connection as unknown as DlqRedisLike,
+) => {
+  return recordAndAlertDlqFailure({
+    queueName: "pillar-ai",
+    job,
+    error: err,
+    redis: redisClient,
+    logger,
+    webhookUrl: dlqConfig.alertWebhookUrl,
+    maxAlerts: dlqConfig.maxAlerts,
+  });
+};
+
 export const pillarAIWorker = new Worker("pillar-ai", jobProcessor, {
   connection: connection as unknown as ConnectionOptions,
   concurrency: pillarAIConfig.workerConcurrency,
@@ -182,19 +218,186 @@ pillarAIWorker.on("completed", (job) => {
 });
 
 pillarAIWorker.on("failed", (job, err) => {
-  logger.error(
-    { jobId: job?.id, err, errorMsg: err.message },
-    "[PillarAI Worker] Job failed with error",
-  );
+  void handleAIWorkerJobFailure(job as unknown as DlqJobLike | undefined, err);
 });
+
+let lastAIHeartbeatAt: string | null = null;
+let aiWorkerHealthServer: WorkerHealthServerHandle | null = null;
+
+export const sendAIWorkerHeartbeat = async (
+  conn = connection,
+  ttlSeconds = AI_WORKER_HEARTBEAT_TTL_SECONDS,
+) => {
+  try {
+    const nowIso = new Date().toISOString();
+    const payload = JSON.stringify({
+      timestamp: nowIso,
+      pid: process.pid,
+      uptime: process.uptime(),
+      queues: ["pillar-ai"],
+      status: "active",
+    });
+    await conn.set(AI_WORKER_HEARTBEAT_KEY, payload, "EX", ttlSeconds);
+    lastAIHeartbeatAt = nowIso;
+  } catch (err) {
+    logger.warn(
+      { err },
+      "[PillarAI Worker] Failed to publish heartbeat to Redis",
+    );
+  }
+};
+
+export interface AIWorkerReadinessDeps {
+  pingRedis?: () => Promise<string>;
+  getRedisStatus?: () => string | undefined;
+  checkDatabase?: () => Promise<unknown>;
+  isWorkerRunning?: () => boolean;
+}
+
+export const checkAIWorkerReadiness = async (
+  deps: AIWorkerReadinessDeps = {},
+): Promise<WorkerReadinessResult> => {
+  const redisStatus =
+    deps.getRedisStatus?.() ?? (connection as { status?: string }).status;
+  if (
+    typeof redisStatus === "string" &&
+    (redisStatus === "reconnecting" ||
+      redisStatus === "close" ||
+      redisStatus === "end")
+  ) {
+    return {
+      ready: false,
+      status: "unhealthy",
+      message: `AI Worker Redis connection is ${redisStatus}`,
+      details: { redis: "error", redisStatus, queues: ["pillar-ai"] },
+    };
+  }
+
+  let redisOk = false;
+  let redisError: string | undefined;
+  try {
+    const pong = deps.pingRedis
+      ? await deps.pingRedis()
+      : await connection.ping();
+    redisOk = pong === "PONG";
+    if (!redisOk) {
+      redisError = `Unexpected Redis ping response: ${pong}`;
+    }
+  } catch (err: unknown) {
+    redisError = err instanceof Error ? err.message : String(err);
+  }
+
+  let dbOk = false;
+  let dbError: string | undefined;
+  try {
+    if (deps.checkDatabase) {
+      await deps.checkDatabase();
+    } else {
+      await prisma.$queryRaw`SELECT 1`;
+    }
+    dbOk = true;
+  } catch (err: unknown) {
+    dbError = err instanceof Error ? err.message : String(err);
+  }
+
+  const workerOk = deps.isWorkerRunning
+    ? deps.isWorkerRunning()
+    : (() => {
+        const typed = pillarAIWorker as unknown as {
+          closing?: Promise<void> | boolean;
+          isRunning?: () => boolean;
+        };
+        if (typed.closing) return false;
+        if (typeof typed.isRunning === "function") return typed.isRunning();
+        return true;
+      })();
+
+  const ready = redisOk && dbOk && workerOk;
+  return {
+    ready,
+    status: ready ? "ok" : "unhealthy",
+    ...(!ready
+      ? {
+          message:
+            redisError ||
+            dbError ||
+            (!workerOk ? "PillarAI BullMQ worker is not running" : undefined),
+        }
+      : {}),
+    details: {
+      redis: redisOk ? "ok" : "error",
+      db: dbOk ? "ok" : "error",
+      workerRunning: workerOk,
+      queues: ["pillar-ai"],
+      lastHeartbeatAt: lastAIHeartbeatAt,
+    },
+  };
+};
+
+export const startAIWorkerHealthServer = async (
+  port: number = workerConfig.aiHealthPort,
+  deps?: AIWorkerReadinessDeps,
+): Promise<WorkerHealthServerHandle> => {
+  return startWorkerHealthServer({
+    service: "pillar-ai-worker",
+    port,
+    checkReadiness: () => checkAIWorkerReadiness(deps),
+    logger,
+  });
+};
+
+let heartbeatInterval: NodeJS.Timeout | undefined;
+if (!isTestRuntime && (!isDirectExecution || shouldStartPillarAIWorker())) {
+  void sendAIWorkerHeartbeat();
+  heartbeatInterval = setInterval(() => {
+    void sendAIWorkerHeartbeat();
+  }, AI_WORKER_HEARTBEAT_INTERVAL_MS);
+  heartbeatInterval.unref();
+
+  startAIWorkerHealthServer()
+    .then((handle) => {
+      aiWorkerHealthServer = handle;
+    })
+    .catch((err) => {
+      logger.error(
+        { err },
+        "[PillarAI Worker] Failed to start worker HTTP health probe server",
+      );
+    });
+}
 
 const shutdown = async (signal: string) => {
   logger.info(
     { signal },
     "[PillarAI Worker] Shutdown signal received, closing worker gracefully",
   );
-  clearInterval(cleanupInterval);
-  clearInterval(cardExpirationInterval);
+  if (heartbeatInterval) {
+    clearInterval(heartbeatInterval);
+  }
+  if (cleanupInterval) {
+    clearInterval(cleanupInterval);
+  }
+  if (cardExpirationInterval) {
+    clearInterval(cardExpirationInterval);
+  }
+  if (aiWorkerHealthServer) {
+    try {
+      await aiWorkerHealthServer.close();
+    } catch (err) {
+      logger.warn(
+        { err },
+        "[PillarAI Worker] Failed to close health server on shutdown",
+      );
+    }
+  }
+  try {
+    await connection.del(AI_WORKER_HEARTBEAT_KEY);
+  } catch (err) {
+    logger.warn(
+      { err },
+      "[PillarAI Worker] Failed to remove heartbeat on shutdown",
+    );
+  }
   await pillarAIWorker.close();
   connection.disconnect();
   try {
@@ -208,5 +411,7 @@ const shutdown = async (signal: string) => {
   process.exit(0);
 };
 
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
+if (!isTestRuntime) {
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+}

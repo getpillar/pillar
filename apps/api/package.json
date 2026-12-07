@@ -57,6 +57,7 @@
     "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
     "start:worker": "node dist/worker.js",
+    "dlq": "node --env-file=../../.env --import=tsx src/scripts/dlq.ts",
     "test": "node --env-file=../../.env --import=tsx node_modules/vitest/vitest.mjs run",
     "test:coverage": "node --env-file=../../.env --import=tsx node_modules/vitest/vitest.mjs run --coverage",
     "test:watch": "node --env-file=../../.env --import=tsx node_modules/vitest/vitest.mjs"

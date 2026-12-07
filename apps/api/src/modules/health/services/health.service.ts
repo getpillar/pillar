@@ -2,7 +2,7 @@ import { prisma } from "@pillar/database";
 import { redis } from "@/common/redis.js";
 import { systemQueue, notificationsQueue } from "@/common/queues.js";
 import { logger } from "@/common/logger.js";
-import { serverConfig } from "@pillar/config";
+import { serverConfig, workerConfig } from "@pillar/config";
 
 export interface ServiceHealthStatus {
   status: "healthy" | "degraded" | "unhealthy";
@@ -32,13 +32,51 @@ export interface HealthCheckResponse {
 const PROBE_TIMEOUT_MS = 2000;
 const CACHE_TTL_MS = 1000;
 
+type HealthCheckMode = "standard" | "strict" | "readiness";
+
 interface CachedHealth {
   response: HealthCheckResponse;
   statusCode: 200 | 503;
   expiresAt: number;
 }
 
-let cachedHealth: CachedHealth | null = null;
+const cachedHealthByMode = new Map<HealthCheckMode, CachedHealth>();
+
+const DISCONNECTED_REDIS_STATES = new Set(["reconnecting", "close", "end"]);
+
+interface QueueRedisClientLike {
+  status?: string;
+  ping?: () => Promise<string>;
+}
+
+async function verifyQueueClientHealthy(
+  client: unknown,
+  queueLabel: string,
+): Promise<void> {
+  if (!client || typeof client !== "object") {
+    throw new Error(`${queueLabel} queue client is not initialized`);
+  }
+  const typedClient = client as QueueRedisClientLike;
+  if (
+    typeof typedClient.status === "string" &&
+    typedClient.status !== "ready" &&
+    typedClient.status !== "connect"
+  ) {
+    throw new Error(
+      `${queueLabel} queue Redis connection is ${typedClient.status}`,
+    );
+  }
+  if (typeof typedClient.ping === "function") {
+    const pong = await withTimeout(
+      typedClient.ping(),
+      PROBE_TIMEOUT_MS,
+      `${queueLabel} queue ping timed out`,
+    );
+    if (pong !== "PONG") {
+      throw new Error(`${queueLabel} queue unexpected ping response: ${pong}`);
+    }
+  }
+}
 
 /**
  * Race a promise against a timeout to ensure health checks never hang.
@@ -64,7 +102,7 @@ export const healthService = {
    * Reset in-memory cached health check result (useful for testing).
    */
   clearCache: () => {
-    cachedHealth = null;
+    cachedHealthByMode.clear();
   },
 
   /**
@@ -73,13 +111,28 @@ export const healthService = {
   checkHealth: async (options?: {
     skipCache?: boolean;
     strict?: boolean;
+    readiness?: boolean;
   }): Promise<{ response: HealthCheckResponse; statusCode: 200 | 503 }> => {
     const now = Date.now();
+    const isReadiness = Boolean(options?.readiness);
+    const mode: HealthCheckMode = isReadiness
+      ? "readiness"
+      : options?.strict
+        ? "strict"
+        : "standard";
 
-    if (!options?.skipCache && cachedHealth && cachedHealth.expiresAt > now) {
+    // Readiness probes always execute live dependency checks so outages
+    // (such as stopping Redis) immediately transition /health/ready to 503.
+    const cached = cachedHealthByMode.get(mode);
+    if (
+      !isReadiness &&
+      !options?.skipCache &&
+      cached &&
+      cached.expiresAt > now
+    ) {
       return {
-        response: cachedHealth.response,
-        statusCode: cachedHealth.statusCode,
+        response: cached.response,
+        statusCode: cached.statusCode,
       };
     }
 
@@ -109,7 +162,17 @@ export const healthService = {
     // 2. Redis Probe
     let redisStatus: ServiceHealthStatus;
     const startRedis = Date.now();
+    const failedRedisState: ServiceHealthStatus["status"] = isReadiness
+      ? "unhealthy"
+      : "degraded";
     try {
+      const currentRedisStatus = (redis as { status?: string }).status;
+      if (
+        typeof currentRedisStatus === "string" &&
+        DISCONNECTED_REDIS_STATES.has(currentRedisStatus)
+      ) {
+        throw new Error(`Redis connection is ${currentRedisStatus}`);
+      }
       const pong = await withTimeout(
         redis.ping(),
         PROBE_TIMEOUT_MS,
@@ -122,7 +185,7 @@ export const healthService = {
         };
       } else {
         redisStatus = {
-          status: "degraded",
+          status: failedRedisState,
           latencyMs: Date.now() - startRedis,
           message: `Unexpected Redis ping response: ${pong}`,
         };
@@ -131,7 +194,7 @@ export const healthService = {
       const message = err instanceof Error ? err.message : String(err);
       logger.warn({ err }, "[HealthCheck] Redis probe failed");
       redisStatus = {
-        status: "degraded",
+        status: failedRedisState,
         latencyMs: Date.now() - startRedis,
         message,
       };
@@ -139,20 +202,34 @@ export const healthService = {
 
     // 3. Queue Probe (BullMQ)
     let queuesStatus: ServiceHealthStatus;
-    try {
-      // Check that queues are initialized and their client connections are healthy
-      const systemClient = await withTimeout(
-        systemQueue.client,
-        PROBE_TIMEOUT_MS,
-        "System queue connection probe timed out",
-      );
-      const notificationsClient = await withTimeout(
-        notificationsQueue.client,
-        PROBE_TIMEOUT_MS,
-        "Notifications queue connection probe timed out",
-      );
+    const failedQueueState: ServiceHealthStatus["status"] = isReadiness
+      ? "unhealthy"
+      : "degraded";
+    if (redisStatus.status !== "healthy") {
+      queuesStatus = {
+        status: failedQueueState,
+        message: "Redis dependency is unavailable for BullMQ queues",
+      };
+    } else {
+      try {
+        const [systemClient, notificationsClient] = await Promise.all([
+          withTimeout(
+            systemQueue.client,
+            PROBE_TIMEOUT_MS,
+            "System queue connection probe timed out",
+          ),
+          withTimeout(
+            notificationsQueue.client,
+            PROBE_TIMEOUT_MS,
+            "Notifications queue connection probe timed out",
+          ),
+        ]);
 
-      if (systemClient && notificationsClient) {
+        await Promise.all([
+          verifyQueueClientHealthy(systemClient, "system"),
+          verifyQueueClientHealthy(notificationsClient, "notifications"),
+        ]);
+
         queuesStatus = {
           status: "healthy",
           details: {
@@ -165,67 +242,89 @@ export const healthService = {
             ],
           },
         };
-      } else {
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        logger.warn({ err }, "[HealthCheck] Queue probe failed");
         queuesStatus = {
-          status: "degraded",
-          message: "One or more BullMQ queues are not connected",
+          status: failedQueueState,
+          message,
         };
       }
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      logger.warn({ err }, "[HealthCheck] Queue probe failed");
-      queuesStatus = {
-        status: "degraded",
-        message,
-      };
     }
 
     // 4. Background Worker Heartbeat Probe
     let workerStatus: ServiceHealthStatus;
-    try {
-      const heartbeatData = await withTimeout(
-        redis.get("worker:heartbeat"),
-        PROBE_TIMEOUT_MS,
-        "Worker heartbeat lookup timed out",
-      );
-
-      if (heartbeatData) {
-        const parsed = JSON.parse(heartbeatData) as {
-          timestamp?: string;
-          pid?: number;
-          uptime?: number;
-          queues?: string[];
-        };
-        workerStatus = {
-          status: "healthy",
-          details: {
-            lastHeartbeat: parsed.timestamp,
-            pid: parsed.pid,
-            workerUptime: parsed.uptime,
-            monitoredQueues: parsed.queues,
-          },
-        };
-      } else {
-        workerStatus = {
-          status: "degraded",
-          message: "No active worker heartbeat found in Redis",
-        };
-      }
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      logger.warn({ err }, "[HealthCheck] Worker heartbeat probe failed");
+    if (redisStatus.status !== "healthy") {
       workerStatus = {
         status: "degraded",
-        message,
+        message: "Cannot verify worker heartbeat while Redis is unavailable",
       };
+    } else {
+      try {
+        const heartbeatData = await withTimeout(
+          redis.get("worker:heartbeat"),
+          PROBE_TIMEOUT_MS,
+          "Worker heartbeat lookup timed out",
+        );
+
+        if (heartbeatData) {
+          const parsed = JSON.parse(heartbeatData) as {
+            timestamp?: string;
+            pid?: number;
+            uptime?: number;
+            queues?: string[];
+          };
+          const parsedTs = parsed.timestamp
+            ? Date.parse(parsed.timestamp)
+            : NaN;
+          const maxAgeMs = workerConfig.heartbeatTtlSeconds * 1000;
+          const isStale =
+            Number.isFinite(parsedTs) && now - parsedTs > maxAgeMs;
+
+          if (isStale) {
+            workerStatus = {
+              status: "degraded",
+              message: "Background worker heartbeat is stale",
+              details: {
+                lastHeartbeat: parsed.timestamp,
+                pid: parsed.pid,
+                workerUptime: parsed.uptime,
+                monitoredQueues: parsed.queues,
+              },
+            };
+          } else {
+            workerStatus = {
+              status: "healthy",
+              details: {
+                lastHeartbeat: parsed.timestamp,
+                pid: parsed.pid,
+                workerUptime: parsed.uptime,
+                monitoredQueues: parsed.queues,
+              },
+            };
+          }
+        } else {
+          workerStatus = {
+            status: "degraded",
+            message: "No active worker heartbeat found in Redis",
+          };
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        logger.warn({ err }, "[HealthCheck] Worker heartbeat probe failed");
+        workerStatus = {
+          status: "degraded",
+          message,
+        };
+      }
     }
 
-    // Calculate overall status
-    // Database is the core critical dependency for serving API traffic.
-    // If database is unhealthy, return 503 Unhealthy.
-    // If database is healthy:
-    //   - In strict mode (options?.strict): if any auxiliary dependency (redis, queues, worker) is degraded, return 200 Degraded.
-    //   - In standard mode: return 200 OK (ensuring full compatibility with CI/Docker health checks where Redis/workers may not run).
+    // Calculate overall status:
+    // - Database failure always returns 503 Unhealthy.
+    // - Readiness probes (/health/ready) also require Redis and BullMQ queues to be healthy;
+    //   when Redis or queues fail, return 503 Unhealthy so load balancers drain traffic immediately.
+    // - Missing/stale background worker heartbeat marks overall status "degraded" (200) so API pods
+    //   stay in rotation during rolling worker restarts while surfacing degradation telemetry.
     let overallStatus: "ok" | "degraded" | "unhealthy" = "ok";
     let statusCode: 200 | 503 = 200;
 
@@ -233,7 +332,13 @@ export const healthService = {
       overallStatus = "unhealthy";
       statusCode = 503;
     } else if (
-      options?.strict &&
+      isReadiness &&
+      (redisStatus.status !== "healthy" || queuesStatus.status !== "healthy")
+    ) {
+      overallStatus = "unhealthy";
+      statusCode = 503;
+    } else if (
+      (isReadiness || options?.strict) &&
       (redisStatus.status !== "healthy" ||
         workerStatus.status !== "healthy" ||
         queuesStatus.status !== "healthy")
@@ -269,11 +374,13 @@ export const healthService = {
       },
     };
 
-    cachedHealth = {
-      response,
-      statusCode,
-      expiresAt: now + CACHE_TTL_MS,
-    };
+    if (!isReadiness) {
+      cachedHealthByMode.set(mode, {
+        response,
+        statusCode,
+        expiresAt: now + CACHE_TTL_MS,
+      });
+    }
 
     return { response, statusCode };
   },

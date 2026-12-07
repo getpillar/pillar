@@ -1,5 +1,18 @@
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
+import * as Sentry from "@sentry/node";
+import {
+  dlqConfig,
+  monitoringConfig,
+  recordAndAlertDlqFailure,
+  serverConfig,
+  startWorkerHealthServer,
+  workerConfig,
+  type DlqJobLike,
+  type DlqRedisLike,
+  type WorkerHealthServerHandle,
+  type WorkerReadinessResult,
+} from "@pillar/config";
 import { createRedisConnection } from "@/common/redis.js";
 import {
   processNotificationsWork,
@@ -27,6 +40,15 @@ import { logger } from "@/common/logger.js";
 import { registerRecurringJobs, SCHEDULED_JOBS } from "@/common/schedulers.js";
 
 export const DEFAULT_COMPLIANCE_SCAN_CONCURRENCY = 4;
+
+const isTestRuntime = serverConfig.isTest || process.env.VITEST === "true";
+
+if (monitoringConfig.sentryDsn && !isTestRuntime) {
+  Sentry.init({
+    dsn: monitoringConfig.sentryDsn,
+    environment: serverConfig.nodeEnv,
+  });
+}
 
 const connection = createRedisConnection();
 
@@ -448,6 +470,40 @@ const queueNames = [
   "system",
 ];
 
+export const handleApiWorkerJobFailure = async (
+  queueName: string,
+  job: DlqJobLike | undefined | null,
+  err: Error,
+  redisClient: DlqRedisLike = connection as unknown as DlqRedisLike,
+) => {
+  return recordAndAlertDlqFailure({
+    queueName,
+    job,
+    error: err,
+    redis: redisClient,
+    logger,
+    webhookUrl: dlqConfig.alertWebhookUrl,
+    maxAlerts: dlqConfig.maxAlerts,
+    onCaptureException: monitoringConfig.sentryDsn
+      ? (captureErr, alert) => {
+          Sentry.captureException(captureErr, {
+            tags: {
+              component: "bullmq-dlq",
+              queue: alert.queueName,
+              jobName: alert.jobName,
+              ...(alert.tenantId ? { tenantId: alert.tenantId } : {}),
+            },
+            extra: {
+              jobId: alert.jobId,
+              attemptsMade: alert.attemptsMade,
+              maxAttempts: alert.maxAttempts,
+            },
+          });
+        }
+      : undefined,
+  });
+};
+
 const workers = queueNames.map((queueName) => {
   const worker = new Worker(queueName, jobProcessor, {
     connection: connection as unknown as ConnectionOptions,
@@ -458,8 +514,10 @@ const workers = queueNames.map((queueName) => {
   });
 
   worker.on("failed", (job, err) => {
-    logger.error(
-      `[Worker:${queueName}] Job ${job?.id} failed with error: ${err.message}`,
+    void handleApiWorkerJobFailure(
+      queueName,
+      job as unknown as DlqJobLike | undefined,
+      err,
     );
   });
 
@@ -467,12 +525,11 @@ const workers = queueNames.map((queueName) => {
 });
 
 // Publish worker heartbeat to Redis for health check tracking
-export const HEARTBEAT_INTERVAL_MS =
-  Number.parseInt(process.env.WORKER_HEARTBEAT_INTERVAL_MS || "", 10) || 30000;
+export const HEARTBEAT_INTERVAL_MS = workerConfig.heartbeatIntervalMs;
+export const HEARTBEAT_TTL_SECONDS = workerConfig.heartbeatTtlSeconds;
 
-export const HEARTBEAT_TTL_SECONDS =
-  Number.parseInt(process.env.WORKER_HEARTBEAT_TTL_SECONDS || "", 10) ||
-  Math.ceil((HEARTBEAT_INTERVAL_MS * 2.5) / 1000);
+let lastHeartbeatAt: string | null = null;
+let workerHealthServer: WorkerHealthServerHandle | null = null;
 
 export const sendHeartbeat = async (
   conn = connection,
@@ -480,28 +537,157 @@ export const sendHeartbeat = async (
   ttlSeconds = HEARTBEAT_TTL_SECONDS,
 ) => {
   try {
+    const nowIso = new Date().toISOString();
     const payload = JSON.stringify({
-      timestamp: new Date().toISOString(),
+      timestamp: nowIso,
       pid: process.pid,
       uptime: process.uptime(),
       queues,
       status: "active",
     });
     await conn.set("worker:heartbeat", payload, "EX", ttlSeconds);
+    lastHeartbeatAt = nowIso;
   } catch (err) {
     logger.warn({ err }, "[Worker] Failed to publish heartbeat to Redis");
   }
 };
 
-void sendHeartbeat();
-const heartbeatInterval = setInterval(() => {
+export interface ApiWorkerReadinessDeps {
+  pingRedis?: () => Promise<string>;
+  getRedisStatus?: () => string | undefined;
+  checkDatabase?: () => Promise<unknown>;
+  areWorkersRunning?: () => boolean;
+}
+
+export const checkApiWorkerReadiness = async (
+  deps: ApiWorkerReadinessDeps = {},
+): Promise<WorkerReadinessResult> => {
+  const redisStatus =
+    deps.getRedisStatus?.() ?? (connection as { status?: string }).status;
+  if (
+    typeof redisStatus === "string" &&
+    (redisStatus === "reconnecting" ||
+      redisStatus === "close" ||
+      redisStatus === "end")
+  ) {
+    return {
+      ready: false,
+      status: "unhealthy",
+      message: `Worker Redis connection is ${redisStatus}`,
+      details: { redis: "error", redisStatus, queues: queueNames },
+    };
+  }
+
+  let redisOk = false;
+  let redisError: string | undefined;
+  try {
+    const pong = deps.pingRedis
+      ? await deps.pingRedis()
+      : await connection.ping();
+    redisOk = pong === "PONG";
+    if (!redisOk) {
+      redisError = `Unexpected Redis ping response: ${pong}`;
+    }
+  } catch (err: unknown) {
+    redisError = err instanceof Error ? err.message : String(err);
+  }
+
+  let dbOk = false;
+  let dbError: string | undefined;
+  try {
+    if (deps.checkDatabase) {
+      await deps.checkDatabase();
+    } else {
+      await prisma.$queryRaw`SELECT 1`;
+    }
+    dbOk = true;
+  } catch (err: unknown) {
+    dbError = err instanceof Error ? err.message : String(err);
+  }
+
+  const workersOk = deps.areWorkersRunning
+    ? deps.areWorkersRunning()
+    : workers.every((w) => {
+        const typed = w as unknown as {
+          closing?: Promise<void> | boolean;
+          isRunning?: () => boolean;
+        };
+        if (typed.closing) return false;
+        if (typeof typed.isRunning === "function") return typed.isRunning();
+        return true;
+      });
+
+  const ready = redisOk && dbOk && workersOk;
+  return {
+    ready,
+    status: ready ? "ok" : "unhealthy",
+    ...(!ready
+      ? {
+          message:
+            redisError ||
+            dbError ||
+            (!workersOk
+              ? "One or more BullMQ workers are not running"
+              : undefined),
+        }
+      : {}),
+    details: {
+      redis: redisOk ? "ok" : "error",
+      db: dbOk ? "ok" : "error",
+      workersRunning: workersOk,
+      queues: queueNames,
+      lastHeartbeatAt,
+    },
+  };
+};
+
+export const startApiWorkerHealthServer = async (
+  port: number = workerConfig.healthPort,
+  deps?: ApiWorkerReadinessDeps,
+): Promise<WorkerHealthServerHandle> => {
+  return startWorkerHealthServer({
+    service: "pillar-api-worker",
+    port,
+    checkReadiness: () => checkApiWorkerReadiness(deps),
+    logger,
+  });
+};
+
+let heartbeatInterval: NodeJS.Timeout | undefined;
+if (!isTestRuntime) {
   void sendHeartbeat();
-}, HEARTBEAT_INTERVAL_MS);
-heartbeatInterval.unref();
+  heartbeatInterval = setInterval(() => {
+    void sendHeartbeat();
+  }, HEARTBEAT_INTERVAL_MS);
+  heartbeatInterval.unref();
+
+  startApiWorkerHealthServer()
+    .then((handle) => {
+      workerHealthServer = handle;
+    })
+    .catch((err) => {
+      logger.error(
+        { err },
+        "[Worker] Failed to start worker HTTP health probe server",
+      );
+    });
+}
 
 const shutdown = async (signal: string) => {
   logger.info(`${signal} received, shutting down workers gracefully...`);
-  clearInterval(heartbeatInterval);
+  if (heartbeatInterval) {
+    clearInterval(heartbeatInterval);
+  }
+  if (workerHealthServer) {
+    try {
+      await workerHealthServer.close();
+    } catch (err) {
+      logger.warn(
+        { err },
+        "[Worker] Failed to close health server on shutdown",
+      );
+    }
+  }
   try {
     await connection.del("worker:heartbeat");
   } catch (err) {
@@ -520,5 +706,7 @@ const shutdown = async (signal: string) => {
   process.exit(0);
 };
 
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
+if (!isTestRuntime) {
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+}

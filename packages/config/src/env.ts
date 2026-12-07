@@ -139,6 +139,37 @@ export const envSchema = z
       .default(60),
     WAL_LOCAL_RETENTION_MINUTES: z.coerce.number().int().min(60).default(1440),
 
+    // Background Worker & Dead-Letter Queue (DLQ) Configuration [REL-03]
+    WORKER_HEALTH_PORT: z.coerce.number().int().min(0).max(65535).default(4001),
+    AI_WORKER_HEALTH_PORT: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(65535)
+      .default(4101),
+    WORKER_HEARTBEAT_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .max(300000)
+      .default(30000),
+    WORKER_HEARTBEAT_TTL_SECONDS: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z.coerce.number().int().min(5).max(900).optional(),
+    ),
+    DLQ_ALERT_WEBHOOK_URL: z.preprocess(
+      (val) => (typeof val === "string" && val.trim() === "" ? undefined : val),
+      z
+        .string()
+        .url("DLQ_ALERT_WEBHOOK_URL must be a valid URL")
+        .refine(
+          (url) => url.startsWith("http://") || url.startsWith("https://"),
+          "DLQ_ALERT_WEBHOOK_URL must use http:// or https://",
+        )
+        .optional(),
+    ),
+    DLQ_MAX_ALERTS: z.coerce.number().int().min(10).max(5000).default(500),
+
     // PillarAI Configuration
     PILLAR_AI_ENABLED: z.coerce.boolean().default(false),
     PILLAR_AI_LLM_PROVIDER: z
@@ -775,6 +806,24 @@ export const redisConfig = Object.freeze({
 export const monitoringConfig = Object.freeze({
   sentryDsn: parsed.SENTRY_DSN,
   logLevel: parsed.LOG_LEVEL,
+});
+
+const resolvedHeartbeatTtlSeconds =
+  parsed.WORKER_HEARTBEAT_TTL_SECONDS ??
+  Math.ceil((parsed.WORKER_HEARTBEAT_INTERVAL_MS * 2.5) / 1000);
+
+/** Background worker health probes & heartbeat settings [REL-03] */
+export const workerConfig = Object.freeze({
+  healthPort: parsed.WORKER_HEALTH_PORT,
+  aiHealthPort: parsed.AI_WORKER_HEALTH_PORT,
+  heartbeatIntervalMs: parsed.WORKER_HEARTBEAT_INTERVAL_MS,
+  heartbeatTtlSeconds: resolvedHeartbeatTtlSeconds,
+});
+
+/** BullMQ Dead-Letter Queue (DLQ) alerting & retention settings [REL-03] */
+export const dlqConfig = Object.freeze({
+  alertWebhookUrl: parsed.DLQ_ALERT_WEBHOOK_URL,
+  maxAlerts: parsed.DLQ_MAX_ALERTS,
 });
 
 /**

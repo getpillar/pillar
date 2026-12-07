@@ -14,6 +14,8 @@ export {
   DEFAULT_DB_POOL_TIMEOUT_SECONDS,
   redisConfig,
   monitoringConfig,
+  workerConfig,
+  dlqConfig,
   securityConfig,
   parsePreviousEncryptionKeys,
   auditConfig,
@@ -31,3 +33,5 @@ export * from "./app.config.js";
 export * from "./logger.config.js";
 export * from "./redis.config.js";
 export * from "./queue.config.js";
+export * from "./worker-health.js";
+export * from "./dlq.js";

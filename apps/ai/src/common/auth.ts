@@ -25,7 +25,7 @@ export interface DecodedJwtPayload {
 /**
  * Public routes that do not require authentication on the AI microservice.
  */
-export const PUBLIC_PATHS = ["/health"];
+export const PUBLIC_PATHS = ["/health", "/health/live", "/health/ready"];
 
 export const MEMBERSHIP_CACHE_TTL_SECONDS = 15;
 export const MEMBERSHIP_INVALIDATE_CHANNEL = "auth:membership:invalidate";
