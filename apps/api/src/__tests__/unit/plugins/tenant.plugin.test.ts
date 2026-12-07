@@ -58,6 +58,12 @@ describe("tenantPlugin portal authentication & token bypass", () => {
     app.get("/api/v1/customer/dashboard", async () => ({
       status: "customer_dashboard_ok",
     }));
+    app.post("/api/v1/email/webhooks", async () => ({
+      status: "email_webhook_ok",
+    }));
+    app.post("/email/webhooks", async () => ({
+      status: "email_webhook_unprefixed_ok",
+    }));
     app.get("/api/v1/projects", async (req) => ({
       status: "projects_ok",
       tenantId: req.tenantId,
@@ -122,6 +128,26 @@ describe("tenantPlugin portal authentication & token bypass", () => {
       expect(res.statusCode).toBe(200);
       expect(JSON.parse(res.payload)).toEqual({
         status: "customer_dashboard_ok",
+      });
+      expect(prisma.tenantMembership.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("allows unauthenticated POST to /api/v1/email/webhooks and /email/webhooks past tenantPlugin", async () => {
+      const app = await buildApp();
+      const v1Res = await app.inject({
+        method: "POST",
+        url: "/api/v1/email/webhooks",
+      });
+      expect(v1Res.statusCode).toBe(200);
+      expect(JSON.parse(v1Res.payload)).toEqual({ status: "email_webhook_ok" });
+
+      const unprefixedRes = await app.inject({
+        method: "POST",
+        url: "/email/webhooks",
+      });
+      expect(unprefixedRes.statusCode).toBe(200);
+      expect(JSON.parse(unprefixedRes.payload)).toEqual({
+        status: "email_webhook_unprefixed_ok",
       });
       expect(prisma.tenantMembership.findUnique).not.toHaveBeenCalled();
     });
