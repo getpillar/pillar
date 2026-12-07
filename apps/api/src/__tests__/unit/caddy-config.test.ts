@@ -123,5 +123,15 @@ describe("Caddy Configuration Hardening (P1-14)", () => {
       expect(content).toMatch(/app\.server\.keepAliveTimeout\s*=\s*65000;/);
       expect(content).toMatch(/app\.server\.headersTimeout\s*=\s*66000;/);
     });
+
+    it("routes /health, /health/live, and /health/ready to api:4000 on both :80 and HTTPS listeners", () => {
+      const content = fs.readFileSync(caddyfilePath, "utf-8");
+      expect(content).toMatch(
+        /@health\s+path\s+\/health\s+\/health\/live\s+\/health\/ready/,
+      );
+      expect(content).toMatch(
+        /@api_health\s+path\s+\/health\s+\/health\/live\s+\/health\/ready/,
+      );
+    });
   });
 });

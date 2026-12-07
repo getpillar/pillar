@@ -192,7 +192,28 @@ describe("Health Routes — OpenAPI Schemas & Fresh Param Validation", () => {
       const json = res.json();
       expect(json.status).toBe("ok");
       expect(json.services.queues.status).toBe("healthy");
-      expect(healthService.checkHealth).toHaveBeenCalled();
+      expect(healthService.checkHealth).toHaveBeenCalledWith({
+        skipCache: false,
+        readiness: true,
+      });
+    });
+
+    it("parses ?fresh=true on /health/ready and enforces readiness mode", async () => {
+      vi.mocked(healthService.checkHealth).mockResolvedValueOnce({
+        response: mockHealthyResponse,
+        statusCode: 200,
+      });
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/health/ready?fresh=true",
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(healthService.checkHealth).toHaveBeenCalledWith({
+        skipCache: true,
+        readiness: true,
+      });
     });
 
     it("returns 503 and emits structured log when dependencies are unready", async () => {

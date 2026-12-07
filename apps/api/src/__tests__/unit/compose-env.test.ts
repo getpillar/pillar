@@ -340,4 +340,41 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
     expect(prodEnvExample).toMatch(/POSTGRES_APP_USER=pillar_app/);
     expect(prodEnvExample).toMatch(/POSTGRES_APP_PASSWORD=/);
   });
+
+  it("enforces worker HTTP healthchecks (<60s detection), readiness probes, and ai-worker service in docker-compose (REL-03)", () => {
+    const prodContent = fs.readFileSync(composeProdPath, "utf-8");
+    const devContent = fs.readFileSync(
+      path.join(rootDir, "docker-compose.yml"),
+      "utf-8",
+    );
+
+    // Neither compose file may disable worker healthchecks
+    expect(prodContent).not.toMatch(/disable:\s*true/);
+    expect(devContent).not.toMatch(/disable:\s*true/);
+
+    // API healthcheck probes /health/ready
+    const apiBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-api-prod"),
+      prodContent.indexOf("container_name: pillar-worker-prod"),
+    );
+    expect(apiBlock).toMatch(/http:\/\/localhost:4000\/health\/ready/);
+
+    // API worker probes http://localhost:4001/health with <= 45s failure threshold (< 60s)
+    const workerBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-worker-prod"),
+      prodContent.indexOf("container_name: pillar-web-prod"),
+    );
+    expect(workerBlock).toMatch(/http:\/\/localhost:4001\/health/);
+    expect(workerBlock).toMatch(/interval:\s*15s/);
+    expect(workerBlock).toMatch(/retries:\s*3/);
+
+    // AI worker service is configured with scale-to-zero restart policy and :4101/health probe
+    const aiWorkerBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-ai-worker-prod"),
+    );
+    expect(aiWorkerBlock).toMatch(/restart:\s*on-failure/);
+    expect(aiWorkerBlock).toMatch(/http:\/\/localhost:4101\/health/);
+    expect(aiWorkerBlock).toMatch(/interval:\s*15s/);
+    expect(aiWorkerBlock).toMatch(/retries:\s*3/);
+  });
 });
