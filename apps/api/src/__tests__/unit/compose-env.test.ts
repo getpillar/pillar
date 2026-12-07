@@ -396,4 +396,22 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
     expect(prodEnvExample).toMatch(/SMTP_POOL=true/);
     expect(prodEnvExample).toMatch(/EMAIL_WEBHOOK_SECRET=/);
   });
+
+  it("includes containerized docs service on port 3001 with healthcheck and caddy dependency (INFRA-01)", () => {
+    const prodContent = fs.readFileSync(composeProdPath, "utf-8");
+
+    expect(prodContent).toContain("container_name: pillar-docs-prod");
+    const docsBlock = prodContent.slice(
+      prodContent.indexOf("\n  docs:"),
+      prodContent.indexOf("container_name: pillar-ai-prod"),
+    );
+    expect(docsBlock).toMatch(/dockerfile:\s*apps\/docs\/Dockerfile/);
+    expect(docsBlock).toMatch(/PORT:\s*["']?3001["']?/);
+    expect(docsBlock).toMatch(/http:\/\/localhost:3001\//);
+
+    const caddyBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-caddy-prod"),
+    );
+    expect(caddyBlock).toMatch(/depends_on:[^}]*-\s*docs/s);
+  });
 });
