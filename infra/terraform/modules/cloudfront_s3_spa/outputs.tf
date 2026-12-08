@@ -32,3 +32,13 @@ output "s3_bucket_regional_domain_name" {
   description = "The regional domain name of the S3 bucket"
   value       = aws_s3_bucket.spa.bucket_regional_domain_name
 }
+
+output "spa_rewrite_function_arn" {
+  description = "ARN of the CloudFront Function handling SPA client-side route rewrites"
+  value       = aws_cloudfront_function.spa_rewrite.arn
+}
+
+output "api_domain_name" {
+  description = "Dedicated API origin domain when API/SSE traffic is isolated from CloudFront"
+  value       = var.api_domain_name
+}

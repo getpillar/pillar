@@ -23,10 +23,30 @@ Parameters:
     Type: String
     Default: pillar-web-spa-prod
     Description: Name of S3 bucket for React SPA static assets
+  EnableApiProxyBehaviors:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Route /api/* and /health through CloudFront (set false to isolate API/SSE directly to api.<domain>)
+  OriginReadTimeout:
+    Type: Number
+    Default: 60
+    MinValue: 1
+    MaxValue: 180
+    Description: Origin read timeout in seconds (raise up to 180 after AWS CloudFront quota increase)
+  OriginKeepaliveTimeout:
+    Type: Number
+    Default: 60
+    MinValue: 1
+    MaxValue: 180
+    Description: Origin keepalive timeout in seconds
 
 Conditions:
   HasCustomCertificate: !Not [!Equals [!Ref AcmCertificateArn, ""]]
-  HasCustomDomain: !Not [!Equals [!Ref DomainName, ""]]
+  HasCustomDomain: !And
+    - !Not [!Equals [!Ref DomainName, ""]]
+    - !Not [!Equals [!Ref AcmCertificateArn, ""]]
+  IncludeApiProxyBehaviors: !Equals [!Ref EnableApiProxyBehaviors, "true"]
 
 Resources:
   # ----------------------------------------------------------------------------
@@ -120,7 +140,44 @@ Resources:
               Override: true
 
   # ----------------------------------------------------------------------------
-  # CloudFront Distribution with Dual Origins (S3 for SPA + ALB for API)
+  # CloudFront Function: SPA Client-Side Route Rewriting (Viewer Request)
+  # Scoped exclusively to DefaultCacheBehavior so /api/* and /health 403/404
+  # JSON responses are never hijacked into /index.html 200 OK.
+  # ----------------------------------------------------------------------------
+  SpaRouteRewriteFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub "pillar-${Environment}-spa-rewrite"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: "Rewrite extensionless SPA routes to /index.html without affecting /api/* or static assets"
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri || "/";
+
+          if (
+            uri === "/api" ||
+            uri.indexOf("/api/") === 0 ||
+            uri === "/health" ||
+            uri.indexOf("/health/") === 0 ||
+            uri.indexOf("/assets/") === 0
+          ) {
+            return request;
+          }
+
+          var lastSlash = uri.lastIndexOf("/");
+          var lastSegment = lastSlash >= 0 ? uri.substring(lastSlash + 1) : uri;
+          if (uri === "/" || lastSegment === "" || lastSegment.indexOf(".") === -1) {
+            request.uri = "/index.html";
+          }
+
+          return request;
+        }
+
+  # ----------------------------------------------------------------------------
+  # CloudFront Distribution with Dual Origins (S3 for SPA + optional ALB for API)
   # ----------------------------------------------------------------------------
   CloudFrontDistribution:
     Type: AWS::CloudFront::Distribution
@@ -144,17 +201,6 @@ Resources:
           MinimumProtocolVersion:
             !If [HasCustomCertificate, "TLSv1.2_2021", !Ref "AWS::NoValue"]
 
-        # Custom error responses for SPA client-side routing
-        CustomErrorResponses:
-          - ErrorCode: 403
-            ResponseCode: 200
-            ResponsePagePath: /index.html
-            ErrorCachingMinTTL: 0
-          - ErrorCode: 404
-            ResponseCode: 200
-            ResponsePagePath: /index.html
-            ErrorCachingMinTTL: 0
-
         Origins:
           # Origin 1: S3 Bucket (SPA)
           - Id: S3-Pillar-SPA
@@ -162,27 +208,33 @@ Resources:
             OriginAccessControlId: !GetAtt SpaOAC.Id
             S3OriginConfig: {}
 
-          # Origin 2: ALB / Backend API
-          - Id: ALB-Pillar-API
-            DomainName: !Ref AlbOriginDomain
-            CustomOriginConfig:
-              HTTPPort: 80
-              HTTPSPort: 443
-              OriginProtocolPolicy: https-only
-              OriginSSLProtocols: [TLSv1.2]
-              OriginKeepaliveTimeout: 60
-              OriginReadTimeout: 60
+          # Origin 2: ALB / Backend API (optional)
+          - !If
+            - IncludeApiProxyBehaviors
+            - Id: ALB-Pillar-API
+              DomainName: !Ref AlbOriginDomain
+              CustomOriginConfig:
+                HTTPPort: 80
+                HTTPSPort: 443
+                OriginProtocolPolicy: https-only
+                OriginSSLProtocols: [TLSv1.2]
+                OriginKeepaliveTimeout: !Ref OriginKeepaliveTimeout
+                OriginReadTimeout: !Ref OriginReadTimeout
+            - !Ref "AWS::NoValue"
 
-        # Default Behavior: S3 SPA with Security Headers
+        # Default Behavior: S3 SPA with Viewer-Request Rewrite & Security Headers
         DefaultCacheBehavior:
           TargetOriginId: S3-Pillar-SPA
           ViewerProtocolPolicy: redirect-to-https
           AllowedMethods: [GET, HEAD, OPTIONS]
           CachedMethods: [GET, HEAD]
           Compress: true
-          # Managed-CachingOptimized
-          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          # Managed-UseOriginCacheControlHeaders
+          CachePolicyId: 83da9c7e-98b4-4e11-a168-04f0df8e2c65
           ResponseHeadersPolicyId: !Ref SecurityResponseHeadersPolicy
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SpaRouteRewriteFunction.FunctionARN
 
         CacheBehaviors:
           # Behavior 1: Static Hashed Assets (/assets/*) - 1 Year Immutable Cache
@@ -208,28 +260,34 @@ Resources:
             ResponseHeadersPolicyId: !Ref SecurityResponseHeadersPolicy
 
           # Behavior 3: Dynamic API Routes (/api/*) - Pass-through to ALB
-          - PathPattern: /api/*
-            TargetOriginId: ALB-Pillar-API
-            ViewerProtocolPolicy: redirect-to-https
-            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
-            CachedMethods: [GET, HEAD]
-            Compress: true
-            # Managed-CachingDisabled
-            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
-            # Managed-AllViewerExceptHostHeader
-            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          - !If
+            - IncludeApiProxyBehaviors
+            - PathPattern: /api/*
+              TargetOriginId: ALB-Pillar-API
+              ViewerProtocolPolicy: redirect-to-https
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+              CachedMethods: [GET, HEAD]
+              Compress: true
+              # Managed-CachingDisabled
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              # Managed-AllViewerExceptHostHeader
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - !Ref "AWS::NoValue"
 
           # Behavior 4: Health Check (/health)
-          - PathPattern: /health
-            TargetOriginId: ALB-Pillar-API
-            ViewerProtocolPolicy: redirect-to-https
-            AllowedMethods: [GET, HEAD, OPTIONS]
-            CachedMethods: [GET, HEAD]
-            Compress: false
-            # Managed-CachingDisabled
-            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
-            # Managed-AllViewerExceptHostHeader
-            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          - !If
+            - IncludeApiProxyBehaviors
+            - PathPattern: /health
+              TargetOriginId: ALB-Pillar-API
+              ViewerProtocolPolicy: redirect-to-https
+              AllowedMethods: [GET, HEAD, OPTIONS]
+              CachedMethods: [GET, HEAD]
+              Compress: false
+              # Managed-CachingDisabled
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              # Managed-AllViewerExceptHostHeader
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - !Ref "AWS::NoValue"
 
 Outputs:
   CloudFrontDistributionId:
