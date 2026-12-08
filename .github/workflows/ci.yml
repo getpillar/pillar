@@ -54,6 +54,43 @@ jobs:
       - name: Run ESLint
         run: pnpm lint
 
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Restore Turbo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-typecheck-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-typecheck-${{ github.ref_name }}-
+            turbo-${{ runner.os }}-typecheck-main-
+            turbo-${{ runner.os }}-typecheck-
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+
+      - name: Run TypeScript checks
+        run: pnpm typecheck
+
   build:
     name: Build
     runs-on: ubuntu-latest
@@ -110,7 +147,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:15
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -119,6 +156,15 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -156,10 +202,10 @@ jobs:
       - name: Setup Environment Variables
         run: |
           cp .env.example .env
-          sed -i 's|DATABASE_URL=.*|DATABASE_URL=postgresql://postgres:postgres@localhost:5432/pillar_test?schema=public|' .env
+          sed -i 's|^DATABASE_URL=.*|DATABASE_URL="postgresql://postgres:postgres@localhost:5432/pillar_test?schema=public"|' .env
 
-      - name: Push Database Schema
-        run: pnpm db:push
+      - name: Apply Database Migrations
+        run: pnpm db:deploy
 
       - name: Run tests
         run: pnpm --if-present test
@@ -191,13 +237,13 @@ jobs:
   e2e:
     name: E2E Tests
     runs-on: ubuntu-latest
-    needs: [build]
+    needs: [build, typecheck]
     # Staff Optimization: E2E runs exclusively as a PR gate.
     # Never re-run slow headless browser suites on merged main commits.
     if: github.event_name == 'pull_request'
     services:
       postgres:
-        image: postgres:15
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -242,8 +288,8 @@ jobs:
       - name: Setup Environment Variables
         run: cp .env.example .env
 
-      - name: Push Database Schema
-        run: pnpm db:push
+      - name: Apply Database Migrations
+        run: pnpm db:deploy
 
       - name: Install Playwright Browsers
         run: pnpm --filter @pillar/web exec playwright install --with-deps
