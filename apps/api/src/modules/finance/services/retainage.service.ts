@@ -1,4 +1,10 @@
 import { runInTransaction, prisma } from "@pillar/database";
+import {
+  MoneyDecimal,
+  formatMoneyFixed,
+  toMoneyNumber,
+  type DecimalInput,
+} from "@pillar/shared";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import {
   resolveRestrictedProjectIds,
@@ -48,9 +54,9 @@ export const getProjectRetainageSummary = async (
   });
 
   const summary = {
-    totalHeld: Number(result._sum.retainedAmount || 0),
-    totalReleased: Number(result._sum.releasedAmount || 0),
-    currentBalance: Number(result._sum.balanceHeld || 0),
+    totalHeld: toMoneyNumber(result._sum.retainedAmount, 2),
+    totalReleased: toMoneyNumber(result._sum.releasedAmount, 2),
+    currentBalance: toMoneyNumber(result._sum.balanceHeld, 2),
   };
 
   await cacheService.set(cacheKey, summary, 60);
@@ -90,7 +96,7 @@ export const createRetainageRecord = async (params: {
   periodTo: string;
   notes?: string;
 }) => {
-  const balanceHeld = Number(params.retainedAmount);
+  const retainedAmountNum = toMoneyNumber(params.retainedAmount, 2);
 
   const record = await prisma.retainageRecord.create({
     data: {
@@ -99,11 +105,11 @@ export const createRetainageRecord = async (params: {
       subcontractorId: params.subcontractorId,
       vendorId: params.vendorId,
       paymentApplicationId: params.paymentApplicationId,
-      retainagePercent: Number(params.retainagePercent),
-      grossAmount: Number(params.grossAmount),
-      retainedAmount: Number(params.retainedAmount),
+      retainagePercent: toMoneyNumber(params.retainagePercent, 2),
+      grossAmount: toMoneyNumber(params.grossAmount, 2),
+      retainedAmount: retainedAmountNum,
       createdBy: params.userId,
-      balanceHeld,
+      balanceHeld: retainedAmountNum,
       periodFrom: new Date(params.periodFrom),
       periodTo: new Date(params.periodTo),
       status: "held",
@@ -148,10 +154,15 @@ export const requestRetainageRelease = async (
       _sum: { releaseAmount: true },
     });
 
-    const totalPending = Number(pendingReleases._sum.releaseAmount || 0);
-    const requestedAmount = Number(data.releaseAmount);
+    const totalPending = MoneyDecimal.from(
+      pendingReleases._sum.releaseAmount,
+    ).round(2);
+    const requestedAmount = MoneyDecimal.from(
+      data.releaseAmount as DecimalInput,
+    ).round(2);
+    const balanceHeld = MoneyDecimal.from(record.balanceHeld).round(2);
 
-    if (requestedAmount + totalPending > Number(record.balanceHeld)) {
+    if (requestedAmount.plus(totalPending).gt(balanceHeld)) {
       return {
         error: "INSUFFICIENT_BALANCE",
         message:
@@ -163,7 +174,7 @@ export const requestRetainageRelease = async (
       data: {
         tenantId,
         retainageRecordId: id,
-        releaseAmount: requestedAmount,
+        releaseAmount: requestedAmount.toNumber(2),
         releaseDate: new Date(data.releaseDate as string),
         releaseReason: String(data.releaseReason),
         status: "pending",
@@ -228,13 +239,13 @@ export const approveRetainageRelease = async (
     }
 
     // Concurrency / Over-release check: releaseAmount must not exceed current balanceHeld
-    const currentBalance = Number(record.balanceHeld);
-    const releaseAmount = Number(release.releaseAmount);
+    const currentBalanceDec = MoneyDecimal.from(record.balanceHeld).round(2);
+    const releaseAmountDec = MoneyDecimal.from(release.releaseAmount).round(2);
 
-    if (releaseAmount > currentBalance) {
+    if (releaseAmountDec.gt(currentBalanceDec)) {
       return {
         error: "INSUFFICIENT_BALANCE" as const,
-        message: `Cannot approve release: Release amount ($${releaseAmount}) exceeds available balance held ($${currentBalance}).`,
+        message: `Cannot approve release: Release amount ($${formatMoneyFixed(releaseAmountDec, 2)}) exceeds available balance held ($${formatMoneyFixed(currentBalanceDec, 2)}).`,
       };
     }
 
@@ -247,19 +258,23 @@ export const approveRetainageRelease = async (
       },
     });
 
-    const newReleasedAmount = Number(record.releasedAmount) + releaseAmount;
-    const newBalanceHeld = Number(record.retainedAmount) - newReleasedAmount;
+    const newReleasedAmountDec = MoneyDecimal.from(record.releasedAmount)
+      .plus(releaseAmountDec)
+      .round(2);
+    const newBalanceHeldDec = MoneyDecimal.from(record.retainedAmount)
+      .minus(newReleasedAmountDec)
+      .round(2);
 
     let newStatus = "partially_released";
-    if (newBalanceHeld <= 0) {
+    if (newBalanceHeldDec.lte(0)) {
       newStatus = "released";
     }
 
     const updatedRecord = await tx.retainageRecord.update({
       where: { id: record.id },
       data: {
-        releasedAmount: newReleasedAmount,
-        balanceHeld: newBalanceHeld,
+        releasedAmount: newReleasedAmountDec.toNumber(2),
+        balanceHeld: newBalanceHeldDec.toNumber(2),
         status: newStatus,
       },
     });
@@ -418,12 +433,12 @@ export const getRetainageAgingReport = async (
   );
 
   const now = Date.now();
-  const overallBuckets = {
-    under30Days: 0,
-    days30To60: 0,
-    days61To90: 0,
-    over90Days: 0,
-    totalHeld: 0,
+  const overallBucketsDec = {
+    under30Days: MoneyDecimal.zero(),
+    days30To60: MoneyDecimal.zero(),
+    days61To90: MoneyDecimal.zero(),
+    over90Days: MoneyDecimal.zero(),
+    totalHeld: MoneyDecimal.zero(),
   };
 
   const groupMap = new Map<
@@ -432,26 +447,33 @@ export const getRetainageAgingReport = async (
       entityId: string;
       entityName: string;
       type: "subcontractor" | "vendor" | "general";
-      buckets: typeof overallBuckets;
+      buckets: {
+        under30Days: MoneyDecimal;
+        days30To60: MoneyDecimal;
+        days61To90: MoneyDecimal;
+        over90Days: MoneyDecimal;
+        totalHeld: MoneyDecimal;
+      };
       recordCount: number;
     }
   >();
 
   for (const rec of records) {
-    const balance = Number(rec.balanceHeld || 0);
-    if (balance <= 0) continue;
+    const balanceDec = MoneyDecimal.from(rec.balanceHeld).round(2);
+    if (balanceDec.lte(0)) continue;
 
     const ageDays = Math.floor(
       (now - new Date(rec.createdAt).getTime()) / (1000 * 60 * 60 * 24),
     );
 
-    let bucketKey: keyof typeof overallBuckets = "under30Days";
+    let bucketKey: keyof typeof overallBucketsDec = "under30Days";
     if (ageDays > 90) bucketKey = "over90Days";
     else if (ageDays > 60) bucketKey = "days61To90";
     else if (ageDays > 30) bucketKey = "days30To60";
 
-    overallBuckets[bucketKey] += balance;
-    overallBuckets.totalHeld += balance;
+    overallBucketsDec[bucketKey] =
+      overallBucketsDec[bucketKey].plus(balanceDec);
+    overallBucketsDec.totalHeld = overallBucketsDec.totalHeld.plus(balanceDec);
 
     const entityId = rec.subcontractorId || rec.vendorId || "general_retainage";
     const entityType = rec.subcontractorId
@@ -473,23 +495,43 @@ export const getRetainageAgingReport = async (
         entityName,
         type: entityType,
         buckets: {
-          under30Days: 0,
-          days30To60: 0,
-          days61To90: 0,
-          over90Days: 0,
-          totalHeld: 0,
+          under30Days: MoneyDecimal.zero(),
+          days30To60: MoneyDecimal.zero(),
+          days61To90: MoneyDecimal.zero(),
+          over90Days: MoneyDecimal.zero(),
+          totalHeld: MoneyDecimal.zero(),
         },
         recordCount: 0,
       };
       groupMap.set(entityId, group);
     }
 
-    group.buckets[bucketKey] += balance;
-    group.buckets.totalHeld += balance;
+    group.buckets[bucketKey] = group.buckets[bucketKey].plus(balanceDec);
+    group.buckets.totalHeld = group.buckets.totalHeld.plus(balanceDec);
     group.recordCount += 1;
   }
 
-  const allGroups = Array.from(groupMap.values());
+  const overallBuckets = {
+    under30Days: overallBucketsDec.under30Days.toNumber(2),
+    days30To60: overallBucketsDec.days30To60.toNumber(2),
+    days61To90: overallBucketsDec.days61To90.toNumber(2),
+    over90Days: overallBucketsDec.over90Days.toNumber(2),
+    totalHeld: overallBucketsDec.totalHeld.toNumber(2),
+  };
+
+  const allGroups = Array.from(groupMap.values()).map((g) => ({
+    entityId: g.entityId,
+    entityName: g.entityName,
+    type: g.type,
+    buckets: {
+      under30Days: g.buckets.under30Days.toNumber(2),
+      days30To60: g.buckets.days30To60.toNumber(2),
+      days61To90: g.buckets.days61To90.toNumber(2),
+      over90Days: g.buckets.over90Days.toNumber(2),
+      totalHeld: g.buckets.totalHeld.toNumber(2),
+    },
+    recordCount: g.recordCount,
+  }));
   const totalGroups = allGroups.length;
   const totalPages = Math.max(1, Math.ceil(totalGroups / limit));
   const offset = (page - 1) * limit;

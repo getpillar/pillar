@@ -330,6 +330,11 @@ describe("Ledger Routes — Tenant Guard, Auth, Param Validation & CSV Export", 
       vi.mocked(ledgerService.getProjectLedger).mockResolvedValueOnce({
         records: mockRecords as any,
         totalCount: 1,
+        currency: "USD",
+        hasMixedCurrencies: false,
+        totalsByCurrency: [
+          { currency: "USD", totalCredits: 100, totalDebits: 0, balance: 100 },
+        ],
         balance: 100,
         totalCredits: 100,
         totalDebits: 0,

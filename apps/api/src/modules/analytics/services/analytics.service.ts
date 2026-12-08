@@ -3,6 +3,7 @@ import {
   ProjectHealthMetrics,
   AnalyticsProjectSummary,
   SubcontractorAnalyticsStats,
+  formatMoneyFixed,
 } from "@pillar/shared";
 import { logger } from "@/common/logger.js";
 import { stringify } from "csv-stringify/sync";
@@ -663,7 +664,7 @@ export async function* streamAnalyticsExport(
           Category: e.category,
           Vendor: e.vendor || "N/A",
           Description: e.description || "N/A",
-          "Amount ($)": Number(e.amount),
+          "Amount ($)": formatMoneyFixed(e.amount, 2),
         }),
       );
 

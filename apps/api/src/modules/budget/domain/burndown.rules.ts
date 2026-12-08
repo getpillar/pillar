@@ -1,3 +1,5 @@
+import { MoneyDecimal, sumMoney } from "@pillar/shared";
+
 export interface BurndownProjectInput {
   startDate: Date | null;
   createdAt: Date;
@@ -38,10 +40,7 @@ export const calculateBudgetBurndown = (
 ): BurndownPeriodResult[] => {
   const { project, budgetItems, expenses, tasks } = inputs;
 
-  const totalBudget = budgetItems.reduce(
-    (sum, item) => sum + item.estimatedCost,
-    0,
-  );
+  const totalBudget = sumMoney(budgetItems.map((item) => item.estimatedCost));
   const totalTasks = tasks.length;
 
   const start = project.startDate || project.createdAt;
@@ -87,17 +86,17 @@ export const calculateBudgetBurndown = (
       0,
       (periodEnd.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
     );
-    let plannedValue = 0;
+    let plannedValue = MoneyDecimal.zero();
     if (elapsedDays >= totalDays) {
       plannedValue = totalBudget;
     } else {
-      plannedValue = totalBudget * (elapsedDays / totalDays);
+      plannedValue = totalBudget.times(elapsedDays).div(totalDays, 6);
     }
 
     // AC: Sum of expenses
-    const actualCost = expenses
-      .filter((e) => e.expenseDate <= periodEnd)
-      .reduce((sum, e) => sum + e.amount, 0);
+    const actualCost = sumMoney(
+      expenses.filter((e) => e.expenseDate <= periodEnd).map((e) => e.amount),
+    );
 
     // EV: Earned Value
     const completedTasksCount = tasks.filter((t) => {
@@ -107,13 +106,15 @@ export const calculateBudgetBurndown = (
     }).length;
 
     const earnedValue =
-      totalTasks > 0 ? totalBudget * (completedTasksCount / totalTasks) : 0;
+      totalTasks > 0
+        ? totalBudget.times(completedTasksCount).div(totalTasks, 6)
+        : MoneyDecimal.zero();
 
     return {
       date: periodEnd.toISOString().substring(0, 7), // "YYYY-MM"
-      plannedValue: Math.round(plannedValue),
-      actualCost: Math.round(actualCost),
-      earnedValue: Math.round(earnedValue),
+      plannedValue: plannedValue.toNumber(0),
+      actualCost: actualCost.toNumber(0),
+      earnedValue: earnedValue.toNumber(0),
     };
   });
 };

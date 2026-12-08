@@ -4,7 +4,11 @@ import {
   type Prisma,
   type PrismaClient,
 } from "@pillar/database";
-import type { CreateBudgetTransferInput } from "@pillar/shared";
+import {
+  MoneyDecimal,
+  toMoneyNumber,
+  type CreateBudgetTransferInput,
+} from "@pillar/shared";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { notifyUsers } from "@/common/integrations/notifications.js";
 
@@ -68,26 +72,30 @@ export const calculateAvailableBudgetItemBalance = async (
       })
     : { _sum: { amount: null } };
 
-  const estimatedCost = Number(item.estimatedCost) || 0;
-  const revisedCost =
+  const estimatedCostDec = MoneyDecimal.from(item.estimatedCost);
+  const revisedCostDec =
     item.revisedCost !== undefined && item.revisedCost !== null
-      ? Number(item.revisedCost)
-      : estimatedCost;
-  const actualCost = Number(item.actualCost) || 0;
-  const committedCost = Number(poAgg._sum.totalAmount) || 0;
-  const pendingTransfersOut = Number(transferAgg._sum.amount) || 0;
+      ? MoneyDecimal.from(item.revisedCost)
+      : estimatedCostDec;
+  const actualCostDec = MoneyDecimal.from(item.actualCost);
+  const committedCostDec = MoneyDecimal.from(poAgg._sum.totalAmount);
+  const pendingTransfersOutDec = MoneyDecimal.from(transferAgg._sum.amount);
 
-  const maxCommittedOrActual = Math.max(actualCost, committedCost);
-  const availableBalance =
-    revisedCost - maxCommittedOrActual - pendingTransfersOut;
+  const maxCommittedOrActualDec = MoneyDecimal.max(
+    actualCostDec,
+    committedCostDec,
+  );
+  const availableBalanceDec = revisedCostDec
+    .minus(maxCommittedOrActualDec)
+    .minus(pendingTransfersOutDec);
 
   return {
-    estimatedCost,
-    revisedCost,
-    actualCost,
-    committedCost,
-    pendingTransfersOut,
-    availableBalance,
+    estimatedCost: estimatedCostDec.toNumber(2),
+    revisedCost: revisedCostDec.toNumber(2),
+    actualCost: actualCostDec.toNumber(2),
+    committedCost: committedCostDec.toNumber(2),
+    pendingTransfersOut: pendingTransfersOutDec.toNumber(2),
+    availableBalance: availableBalanceDec.toNumber(2),
   };
 };
 
@@ -136,17 +144,17 @@ export const getProjectBudgetTransfers = async (
 
   const serialized = transfers.map((t) => ({
     ...t,
-    amount: Number(t.amount),
+    amount: toMoneyNumber(t.amount, 2),
     fromBudgetItem: t.fromBudgetItem
       ? {
           ...t.fromBudgetItem,
-          estimatedCost: Number(t.fromBudgetItem.estimatedCost),
+          estimatedCost: toMoneyNumber(t.fromBudgetItem.estimatedCost, 2),
         }
       : null,
     toBudgetItem: t.toBudgetItem
       ? {
           ...t.toBudgetItem,
-          estimatedCost: Number(t.toBudgetItem.estimatedCost),
+          estimatedCost: toMoneyNumber(t.toBudgetItem.estimatedCost, 2),
         }
       : null,
   }));
@@ -196,7 +204,7 @@ export const createBudgetTransfer = async (
     return { error: "BUDGET_ITEM_NOT_FOUND" };
   }
 
-  if (Number(fromItemPre.estimatedCost) < amount) {
+  if (MoneyDecimal.from(fromItemPre.estimatedCost).lt(amount)) {
     return { error: "INSUFFICIENT_FUNDS" };
   }
 
@@ -223,7 +231,7 @@ export const createBudgetTransfer = async (
         tenantId,
       );
 
-      if (!balance || balance.availableBalance < amount) {
+      if (!balance || MoneyDecimal.from(balance.availableBalance).lt(amount)) {
         throw new Error("INSUFFICIENT_FUNDS");
       }
 
@@ -314,14 +322,15 @@ export const approveBudgetTransfer = async (
     return { error: "NOT_FOUND" };
   }
 
-  const transferAmount = Number(existing.amount);
-  const effectiveSourceBudget =
+  const transferAmountDec = MoneyDecimal.from(existing.amount);
+  const transferAmount = transferAmountDec.toNumber(2);
+  const effectiveSourceBudgetDec =
     existing.fromBudgetItem.revisedCost !== undefined &&
     existing.fromBudgetItem.revisedCost !== null
-      ? Number(existing.fromBudgetItem.revisedCost)
-      : Number(existing.fromBudgetItem.estimatedCost);
+      ? MoneyDecimal.from(existing.fromBudgetItem.revisedCost)
+      : MoneyDecimal.from(existing.fromBudgetItem.estimatedCost);
 
-  if (effectiveSourceBudget < transferAmount) {
+  if (effectiveSourceBudgetDec.lt(transferAmountDec)) {
     return { error: "INSUFFICIENT_FUNDS" };
   }
 
@@ -343,7 +352,10 @@ export const approveBudgetTransfer = async (
         id, // Exclude this transfer itself from pendingTransfersOut
       );
 
-      if (!balance || balance.availableBalance < transferAmount) {
+      if (
+        !balance ||
+        MoneyDecimal.from(balance.availableBalance).lt(transferAmountDec)
+      ) {
         throw new Error("INSUFFICIENT_FUNDS");
       }
 
