@@ -51,6 +51,9 @@ export function LedgerPage() {
     balance,
     totalCredits,
     totalDebits,
+    currency,
+    hasMixedCurrencies,
+    totalsByCurrency,
     isLoading,
     isFetching,
 
@@ -93,6 +96,9 @@ export function LedgerPage() {
       (p: { id: string; name: string }) => p.id === activeProjectId,
     );
   }, [projects, activeProjectId]);
+
+  const displayCurrency = currency && currency !== "MIXED" ? currency : "USD";
+  const isBalanceNegative = balance !== null && balance < 0;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
@@ -182,7 +188,7 @@ export function LedgerPage() {
             </span>
             <div
               className={`p-2 rounded-lg ${
-                balance >= 0
+                !isBalanceNegative
                   ? "bg-[#A68B5B]/10 text-[#A68B5B]"
                   : "bg-rose-950/30 text-rose-400"
               }`}
@@ -193,13 +199,19 @@ export function LedgerPage() {
           <div className="space-y-1">
             <h3
               className={`text-2xl font-bold tracking-tight ${
-                balance >= 0 ? "text-white" : "text-rose-400"
+                !isBalanceNegative ? "text-white" : "text-rose-400"
               }`}
             >
-              {formatCurrency(balance)}
+              {hasMixedCurrencies || balance === null
+                ? "Mixed Currencies"
+                : formatCurrency(balance, displayCurrency)}
             </h3>
             <p className="text-xs text-[#718096]">
-              {balance >= 0 ? "Net Positive Inflows" : "Net Cost Deficit"}
+              {hasMixedCurrencies || balance === null
+                ? "Segregated per currency below"
+                : !isBalanceNegative
+                  ? "Net Positive Inflows"
+                  : "Net Cost Deficit"}
             </p>
           </div>
         </div>
@@ -216,7 +228,9 @@ export function LedgerPage() {
           </div>
           <div className="space-y-1">
             <h3 className="text-2xl font-bold text-emerald-400 tracking-tight">
-              +{formatCurrency(totalCredits)}
+              {hasMixedCurrencies || totalCredits === null
+                ? "Mixed"
+                : `+${formatCurrency(totalCredits, displayCurrency)}`}
             </h3>
             <p className="text-xs text-[#718096]">
               Budget additions & cash receipts
@@ -236,7 +250,9 @@ export function LedgerPage() {
           </div>
           <div className="space-y-1">
             <h3 className="text-2xl font-bold text-rose-400 tracking-tight">
-              -{formatCurrency(totalDebits)}
+              {hasMixedCurrencies || totalDebits === null
+                ? "Mixed"
+                : `-${formatCurrency(totalDebits, displayCurrency)}`}
             </h3>
             <p className="text-xs text-[#718096]">
               Expenses, pay apps & check runs
@@ -264,6 +280,45 @@ export function LedgerPage() {
           </div>
         </div>
       </div>
+
+      {/* Per-currency segregated totals when ledger spans multiple currencies */}
+      {hasMixedCurrencies && totalsByCurrency.length > 0 && (
+        <div className="rounded-xl border border-[#A68B5B]/30 bg-[#0A0A0A] p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#A68B5B]">
+              Segregated Totals by Currency (Mixed-Currency Ledger)
+            </p>
+            <span className="text-xs text-[#718096]">
+              Amounts are grouped by ISO currency without cross-currency summing
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {totalsByCurrency.map((item) => (
+              <div
+                key={item.currency}
+                className="rounded-lg border border-[#1A1A1A] bg-[#111111] p-3 space-y-1"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">
+                    {item.currency}
+                  </span>
+                  <span className="text-sm font-mono font-semibold text-white">
+                    {formatCurrency(item.balance, item.currency)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-emerald-400">
+                    +{formatCurrency(item.totalCredits, item.currency)}
+                  </span>
+                  <span className="text-rose-400">
+                    -{formatCurrency(item.totalDebits, item.currency)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filter and Search Toolbar */}
       <div className="rounded-xl border border-[#1A1A1A] bg-[#0A0A0A] p-4 space-y-3">
@@ -501,7 +556,7 @@ export function LedgerPage() {
                           }
                         >
                           {isCredit ? "+" : "-"}
-                          {formatCurrency(record.amount)}
+                          {formatCurrency(record.amount, record.currency)}
                         </span>
                       </td>
                     </tr>
