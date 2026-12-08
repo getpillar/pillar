@@ -1,8 +1,8 @@
 FROM node:20-alpine AS base
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable pnpm
-RUN apk add --no-cache libc6-compat openssl
+ENV PATH="$PNPM_HOME:$PNPM_HOME/bin:$PATH"
+RUN corepack enable pnpm && corepack prepare pnpm@9.15.0 --activate
+RUN apk update && apk upgrade --no-cache && apk add --no-cache libc6-compat openssl
 
 FROM base AS builder
 WORKDIR /app
@@ -35,7 +35,8 @@ FROM base AS runner
 WORKDIR /app
 
 RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 pillar
+    adduser --system --uid 1001 pillar && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 ENV NODE_ENV=production
 ENV PORT=4100
