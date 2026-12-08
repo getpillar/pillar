@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { pillarAIApi } from "@/lib/api/pillar-ai.api";
+import { apiBaseUrl } from "@/lib/api/core";
 import { pillarAIKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/features/auth";
 
@@ -35,7 +36,7 @@ export function usePillarAISSE() {
         const { ticket } = await pillarAIApi.getStreamTicket();
         if (!isSubscribed) return;
 
-        const streamUrl = `/api/v1/pillar-ai/stream?ticket=${encodeURIComponent(ticket)}`;
+        const streamUrl = `${apiBaseUrl}/pillar-ai/stream?ticket=${encodeURIComponent(ticket)}`;
         const es = new EventSource(streamUrl);
         eventSourceRef.current = es;
 

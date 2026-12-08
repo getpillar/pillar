@@ -7,8 +7,17 @@ import {
   type SyncFormFieldEntry,
 } from "@/lib/offline/sync-queue";
 
+const configuredApiOrigin = (import.meta.env.VITE_API_URL || "").replace(
+  /\/+$/,
+  "",
+);
+
+export const apiBaseUrl = configuredApiOrigin
+  ? `${configuredApiOrigin}/api/v1`
+  : "/api/v1";
+
 export const api = axios.create({
-  baseURL: "/api/v1",
+  baseURL: apiBaseUrl,
   headers: { "Content-Type": "application/json" },
   withCredentials: true,
 });
@@ -111,7 +120,7 @@ export function refreshAuthToken(tenantId?: string | null): Promise<string> {
       : { withCredentials: true };
 
     refreshPromise = axios
-      .post("/api/v1/auth/refresh", {}, requestConfig)
+      .post(`${apiBaseUrl}/auth/refresh`, {}, requestConfig)
       .then((res) => {
         const newToken: string = res.data.data.accessToken;
         const { updateTokens } = useAuthStore.getState();
