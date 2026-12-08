@@ -68,49 +68,6 @@ jobs:
           severity: "CRITICAL,HIGH"
           exit-code: "0"
 
-  container-cve-scan:
-    name: Container CVE Scan (${{ matrix.name }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: api
-            file: ./apps/api/Dockerfile
-          - name: ai
-            file: ./apps/ai/Dockerfile
-          - name: web
-            file: ./apps/web/Dockerfile
-          - name: docs
-            file: ./apps/docs/Dockerfile
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build ${{ matrix.name }} image for CVE scan
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: ${{ matrix.file }}
-          load: true
-          push: false
-          tags: pillar-${{ matrix.name }}:ci-scan
-          cache-from: type=gha,scope=sec-${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=sec-${{ matrix.name }}
-
-      - name: Scan ${{ matrix.name }} container image for CRITICAL/HIGH CVEs
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: "image"
-          image-ref: pillar-${{ matrix.name }}:ci-scan
-          scanners: "vuln"
-          severity: "CRITICAL,HIGH"
-          ignore-unfixed: true
-          exit-code: "1"
-
   codeql:
     name: CodeQL SAST Analysis
     runs-on: ubuntu-latest

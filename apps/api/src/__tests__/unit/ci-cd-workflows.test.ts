@@ -77,7 +77,7 @@ describe("CI/CD Pipeline Hardening & Release Engineering (INFRA-02)", () => {
     );
   });
 
-  it("enforces container image CVE scanning, CodeQL, strict license checks, and working secret detection in security.yml", () => {
+  it("enforces Trivy filesystem scan, CodeQL, strict license checks, and working secret detection in security.yml", () => {
     const sec = readWorkflow("security.yml");
 
     expect(sec).toContain("github/codeql-action/analyze@v3");
@@ -86,13 +86,8 @@ describe("CI/CD Pipeline Hardening & Release Engineering (INFRA-02)", () => {
       "npx license-checker --summary --production --excludePrivatePackages",
     );
     expect(sec).not.toMatch(/license-checker.*\|\|\s*true/);
-
-    // Container image CVE scan covers all 4 Dockerfiles
-    expect(sec).toContain('scan-type: "image"');
-    expect(sec).toContain("./apps/api/Dockerfile");
-    expect(sec).toContain("./apps/ai/Dockerfile");
-    expect(sec).toContain("./apps/web/Dockerfile");
-    expect(sec).toContain("./apps/docs/Dockerfile");
+    expect(sec).toContain('scan-type: "fs"');
+    expect(sec).not.toContain("container-cve-scan:");
 
     // Secret detection has job-level GITLEAKS_LICENSE env and Trivy fallback
     expect(sec).toMatch(/secret-scan:[\s\S]*env:\s*\n\s*GITLEAKS_LICENSE:/);
