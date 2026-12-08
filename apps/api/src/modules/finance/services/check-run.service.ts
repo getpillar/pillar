@@ -1,4 +1,10 @@
 import { runInTransaction, prisma } from "@pillar/database";
+import {
+  MoneyDecimal,
+  sumMoney,
+  toMoneyNumber,
+  type DecimalInput,
+} from "@pillar/shared";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { reportsQueue } from "@/common/queues.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
@@ -327,6 +333,7 @@ export const addCheckRunItem = async (
   }
 
   const item = await runInTransaction(async (tx) => {
+    const itemAmount = toMoneyNumber(data.amount as DecimalInput, 2);
     const newItem = await tx.checkRunItem.create({
       data: {
         checkRunId: checkRunId,
@@ -334,7 +341,7 @@ export const addCheckRunItem = async (
         payeeType: String(data.payeeType),
         payeeId: String(data.payeeId),
         payeeName: String(data.payeeName),
-        amount: Number(data.amount),
+        amount: itemAmount,
         description: String(data.description || ""),
         checkNumber: data.checkNumber ? String(data.checkNumber) : undefined,
         memo: data.memo ? String(data.memo) : undefined,
@@ -349,7 +356,10 @@ export const addCheckRunItem = async (
     const items = await tx.checkRunItem.findMany({
       where: { checkRunId, tenantId, deletedAt: null },
     });
-    const totalAmount = items.reduce((sum, it) => sum + Number(it.amount), 0);
+    const totalAmount = sumMoney(
+      items.map((it) => it.amount),
+      2,
+    ).toNumber(2);
 
     await tx.checkRun.updateMany({
       where: { id: checkRunId, tenantId, deletedAt: null },
@@ -447,7 +457,7 @@ async function executeItemsClearance(
       retainageReleaseIds.add(item.sourceId);
   }
 
-  // 2. Fetch all sources in parallel batches
+  // 2. Fetch all sources in parallel batches (including source currency)
   const [pos, expenses, payApps, retainageReleases] = await Promise.all([
     poIds.size > 0
       ? tx.purchaseOrder.findMany({
@@ -456,7 +466,7 @@ async function executeItemsClearance(
             tenantId,
             deletedAt: null,
           },
-          select: { id: true, projectId: true, vendorId: true },
+          select: { id: true, projectId: true, vendorId: true, currency: true },
         })
       : [],
     expenseIds.size > 0
@@ -466,7 +476,7 @@ async function executeItemsClearance(
             tenantId,
             deletedAt: null,
           },
-          select: { id: true, projectId: true },
+          select: { id: true, projectId: true, currency: true },
         })
       : [],
     payAppIds.size > 0
@@ -476,7 +486,12 @@ async function executeItemsClearance(
             tenantId,
             deletedAt: null,
           },
-          select: { id: true, projectId: true, subcontractorId: true },
+          select: {
+            id: true,
+            projectId: true,
+            subcontractorId: true,
+            project: { select: { currency: true } },
+          },
         })
       : [],
     retainageReleaseIds.size > 0
@@ -489,7 +504,11 @@ async function executeItemsClearance(
           select: {
             id: true,
             retainageRecord: {
-              select: { projectId: true, subcontractorId: true },
+              select: {
+                projectId: true,
+                subcontractorId: true,
+                project: { select: { currency: true } },
+              },
             },
           },
         })
@@ -498,15 +517,40 @@ async function executeItemsClearance(
 
   // 3. Build fast O(1) in-memory resolution lookup maps
   const poMap = new Map(
-    pos.map((p) => [p.id, { projectId: p.projectId, vendorId: p.vendorId }]),
+    pos.map((p) => [
+      p.id,
+      {
+        projectId: p.projectId,
+        vendorId: p.vendorId,
+        currency:
+          (p as { currency?: string | null }).currency?.trim().toUpperCase() ||
+          undefined,
+      },
+    ]),
   );
   const expenseMap = new Map(
-    expenses.map((e) => [e.id, { projectId: e.projectId, vendorId: null }]),
+    expenses.map((e) => [
+      e.id,
+      {
+        projectId: e.projectId,
+        vendorId: null,
+        currency:
+          (e as { currency?: string | null }).currency?.trim().toUpperCase() ||
+          undefined,
+      },
+    ]),
   );
   const payAppMap = new Map(
     payApps.map((pa) => [
       pa.id,
-      { projectId: pa.projectId, vendorId: pa.subcontractorId },
+      {
+        projectId: pa.projectId,
+        vendorId: pa.subcontractorId,
+        currency:
+          (pa as { project?: { currency?: string | null } }).project?.currency
+            ?.trim()
+            .toUpperCase() || undefined,
+      },
     ]),
   );
   const retainageMap = new Map(
@@ -515,6 +559,12 @@ async function executeItemsClearance(
       {
         projectId: rr.retainageRecord.projectId,
         vendorId: rr.retainageRecord.subcontractorId,
+        currency:
+          (
+            rr.retainageRecord as { project?: { currency?: string | null } }
+          ).project?.currency
+            ?.trim()
+            .toUpperCase() || undefined,
       },
     ]),
   );
@@ -524,7 +574,7 @@ async function executeItemsClearance(
     tenantId: string;
     projectId: string;
     amount: import("@pillar/database").Prisma.Decimal | number;
-    currency: string;
+    currency?: string;
     entryType: "DEBIT";
     sourceCategory:
       | "EXPENSE"
@@ -540,29 +590,34 @@ async function executeItemsClearance(
   for (const item of items) {
     let projectId: string | null = null;
     let vendorId: string | null = null;
+    let sourceCurrency: string | undefined;
 
     if (item.sourceType === "purchase_order" && item.sourceId) {
       const resolved = poMap.get(item.sourceId);
       if (resolved) {
         projectId = resolved.projectId;
         vendorId = resolved.vendorId;
+        sourceCurrency = resolved.currency;
       }
     } else if (item.sourceType === "expense" && item.sourceId) {
       const resolved = expenseMap.get(item.sourceId);
       if (resolved) {
         projectId = resolved.projectId;
+        sourceCurrency = resolved.currency;
       }
     } else if (item.sourceType === "payment_application" && item.sourceId) {
       const resolved = payAppMap.get(item.sourceId);
       if (resolved) {
         projectId = resolved.projectId;
         vendorId = resolved.vendorId;
+        sourceCurrency = resolved.currency;
       }
     } else if (item.sourceType === "retainage_release" && item.sourceId) {
       const resolved = retainageMap.get(item.sourceId);
       if (resolved) {
         projectId = resolved.projectId;
         vendorId = resolved.vendorId;
+        sourceCurrency = resolved.currency;
       }
     }
 
@@ -588,7 +643,7 @@ async function executeItemsClearance(
         projectId,
         waiverId: waiver.id,
         type: "UNCONDITIONAL",
-        amount: Number(item.amount),
+        amount: MoneyDecimal.from(item.amount).toNumber(2),
       });
     }
 
@@ -612,7 +667,7 @@ async function executeItemsClearance(
         tenantId,
         projectId,
         amount: item.amount,
-        currency: "USD",
+        ...(sourceCurrency ? { currency: sourceCurrency } : {}),
         entryType: "DEBIT",
         sourceCategory,
         sourceId: item.sourceId || item.id,
@@ -879,10 +934,10 @@ export const deleteCheckRunItem = async (
     const items = await tx.checkRunItem.findMany({
       where: { checkRunId: id, tenantId, deletedAt: null },
     });
-    const totalAmount = items.reduce(
-      (sum, item) => sum + Number(item.amount),
-      0,
-    );
+    const totalAmount = sumMoney(
+      items.map((item) => item.amount),
+      2,
+    ).toNumber(2);
 
     await tx.checkRun.updateMany({
       where: { id, tenantId, deletedAt: null },
@@ -923,7 +978,7 @@ export const getPendingPayables = async (
     payeeType: "worker",
     payeeId: pd.workerId,
     payeeName: "Worker " + pd.workerId.slice(0, 8),
-    amount: Number(pd.totalAmount),
+    amount: toMoneyNumber(pd.totalAmount, 2),
     description: `Per Diem: ${pd.startDate.toISOString().split("T")[0]} to ${
       pd.endDate.toISOString().split("T")[0]
     }`,
@@ -953,7 +1008,7 @@ export const getPendingPayables = async (
     payeeName:
       "Subcontractor " +
       (rr.retainageRecord.subcontractorId || "unknown").slice(0, 8),
-    amount: Number(rr.releaseAmount),
+    amount: toMoneyNumber(rr.releaseAmount, 2),
     description: `Retainage Release for Project ${rr.retainageRecord.projectId.slice(
       0,
       8,

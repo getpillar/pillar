@@ -1,4 +1,9 @@
 import { prisma, Prisma } from "@pillar/database";
+import {
+  MoneyDecimal,
+  formatMoneyFixed,
+  type LedgerCurrencyTotalsDTO,
+} from "@pillar/shared";
 import { formatCsvRow } from "@/common/utils/csv.util.js";
 import { runWithDbTimeout } from "@/common/utils/db-timeout.util.js";
 
@@ -15,6 +20,34 @@ const LEDGER_CSV_HEADERS = [
   "Recorded By",
 ];
 
+function normalizeCurrencyCode(currency?: string | null): string | undefined {
+  if (!currency) return undefined;
+  const trimmed = currency.trim().toUpperCase();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+async function resolveProjectCurrency(
+  tx: {
+    project?: {
+      findFirst?: (args: {
+        where: { id: string; tenantId: string };
+        select: { currency: true };
+      }) => Promise<{ currency?: string | null } | null>;
+    };
+  },
+  tenantId: string,
+  projectId: string,
+): Promise<string> {
+  if (typeof tx.project?.findFirst !== "function") {
+    return "USD";
+  }
+  const project = await tx.project.findFirst({
+    where: { id: projectId, tenantId },
+    select: { currency: true },
+  });
+  return normalizeCurrencyCode(project?.currency) || "USD";
+}
+
 function buildProjectLedgerWhere(
   tenantId: string,
   projectId: string,
@@ -24,6 +57,11 @@ function buildProjectLedgerWhere(
     tenantId,
     projectId,
   };
+
+  const normalizedCurrency = normalizeCurrencyCode(options?.currency);
+  if (normalizedCurrency) {
+    where.currency = normalizedCurrency;
+  }
 
   if (options?.entryType) {
     where.entryType = options.entryType;
@@ -75,9 +113,7 @@ function formatLedgerCsvRecord(record: {
     record.sourceCategory,
     record.sourceId,
     record.description,
-    typeof record.amount === "number"
-      ? record.amount.toFixed(2)
-      : Number(record.amount).toFixed(2),
+    formatMoneyFixed(record.amount, 2),
     record.currency || "USD",
     record.recordedBy || "System",
   ]);
@@ -106,6 +142,7 @@ export interface RecordLedgerEntryParams {
 export interface GetProjectLedgerOptions {
   limit?: number;
   offset?: number;
+  currency?: string;
   entryType?: string;
   sourceCategory?: string;
   startDate?: string;
@@ -128,12 +165,16 @@ export const ledgerService = {
       "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends"
     > = prisma,
   ) {
+    const resolvedCurrency =
+      normalizeCurrencyCode(params.currency) ||
+      (await resolveProjectCurrency(tx, params.tenantId, params.projectId));
+
     return tx.financialLedgerRecord.create({
       data: {
         tenantId: params.tenantId,
         projectId: params.projectId,
-        amount: params.amount,
-        currency: params.currency || "USD",
+        amount: MoneyDecimal.from(params.amount).toNumber(2),
+        currency: resolvedCurrency,
         entryType: params.entryType,
         sourceCategory: params.sourceCategory,
         sourceId: params.sourceId,
@@ -157,12 +198,59 @@ export const ledgerService = {
   ) {
     if (entries.length === 0) return { count: 0 };
 
+    const missingCurrencyPairs = new Map<
+      string,
+      { tenantId: string; projectId: string }
+    >();
+    for (const entry of entries) {
+      if (!normalizeCurrencyCode(entry.currency)) {
+        missingCurrencyPairs.set(`${entry.tenantId}:${entry.projectId}`, {
+          tenantId: entry.tenantId,
+          projectId: entry.projectId,
+        });
+      }
+    }
+
+    const projectCurrencyMap = new Map<string, string>();
+    if (missingCurrencyPairs.size > 0) {
+      const txWithProject = tx as unknown as {
+        project?: {
+          findMany?: (args: {
+            where: { id: { in: string[] } };
+            select: { id: true; tenantId: true; currency: true };
+          }) => Promise<
+            Array<{ id: string; tenantId: string; currency: string | null }>
+          >;
+        };
+      };
+      if (typeof txWithProject.project?.findMany === "function") {
+        const projectIds = Array.from(
+          new Set(
+            Array.from(missingCurrencyPairs.values()).map((p) => p.projectId),
+          ),
+        );
+        const projects = await txWithProject.project.findMany({
+          where: { id: { in: projectIds } },
+          select: { id: true, tenantId: true, currency: true },
+        });
+        for (const p of projects) {
+          projectCurrencyMap.set(
+            `${p.tenantId}:${p.id}`,
+            normalizeCurrencyCode(p.currency) || "USD",
+          );
+        }
+      }
+    }
+
     return tx.financialLedgerRecord.createMany({
       data: entries.map((params) => ({
         tenantId: params.tenantId,
         projectId: params.projectId,
-        amount: params.amount,
-        currency: params.currency || "USD",
+        amount: MoneyDecimal.from(params.amount).toNumber(2),
+        currency:
+          normalizeCurrencyCode(params.currency) ||
+          projectCurrencyMap.get(`${params.tenantId}:${params.projectId}`) ||
+          "USD",
         entryType: params.entryType,
         sourceCategory: params.sourceCategory,
         sourceId: params.sourceId,
@@ -183,6 +271,7 @@ export const ledgerService = {
   ) {
     const limit = options?.limit || 50;
     const offset = options?.offset || 0;
+    const normalizedCurrency = normalizeCurrencyCode(options?.currency);
 
     const where = buildProjectLedgerWhere(tenantId, projectId, options);
 
@@ -199,13 +288,14 @@ export const ledgerService = {
           db.financialLedgerRecord.count({
             where,
           }),
-          // FIN-01: Exclude redundant payment application disbursements from total debits/credits calculation.
-          // Payment applications are debited upon approval; disbursements should not double-count expenses.
+          // FIN-01: Group strictly by (entryType, currency) so mixed currencies are never summed blindly,
+          // and exclude redundant payment application disbursements from total debits/credits.
           db.financialLedgerRecord.groupBy({
-            by: ["entryType"],
+            by: ["entryType", "currency"],
             where: {
               tenantId,
               projectId,
+              ...(normalizedCurrency ? { currency: normalizedCurrency } : {}),
               NOT: {
                 AND: [
                   { sourceCategory: "PAYMENT_APPLICATION" },
@@ -225,29 +315,86 @@ export const ledgerService = {
         ]),
     );
 
-    const totalCredits =
-      aggregates
-        .find(
-          (a: { entryType: string; _sum: { amount: Prisma.Decimal | null } }) =>
-            a.entryType === "CREDIT",
-        )
-        ?._sum.amount?.toNumber() || 0;
-    const totalDebits =
-      aggregates
-        .find(
-          (a: { entryType: string; _sum: { amount: Prisma.Decimal | null } }) =>
-            a.entryType === "DEBIT",
-        )
-        ?._sum.amount?.toNumber() || 0;
+    const currencyAcc = new Map<
+      string,
+      { credits: MoneyDecimal; debits: MoneyDecimal }
+    >();
 
-    const balance = totalCredits - totalDebits;
+    for (const row of aggregates as Array<{
+      entryType: string;
+      currency?: string | null;
+      _sum: { amount: Prisma.Decimal | number | null };
+    }>) {
+      const rowCurrency =
+        normalizeCurrencyCode(row.currency) || normalizedCurrency || "USD";
+      let bucket = currencyAcc.get(rowCurrency);
+      if (!bucket) {
+        bucket = { credits: MoneyDecimal.zero(), debits: MoneyDecimal.zero() };
+        currencyAcc.set(rowCurrency, bucket);
+      }
+      const amt = MoneyDecimal.from(row._sum.amount);
+      if (row.entryType === "CREDIT") {
+        bucket.credits = bucket.credits.plus(amt);
+      } else if (row.entryType === "DEBIT") {
+        bucket.debits = bucket.debits.plus(amt);
+      }
+    }
+
+    const totalsByCurrency: LedgerCurrencyTotalsDTO[] = Array.from(
+      currencyAcc.entries(),
+    )
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([curr, bucket]) => {
+        const credits = bucket.credits.round(2);
+        const debits = bucket.debits.round(2);
+        const net = credits.minus(debits).round(2);
+        return {
+          currency: curr,
+          totalCredits: credits.toNumber(2),
+          totalDebits: debits.toNumber(2),
+          balance: net.toNumber(2),
+        };
+      });
+
+    if (totalsByCurrency.length === 0) {
+      const fallbackCurrency =
+        normalizedCurrency ||
+        (await resolveProjectCurrency(prisma, tenantId, projectId));
+      return {
+        records,
+        totalCount,
+        currency: fallbackCurrency,
+        hasMixedCurrencies: false,
+        totalsByCurrency,
+        balance: 0,
+        totalCredits: 0,
+        totalDebits: 0,
+      };
+    }
+
+    if (totalsByCurrency.length === 1) {
+      const single = totalsByCurrency[0]!;
+      return {
+        records,
+        totalCount,
+        currency: single.currency,
+        hasMixedCurrencies: false,
+        totalsByCurrency,
+        balance: single.balance,
+        totalCredits: single.totalCredits,
+        totalDebits: single.totalDebits,
+      };
+    }
 
     return {
       records,
       totalCount,
-      balance,
-      totalCredits,
-      totalDebits,
+      currency: "MIXED",
+      hasMixedCurrencies: true,
+      totalsByCurrency,
+      balance: null,
+      totalCredits: null,
+      totalDebits: null,
     };
   },
 

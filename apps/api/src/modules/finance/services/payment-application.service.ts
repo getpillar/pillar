@@ -1,7 +1,13 @@
 import { prisma, runInTransaction } from "@pillar/database";
-import type {
-  CreatePaymentApplication,
-  PaymentApplicationStatus,
+import {
+  MoneyDecimal,
+  allocateMoneyProportional,
+  formatMoneyFixed,
+  percentOfMoney,
+  sumMoney,
+  toMoneyNumber,
+  type CreatePaymentApplication,
+  type PaymentApplicationStatus,
 } from "@pillar/shared";
 import PdfPrinter from "pdfmake";
 import { generateSequenceInt } from "@/common/utils/sequence.util.js";
@@ -10,17 +16,8 @@ import { reportsQueue } from "@/common/queues.js";
 import { validatePaymentApplicationTransition } from "@/modules/finance/domain/payment-application.rules.js";
 
 function toNum(val: unknown): number {
-  if (val === null || val === undefined) return 0;
-  if (typeof val === "number") return val;
-  if (
-    typeof val === "object" &&
-    val !== null &&
-    "toNumber" in val &&
-    typeof (val as { toNumber: () => number }).toNumber === "function"
-  ) {
-    return (val as { toNumber: () => number }).toNumber();
-  }
-  return Number(val) || 0;
+  if (val === null || val === undefined || val === "") return 0;
+  return toMoneyNumber(val as Parameters<typeof toMoneyNumber>[0], 2);
 }
 
 function formatPayAppResponse<T extends Record<string, unknown>>(app: T) {
@@ -103,13 +100,19 @@ export const calculateNetChangeOrders = async (
     });
 
     if (Array.isArray(changeOrders)) {
-      return changeOrders.reduce(
-        (
-          sum: number,
-          co: { approvedCost?: unknown; estimatedCost?: unknown },
-        ) => sum + (toNum(co.approvedCost) || toNum(co.estimatedCost) || 0),
-        0,
-      );
+      let total = MoneyDecimal.zero();
+      for (const co of changeOrders) {
+        const approved = MoneyDecimal.from(
+          co.approvedCost as Parameters<typeof MoneyDecimal.from>[0],
+        );
+        const effective = !approved.isZero()
+          ? approved
+          : MoneyDecimal.from(
+              co.estimatedCost as Parameters<typeof MoneyDecimal.from>[0],
+            );
+        total = total.plus(effective);
+      }
+      return total.toNumber(2);
     }
   }
 
@@ -265,33 +268,56 @@ export const createPaymentApplication = async (
     }
   }
 
-  // Calculate G702 / G703 macro values
-  const originalContractSum = data.lineItems.reduce(
-    (acc, curr) => acc + curr.scheduledValue,
-    0,
+  // Calculate G702 / G703 macro values with exact base-10 decimal arithmetic
+  const originalContractSumDec = sumMoney(
+    data.lineItems.map((curr) => curr.scheduledValue),
+    2,
   );
 
-  const totalCompletedAndStored = data.lineItems.reduce(
-    (acc, curr) =>
-      acc +
-      curr.workCompletedFromPrevious +
-      curr.workCompletedThisPeriod +
-      curr.materialsPresentlyStored,
-    0,
+  const lineItemCompletedDecs = data.lineItems.map((curr) =>
+    MoneyDecimal.from(curr.workCompletedFromPrevious)
+      .plus(curr.workCompletedThisPeriod)
+      .plus(curr.materialsPresentlyStored)
+      .round(2),
   );
 
-  const retainagePercentage = data.retainagePercentage;
-  const totalRetainage = totalCompletedAndStored * (retainagePercentage / 100);
-  const totalEarnedLessRetainage = totalCompletedAndStored - totalRetainage;
+  const totalCompletedAndStoredDec = sumMoney(lineItemCompletedDecs, 2);
+
+  const retainagePercentDec = MoneyDecimal.from(data.retainagePercentage).round(
+    2,
+  );
+  const totalRetainageDec = percentOfMoney(
+    totalCompletedAndStoredDec,
+    retainagePercentDec,
+    2,
+  );
+  const allocatedLineRetainages = allocateMoneyProportional(
+    totalRetainageDec,
+    lineItemCompletedDecs,
+    2,
+  );
+  const totalEarnedLessRetainageDec = totalCompletedAndStoredDec
+    .minus(totalRetainageDec)
+    .round(2);
+
+  const originalContractSum = originalContractSumDec.toNumber(2);
+  const totalCompletedAndStored = totalCompletedAndStoredDec.toNumber(2);
+  const retainagePercentage = retainagePercentDec.toNumber(2);
+  const totalRetainage = totalRetainageDec.toNumber(2);
+  const totalEarnedLessRetainage = totalEarnedLessRetainageDec.toNumber(2);
 
   const payApp = await runInTransaction(async (tx) => {
-    const netChangeByChangeOrders = await calculateNetChangeOrders(
-      tx,
-      tenantId,
-      data.projectId,
-      data.subcontractorId,
-    );
-    const contractSumToDate = originalContractSum + netChangeByChangeOrders;
+    const netChangeByChangeOrdersDec = MoneyDecimal.from(
+      await calculateNetChangeOrders(
+        tx,
+        tenantId,
+        data.projectId,
+        data.subcontractorId,
+      ),
+    ).round(2);
+    const contractSumToDateDec = originalContractSumDec
+      .plus(netChangeByChangeOrdersDec)
+      .round(2);
 
     const scopeId = data.subcontractorId
       ? `${data.projectId}:${data.subcontractorId}`
@@ -315,13 +341,22 @@ export const createPaymentApplication = async (
         currentPaymentDue: true,
       },
     });
-    const lessPreviousCertificates = Number(
-      previousApps._sum.currentPaymentDue || 0,
-    );
+    const lessPreviousCertificatesDec = MoneyDecimal.from(
+      previousApps._sum.currentPaymentDue,
+    ).round(2);
 
-    const currentPaymentDue =
-      totalEarnedLessRetainage - lessPreviousCertificates;
-    const balanceToFinish = contractSumToDate - totalEarnedLessRetainage;
+    const currentPaymentDueDec = totalEarnedLessRetainageDec
+      .minus(lessPreviousCertificatesDec)
+      .round(2);
+    const balanceToFinishDec = contractSumToDateDec
+      .minus(totalEarnedLessRetainageDec)
+      .round(2);
+
+    const netChangeByChangeOrders = netChangeByChangeOrdersDec.toNumber(2);
+    const contractSumToDate = contractSumToDateDec.toNumber(2);
+    const lessPreviousCertificates = lessPreviousCertificatesDec.toNumber(2);
+    const currentPaymentDue = currentPaymentDueDec.toNumber(2);
+    const balanceToFinish = balanceToFinishDec.toNumber(2);
 
     return tx.paymentApplication.create({
       data: {
@@ -345,32 +380,41 @@ export const createPaymentApplication = async (
         balanceToFinish,
 
         lineItems: {
-          create: data.lineItems.map((item) => {
-            const itemTotalCompleted =
-              item.workCompletedFromPrevious +
-              item.workCompletedThisPeriod +
-              item.materialsPresentlyStored;
-            const itemPercentageComplete =
-              item.scheduledValue > 0
-                ? (itemTotalCompleted / item.scheduledValue) * 100
-                : 0;
-            const itemBalanceToFinish =
-              item.scheduledValue - itemTotalCompleted;
-            const itemRetainage =
-              itemTotalCompleted * (retainagePercentage / 100);
+          create: data.lineItems.map((item, idx) => {
+            const scheduledDec = MoneyDecimal.from(item.scheduledValue).round(
+              2,
+            );
+            const itemTotalCompletedDec =
+              // eslint-disable-next-line security/detect-object-injection
+              lineItemCompletedDecs[idx] ?? MoneyDecimal.zero();
+            const itemPercentageCompleteDec = scheduledDec.isPositive()
+              ? itemTotalCompletedDec.div(scheduledDec, 8).times(100).round(2)
+              : MoneyDecimal.zero();
+            const itemBalanceToFinishDec = scheduledDec
+              .minus(itemTotalCompletedDec)
+              .round(2);
+            const itemRetainageDec =
+              // eslint-disable-next-line security/detect-object-injection
+              allocatedLineRetainages[idx] ?? MoneyDecimal.zero();
 
             return {
               tenantId,
               budgetItemId: item.budgetItemId || null,
               description: item.description,
-              scheduledValue: item.scheduledValue,
-              workCompletedFromPrevious: item.workCompletedFromPrevious,
-              workCompletedThisPeriod: item.workCompletedThisPeriod,
-              materialsPresentlyStored: item.materialsPresentlyStored,
-              totalCompletedAndStored: itemTotalCompleted,
-              percentageComplete: itemPercentageComplete,
-              balanceToFinish: itemBalanceToFinish,
-              retainage: itemRetainage,
+              scheduledValue: scheduledDec.toNumber(2),
+              workCompletedFromPrevious: MoneyDecimal.from(
+                item.workCompletedFromPrevious,
+              ).toNumber(2),
+              workCompletedThisPeriod: MoneyDecimal.from(
+                item.workCompletedThisPeriod,
+              ).toNumber(2),
+              materialsPresentlyStored: MoneyDecimal.from(
+                item.materialsPresentlyStored,
+              ).toNumber(2),
+              totalCompletedAndStored: itemTotalCompletedDec.toNumber(2),
+              percentageComplete: itemPercentageCompleteDec.toNumber(2),
+              balanceToFinish: itemBalanceToFinishDec.toNumber(2),
+              retainage: itemRetainageDec.toNumber(2),
             };
           }),
         },
@@ -478,16 +522,30 @@ export const updatePaymentApplicationStatus = async (
     let balanceToFinish = toNum(existing.balanceToFinish);
 
     if (status === "approved") {
-      dynamicNetChange = await calculateNetChangeOrders(
-        tx,
-        tenantId,
-        existing.projectId,
-        existing.subcontractorId,
+      const dynamicNetChangeDec = MoneyDecimal.from(
+        await calculateNetChangeOrders(
+          tx,
+          tenantId,
+          existing.projectId,
+          existing.subcontractorId,
+        ),
+      ).round(2);
+      const originalContractSumDec = MoneyDecimal.from(
+        existing.originalContractSum,
       );
-      const originalContractSum = toNum(existing.originalContractSum);
-      contractSumToDate = originalContractSum + dynamicNetChange;
-      const totalEarnedLessRetainage = toNum(existing.totalEarnedLessRetainage);
-      balanceToFinish = contractSumToDate - totalEarnedLessRetainage;
+      const contractSumToDateDec = originalContractSumDec
+        .plus(dynamicNetChangeDec)
+        .round(2);
+      const totalEarnedLessRetainageDec = MoneyDecimal.from(
+        existing.totalEarnedLessRetainage,
+      );
+      const balanceToFinishDec = contractSumToDateDec
+        .minus(totalEarnedLessRetainageDec)
+        .round(2);
+
+      dynamicNetChange = dynamicNetChangeDec.toNumber(2);
+      contractSumToDate = contractSumToDateDec.toNumber(2);
+      balanceToFinish = balanceToFinishDec.toNumber(2);
     }
 
     await tx.paymentApplication.updateMany({
@@ -666,9 +724,12 @@ export const payPaymentApplication = async (
 
   const paymentMethod = data.paymentMethod || "check";
   const paidAt = data.paymentDate ? new Date(data.paymentDate) : new Date();
-  const dueAmount = toNum(existing.currentPaymentDue);
-  const paidAmount =
-    data.amount !== undefined ? Number(data.amount) : dueAmount;
+  const dueAmountDec = MoneyDecimal.from(existing.currentPaymentDue).round(2);
+  const paidAmountDec =
+    data.amount !== undefined
+      ? MoneyDecimal.from(data.amount).round(2)
+      : dueAmountDec;
+  const paidAmount = paidAmountDec.toNumber(2);
 
   const jobsToEnqueue: Array<{
     tenantId: string;
@@ -970,39 +1031,39 @@ export const generatePaymentApplicationPdf = async (
           body: [
             [
               "1. ORIGINAL CONTRACT SUM",
-              `$${toNum(payApp.originalContractSum).toFixed(2)}`,
+              `$${formatMoneyFixed(payApp.originalContractSum, 2)}`,
             ],
             [
               "2. Net change by Change Orders",
-              `$${toNum(payApp.netChangeByChangeOrders).toFixed(2)}`,
+              `$${formatMoneyFixed(payApp.netChangeByChangeOrders, 2)}`,
             ],
             [
               "3. CONTRACT SUM TO DATE (Line 1 ± 2)",
-              `$${toNum(payApp.contractSumToDate).toFixed(2)}`,
+              `$${formatMoneyFixed(payApp.contractSumToDate, 2)}`,
             ],
             [
               "4. TOTAL COMPLETED & STORED TO DATE",
-              `$${toNum(payApp.totalCompletedAndStored).toFixed(2)}`,
+              `$${formatMoneyFixed(payApp.totalCompletedAndStored, 2)}`,
             ],
             [
               `5. RETAINAGE (${toNum(payApp.retainagePercentage)}% of Completed Work)`,
-              `$${toNum(payApp.totalRetainage).toFixed(2)}`,
+              `$${formatMoneyFixed(payApp.totalRetainage, 2)}`,
             ],
             [
               "6. TOTAL EARNED LESS RETAINAGE (Line 4 Less Line 5 Total)",
-              `$${toNum(payApp.totalEarnedLessRetainage).toFixed(2)}`,
+              `$${formatMoneyFixed(payApp.totalEarnedLessRetainage, 2)}`,
             ],
             [
               "7. LESS PREVIOUS CERTIFICATES FOR PAYMENT",
-              `$${toNum(payApp.lessPreviousCertificates).toFixed(2)}`,
+              `$${formatMoneyFixed(payApp.lessPreviousCertificates, 2)}`,
             ],
             [
               "8. CURRENT PAYMENT DUE",
-              `$${toNum(payApp.currentPaymentDue).toFixed(2)}`,
+              `$${formatMoneyFixed(payApp.currentPaymentDue, 2)}`,
             ],
             [
               "9. BALANCE TO FINISH, INCLUDING RETAINAGE",
-              `$${toNum(payApp.balanceToFinish).toFixed(2)}`,
+              `$${formatMoneyFixed(payApp.balanceToFinish, 2)}`,
             ],
           ],
         },
@@ -1029,13 +1090,13 @@ export const generatePaymentApplicationPdf = async (
             ],
             ...payApp.lineItems.map((li) => [
               li.description,
-              toNum(li.scheduledValue).toFixed(2),
-              toNum(li.workCompletedFromPrevious).toFixed(2),
-              toNum(li.workCompletedThisPeriod).toFixed(2),
-              toNum(li.materialsPresentlyStored).toFixed(2),
-              toNum(li.percentageComplete).toFixed(1) + "%",
-              toNum(li.balanceToFinish).toFixed(2),
-              toNum(li.retainage).toFixed(2),
+              formatMoneyFixed(li.scheduledValue, 2),
+              formatMoneyFixed(li.workCompletedFromPrevious, 2),
+              formatMoneyFixed(li.workCompletedThisPeriod, 2),
+              formatMoneyFixed(li.materialsPresentlyStored, 2),
+              formatMoneyFixed(li.percentageComplete, 1) + "%",
+              formatMoneyFixed(li.balanceToFinish, 2),
+              formatMoneyFixed(li.retainage, 2),
             ]),
           ],
         },

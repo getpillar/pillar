@@ -1,4 +1,5 @@
 import { prisma, Prisma } from "@pillar/database";
+import { MoneyDecimal, formatMoneyFixed } from "@pillar/shared";
 import type {
   DailyCashProjection,
   CashGapAlert,
@@ -13,21 +14,32 @@ export const generateCashFlowForecast = async (
   const ninetyDaysFromNow = new Date(now);
   ninetyDaysFromNow.setDate(ninetyDaysFromNow.getDate() + 90);
 
-  // 1. Calculate Actual Starting Cash Position from Financial Ledger Records (Task H-5)
+  const projectRecord =
+    typeof (prisma as { project?: { findFirst?: unknown } }).project
+      ?.findFirst === "function"
+      ? await prisma.project.findFirst({
+          where: { id: projectId, tenantId },
+          select: { currency: true },
+        })
+      : null;
+  const projectCurrency =
+    projectRecord?.currency?.trim().toUpperCase() || "USD";
+
+  // 1. Calculate Actual Starting Cash Position from Financial Ledger Records (scoped to project currency)
   const ledgerAggregates = await prisma.financialLedgerRecord.groupBy({
-    by: ["entryType"],
-    where: { tenantId, projectId },
+    by: ["entryType", "currency"],
+    where: { tenantId, projectId, currency: projectCurrency },
     _sum: { amount: true },
   });
 
-  const totalCredits = Number(
-    ledgerAggregates.find((a) => a.entryType === "CREDIT")?._sum.amount || 0,
-  );
-  const totalDebits = Number(
-    ledgerAggregates.find((a) => a.entryType === "DEBIT")?._sum.amount || 0,
-  );
+  const totalCreditsDec = MoneyDecimal.from(
+    ledgerAggregates.find((a) => a.entryType === "CREDIT")?._sum.amount,
+  ).round(2);
+  const totalDebitsDec = MoneyDecimal.from(
+    ledgerAggregates.find((a) => a.entryType === "DEBIT")?._sum.amount,
+  ).round(2);
 
-  let currentCashPosition = totalCredits - totalDebits;
+  let currentCashPositionDec = totalCreditsDec.minus(totalDebitsDec).round(2);
 
   // 2. Fetch Inflows
   // Pending Payment Applications (Approved: Net-30, Submitted: Net-45)
@@ -99,8 +111,10 @@ export const generateCashFlowForecast = async (
     _sum: { amount: true },
   });
 
-  const monthlyBurnRate = Number(recentExpenses._sum.amount || 0);
-  const dailyBurnRate = monthlyBurnRate / 30;
+  const monthlyBurnRateDec = MoneyDecimal.from(
+    recentExpenses._sum.amount,
+  ).round(2);
+  const dailyBurnRateDec = monthlyBurnRateDec.div(30, 6);
 
   // 4. Run Daily Simulation
   const dailyProjections: DailyCashProjection[] = [];
@@ -113,8 +127,8 @@ export const generateCashFlowForecast = async (
     simDate.setDate(simDate.getDate() + i);
     const dateStr = simDate.toISOString().split("T")[0] ?? "";
 
-    let dailyInflow = 0;
-    let dailyOutflow = 0;
+    let dailyInflowDec = MoneyDecimal.zero();
+    let dailyOutflowDec = MoneyDecimal.zero();
 
     // Add PayApp inflows (Net 30 for approved, Net 45 for submitted)
     for (const pa of pendingPayApps) {
@@ -123,7 +137,7 @@ export const generateCashFlowForecast = async (
       expectedPaymentDate.setDate(expectedPaymentDate.getDate() + daysToAdd);
 
       if (expectedPaymentDate.toISOString().split("T")[0] === dateStr) {
-        dailyInflow += Number(pa.currentPaymentDue || 0);
+        dailyInflowDec = dailyInflowDec.plus(pa.currentPaymentDue);
       }
     }
 
@@ -135,14 +149,19 @@ export const generateCashFlowForecast = async (
         expectedPaymentDate.setDate(expectedPaymentDate.getDate() + 15);
 
         if (expectedPaymentDate.toISOString().split("T")[0] === dateStr) {
-          const poAmount = Number(po.totalAmount || 0);
-          dailyOutflow += poAmount;
+          const poAmountDec = MoneyDecimal.from(po.totalAmount).round(2);
+          dailyOutflowDec = dailyOutflowDec.plus(poAmountDec);
 
           // Recommendation trigger: If this PO causes a dip below 0
-          if (currentCashPosition + dailyInflow - dailyOutflow < 0) {
+          if (
+            currentCashPositionDec
+              .plus(dailyInflowDec)
+              .minus(dailyOutflowDec)
+              .isNegative()
+          ) {
             recommendations.push({
               action: `Delay PO-${po.poNumber} delivery`,
-              impact: poAmount,
+              impact: poAmountDec.toNumber(2),
               description: `Delaying PO-${po.poNumber}${po.vendorName ? ` (${po.vendorName})` : ""} by 14 days will avoid a cash shortfall on ${dateStr}.`,
             });
           }
@@ -156,33 +175,41 @@ export const generateCashFlowForecast = async (
         .toISOString()
         .split("T")[0];
       if (releaseDateStr === dateStr) {
-        const releaseAmount = Number(rr.releaseAmount || 0);
-        dailyOutflow += releaseAmount;
+        const releaseAmountDec = MoneyDecimal.from(rr.releaseAmount).round(2);
+        dailyOutflowDec = dailyOutflowDec.plus(releaseAmountDec);
 
         // Recommendation trigger: If retainage disbursement causes shortfall
-        if (currentCashPosition + dailyInflow - dailyOutflow < 0) {
+        if (
+          currentCashPositionDec
+            .plus(dailyInflowDec)
+            .minus(dailyOutflowDec)
+            .isNegative()
+        ) {
           recommendations.push({
             action: "Align Retainage Disbursement",
-            impact: releaseAmount,
-            description: `Retainage release of $${releaseAmount.toFixed(2)} on ${dateStr} creates a shortfall. Coordinate release with incoming receivables.`,
+            impact: releaseAmountDec.toNumber(2),
+            description: `Retainage release of $${formatMoneyFixed(releaseAmountDec, 2)} on ${dateStr} creates a shortfall. Coordinate release with incoming receivables.`,
           });
         }
       }
     }
 
     // Add daily burn rate
-    dailyOutflow += dailyBurnRate;
+    dailyOutflowDec = dailyOutflowDec.plus(dailyBurnRateDec);
 
-    currentCashPosition = currentCashPosition + dailyInflow - dailyOutflow;
+    currentCashPositionDec = currentCashPositionDec
+      .plus(dailyInflowDec)
+      .minus(dailyOutflowDec)
+      .round(2);
 
     dailyProjections.push({
       date: dateStr,
-      projectedCashPosition: currentCashPosition,
-      inflows: dailyInflow,
-      outflows: dailyOutflow,
+      projectedCashPosition: currentCashPositionDec.toNumber(2),
+      inflows: dailyInflowDec.toNumber(2),
+      outflows: dailyOutflowDec.toNumber(2),
     });
 
-    if (currentCashPosition < -5000) {
+    if (currentCashPositionDec.lt(-5000)) {
       // Only alert once per gap period to avoid spam
       const lastAlert = alerts[alerts.length - 1];
       if (
@@ -192,8 +219,8 @@ export const generateCashFlowForecast = async (
       ) {
         alerts.push({
           date: dateStr,
-          amount: currentCashPosition,
-          description: `Projected cash shortfall of $${Math.abs(currentCashPosition).toFixed(2)}`,
+          amount: currentCashPositionDec.toNumber(2),
+          description: `Projected cash shortfall of $${formatMoneyFixed(currentCashPositionDec.abs(), 2)}`,
         });
       }
     }
@@ -206,24 +233,30 @@ export const generateCashFlowForecast = async (
         (p) => p.status === "submitted",
       );
       if (submittedPayApp) {
+        const dueDec = MoneyDecimal.from(
+          submittedPayApp.currentPaymentDue,
+        ).round(2);
         recommendations.push({
           action: "Accelerate Pay App Submission & Approval",
-          impact: Number(submittedPayApp.currentPaymentDue || 0),
-          description: `Expedite approval of submitted Pay App ${submittedPayApp.applicationNumber} to realize $${Number(submittedPayApp.currentPaymentDue).toFixed(2)} before the projected shortfall on ${firstAlert.date}.`,
+          impact: dueDec.toNumber(2),
+          description: `Expedite approval of submitted Pay App ${submittedPayApp.applicationNumber} to realize $${formatMoneyFixed(dueDec, 2)} before the projected shortfall on ${firstAlert.date}.`,
         });
       } else {
         recommendations.push({
           action: "Accelerate Pay App Submission",
-          impact: Math.abs(firstAlert.amount) * 1.2,
+          impact: MoneyDecimal.from(firstAlert.amount)
+            .abs()
+            .times("1.2")
+            .toNumber(2),
           description:
             "Submit the next payment application 5 days early to bridge the upcoming cash gap.",
         });
       }
     }
-  } else if (currentCashPosition > 10000 && recommendations.length === 0) {
+  } else if (currentCashPositionDec.gt(10000) && recommendations.length === 0) {
     recommendations.push({
       action: "Capture Early Vendor Payment Discounts",
-      impact: currentCashPosition * 0.02,
+      impact: currentCashPositionDec.times("0.02").toNumber(2),
       description:
         "Cash position is stable throughout the projection window. Consider leveraging 2/10 Net 30 vendor discounts.",
     });

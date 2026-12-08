@@ -17,6 +17,7 @@ import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 const ledgerQuerySchema = z.object({
   limit: z.coerce.number().min(1).max(500).optional().default(50),
   offset: z.coerce.number().min(0).optional().default(0),
+  currency: z.string().trim().length(3).optional(),
   entryType: z.enum(["CREDIT", "DEBIT"]).optional(),
   sourceCategory: z
     .enum([
