@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       ecr_registry: ${{ steps.ecr.outputs.registry }}
-      image_tag: ${{ env.IMAGE_TAG }}
+      image_tag: sha-${{ github.sha }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -105,7 +105,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ECR_REGISTRY: ${{ needs.build-and-push.outputs.ecr_registry }}
-      CLUSTER_NAME: pillar-${{ env.DEPLOY_ENV }}-cluster
+      CLUSTER_NAME: pillar-${{ github.event.inputs.environment || 'prod' }}-cluster
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -216,6 +216,7 @@ jobs:
           VITE_API_URL: ${{ secrets.VITE_API_URL || 'https://pillar.divyanshusoni.com' }}
           S3_BUCKET: ${{ secrets.S3_SPA_BUCKET || 'pillar-web-spa-prod' }}
           CLOUDFRONT_DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
+          SKIP_BUILD: "true"
         run: |
           pnpm install --frozen-lockfile
           pnpm --filter @pillar/web build

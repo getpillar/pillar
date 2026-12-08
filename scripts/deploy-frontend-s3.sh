@@ -11,22 +11,33 @@ S3_BUCKET="${S3_BUCKET:-pillar-web-spa-prod}"
 CLOUDFRONT_DISTRIBUTION_ID="${CLOUDFRONT_DISTRIBUTION_ID:-}"
 AWS_REGION="${AWS_REGION:-us-east-1}"
 VITE_API_URL="${VITE_API_URL:-https://pillar.divyanshusoni.com}"
+SKIP_BUILD="${SKIP_BUILD:-false}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 DIST_DIR="${ROOT_DIR}/apps/web/dist"
 
+if ! command -v aws >/dev/null 2>&1; then
+  echo "❌ Error: AWS CLI ('aws') is required for S3 + CloudFront deployment." >&2
+  exit 1
+fi
+
 echo "===================================================================="
 echo "🚀 Starting Pillar React SPA Deployment to AWS S3 + CloudFront"
 echo "Target S3 Bucket:        s3://${S3_BUCKET}"
 echo "CloudFront Distribution: ${CLOUDFRONT_DISTRIBUTION_ID:-[None specified]}"
+echo "API Origin (VITE_API_URL): ${VITE_API_URL}"
 echo "Region:                  ${AWS_REGION}"
 echo "===================================================================="
 
-# Step 1: Build the React SPA
-echo "📦 Step 1: Building React SPA via Turborepo..."
-cd "${ROOT_DIR}"
-VITE_API_URL="${VITE_API_URL}" pnpm --filter @pillar/web build
+# Step 1: Build the React SPA (unless already built by CI)
+if [ "${SKIP_BUILD}" = "true" ]; then
+  echo "⏭️  Step 1: Skipping @pillar/web build (SKIP_BUILD=true)"
+else
+  echo "📦 Step 1: Building React SPA via Turborepo..."
+  cd "${ROOT_DIR}"
+  VITE_API_URL="${VITE_API_URL}" pnpm --filter @pillar/web build
+fi
 
 if [ ! -d "${DIST_DIR}" ]; then
   echo "❌ Error: Build directory ${DIST_DIR} not found!"
@@ -40,6 +51,7 @@ aws s3 sync "${DIST_DIR}" "s3://${S3_BUCKET}/" \
   --region "${AWS_REGION}" \
   --exclude "*.html" \
   --exclude "sw.js" \
+  --exclude "registerSW.js" \
   --exclude "manifest.webmanifest" \
   --cache-control "public, max-age=31536000, immutable" \
   --delete
@@ -52,15 +64,20 @@ aws s3 sync "${DIST_DIR}" "s3://${S3_BUCKET}/" \
   --exclude "*" \
   --include "*.html" \
   --include "sw.js" \
+  --include "registerSW.js" \
   --include "manifest.webmanifest" \
   --cache-control "public, max-age=0, must-revalidate"
 
 # Step 4: CloudFront Invalidation
 if [ -n "${CLOUDFRONT_DISTRIBUTION_ID}" ]; then
   echo "🔄 Step 4: Invalidating CloudFront cache for entrypoint files..."
+  INVALIDATION_PATHS=("/index.html" "/" "/sw.js" "/manifest.webmanifest")
+  if [ -f "${DIST_DIR}/registerSW.js" ]; then
+    INVALIDATION_PATHS+=("/registerSW.js")
+  fi
   INVALIDATION_ID=$(aws cloudfront create-invalidation \
     --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
-    --paths "/index.html" "/" "/sw.js" "/manifest.webmanifest" \
+    --paths "${INVALIDATION_PATHS[@]}" \
     --query "Invalidation.Id" \
     --output text)
   echo "✅ CloudFront invalidation created: ${INVALIDATION_ID}"
