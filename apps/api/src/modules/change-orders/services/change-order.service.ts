@@ -1,6 +1,11 @@
 import { runInTransaction, prisma } from "@pillar/database";
 import type { Prisma } from "@pillar/database";
-import type { CreateChangeOrderInput } from "@pillar/shared";
+import {
+  MoneyDecimal,
+  sumMoney,
+  toMoneyNumber,
+  type CreateChangeOrderInput,
+} from "@pillar/shared";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
 import { calculateChangeOrderSummary } from "@/modules/change-orders/domain/change-order.rules.js";
@@ -125,19 +130,22 @@ export const getProjectBudgetVariance = async (
     }),
   ]);
 
-  const originalBudget = budgetItems.reduce(
-    (acc, item) => acc + Number(item.estimatedCost),
-    0,
+  const originalBudgetDec = sumMoney(
+    budgetItems.map((item) => item.estimatedCost),
   );
-  const actualCost = budgetItems.reduce(
-    (acc, item) => acc + Number(item.actualCost),
-    0,
-  );
+  const actualCostDec = sumMoney(budgetItems.map((item) => item.actualCost));
 
-  const netApprovedCOs = Number(approvedCOs._sum.approvedCost || 0);
-  const pendingCOsAmount = Number(pendingCOs._sum.estimatedCost || 0);
-  const revisedBudget = originalBudget + netApprovedCOs;
-  const projectedVariance = revisedBudget - actualCost;
+  const netApprovedCOsDec = MoneyDecimal.from(approvedCOs._sum.approvedCost);
+  const pendingCOsAmountDec = MoneyDecimal.from(pendingCOs._sum.estimatedCost);
+  const revisedBudgetDec = originalBudgetDec.plus(netApprovedCOsDec);
+  const projectedVarianceDec = revisedBudgetDec.minus(actualCostDec);
+
+  const originalBudget = originalBudgetDec.toNumber(2);
+  const actualCost = actualCostDec.toNumber(2);
+  const netApprovedCOs = netApprovedCOsDec.toNumber(2);
+  const pendingCOsAmount = pendingCOsAmountDec.toNumber(2);
+  const revisedBudget = revisedBudgetDec.toNumber(2);
+  const projectedVariance = projectedVarianceDec.toNumber(2);
 
   return {
     data: {
@@ -295,7 +303,7 @@ export const createChangeOrder = async (
           : "pco",
         priority: params.priority ? String(params.priority) : "medium",
         estimatedCost: params.estimatedCost
-          ? Number(params.estimatedCost)
+          ? toMoneyNumber(params.estimatedCost, 2)
           : undefined,
         scheduleDays: params.scheduleDays
           ? Number(params.scheduleDays)
@@ -318,7 +326,9 @@ export const createChangeOrder = async (
           description: item.description,
           quantity: item.quantity ?? 1,
           unitCost: item.unitCost,
-          totalCost: (item.quantity ?? 1) * item.unitCost,
+          totalCost: MoneyDecimal.from(item.quantity ?? 1)
+            .times(item.unitCost)
+            .toNumber(2),
           budgetItemId: item.budgetItemId,
           notes: item.notes,
         })),
@@ -501,7 +511,8 @@ export const approveChangeOrder = async (
       _sum: { approvedCost: true },
     });
 
-    const netChange = Number(approvedCOs._sum.approvedCost || 0);
+    const netChangeDec = MoneyDecimal.from(approvedCOs._sum.approvedCost);
+    const netChange = netChangeDec.toNumber(2);
 
     const openApps = await tx.paymentApplication.findMany({
       where: {
@@ -513,10 +524,16 @@ export const approveChangeOrder = async (
     });
 
     for (const app of openApps) {
-      const originalContractSum = Number(app.originalContractSum);
-      const contractSumToDate = originalContractSum + netChange;
-      const totalEarnedLessRetainage = Number(app.totalEarnedLessRetainage);
-      const balanceToFinish = contractSumToDate - totalEarnedLessRetainage;
+      const originalContractSumDec = MoneyDecimal.from(app.originalContractSum);
+      const contractSumToDateDec = originalContractSumDec.plus(netChangeDec);
+      const totalEarnedLessRetainageDec = MoneyDecimal.from(
+        app.totalEarnedLessRetainage,
+      );
+      const balanceToFinishDec = contractSumToDateDec.minus(
+        totalEarnedLessRetainageDec,
+      );
+      const contractSumToDate = contractSumToDateDec.toNumber(2);
+      const balanceToFinish = balanceToFinishDec.toNumber(2);
 
       await tx.paymentApplication.updateMany({
         where: { id: app.id, tenantId },
@@ -642,9 +659,11 @@ export const addChangeOrderItem = async (
     }
   }
 
-  const quantity = data.quantity ? Number(data.quantity) : 1;
-  const unitCost = Number(data.unitCost);
-  const totalCost = quantity * unitCost;
+  const quantity = data.quantity ? toMoneyNumber(data.quantity, 4) : 1;
+  const unitCost = toMoneyNumber(data.unitCost, 2);
+  const totalCost = MoneyDecimal.from(data.quantity ?? 1)
+    .times(data.unitCost)
+    .toNumber(2);
 
   const item = await runInTransaction(async (tx) => {
     const newItem = await tx.changeOrderItem.create({
@@ -667,9 +686,8 @@ export const addChangeOrderItem = async (
     const allItems = await tx.changeOrderItem.findMany({
       where: { changeOrderId: id, tenantId, deletedAt: null },
     });
-    const totalEstimated = allItems.reduce(
-      (sum: number, i: { totalCost: unknown }) => sum + Number(i.totalCost),
-      0,
+    const totalEstimated = sumMoney(allItems.map((i) => i.totalCost)).toNumber(
+      2,
     );
     await tx.changeOrder.updateMany({
       where: { id, tenantId, deletedAt: null },
@@ -713,9 +731,8 @@ export const removeChangeOrderItem = async (
     const remaining = await tx.changeOrderItem.findMany({
       where: { changeOrderId: id, tenantId, deletedAt: null },
     });
-    const totalEstimated = remaining.reduce(
-      (sum, i) => sum + Number(i.totalCost),
-      0,
+    const totalEstimated = sumMoney(remaining.map((i) => i.totalCost)).toNumber(
+      2,
     );
     await tx.changeOrder.updateMany({
       where: { id, tenantId, deletedAt: null },

@@ -1,4 +1,5 @@
 import { runInTransaction, prisma } from "@pillar/database";
+import { MoneyDecimal, toMoneyNumber } from "@pillar/shared";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
 import {
   validateExpenseTransition,
@@ -61,22 +62,79 @@ export const getExpenses = async (
     prisma.expense.count({ where }),
   ]);
 
-  const totals = await prisma.expense.aggregate({
-    where: {
-      tenantId,
-      deletedAt: null,
-      ...(projectFilter !== undefined && { projectId: projectFilter }),
-    },
-    _sum: { amount: true },
-    _count: true,
-  });
+  const baseWhere = {
+    tenantId,
+    deletedAt: null,
+    ...(projectFilter !== undefined && { projectId: projectFilter }),
+  };
+
+  const [totals, currencyGroups] = await Promise.all([
+    prisma.expense.aggregate({
+      where: baseWhere,
+      _sum: { amount: true },
+      _count: true,
+    }),
+    typeof prisma.expense.groupBy === "function"
+      ? prisma.expense.groupBy({
+          by: ["currency"],
+          where: baseWhere,
+          _sum: { amount: true },
+          _count: { _all: true },
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const currencyBucketMap = new Map<
+    string,
+    { totalAmount: MoneyDecimal; count: number }
+  >();
+  if (Array.isArray(currencyGroups)) {
+    for (const group of currencyGroups) {
+      const currency = (group.currency || "USD").trim().toUpperCase();
+      const prev = currencyBucketMap.get(currency) ?? {
+        totalAmount: MoneyDecimal.zero(),
+        count: 0,
+      };
+      const groupCount =
+        typeof group._count === "number"
+          ? group._count
+          : (group._count?._all ?? 0);
+      currencyBucketMap.set(currency, {
+        totalAmount: prev.totalAmount.plus(group._sum.amount),
+        count: prev.count + groupCount,
+      });
+    }
+  }
+
+  const totalsByCurrency = Array.from(currencyBucketMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, bucket]) => ({
+      currency,
+      totalAmount: bucket.totalAmount.toNumber(2),
+      count: bucket.count,
+    }));
+
+  const hasMixedCurrencies = totalsByCurrency.length > 1;
+  const resolvedCurrency =
+    totalsByCurrency.length === 1
+      ? totalsByCurrency[0]?.currency
+      : hasMixedCurrencies
+        ? "MIXED"
+        : undefined;
 
   return {
     data: {
       items: expenses,
       totals: {
-        totalAmount: Number(totals._sum.amount) || 0,
+        totalAmount: hasMixedCurrencies
+          ? null
+          : totalsByCurrency.length === 1
+            ? (totalsByCurrency[0]?.totalAmount ?? 0)
+            : toMoneyNumber(totals._sum.amount, 2),
         count: totals._count,
+        currency: resolvedCurrency,
+        hasMixedCurrencies,
+        totalsByCurrency,
       },
       meta: {
         page,
@@ -160,7 +218,7 @@ export const createExpense = async (params: CreateExpenseParams) => {
       data: {
         projectId,
         budgetItemId: budgetItemId ?? null,
-        amount: Number(amount),
+        amount: toMoneyNumber(amount, 2),
         description,
         category,
         currency: currency || project.currency || "USD",
@@ -231,7 +289,8 @@ export const updateExpense = async (
   const updateData: Record<string, unknown> = {};
   if (data.budgetItemId !== undefined)
     updateData.budgetItemId = data.budgetItemId;
-  if (data.amount !== undefined) updateData.amount = Number(data.amount);
+  if (data.amount !== undefined)
+    updateData.amount = toMoneyNumber(data.amount, 2);
   if (data.vendor !== undefined) updateData.vendor = data.vendor;
   if (data.description !== undefined) updateData.description = data.description;
   if (data.category !== undefined) updateData.category = data.category;

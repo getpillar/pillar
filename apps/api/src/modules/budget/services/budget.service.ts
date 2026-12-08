@@ -1,14 +1,41 @@
 import { runInTransaction, prisma } from "@pillar/database";
+import {
+  MoneyDecimal,
+  sumMoney,
+  toMoneyNumber,
+  type DecimalInput,
+} from "@pillar/shared";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import { calculateBudgetBurndown } from "@/modules/budget/domain/burndown.rules.js";
 
 const getEffectiveBudget = (item: {
-  estimatedCost: unknown;
-  revisedCost?: unknown;
-}): number =>
+  estimatedCost: DecimalInput;
+  revisedCost?: DecimalInput;
+}): MoneyDecimal =>
   item.revisedCost !== undefined && item.revisedCost !== null
-    ? Number(item.revisedCost)
-    : Number(item.estimatedCost);
+    ? MoneyDecimal.from(item.revisedCost)
+    : MoneyDecimal.from(item.estimatedCost);
+
+const toDecimalInput = (value: unknown): DecimalInput => {
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "bigint" ||
+    value instanceof MoneyDecimal
+  ) {
+    return value;
+  }
+  if (typeof value === "object") {
+    return value as {
+      toNumber?: () => number;
+      toFixed?: (dp?: number) => string;
+      toString(): string;
+    };
+  }
+  return String(value);
+};
 
 export interface BudgetAnalyticsData {
   currency: string;
@@ -66,21 +93,46 @@ export const getBudgetAnalytics = async (
   }
 
   const budgetItems = project.budgetItems;
-  const totalEstimated = budgetItems.reduce(
-    (sum, item) => sum + Number(item.estimatedCost),
-    0,
+  const totalEstimatedDec = sumMoney(
+    budgetItems.map((item) => item.estimatedCost),
   );
-  const totalRevised = budgetItems.reduce(
-    (sum, item) => sum + getEffectiveBudget(item),
-    0,
+  const totalRevisedDec = sumMoney(
+    budgetItems.map((item) => getEffectiveBudget(item)),
   );
-  const totalActual = budgetItems.reduce(
-    (sum, item) => sum + Number(item.actualCost),
-    0,
-  );
-  const totalVariance = totalRevised - totalActual;
-  const variancePercent =
-    totalRevised > 0 ? ((totalVariance / totalRevised) * 100).toFixed(2) : 0;
+  const totalActualDec = sumMoney(budgetItems.map((item) => item.actualCost));
+  const totalVarianceDec = totalRevisedDec.minus(totalActualDec);
+
+  const totalEstimated = totalEstimatedDec.toNumber(2);
+  const totalRevised = totalRevisedDec.toNumber(2);
+  const totalActual = totalActualDec.toNumber(2);
+  const totalVariance = totalVarianceDec.toNumber(2);
+  const variancePercent = totalRevisedDec.isPositive()
+    ? totalVarianceDec.div(totalRevisedDec, 6).times(100).toNumber(2)
+    : 0;
+
+  const categoryTotalsMap = new Map<
+    string,
+    {
+      estimated: MoneyDecimal;
+      revised: MoneyDecimal;
+      actual: MoneyDecimal;
+      count: number;
+    }
+  >();
+  budgetItems.forEach((item) => {
+    const existingCat = categoryTotalsMap.get(item.category) ?? {
+      estimated: MoneyDecimal.zero(),
+      revised: MoneyDecimal.zero(),
+      actual: MoneyDecimal.zero(),
+      count: 0,
+    };
+    categoryTotalsMap.set(item.category, {
+      estimated: existingCat.estimated.plus(item.estimatedCost),
+      revised: existingCat.revised.plus(getEffectiveBudget(item)),
+      actual: existingCat.actual.plus(item.actualCost),
+      count: existingCat.count + 1,
+    });
+  });
 
   const byCategory: Record<
     string,
@@ -91,19 +143,18 @@ export const getBudgetAnalytics = async (
       variance: number;
       count: number;
     }
-  > = {};
-  budgetItems.forEach((item) => {
-    let cat = byCategory[item.category];
-    if (!cat) {
-      cat = { estimated: 0, revised: 0, actual: 0, variance: 0, count: 0 };
-      byCategory[item.category] = cat;
-    }
-    cat.estimated += Number(item.estimatedCost);
-    cat.revised += getEffectiveBudget(item);
-    cat.actual += Number(item.actualCost);
-    cat.variance = cat.revised - cat.actual;
-    cat.count += 1;
-  });
+  > = Object.fromEntries(
+    Array.from(categoryTotalsMap.entries()).map(([category, cat]) => [
+      category,
+      {
+        estimated: cat.estimated.toNumber(2),
+        revised: cat.revised.toNumber(2),
+        actual: cat.actual.toNumber(2),
+        variance: cat.revised.minus(cat.actual).toNumber(2),
+        count: cat.count,
+      },
+    ]),
+  );
 
   const byStatus = {
     pending: budgetItems.filter((i) => i.status === "pending").length,
@@ -111,8 +162,8 @@ export const getBudgetAnalytics = async (
     paid: budgetItems.filter((i) => i.status === "paid").length,
   };
 
-  const overBudgetItems = budgetItems.filter(
-    (item) => Number(item.actualCost) > getEffectiveBudget(item),
+  const overBudgetItems = budgetItems.filter((item) =>
+    MoneyDecimal.from(item.actualCost).gt(getEffectiveBudget(item)),
   );
 
   const thirtyDaysAgo = new Date();
@@ -128,44 +179,51 @@ export const getBudgetAnalytics = async (
     orderBy: { expenseDate: "asc" },
   });
 
-  const dailySpending: Record<string, number> = {};
+  const dailySpendingMap = new Map<string, MoneyDecimal>();
   expenses.forEach((exp) => {
     const dateKey = exp.expenseDate.toISOString().split("T")[0] ?? "";
-    // eslint-disable-next-line security/detect-object-injection
-    dailySpending[dateKey] = (dailySpending[dateKey] || 0) + Number(exp.amount);
+    const prev = dailySpendingMap.get(dateKey) ?? MoneyDecimal.zero();
+    dailySpendingMap.set(dateKey, prev.plus(exp.amount));
   });
 
+  const projectBudgetDec = MoneyDecimal.from(project.budget);
   const resultData = {
     currency: project.currency,
     summary: {
-      totalBudget: Number(project.budget) || totalRevised,
+      totalBudget: projectBudgetDec.isZero()
+        ? totalRevised
+        : projectBudgetDec.toNumber(2),
       totalEstimated,
       totalRevised,
       totalActual,
       totalVariance,
-      variancePercent: Number(variancePercent),
-      isOverBudget: totalActual > totalRevised,
-      percentSpent:
-        totalRevised > 0 ? ((totalActual / totalRevised) * 100).toFixed(1) : 0,
+      variancePercent,
+      isOverBudget: totalActualDec.gt(totalRevisedDec),
+      percentSpent: totalRevisedDec.isPositive()
+        ? totalActualDec.div(totalRevisedDec, 6).times(100).toFixed(1)
+        : 0,
     },
     byCategory,
     byStatus,
     overBudgetItems: overBudgetItems.map((i) => {
-      const revised = getEffectiveBudget(i);
+      const revisedDec = getEffectiveBudget(i);
+      const actualDec = MoneyDecimal.from(i.actualCost);
       return {
         id: i.id,
         category: i.category,
         description: i.description,
-        estimated: Number(i.estimatedCost),
-        revised,
-        actual: Number(i.actualCost),
-        overBy: Number(i.actualCost) - revised,
+        estimated: toMoneyNumber(i.estimatedCost, 2),
+        revised: revisedDec.toNumber(2),
+        actual: actualDec.toNumber(2),
+        overBy: actualDec.minus(revisedDec).toNumber(2),
       };
     }),
-    spendingTrend: Object.entries(dailySpending).map(([date, amount]) => ({
-      date,
-      amount,
-    })),
+    spendingTrend: Array.from(dailySpendingMap.entries()).map(
+      ([date, amount]) => ({
+        date,
+        amount: amount.toNumber(2),
+      }),
+    ),
     itemCount: budgetItems.length,
   };
 
@@ -209,11 +267,11 @@ export const getBudgetBurndown = async (
   const inputs = {
     project,
     budgetItems: budgetItems.map((i) => ({
-      estimatedCost: getEffectiveBudget(i),
+      estimatedCost: getEffectiveBudget(i).toNumber(2),
     })),
     expenses: expenses.map((e) => ({
       expenseDate: e.expenseDate,
-      amount: Number(e.amount),
+      amount: toMoneyNumber(e.amount, 2),
     })),
     tasks,
   };
@@ -267,35 +325,38 @@ export const getBudgetSummary = async (
   }
 
   const budgetItems = project.budgetItems;
-  const totalEstimated = budgetItems.reduce(
-    (sum, item) => sum + Number(item.estimatedCost),
-    0,
+  const totalEstimatedDec = sumMoney(
+    budgetItems.map((item) => item.estimatedCost),
   );
-  const totalRevised = budgetItems.reduce(
-    (sum, item) => sum + getEffectiveBudget(item),
-    0,
+  const totalRevisedDec = sumMoney(
+    budgetItems.map((item) => getEffectiveBudget(item)),
   );
-  const totalActual = budgetItems.reduce(
-    (sum, item) => sum + Number(item.actualCost),
-    0,
-  );
-  const totalVariance = totalRevised - totalActual;
-  const variancePercent =
-    totalRevised > 0
-      ? Number(((totalVariance / totalRevised) * 100).toFixed(2))
-      : 0;
+  const totalActualDec = sumMoney(budgetItems.map((item) => item.actualCost));
+  const totalVarianceDec = totalRevisedDec.minus(totalActualDec);
+
+  const totalEstimated = totalEstimatedDec.toNumber(2);
+  const totalRevised = totalRevisedDec.toNumber(2);
+  const totalActual = totalActualDec.toNumber(2);
+  const totalVariance = totalVarianceDec.toNumber(2);
+  const variancePercent = totalRevisedDec.isPositive()
+    ? totalVarianceDec.div(totalRevisedDec, 6).times(100).toNumber(2)
+    : 0;
+  const projectBudgetDec = MoneyDecimal.from(project.budget);
 
   const resultData: BudgetSummaryData = {
     currency: project.currency,
-    totalBudget: Number(project.budget) || totalRevised,
+    totalBudget: projectBudgetDec.isZero()
+      ? totalRevised
+      : projectBudgetDec.toNumber(2),
     totalEstimated,
     totalRevised,
     totalActual,
     totalVariance,
     variancePercent,
-    isOverBudget: totalActual > totalRevised,
-    percentSpent:
-      totalRevised > 0 ? ((totalActual / totalRevised) * 100).toFixed(1) : 0,
+    isOverBudget: totalActualDec.gt(totalRevisedDec),
+    percentSpent: totalRevisedDec.isPositive()
+      ? totalActualDec.div(totalRevisedDec, 6).times(100).toFixed(1)
+      : 0,
     itemCount: budgetItems.length,
   };
 
@@ -423,18 +484,18 @@ export const createBudgetItem = async (params: CreateBudgetItemParams) => {
       projectId,
       category,
       description,
-      estimatedCost: Number(estimatedCost),
-      revisedCost: Number(estimatedCost),
+      estimatedCost: toMoneyNumber(estimatedCost, 2),
+      revisedCost: toMoneyNumber(estimatedCost, 2),
       ...(costCodeId !== undefined ? { costCodeId } : {}),
       ...(estimatedQuantity !== undefined && estimatedQuantity !== null
-        ? { estimatedQuantity: Number(estimatedQuantity) }
+        ? { estimatedQuantity: toMoneyNumber(estimatedQuantity, 4) }
         : {}),
       ...(unit !== undefined ? { unit } : {}),
       ...(status !== undefined ? { status } : {}),
       ...(notes !== undefined ? { notes } : {}),
       ...(dueDate ? { dueDate: new Date(dueDate) } : {}),
       ...(alertThreshold !== undefined && alertThreshold !== null
-        ? { alertThreshold: Number(alertThreshold) }
+        ? { alertThreshold: toMoneyNumber(alertThreshold, 2) }
         : {}),
     },
   });
@@ -478,24 +539,27 @@ export const updateBudgetItem = async (
   if (data.description !== undefined) updateData.description = data.description;
   if (data.category !== undefined) updateData.category = data.category;
   if (data.estimatedCost !== undefined) {
-    const newEstimatedCost = Number(data.estimatedCost);
-    updateData.estimatedCost = newEstimatedCost;
+    const newEstimatedCost = MoneyDecimal.from(data.estimatedCost);
+    updateData.estimatedCost = newEstimatedCost.toNumber(2);
     if (data.actualCost !== undefined) {
-      const currentEstimated = Number(existing.estimatedCost);
+      const currentEstimated = MoneyDecimal.from(existing.estimatedCost);
       const currentRevised =
         existing.revisedCost !== undefined && existing.revisedCost !== null
-          ? Number(existing.revisedCost)
+          ? MoneyDecimal.from(existing.revisedCost)
           : currentEstimated;
-      updateData.revisedCost =
-        currentRevised + (newEstimatedCost - currentEstimated);
+      updateData.revisedCost = currentRevised
+        .plus(newEstimatedCost.minus(currentEstimated))
+        .toNumber(2);
     }
   }
   if (data.actualCost !== undefined) {
-    updateData.actualCost = Number(data.actualCost);
+    updateData.actualCost = toMoneyNumber(data.actualCost, 2);
   }
   if (data.estimatedQuantity !== undefined) {
     updateData.estimatedQuantity =
-      data.estimatedQuantity !== null ? Number(data.estimatedQuantity) : null;
+      data.estimatedQuantity !== null
+        ? toMoneyNumber(data.estimatedQuantity, 4)
+        : null;
   }
   if (data.unit !== undefined) updateData.unit = data.unit;
   if (data.status !== undefined) updateData.status = data.status;
@@ -505,7 +569,9 @@ export const updateBudgetItem = async (
   }
   if (data.alertThreshold !== undefined) {
     updateData.alertThreshold =
-      data.alertThreshold !== null ? Number(data.alertThreshold) : null;
+      data.alertThreshold !== null
+        ? toMoneyNumber(data.alertThreshold, 2)
+        : null;
   }
 
   const updated = await runInTransaction(async (tx) => {
@@ -613,9 +679,11 @@ export const bulkCreateBudgetItems = async (
     category: String(i.category || ""),
     description: String(i.description || ""),
     notes: i.notes ? String(i.notes) : null,
-    estimatedCost: Number(i.estimatedCost),
-    revisedCost: Number(i.estimatedCost),
-    actualCost: i.actualCost ? Number(i.actualCost) : 0,
+    estimatedCost: toMoneyNumber(toDecimalInput(i.estimatedCost), 2),
+    revisedCost: toMoneyNumber(toDecimalInput(i.estimatedCost), 2),
+    actualCost: i.actualCost
+      ? toMoneyNumber(toDecimalInput(i.actualCost), 2)
+      : 0,
     dueDate: i.dueDate ? new Date(i.dueDate as string) : undefined,
   }));
   const result = await prisma.budgetItem.createMany({

@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from "@pillar/database";
+import { MoneyDecimal, percentOfMoney, toMoneyNumber } from "@pillar/shared";
 
 export type DbClient = Prisma.TransactionClient | PrismaClient;
 
@@ -29,7 +30,7 @@ export const recalculateBudgetItemCommittedCost = async (
       })
     : null;
 
-  const committedCost = Number(poAgg?._sum?.totalAmount) || 0;
+  const committedCost = toMoneyNumber(poAgg?._sum?.totalAmount, 2);
 
   // 2. Atomically update the budget item's committed cost
   if (tx.budgetItem?.updateMany) {
@@ -69,7 +70,7 @@ export const recalculateBudgetItemActualCost = async (
     _sum: { amount: true },
   });
 
-  const expenseTotal = Number(expenseAgg?._sum?.amount) || 0;
+  const expenseTotalDec = MoneyDecimal.from(expenseAgg?._sum?.amount);
 
   // 2. Sum all approved change order items tied to this budget item (modifies revised budget, NOT actual spent)
   const changeOrderAgg = await tx.changeOrderItem.aggregate({
@@ -85,7 +86,9 @@ export const recalculateBudgetItemActualCost = async (
     _sum: { totalCost: true },
   });
 
-  const changeOrderTotal = Number(changeOrderAgg?._sum?.totalCost) || 0;
+  const changeOrderTotalDec = MoneyDecimal.from(
+    changeOrderAgg?._sum?.totalCost,
+  );
 
   // 3. Sum all active purchase order commitments tied to this budget item
   const poAgg = tx.purchaseOrder?.aggregate
@@ -100,7 +103,7 @@ export const recalculateBudgetItemActualCost = async (
       })
     : null;
 
-  const committedCost = Number(poAgg?._sum?.totalAmount) || 0;
+  const committedCost = toMoneyNumber(poAgg?._sum?.totalAmount, 2);
 
   // 4. Fetch the current budget item state to compute revisedCost and evaluate alert thresholds
   const budgetItem = await tx.budgetItem.findUnique({
@@ -112,15 +115,25 @@ export const recalculateBudgetItemActualCost = async (
   // Construction cost accounting (CSI / AIA):
   // - actualCost tracks strictly incurred expenses (never includes unspent approved CO amounts)
   // - revisedCost reflects original estimatedCost adjusted by approved change orders
-  const totalActualCost = expenseTotal;
-  const revisedCost = Number(budgetItem.estimatedCost) + changeOrderTotal;
+  const totalActualCostDec = expenseTotalDec.round(2);
+  const revisedCostDec = MoneyDecimal.from(budgetItem.estimatedCost)
+    .plus(changeOrderTotalDec)
+    .round(2);
+  const totalActualCost = totalActualCostDec.toNumber(2);
+  const revisedCost = revisedCostDec.toNumber(2);
   let alertSent = budgetItem.alertSent;
 
   if (budgetItem.alertThreshold) {
-    const thresholdLimit =
-      revisedCost * (Number(budgetItem.alertThreshold) / 100);
+    const thresholdLimitDec = percentOfMoney(
+      revisedCostDec,
+      budgetItem.alertThreshold,
+      4,
+    );
 
-    if (revisedCost > 0 && totalActualCost >= thresholdLimit) {
+    if (
+      revisedCostDec.isPositive() &&
+      totalActualCostDec.gte(thresholdLimitDec)
+    ) {
       if (!budgetItem.alertSent) {
         alertSent = true;
 

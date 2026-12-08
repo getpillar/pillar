@@ -1,9 +1,11 @@
 import { prisma, runInTransaction } from "@pillar/database";
-import type {
-  CreatePurchaseOrderInput,
-  CreatePurchaseOrderItemInput,
-  UpdatePurchaseOrderInput,
-  UpdatePurchaseOrderItemInput,
+import {
+  percentOfMoney,
+  toMoneyNumber,
+  type CreatePurchaseOrderInput,
+  type CreatePurchaseOrderItemInput,
+  type UpdatePurchaseOrderInput,
+  type UpdatePurchaseOrderItemInput,
 } from "@pillar/shared";
 import { reportsQueue } from "@/common/queues.js";
 import { generateSequence } from "@/common/utils/sequence.util.js";
@@ -1068,13 +1070,17 @@ export const changePurchaseOrderStatus = async (
       });
 
       if (status === "approved") {
-        const grossAmount = toNum(result.totalAmount ?? po.totalAmount);
+        const grossAmount = toMoneyNumber(
+          result.totalAmount ?? po.totalAmount,
+          2,
+        );
 
         await ledgerService.recordEntry(
           {
             tenantId,
             projectId: po.projectId,
             amount: grossAmount,
+            currency: result.currency || po.currency,
             entryType: "DEBIT",
             sourceCategory: "PURCHASE_ORDER",
             sourceId: po.id,
@@ -1085,8 +1091,8 @@ export const changePurchaseOrderStatus = async (
         );
 
         const retainageRate = DEFAULT_PO_RETAINAGE_PERCENT;
-        const retained = Number(
-          (grossAmount * (retainageRate / 100)).toFixed(2),
+        const retained = percentOfMoney(grossAmount, retainageRate, 2).toNumber(
+          2,
         );
 
         if (retained > 0) {
