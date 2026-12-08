@@ -24,12 +24,22 @@ export interface FinancialLedgerRecordDTO {
   recordedBy?: string | null;
 }
 
+export interface LedgerCurrencyTotalsDTO {
+  currency: string;
+  totalCredits: number;
+  totalDebits: number;
+  balance: number;
+}
+
 export interface ProjectLedgerResponseDTO {
   records: FinancialLedgerRecordDTO[];
   totalCount: number;
-  balance: number;
-  totalCredits: number;
-  totalDebits: number;
+  currency?: string;
+  hasMixedCurrencies?: boolean;
+  totalsByCurrency?: LedgerCurrencyTotalsDTO[];
+  balance: number | null;
+  totalCredits: number | null;
+  totalDebits: number | null;
 }
 
 export interface CreateLedgerEntryPayload {
@@ -46,6 +56,7 @@ export interface CreateLedgerEntryPayload {
 export interface LedgerFilterParams {
   limit?: number;
   offset?: number;
+  currency?: string;
   entryType?: LedgerEntryType;
   sourceCategory?: LedgerSourceCategory;
   startDate?: string;
