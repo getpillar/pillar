@@ -110,4 +110,69 @@ describe("CI/CD Pipeline Hardening & Release Engineering (INFRA-02)", () => {
     );
     expect(apiDockerfile).toContain("pnpm add -g prisma@5.22.0");
   });
+
+  it("generates fumadocs types before docs typecheck and balances billing RLS policy parens", () => {
+    const docsPkg = JSON.parse(
+      fs.readFileSync(path.join(rootDir, "apps/docs/package.json"), "utf-8"),
+    ) as { scripts?: Record<string, string> };
+    expect(docsPkg.scripts?.typecheck).toBe("fumadocs-mdx && tsc --noEmit");
+
+    const billingSql = fs.readFileSync(
+      path.join(
+        rootDir,
+        "packages/database/prisma/migrations/20261006000000_subscription_and_billing_schema/migration.sql",
+      ),
+      "utf-8",
+    );
+    expect(billingSql).toMatch(
+      /WITH CHECK\s*\([\s\S]*?"tenantId"::text = current_setting\('app\.current_tenant_id', true\)\s*\)\s*\)\s*;/,
+    );
+  });
+
+  it("provides idempotent baseline sync migration prior to 20261118000000 and preserves composite FK unique indexes", () => {
+    const syncMigrationPath = path.join(
+      rootDir,
+      "packages/database/prisma/migrations/20261117000000_sync_pushed_schema_baseline/migration.sql",
+    );
+    expect(fs.existsSync(syncMigrationPath)).toBe(true);
+    const syncSql = fs.readFileSync(syncMigrationPath, "utf-8");
+
+    expect(syncSql).toContain('CREATE TABLE IF NOT EXISTS "customer_bookings"');
+    expect(syncSql).toContain(
+      'CREATE TABLE IF NOT EXISTS "document_embeddings"',
+    );
+    expect(syncSql).toContain('CREATE TABLE IF NOT EXISTS "towers"');
+    expect(syncSql).not.toMatch(/"embedding"\s+vector\(768\)/);
+
+    const partialUniqueSql = fs.readFileSync(
+      path.join(
+        rootDir,
+        "packages/database/prisma/migrations/20261123000000_soft_delete_partial_unique_indexes/migration.sql",
+      ),
+      "utf-8",
+    );
+    expect(partialUniqueSql).not.toContain(
+      'DROP INDEX IF EXISTS "projects_id_tenantId_key"',
+    );
+    expect(partialUniqueSql).not.toContain(
+      'DROP INDEX IF EXISTS "subcontractors_id_tenantId_key"',
+    );
+  });
+
+  it("hardens all runtime Dockerfiles with Alpine security upgrades, pinned pnpm, and npm CLI removal", () => {
+    for (const app of ["api", "ai", "docs", "web"]) {
+      const df = fs.readFileSync(
+        path.join(rootDir, `apps/${app}/Dockerfile`),
+        "utf-8",
+      );
+      expect(df).toContain("corepack prepare pnpm@9.15.0 --activate");
+      expect(df).toContain("apk update && apk upgrade --no-cache");
+      expect(df).toContain('PATH="$PNPM_HOME:$PNPM_HOME/bin:$PATH"');
+      if (app !== "web") {
+        expect(df).toContain(
+          "rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx",
+        );
+      }
+    }
+  });
 });
