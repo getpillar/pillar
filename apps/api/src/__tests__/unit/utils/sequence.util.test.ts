@@ -30,6 +30,13 @@ describe("Sequence Utility (Auto-Generated Numbers - Rank 12)", () => {
 
       expect(result).toBe("CO-001");
       expect(mockDb.$queryRaw).toHaveBeenCalled();
+
+      const sqlTemplate = (
+        mockDb.$queryRaw.mock.calls[0]?.[0] as TemplateStringsArray
+      ).join("?");
+      expect(sqlTemplate).toContain(
+        'ON CONFLICT ("scopeId", "entityType") WHERE "deletedAt" IS NULL',
+      );
     });
 
     it("generates number without prefix when prefix is empty", async () => {

@@ -120,7 +120,7 @@ DROP INDEX IF EXISTS "vendor_invoices_tenantId_purchaseOrderId_invoiceNumber_key
 CREATE UNIQUE INDEX IF NOT EXISTS "vendor_invoices_tenant_po_inv_num_active_idx" ON "vendor_invoices" ("tenantId", "purchaseOrderId", "invoiceNumber") WHERE "deletedAt" IS NULL;
 
 -- Model: Project (projects.prisma)
-DROP INDEX IF EXISTS "projects_id_tenantId_key";
+-- Note: Keep projects_id_tenantId_key because composite foreign keys (e.g. site_logistics_plans, resource_bookings, towers) reference (id, tenantId).
 CREATE UNIQUE INDEX IF NOT EXISTS "projects_id_tenantId_active_idx" ON "projects" ("id", "tenantId") WHERE "deletedAt" IS NULL;
 
 -- Model: Project (projects.prisma)
@@ -164,7 +164,7 @@ DROP INDEX IF EXISTS "subcontractors_tenantId_email_key";
 CREATE UNIQUE INDEX IF NOT EXISTS "subcontractors_tenantId_email_active_idx" ON "subcontractors" ("tenantId", "email") WHERE "deletedAt" IS NULL;
 
 -- Model: Subcontractor (subcontractors.prisma)
-DROP INDEX IF EXISTS "subcontractors_id_tenantId_key";
+-- Note: Keep subcontractors_id_tenantId_key because resource_bookings_subcontractorId_tenantId_fkey references (id, tenantId).
 CREATE UNIQUE INDEX IF NOT EXISTS "subcontractors_id_tenantId_active_idx" ON "subcontractors" ("id", "tenantId") WHERE "deletedAt" IS NULL;
 
 -- Model: PunchListItem (tasks.prisma)

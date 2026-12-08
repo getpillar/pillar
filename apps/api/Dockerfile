@@ -1,8 +1,8 @@
 FROM node:20-alpine AS base
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable pnpm
-RUN apk add --no-cache libc6-compat openssl
+ENV PATH="$PNPM_HOME:$PNPM_HOME/bin:$PATH"
+RUN corepack enable pnpm && corepack prepare pnpm@9.15.0 --activate
+RUN apk update && apk upgrade --no-cache && apk add --no-cache libc6-compat openssl
 
 FROM base AS builder
 WORKDIR /app
@@ -36,6 +36,11 @@ WORKDIR /app
 
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 pillar
+
+# Keep Prisma CLI available offline inside the runner for ECS/EC2 migrate deploy tasks
+# and remove unused bundled npm CLI from runtime image (eliminates upstream npm CVEs)
+RUN pnpm add -g prisma@5.22.0 && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 ENV NODE_ENV=production
 ENV PORT=4000

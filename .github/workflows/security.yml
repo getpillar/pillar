@@ -43,7 +43,7 @@ jobs:
         run: pnpm audit --prod --audit-level=high
 
   trivy-scan:
-    name: Filesystem & Container CVE Scan
+    name: Filesystem & IaC Scan
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -126,6 +126,8 @@ jobs:
   secret-scan:
     name: Secret Detection
     runs-on: ubuntu-latest
+    env:
+      GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -138,3 +140,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+      - name: Detect secrets with Trivy (when GITLEAKS_LICENSE is unset)
+        if: ${{ env.GITLEAKS_LICENSE == '' }}
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          scanners: "secret"
+          severity: "CRITICAL,HIGH"
+          exit-code: "1"

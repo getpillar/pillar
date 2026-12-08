@@ -1,8 +1,8 @@
 FROM node:20-alpine AS base
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable pnpm
-RUN apk add --no-cache libc6-compat
+ENV PATH="$PNPM_HOME:$PNPM_HOME/bin:$PATH"
+RUN corepack enable pnpm && corepack prepare pnpm@9.15.0 --activate
+RUN apk update && apk upgrade --no-cache && apk add --no-cache libc6-compat
 
 FROM base AS builder
 WORKDIR /app
@@ -28,6 +28,8 @@ ENV VITE_API_URL=${VITE_API_URL}
 RUN pnpm turbo run build --filter=@pillar/web
 
 FROM nginx:alpine AS runner
+
+RUN apk update && apk upgrade --no-cache
 
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 

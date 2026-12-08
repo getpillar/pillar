@@ -66,7 +66,7 @@ async function fetchNextSequence(
         const rows = await tx.$queryRaw<SequenceRow[]>`
           INSERT INTO "auto_sequences" ("id", "scopeId", "entityType", "seq", "deletedAt")
           VALUES (${id}, ${scopeId}, ${entityType}, 1, NULL)
-          ON CONFLICT ("scopeId", "entityType")
+          ON CONFLICT ("scopeId", "entityType") WHERE "deletedAt" IS NULL
           DO UPDATE SET "seq" = "auto_sequences"."seq" + 1, "deletedAt" = NULL
           RETURNING "seq"
         `;

@@ -104,4 +104,5 @@ CREATE POLICY tenant_isolation_policy ON "subscriptions"
       current_setting('app.current_tenant_id', true) IS NOT NULL
       AND current_setting('app.current_tenant_id', true) <> ''
       AND "tenantId"::text = current_setting('app.current_tenant_id', true)
-    );
+    )
+  );

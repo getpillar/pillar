@@ -266,10 +266,20 @@ describe("Document RAG & Vector Search Unit Tests (Phase 1 Task 1.1)", () => {
       "Sample fallback spec content",
     );
 
-    vi.spyOn(prisma, "$queryRawUnsafe").mockRejectedValueOnce(
-      new Error(
-        'relation "document_embeddings" does not have column "embedding"',
-      ),
+    const failingQueryRaw = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error(
+          'relation "document_embeddings" does not have column "embedding"',
+        ),
+      );
+    vi.spyOn(basePrisma, "$transaction").mockImplementation(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      async (fn: any) =>
+        fn({
+          $executeRaw: vi.fn().mockResolvedValue(1),
+          $queryRawUnsafe: failingQueryRaw,
+        }),
     );
 
     const findManySpy = vi
