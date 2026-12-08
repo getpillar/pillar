@@ -73,6 +73,29 @@ variable "domain_name" {
   type        = string
 }
 
+variable "domain_aliases" {
+  description = "Additional domain aliases allowed for CORS"
+  type        = list(string)
+  default     = []
+}
+
+variable "api_domain_name" {
+  description = "Optional dedicated API domain (e.g., api.pillar.divyanshusoni.com) for isolated API and SSE routing"
+  type        = string
+  default     = ""
+}
+
+variable "alb_idle_timeout" {
+  description = "ALB idle timeout in seconds (must accommodate SSE keepalives/long-running requests)"
+  type        = number
+  default     = 120
+
+  validation {
+    condition     = var.alb_idle_timeout >= 60 && var.alb_idle_timeout <= 4000
+    error_message = "alb_idle_timeout must be between 60 and 4000 seconds."
+  }
+}
+
 variable "alb_certificate_arn" {
   description = "Regional ACM certificate ARN for ALB HTTPS listener"
   type        = string

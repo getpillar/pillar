@@ -29,7 +29,49 @@ variable "acm_certificate_arn" {
 }
 
 variable "alb_origin_domain" {
-  description = "Optional custom origin domain for backend API (defaults to ALB DNS from ecs_cluster)"
+  description = "Optional custom origin domain for backend API (defaults to api_domain_name if set, else ALB DNS from ecs_cluster)"
+  type        = string
+  default     = ""
+}
+
+variable "api_domain_name" {
+  description = "Optional dedicated API domain (e.g., api.pillar.divyanshusoni.com) for isolated API and SSE routing"
+  type        = string
+  default     = ""
+}
+
+variable "enable_api_proxy_behaviors" {
+  description = "Route /api/* and /health through CloudFront to ALB (set false to isolate API/SSE directly onto api.<domain>)"
+  type        = bool
+  default     = true
+}
+
+variable "alb_origin_protocol_policy" {
+  description = "Origin protocol policy for CloudFront-to-ALB traffic"
+  type        = string
+  default     = "https-only"
+}
+
+variable "alb_origin_read_timeout" {
+  description = "CloudFront origin read timeout in seconds for ALB behaviors (raise up to 180s after AWS quota increase)"
+  type        = number
+  default     = 60
+}
+
+variable "alb_origin_keepalive_timeout" {
+  description = "CloudFront origin keepalive timeout in seconds for ALB origin"
+  type        = number
+  default     = 60
+}
+
+variable "alb_idle_timeout" {
+  description = "ALB idle timeout in seconds for long-lived API/SSE streams"
+  type        = number
+  default     = 120
+}
+
+variable "cloudfront_waf_web_acl_arn" {
+  description = "Optional CLOUDFRONT-scoped AWS WAFv2 WebACL ARN (must be in us-east-1)"
   type        = string
   default     = ""
 }

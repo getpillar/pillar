@@ -47,8 +47,8 @@ Production compose file uses built images instead of development mode. API and w
 
 In production on AWS, Pillar uses a decoupled edge architecture:
 
-- **CloudFront CDN + S3 for React SPA**: Built static assets (`apps/web/dist`) are hosted in a private Amazon S3 bucket via Origin Access Control (OAC). Content-hashed assets (`/assets/*`) are cached for 1 year (`immutable`), while `index.html` has no-cache for instant release propagation. Custom error responses map 403/404 to `/index.html` with HTTP 200 for client-side routing.
-- **CloudFront / ALB for API Routing**: Dynamic requests (`/api/*` and `/health`) bypass edge caching (`CachingDisabled`) and route directly to the ALB / Caddy reverse proxy with all viewer headers and cookies preserved.
+- **CloudFront CDN + S3 for React SPA**: Built static assets (`apps/web/dist`) are hosted in a private Amazon S3 bucket via Origin Access Control (OAC). Content-hashed assets (`/assets/*`) are cached for 1 year (`immutable`), while `index.html`, `sw.js`, and `manifest.webmanifest` use `no-cache` (`max-age=0, must-revalidate`) for instant release propagation. A CloudFront Function (`viewer-request`) scoped exclusively to `default_cache_behavior` rewrites extensionless SPA routes to `/index.html`, while distribution-wide `403`/`404` custom error responses are prohibited so `/api/*` JSON error contracts pass through unaltered.
+- **CloudFront / ALB for API & SSE Routing**: Dynamic requests (`/api/*` and `/health`) bypass edge caching (`CachingDisabled`) with configurable origin timeouts, or isolate API and >60s SSE traffic directly onto a dedicated `api.<domain>` ALB origin (`VITE_API_URL=https://api.<domain>`, `enable_api_proxy_behaviors=false`).
 - **Infrastructure as Code**: Terraform module in `infra/terraform/modules/cloudfront_s3_spa` and CloudFormation template in `infra/cloudformation/pillar-spa-cloudfront.yml`.
 - **Frontend S3 Deployment**: `bash scripts/deploy-frontend-s3.sh` or automated via `.github/workflows/deploy-frontend-s3.yml`.
 

@@ -21,7 +21,9 @@ locals {
       { name = "MAX_CLIENT_CONN", value = "100" },
       { name = "DEFAULT_POOL_SIZE", value = "20" },
       { name = "AUTH_TYPE", value = "scram-sha-256" },
-      { name = "SERVER_TLS_SSLMODE", value = "require" }
+      { name = "SERVER_TLS_SSLMODE", value = "require" },
+      { name = "IGNORE_STARTUP_PARAMETERS", value = "extra_float_digits,options" },
+      { name = "SERVER_RESET_QUERY", value = "DISCARD ALL" }
     ]
     secrets = [
       { name = "DB_HOST", valueFrom = "${var.database_secret_arn}:PGHOST::" },
@@ -46,6 +48,12 @@ locals {
       }
     }
   }
+
+  cors_origins = join(",", distinct(concat(
+    ["https://${var.domain_name}"],
+    [for d in var.domain_aliases : "https://${d}"]
+  )))
+  pillar_ai_internal_url = "http://pillar-ai.pillar-${var.environment}.local:4100"
 }
 
 # ---------------------------------------------------------------------------
@@ -127,7 +135,7 @@ resource "aws_lb" "main" {
   subnets                    = var.public_subnet_ids
   enable_deletion_protection = var.alb_deletion_protection
   drop_invalid_header_fields = true
-  idle_timeout               = 120
+  idle_timeout               = var.alb_idle_timeout
 
   tags = merge(var.tags, {
     Name = "pillar-${var.environment}-alb"
@@ -344,6 +352,34 @@ resource "aws_lb_listener_rule" "ai_path" {
 }
 
 # ---------------------------------------------------------------------------
+# Private VPC Service Discovery (AWS Cloud Map) for Internal AI Routing
+# ---------------------------------------------------------------------------
+resource "aws_service_discovery_private_dns_namespace" "internal" {
+  name        = "pillar-${var.environment}.local"
+  description = "Private VPC DNS namespace for Pillar internal service-to-service communication"
+  vpc         = var.vpc_id
+
+  tags = var.tags
+}
+
+resource "aws_service_discovery_service" "ai" {
+  name = "pillar-ai"
+
+  dns_config {
+    namespace_id = aws_service_discovery_private_dns_namespace.internal.id
+
+    dns_records {
+      ttl  = 10
+      type = "A"
+    }
+
+    routing_policy = "MULTIVALUE"
+  }
+
+  tags = var.tags
+}
+
+# ---------------------------------------------------------------------------
 # ECS Fargate Cluster
 # ---------------------------------------------------------------------------
 resource "aws_ecs_cluster" "main" {
@@ -401,20 +437,30 @@ resource "aws_ecs_task_definition" "api" {
         { name = "API_PORT", value = "4000" },
         { name = "HOST", value = "0.0.0.0" },
         { name = "AWS_REGION", value = var.aws_region },
+        { name = "STORAGE_DRIVER", value = "s3" },
         { name = "S3_BUCKET", value = var.uploads_bucket_name },
+        { name = "S3_SSE_MODE", value = "aws:kms" },
+        { name = "S3_KMS_KEY_ID", value = var.data_kms_key_arn },
         { name = "APP_URL", value = "https://${var.domain_name}" },
-        { name = "CORS_ORIGIN", value = "https://${var.domain_name}" },
-        { name = "PILLAR_AI_ENABLED", value = tostring(var.pillar_ai_enabled) }
+        { name = "FRONTEND_URL", value = "https://${var.domain_name}" },
+        { name = "CORS_ORIGIN", value = local.cors_origins },
+        { name = "PILLAR_AI_ENABLED", value = tostring(var.pillar_ai_enabled) },
+        { name = "PILLAR_AI_URL", value = local.pillar_ai_internal_url }
       ]
-      secrets = [
-        { name = "DATABASE_URL", valueFrom = "${var.database_secret_arn}:DATABASE_URL::" },
-        { name = "DIRECT_DATABASE_URL", valueFrom = "${var.database_secret_arn}:DIRECT_DATABASE_URL::" },
-        { name = "REDIS_URL", valueFrom = "${var.redis_secret_arn}:REDIS_URL::" },
-        { name = "JWT_SECRET", valueFrom = "${var.app_secret_arn}:JWT_SECRET::" },
-        { name = "COOKIE_SECRET", valueFrom = "${var.app_secret_arn}:COOKIE_SECRET::" },
-        { name = "ENCRYPTION_KEY", valueFrom = "${var.app_secret_arn}:ENCRYPTION_KEY::" },
-        { name = "RESEND_API_KEY", valueFrom = "${var.app_secret_arn}:RESEND_API_KEY::" }
-      ]
+      secrets = concat(
+        [
+          { name = "DATABASE_URL", valueFrom = "${var.database_secret_arn}:DATABASE_URL::" },
+          { name = "DIRECT_DATABASE_URL", valueFrom = "${var.database_secret_arn}:DIRECT_DATABASE_URL::" },
+          { name = "REDIS_URL", valueFrom = "${var.redis_secret_arn}:REDIS_URL::" },
+          { name = "JWT_SECRET", valueFrom = "${var.app_secret_arn}:JWT_SECRET::" },
+          { name = "COOKIE_SECRET", valueFrom = "${var.app_secret_arn}:COOKIE_SECRET::" },
+          { name = "ENCRYPTION_KEY", valueFrom = "${var.app_secret_arn}:ENCRYPTION_KEY::" },
+          { name = "RESEND_API_KEY", valueFrom = "${var.app_secret_arn}:RESEND_API_KEY::" }
+        ],
+        var.pillar_ai_enabled ? [
+          { name = "PILLAR_AI_SERVICE_KEY", valueFrom = "${var.app_secret_arn}:PILLAR_AI_SERVICE_KEY::" }
+        ] : []
+      )
       healthCheck = {
         command     = ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health/ready || exit 1"]
         interval    = 15
@@ -465,17 +511,28 @@ resource "aws_ecs_task_definition" "worker" {
         { name = "NODE_ENV", value = "production" },
         { name = "WORKER_HEALTH_PORT", value = "4001" },
         { name = "AWS_REGION", value = var.aws_region },
-        { name = "S3_BUCKET", value = var.uploads_bucket_name }
+        { name = "STORAGE_DRIVER", value = "s3" },
+        { name = "S3_BUCKET", value = var.uploads_bucket_name },
+        { name = "S3_SSE_MODE", value = "aws:kms" },
+        { name = "S3_KMS_KEY_ID", value = var.data_kms_key_arn },
+        { name = "FRONTEND_URL", value = "https://${var.domain_name}" },
+        { name = "PILLAR_AI_ENABLED", value = tostring(var.pillar_ai_enabled) },
+        { name = "PILLAR_AI_URL", value = local.pillar_ai_internal_url }
       ]
-      secrets = [
-        { name = "DATABASE_URL", valueFrom = "${var.database_secret_arn}:DATABASE_URL::" },
-        { name = "DIRECT_DATABASE_URL", valueFrom = "${var.database_secret_arn}:DIRECT_DATABASE_URL::" },
-        { name = "REDIS_URL", valueFrom = "${var.redis_secret_arn}:REDIS_URL::" },
-        { name = "JWT_SECRET", valueFrom = "${var.app_secret_arn}:JWT_SECRET::" },
-        { name = "COOKIE_SECRET", valueFrom = "${var.app_secret_arn}:COOKIE_SECRET::" },
-        { name = "ENCRYPTION_KEY", valueFrom = "${var.app_secret_arn}:ENCRYPTION_KEY::" },
-        { name = "RESEND_API_KEY", valueFrom = "${var.app_secret_arn}:RESEND_API_KEY::" }
-      ]
+      secrets = concat(
+        [
+          { name = "DATABASE_URL", valueFrom = "${var.database_secret_arn}:DATABASE_URL::" },
+          { name = "DIRECT_DATABASE_URL", valueFrom = "${var.database_secret_arn}:DIRECT_DATABASE_URL::" },
+          { name = "REDIS_URL", valueFrom = "${var.redis_secret_arn}:REDIS_URL::" },
+          { name = "JWT_SECRET", valueFrom = "${var.app_secret_arn}:JWT_SECRET::" },
+          { name = "COOKIE_SECRET", valueFrom = "${var.app_secret_arn}:COOKIE_SECRET::" },
+          { name = "ENCRYPTION_KEY", valueFrom = "${var.app_secret_arn}:ENCRYPTION_KEY::" },
+          { name = "RESEND_API_KEY", valueFrom = "${var.app_secret_arn}:RESEND_API_KEY::" }
+        ],
+        var.pillar_ai_enabled ? [
+          { name = "PILLAR_AI_SERVICE_KEY", valueFrom = "${var.app_secret_arn}:PILLAR_AI_SERVICE_KEY::" }
+        ] : []
+      )
       healthCheck = {
         command     = ["CMD-SHELL", "wget -qO- http://127.0.0.1:4001/health || exit 1"]
         interval    = 15
@@ -526,17 +583,27 @@ resource "aws_ecs_task_definition" "ai" {
         { name = "AI_PORT", value = "4100" },
         { name = "HOST", value = "0.0.0.0" },
         { name = "AWS_REGION", value = var.aws_region },
+        { name = "STORAGE_DRIVER", value = "s3" },
         { name = "S3_BUCKET", value = var.uploads_bucket_name },
+        { name = "S3_SSE_MODE", value = "aws:kms" },
+        { name = "S3_KMS_KEY_ID", value = var.data_kms_key_arn },
+        { name = "CORS_ORIGIN", value = local.cors_origins },
         { name = "PILLAR_AI_ENABLED", value = tostring(var.pillar_ai_enabled) }
       ]
-      secrets = [
-        { name = "DATABASE_URL", valueFrom = "${var.database_secret_arn}:DATABASE_URL::" },
-        { name = "DIRECT_DATABASE_URL", valueFrom = "${var.database_secret_arn}:DIRECT_DATABASE_URL::" },
-        { name = "REDIS_URL", valueFrom = "${var.redis_secret_arn}:REDIS_URL::" },
-        { name = "JWT_SECRET", valueFrom = "${var.app_secret_arn}:JWT_SECRET::" },
-        { name = "ENCRYPTION_KEY", valueFrom = "${var.app_secret_arn}:ENCRYPTION_KEY::" },
-        { name = "OPENAI_API_KEY", valueFrom = "${var.app_secret_arn}:OPENAI_API_KEY::" }
-      ]
+      secrets = concat(
+        [
+          { name = "DATABASE_URL", valueFrom = "${var.database_secret_arn}:DATABASE_URL::" },
+          { name = "DIRECT_DATABASE_URL", valueFrom = "${var.database_secret_arn}:DIRECT_DATABASE_URL::" },
+          { name = "REDIS_URL", valueFrom = "${var.redis_secret_arn}:REDIS_URL::" },
+          { name = "JWT_SECRET", valueFrom = "${var.app_secret_arn}:JWT_SECRET::" },
+          { name = "COOKIE_SECRET", valueFrom = "${var.app_secret_arn}:COOKIE_SECRET::" },
+          { name = "ENCRYPTION_KEY", valueFrom = "${var.app_secret_arn}:ENCRYPTION_KEY::" },
+          { name = "OPENAI_API_KEY", valueFrom = "${var.app_secret_arn}:OPENAI_API_KEY::" }
+        ],
+        var.pillar_ai_enabled ? [
+          { name = "PILLAR_AI_SERVICE_KEY", valueFrom = "${var.app_secret_arn}:PILLAR_AI_SERVICE_KEY::" }
+        ] : []
+      )
       healthCheck = {
         command     = ["CMD-SHELL", "wget -qO- http://127.0.0.1:4100/health/ready || exit 1"]
         interval    = 15
@@ -587,16 +654,26 @@ resource "aws_ecs_task_definition" "ai_worker" {
         { name = "NODE_ENV", value = "production" },
         { name = "AI_WORKER_HEALTH_PORT", value = "4101" },
         { name = "AWS_REGION", value = var.aws_region },
-        { name = "S3_BUCKET", value = var.uploads_bucket_name }
+        { name = "STORAGE_DRIVER", value = "s3" },
+        { name = "S3_BUCKET", value = var.uploads_bucket_name },
+        { name = "S3_SSE_MODE", value = "aws:kms" },
+        { name = "S3_KMS_KEY_ID", value = var.data_kms_key_arn },
+        { name = "PILLAR_AI_ENABLED", value = tostring(var.pillar_ai_enabled) }
       ]
-      secrets = [
-        { name = "DATABASE_URL", valueFrom = "${var.database_secret_arn}:DATABASE_URL::" },
-        { name = "DIRECT_DATABASE_URL", valueFrom = "${var.database_secret_arn}:DIRECT_DATABASE_URL::" },
-        { name = "REDIS_URL", valueFrom = "${var.redis_secret_arn}:REDIS_URL::" },
-        { name = "JWT_SECRET", valueFrom = "${var.app_secret_arn}:JWT_SECRET::" },
-        { name = "ENCRYPTION_KEY", valueFrom = "${var.app_secret_arn}:ENCRYPTION_KEY::" },
-        { name = "OPENAI_API_KEY", valueFrom = "${var.app_secret_arn}:OPENAI_API_KEY::" }
-      ]
+      secrets = concat(
+        [
+          { name = "DATABASE_URL", valueFrom = "${var.database_secret_arn}:DATABASE_URL::" },
+          { name = "DIRECT_DATABASE_URL", valueFrom = "${var.database_secret_arn}:DIRECT_DATABASE_URL::" },
+          { name = "REDIS_URL", valueFrom = "${var.redis_secret_arn}:REDIS_URL::" },
+          { name = "JWT_SECRET", valueFrom = "${var.app_secret_arn}:JWT_SECRET::" },
+          { name = "COOKIE_SECRET", valueFrom = "${var.app_secret_arn}:COOKIE_SECRET::" },
+          { name = "ENCRYPTION_KEY", valueFrom = "${var.app_secret_arn}:ENCRYPTION_KEY::" },
+          { name = "OPENAI_API_KEY", valueFrom = "${var.app_secret_arn}:OPENAI_API_KEY::" }
+        ],
+        var.pillar_ai_enabled ? [
+          { name = "PILLAR_AI_SERVICE_KEY", valueFrom = "${var.app_secret_arn}:PILLAR_AI_SERVICE_KEY::" }
+        ] : []
+      )
       healthCheck = {
         command     = ["CMD-SHELL", "wget -qO- http://127.0.0.1:4101/health || exit 1"]
         interval    = 15
@@ -821,6 +898,10 @@ resource "aws_ecs_service" "ai" {
     target_group_arn = aws_lb_target_group.ai.arn
     container_name   = "ai"
     container_port   = 4100
+  }
+
+  service_registries {
+    registry_arn = aws_service_discovery_service.ai.arn
   }
 
   lifecycle {

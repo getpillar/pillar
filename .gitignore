@@ -55,3 +55,10 @@ uploads/
 backups/
 *.sql.gz*
 *.sql.enc
+
+# Terraform local cache & state files (never commit!)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example

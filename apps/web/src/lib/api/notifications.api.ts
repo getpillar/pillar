@@ -1,4 +1,4 @@
-import { api } from "@/lib/api/core";
+import { api, apiBaseUrl } from "@/lib/api/core";
 import type {
   UpdateNotificationPreferenceInput,
   ReplaceNotificationPreferenceInput,
@@ -49,6 +49,6 @@ export const notificationsApi = {
     const params = new URLSearchParams({ ticket });
     if (lastEventId) params.append("lastEventId", lastEventId);
     if (limit) params.append("limit", limit.toString());
-    return `/api/v1/notifications/stream?${params.toString()}`;
+    return `${apiBaseUrl}/notifications/stream?${params.toString()}`;
   },
 };

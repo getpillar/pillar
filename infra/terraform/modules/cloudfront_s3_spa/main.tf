@@ -69,8 +69,8 @@ resource "aws_s3_bucket_policy" "spa_policy" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid       = "AllowCloudFrontServicePrincipalReadOnly"
-        Effect    = "Allow"
+        Sid    = "AllowCloudFrontServicePrincipalReadOnly"
+        Effect = "Allow"
         Principal = {
           Service = "cloudfront.amazonaws.com"
         }
@@ -129,10 +129,51 @@ resource "aws_cloudfront_response_headers_policy" "security_headers" {
 }
 
 # ==============================================================================
+# CloudFront Function: SPA Client-Side Route Rewriting (Viewer Request)
+# Scoped exclusively to default_cache_behavior so /api/* and /health 403/404
+# JSON responses from the origin are NEVER rewritten to /index.html 200 OK.
+# ==============================================================================
+
+resource "aws_cloudfront_function" "spa_rewrite" {
+  name    = "pillar-${var.environment}-spa-rewrite"
+  runtime = "cloudfront-js-2.0"
+  comment = "Rewrite extensionless SPA routes to /index.html without affecting /api/* or static assets"
+  publish = true
+  code    = <<-EOF
+    function handler(event) {
+      var request = event.request;
+      var uri = request.uri || "/";
+
+      // Defense-in-depth: never rewrite API, health, or Vite asset paths
+      if (
+        uri === "/api" ||
+        uri.indexOf("/api/") === 0 ||
+        uri === "/health" ||
+        uri.indexOf("/health/") === 0 ||
+        uri.indexOf("/assets/") === 0
+      ) {
+        return request;
+      }
+
+      // Rewrite root, trailing-slash, and extensionless SPA routes to /index.html
+      // Static files (e.g., /sw.js, /manifest.webmanifest, /landing/hero.png) retain their path
+      var lastSlash = uri.lastIndexOf("/");
+      var lastSegment = lastSlash >= 0 ? uri.substring(lastSlash + 1) : uri;
+      if (uri === "/" || lastSegment === "" || lastSegment.indexOf(".") === -1) {
+        request.uri = "/index.html";
+      }
+
+      return request;
+    }
+  EOF
+}
+
+# ==============================================================================
 # CloudFront Distribution
-# Dual Origins:
+# Origins:
 # 1. S3 Bucket (Private via OAC) -> React SPA (/*, /assets/*)
-# 2. ALB / API Gateway -> Dynamic Backend API (/api/*, /health)
+# 2. ALB / Backend API (optional) -> Dynamic Backend API (/api/*, /health)
+#    Or isolated to dedicated api.<domain> ALB endpoint for >60s SSE streams.
 # ==============================================================================
 
 locals {
@@ -140,9 +181,13 @@ locals {
   alb_origin_id = "ALB-Pillar-API-${var.environment}"
 
   # AWS Managed Policy IDs
-  managed_caching_optimized_id        = "658327ea-f89d-4fab-a63d-7e88639e58f6"
-  managed_caching_disabled_id         = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
-  managed_all_viewer_except_host_id   = "b689b0a8-53d0-40ab-baf2-68738e2966ac"
+  managed_caching_optimized_id                = "658327ea-f89d-4fab-a63d-7e88639e58f6"
+  managed_caching_disabled_id                 = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad"
+  managed_use_origin_cache_control_headers_id = "83da9c7e-98b4-4e11-a168-04f0df8e2c65"
+  managed_all_viewer_except_host_id           = "b689b0a8-53d0-40ab-baf2-68738e2966ac"
+
+  include_api_proxy = var.enable_api_proxy_behaviors && var.alb_origin_domain != ""
+  effective_aliases = var.acm_certificate_arn != "" ? (length(var.domain_aliases) > 0 ? var.domain_aliases : (var.domain_name != "" ? [var.domain_name] : [])) : []
 }
 
 resource "aws_cloudfront_distribution" "main" {
@@ -151,7 +196,8 @@ resource "aws_cloudfront_distribution" "main" {
   comment             = "Pillar SaaS Edge Distribution (${var.environment})"
   default_root_object = "index.html"
   price_class         = var.price_class
-  aliases             = length(var.domain_aliases) > 0 ? var.domain_aliases : (var.domain_name != "" ? [var.domain_name] : [])
+  aliases             = local.effective_aliases
+  web_acl_id          = var.waf_web_acl_arn != "" ? var.waf_web_acl_arn : null
 
   # ----------------------------------------------------------------------------
   # Origin 1: S3 Bucket (React SPA)
@@ -163,25 +209,30 @@ resource "aws_cloudfront_distribution" "main" {
   }
 
   # ----------------------------------------------------------------------------
-  # Origin 2: ALB / Backend API (Fastify API & AI Gateway)
+  # Origin 2: ALB / Backend API (enabled when /api/* proxies through CloudFront)
   # ----------------------------------------------------------------------------
-  origin {
-    domain_name = var.alb_origin_domain
-    origin_id   = local.alb_origin_id
-    origin_path = var.alb_origin_path
+  dynamic "origin" {
+    for_each = local.include_api_proxy ? [1] : []
+    content {
+      domain_name = var.alb_origin_domain
+      origin_id   = local.alb_origin_id
+      origin_path = var.alb_origin_path
 
-    custom_origin_config {
-      http_port                = 80
-      https_port               = 443
-      origin_protocol_policy   = "https-only"
-      origin_ssl_protocols     = ["TLSv1.2"]
-      origin_keepalive_timeout = 60
-      origin_read_timeout      = 60
+      custom_origin_config {
+        http_port                = 80
+        https_port               = 443
+        origin_protocol_policy   = var.alb_origin_protocol_policy
+        origin_ssl_protocols     = ["TLSv1.2"]
+        origin_keepalive_timeout = var.alb_origin_keepalive_timeout
+        origin_read_timeout      = var.alb_origin_read_timeout
+      }
     }
   }
 
   # ----------------------------------------------------------------------------
-  # Default Cache Behavior: React SPA fallback (S3 Origin)
+  # Default Cache Behavior: React SPA (S3 Origin + viewer-request rewrite)
+  # Respects S3 Cache-Control headers so rewritten /index.html and /sw.js
+  # revalidate immediately while static root media stays cached at the edge.
   # ----------------------------------------------------------------------------
   default_cache_behavior {
     target_origin_id       = local.s3_origin_id
@@ -190,8 +241,13 @@ resource "aws_cloudfront_distribution" "main" {
     cached_methods         = ["GET", "HEAD"]
     compress               = true
 
-    cache_policy_id            = local.managed_caching_optimized_id
+    cache_policy_id            = local.managed_use_origin_cache_control_headers_id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.security_headers.id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.spa_rewrite.arn
+    }
   }
 
   # ----------------------------------------------------------------------------
@@ -227,51 +283,40 @@ resource "aws_cloudfront_distribution" "main" {
 
   # ----------------------------------------------------------------------------
   # Ordered Cache Behavior 3: Dynamic API Routes (/api/*)
-  # Passthrough to ALB Origin with ZERO edge caching and all headers forwarded
+  # Passthrough to ALB Origin with ZERO edge caching and all headers forwarded.
+  # Backend 403/404 JSON errors pass through unaltered (no custom_error_response).
   # ----------------------------------------------------------------------------
-  ordered_cache_behavior {
-    path_pattern           = "/api/*"
-    target_origin_id       = local.alb_origin_id
-    viewer_protocol_policy = "redirect-to-https"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = true
+  dynamic "ordered_cache_behavior" {
+    for_each = local.include_api_proxy ? [1] : []
+    content {
+      path_pattern           = "/api/*"
+      target_origin_id       = local.alb_origin_id
+      viewer_protocol_policy = "redirect-to-https"
+      allowed_methods        = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods         = ["GET", "HEAD"]
+      compress               = true
 
-    cache_policy_id          = local.managed_caching_disabled_id
-    origin_request_policy_id = local.managed_all_viewer_except_host_id
+      cache_policy_id          = local.managed_caching_disabled_id
+      origin_request_policy_id = local.managed_all_viewer_except_host_id
+    }
   }
 
   # ----------------------------------------------------------------------------
   # Ordered Cache Behavior 4: Health Check Endpoint (/health)
   # ----------------------------------------------------------------------------
-  ordered_cache_behavior {
-    path_pattern           = "/health"
-    target_origin_id       = local.alb_origin_id
-    viewer_protocol_policy = "redirect-to-https"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = false
+  dynamic "ordered_cache_behavior" {
+    for_each = local.include_api_proxy ? [1] : []
+    content {
+      path_pattern           = "/health"
+      target_origin_id       = local.alb_origin_id
+      viewer_protocol_policy = "redirect-to-https"
+      allowed_methods        = ["GET", "HEAD", "OPTIONS"]
+      cached_methods         = ["GET", "HEAD"]
+      compress               = false
 
-    cache_policy_id          = local.managed_caching_disabled_id
-    origin_request_policy_id = local.managed_all_viewer_except_host_id
-  }
-
-  # ----------------------------------------------------------------------------
-  # Custom Error Responses for Single Page Application (SPA) Deep-Linking
-  # Maps 403 / 404 from S3 back to /index.html with HTTP 200 OK
-  # ----------------------------------------------------------------------------
-  custom_error_response {
-    error_code            = 403
-    response_code         = 200
-    response_page_path    = "/index.html"
-    error_caching_min_ttl = 0
-  }
-
-  custom_error_response {
-    error_code            = 404
-    response_code         = 200
-    response_page_path    = "/index.html"
-    error_caching_min_ttl = 0
+      cache_policy_id          = local.managed_caching_disabled_id
+      origin_request_policy_id = local.managed_all_viewer_except_host_id
+    }
   }
 
   # ----------------------------------------------------------------------------

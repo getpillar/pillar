@@ -89,8 +89,11 @@ module "ecs_cluster" {
   app_secret_arn              = module.security.app_secret_arn
   uploads_bucket_name         = module.data.uploads_bucket_name
   domain_name                 = var.domain_name
+  domain_aliases              = var.domain_aliases
+  api_domain_name             = var.api_domain_name
   alb_certificate_arn         = var.alb_certificate_arn
   alb_deletion_protection     = var.deletion_protection
+  alb_idle_timeout            = var.alb_idle_timeout
   image_tag                   = var.image_tag
   api_min_capacity            = var.api_min_capacity
   worker_min_capacity         = var.worker_min_capacity
@@ -119,12 +122,18 @@ module "observability" {
 module "frontend_cdn" {
   source = "./modules/cloudfront_s3_spa"
 
-  environment         = var.environment
-  domain_name         = var.domain_name
-  domain_aliases      = var.domain_aliases
-  acm_certificate_arn = var.acm_certificate_arn
-  alb_origin_domain   = var.alb_origin_domain != "" ? var.alb_origin_domain : module.ecs_cluster.alb_dns_name
-  s3_bucket_name      = var.s3_bucket_name
-  price_class         = var.price_class
-  tags                = local.common_tags
+  environment                  = var.environment
+  domain_name                  = var.domain_name
+  domain_aliases               = var.domain_aliases
+  acm_certificate_arn          = var.acm_certificate_arn
+  alb_origin_domain            = var.alb_origin_domain != "" ? var.alb_origin_domain : (var.api_domain_name != "" ? var.api_domain_name : module.ecs_cluster.alb_dns_name)
+  alb_origin_protocol_policy   = var.alb_origin_protocol_policy
+  alb_origin_read_timeout      = var.alb_origin_read_timeout
+  alb_origin_keepalive_timeout = var.alb_origin_keepalive_timeout
+  enable_api_proxy_behaviors   = var.enable_api_proxy_behaviors
+  api_domain_name              = var.api_domain_name
+  waf_web_acl_arn              = var.cloudfront_waf_web_acl_arn
+  s3_bucket_name               = var.s3_bucket_name
+  price_class                  = var.price_class
+  tags                         = local.common_tags
 }
