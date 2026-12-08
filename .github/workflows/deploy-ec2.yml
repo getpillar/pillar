@@ -11,6 +11,10 @@ concurrency:
   group: deploy-ec2-production
   cancel-in-progress: false
 
+env:
+  IMAGE_TAG: sha-${{ github.event.workflow_run.head_sha || github.sha }}
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
 jobs:
   build-and-push:
     name: Build & Push ${{ matrix.name }} Image
@@ -31,11 +35,21 @@ jobs:
             scope: pillar-web
             build-args: |
               VITE_API_URL=https://pillar.divyanshusoni.com
+          - name: PillarAI
+            file: ./apps/ai/Dockerfile
+            image: pillar-ai
+            scope: pillar-ai
+            build-args: ""
+          - name: Docs
+            file: ./apps/docs/Dockerfile
+            image: pillar-docs
+            scope: pillar-docs
+            build-args: ""
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ env.DEPLOY_SHA }}
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
@@ -52,7 +66,7 @@ jobs:
           context: .
           file: ${{ matrix.file }}
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/${{ matrix.image }}:latest
+          tags: ${{ secrets.DOCKER_USERNAME }}/${{ matrix.image }}:${{ env.IMAGE_TAG }}
           build-args: ${{ matrix.build-args }}
           cache-from: type=gha,scope=${{ matrix.scope }}
           cache-to: type=gha,mode=max,scope=${{ matrix.scope }}
@@ -69,31 +83,48 @@ jobs:
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -euo pipefail
             cd ~/pillar
 
-            git pull origin main
+            git fetch origin main
+            git checkout --detach "${{ env.DEPLOY_SHA }}"
 
-            export API_IMAGE="${{ secrets.DOCKER_USERNAME }}/pillar-api:latest"
-            export WEB_IMAGE="${{ secrets.DOCKER_USERNAME }}/pillar-web:latest"
+            export API_IMAGE="${{ secrets.DOCKER_USERNAME }}/pillar-api:${{ env.IMAGE_TAG }}"
+            export WEB_IMAGE="${{ secrets.DOCKER_USERNAME }}/pillar-web:${{ env.IMAGE_TAG }}"
+            export AI_IMAGE="${{ secrets.DOCKER_USERNAME }}/pillar-ai:${{ env.IMAGE_TAG }}"
+            export DOCS_IMAGE="${{ secrets.DOCKER_USERNAME }}/pillar-docs:${{ env.IMAGE_TAG }}"
 
-            # Pulls the pre-built images from Docker Hub (Fast and uses zero EC2 CPU)
-            echo "Pulling latest images from Docker Hub..."
-            docker compose -f docker-compose.prod.yml pull
+            echo "Pulling immutable release images (${{ env.IMAGE_TAG }}) from Docker Hub..."
+            docker compose -f docker-compose.prod.yml pull api worker web docs ai ai-worker
 
-            echo "Applying database migrations for Zero-Downtime deploy..."
-            docker compose -f docker-compose.prod.yml run --rm \
-              -e DATABASE_URL=${{ secrets.DIRECT_DATABASE_URL || secrets.DATABASE_URL }} \
-              -e PGOPTIONS="-c statement_timeout=0" \
-              api npx prisma@5.22.0 migrate deploy --schema=./packages/database/prisma/schema.prisma
-
-            echo "Ensuring least-privilege runtime DB role (pillar_app, NOBYPASSRLS)..."
+            echo "Ensuring stateful database, cache, and proxy services are running without recreation..."
             docker compose -f docker-compose.prod.yml up -d postgres
             docker compose -f docker-compose.prod.yml exec -T postgres bash /docker-entrypoint-initdb.d/01-init-app-role.sh
+            docker compose -f docker-compose.prod.yml up -d pgbouncer redis db-backup db-wal-shipper caddy
 
-            echo "Restarting application..."
-            docker compose -f docker-compose.prod.yml up -d --force-recreate
+            echo "Applying database migrations using multi-file schema folder..."
+            docker compose -f docker-compose.prod.yml run --rm --no-deps \
+              -e DATABASE_URL=${{ secrets.DIRECT_DATABASE_URL || secrets.DATABASE_URL }} \
+              -e PGOPTIONS="-c statement_timeout=0" \
+              api prisma migrate deploy --schema=./packages/database/prisma/schema
+
+            echo "Rolling out stateless application containers without tearing down DB/Redis..."
+            docker compose -f docker-compose.prod.yml up -d --no-deps api worker web docs ai ai-worker
+
+            echo "Waiting for API readiness probe..."
+            for i in $(seq 1 24); do
+              if docker compose -f docker-compose.prod.yml exec -T api wget -qO- http://localhost:4000/health/ready >/dev/null 2>&1; then
+                echo "API readiness probe succeeded."
+                break
+              fi
+              if [ "$i" -eq 24 ]; then
+                echo "API failed readiness check after deployment." >&2
+                exit 1
+              fi
+              sleep 5
+            done
 
             # Clean up old unused images to save disk space
             docker image prune -f
 
-            echo "Deployment successful!"
+            echo "Deployment successful (${{ env.IMAGE_TAG }})!"

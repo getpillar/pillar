@@ -37,6 +37,9 @@ WORKDIR /app
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 pillar
 
+# Keep Prisma CLI available offline inside the runner for ECS/EC2 migrate deploy tasks
+RUN pnpm add -g prisma@5.22.0
+
 ENV NODE_ENV=production
 ENV PORT=4000
 ENV HOST=0.0.0.0
