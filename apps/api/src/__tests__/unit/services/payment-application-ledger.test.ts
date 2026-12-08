@@ -265,7 +265,7 @@ describe("[FIN-01] Payment Application Approval & Disbursement Ledger Accounting
 
     // Ensure groupBy was invoked with the NOT filter excluding legacy disbursement descriptions
     expect(prisma.financialLedgerRecord.groupBy).toHaveBeenCalledWith({
-      by: ["entryType"],
+      by: ["entryType", "currency"],
       where: expect.objectContaining({
         tenantId,
         projectId,

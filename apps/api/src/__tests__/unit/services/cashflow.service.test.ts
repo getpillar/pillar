@@ -68,8 +68,8 @@ describe("Cash Flow Forecasting Service (Phase 4: Cash Flow Accuracy)", () => {
     const forecast = await generateCashFlowForecast(projectId, tenantId);
 
     expect(prisma.financialLedgerRecord.groupBy).toHaveBeenCalledWith({
-      by: ["entryType"],
-      where: { tenantId, projectId },
+      by: ["entryType", "currency"],
+      where: { tenantId, projectId, currency: "USD" },
       _sum: { amount: true },
     });
 
