@@ -62,3 +62,13 @@ output "alerts_sns_topic_arn" {
   description = "SNS topic ARN for operational CloudWatch alarms"
   value       = module.observability.alerts_sns_topic_arn
 }
+
+output "spa_rewrite_function_arn" {
+  description = "ARN of the CloudFront Function handling SPA route rewriting"
+  value       = module.frontend_cdn.spa_rewrite_function_arn
+}
+
+output "api_endpoint" {
+  description = "Configured API endpoint (dedicated api.<domain> when isolated, else CloudFront/ALB origin)"
+  value       = var.api_domain_name != "" ? "https://${var.api_domain_name}" : (var.enable_api_proxy_behaviors ? "https://${module.frontend_cdn.cloudfront_domain_name}" : "https://${module.ecs_cluster.alb_dns_name}")
+}
