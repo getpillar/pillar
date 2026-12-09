@@ -109,6 +109,16 @@ export const ALLOWED_MIME_BY_EXTENSION = new Map<string, readonly string[]>([
       "application/octet-stream",
     ],
   ],
+  [".glb", ["model/gltf-binary", "application/octet-stream"]],
+  [
+    ".gltf",
+    [
+      "model/gltf+json",
+      "application/json",
+      "text/plain",
+      "application/octet-stream",
+    ],
+  ],
   [".doc", ["application/msword"]],
   [
     ".docx",
@@ -555,6 +565,32 @@ export function validateFileSignatureAndType(params: {
         throw new UploadSecurityError(
           "INVALID_FILE_SIGNATURE",
           "Uploaded file content does not match TAR ustar signature",
+          400,
+        );
+      }
+      break;
+    }
+    case ".glb": {
+      if (
+        headerBuffer.length < 12 ||
+        headerBuffer.subarray(0, 4).toString("ascii") !== "glTF"
+      ) {
+        throw new UploadSecurityError(
+          "INVALID_FILE_SIGNATURE",
+          "Uploaded file content does not match binary glTF (.glb) magic bytes",
+          400,
+        );
+      }
+      break;
+    }
+    case ".gltf": {
+      if (
+        !isLikelyPlainText(headerBuffer) ||
+        !trimmedHead.toString("utf8").startsWith("{")
+      ) {
+        throw new UploadSecurityError(
+          "INVALID_FILE_SIGNATURE",
+          "Uploaded glTF file does not start with a valid JSON object",
           400,
         );
       }

@@ -1,5 +1,29 @@
+import crypto from "node:crypto";
+import path from "node:path";
+import type { Readable } from "node:stream";
 import { prisma, dbEventEmitter } from "@pillar/database";
 import { cacheService } from "@/plugins/cache.plugin.js";
+import { storageService } from "@/common/services/storage.service.js";
+import {
+  prepareValidatedUploadStream,
+  UploadSecurityError,
+} from "@/common/utils/upload-security.util.js";
+
+const ALLOWED_BIM_EXTENSIONS = new Set([".glb", ".gltf", ".ifc"]);
+
+async function resolveBimModelFileUrl<T extends { fileUrl?: string }>(
+  model: T,
+): Promise<T> {
+  if (!model.fileUrl) {
+    return model;
+  }
+  const storageKey = storageService.extractStorageKey(model.fileUrl);
+  if (!storageKey) {
+    return model;
+  }
+  const signedUrl = await storageService.resolveDocumentUrl(model.fileUrl);
+  return { ...model, fileUrl: signedUrl };
+}
 
 export const getProjectBimModels = async (
   projectId: string,
@@ -30,8 +54,12 @@ export const getProjectBimModels = async (
     prisma.bimModel.count({ where }),
   ]);
 
+  const resolvedModels = await Promise.all(
+    models.map((m) => resolveBimModelFileUrl(m)),
+  );
+
   return {
-    data: models,
+    data: resolvedModels,
     pagination: {
       page,
       limit,
@@ -64,7 +92,7 @@ export const getBimModelById = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" };
   }
 
-  return { data: model };
+  return { data: await resolveBimModelFileUrl(model) };
 };
 
 export const createBimModel = async (
@@ -123,7 +151,163 @@ export const createBimModel = async (
     newData: model,
   });
 
-  return { data: model };
+  return { data: await resolveBimModelFileUrl(model) };
+};
+
+export const uploadBimModelFile = async (params: {
+  projectId: string;
+  tenantId: string;
+  userId: string;
+  name?: string;
+  version?: number;
+  urn?: string | null;
+  filename: string;
+  mimetype?: string;
+  stream: Readable;
+}) => {
+  const {
+    projectId,
+    tenantId,
+    userId,
+    name,
+    version = 1,
+    urn,
+    filename,
+    mimetype,
+    stream,
+  } = params;
+
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, tenantId, deletedAt: null },
+    select: { id: true },
+  });
+
+  if (!project) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const ext = path.extname(filename).toLowerCase();
+  if (!ALLOWED_BIM_EXTENSIONS.has(ext)) {
+    throw new UploadSecurityError(
+      "UNSUPPORTED_FILE_TYPE",
+      `BIM model upload "${ext || filename}" must use .glb, .gltf, or .ifc format`,
+      400,
+    );
+  }
+
+  const { validatedStream, resolvedMimeType } =
+    await prepareValidatedUploadStream({
+      stream,
+      filename,
+      contentType: mimetype,
+      tenantId,
+    });
+
+  const modelId = crypto.randomUUID();
+  const saved = await storageService.saveFile({
+    tenantId,
+    projectId,
+    documentId: `bim-${modelId}`,
+    versionNumber: version,
+    fileName: filename,
+    stream: validatedStream,
+    mimeType: resolvedMimeType,
+  });
+
+  const persistedFileUrl = `storage://${saved.storagePath}`;
+
+  let model;
+  try {
+    model = await prisma.bimModel.create({
+      data: {
+        id: modelId,
+        tenantId,
+        projectId,
+        name: name?.trim() || path.basename(filename, ext) || filename,
+        fileUrl: persistedFileUrl,
+        version,
+        urn: urn ?? null,
+        uploadedBy: userId,
+      },
+      include: {
+        uploader: {
+          select: { id: true, name: true, avatarUrl: true },
+        },
+      },
+    });
+  } catch (err) {
+    await storageService.deleteFile(saved.storagePath).catch(() => undefined);
+    throw err;
+  }
+
+  await prisma.activityLog.create({
+    data: {
+      tenantId,
+      projectId,
+      userId,
+      action: "created",
+      entityType: "bim_model",
+      entityId: model.id,
+      entityName: model.name,
+    },
+  });
+
+  await cacheService.invalidateByTenantAndPattern(tenantId, "*bim*");
+
+  dbEventEmitter.emit("mutation", {
+    model: "BimModel",
+    operation: "CREATE",
+    tenantId,
+    userId,
+    newData: model,
+  });
+
+  return { data: await resolveBimModelFileUrl(model) };
+};
+
+export const getBimModelFileStream = async (id: string, tenantId: string) => {
+  const model = await prisma.bimModel.findFirst({
+    where: { id, tenantId, deletedAt: null },
+    select: { id: true, name: true, fileUrl: true },
+  });
+
+  if (!model) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  const storageKey = storageService.extractStorageKey(model.fileUrl);
+  if (!storageKey) {
+    return {
+      error: "EXTERNAL_URL" as const,
+      externalUrl: model.fileUrl,
+    };
+  }
+
+  const exists = await storageService.fileExists(storageKey);
+  if (!exists) {
+    return { error: "PHYSICAL_FILE_MISSING" as const };
+  }
+
+  const metadata = await storageService.getFileMetadata(storageKey);
+  const stream = await storageService.getFileStream(storageKey);
+  const ext = path.extname(storageKey).toLowerCase();
+  const fallbackMime =
+    ext === ".glb"
+      ? "model/gltf-binary"
+      : ext === ".gltf"
+        ? "model/gltf+json"
+        : ext === ".ifc"
+          ? "application/x-step"
+          : "application/octet-stream";
+
+  return {
+    data: {
+      stream,
+      filename: path.basename(storageKey),
+      mimeType: metadata.mimeType || fallbackMime,
+      sizeBytes: metadata.sizeBytes,
+    },
+  };
 };
 
 export const createBimClash = async (
