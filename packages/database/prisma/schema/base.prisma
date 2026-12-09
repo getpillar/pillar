@@ -71,7 +71,7 @@ model ChangeOrder {
   updatedAt DateTime @updatedAt
 
   // Relations
-  project        Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project        Project           @relation(fields: [projectId], references: [id], onDelete: Restrict)
   requester      User              @relation("ChangeOrderRequester", fields: [requestedBy], references: [id])
   approvedBy     User?             @relation("ChangeOrderApprover", fields: [approvedById], references: [id])
   items          ChangeOrderItem[]
@@ -113,7 +113,7 @@ model ChangeOrderItem {
   updatedAt DateTime @updatedAt
 
   // Relations
-  changeOrder ChangeOrder @relation(fields: [changeOrderId], references: [id], onDelete: Cascade)
+  changeOrder ChangeOrder @relation(fields: [changeOrderId], references: [id], onDelete: Restrict)
   budgetItem  BudgetItem? @relation(fields: [budgetItemId], references: [id])
   deletedAt   DateTime?
 

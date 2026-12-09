@@ -13,8 +13,8 @@ model FinancialLedgerRecord {
   recordedAt     DateTime @default(now())
   recordedBy     String?  @db.VarChar(100) // UserId of the actor
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
 
   @@index([tenantId, projectId])
   @@index([sourceId])
@@ -48,7 +48,7 @@ model Expense {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Restrict)
   budgetItem BudgetItem? @relation(fields: [budgetItemId], references: [id])
   creator    User?       @relation(fields: [createdBy], references: [id])
   deletedAt  DateTime?
@@ -353,7 +353,7 @@ model SafetyRiskSnapshot {
 
   createdAt DateTime @default(now())
 
-  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
   deletedAt DateTime?
 
   @@unique([projectId, snapshotDate])
@@ -439,7 +439,7 @@ model RetainageRecord {
   updatedAt DateTime @updatedAt
 
   // Relations
-  project   Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project            @relation(fields: [projectId], references: [id], onDelete: Restrict)
   releases  RetainageRelease[]
   deletedAt DateTime?
 
@@ -481,7 +481,7 @@ model RetainageRelease {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  retainageRecord RetainageRecord @relation(fields: [retainageRecordId], references: [id], onDelete: Cascade)
+  retainageRecord RetainageRecord @relation(fields: [retainageRecordId], references: [id], onDelete: Restrict)
   deletedAt       DateTime?
 
   @@index([tenantId])
@@ -570,7 +570,7 @@ model CheckRunItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  checkRun  CheckRun  @relation(fields: [checkRunId], references: [id], onDelete: Cascade)
+  checkRun  CheckRun  @relation(fields: [checkRunId], references: [id], onDelete: Restrict)
   deletedAt DateTime?
 
   @@index([tenantId])
@@ -634,7 +634,7 @@ model PerDiemRecord {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
   deletedAt DateTime?
 
   @@index([tenantId])

@@ -24,7 +24,7 @@ model BudgetItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  project                    Project                      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project                    Project                      @relation(fields: [projectId], references: [id], onDelete: Restrict)
   costCode                   CostCode?                    @relation(fields: [costCodeId], references: [id])
   expenses                   Expense[]
   changeOrderItems           ChangeOrderItem[]
@@ -91,7 +91,7 @@ model BudgetTransfer {
   updatedAt        DateTime  @updatedAt
   deletedAt        DateTime?
 
-  project        Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project        Project    @relation(fields: [projectId], references: [id], onDelete: Restrict)
   fromBudgetItem BudgetItem @relation("TransferFrom", fields: [fromBudgetItemId], references: [id])
   toBudgetItem   BudgetItem @relation("TransferTo", fields: [toBudgetItemId], references: [id])
 
