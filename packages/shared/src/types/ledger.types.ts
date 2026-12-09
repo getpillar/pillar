@@ -13,8 +13,12 @@ export interface FinancialLedgerRecordDTO {
   id: string;
   tenantId: string;
   projectId: string;
+  legalEntityId?: string | null;
   amount: number | string;
   currency: string;
+  baseCurrency?: string;
+  fxRate?: number | string;
+  baseAmount?: number | string;
   entryType: LedgerEntryType | string;
   sourceCategory: LedgerSourceCategory | string;
   sourceId: string;
