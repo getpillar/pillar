@@ -147,7 +147,12 @@ describe("Change Order & Budget Reconciliation Service", () => {
 
       expect(result.data?.status).toBe("approved");
       expect(prisma.changeOrder.updateMany).toHaveBeenCalledWith({
-        where: { id: "co-1", tenantId },
+        where: {
+          id: "co-1",
+          tenantId,
+          status: { in: ["submitted", "under_review"] },
+          deletedAt: null,
+        },
         data: expect.objectContaining({ status: "approved" }),
       });
       expect(prisma.paymentApplication.updateMany).toHaveBeenCalledWith({
