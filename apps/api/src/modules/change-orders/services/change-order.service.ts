@@ -10,6 +10,7 @@ import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
 import { calculateChangeOrderSummary } from "@/modules/change-orders/domain/change-order.rules.js";
 import { notifyUsers } from "@/common/integrations/notifications.js";
+import { checkSegregationOfDuties } from "@/common/services/financial-controls.service.js";
 import type { ListProjectChangeOrdersQuery } from "@/modules/change-orders/schemas/change-order.schema.js";
 
 export const validateBudgetItemIds = async (
@@ -480,6 +481,22 @@ export const approveChangeOrder = async (
 
   if (!existing) {
     return { error: "INVALID_STATE" as const };
+  }
+
+  const sodCheck = await checkSegregationOfDuties(prisma, {
+    tenantId,
+    domain: "changeOrders",
+    creatorId: existing.requestedBy,
+    approverId: userId,
+    amount: data.approvedCost ?? existing.estimatedCost ?? 0,
+    entityLabel: "change order",
+  });
+
+  if (!sodCheck.allowed) {
+    return {
+      error: "SOD_VIOLATION" as const,
+      message: sodCheck.message,
+    };
   }
 
   await runInTransaction(async (tx) => {

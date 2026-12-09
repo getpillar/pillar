@@ -18,6 +18,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendForbidden,
   sendNoContent,
 } from "@/common/utils/response.util.js";
 import {
@@ -301,6 +302,15 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      if (result.error === "SOD_VIOLATION") {
+        return sendForbidden(
+          reply,
+          "SOD_VIOLATION",
+          result.message ||
+            "Segregation of duties violation: creator cannot approve their own expense.",
+        );
+      }
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -394,6 +404,15 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
           "BUDGET_ITEM_DELETED",
           result.message ||
             "Cannot approve expense: assigned budget item was deleted",
+        );
+      }
+
+      if (result.error === "SOD_VIOLATION") {
+        return sendForbidden(
+          reply,
+          "SOD_VIOLATION",
+          result.message ||
+            "Segregation of duties violation: creator cannot approve their own expense.",
         );
       }
 
