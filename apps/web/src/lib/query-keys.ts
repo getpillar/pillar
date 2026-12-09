@@ -408,3 +408,14 @@ export const pillarAIKeys = {
   costs: (filters?: Record<string, unknown>) =>
     [...pillarAIKeys.all, "costs", filters ?? {}] as const,
 };
+
+export const enterpriseFinanceKeys = {
+  all: ["enterprise-finance"] as const,
+  entities: () => [...enterpriseFinanceKeys.all, "entities"] as const,
+  periods: (filters?: Record<string, unknown>) =>
+    [...enterpriseFinanceKeys.all, "periods", filters ?? {}] as const,
+  fxRates: (filters?: Record<string, unknown>) =>
+    [...enterpriseFinanceKeys.all, "fx-rates", filters ?? {}] as const,
+  consolidation: (params?: Record<string, unknown>) =>
+    [...enterpriseFinanceKeys.all, "consolidation", params ?? {}] as const,
+};
