@@ -5,6 +5,7 @@ import {
   CreateRetainageRecordSchema,
   RequestRetainageReleaseSchema,
   RetainageAgingQuerySchema,
+  UpdateRetainageReleaseConditionsSchema,
 } from "@pillar/shared";
 import * as RetainageService from "@/modules/finance/services/retainage.service.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
@@ -24,6 +25,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendForbidden,
 } from "@/common/utils/response.util.js";
 
 export const releaseIdParamSchema = z.object({
@@ -324,6 +326,58 @@ export const retainageRoutes: FastifyPluginAsync = async (fastify) => {
           reply,
           "INSUFFICIENT_BALANCE",
           result.message || "Release amount exceeds available balance held",
+        );
+      }
+
+      if (result.error === "SOD_VIOLATION") {
+        return sendForbidden(
+          reply,
+          "SOD_VIOLATION",
+          result.message ||
+            "Segregation of duties violation: requester cannot approve their own retainage release.",
+        );
+      }
+
+      return sendSuccess(reply, result.data);
+    },
+  );
+
+  // 7b. Update Retainage Release Conditions
+  fastify.patch(
+    "/releases/:releaseId/conditions",
+    {
+      preHandler: [
+        requireTenant,
+        requireUser,
+        requireRoles([Role.Owner, Role.Admin, Role.Manager]),
+      ],
+      schema: {
+        tags: retainageTags,
+        summary: "Update Retainage Release Conditions",
+        params: releaseIdParamSchema,
+        body: UpdateRetainageReleaseConditionsSchema,
+      },
+    },
+    async (request, reply) => {
+      const { releaseId } = releaseIdParamSchema.parse(request.params);
+      const tenantId = requireTenantId(request);
+      const body = UpdateRetainageReleaseConditionsSchema.parse(request.body);
+
+      const result = await RetainageService.updateRetainageReleaseConditions(
+        releaseId,
+        tenantId,
+        body.conditions,
+      );
+
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Release");
+      }
+
+      if (result.error === "BAD_REQUEST") {
+        return sendBadRequest(
+          reply,
+          "BAD_REQUEST",
+          result.message || "Release is not pending",
         );
       }
 

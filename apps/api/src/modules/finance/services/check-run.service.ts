@@ -8,6 +8,7 @@ import {
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { reportsQueue } from "@/common/queues.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
+import { checkSegregationOfDuties } from "@/common/services/financial-controls.service.js";
 import {
   resolveRestrictedProjectIds,
   type ProjectAccessScope,
@@ -325,51 +326,78 @@ export const addCheckRunItem = async (
   tenantId: string,
   data: Record<string, unknown>,
 ) => {
-  const run = await prisma.checkRun.findFirst({
-    where: { id: checkRunId, tenantId, deletedAt: null },
-  });
-  if (!run) {
-    return { error: "NOT_FOUND" };
+  try {
+    return await runInTransaction(async (tx) => {
+      if (typeof tx.$queryRaw === "function") {
+        await tx.$queryRaw`
+          SELECT id FROM "check_runs"
+          WHERE id = ${checkRunId} AND "tenantId" = ${tenantId} AND "deletedAt" IS NULL
+          FOR UPDATE
+        `;
+      }
+
+      const run = await tx.checkRun.findFirst({
+        where: { id: checkRunId, tenantId, deletedAt: null },
+      });
+      if (!run) {
+        return { error: "NOT_FOUND" as const };
+      }
+
+      if (run.status !== "draft") {
+        return {
+          error: "INVALID_STATE" as const,
+          message: `Cannot add items to a check run in '${run.status}' status. Only draft check runs can be modified.`,
+        };
+      }
+
+      const itemAmount = toMoneyNumber(data.amount as DecimalInput, 2);
+      const newItem = await tx.checkRunItem.create({
+        data: {
+          checkRunId: checkRunId,
+          tenantId: tenantId,
+          payeeType: String(data.payeeType),
+          payeeId: String(data.payeeId),
+          payeeName: String(data.payeeName),
+          amount: itemAmount,
+          description: String(data.description || ""),
+          checkNumber: data.checkNumber ? String(data.checkNumber) : undefined,
+          memo: data.memo ? String(data.memo) : undefined,
+          sourceType: data.sourceType ? String(data.sourceType) : undefined,
+          sourceId: data.sourceId ? String(data.sourceId) : undefined,
+          invoiceNumbers: data.invoiceNumbers
+            ? String(data.invoiceNumbers)
+            : undefined,
+        },
+      });
+
+      const items = await tx.checkRunItem.findMany({
+        where: { checkRunId, tenantId, deletedAt: null },
+      });
+      const totalAmount = sumMoney(
+        items.map((it) => it.amount),
+        2,
+      ).toNumber(2);
+
+      const updated = await tx.checkRun.updateMany({
+        where: { id: checkRunId, tenantId, status: "draft", deletedAt: null },
+        data: { totalItems: items.length, totalAmount },
+      });
+
+      if (updated.count === 0) {
+        throw new Error("CHECK_RUN_NOT_DRAFT");
+      }
+
+      return { data: newItem };
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "CHECK_RUN_NOT_DRAFT") {
+      return {
+        error: "INVALID_STATE" as const,
+        message: "Only draft check runs can be modified.",
+      };
+    }
+    throw error;
   }
-
-  const item = await runInTransaction(async (tx) => {
-    const itemAmount = toMoneyNumber(data.amount as DecimalInput, 2);
-    const newItem = await tx.checkRunItem.create({
-      data: {
-        checkRunId: checkRunId,
-        tenantId: tenantId,
-        payeeType: String(data.payeeType),
-        payeeId: String(data.payeeId),
-        payeeName: String(data.payeeName),
-        amount: itemAmount,
-        description: String(data.description || ""),
-        checkNumber: data.checkNumber ? String(data.checkNumber) : undefined,
-        memo: data.memo ? String(data.memo) : undefined,
-        sourceType: data.sourceType ? String(data.sourceType) : undefined,
-        sourceId: data.sourceId ? String(data.sourceId) : undefined,
-        invoiceNumbers: data.invoiceNumbers
-          ? String(data.invoiceNumbers)
-          : undefined,
-      },
-    });
-
-    const items = await tx.checkRunItem.findMany({
-      where: { checkRunId, tenantId, deletedAt: null },
-    });
-    const totalAmount = sumMoney(
-      items.map((it) => it.amount),
-      2,
-    ).toNumber(2);
-
-    await tx.checkRun.updateMany({
-      where: { id: checkRunId, tenantId, deletedAt: null },
-      data: { totalItems: items.length, totalAmount },
-    });
-
-    return newItem;
-  });
-
-  return { data: item };
 };
 
 export const approveCheckRun = async (
@@ -378,25 +406,58 @@ export const approveCheckRun = async (
   userId: string,
 ) => {
   const result = await runInTransaction(async (tx) => {
+    if (typeof tx.$queryRaw === "function") {
+      await tx.$queryRaw`
+        SELECT id FROM "check_runs"
+        WHERE id = ${id} AND "tenantId" = ${tenantId} AND "deletedAt" IS NULL
+        FOR UPDATE
+      `;
+    }
+
     const run = await tx.checkRun.findFirst({
       where: { id, tenantId, deletedAt: null },
     });
     if (!run) {
-      return { error: "NOT_FOUND" };
+      return { error: "NOT_FOUND" as const };
     }
 
     if (run.status !== "draft" && run.status !== "review") {
-      return { error: "INVALID_STATE" };
+      return { error: "INVALID_STATE" as const };
     }
 
-    await tx.checkRun.updateMany({
-      where: { id, tenantId, deletedAt: null },
+    const sodCheck = await checkSegregationOfDuties(tx, {
+      tenantId,
+      domain: "payouts",
+      creatorId: run.createdBy,
+      approverId: userId,
+      amount: run.totalAmount,
+      entityLabel: "check run",
+    });
+
+    if (!sodCheck.allowed) {
+      return {
+        error: "SOD_VIOLATION" as const,
+        message: sodCheck.message,
+      };
+    }
+
+    const updated = await tx.checkRun.updateMany({
+      where: {
+        id,
+        tenantId,
+        status: { in: ["draft", "review"] },
+        deletedAt: null,
+      },
       data: {
         status: "approved",
         approvedBy: userId,
         approvedAt: new Date(),
       },
     });
+
+    if (updated.count === 0) {
+      return { error: "INVALID_STATE" as const };
+    }
 
     const updatedRun = await tx.checkRun.findFirst({
       where: { id, tenantId, deletedAt: null },
@@ -911,41 +972,70 @@ export const deleteCheckRunItem = async (
   itemId: string,
   tenantId: string,
 ) => {
-  const run = await prisma.checkRun.findFirst({
-    where: { id, tenantId, deletedAt: null },
-  });
-  if (!run) {
-    return { error: "NOT_FOUND" as const };
+  try {
+    return await runInTransaction(async (tx) => {
+      if (typeof tx.$queryRaw === "function") {
+        await tx.$queryRaw`
+          SELECT id FROM "check_runs"
+          WHERE id = ${id} AND "tenantId" = ${tenantId} AND "deletedAt" IS NULL
+          FOR UPDATE
+        `;
+      }
+
+      const run = await tx.checkRun.findFirst({
+        where: { id, tenantId, deletedAt: null },
+      });
+      if (!run) {
+        return { error: "NOT_FOUND" as const };
+      }
+
+      if (run.status !== "draft") {
+        return {
+          error: "INVALID_STATE" as const,
+          message: `Cannot remove items from a check run in '${run.status}' status. Only draft check runs can be modified.`,
+        };
+      }
+
+      const existingItem = await tx.checkRunItem.findFirst({
+        where: { id: itemId, checkRunId: id, tenantId, deletedAt: null },
+      });
+      if (!existingItem) {
+        return { error: "NOT_FOUND" as const };
+      }
+
+      await tx.checkRunItem.updateMany({
+        where: { id: itemId, tenantId, deletedAt: null },
+        data: { deletedAt: new Date() },
+      });
+
+      const items = await tx.checkRunItem.findMany({
+        where: { checkRunId: id, tenantId, deletedAt: null },
+      });
+      const totalAmount = sumMoney(
+        items.map((item) => item.amount),
+        2,
+      ).toNumber(2);
+
+      const updated = await tx.checkRun.updateMany({
+        where: { id, tenantId, status: "draft", deletedAt: null },
+        data: { totalItems: items.length, totalAmount },
+      });
+
+      if (updated.count === 0) {
+        throw new Error("CHECK_RUN_NOT_DRAFT");
+      }
+
+      return { data: true };
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "CHECK_RUN_NOT_DRAFT") {
+      return {
+        error: "INVALID_STATE" as const,
+        message: "Only draft check runs can be modified.",
+      };
+    }
+    throw error;
   }
-
-  const existingItem = await prisma.checkRunItem.findFirst({
-    where: { id: itemId, checkRunId: id, tenantId, deletedAt: null },
-  });
-  if (!existingItem) {
-    return { error: "NOT_FOUND" as const };
-  }
-
-  await runInTransaction(async (tx) => {
-    await tx.checkRunItem.updateMany({
-      where: { id: itemId, tenantId, deletedAt: null },
-      data: { deletedAt: new Date() },
-    });
-
-    const items = await tx.checkRunItem.findMany({
-      where: { checkRunId: id, tenantId, deletedAt: null },
-    });
-    const totalAmount = sumMoney(
-      items.map((item) => item.amount),
-      2,
-    ).toNumber(2);
-
-    await tx.checkRun.updateMany({
-      where: { id, tenantId, deletedAt: null },
-      data: { totalItems: items.length, totalAmount },
-    });
-  });
-
-  return { data: true };
 };
 
 export const getPendingPayables = async (
