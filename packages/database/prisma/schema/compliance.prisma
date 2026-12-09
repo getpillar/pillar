@@ -485,6 +485,10 @@ model PaymentApplication {
   lessPreviousCertificates Decimal @default(0) @db.Decimal(15, 2)
   currentPaymentDue        Decimal @default(0) @db.Decimal(15, 2)
   balanceToFinish          Decimal @default(0) @db.Decimal(15, 2)
+  currency                 String  @default("USD") @db.VarChar(3)
+  baseCurrency             String  @default("USD") @db.VarChar(3)
+  fxRate                   Decimal @default(1) @db.Decimal(18, 8)
+  baseAmount               Decimal @default(0) @db.Decimal(15, 2)
 
   status         String  @default("draft") @db.VarChar(50) // draft, submitted, approved, paid
   pdfDocumentUrl String? @db.VarChar(500)

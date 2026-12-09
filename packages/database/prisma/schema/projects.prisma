@@ -1,9 +1,10 @@
 // PROJECTS
 
 model Project {
-  id          String  @id @default(uuid())
-  tenantId    String
-  name        String  @db.VarChar(255)
+  id            String  @id @default(uuid())
+  tenantId      String
+  legalEntityId String?
+  name          String  @db.VarChar(255)
   description String? @db.Text
   projectType String? @db.VarChar(50)
   status      String  @default("planning") @db.VarChar(50)
@@ -35,6 +36,7 @@ model Project {
   deletedAt  DateTime?
 
   tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  legalEntity             LegalEntity?             @relation(fields: [legalEntityId], references: [id], onDelete: SetNull)
   creator                 User?                    @relation("ProjectCreator", fields: [createdBy], references: [id])
   budgetItems             BudgetItem[]
   dailyReports            DailyReport[]
@@ -107,7 +109,9 @@ model Project {
   @@index([deletedAt])
   @@index([tenantId, deletedAt])
   @@index([tenantId, status])
-    @@index([createdBy])
+  @@index([legalEntityId])
+  @@index([tenantId, legalEntityId])
+  @@index([createdBy])
 
   @@map("projects")
 }

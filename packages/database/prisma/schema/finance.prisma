@@ -1,10 +1,89 @@
+// MULTI-ENTITY HIERARCHY, FISCAL PERIODS & MULTI-CURRENCY FX (PROD-02)
+model LegalEntity {
+  id                   String    @id @default(uuid())
+  tenantId             String
+  parentEntityId       String?
+  name                 String    @db.VarChar(255)
+  code                 String    @db.VarChar(50)
+  entityType           String    @default("spv") @db.VarChar(50) // holding, subsidiary, spv, jv
+  ownershipPercentage  Decimal   @default(100) @db.Decimal(5, 2)
+  baseCurrency         String    @default("USD") @db.VarChar(3)
+  taxId                String?   @db.VarChar(100)
+  isActive             Boolean   @default(true)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+
+  tenant            Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parentEntity      LegalEntity?            @relation("LegalEntityHierarchy", fields: [parentEntityId], references: [id], onDelete: SetNull)
+  childEntities     LegalEntity[]           @relation("LegalEntityHierarchy")
+  projects          Project[]
+  accountingPeriods AccountingPeriod[]
+  ledgerRecords     FinancialLedgerRecord[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([parentEntityId])
+  @@index([tenantId, deletedAt])
+  @@map("legal_entities")
+}
+
+model AccountingPeriod {
+  id            String    @id @default(uuid())
+  tenantId      String
+  legalEntityId String?
+  name          String    @db.VarChar(100) // e.g., "2026-11" or "Q4 2026"
+  fiscalYear    Int
+  periodNumber  Int
+  startDate     DateTime  @db.Date
+  endDate       DateTime  @db.Date
+  status        String    @default("open") @db.VarChar(30) // open, soft_closed, hard_closed
+  closedAt      DateTime?
+  closedBy      String?
+  notes         String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  legalEntity LegalEntity? @relation(fields: [legalEntityId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, startDate, endDate])
+  @@index([tenantId, status])
+  @@index([legalEntityId])
+  @@index([tenantId, deletedAt])
+  @@map("accounting_periods")
+}
+
+model FxRate {
+  id            String   @id @default(uuid())
+  tenantId      String
+  baseCurrency  String   @db.VarChar(3)
+  quoteCurrency String   @db.VarChar(3)
+  rate          Decimal  @db.Decimal(18, 8) // 1 quoteCurrency = rate baseCurrency
+  effectiveDate DateTime @db.Date
+  source        String   @default("manual") @db.VarChar(50)
+  createdBy     String?
+  createdAt     DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, quoteCurrency, baseCurrency, effectiveDate])
+  @@index([tenantId, quoteCurrency, baseCurrency, effectiveDate])
+  @@map("fx_rates")
+}
+
 // FINANCIAL LEDGER
 model FinancialLedgerRecord {
   id             String   @id @default(uuid())
   tenantId       String
   projectId      String
+  legalEntityId  String?
   amount         Decimal  @db.Decimal(15, 2)
   currency       String   @default("USD") @db.VarChar(3)
+  baseCurrency   String   @default("USD") @db.VarChar(3)
+  fxRate         Decimal  @default(1) @db.Decimal(18, 8)
+  baseAmount     Decimal  @default(0) @db.Decimal(15, 2)
   entryType      String   @db.VarChar(50) // "CREDIT", "DEBIT"
   sourceCategory String   @db.VarChar(100) // "EXPENSE", "PAYMENT_APPLICATION", "PURCHASE_ORDER", "CHECK_RUN"
   sourceId       String   @db.VarChar(100) // ID of the related entity
@@ -13,13 +92,15 @@ model FinancialLedgerRecord {
   recordedAt     DateTime @default(now())
   recordedBy     String?  @db.VarChar(100) // UserId of the actor
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  legalEntity LegalEntity? @relation(fields: [legalEntityId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, projectId])
+  @@index([legalEntityId])
   @@index([sourceId])
   @@index([recordedAt])
-    @@index([projectId])
+  @@index([projectId])
 
   @@map("financial_ledgers")
 }
@@ -33,6 +114,9 @@ model Expense {
   budgetItemId String?
   amount       Decimal  @db.Decimal(15, 2)
   currency     String   @default("USD") @db.VarChar(3)
+  baseCurrency String   @default("USD") @db.VarChar(3)
+  fxRate       Decimal  @default(1) @db.Decimal(18, 8)
+  baseAmount   Decimal  @default(0) @db.Decimal(15, 2)
   vendor       String?  @db.VarChar(255)
   description  String   @db.Text
   category     String   @db.VarChar(50)
@@ -507,8 +591,12 @@ model CheckRun {
   bankAccount   String? @db.VarChar(255) // Bank account identifier
 
   // Totals
-  totalItems  Int     @default(0)
-  totalAmount Decimal @default(0) @db.Decimal(15, 2)
+  totalItems   Int     @default(0)
+  totalAmount  Decimal @default(0) @db.Decimal(15, 2)
+  currency     String  @default("USD") @db.VarChar(3)
+  baseCurrency String  @default("USD") @db.VarChar(3)
+  fxRate       Decimal @default(1) @db.Decimal(18, 8)
+  baseAmount   Decimal @default(0) @db.Decimal(15, 2)
 
   // Status: draft → review → approved → processing → completed → void
   status String @default("draft") @db.VarChar(50)
