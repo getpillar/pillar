@@ -18,6 +18,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendConflict,
   sendForbidden,
   sendNoContent,
 } from "@/common/utils/response.util.js";
@@ -175,6 +176,14 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      if (result.error === "CLOSED_PERIOD") {
+        return sendConflict(
+          reply,
+          "ACCOUNTING_PERIOD_CLOSED",
+          result.message || "Accounting period is closed",
+        );
+      }
+
       return sendCreated(reply, result.data);
     },
   );
@@ -222,6 +231,14 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
           reply,
           "INVALID_BUDGET_ITEM",
           "Budget item does not belong to this project",
+        );
+      }
+
+      if (result.error === "CLOSED_PERIOD") {
+        return sendConflict(
+          reply,
+          "ACCOUNTING_PERIOD_CLOSED",
+          result.message || "Accounting period is closed",
         );
       }
 
@@ -308,6 +325,14 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
           "SOD_VIOLATION",
           result.message ||
             "Segregation of duties violation: creator cannot approve their own expense.",
+        );
+      }
+
+      if (result.error === "CLOSED_PERIOD") {
+        return sendConflict(
+          reply,
+          "ACCOUNTING_PERIOD_CLOSED",
+          result.message || "Accounting period is closed",
         );
       }
 
@@ -413,6 +438,14 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
           "SOD_VIOLATION",
           result.message ||
             "Segregation of duties violation: creator cannot approve their own expense.",
+        );
+      }
+
+      if (result.error === "CLOSED_PERIOD") {
+        return sendConflict(
+          reply,
+          "ACCOUNTING_PERIOD_CLOSED",
+          result.message || "Accounting period is closed",
         );
       }
 

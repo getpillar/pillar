@@ -172,6 +172,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      if (result.error === "CLOSED_PERIOD") {
+        return sendConflict(
+          reply,
+          "ACCOUNTING_PERIOD_CLOSED",
+          result.message || "Accounting period is closed.",
+        );
+      }
+
       return sendCreated(reply, result.data);
     },
   );
@@ -297,6 +305,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      if (result.error === "CLOSED_PERIOD") {
+        return sendConflict(
+          reply,
+          "ACCOUNTING_PERIOD_CLOSED",
+          result.message || "Accounting period is closed.",
+        );
+      }
+
       return sendSuccess(reply, result.data);
     },
   );
@@ -332,6 +348,13 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         if (result.error === "ITEM_NOT_FOUND") {
           return sendNotFound(reply, "Check run item");
         }
+        if (result.error === "CLOSED_PERIOD") {
+          return sendConflict(
+            reply,
+            "ACCOUNTING_PERIOD_CLOSED",
+            result.message || "Accounting period is closed.",
+          );
+        }
         return sendBadRequest(
           reply,
           "ALREADY_CLEARED",
@@ -364,6 +387,13 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await CheckRunService.clearAllCheckRunItems(id, tenantId);
 
       if ("error" in result) {
+        if (result.error === "CLOSED_PERIOD") {
+          return sendConflict(
+            reply,
+            "ACCOUNTING_PERIOD_CLOSED",
+            result.message || "Accounting period is closed.",
+          );
+        }
         return sendNotFound(reply, "Check run");
       }
 

@@ -6,6 +6,11 @@ import {
 } from "@pillar/shared";
 import { formatCsvRow } from "@/common/utils/csv.util.js";
 import { runWithDbTimeout } from "@/common/utils/db-timeout.util.js";
+import {
+  assertOpenAccountingPeriod,
+  resolveTransactionFxSnapshot,
+  type PeriodCheckDbClient,
+} from "@/modules/finance/domain/accounting-period.rules.js";
 
 const LEDGER_EXPORT_BATCH_SIZE = 500;
 const LEDGER_EXPORT_MAX_ROWS = 10_000;
@@ -137,6 +142,8 @@ export interface RecordLedgerEntryParams {
   description: string;
   metadata?: Prisma.InputJsonValue;
   recordedBy?: string;
+  postingDate?: Date | string;
+  fxRate?: number;
 }
 
 export interface GetProjectLedgerOptions {
@@ -165,16 +172,32 @@ export const ledgerService = {
       "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends"
     > = prisma,
   ) {
-    const resolvedCurrency =
-      normalizeCurrencyCode(params.currency) ||
-      (await resolveProjectCurrency(tx, params.tenantId, params.projectId));
+    const periodDb = tx as unknown as PeriodCheckDbClient;
+    const fxSnapshot = await resolveTransactionFxSnapshot(periodDb, {
+      tenantId: params.tenantId,
+      amount: params.amount,
+      currency: params.currency,
+      projectId: params.projectId,
+      postingDate: params.postingDate,
+      explicitFxRate: params.fxRate,
+    });
+
+    await assertOpenAccountingPeriod(periodDb, {
+      tenantId: params.tenantId,
+      postingDate: params.postingDate,
+      legalEntityId: fxSnapshot.legalEntityId,
+    });
 
     return tx.financialLedgerRecord.create({
       data: {
         tenantId: params.tenantId,
         projectId: params.projectId,
+        legalEntityId: fxSnapshot.legalEntityId,
         amount: MoneyDecimal.from(params.amount).toNumber(2),
-        currency: resolvedCurrency,
+        currency: fxSnapshot.currency,
+        baseCurrency: fxSnapshot.baseCurrency,
+        fxRate: fxSnapshot.fxRate,
+        baseAmount: fxSnapshot.baseAmount,
         entryType: params.entryType,
         sourceCategory: params.sourceCategory,
         sourceId: params.sourceId,
@@ -242,22 +265,47 @@ export const ledgerService = {
       }
     }
 
+    const periodDb = tx as unknown as PeriodCheckDbClient;
+    const preparedRows = await Promise.all(
+      entries.map(async (params) => {
+        const fxSnapshot = await resolveTransactionFxSnapshot(periodDb, {
+          tenantId: params.tenantId,
+          amount: params.amount,
+          currency: params.currency,
+          projectId: params.projectId,
+          postingDate: params.postingDate,
+          explicitFxRate: params.fxRate,
+        });
+        await assertOpenAccountingPeriod(periodDb, {
+          tenantId: params.tenantId,
+          postingDate: params.postingDate,
+          legalEntityId: fxSnapshot.legalEntityId,
+        });
+
+        return {
+          tenantId: params.tenantId,
+          projectId: params.projectId,
+          legalEntityId: fxSnapshot.legalEntityId,
+          amount: MoneyDecimal.from(params.amount).toNumber(2),
+          currency:
+            fxSnapshot.currency ||
+            projectCurrencyMap.get(`${params.tenantId}:${params.projectId}`) ||
+            "USD",
+          baseCurrency: fxSnapshot.baseCurrency,
+          fxRate: fxSnapshot.fxRate,
+          baseAmount: fxSnapshot.baseAmount,
+          entryType: params.entryType,
+          sourceCategory: params.sourceCategory,
+          sourceId: params.sourceId,
+          description: params.description,
+          metadata: params.metadata || Prisma.JsonNull,
+          recordedBy: params.recordedBy,
+        };
+      }),
+    );
+
     return tx.financialLedgerRecord.createMany({
-      data: entries.map((params) => ({
-        tenantId: params.tenantId,
-        projectId: params.projectId,
-        amount: MoneyDecimal.from(params.amount).toNumber(2),
-        currency:
-          normalizeCurrencyCode(params.currency) ||
-          projectCurrencyMap.get(`${params.tenantId}:${params.projectId}`) ||
-          "USD",
-        entryType: params.entryType,
-        sourceCategory: params.sourceCategory,
-        sourceId: params.sourceId,
-        description: params.description,
-        metadata: params.metadata || Prisma.JsonNull,
-        recordedBy: params.recordedBy,
-      })),
+      data: preparedRows,
     });
   },
 

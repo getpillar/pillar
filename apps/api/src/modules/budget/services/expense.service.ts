@@ -7,6 +7,11 @@ import {
   isExpenseEditable,
 } from "@/modules/budget/domain/expense.rules.js";
 import {
+  checkOpenAccountingPeriod,
+  resolveTransactionFxSnapshot,
+  type PeriodCheckDbClient,
+} from "@/modules/finance/domain/accounting-period.rules.js";
+import {
   resolveRestrictedProjectIds,
   resolveScopedProjectFilter,
   type ProjectAccessScope,
@@ -200,6 +205,30 @@ export const createExpense = async (params: CreateExpenseParams) => {
     return { error: "NOT_FOUND" as const };
   }
 
+  const periodDb = prisma as unknown as PeriodCheckDbClient;
+  const projectLegalEntityId =
+    (project as { legalEntityId?: string | null }).legalEntityId ?? null;
+  const periodCheck = await checkOpenAccountingPeriod(periodDb, {
+    tenantId,
+    postingDate: expenseDate,
+    legalEntityId: projectLegalEntityId,
+  });
+  if (!periodCheck.open) {
+    return {
+      error: "CLOSED_PERIOD" as const,
+      message: periodCheck.message,
+    };
+  }
+
+  const fxSnapshot = await resolveTransactionFxSnapshot(periodDb, {
+    tenantId,
+    amount,
+    currency: currency || project.currency || "USD",
+    projectId,
+    legalEntityId: projectLegalEntityId,
+    postingDate: expenseDate,
+  });
+
   if (budgetItemId) {
     const budgetItem = await prisma.budgetItem.findFirst({
       where: {
@@ -222,7 +251,10 @@ export const createExpense = async (params: CreateExpenseParams) => {
         amount: toMoneyNumber(amount, 2),
         description,
         category,
-        currency: currency || project.currency || "USD",
+        currency: fxSnapshot.currency,
+        baseCurrency: fxSnapshot.baseCurrency,
+        fxRate: fxSnapshot.fxRate,
+        baseAmount: fxSnapshot.baseAmount,
         vendor: vendor ?? null,
         receiptUrl: receiptUrl ?? null,
         tenantId,
@@ -273,6 +305,19 @@ export const updateExpense = async (
     };
   }
 
+  const targetDate = data.expenseDate ?? existing.expenseDate;
+  const periodDb = prisma as unknown as PeriodCheckDbClient;
+  const periodCheck = await checkOpenAccountingPeriod(periodDb, {
+    tenantId,
+    postingDate: targetDate,
+  });
+  if (!periodCheck.open) {
+    return {
+      error: "CLOSED_PERIOD" as const,
+      message: periodCheck.message,
+    };
+  }
+
   if (data.budgetItemId && data.budgetItemId !== existing.budgetItemId) {
     const budgetItem = await prisma.budgetItem.findFirst({
       where: {
@@ -302,6 +347,26 @@ export const updateExpense = async (
       typeof data.expenseDate === "string"
         ? new Date(data.expenseDate)
         : data.expenseDate;
+  }
+
+  if (
+    data.amount !== undefined ||
+    data.currency !== undefined ||
+    data.expenseDate !== undefined
+  ) {
+    const fxSnapshot = await resolveTransactionFxSnapshot(periodDb, {
+      tenantId,
+      amount: (data.amount ?? existing.amount) as Parameters<
+        typeof toMoneyNumber
+      >[0],
+      currency: data.currency ?? existing.currency,
+      projectId: existing.projectId,
+      postingDate: targetDate,
+    });
+    updateData.currency = fxSnapshot.currency;
+    updateData.baseCurrency = fxSnapshot.baseCurrency;
+    updateData.fxRate = fxSnapshot.fxRate;
+    updateData.baseAmount = fxSnapshot.baseAmount;
   }
 
   const expense = await runInTransaction(async (tx) => {
@@ -340,6 +405,20 @@ export const deleteExpense = async (id: string, tenantId: string) => {
     return { error: "NOT_FOUND" as const };
   }
 
+  const periodCheck = await checkOpenAccountingPeriod(
+    prisma as unknown as PeriodCheckDbClient,
+    {
+      tenantId,
+      postingDate: existing.expenseDate,
+    },
+  );
+  if (!periodCheck.open) {
+    return {
+      error: "CLOSED_PERIOD" as const,
+      message: periodCheck.message,
+    };
+  }
+
   await runInTransaction(async (tx) => {
     await tx.expense.updateMany({
       where: { id, tenantId, deletedAt: null },
@@ -368,6 +447,20 @@ export const approveExpense = async (
 
   if (!existing) {
     return { error: "NOT_FOUND" as const };
+  }
+
+  const periodCheck = await checkOpenAccountingPeriod(
+    prisma as unknown as PeriodCheckDbClient,
+    {
+      tenantId,
+      postingDate: existing.expenseDate,
+    },
+  );
+  if (!periodCheck.open) {
+    return {
+      error: "CLOSED_PERIOD" as const,
+      message: periodCheck.message,
+    };
   }
 
   const transitionCheck = validateExpenseTransition(

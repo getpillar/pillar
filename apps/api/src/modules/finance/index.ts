@@ -1,5 +1,6 @@
 export * from "@/modules/finance/routes/cashflow.routes.js";
 export * from "@/modules/finance/routes/check-run.routes.js";
+export * from "@/modules/finance/routes/enterprise-finance.routes.js";
 export * from "@/modules/finance/routes/finance.routes.js";
 export * from "@/modules/finance/routes/ledger.routes.js";
 export * from "@/modules/finance/routes/lien-waiver.routes.js";
@@ -8,6 +9,7 @@ export * from "@/modules/finance/routes/per-diem.routes.js";
 export * from "@/modules/finance/routes/retainage.routes.js";
 export * as CashflowService from "@/modules/finance/services/cashflow.service.js";
 export * as CheckRunService from "@/modules/finance/services/check-run.service.js";
+export * as EnterpriseFinanceService from "@/modules/finance/services/enterprise-finance.service.js";
 export * as LedgerService from "@/modules/finance/services/ledger.service.js";
 export { ledgerService } from "@/modules/finance/services/ledger.service.js";
 export * as LienWaiverService from "@/modules/finance/services/lien-waiver.service.js";
