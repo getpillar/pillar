@@ -159,7 +159,7 @@ model PurchaseOrder {
   updatedAt DateTime @updatedAt
 
   // Relations
-  project       Project                      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project       Project                      @relation(fields: [projectId], references: [id], onDelete: Restrict)
   vendor        Vendor?                      @relation(fields: [vendorId], references: [id])
   requester     User                         @relation("PORequester", fields: [requestedBy], references: [id])
   approvedBy    User?                        @relation("POApprover", fields: [approvedById], references: [id])
@@ -224,7 +224,7 @@ model PurchaseOrderItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
   deletedAt     DateTime?
 
   @@index([tenantId])
@@ -290,9 +290,9 @@ model VendorInvoice {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  project       Project                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project       Project                @relation(fields: [projectId], references: [id], onDelete: Restrict)
   vendor        Vendor?                @relation(fields: [vendorId], references: [id])
-  purchaseOrder PurchaseOrder          @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder          @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
   lineItems     VendorInvoiceLineItem[]
   discrepancies ReceivingDiscrepancy[]
 
@@ -322,7 +322,7 @@ model VendorInvoiceLineItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  vendorInvoice VendorInvoice @relation(fields: [vendorInvoiceId], references: [id], onDelete: Cascade)
+  vendorInvoice VendorInvoice @relation(fields: [vendorInvoiceId], references: [id], onDelete: Restrict)
 
   @@index([tenantId])
   @@index([vendorInvoiceId])
@@ -353,8 +353,8 @@ model ReceivingDiscrepancy {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  purchaseOrder PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  purchaseOrder PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
   vendorInvoice VendorInvoice? @relation(fields: [vendorInvoiceId], references: [id])
 
   @@index([tenantId, projectId])
