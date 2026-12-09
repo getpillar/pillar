@@ -62,6 +62,7 @@ describe("POST /api/v1/auth/register Membership Synchronization", () => {
           name: mockTenantName,
           slug: "acme-builders-inc",
           plan: "enterprise",
+          baseCurrency: "USD",
           settings: {},
           logoUrl: null,
           createdAt: new Date(),
