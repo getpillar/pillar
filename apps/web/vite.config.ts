@@ -35,6 +35,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2}"],
+        // Defer heavy optional Three.js WebGL bundle until a user opens the BIM Viewer
+        globIgnores: ["**/three-*.js"],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -67,6 +69,11 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules")) {
             if (id.includes("pdfjs-dist")) return "pdfjs";
+            if (
+              id.includes(`${path.sep}three${path.sep}`) ||
+              id.includes("/three/")
+            )
+              return "three";
             if (id.includes("recharts")) return "recharts";
             if (id.includes("leaflet") || id.includes("react-leaflet"))
               return "leaflet";
