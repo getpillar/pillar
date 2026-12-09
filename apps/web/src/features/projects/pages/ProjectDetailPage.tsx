@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { featureFlags } from "@/lib/feature-flags";
 import {
   ArrowLeft,
   MapPin,
@@ -211,7 +212,9 @@ export function ProjectDetailPage() {
           label: "Approval Bottlenecks",
         },
         { to: `/projects/${id}/submittals`, label: "Submittals Registry" },
-        { to: `/projects/${id}/bim`, label: "BIM 3D Model Viewer" },
+        ...(featureFlags.bimViewerEnabled
+          ? [{ to: `/projects/${id}/bim`, label: "BIM 3D Model Viewer" }]
+          : []),
       ],
     },
     {

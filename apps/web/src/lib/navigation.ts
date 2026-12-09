@@ -30,6 +30,8 @@ import {
   History,
 } from "lucide-react";
 
+import { featureFlags } from "@/lib/feature-flags";
+
 export const navGroups = [
   {
     label: "Operations",
@@ -39,7 +41,9 @@ export const navGroups = [
       { to: "/projects", icon: FolderKanban, label: "Projects" },
       { to: "/tasks", icon: Layers, label: "Tasks & WBS" },
       { to: "/properties", icon: Building2, label: "Properties" },
-      { to: "/bim", icon: Box, label: "BIM Viewer" },
+      ...(featureFlags.bimViewerEnabled
+        ? [{ to: "/bim", icon: Box, label: "BIM Viewer" }]
+        : []),
       { to: "/pillar-ai/cards", icon: Sparkles, label: "PillarAI Feed" },
       { to: "/daily-reports", icon: FileText, label: "Daily Reports" },
       { to: "/owner-reports", icon: Building2, label: "Owner Reports" },
