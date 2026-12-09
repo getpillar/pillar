@@ -280,6 +280,23 @@ export const createChangeOrder = async (
     return { error: "INVALID_BUDGET_ITEM" as const };
   }
 
+  if (
+    params.subcontractorId &&
+    typeof prisma?.subcontractor?.findFirst === "function"
+  ) {
+    const subcontractor = await prisma.subcontractor.findFirst({
+      where: {
+        id: params.subcontractorId,
+        tenantId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!subcontractor) {
+      return { error: "INVALID_SUBCONTRACTOR" as const };
+    }
+  }
+
   const changeOrder = await runInTransaction(async (tx) => {
     const coNumber = await generateSequence(
       tx,
@@ -314,6 +331,7 @@ export const createChangeOrder = async (
         specSection: params.specSection
           ? String(params.specSection)
           : undefined,
+        subcontractorId: params.subcontractorId ?? undefined,
         requestedBy: userId,
       },
     });
@@ -379,8 +397,25 @@ export const updateChangeOrder = async (
     return { error: "INVALID_STATE" as const };
   }
 
+  if (
+    typeof data.subcontractorId === "string" &&
+    typeof prisma?.subcontractor?.findFirst === "function"
+  ) {
+    const subcontractor = await prisma.subcontractor.findFirst({
+      where: {
+        id: data.subcontractorId,
+        tenantId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!subcontractor) {
+      return { error: "INVALID_SUBCONTRACTOR" as const };
+    }
+  }
+
   // Field allowlisting (H-2) to prevent mass assignment of sensitive/state fields
-  const updatePayload: Prisma.ChangeOrderUpdateInput = {};
+  const updatePayload: Prisma.ChangeOrderUncheckedUpdateManyInput = {};
 
   if (typeof data.title === "string") updatePayload.title = data.title;
   if (data.description !== undefined)
@@ -399,9 +434,7 @@ export const updateChangeOrder = async (
   if (data.specSection !== undefined)
     updatePayload.specSection = data.specSection;
   if (data.subcontractorId !== undefined) {
-    updatePayload.subcontractor = data.subcontractorId
-      ? { connect: { id: data.subcontractorId } }
-      : { disconnect: true };
+    updatePayload.subcontractorId = data.subcontractorId;
   }
 
   await prisma.changeOrder.updateMany({
@@ -463,45 +496,77 @@ export const submitChangeOrder = async (id: string, tenantId: string) => {
   return { data: updated };
 };
 
+type ApprovedChangeOrderPayload = Prisma.ChangeOrderGetPayload<{
+  include: {
+    requester: { select: { id: true; name: true } };
+    approvedBy: { select: { id: true; name: true } };
+    items: true;
+  };
+}>;
+
+export type ApproveChangeOrderResult =
+  | { data: ApprovedChangeOrderPayload | null; error?: undefined }
+  | { data?: undefined; error: "NOT_FOUND" }
+  | { data?: undefined; error: "CONFLICT" | "SOD_VIOLATION"; message: string };
+
 export const approveChangeOrder = async (
   id: string,
   tenantId: string,
   userId: string,
   data: { approvedCost?: number },
-) => {
-  const existing = await prisma.changeOrder.findFirst({
-    where: {
-      id,
+): Promise<ApproveChangeOrderResult> => {
+  const txResult = await runInTransaction(async (tx) => {
+    if (typeof tx.$queryRaw === "function") {
+      await tx.$queryRaw`
+        SELECT id FROM "change_orders"
+        WHERE id = ${id} AND "tenantId" = ${tenantId} AND "deletedAt" IS NULL
+        FOR UPDATE
+      `;
+    }
+
+    const existing = await tx.changeOrder.findFirst({
+      where: {
+        id,
+        tenantId,
+        deletedAt: null,
+      },
+      include: { items: { where: { deletedAt: null } } },
+    });
+
+    if (!existing) {
+      return { error: "NOT_FOUND" as const };
+    }
+
+    if (!["submitted", "under_review"].includes(existing.status)) {
+      return {
+        error: "CONFLICT" as const,
+        message: `Cannot approve change order in '${existing.status}' status. Change order must be submitted or under review.`,
+      };
+    }
+
+    const sodCheck = await checkSegregationOfDuties(tx, {
       tenantId,
-      status: { in: ["submitted", "under_review"] },
-      deletedAt: null,
-    },
-    include: { items: { where: { deletedAt: null } } },
-  });
+      domain: "changeOrders",
+      creatorId: existing.requestedBy,
+      approverId: userId,
+      amount: data.approvedCost ?? existing.estimatedCost ?? 0,
+      entityLabel: "change order",
+    });
 
-  if (!existing) {
-    return { error: "INVALID_STATE" as const };
-  }
+    if (!sodCheck.allowed) {
+      return {
+        error: "SOD_VIOLATION" as const,
+        message: sodCheck.message,
+      };
+    }
 
-  const sodCheck = await checkSegregationOfDuties(prisma, {
-    tenantId,
-    domain: "changeOrders",
-    creatorId: existing.requestedBy,
-    approverId: userId,
-    amount: data.approvedCost ?? existing.estimatedCost ?? 0,
-    entityLabel: "change order",
-  });
-
-  if (!sodCheck.allowed) {
-    return {
-      error: "SOD_VIOLATION" as const,
-      message: sodCheck.message,
-    };
-  }
-
-  await runInTransaction(async (tx) => {
-    await tx.changeOrder.updateMany({
-      where: { id, tenantId },
+    const updateResult = await tx.changeOrder.updateMany({
+      where: {
+        id,
+        tenantId,
+        status: { in: ["submitted", "under_review"] },
+        deletedAt: null,
+      },
       data: {
         status: "approved",
         approvedCost: data.approvedCost ?? existing.estimatedCost ?? 0,
@@ -511,18 +576,27 @@ export const approveChangeOrder = async (
       },
     });
 
-    for (const item of existing.items) {
+    if (!updateResult || updateResult.count === 0) {
+      return {
+        error: "CONFLICT" as const,
+        message: "Change order was already processed by a concurrent request.",
+      };
+    }
+
+    for (const item of existing.items ?? []) {
       if (item.budgetItemId) {
         await recalculateBudgetItemActualCost(tx, item.budgetItemId, tenantId);
       }
     }
 
-    // Sync total approved change orders into draft/submitted PaymentApplications
+    // Sync approved change orders strictly within the change order's subcontractor/contract scope
+    const coSubcontractorScope = existing.subcontractorId ?? null;
     const approvedCOs = await tx.changeOrder.aggregate({
       where: {
         projectId: existing.projectId,
         tenantId,
         status: "approved",
+        subcontractorId: coSubcontractorScope,
         deletedAt: null,
       },
       _sum: { approvedCost: true },
@@ -535,12 +609,17 @@ export const approveChangeOrder = async (
       where: {
         projectId: existing.projectId,
         tenantId,
+        subcontractorId: coSubcontractorScope,
         status: { in: ["draft", "submitted"] },
         deletedAt: null,
       },
     });
 
     for (const app of openApps) {
+      if ((app.subcontractorId ?? null) !== coSubcontractorScope) {
+        continue;
+      }
+
       const originalContractSumDec = MoneyDecimal.from(app.originalContractSum);
       const contractSumToDateDec = originalContractSumDec.plus(netChangeDec);
       const totalEarnedLessRetainageDec = MoneyDecimal.from(
@@ -561,7 +640,19 @@ export const approveChangeOrder = async (
         },
       });
     }
+
+    return { approved: true as const, error: undefined };
   });
+
+  if (txResult.error === "NOT_FOUND") {
+    return { error: "NOT_FOUND" as const };
+  }
+  if (txResult.error === "CONFLICT") {
+    return { error: "CONFLICT" as const, message: txResult.message };
+  }
+  if (txResult.error === "SOD_VIOLATION") {
+    return { error: "SOD_VIOLATION" as const, message: txResult.message };
+  }
 
   const updated = await prisma.changeOrder.findFirst({
     where: { id, tenantId, deletedAt: null },

@@ -30,6 +30,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendConflict,
   sendForbidden,
   sendNoContent,
 } from "@/common/utils/response.util.js";
@@ -199,6 +200,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
+      if (result.error === "INVALID_SUBCONTRACTOR") {
+        return sendBadRequest(
+          reply,
+          "INVALID_SUBCONTRACTOR",
+          "Subcontractor not found in this organization",
+        );
+      }
+
       request.log.info(
         {
           tenantId,
@@ -249,6 +258,14 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
           reply,
           "INVALID_STATE",
           "Only draft or submitted change orders can be edited",
+        );
+      }
+
+      if (result.error === "INVALID_SUBCONTRACTOR") {
+        return sendBadRequest(
+          reply,
+          "INVALID_SUBCONTRACTOR",
+          "Subcontractor not found in this organization",
         );
       }
 
@@ -330,11 +347,16 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         body,
       );
 
-      if (result.error === "INVALID_STATE") {
-        return sendBadRequest(
+      if (result.error === "NOT_FOUND") {
+        return sendNotFound(reply, "Change order");
+      }
+
+      if (result.error === "CONFLICT") {
+        return sendConflict(
           reply,
-          "INVALID_STATE",
-          "Change order not found or not in a reviewable status",
+          "CONFLICT",
+          result.message ||
+            "Change order is not in a reviewable status or was already processed",
         );
       }
 

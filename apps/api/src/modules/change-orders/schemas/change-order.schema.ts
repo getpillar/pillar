@@ -37,6 +37,7 @@ export const createChangeOrderSchema = z.object({
   scheduleImpact: z.boolean().optional(),
   drawingRef: z.string().max(255).optional(),
   specSection: z.string().max(100).optional(),
+  subcontractorId: z.string().uuid().nullable().optional(),
   items: z.array(changeOrderItemInputSchema).optional(),
 });
 

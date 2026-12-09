@@ -79,6 +79,7 @@ export interface CreateChangeOrderInput {
   scheduleImpact?: boolean;
   drawingRef?: string;
   specSection?: string;
+  subcontractorId?: string | null;
   items?: {
     category: string;
     description: string;

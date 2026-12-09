@@ -64,7 +64,13 @@ export const calculateNetChangeOrders = async (
       findMany?: (args: {
         where: Record<string, unknown>;
         select?: Record<string, unknown>;
-      }) => Promise<Array<{ approvedCost?: unknown; estimatedCost?: unknown }>>;
+      }) => Promise<
+        Array<{
+          approvedCost?: unknown;
+          estimatedCost?: unknown;
+          subcontractorId?: string | null;
+        }>
+      >;
       aggregate?: (args: {
         where: Record<string, unknown>;
         _sum?: Record<string, unknown>;
@@ -79,16 +85,14 @@ export const calculateNetChangeOrders = async (
     return 0;
   }
 
+  const scopedSubcontractorId = subcontractorId || null;
   const whereClause: Record<string, unknown> = {
     tenantId,
     projectId,
     status: "approved",
     deletedAt: null,
+    subcontractorId: scopedSubcontractorId,
   };
-
-  if (subcontractorId) {
-    whereClause.subcontractorId = subcontractorId;
-  }
 
   if (typeof db.changeOrder.findMany === "function") {
     const changeOrders = await db.changeOrder.findMany({
@@ -102,6 +106,13 @@ export const calculateNetChangeOrders = async (
     if (Array.isArray(changeOrders)) {
       let total = MoneyDecimal.zero();
       for (const co of changeOrders) {
+        if (
+          "subcontractorId" in co &&
+          co.subcontractorId !== undefined &&
+          (co.subcontractorId ?? null) !== scopedSubcontractorId
+        ) {
+          continue;
+        }
         const approved = MoneyDecimal.from(
           co.approvedCost as Parameters<typeof MoneyDecimal.from>[0],
         );

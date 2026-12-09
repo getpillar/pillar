@@ -118,7 +118,9 @@ describe("Cross-Module Notifications Wiring", () => {
           requestedBy: "user-contractor",
         } as any);
 
-      vi.mocked(prisma.changeOrder.update).mockResolvedValue({} as any);
+      vi.mocked(prisma.changeOrder.updateMany).mockResolvedValue({
+        count: 1,
+      } as any);
       vi.mocked(prisma.changeOrder.aggregate).mockResolvedValue({
         _sum: { approvedCost: 15000 },
       } as any);
