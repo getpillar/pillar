@@ -7,7 +7,33 @@ async function main() {
   console.log("Seeding database...");
 
   // 1. Clear existing data to ensure idempotency
+  // Financial, procurement, budget, compliance, and safety tables use ON DELETE RESTRICT
+  // on Project/Tenant/Parent relations, so delete child records in leaf-to-parent order first.
   console.log("Cleaning up old data...");
+  await prisma.vendorInvoiceLineItem.deleteMany({});
+  await prisma.receivingDiscrepancy.deleteMany({});
+  await prisma.vendorInvoice.deleteMany({});
+  await prisma.purchaseOrderItem.deleteMany({});
+  await prisma.purchaseOrder.deleteMany({});
+  await prisma.paymentApplicationLineItem.deleteMany({});
+  await prisma.paymentApplication.deleteMany({});
+  await prisma.retainageRelease.deleteMany({});
+  await prisma.retainageRecord.deleteMany({});
+  await prisma.checkRunItem.deleteMany({});
+  await prisma.checkRun.deleteMany({});
+  await prisma.perDiemRecord.deleteMany({});
+  await prisma.lienWaiver.deleteMany({});
+  await prisma.financialLedgerRecord.deleteMany({});
+  await prisma.expense.deleteMany({});
+  await prisma.changeOrderItem.deleteMany({});
+  await prisma.changeOrder.deleteMany({});
+  await prisma.budgetTransfer.deleteMany({});
+  await prisma.budgetItem.deleteMany({});
+  await prisma.insuranceCertificate.deleteMany({});
+  await prisma.toolBoxTalkAttendee.deleteMany({});
+  await prisma.toolBoxTalk.deleteMany({});
+  await prisma.safetyIncident.deleteMany({});
+  await prisma.safetyRiskSnapshot.deleteMany({});
   await prisma.tenant.deleteMany({});
   await prisma.user.deleteMany({});
 
