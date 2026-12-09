@@ -13,6 +13,11 @@ import {
   resolveRestrictedProjectIds,
   type ProjectAccessScope,
 } from "@/plugins/rbac.plugin.js";
+import {
+  checkOpenAccountingPeriod,
+  resolveTransactionFxSnapshot,
+  type PeriodCheckDbClient,
+} from "@/modules/finance/domain/accounting-period.rules.js";
 
 /**
  * Resolves the distinct project IDs referenced by check run items via their source records.
@@ -254,6 +259,18 @@ export const createCheckRun = async (params: {
 }) => {
   const { tenantId, userId } = params;
 
+  const periodDb = prisma as unknown as PeriodCheckDbClient;
+  const periodCheck = await checkOpenAccountingPeriod(periodDb, {
+    tenantId,
+    postingDate: params.runDate,
+  });
+  if (!periodCheck.open) {
+    return {
+      error: "CLOSED_PERIOD" as const,
+      message: periodCheck.message,
+    };
+  }
+
   // Single-active-draft constraint: Check if a draft check run already exists for this tenant
   const existingDraft = await prisma.checkRun.findFirst({
     where: {
@@ -294,6 +311,17 @@ export const createCheckRun = async (params: {
         3,
       );
 
+      const fxSnapshot = await resolveTransactionFxSnapshot(
+        tx as unknown as PeriodCheckDbClient,
+        {
+          tenantId,
+          amount: 0,
+          currency:
+            typeof params.currency === "string" ? params.currency : undefined,
+          postingDate: params.runDate,
+        },
+      );
+
       return tx.checkRun.create({
         data: {
           tenantId,
@@ -302,6 +330,10 @@ export const createCheckRun = async (params: {
           runDate: new Date(params.runDate),
           paymentMethod: params.paymentMethod,
           bankAccount: params.bankAccount,
+          currency: fxSnapshot.currency,
+          baseCurrency: fxSnapshot.baseCurrency,
+          fxRate: fxSnapshot.fxRate,
+          baseAmount: 0,
           notes: params.notes,
           createdBy: userId,
         },
@@ -761,6 +793,20 @@ export const processCheckRun = async (id: string, tenantId: string) => {
       return { error: "INVALID_STATE" as const };
     }
 
+    const periodCheck = await checkOpenAccountingPeriod(
+      tx as unknown as PeriodCheckDbClient,
+      {
+        tenantId,
+        postingDate: run.runDate,
+      },
+    );
+    if (!periodCheck.open) {
+      return {
+        error: "CLOSED_PERIOD" as const,
+        message: periodCheck.message,
+      };
+    }
+
     const isCheck = run.paymentMethod === "check";
     const nextStatus = isCheck ? "processing" : "completed";
 
@@ -837,6 +883,20 @@ export const clearCheckRunItem = async (
     };
   }
 
+  const periodCheck = await checkOpenAccountingPeriod(
+    prisma as unknown as PeriodCheckDbClient,
+    {
+      tenantId,
+      postingDate: checkRun.runDate,
+    },
+  );
+  if (!periodCheck.open) {
+    return {
+      error: "CLOSED_PERIOD" as const,
+      message: periodCheck.message,
+    };
+  }
+
   const jobsToEnqueue: ClearanceQueueJob[] = [];
 
   const result = await runInTransaction(async (tx) => {
@@ -902,6 +962,20 @@ export const clearAllCheckRunItems = async (
   });
   if (!checkRun) {
     return { error: "NOT_FOUND" as const };
+  }
+
+  const periodCheck = await checkOpenAccountingPeriod(
+    prisma as unknown as PeriodCheckDbClient,
+    {
+      tenantId,
+      postingDate: checkRun.runDate,
+    },
+  );
+  if (!periodCheck.open) {
+    return {
+      error: "CLOSED_PERIOD" as const,
+      message: periodCheck.message,
+    };
   }
 
   const jobsToEnqueue: ClearanceQueueJob[] = [];

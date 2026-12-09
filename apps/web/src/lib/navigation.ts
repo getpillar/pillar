@@ -82,6 +82,11 @@ export const navGroups = [
       { to: "/analytics/evm", icon: TrendingUp, label: "Earned Value (EVM)" },
       { to: "/finance/ledger", icon: BookOpen, label: "Financial Ledger" },
       { to: "/finance/cash-flow", icon: DollarSign, label: "Cash Flow" },
+      {
+        to: "/finance/consolidation",
+        icon: Building2,
+        label: "Consolidation & FX",
+      },
       { to: "/equipment", icon: HardHat, label: "Equipment" },
       { to: "/documents", icon: FolderOpen, label: "Documents" },
       {

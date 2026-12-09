@@ -59,7 +59,11 @@ describe("Ledger Service", () => {
       expect(prisma.financialLedgerRecord.create).toHaveBeenCalledWith({
         data: {
           ...params,
+          legalEntityId: null,
           currency: "USD",
+          baseCurrency: "USD",
+          fxRate: 1,
+          baseAmount: 500.5,
           metadata: "JsonNull", // Default Prisma.JsonNull
           recordedBy: undefined,
         },

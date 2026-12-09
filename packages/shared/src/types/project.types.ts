@@ -18,6 +18,7 @@ export type ProjectStatus =
 export interface Project {
   id: string;
   tenantId: string;
+  legalEntityId?: string | null;
   name: string;
   description?: string | null;
   projectType?: ProjectType | null;

@@ -11,7 +11,12 @@ import {
 } from "@/plugins/tenant.plugin.js";
 import { requireRoles } from "@/plugins/rbac.plugin.js";
 import { Role } from "@pillar/shared";
-import { sendCreated, sendSuccess } from "@/common/utils/response.util.js";
+import {
+  sendCreated,
+  sendConflict,
+  sendSuccess,
+} from "@/common/utils/response.util.js";
+import { ClosedPeriodError } from "@/modules/finance/domain/accounting-period.rules.js";
 import { projectIdParamSchema } from "@/common/schemas/common.schema.js";
 
 const ledgerQuerySchema = z.object({
@@ -54,6 +59,8 @@ const createLedgerEntrySchema = z.object({
   sourceId: z.string().optional(),
   description: z.string().min(1, "Description is required"),
   metadata: z.record(z.unknown()).optional(),
+  postingDate: z.string().optional(),
+  fxRate: z.number().positive().optional(),
 });
 
 const ledgerTags = ["Finance", "Ledger"];
@@ -108,20 +115,29 @@ export const ledgerRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const record = await ledgerService.recordEntry({
-        tenantId,
-        projectId,
-        amount: body.amount,
-        currency: body.currency,
-        entryType: body.entryType,
-        sourceCategory: body.sourceCategory,
-        sourceId: body.sourceId || `ADJ-${Date.now()}`,
-        description: body.description,
-        metadata: (body.metadata as Prisma.InputJsonValue) || undefined,
-        recordedBy: userId,
-      });
+      try {
+        const record = await ledgerService.recordEntry({
+          tenantId,
+          projectId,
+          amount: body.amount,
+          currency: body.currency,
+          entryType: body.entryType,
+          sourceCategory: body.sourceCategory,
+          sourceId: body.sourceId || `ADJ-${Date.now()}`,
+          description: body.description,
+          metadata: (body.metadata as Prisma.InputJsonValue) || undefined,
+          recordedBy: userId,
+          postingDate: body.postingDate,
+          fxRate: body.fxRate,
+        });
 
-      return sendCreated(reply, record);
+        return sendCreated(reply, record);
+      } catch (err) {
+        if (err instanceof ClosedPeriodError) {
+          return sendConflict(reply, err.code, err.message);
+        }
+        throw err;
+      }
     },
   );
 
