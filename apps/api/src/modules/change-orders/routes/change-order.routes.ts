@@ -30,6 +30,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendForbidden,
   sendNoContent,
 } from "@/common/utils/response.util.js";
 
@@ -334,6 +335,15 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
           reply,
           "INVALID_STATE",
           "Change order not found or not in a reviewable status",
+        );
+      }
+
+      if (result.error === "SOD_VIOLATION") {
+        return sendForbidden(
+          reply,
+          "SOD_VIOLATION",
+          result.message ||
+            "Segregation of duties violation: requester cannot approve their own change order.",
         );
       }
 

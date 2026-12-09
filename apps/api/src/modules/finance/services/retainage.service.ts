@@ -1,16 +1,79 @@
 import { runInTransaction, prisma } from "@pillar/database";
 import {
   MoneyDecimal,
+  ReleaseConditionSchema,
   formatMoneyFixed,
   toMoneyNumber,
   type DecimalInput,
+  type ReleaseCondition,
 } from "@pillar/shared";
 import { cacheService } from "@/plugins/cache.plugin.js";
+import { checkSegregationOfDuties } from "@/common/services/financial-controls.service.js";
 import {
   resolveRestrictedProjectIds,
   resolveScopedProjectFilter,
   type ProjectAccessScope,
 } from "@/plugins/rbac.plugin.js";
+
+export interface NormalizedReleaseCondition {
+  condition: string;
+  met: boolean;
+  metAt?: string;
+}
+
+export interface RequestRetainageReleaseInput {
+  releaseAmount: DecimalInput;
+  releaseDate: string | Date;
+  releaseReason: string;
+  notes?: string;
+  conditions?: Array<ReleaseCondition | string>;
+}
+
+/**
+ * Normalizes retainage release conditions into the canonical
+ * `{ condition: string, met: boolean, metAt?: string }[]` structure.
+ * Legacy bare string entries fail closed with `met: false` so they cannot
+ * silently bypass condition enforcement.
+ */
+function normalizeReleaseConditions(
+  rawConditions: unknown,
+): NormalizedReleaseCondition[] {
+  if (!Array.isArray(rawConditions)) {
+    return [];
+  }
+
+  const normalized: NormalizedReleaseCondition[] = [];
+  for (const item of rawConditions) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed) {
+        normalized.push({ condition: trimmed, met: false });
+      }
+      continue;
+    }
+
+    const parsed = ReleaseConditionSchema.safeParse(item);
+    if (!parsed.success) {
+      continue;
+    }
+
+    const { condition, met, metAt } = parsed.data;
+    const metAtIso =
+      metAt instanceof Date
+        ? metAt.toISOString()
+        : typeof metAt === "string" && metAt.trim() !== ""
+          ? metAt
+          : undefined;
+
+    normalized.push({
+      condition,
+      met,
+      ...(metAtIso !== undefined ? { metAt: metAtIso } : {}),
+    });
+  }
+
+  return normalized;
+}
 
 export const getProjectRetainageRecords = async (
   projectId: string,
@@ -128,7 +191,7 @@ export const requestRetainageRelease = async (
   id: string,
   tenantId: string,
   userId: string,
-  data: Record<string, unknown>,
+  data: RequestRetainageReleaseInput,
 ) => {
   return await runInTransaction(async (tx) => {
     const lock = await tx.$queryRaw<{ id: string }[]>`
@@ -138,7 +201,7 @@ export const requestRetainageRelease = async (
     `;
 
     if (!lock || lock.length === 0) {
-      return { error: "NOT_FOUND" };
+      return { error: "NOT_FOUND" as const };
     }
 
     const record = await tx.retainageRecord.findUnique({
@@ -146,7 +209,7 @@ export const requestRetainageRelease = async (
     });
 
     if (!record || record.deletedAt) {
-      return { error: "NOT_FOUND" };
+      return { error: "NOT_FOUND" as const };
     }
 
     const pendingReleases = await tx.retainageRelease.aggregate({
@@ -157,35 +220,70 @@ export const requestRetainageRelease = async (
     const totalPending = MoneyDecimal.from(
       pendingReleases._sum.releaseAmount,
     ).round(2);
-    const requestedAmount = MoneyDecimal.from(
-      data.releaseAmount as DecimalInput,
-    ).round(2);
+    const requestedAmount = MoneyDecimal.from(data.releaseAmount).round(2);
     const balanceHeld = MoneyDecimal.from(record.balanceHeld).round(2);
 
     if (requestedAmount.plus(totalPending).gt(balanceHeld)) {
       return {
-        error: "INSUFFICIENT_BALANCE",
+        error: "INSUFFICIENT_BALANCE" as const,
         message:
           "Requested release amount plus pending releases exceeds available retainage balance held",
       };
     }
+
+    const normalizedConditions = normalizeReleaseConditions(data.conditions);
 
     const release = await tx.retainageRelease.create({
       data: {
         tenantId,
         retainageRecordId: id,
         releaseAmount: requestedAmount.toNumber(2),
-        releaseDate: new Date(data.releaseDate as string),
+        releaseDate:
+          data.releaseDate instanceof Date
+            ? data.releaseDate
+            : new Date(data.releaseDate),
         releaseReason: String(data.releaseReason),
         status: "pending",
         requestedBy: userId,
         notes: data.notes ? String(data.notes) : undefined,
-        conditions: data.conditions ? (data.conditions as string[]) : [],
+        conditions: normalizedConditions.map((c) => ({ ...c })),
       },
     });
 
     return { data: release };
   });
+};
+
+export const updateRetainageReleaseConditions = async (
+  releaseId: string,
+  tenantId: string,
+  conditions: ReleaseCondition[],
+) => {
+  const release = await prisma.retainageRelease.findUnique({
+    where: { id: releaseId, tenantId },
+  });
+
+  if (!release || release.deletedAt) {
+    return { error: "NOT_FOUND" as const };
+  }
+
+  if (release.status !== "pending") {
+    return {
+      error: "BAD_REQUEST" as const,
+      message: "Conditions can only be updated while release is pending.",
+    };
+  }
+
+  const normalizedConditions = normalizeReleaseConditions(conditions);
+
+  const updated = await prisma.retainageRelease.update({
+    where: { id: releaseId },
+    data: {
+      conditions: normalizedConditions.map((c) => ({ ...c })),
+    },
+  });
+
+  return { data: updated };
 };
 
 export const approveRetainageRelease = async (
@@ -205,6 +303,22 @@ export const approveRetainageRelease = async (
 
     if (release.status !== "pending") {
       return { error: "BAD_REQUEST" as const };
+    }
+
+    const sodCheck = await checkSegregationOfDuties(tx, {
+      tenantId,
+      domain: "payouts",
+      creatorId: release.requestedBy,
+      approverId: userId,
+      amount: release.releaseAmount,
+      entityLabel: "retainage release",
+    });
+
+    if (!sodCheck.allowed) {
+      return {
+        error: "SOD_VIOLATION" as const,
+        message: sodCheck.message,
+      };
     }
 
     // Lock parent RetainageRecord for update to prevent concurrent balance calculation race conditions
@@ -227,8 +341,7 @@ export const approveRetainageRelease = async (
     }
 
     // Enforce Release Condition Validation (e.g. Lien waivers, final inspections, punch list)
-    const conditions =
-      (release.conditions as Array<{ condition: string; met: boolean }>) || [];
+    const conditions = normalizeReleaseConditions(release.conditions);
     const unmet = conditions.filter((c) => !c.met).map((c) => c.condition);
 
     if (unmet.length > 0 && !bypassConditions) {
@@ -293,7 +406,10 @@ export const approveRetainageRelease = async (
         unmetConditions: result.unmetConditions,
       };
     }
-    if (result.error === "INSUFFICIENT_BALANCE") {
+    if (
+      result.error === "INSUFFICIENT_BALANCE" ||
+      result.error === "SOD_VIOLATION"
+    ) {
       return {
         error: result.error,
         message: result.message,

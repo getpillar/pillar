@@ -18,6 +18,7 @@ vi.mock("@/modules/finance/services/retainage.service.js", () => ({
   getRetainageRecordById: vi.fn(),
   createRetainageRecord: vi.fn(),
   requestRetainageRelease: vi.fn(),
+  updateRetainageReleaseConditions: vi.fn(),
   approveRetainageRelease: vi.fn(),
   markRetainageReleasePaid: vi.fn(),
 }));
@@ -578,6 +579,56 @@ describe("Retainage Routes — Tenant, Auth, Schema Validation & CRUD", () => {
         mockUserId,
         true,
       );
+    });
+
+    it("returns 403 SOD_VIOLATION when requester attempts self-approval", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentRole = Role.Admin;
+
+      vi.mocked(RetainageService.approveRetainageRelease).mockResolvedValueOnce(
+        {
+          error: "SOD_VIOLATION",
+          message:
+            "Segregation of duties violation: the creator/requester of this retainage release cannot approve it.",
+        } as any,
+      );
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/retainage/releases/${mockReleaseId}/approve`,
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe("SOD_VIOLATION");
+    });
+  });
+
+  describe("PATCH /retainage/releases/:releaseId/conditions", () => {
+    it("updates conditions for pending release", async () => {
+      currentTenantId = mockTenantId;
+      currentUserId = mockUserId;
+      currentRole = Role.Manager;
+
+      const updatedConditions = [
+        { condition: "Lien Waiver Received", met: true },
+      ];
+      vi.mocked(
+        RetainageService.updateRetainageReleaseConditions,
+      ).mockResolvedValueOnce({
+        data: { id: mockReleaseId, conditions: updatedConditions } as any,
+      });
+
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/retainage/releases/${mockReleaseId}/conditions`,
+        payload: { conditions: updatedConditions },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(
+        RetainageService.updateRetainageReleaseConditions,
+      ).toHaveBeenCalledWith(mockReleaseId, mockTenantId, updatedConditions);
     });
   });
 

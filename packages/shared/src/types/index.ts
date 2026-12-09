@@ -30,6 +30,7 @@ export * from "./bim.types";
 export * from "./compliance.types";
 export * from "./erp-integration.types";
 export * from "./retainage.types";
+export * from "./finance-controls.types";
 export * from "./check-run.types";
 export * from "./change-order.types";
 export * from "./per-diem.types";

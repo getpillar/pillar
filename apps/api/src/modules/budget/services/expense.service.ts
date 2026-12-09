@@ -1,6 +1,7 @@
 import { runInTransaction, prisma } from "@pillar/database";
 import { MoneyDecimal, toMoneyNumber } from "@pillar/shared";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
+import { checkSegregationOfDuties } from "@/common/services/financial-controls.service.js";
 import {
   validateExpenseTransition,
   isExpenseEditable,
@@ -377,6 +378,22 @@ export const approveExpense = async (
     return {
       error: "INVALID_TRANSITION" as const,
       message: transitionCheck.error || `Expense is already ${existing.status}`,
+    };
+  }
+
+  const sodCheck = await checkSegregationOfDuties(prisma, {
+    tenantId,
+    domain: "expenses",
+    creatorId: existing.createdBy,
+    approverId: userId,
+    amount: existing.amount,
+    entityLabel: "expense",
+  });
+
+  if (!sodCheck.allowed) {
+    return {
+      error: "SOD_VIOLATION" as const,
+      message: sodCheck.message,
     };
   }
 

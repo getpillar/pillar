@@ -25,7 +25,7 @@ export const ReleaseStatusSchema = z.enum([
 export type ReleaseStatus = z.infer<typeof ReleaseStatusSchema>;
 
 export const ReleaseConditionSchema = z.object({
-  condition: z.string(),
+  condition: z.string().min(1),
   met: z.boolean(),
   metAt: z.union([z.string(), z.date()]).optional(),
 });
@@ -75,7 +75,7 @@ export interface RetainageReleaseDTO {
   paidAt: Date | string | null;
   checkNumber: string | null;
 
-  conditions: unknown; // ReleaseCondition[]
+  conditions: ReleaseCondition[];
   notes: string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -112,6 +112,13 @@ export const RequestRetainageReleaseSchema = z.object({
 });
 export type RequestRetainageReleasePayload = z.infer<
   typeof RequestRetainageReleaseSchema
+>;
+
+export const UpdateRetainageReleaseConditionsSchema = z.object({
+  conditions: z.array(ReleaseConditionSchema),
+});
+export type UpdateRetainageReleaseConditionsPayload = z.infer<
+  typeof UpdateRetainageReleaseConditionsSchema
 >;
 
 export const UpdateRetainageReleaseSchema = z.object({

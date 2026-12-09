@@ -203,6 +203,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         return sendNotFound(reply, "Check run");
       }
 
+      if (result.error === "INVALID_STATE") {
+        return sendConflict(
+          reply,
+          "INVALID_STATE",
+          result.message || "Items can only be added to a draft check run.",
+        );
+      }
+
       return sendCreated(reply, result.data);
     },
   );
@@ -234,6 +242,23 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Check run");
+      }
+
+      if (result.error === "INVALID_STATE") {
+        return sendConflict(
+          reply,
+          "INVALID_STATE",
+          "Check run must be in draft or review status to be approved.",
+        );
+      }
+
+      if (result.error === "SOD_VIOLATION") {
+        return sendForbidden(
+          reply,
+          "SOD_VIOLATION",
+          result.message ||
+            "Segregation of duties violation: creator cannot approve their own check run.",
+        );
       }
 
       return sendSuccess(reply, result.data);
@@ -372,6 +397,14 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Check run or item");
+      }
+
+      if (result.error === "INVALID_STATE") {
+        return sendConflict(
+          reply,
+          "INVALID_STATE",
+          result.message || "Items can only be removed from a draft check run.",
+        );
       }
 
       return sendSuccess(reply, null);
