@@ -237,11 +237,14 @@ describe("Check Run Service (Task H-4: Batch Item Processing & Single Active Dra
           id: "cr-1",
           tenantId,
           status: "draft",
+          createdBy: "creator-1",
+          totalAmount: 1000,
         })
         .mockResolvedValueOnce({
           id: "cr-1",
           tenantId,
           status: "approved",
+          createdBy: "creator-1",
           approvedBy: userId,
         });
       mockTx.checkRun.updateMany.mockResolvedValue({ count: 1 });
@@ -251,7 +254,12 @@ describe("Check Run Service (Task H-4: Batch Item Processing & Single Active Dra
         data: expect.objectContaining({ status: "approved" }),
       });
       expect(mockTx.checkRun.updateMany).toHaveBeenCalledWith({
-        where: { id: "cr-1", tenantId, deletedAt: null },
+        where: {
+          id: "cr-1",
+          tenantId,
+          status: { in: ["draft", "review"] },
+          deletedAt: null,
+        },
         data: expect.objectContaining({
           status: "approved",
           approvedBy: userId,
@@ -438,33 +446,51 @@ describe("Check Run Service (Task H-4: Batch Item Processing & Single Active Dra
 
   describe("deleteCheckRunItem", () => {
     it("returns NOT_FOUND if check run does not exist for tenant", async () => {
-      vi.mocked(prisma.checkRun.findFirst).mockResolvedValue(null);
+      mockTx.checkRun.findFirst.mockResolvedValue(null);
 
       const result = await deleteCheckRunItem("cr-1", "item-1", tenantId);
       expect(result).toEqual({ error: "NOT_FOUND" });
     });
 
-    it("returns NOT_FOUND if item does not exist for tenant check run", async () => {
-      vi.mocked(prisma.checkRun.findFirst).mockResolvedValue({
+    it("returns INVALID_STATE if check run is not in draft status", async () => {
+      mockTx.checkRun.findFirst.mockResolvedValue({
         id: "cr-1",
         tenantId,
-      } as any);
-      vi.mocked(prisma.checkRunItem.findFirst).mockResolvedValue(null);
+        status: "approved",
+      });
+
+      const result = await deleteCheckRunItem("cr-1", "item-1", tenantId);
+      expect(result).toEqual({
+        error: "INVALID_STATE",
+        message: expect.stringContaining(
+          "Only draft check runs can be modified",
+        ),
+      });
+    });
+
+    it("returns NOT_FOUND if item does not exist for tenant check run", async () => {
+      mockTx.checkRun.findFirst.mockResolvedValue({
+        id: "cr-1",
+        tenantId,
+        status: "draft",
+      });
+      mockTx.checkRunItem.findFirst.mockResolvedValue(null);
 
       const result = await deleteCheckRunItem("cr-1", "item-missing", tenantId);
       expect(result).toEqual({ error: "NOT_FOUND" });
     });
 
     it("soft deletes item and updates check run totals", async () => {
-      vi.mocked(prisma.checkRun.findFirst).mockResolvedValue({
+      mockTx.checkRun.findFirst.mockResolvedValue({
         id: "cr-1",
         tenantId,
-      } as any);
-      vi.mocked(prisma.checkRunItem.findFirst).mockResolvedValue({
+        status: "draft",
+      });
+      mockTx.checkRunItem.findFirst.mockResolvedValue({
         id: "item-1",
         checkRunId: "cr-1",
         tenantId,
-      } as any);
+      });
 
       mockTx.checkRunItem.findMany.mockResolvedValue([
         { id: "item-2", amount: 1500 },
@@ -479,7 +505,7 @@ describe("Check Run Service (Task H-4: Batch Item Processing & Single Active Dra
         data: { deletedAt: expect.any(Date) },
       });
       expect(mockTx.checkRun.updateMany).toHaveBeenCalledWith({
-        where: { id: "cr-1", tenantId, deletedAt: null },
+        where: { id: "cr-1", tenantId, status: "draft", deletedAt: null },
         data: { totalItems: 1, totalAmount: 1500 },
       });
     });
