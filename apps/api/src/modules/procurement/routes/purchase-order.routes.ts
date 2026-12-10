@@ -480,6 +480,7 @@ export const purchaseOrderRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
         userId,
         body,
+        request.userRole,
       );
 
       if ("error" in result && typeof result.error === "string") {

@@ -7,6 +7,7 @@ export * from "@/modules/finance/routes/lien-waiver.routes.js";
 export * from "@/modules/finance/routes/payment-applications.routes.js";
 export * from "@/modules/finance/routes/per-diem.routes.js";
 export * from "@/modules/finance/routes/retainage.routes.js";
+export * from "@/modules/finance/routes/tax-and-approvals.routes.js";
 export * as CashflowService from "@/modules/finance/services/cashflow.service.js";
 export * as CheckRunService from "@/modules/finance/services/check-run.service.js";
 export * as EnterpriseFinanceService from "@/modules/finance/services/enterprise-finance.service.js";
@@ -16,3 +17,4 @@ export * as LienWaiverService from "@/modules/finance/services/lien-waiver.servi
 export * as PaymentApplicationService from "@/modules/finance/services/payment-application.service.js";
 export * as PerDiemService from "@/modules/finance/services/per-diem.service.js";
 export * as RetainageService from "@/modules/finance/services/retainage.service.js";
+export * as TaxAndApprovalsService from "@/modules/finance/services/tax-and-approvals.service.js";

@@ -10,6 +10,10 @@ import { reportsQueue } from "@/common/queues.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 import { checkSegregationOfDuties } from "@/common/services/financial-controls.service.js";
 import {
+  evaluateOrAdvanceApprovalMatrix,
+  type ApprovalMatrixDbClient,
+} from "@/common/services/approval-matrix.service.js";
+import {
   resolveRestrictedProjectIds,
   type ProjectAccessScope,
 } from "@/plugins/rbac.plugin.js";
@@ -436,6 +440,7 @@ export const approveCheckRun = async (
   id: string,
   tenantId: string,
   userId: string,
+  approverRole?: string,
 ) => {
   const result = await runInTransaction(async (tx) => {
     if (typeof tx.$queryRaw === "function") {
@@ -470,6 +475,44 @@ export const approveCheckRun = async (
       return {
         error: "SOD_VIOLATION" as const,
         message: sodCheck.message,
+      };
+    }
+
+    const evaluatedAmount =
+      toMoneyNumber(run.baseAmount, 2) > 0 ? run.baseAmount : run.totalAmount;
+    const matrixResult = await evaluateOrAdvanceApprovalMatrix(
+      tx as unknown as ApprovalMatrixDbClient,
+      {
+        tenantId,
+        entityType: "CHECK_RUN",
+        entityId: id,
+        amount: evaluatedAmount,
+        currency: run.currency,
+        requestedBy: run.createdBy,
+        approverId: userId,
+        approverRole,
+      },
+    );
+
+    if (matrixResult.status === "SOD_VIOLATION") {
+      return {
+        error: "SOD_VIOLATION" as const,
+        message: matrixResult.message,
+      };
+    }
+    if (matrixResult.status === "ROLE_REQUIRED") {
+      return {
+        error: "APPROVAL_ROLE_REQUIRED" as const,
+        message: matrixResult.message,
+      };
+    }
+    if (matrixResult.status === "PENDING_NEXT_STEP") {
+      return {
+        data: {
+          ...run,
+          approvalStatus: "PENDING_NEXT_STEP" as const,
+          approvalRequest: matrixResult.approvalRequest,
+        },
       };
     }
 

@@ -246,6 +246,7 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         id,
         tenantId,
         userId,
+        request.userRole,
       );
 
       if (result.error === "NOT_FOUND") {
@@ -260,10 +261,13 @@ export const checkRunRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      if (result.error === "SOD_VIOLATION") {
+      if (
+        result.error === "SOD_VIOLATION" ||
+        result.error === "APPROVAL_ROLE_REQUIRED"
+      ) {
         return sendForbidden(
           reply,
-          "SOD_VIOLATION",
+          result.error,
           result.message ||
             "Segregation of duties violation: creator cannot approve their own check run.",
         );

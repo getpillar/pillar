@@ -18,6 +18,7 @@ import {
   sendCreated,
   sendNotFound,
   sendBadRequest,
+  sendForbidden,
 } from "@/common/utils/response.util.js";
 import {
   paginationQuerySchema,
@@ -196,6 +197,7 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
           parsedBody.status,
           userId,
           parsedBody,
+          request.userRole,
         );
 
       if (result.error === "NOT_FOUND") {
@@ -204,6 +206,17 @@ export const paymentApplicationRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (result.error === "SUBCONTRACTOR_NOT_FOUND") {
         return sendNotFound(reply, "Subcontractor");
+      }
+
+      if (
+        result.error === "SOD_VIOLATION" ||
+        result.error === "APPROVAL_ROLE_REQUIRED"
+      ) {
+        return sendForbidden(
+          reply,
+          result.error,
+          result.message || "Insufficient approval authorization",
+        );
       }
 
       if (result.error) {

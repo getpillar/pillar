@@ -1,5 +1,6 @@
 import { prisma, runInTransaction } from "@pillar/database";
 import {
+  MoneyDecimal,
   percentOfMoney,
   toMoneyNumber,
   type CreatePurchaseOrderInput,
@@ -11,6 +12,19 @@ import { reportsQueue } from "@/common/queues.js";
 import { generateSequence } from "@/common/utils/sequence.util.js";
 import { recalculateBudgetItemCommittedCost } from "@/modules/budget/services/budget-recalc.service.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
+import {
+  closePendingApprovalRequest,
+  ensureApprovalRequest,
+  evaluateOrAdvanceApprovalMatrix,
+  type ApprovalMatrixDbClient,
+} from "@/common/services/approval-matrix.service.js";
+import {
+  computeTaxSummary,
+  replaceEntityTaxLines,
+  resolveTenantTaxProfile,
+  type TaxDbClient,
+  type TaxProfileRuleInput,
+} from "@/modules/finance/domain/tax-engine.rules.js";
 import {
   calculateLineItemTotal,
   calculatePurchaseOrderTotals,
@@ -28,7 +42,9 @@ type PoErrorCode =
   | "ITEM_NOT_FOUND"
   | "INVALID_STATE"
   | "CONFLICT"
-  | "BAD_REQUEST";
+  | "BAD_REQUEST"
+  | "SOD_VIOLATION"
+  | "APPROVAL_ROLE_REQUIRED";
 
 class PurchaseOrderTxError extends Error {
   constructor(
@@ -192,13 +208,14 @@ async function computeLivePoTotalsTx(
   tenantId: string,
   taxRate: number,
   shippingCost: number,
+  taxProfileId?: string | null,
 ) {
   const liveItems = await tx.purchaseOrderItem.findMany({
     where: { purchaseOrderId, tenantId, deletedAt: null },
     select: { quantity: true, unitCost: true },
   });
 
-  return calculatePurchaseOrderTotals({
+  const baseTotals = calculatePurchaseOrderTotals({
     items: liveItems.map((item) => ({
       quantity: toNum(item.quantity),
       unitCost: toNum(item.unitCost),
@@ -206,6 +223,43 @@ async function computeLivePoTotalsTx(
     taxRate,
     shippingCost,
   });
+
+  let profile: TaxProfileRuleInput | null = null;
+  if (taxProfileId) {
+    const resolved = await resolveTenantTaxProfile(
+      tx as unknown as TaxDbClient,
+      tenantId,
+      taxProfileId,
+    );
+    if (resolved.found) {
+      profile = resolved.profile;
+    }
+  }
+
+  const taxSummary = computeTaxSummary({
+    entityType: "PURCHASE_ORDER",
+    subtotal: baseTotals.subtotal,
+    shippingCost: baseTotals.shippingCost,
+    profile,
+    overrideIndirectTaxRate: profile
+      ? undefined
+      : MoneyDecimal.from(taxRate).times(100).toNumber(4),
+  });
+
+  const effectiveTaxRate = profile
+    ? MoneyDecimal.from(taxSummary.indirectTaxRate).div(100, 4).toNumber(4)
+    : taxRate;
+
+  return {
+    subtotal: taxSummary.subtotal,
+    shippingCost: taxSummary.shippingCost,
+    taxRate: effectiveTaxRate,
+    taxAmount: taxSummary.taxAmount,
+    withholdingAmount: taxSummary.withholdingAmount,
+    totalAmount: taxSummary.grossTotal,
+    netPayable: taxSummary.netPayable,
+    taxLines: taxSummary.lines,
+  };
 }
 
 function buildWhitelistedPoUpdateData(data: UpdatePurchaseOrderInput) {
@@ -223,6 +277,9 @@ function buildWhitelistedPoUpdateData(data: UpdatePurchaseOrderInput) {
   }
   if (data.changeOrderId !== undefined) {
     updateFields.changeOrderId = data.changeOrderId;
+  }
+  if (data.taxProfileId !== undefined) {
+    updateFields.taxProfileId = data.taxProfileId;
   }
   if (data.taxRate !== undefined) updateFields.taxRate = data.taxRate;
   if (data.shippingCost !== undefined) {
@@ -409,6 +466,18 @@ export const createPurchaseOrder = async (
     };
   }
 
+  const taxProfileResult = await resolveTenantTaxProfile(
+    prisma as unknown as TaxDbClient,
+    tenantId,
+    data.taxProfileId,
+  );
+  if (!taxProfileResult.found) {
+    return {
+      error: "BAD_REQUEST" as const,
+      message: taxProfileResult.message,
+    };
+  }
+
   const normalizedItems = (items ?? []).map(
     (item: CreatePurchaseOrderItemInput, index: number) => ({
       description: String(item.description),
@@ -425,11 +494,25 @@ export const createPurchaseOrder = async (
     }),
   );
 
-  const totals = calculatePurchaseOrderTotals({
+  const baseTotals = calculatePurchaseOrderTotals({
     items: normalizedItems,
     taxRate: toNum(data.taxRate),
     shippingCost: toNum(data.shippingCost),
   });
+
+  const taxSummary = computeTaxSummary({
+    entityType: "PURCHASE_ORDER",
+    subtotal: baseTotals.subtotal,
+    shippingCost: baseTotals.shippingCost,
+    profile: taxProfileResult.profile,
+    overrideIndirectTaxRate: taxProfileResult.profile
+      ? undefined
+      : MoneyDecimal.from(toNum(data.taxRate)).times(100).toNumber(4),
+  });
+
+  const effectiveTaxRate = taxProfileResult.profile
+    ? MoneyDecimal.from(taxSummary.indirectTaxRate).div(100, 4).toNumber(4)
+    : toNum(data.taxRate);
 
   const purchaseOrder = await runInTransaction(async (tx) => {
     const poNumber = await generateSequence(tx, data.projectId, "PO", "PO", 3);
@@ -448,8 +531,9 @@ export const createPurchaseOrder = async (
         currency: data.currency,
         budgetItemId: data.budgetItemId ?? null,
         changeOrderId: data.changeOrderId ?? null,
-        taxRate: toNum(data.taxRate),
-        shippingCost: totals.shippingCost,
+        taxProfileId: taxSummary.taxProfileId,
+        taxRate: effectiveTaxRate,
+        shippingCost: taxSummary.shippingCost,
         paymentTerms: relationCheck.vendor?.paymentTerms ?? "net_30",
         expectedDelivery: data.expectedDelivery ?? null,
         shippingAddress: data.shipToAddress ?? null,
@@ -457,9 +541,11 @@ export const createPurchaseOrder = async (
         poNumber,
         requestedBy: userId,
         status: "draft",
-        subtotal: totals.subtotal,
-        taxAmount: totals.taxAmount,
-        totalAmount: totals.totalAmount,
+        subtotal: taxSummary.subtotal,
+        taxAmount: taxSummary.taxAmount,
+        withholdingAmount: taxSummary.withholdingAmount,
+        netPayable: taxSummary.netPayable,
+        totalAmount: taxSummary.grossTotal,
         items:
           normalizedItems.length > 0
             ? {
@@ -477,6 +563,15 @@ export const createPurchaseOrder = async (
         },
       },
     });
+
+    if (taxSummary.lines.length > 0 && po?.id) {
+      await replaceEntityTaxLines(tx as unknown as TaxDbClient, {
+        tenantId,
+        entityType: "PURCHASE_ORDER",
+        entityId: po.id,
+        lines: taxSummary.lines,
+      });
+    }
 
     await tx.purchaseOrderStatusHistory.create({
       data: {
@@ -550,12 +645,19 @@ export const updatePurchaseOrder = async (
           ? toNum(data.shippingCost)
           : toNum(existing.shippingCost);
 
+      const effectiveTaxProfileId =
+        data.taxProfileId !== undefined
+          ? data.taxProfileId
+          : ((existing as { taxProfileId?: string | null }).taxProfileId ??
+            null);
+
       const totals = await computeLivePoTotalsTx(
         tx,
         id,
         tenantId,
         taxRate,
         shippingCost,
+        effectiveTaxProfileId,
       );
 
       const updateResult = await tx.purchaseOrder.updateMany({
@@ -567,9 +669,12 @@ export const updatePurchaseOrder = async (
         },
         data: {
           ...updateFields,
+          taxRate: totals.taxRate,
           subtotal: totals.subtotal,
           shippingCost: totals.shippingCost,
           taxAmount: totals.taxAmount,
+          withholdingAmount: totals.withholdingAmount,
+          netPayable: totals.netPayable,
           totalAmount: totals.totalAmount,
         },
       });
@@ -579,6 +684,15 @@ export const updatePurchaseOrder = async (
           "CONFLICT",
           "Purchase order was modified concurrently",
         );
+      }
+
+      if (effectiveTaxProfileId !== undefined) {
+        await replaceEntityTaxLines(tx as unknown as TaxDbClient, {
+          tenantId,
+          entityType: "PURCHASE_ORDER",
+          entityId: id,
+          lines: totals.taxLines,
+        });
       }
 
       const res = await tx.purchaseOrder.findFirst({
@@ -727,6 +841,7 @@ export const addPurchaseOrderItem = async (
         tenantId,
         toNum(existing.taxRate),
         toNum(existing.shippingCost),
+        (existing as { taxProfileId?: string | null }).taxProfileId ?? null,
       );
 
       const poUpdate = await tx.purchaseOrder.updateMany({
@@ -739,6 +854,8 @@ export const addPurchaseOrderItem = async (
         data: {
           subtotal: totals.subtotal,
           taxAmount: totals.taxAmount,
+          withholdingAmount: totals.withholdingAmount,
+          netPayable: totals.netPayable,
           totalAmount: totals.totalAmount,
         },
       });
@@ -847,6 +964,7 @@ export const updatePurchaseOrderItem = async (
         tenantId,
         toNum(po.taxRate),
         toNum(po.shippingCost),
+        (po as { taxProfileId?: string | null }).taxProfileId ?? null,
       );
 
       const poUpdate = await tx.purchaseOrder.updateMany({
@@ -859,6 +977,8 @@ export const updatePurchaseOrderItem = async (
         data: {
           subtotal: totals.subtotal,
           taxAmount: totals.taxAmount,
+          withholdingAmount: totals.withholdingAmount,
+          netPayable: totals.netPayable,
           totalAmount: totals.totalAmount,
         },
       });
@@ -944,6 +1064,7 @@ export const deletePurchaseOrderItem = async (
         tenantId,
         toNum(po.taxRate),
         toNum(po.shippingCost),
+        (po as { taxProfileId?: string | null }).taxProfileId ?? null,
       );
 
       const poUpdate = await tx.purchaseOrder.updateMany({
@@ -956,6 +1077,8 @@ export const deletePurchaseOrderItem = async (
         data: {
           subtotal: totals.subtotal,
           taxAmount: totals.taxAmount,
+          withholdingAmount: totals.withholdingAmount,
+          netPayable: totals.netPayable,
           totalAmount: totals.totalAmount,
         },
       });
@@ -986,6 +1109,7 @@ export const changePurchaseOrderStatus = async (
   tenantId: string,
   userId: string,
   data: { status: string; notes?: string },
+  approverRole?: string,
 ) => {
   const { status, notes } = data;
 
@@ -1033,6 +1157,55 @@ export const changePurchaseOrderStatus = async (
 
   try {
     const updated = await runInTransaction(async (tx) => {
+      if (status === "approved") {
+        const evaluatedAmount =
+          toNum(po.baseAmount) > 0 ? po.baseAmount : po.totalAmount;
+        const matrixResult = await evaluateOrAdvanceApprovalMatrix(
+          tx as unknown as ApprovalMatrixDbClient,
+          {
+            tenantId,
+            entityType: "PURCHASE_ORDER",
+            entityId: id,
+            projectId: po.projectId,
+            amount: evaluatedAmount,
+            currency: po.currency,
+            requestedBy: po.requestedBy,
+            approverId: userId,
+            approverRole,
+            comments: notes,
+          },
+        );
+
+        if (matrixResult.status === "SOD_VIOLATION") {
+          throw new PurchaseOrderTxError("SOD_VIOLATION", matrixResult.message);
+        }
+        if (matrixResult.status === "ROLE_REQUIRED") {
+          throw new PurchaseOrderTxError(
+            "APPROVAL_ROLE_REQUIRED",
+            matrixResult.message,
+          );
+        }
+        if (matrixResult.status === "PENDING_NEXT_STEP") {
+          await tx.purchaseOrderStatusHistory.create({
+            data: {
+              tenantId,
+              purchaseOrderId: id,
+              fromStatus: po.status,
+              toStatus: po.status,
+              changedBy: userId,
+              notes: notes
+                ? `${notes} (${matrixResult.message})`
+                : matrixResult.message,
+            },
+          });
+          return {
+            ...po,
+            approvalStatus: "PENDING_NEXT_STEP" as const,
+            approvalRequest: matrixResult.approvalRequest,
+          };
+        }
+      }
+
       const updateResult = await tx.purchaseOrder.updateMany({
         where: {
           id,
@@ -1068,6 +1241,30 @@ export const changePurchaseOrderStatus = async (
           notes,
         },
       });
+
+      if (status === "submitted") {
+        await ensureApprovalRequest(tx as unknown as ApprovalMatrixDbClient, {
+          tenantId,
+          entityType: "PURCHASE_ORDER",
+          entityId: id,
+          projectId: po.projectId,
+          amount: toNum(po.baseAmount) > 0 ? po.baseAmount : po.totalAmount,
+          currency: po.currency,
+          requestedBy: po.requestedBy,
+        });
+      } else if (status === "rejected" || status === "void") {
+        await closePendingApprovalRequest(
+          tx as unknown as ApprovalMatrixDbClient,
+          {
+            tenantId,
+            entityType: "PURCHASE_ORDER",
+            entityId: id,
+            outcome: status === "rejected" ? "REJECTED" : "CANCELLED",
+            actorId: userId,
+            comments: notes,
+          },
+        );
+      }
 
       if (status === "approved") {
         const grossAmount = toMoneyNumber(

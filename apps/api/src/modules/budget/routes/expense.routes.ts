@@ -296,7 +296,12 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
       const tenantId = requireTenantId(request);
       const userId = requireUserId(request);
 
-      const result = await ExpenseService.approveExpense(id, tenantId, userId);
+      const result = await ExpenseService.approveExpense(
+        id,
+        tenantId,
+        userId,
+        request.userRole,
+      );
 
       if (result.error === "NOT_FOUND") {
         return sendNotFound(reply, "Expense");
@@ -319,10 +324,13 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      if (result.error === "SOD_VIOLATION") {
+      if (
+        result.error === "SOD_VIOLATION" ||
+        result.error === "APPROVAL_ROLE_REQUIRED"
+      ) {
         return sendForbidden(
           reply,
-          "SOD_VIOLATION",
+          result.error,
           result.message ||
             "Segregation of duties violation: creator cannot approve their own expense.",
         );
@@ -409,6 +417,7 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
         status,
         userId,
+        request.userRole,
       );
 
       if (result.error === "NOT_FOUND") {
@@ -432,10 +441,13 @@ export const expenseRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      if (result.error === "SOD_VIOLATION") {
+      if (
+        result.error === "SOD_VIOLATION" ||
+        result.error === "APPROVAL_ROLE_REQUIRED"
+      ) {
         return sendForbidden(
           reply,
-          "SOD_VIOLATION",
+          result.error,
           result.message ||
             "Segregation of duties violation: creator cannot approve their own expense.",
         );
