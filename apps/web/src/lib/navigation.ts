@@ -87,6 +87,11 @@ export const navGroups = [
         icon: Building2,
         label: "Consolidation & FX",
       },
+      {
+        to: "/finance/tax-approvals",
+        icon: ShieldCheck,
+        label: "Tax & Approvals",
+      },
       { to: "/equipment", icon: HardHat, label: "Equipment" },
       { to: "/documents", icon: FolderOpen, label: "Documents" },
       {
