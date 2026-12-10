@@ -93,7 +93,7 @@ export function LoginPage() {
             <h1 className="text-3xl md:text-4xl font-medium text-white tracking-tight mb-4">
               Enter the Residence
             </h1>
-            <p className="text-[#718096] text-sm tracking-wide">
+            <p className="text-[#94A3B8] text-sm tracking-wide">
               Access your private construction intelligence portal
             </p>
           </div>
@@ -101,7 +101,10 @@ export function LoginPage() {
           {/* Form */}
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
             {error && (
-              <div className="p-4 border border-red-500/30 bg-red-500/10 text-red-400 text-sm">
+              <div
+                role="alert"
+                className="p-4 border border-red-500/30 bg-red-500/10 text-red-300 text-sm"
+              >
                 {error}
               </div>
             )}
@@ -110,7 +113,7 @@ export function LoginPage() {
             <div className="group">
               <label
                 htmlFor="email"
-                className="block text-xs tracking-[0.2em] text-[#718096] uppercase mb-4"
+                className="block text-xs tracking-[0.2em] text-[#94A3B8] uppercase mb-4"
               >
                 Email Address
               </label>
@@ -118,8 +121,10 @@ export function LoginPage() {
                 <input
                   id="email"
                   type="email"
+                  autoComplete="email"
+                  aria-invalid={Boolean(errors.email)}
                   {...register("email", { required: "Email is required" })}
-                  className="w-full bg-transparent border-0 border-b border-[#3A3A3A] text-white text-lg py-3 px-0 placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors duration-500"
+                  className="w-full bg-transparent border-0 border-b border-[#4A5568] text-white text-lg py-3 px-0 placeholder-[#94A3B8] focus:outline-none focus:border-[#A68B5B] transition-colors duration-500"
                   placeholder="investor@example.com"
                 />
                 <div className="absolute bottom-0 left-0 w-0 h-px bg-[#A68B5B] group-focus-within:w-full transition-all duration-500" />
@@ -136,7 +141,7 @@ export function LoginPage() {
               <div className="flex items-center justify-between mb-4">
                 <label
                   htmlFor="password"
-                  className="block text-xs tracking-[0.2em] text-[#718096] uppercase"
+                  className="block text-xs tracking-[0.2em] text-[#94A3B8] uppercase"
                 >
                   Passphrase
                 </label>
@@ -151,10 +156,12 @@ export function LoginPage() {
                 <input
                   id="password"
                   type="password"
+                  autoComplete="current-password"
+                  aria-invalid={Boolean(errors.password)}
                   {...register("password", {
                     required: "Password is required",
                   })}
-                  className="w-full bg-transparent border-0 border-b border-[#3A3A3A] text-white text-lg py-3 px-0 placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors duration-500"
+                  className="w-full bg-transparent border-0 border-b border-[#4A5568] text-white text-lg py-3 px-0 placeholder-[#94A3B8] focus:outline-none focus:border-[#A68B5B] transition-colors duration-500"
                   placeholder="••••••••••••"
                 />
                 <div className="absolute bottom-0 left-0 w-0 h-px bg-[#A68B5B] group-focus-within:w-full transition-all duration-500" />
@@ -188,7 +195,7 @@ export function LoginPage() {
 
           {/* Footer Link */}
           <div className="mt-16 pt-8 border-t border-[#1A1A1A]">
-            <p className="text-sm text-[#4A5568]">
+            <p className="text-sm text-[#94A3B8]">
               New to Pillar?{" "}
               <Link
                 to="/register"

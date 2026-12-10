@@ -29,7 +29,7 @@ export function EmptyState({
       </div>
       <h3 className="text-white font-medium mb-2">{title}</h3>
       {description && (
-        <p className="text-sm text-[#4A5568] max-w-md mx-auto">{description}</p>
+        <p className="text-sm text-[#94A3B8] max-w-md mx-auto">{description}</p>
       )}
       {action && <div className="mt-6">{action}</div>}
     </div>

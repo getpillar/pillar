@@ -33,7 +33,7 @@ export function PageHeader({
           {title}
         </h1>
         {description && (
-          <p className="text-[#4A5568] mt-2 max-w-2xl">{description}</p>
+          <p className="text-[#94A3B8] mt-2 max-w-2xl">{description}</p>
         )}
       </div>
       {actions && <div className="flex items-center gap-3">{actions}</div>}

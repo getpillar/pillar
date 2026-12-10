@@ -25,9 +25,9 @@
   --gold-muted: #8a7048;
   --gold-glow: rgba(166, 139, 91, 0.15);
 
-  /* Secondary Accent - Slate Blue */
-  --slate: #4a5568;
-  --slate-light: #718096;
+  /* Secondary Accent - Slate Blue (WCAG 2.1 AA contrast >= 4.5:1 on Obsidian/Carbon) */
+  --slate: #94a3b8;
+  --slate-light: #cbd5e1;
 
   /* Typography */
   --font-display: "Inter", -apple-system, system-ui, sans-serif;
@@ -78,6 +78,11 @@ body {
 ::selection {
   background: var(--gold);
   color: var(--obsidian);
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
 /* ============================================
@@ -378,7 +383,7 @@ h6 {
   font-size: 0.65rem;
   letter-spacing: 0.1em;
   font-weight: 600;
-  color: #718096;
+  color: #94a3b8;
 }
 
 .rbc-custom-dark .rbc-time-header-content {
@@ -416,7 +421,7 @@ h6 {
 
 .rbc-custom-dark .rbc-label {
   font-size: 0.65rem;
-  color: #4a5568;
+  color: #94a3b8;
   padding: 0 10px;
   text-transform: uppercase;
   font-weight: 500;
@@ -427,8 +432,8 @@ h6 {
 }
 
 .rbc-custom-dark .rbc-toolbar button {
-  color: #718096;
-  border: 1px solid #1a1a1a;
+  color: #cbd5e1;
+  border: 1px solid #2a2a2a;
   background-color: #0a0a0a;
   border-radius: 0;
   font-size: 0.7rem;
@@ -491,4 +496,3 @@ h6 {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #cbd5e1;
 }
-
