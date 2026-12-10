@@ -454,6 +454,8 @@ describe("PurchaseOrderService (Hardened)", () => {
         data: {
           subtotal: 300,
           taxAmount: 30,
+          withholdingAmount: 0,
+          netPayable: 335,
           totalAmount: 335,
         },
       });

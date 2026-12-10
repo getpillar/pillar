@@ -293,6 +293,7 @@ describe("Expense Routes - Query & Body Zod Validation", () => {
         mockTenantId,
         "approved",
         mockUserId,
+        "admin",
       );
     });
 
