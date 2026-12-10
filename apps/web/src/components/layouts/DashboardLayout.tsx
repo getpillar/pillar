@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { Menu, X, FolderKanban, Sparkles } from "lucide-react";
 import { useAuthStore } from "@/features/auth";
@@ -7,6 +7,7 @@ import { NetworkStatus } from "@/components/ui/NetworkStatus";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { Breadcrumbs, TenantSwitcher } from "@/components/ui";
 import { NotificationBell } from "@/features/notifications";
+import { useAccessibleDialog } from "@/lib/a11y/useAccessibleDialog";
 import {
   PillarAIChat,
   PillarAIChatLauncher,
@@ -42,6 +43,15 @@ export function DashboardLayout() {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
 
+  const closeMobileMenu = useCallback(() => {
+    setIsMobileMenuOpen(false);
+  }, []);
+
+  const mobileDrawerRef = useAccessibleDialog({
+    isOpen: isMobileMenuOpen,
+    onClose: closeMobileMenu,
+  });
+
   const handleLogout = async () => {
     try {
       await authApi.logout?.();
@@ -54,23 +64,41 @@ export function DashboardLayout() {
 
   return (
     <div className="flex h-screen bg-[#0A0A0A]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:px-4 focus:py-2 focus:rounded focus:bg-[#A68B5B] focus:text-[#0A0A0A] focus:font-semibold focus:text-xs focus:uppercase focus:tracking-wider"
+      >
+        Skip to main content
+      </a>
+
       {/* Mobile & Tablet Drawer Navigation */}
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div
+          ref={mobileDrawerRef}
+          id="mobile-navigation-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation menu"
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex lg:hidden focus:outline-none"
+        >
           {/* Backdrop */}
           <div
             className="fixed inset-0 bg-black/60 transition-opacity"
-            onClick={() => setIsMobileMenuOpen(false)}
+            aria-hidden="true"
+            onClick={closeMobileMenu}
           />
 
           {/* Drawer */}
           <div className="relative flex w-64 flex-col bg-[#0A0A0A] border-r border-[#1A1A1A] animate-in slide-in-from-left duration-300">
             <div className="absolute top-0 right-0 -mr-12 pt-4">
               <button
-                className="ml-1 flex h-10 w-10 items-center justify-center focus:outline-none"
-                onClick={() => setIsMobileMenuOpen(false)}
+                type="button"
+                aria-label="Close navigation menu"
+                className="ml-1 flex h-10 w-10 items-center justify-center rounded-md text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
+                onClick={closeMobileMenu}
               >
-                <X className="h-6 w-6 text-white" />
+                <X className="h-6 w-6 text-white" aria-hidden="true" />
               </button>
             </div>
             <SidebarContent
@@ -84,6 +112,7 @@ export function DashboardLayout() {
 
       {/* Ultra-Slim Obsidian Sidebar (Desktop) */}
       <aside
+        aria-label="Workspace sidebar"
         className={`bg-[#0A0A0A] border-r border-[#1A1A1A] hidden lg:flex flex-col transition-all duration-300 shrink-0 ${isCollapsed ? "w-16" : "w-60"}`}
       >
         <SidebarContent
@@ -101,34 +130,35 @@ export function DashboardLayout() {
           <div className="flex items-center gap-3 md:gap-4">
             {/* Hamburger Menu Toggle */}
             <button
+              type="button"
+              aria-label="Open navigation menu"
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-navigation-drawer"
               onClick={() => setIsMobileMenuOpen(true)}
-              className="p-2 -ml-2 text-[#718096] hover:text-white lg:hidden focus:outline-none"
+              className="p-2 -ml-2 text-[#94A3B8] hover:text-white lg:hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
             >
-              <Menu className="h-6 w-6" strokeWidth={1.5} />
+              <Menu className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />
             </button>
 
             {/* Tenant Switcher */}
             <TenantSwitcher />
 
             {/* Search */}
-            <div className="relative w-48 md:w-80 hidden sm:block">
+            <div className="relative w-28 sm:w-48 md:w-80">
               <CommandPalette />
             </div>
           </div>
 
           {/* Right side actions */}
           <div className="flex items-center gap-4 md:gap-6">
-            <div className="sm:hidden relative w-32">
-              <CommandPalette />
-            </div>
-
             <div className="hidden sm:block">
               <NotificationBell />
             </div>
 
             <button
+              type="button"
               onClick={() => toggleChat()}
-              className="p-2 text-[#718096] hover:text-[#A68B5B] hover:bg-white/[0.02] rounded-lg transition-colors relative"
+              className="p-2 text-[#94A3B8] hover:text-[#A68B5B] hover:bg-white/[0.02] rounded-lg transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
               title={`PillarAI Assistant (${aiStatus.statusLabel}) - Ctrl+Shift+A`}
               aria-label={`Toggle PillarAI Assistant (${aiStatus.statusLabel})`}
             >
@@ -157,7 +187,11 @@ export function DashboardLayout() {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-auto bg-[#111111] p-6 md:p-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 overflow-auto bg-[#111111] p-6 md:p-8 focus:outline-none"
+        >
           <Breadcrumbs />
           <Outlet />
         </main>

@@ -41,12 +41,16 @@ export function Breadcrumbs() {
   }
 
   return (
-    <nav className="flex items-center space-x-2 text-sm text-[#4A5568] mb-6">
+    <nav
+      aria-label="Breadcrumb"
+      className="flex items-center space-x-2 text-sm text-[#94A3B8] mb-6"
+    >
       <Link
         to="/dashboard"
-        className="hover:text-white transition-colors flex items-center"
+        aria-label="Dashboard home"
+        className="hover:text-white transition-colors flex items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
       >
-        <Home className="w-4 h-4" />
+        <Home className="w-4 h-4" aria-hidden="true" />
       </Link>
 
       {paths.map((path, index) => {
@@ -71,15 +75,21 @@ export function Breadcrumbs() {
 
         return (
           <div key={path} className="flex items-center space-x-2">
-            <ChevronRight className="w-4 h-4 text-[#2A2A2A]" />
+            <ChevronRight
+              className="w-4 h-4 text-[#64748B]"
+              aria-hidden="true"
+            />
             {isLast ? (
-              <span className="text-white font-medium truncate max-w-[200px] sm:max-w-xs">
+              <span
+                aria-current="page"
+                className="text-white font-medium truncate max-w-[200px] sm:max-w-xs"
+              >
                 {label}
               </span>
             ) : (
               <Link
                 to={routeTo}
-                className="hover:text-white transition-colors truncate max-w-[150px] sm:max-w-[200px]"
+                className="hover:text-white transition-colors truncate max-w-[150px] sm:max-w-[200px] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
               >
                 {label}
               </Link>

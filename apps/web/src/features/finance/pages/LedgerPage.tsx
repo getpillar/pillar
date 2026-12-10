@@ -161,6 +161,7 @@ export function LedgerPage() {
 
           <div className="w-full sm:w-72">
             <select
+              aria-label="Select project"
               value={selectedProjectId || activeProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
               disabled={isLoadingProjects}
@@ -325,13 +326,17 @@ export function LedgerPage() {
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           {/* Search Input */}
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#718096]" />
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8]"
+              aria-hidden="true"
+            />
             <input
               type="text"
+              aria-label="Search ledger entries"
               placeholder="Search description, reference ID, or user..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-[#111111] border border-[#1A1A1A] rounded-lg text-sm text-white placeholder-[#4A5568] focus:outline-none focus:border-[#A68B5B] transition-colors"
+              className="w-full pl-9 pr-4 py-2 bg-[#111111] border border-[#1A1A1A] rounded-lg text-sm text-white placeholder-[#94A3B8] focus:outline-none focus:border-[#A68B5B] transition-colors"
             />
           </div>
 
@@ -375,6 +380,7 @@ export function LedgerPage() {
           {/* Category Dropdown */}
           <div className="w-full sm:w-56">
             <select
+              aria-label="Filter by ledger category"
               value={sourceCategory}
               onChange={(e) =>
                 setSourceCategory(
@@ -399,16 +405,18 @@ export function LedgerPage() {
             <div className="relative">
               <input
                 type="date"
+                aria-label="Start date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="px-3 py-2 bg-[#111111] border border-[#1A1A1A] rounded-lg text-xs text-white focus:outline-none focus:border-[#A68B5B] transition-colors"
                 title="Start Date"
               />
             </div>
-            <span className="text-[#4A5568] text-xs">to</span>
+            <span className="text-[#94A3B8] text-xs">to</span>
             <div className="relative">
               <input
                 type="date"
+                aria-label="End date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="px-3 py-2 bg-[#111111] border border-[#1A1A1A] rounded-lg text-xs text-white focus:outline-none focus:border-[#A68B5B] transition-colors"

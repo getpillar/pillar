@@ -200,7 +200,7 @@ function ProjectRow({ project }: { project: ProjectRowItem }) {
           <p className="text-white font-medium text-sm group-hover:text-[#A68B5B] transition-colors duration-300">
             {project.name}
           </p>
-          <p className="text-xs text-[#4A5568] mt-0.5">
+          <p className="text-xs text-[#94A3B8] mt-0.5">
             {project.client || "—"}
           </p>
         </div>
@@ -210,11 +210,14 @@ function ProjectRow({ project }: { project: ProjectRowItem }) {
           <p className="text-sm font-medium text-white">
             {formatCurrency(project.budget || 0)}
           </p>
-          <p className="text-[10px] tracking-widest text-[#4A5568] uppercase font-bold">
+          <p className="text-[10px] tracking-widest text-[#94A3B8] uppercase font-bold">
             Budget
           </p>
         </div>
-        <ArrowUpRight className="w-4 h-4 text-[#3A3A3A] group-hover:text-[#A68B5B] transition-colors duration-300" />
+        <ArrowUpRight
+          className="w-4 h-4 text-[#94A3B8] group-hover:text-[#A68B5B] transition-colors duration-300"
+          aria-hidden="true"
+        />
       </div>
     </Link>
   );
@@ -231,16 +234,16 @@ interface ActivityItem {
 function ActivityItem({ activity }: { activity: ActivityItem }) {
   return (
     <div className="flex items-start gap-4 py-3 border-b border-[#1A1A1A] last:border-0 hover:bg-[#111111]/[0.005] transition-colors duration-200">
-      <div className="w-8 h-8 border border-[#2A2A2A] flex items-center justify-center text-[#4A5568] bg-[#121212] shrink-0 rounded">
-        <Clock className="w-3.5 h-3.5" strokeWidth={1.5} />
+      <div className="w-8 h-8 border border-[#2A2A2A] flex items-center justify-center text-[#94A3B8] bg-[#121212] shrink-0 rounded">
+        <Clock className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm text-[#E1E1E1] truncate">
           {activity.description}
         </p>
-        <p className="text-xs text-[#4A5568] mt-1">
+        <p className="text-xs text-[#94A3B8] mt-1">
           {activity.projectName ? (
-            <span className="text-zinc-500 font-medium">
+            <span className="text-zinc-400 font-medium">
               {activity.projectName} •{" "}
             </span>
           ) : (
@@ -400,7 +403,7 @@ export function DashboardPage() {
               <h2 className="text-base font-semibold text-white tracking-tight">
                 Active Projects
               </h2>
-              <p className="text-xs text-[#4A5568] mt-1">
+              <p className="text-xs text-[#94A3B8] mt-1">
                 Real-time portfolio status and metrics
               </p>
             </div>
@@ -434,7 +437,7 @@ export function DashboardPage() {
             </div>
           ) : (
             <div className="py-16 text-center">
-              <p className="text-[#4A5568] mb-4">No projects yet</p>
+              <p className="text-[#94A3B8] mb-4">No projects yet</p>
               <Link
                 to="/projects?create=true"
                 className="inline-flex px-4 py-2 border border-[#A68B5B] text-[#A68B5B] text-xs font-semibold uppercase tracking-wider hover:bg-[#A68B5B] hover:text-[#0A0A0A] transition-colors"
@@ -478,7 +481,7 @@ export function DashboardPage() {
                         {alert.message}
                       </p>
                     </div>
-                    <p className="text-xs text-[#4A5568] mt-1.5 ml-3.5 font-semibold uppercase tracking-wider text-[10px]">
+                    <p className="text-xs text-[#94A3B8] mt-1.5 ml-3.5 font-semibold uppercase tracking-wider text-[10px]">
                       {alert.project}
                     </p>
                   </div>
@@ -520,7 +523,7 @@ export function DashboardPage() {
                 )}
               </div>
             ) : (
-              <div className="py-8 text-center text-[#4A5568] text-sm">
+              <div className="py-8 text-center text-[#94A3B8] text-sm">
                 No recent expenses found.
               </div>
             )}
@@ -531,18 +534,22 @@ export function DashboardPage() {
         <div className="col-span-1 lg:col-span-12 bg-[#0A0A0A] border border-[#1A1A1A] p-6 rounded relative overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
             <div className="flex items-center gap-3">
-              <BarChart3 className="w-5 h-5 text-[#4A5568]" strokeWidth={1.5} />
+              <BarChart3
+                className="w-5 h-5 text-[#94A3B8]"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <div>
                 <h3 className="text-sm font-semibold text-white tracking-tight">
                   Budget by Category
                 </h3>
-                <p className="text-xs text-[#4A5568] mt-0.5">
+                <p className="text-xs text-[#94A3B8] mt-0.5">
                   Comparison of estimated vs actual costs by construction
                   category
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-4 text-xs text-[#4A5568] font-medium tracking-wide">
+            <div className="flex items-center gap-4 text-xs text-[#94A3B8] font-medium tracking-wide">
               <span className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 bg-[#A68B5B] rounded-sm" />
                 Actual
@@ -556,7 +563,7 @@ export function DashboardPage() {
 
           <div className="h-72 w-full">
             {isLoading ? (
-              <div className="h-full flex items-center justify-center text-[#4A5568]">
+              <div className="h-full flex items-center justify-center text-[#94A3B8]">
                 Loading Chart Data...
               </div>
             ) : budgetByCategory.length > 0 ? (
@@ -576,13 +583,13 @@ export function DashboardPage() {
                     dataKey="category"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#4A5568", fontSize: 10, fontWeight: 500 }}
+                    tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 500 }}
                     dy={12}
                   />
                   <YAxis
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#4A5568", fontSize: 10, fontWeight: 500 }}
+                    tick={{ fill: "#94A3B8", fontSize: 10, fontWeight: 500 }}
                     tickFormatter={(value) =>
                       `$${value >= 1000 ? (value / 1000).toFixed(0) + "k" : value}`
                     }

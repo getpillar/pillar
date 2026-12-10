@@ -26,8 +26,16 @@ export const NetworkStatus = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const refreshCounts = useCallback(() => {
-    getSyncQueue().then((q) => setPendingItems(q.length));
-    getUnresolvedConflicts().then((c) => setConflictCount(c.length));
+    getSyncQueue()
+      .then((q) => setPendingItems(q.length))
+      .catch(() => {
+        // Ignore IndexedDB unavailability in restricted environments
+      });
+    getUnresolvedConflicts()
+      .then((c) => setConflictCount(c.length))
+      .catch(() => {
+        // Ignore IndexedDB unavailability in restricted environments
+      });
   }, []);
 
   useEffect(() => {

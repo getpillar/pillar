@@ -146,11 +146,14 @@ export function RetainagePage() {
         <div className="p-6">
           {records?.data.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <FileText className="mx-auto h-12 w-12 text-[#4A5568]" />
+              <FileText
+                className="mx-auto h-12 w-12 text-[#94A3B8]"
+                aria-hidden="true"
+              />
               <h3 className="mt-2 text-sm font-semibold text-white">
                 No retainage records
               </h3>
-              <p className="mt-1 text-sm text-[#718096]">
+              <p className="mt-1 text-sm text-[#94A3B8]">
                 Retainage is calculated automatically from payment applications.
               </p>
             </div>
@@ -159,25 +162,46 @@ export function RetainagePage() {
               <table className="min-w-full divide-y divide-[#1A1A1A]">
                 <thead className="bg-[#0A0A0A]">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+                    >
                       Subcontractor
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+                    >
                       Gross Amount
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+                    >
                       Retained
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+                    >
                       Released
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+                    >
                       Balance
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#718096]">
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+                    >
                       Status
                     </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-[#718096]">
+                    <th
+                      scope="col"
+                      className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+                    >
                       Actions
                     </th>
                   </tr>
@@ -190,16 +214,16 @@ export function RetainagePage() {
                           ? `Subcontractor ${record.subcontractorId.slice(0, 8)}`
                           : "Unknown Vendor"}
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-[#718096]">
+                      <td className="whitespace-nowrap px-6 py-4 text-sm text-[#CBD5E1]">
                         {formatCurrency(Number(record.grossAmount))}
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-[#718096]">
+                      <td className="whitespace-nowrap px-6 py-4 text-sm text-[#CBD5E1]">
                         {formatCurrency(Number(record.retainedAmount))}
-                        <span className="ml-1 text-xs text-[#4A5568]">
+                        <span className="ml-1 text-xs text-[#94A3B8]">
                           ({record.retainagePercent}%)
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-[#718096]">
+                      <td className="whitespace-nowrap px-6 py-4 text-sm text-[#CBD5E1]">
                         {formatCurrency(Number(record.releasedAmount))}
                       </td>
                       <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-white">

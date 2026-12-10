@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useCallback } from "react";
 import Papa from "papaparse";
 import {
   Upload,
@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { z } from "zod";
+import { useAccessibleDialog } from "@/lib/a11y/useAccessibleDialog";
 
 interface FieldDefinition {
   key: string;
@@ -45,9 +46,7 @@ export function CsvImportModal<T = Record<string, unknown>>({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  if (!isOpen) return null;
-
-  const reset = () => {
+  const reset = useCallback(() => {
     setStep("upload");
     setFile(null);
     setCsvHeaders([]);
@@ -55,12 +54,16 @@ export function CsvImportModal<T = Record<string, unknown>>({
     setMapping({});
     setMappedData([] as T[]);
     setErrors([]);
-  };
+  }, []);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     reset();
     onClose();
-  };
+  }, [reset, onClose]);
+
+  const dialogRef = useAccessibleDialog({ isOpen, onClose: handleClose });
+
+  if (!isOpen) return null;
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
@@ -176,19 +179,34 @@ export function CsvImportModal<T = Record<string, unknown>>({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="csv-import-modal-title"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm focus:outline-none"
+    >
       <div className="bg-[#0A0A0A] border border-[#1A1A1A] rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#1A1A1A] flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-white flex items-center gap-2">
-            <FileSpreadsheet className="w-5 h-5 text-[#A68B5B]" />
+          <h2
+            id="csv-import-modal-title"
+            className="text-xl font-semibold text-white flex items-center gap-2"
+          >
+            <FileSpreadsheet
+              className="w-5 h-5 text-[#A68B5B]"
+              aria-hidden="true"
+            />
             {title}
           </h2>
           <button
+            type="button"
             onClick={handleClose}
-            className="p-2 text-[#4A5568] hover:text-white rounded-full hover:bg-[#1A1A1A] transition-colors"
+            aria-label="Close import modal"
+            className="p-2 text-[#94A3B8] hover:text-white rounded-full hover:bg-[#1A1A1A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -210,11 +228,14 @@ export function CsvImportModal<T = Record<string, unknown>>({
 
           {step === "upload" && (
             <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-[#1A1A1A] rounded-lg bg-[#0F0F0F] hover:border-[#A68B5B]/50 transition-colors">
-              <Upload className="w-12 h-12 text-[#4A5568] mb-4" />
+              <Upload
+                className="w-12 h-12 text-[#94A3B8] mb-4"
+                aria-hidden="true"
+              />
               <h3 className="text-lg font-medium text-white mb-2">
                 Upload CSV File
               </h3>
-              <p className="text-[#4A5568] text-sm mb-6 max-w-sm">
+              <p className="text-[#94A3B8] text-sm mb-6 max-w-sm">
                 Ensure your file includes a header row. You'll be able to map
                 columns in the next step.
               </p>
@@ -335,7 +356,7 @@ export function CsvImportModal<T = Record<string, unknown>>({
                 </table>
               </div>
               {mappedData.length > 5 && (
-                <p className="text-center text-[#4A5568] text-xs pt-2">
+                <p className="text-center text-[#94A3B8] text-xs pt-2">
                   Showing first 5 rows...
                 </p>
               )}
@@ -348,7 +369,7 @@ export function CsvImportModal<T = Record<string, unknown>>({
               <h3 className="text-lg font-medium text-white mb-2">
                 Importing Data...
               </h3>
-              <p className="text-[#4A5568] text-sm">
+              <p className="text-[#94A3B8] text-sm">
                 Please wait while we process your file.
               </p>
             </div>
@@ -358,9 +379,10 @@ export function CsvImportModal<T = Record<string, unknown>>({
         {/* Footer */}
         <div className="px-6 py-4 bg-[#111] border-t border-[#1A1A1A] flex justify-end gap-3">
           <button
+            type="button"
             onClick={handleClose}
             disabled={step === "importing"}
-            className="px-4 py-2 text-sm text-[#4A5568] hover:text-white transition-colors"
+            className="px-4 py-2 text-sm text-[#94A3B8] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B] rounded"
           >
             Cancel
           </button>

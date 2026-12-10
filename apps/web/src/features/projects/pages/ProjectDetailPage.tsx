@@ -92,7 +92,7 @@ export function ProjectDetailPage() {
       <div className="max-w-7xl mx-auto">
         <Link
           to="/projects"
-          className="inline-flex items-center gap-2 text-[#4A5568] hover:text-[#A68B5B] mb-4 text-sm transition-colors"
+          className="inline-flex items-center gap-2 text-[#94A3B8] hover:text-[#A68B5B] mb-4 text-sm transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Projects
