@@ -19,10 +19,22 @@ import {
   getSyncQueue,
   _resetSyncMutexForTesting,
 } from "@/lib/offline/sync-queue";
+import {
+  OFFLINE_ACTION_REQUIRED_MESSAGE,
+  OFFLINE_BLOCKED_EVENT,
+  OfflineMutationBlockedError,
+  isOfflineQueueableRequest,
+  normalizeOfflineApiPath,
+} from "@/lib/offline/offline-policy";
 
+type RequestInterceptorCallback = (
+  config: Record<string, unknown>,
+) => Promise<unknown> | unknown;
 type ErrorInterceptorCallback = (error: unknown) => Promise<unknown>;
 
 describe("Offline Interceptor - FormData Serialization & Response Standardization (P1-07)", () => {
+  const [requestFulfilledHandler] = ((api.interceptors.request.use as Mock).mock
+    .calls[0] || []) as [RequestInterceptorCallback];
   const [, responseErrorHandler] = ((api.interceptors.response.use as Mock).mock
     .calls[0] || []) as [unknown, ErrorInterceptorCallback];
 
@@ -30,6 +42,10 @@ describe("Offline Interceptor - FormData Serialization & Response Standardizatio
     inMemoryIdb.clear();
     vi.clearAllMocks();
     _resetSyncMutexForTesting();
+    Object.defineProperty(window.navigator, "onLine", {
+      value: true,
+      configurable: true,
+    });
   });
 
   it("preserves non-file FormData text fields and multiple files in sync queue", async () => {
@@ -182,5 +198,180 @@ describe("Offline Interceptor - FormData Serialization & Response Standardizatio
 
     const queue = await getSyncQueue();
     expect(queue).toHaveLength(0);
+  });
+
+  describe("[UX-01] Strict Field-Ops Offline Allowlist & Fail-Fast Rejection", () => {
+    it("normalizes origins, /api/v1 prefixes, query strings, and trailing slashes", () => {
+      expect(
+        normalizeOfflineApiPath(
+          "https://api.pillar.example/api/v1/Daily-Reports/?draft=true",
+        ),
+      ).toBe("/daily-reports");
+      expect(normalizeOfflineApiPath("/api/v1/finance/invoices/")).toBe(
+        "/finance/invoices",
+      );
+    });
+
+    it("permits only allowlisted idempotent field-ops routes", () => {
+      expect(isOfflineQueueableRequest("POST", "/daily-reports")).toBe(true);
+      expect(isOfflineQueueableRequest("PATCH", "/daily-reports/dr-1")).toBe(
+        true,
+      );
+      expect(isOfflineQueueableRequest("POST", "/photos/upload")).toBe(true);
+      expect(isOfflineQueueableRequest("POST", "/projects/p-1/photos")).toBe(
+        true,
+      );
+      expect(isOfflineQueueableRequest("PATCH", "/photos/ph-1")).toBe(true);
+      expect(isOfflineQueueableRequest("POST", "/field-ops/punch-list")).toBe(
+        true,
+      );
+      expect(isOfflineQueueableRequest("POST", "/safety-incidents")).toBe(true);
+      expect(
+        isOfflineQueueableRequest("PATCH", "/safety-checklists/sc-1/items/i-1"),
+      ).toBe(true);
+      expect(
+        isOfflineQueueableRequest("PATCH", "/fip-checklists/fip-1/items/i-1"),
+      ).toBe(true);
+      expect(isOfflineQueueableRequest("POST", "/tool-box-talks")).toBe(true);
+      expect(
+        isOfflineQueueableRequest("POST", "/projects/p-1/concrete-pours"),
+      ).toBe(true);
+      expect(isOfflineQueueableRequest("PATCH", "/tasks/task-1/progress")).toBe(
+        true,
+      );
+      expect(isOfflineQueueableRequest("POST", "/timecards/clock-in")).toBe(
+        true,
+      );
+      expect(
+        isOfflineQueueableRequest("POST", "/timecards/clock-out/entry-1"),
+      ).toBe(true);
+    });
+
+    it("rejects non-allowlisted financial, auth, RBAC, procurement, AI, and DELETE routes", () => {
+      const blockedCases: Array<[string, string]> = [
+        ["POST", "/finance/invoices"],
+        ["POST", "/finance/ledger"],
+        ["POST", "/expenses"],
+        ["PATCH", "/budget/b-1"],
+        ["POST", "/change-orders"],
+        ["POST", "/purchase-orders"],
+        ["PATCH", "/members/m-1/role"],
+        ["POST", "/invitations"],
+        ["POST", "/auth/login"],
+        ["POST", "/auth/register"],
+        ["POST", "/billing/checkout"],
+        ["POST", "/check-runs"],
+        ["POST", "/payment-applications"],
+        ["POST", "/tax/calculate"],
+        ["POST", "/approvals/req-1/approve"],
+        ["POST", "/daily-reports/projects/p-1/executive-summary"],
+        ["POST", "/daily-reports/dr-1/sign-off"],
+        ["POST", "/tasks/bulk-import"],
+        ["DELETE", "/daily-reports/dr-1"],
+        ["DELETE", "/field-ops/punch-list/1"],
+      ];
+
+      for (const [method, url] of blockedCases) {
+        expect(isOfflineQueueableRequest(method, url)).toBe(false);
+      }
+    });
+
+    it("fails fast without queuing or spoofing 200 OK for /finance, /members, and /auth mutations offline", async () => {
+      const blockedEvents: unknown[] = [];
+      const eventHandler = (e: Event) => {
+        blockedEvents.push((e as CustomEvent).detail);
+      };
+      window.addEventListener(OFFLINE_BLOCKED_EVENT, eventHandler);
+
+      try {
+        const sensitiveMutations = [
+          { method: "POST", url: "/finance/invoices", data: { total: 5000 } },
+          { method: "PATCH", url: "/members/m-42", data: { role: "ADMIN" } },
+          {
+            method: "POST",
+            url: "/auth/login",
+            data: { email: "a@b.com", password: "secret" },
+          },
+          { method: "POST", url: "/change-orders", data: { amount: 12000 } },
+          { method: "DELETE", url: "/field-ops/punch-list/p-9" },
+        ];
+
+        for (const req of sensitiveMutations) {
+          let caught: unknown;
+          try {
+            await responseErrorHandler({
+              response: undefined,
+              config: {
+                url: req.url,
+                method: req.method,
+                headers: {},
+                data: req.data,
+              },
+            });
+          } catch (err) {
+            caught = err;
+          }
+
+          expect(caught).toBeInstanceOf(OfflineMutationBlockedError);
+          expect((caught as Error).message).toBe(
+            OFFLINE_ACTION_REQUIRED_MESSAGE,
+          );
+        }
+
+        const queue = await getSyncQueue();
+        expect(queue).toHaveLength(0);
+        expect(blockedEvents).toHaveLength(sensitiveMutations.length);
+      } finally {
+        window.removeEventListener(OFFLINE_BLOCKED_EVENT, eventHandler);
+      }
+    });
+
+    it("queues allowlisted daily report and timecard mutations when offline", async () => {
+      const dailyReportResult = (await responseErrorHandler({
+        response: undefined,
+        config: {
+          url: "/daily-reports",
+          method: "POST",
+          headers: {},
+          data: { projectId: "proj-1", notes: "Poured footing section B" },
+        },
+      })) as { data: { offline: boolean; success: boolean } };
+
+      const clockInResult = (await responseErrorHandler({
+        response: undefined,
+        config: {
+          url: "/timecards/clock-in",
+          method: "POST",
+          headers: {},
+          data: { projectId: "proj-1" },
+        },
+      })) as { data: { offline: boolean; success: boolean } };
+
+      expect(dailyReportResult.data.offline).toBe(true);
+      expect(clockInResult.data.offline).toBe(true);
+
+      const queue = await getSyncQueue();
+      expect(queue).toHaveLength(2);
+      expect(queue.map((op) => op.url)).toEqual([
+        "/daily-reports",
+        "/timecards/clock-in",
+      ]);
+    });
+
+    it("blocks non-allowlisted mutations at request time when navigator.onLine is false", async () => {
+      Object.defineProperty(window.navigator, "onLine", {
+        value: false,
+        configurable: true,
+      });
+
+      await expect(
+        requestFulfilledHandler({
+          url: "/finance/check-runs",
+          method: "POST",
+          headers: {},
+          data: { amount: 15000 },
+        }),
+      ).rejects.toThrow(OFFLINE_ACTION_REQUIRED_MESSAGE);
+    });
   });
 });

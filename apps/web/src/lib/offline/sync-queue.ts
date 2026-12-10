@@ -37,6 +37,8 @@ export interface SyncConflict {
   clientUpdatedAt?: string;
   serverUpdatedAt?: string;
   message?: string;
+  failureType?: "conflict" | "replay_error";
+  httpStatus?: number;
   conflictedAt: number;
   status: "unresolved" | "resolved";
   resolution?: "client_wins" | "server_wins" | "manual";
@@ -44,6 +46,38 @@ export interface SyncConflict {
 
 const SYNC_QUEUE_KEY = "pillar-sync-queue";
 const SYNC_CONFLICTS_KEY = "pillar-sync-conflicts";
+export const MAX_SYNC_RETRIES = 5;
+
+type QueueListener = (queue: SyncOperation[]) => void;
+const queueListeners = new Set<QueueListener>();
+
+function notifyQueueListeners(queue: SyncOperation[]) {
+  queueListeners.forEach((listener) => {
+    try {
+      listener(queue);
+    } catch (err) {
+      console.error("[Offline Sync] Error in queue listener:", err);
+    }
+  });
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("pillar:sync-queue", {
+        detail: { count: queue.length },
+      }),
+    );
+  }
+}
+
+/**
+ * Adds a listener for changes to the offline sync queue.
+ */
+export function addSyncQueueListener(listener: QueueListener): () => void {
+  queueListeners.add(listener);
+  return () => {
+    queueListeners.delete(listener);
+  };
+}
 
 type ConflictListener = (conflicts: SyncConflict[]) => void;
 const conflictListeners = new Set<ConflictListener>();
@@ -94,9 +128,12 @@ export async function enqueueSyncOperation(
     retryCount: 0,
   };
 
+  let updatedQueue: SyncOperation[] = [];
   await update(SYNC_QUEUE_KEY, (queue: SyncOperation[] | undefined) => {
-    return [...(queue || []), newOp];
+    updatedQueue = [...(queue || []), newOp];
+    return updatedQueue;
   });
+  notifyQueueListeners(updatedQueue);
 
   // Optionally trigger background sync if supported
   if (
@@ -128,23 +165,29 @@ export async function getSyncQueue(): Promise<SyncOperation[]> {
  * Clears an operation from the queue.
  */
 export async function dequeueSyncOperation(id: string): Promise<void> {
+  let updatedQueue: SyncOperation[] = [];
   await update(SYNC_QUEUE_KEY, (queue: SyncOperation[] | undefined) => {
-    return (queue || []).filter((op) => op.id !== id);
+    updatedQueue = (queue || []).filter((op) => op.id !== id);
+    return updatedQueue;
   });
+  notifyQueueListeners(updatedQueue);
 }
 
 /**
  * Increments the retry count for an operation if it fails.
  */
 export async function incrementRetryCount(id: string): Promise<void> {
+  let updatedQueue: SyncOperation[] = [];
   await update(SYNC_QUEUE_KEY, (queue: SyncOperation[] | undefined) => {
-    return (queue || []).map((op) => {
+    updatedQueue = (queue || []).map((op) => {
       if (op.id === id) {
         return { ...op, retryCount: op.retryCount + 1 };
       }
       return op;
     });
+    return updatedQueue;
   });
+  notifyQueueListeners(updatedQueue);
 }
 
 /**
@@ -459,6 +502,8 @@ async function executeSyncQueue(
           serverData,
           clientUpdatedAt: op.baseUpdatedAt || op.clientUpdatedAt,
           serverUpdatedAt,
+          failureType: "conflict",
+          httpStatus: 409,
           message:
             respData?.error?.message ||
             "Record was modified on the server while you were offline.",
@@ -471,9 +516,46 @@ async function executeSyncQueue(
         err.response.status >= 400 &&
         err.response.status < 500
       ) {
+        const respData = err.response.data as
+          | { error?: { message?: string }; message?: string }
+          | undefined;
+        const failureMessage =
+          respData?.error?.message ||
+          respData?.message ||
+          `Offline replay rejected with HTTP ${err.response.status}.`;
+
         console.warn(
-          `Operation ${op.id} failed with ${err.response.status}, removing from queue.`,
+          `[Offline Sync] Operation ${op.id} failed replay with HTTP ${err.response.status}. Moving to failed replay drawer.`,
         );
+        await recordSyncConflict({
+          operationId: op.id,
+          url: op.url,
+          method: op.method,
+          clientData: op.data,
+          serverData: err.response.data,
+          clientUpdatedAt: op.baseUpdatedAt || op.clientUpdatedAt,
+          failureType: "replay_error",
+          httpStatus: err.response.status,
+          message: failureMessage,
+        });
+        await dequeueSyncOperation(op.id);
+      } else if (op.retryCount + 1 >= MAX_SYNC_RETRIES) {
+        console.warn(
+          `[Offline Sync] Operation ${op.id} exceeded ${MAX_SYNC_RETRIES} replay attempts. Moving to failed replay drawer.`,
+        );
+        await recordSyncConflict({
+          operationId: op.id,
+          url: op.url,
+          method: op.method,
+          clientData: op.data,
+          serverData: err.response?.data,
+          clientUpdatedAt: op.baseUpdatedAt || op.clientUpdatedAt,
+          failureType: "replay_error",
+          httpStatus: err.response?.status,
+          message:
+            err.message ||
+            `Offline replay failed after ${MAX_SYNC_RETRIES} attempts.`,
+        });
         await dequeueSyncOperation(op.id);
       } else {
         await incrementRetryCount(op.id);
