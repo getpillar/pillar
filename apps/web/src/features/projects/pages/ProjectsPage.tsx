@@ -18,8 +18,9 @@ import { ProjectMapView } from "@/features/projects/components/ProjectMapView";
 import { CsvImportModal } from "@/components/ui/CsvImportModal";
 import { projectsApi } from "@/lib/api/projects.api";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import type { CreateProjectInput } from "@pillar/shared";
+import { useAccessibleDialog } from "@/lib/a11y/useAccessibleDialog";
 
 /** Strip empty-string values so optional fields don't fail Zod validation */
 function sanitizeFormData(raw: Record<string, unknown>): CreateProjectInput {
@@ -118,6 +119,15 @@ export function ProjectsPage() {
   const [showImport, setShowImport] = useState(false);
   const queryClient = useQueryClient();
 
+  const closeCreateModal = useCallback(() => {
+    setShowCreate(false);
+  }, [setShowCreate]);
+
+  const createModalRef = useAccessibleDialog({
+    isOpen: showCreate,
+    onClose: closeCreateModal,
+  });
+
   const handleImport = async (data: CreateProjectInput[]) => {
     await projectsApi.bulkCreate(data);
     await queryClient.invalidateQueries({ queryKey: ["projects"] });
@@ -134,24 +144,26 @@ export function ProjectsPage() {
           <h1 className="text-3xl font-semibold text-white tracking-tight">
             Projects
           </h1>
-          <p className="text-sm text-[#4A5568] mt-0.5">
+          <p className="text-sm text-[#94A3B8] mt-0.5">
             Synchronize BIM sheets, budgets, and labor metrics across your
             workspaces
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0 self-start sm:self-auto">
           <button
+            type="button"
             onClick={() => setShowImport(true)}
             className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#111] border border-[#1A1A1A] text-white text-xs font-semibold tracking-[0.1em] uppercase hover:bg-[#1A1A1A] transition-all duration-300 rounded"
           >
-            <Upload className="h-4 w-4" strokeWidth={1.5} />
+            <Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             Import CSV
           </button>
           <button
+            type="button"
             onClick={() => setShowCreate(true)}
             className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#A68B5B] text-[#0A0A0A] text-xs font-semibold tracking-[0.1em] uppercase hover:bg-[#8A7048] transition-all duration-300 rounded"
           >
-            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             New Project
           </button>
         </div>
@@ -160,13 +172,17 @@ export function ProjectsPage() {
       {/* Search & Filter */}
       <div className="flex gap-4">
         <div className="flex-1 relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#4A5568]" />
+          <Search
+            className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8]"
+            aria-hidden="true"
+          />
           <input
             type="text"
+            aria-label="Search projects"
             placeholder="Search projects by name, location, type..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 bg-[#0A0A0A] border border-[#1A1A1A] text-white text-sm placeholder:text-[#4A5568] focus:outline-none focus:border-[#A68B5B]/50 transition-all duration-300 rounded"
+            className="w-full pl-11 pr-4 py-3 bg-[#0A0A0A] border border-[#1A1A1A] text-white text-sm placeholder:text-[#94A3B8] focus:outline-none focus:border-[#A68B5B]/50 transition-all duration-300 rounded"
           />
         </div>
 
@@ -190,21 +206,30 @@ export function ProjectsPage() {
 
         <div className="flex items-center gap-2 bg-[#0A0A0A] border border-[#1A1A1A] rounded p-1">
           <button
+            type="button"
+            aria-label="Grid view"
+            aria-pressed={viewMode === "grid"}
             onClick={() => setViewMode("grid")}
-            className={`p-2 rounded flex items-center justify-center transition-colors ${viewMode === "grid" ? "bg-[#1A1A1A] text-white" : "text-[#4A5568] hover:text-[#718096]"}`}
+            className={`p-2 rounded flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B] ${viewMode === "grid" ? "bg-[#1A1A1A] text-white" : "text-[#94A3B8] hover:text-white"}`}
           >
-            <LayoutGrid className="h-4 w-4" />
+            <LayoutGrid className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
+            aria-label="Map view"
+            aria-pressed={viewMode === "map"}
             onClick={() => setViewMode("map")}
-            className={`p-2 rounded flex items-center justify-center transition-colors ${viewMode === "map" ? "bg-[#1A1A1A] text-white" : "text-[#4A5568] hover:text-[#718096]"}`}
+            className={`p-2 rounded flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B] ${viewMode === "map" ? "bg-[#1A1A1A] text-white" : "text-[#94A3B8] hover:text-white"}`}
           >
-            <MapIcon className="h-4 w-4" />
+            <MapIcon className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <button className="flex items-center gap-2 px-4 py-3 border border-[#1A1A1A] bg-[#0A0A0A] text-[#718096] text-sm hover:text-white hover:border-[#2A2A2A] hover:bg-[#111111]/[0.01] transition-all duration-300 rounded">
-          <Filter className="h-4 w-4" />
+        <button
+          type="button"
+          className="flex items-center gap-2 px-4 py-3 border border-[#1A1A1A] bg-[#0A0A0A] text-[#94A3B8] text-sm hover:text-white hover:border-[#2A2A2A] hover:bg-[#111111]/[0.01] transition-all duration-300 rounded"
+        >
+          <Filter className="h-4 w-4" aria-hidden="true" />
           <span>Filters</span>
         </button>
       </div>
@@ -216,14 +241,16 @@ export function ProjectsPage() {
         <div className="text-center py-20 bg-[#0A0A0A] border border-[#1A1A1A] rounded relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#A68B5B]/10 to-transparent" />
           <FolderKanban
-            className="h-12 w-12 text-zinc-800 mx-auto mb-4"
+            className="h-12 w-12 text-[#94A3B8] mx-auto mb-4"
             strokeWidth={1}
+            aria-hidden="true"
           />
           <h3 className="text-white font-semibold mb-2">No projects found</h3>
-          <p className="text-[#4A5568] text-sm max-w-sm mx-auto mb-6">
+          <p className="text-[#94A3B8] text-sm max-w-sm mx-auto mb-6">
             There are currently no active projects matching your query.
           </p>
           <button
+            type="button"
             onClick={() => setShowCreate(true)}
             className="inline-flex px-4 py-2 border border-[#A68B5B] text-[#A68B5B] text-xs font-semibold uppercase tracking-wider hover:bg-[#A68B5B] hover:text-[#0A0A0A] transition-colors"
           >
@@ -325,22 +352,34 @@ export function ProjectsPage() {
 
       {/* Create Modal */}
       {showCreate && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-in fade-in duration-300">
+        <div
+          ref={createModalRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-project-modal-title"
+          tabIndex={-1}
+          className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-in fade-in duration-300 focus:outline-none"
+        >
           <div className="bg-[#0A0A0A] border border-[#1A1A1A] w-full max-w-md p-8 shadow-2xl relative overflow-hidden rounded">
             {/* Top gold bar gradient */}
             <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#A68B5B]/40 to-transparent" />
 
             <button
-              onClick={() => setShowCreate(false)}
-              className="absolute top-4 right-4 text-[#4A5568] hover:text-white transition-colors"
+              type="button"
+              aria-label="Close create project modal"
+              onClick={closeCreateModal}
+              className="absolute top-4 right-4 text-[#94A3B8] hover:text-white transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
             >
-              <X className="h-5 w-5" strokeWidth={1.5} />
+              <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
             </button>
 
-            <h2 className="text-xl font-semibold text-white tracking-tight mb-1">
+            <h2
+              id="create-project-modal-title"
+              className="text-xl font-semibold text-white tracking-tight mb-1"
+            >
               Create Project
             </h2>
-            <p className="text-xs text-[#4A5568] mb-6">
+            <p className="text-xs text-[#94A3B8] mb-6">
               Establish a new building project within your active tenant ledger
             </p>
 
@@ -375,9 +414,10 @@ export function ProjectsPage() {
                   </label>
                   <input
                     name="name"
+                    data-autofocus
                     required
                     placeholder="e.g. Meridian Tower Phase II"
-                    className="w-full px-4 py-3 bg-[#111] border border-[#1A1A1A] focus:border-[#A68B5B] focus:ring-1 focus:ring-[#A68B5B]/20 text-white text-sm placeholder:text-[#4A5568] focus:outline-none transition-all duration-300 rounded"
+                    className="w-full px-4 py-3 bg-[#111] border border-[#1A1A1A] focus:border-[#A68B5B] focus:ring-1 focus:ring-[#A68B5B]/20 text-white text-sm placeholder:text-[#94A3B8] focus:outline-none transition-all duration-300 rounded"
                   />
                 </div>
                 <div>
@@ -388,7 +428,7 @@ export function ProjectsPage() {
                     name="description"
                     rows={3}
                     placeholder="Describe construction scopes, budgets, and milestones..."
-                    className="w-full px-4 py-3 bg-[#111] border border-[#1A1A1A] focus:border-[#A68B5B] focus:ring-1 focus:ring-[#A68B5B]/20 text-white text-sm placeholder:text-[#4A5568] focus:outline-none transition-all duration-300 rounded resize-none"
+                    className="w-full px-4 py-3 bg-[#111] border border-[#1A1A1A] focus:border-[#A68B5B] focus:ring-1 focus:ring-[#A68B5B]/20 text-white text-sm placeholder:text-[#94A3B8] focus:outline-none transition-all duration-300 rounded resize-none"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">

@@ -63,6 +63,7 @@ test.describe("Accessibility & Keyboard Navigation Audits (UX-02)", () => {
     for (const route of ["/dashboard", "/projects", "/finance/ledger"]) {
       await page.goto(route);
       await expect(page.locator("main#main-content")).toBeVisible();
+      await expect(page.locator("main#main-content h1")).toBeVisible();
 
       const unlabeled = await page.evaluate(() => {
         const buttons = Array.from(document.querySelectorAll("button"));

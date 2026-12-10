@@ -161,6 +161,7 @@ export function LedgerPage() {
 
           <div className="w-full sm:w-72">
             <select
+              aria-label="Select project"
               value={selectedProjectId || activeProjectId}
               onChange={(e) => setSelectedProjectId(e.target.value)}
               disabled={isLoadingProjects}
