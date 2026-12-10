@@ -1,4 +1,9 @@
-import type { PurchaseOrderStatus } from "@pillar/shared";
+import {
+  MoneyDecimal,
+  percentOfMoney,
+  sumMoney,
+  type PurchaseOrderStatus,
+} from "@pillar/shared";
 
 /**
  * POs may only be edited directly before approval locks financial commitments and ledger entries.
@@ -62,9 +67,6 @@ const hasStatus = <T extends readonly PurchaseOrderStatus[]>(
   allowed: T,
   status: string,
 ): status is T[number] => allowed.includes(status as T[number]);
-
-const roundCurrency = (amount: number): number =>
-  Math.round((amount + Number.EPSILON) * 100) / 100;
 
 /**
  * Checks whether a transition between two purchase order statuses is allowed.
@@ -157,37 +159,45 @@ export const calculateLineItemTotal = (
   if (!Number.isFinite(quantity) || !Number.isFinite(unitCost)) {
     return 0;
   }
-  return roundCurrency(Math.max(0, quantity) * Math.max(0, unitCost));
+  return MoneyDecimal.from(Math.max(0, quantity))
+    .times(MoneyDecimal.from(Math.max(0, unitCost)))
+    .toNumber(2);
 };
 
 /**
- * Calculates server-authoritative purchase order subtotal, tax amount, shipping cost, and total.
+ * Calculates server-authoritative purchase order subtotal, tax amount, shipping cost, and total using base-10 Decimal math.
  */
 export const calculatePurchaseOrderTotals = ({
   items,
   taxRate = 0,
   shippingCost = 0,
 }: PurchaseOrderTotalsInput): PurchaseOrderTotals => {
-  const subtotal = roundCurrency(
-    items.reduce(
-      (sum, item) => sum + calculateLineItemTotal(item.quantity, item.unitCost),
-      0,
-    ),
+  const subtotalDec = sumMoney(
+    items.map((item) => calculateLineItemTotal(item.quantity, item.unitCost)),
+    2,
   );
   const safeTaxRate =
     Number.isFinite(taxRate) && taxRate > 0 ? Math.min(taxRate, 1) : 0;
-  const safeShipping =
+  const safeShippingDec =
     Number.isFinite(shippingCost) && shippingCost > 0
-      ? roundCurrency(shippingCost)
-      : 0;
-  const taxAmount = roundCurrency(subtotal * safeTaxRate);
-  const totalAmount = roundCurrency(subtotal + taxAmount + safeShipping);
+      ? MoneyDecimal.from(shippingCost).round(2)
+      : MoneyDecimal.zero();
+  // `taxRate` on PurchaseOrder is stored as fraction (e.g. 0.0825 = 8.25%)
+  const taxAmountDec = percentOfMoney(
+    subtotalDec,
+    MoneyDecimal.from(safeTaxRate).times(100),
+    2,
+  );
+  const totalAmountDec = subtotalDec
+    .plus(taxAmountDec)
+    .plus(safeShippingDec)
+    .round(2);
 
   return {
-    subtotal,
-    taxAmount,
-    shippingCost: safeShipping,
-    totalAmount,
+    subtotal: subtotalDec.toNumber(2),
+    taxAmount: taxAmountDec.toNumber(2),
+    shippingCost: safeShippingDec.toNumber(2),
+    totalAmount: totalAmountDec.toNumber(2),
   };
 };
 

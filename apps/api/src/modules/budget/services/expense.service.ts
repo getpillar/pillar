@@ -3,6 +3,11 @@ import { MoneyDecimal, toMoneyNumber } from "@pillar/shared";
 import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budget-recalc.service.js";
 import { checkSegregationOfDuties } from "@/common/services/financial-controls.service.js";
 import {
+  closePendingApprovalRequest,
+  evaluateOrAdvanceApprovalMatrix,
+  type ApprovalMatrixDbClient,
+} from "@/common/services/approval-matrix.service.js";
+import {
   validateExpenseTransition,
   isExpenseEditable,
 } from "@/modules/budget/domain/expense.rules.js";
@@ -11,6 +16,12 @@ import {
   resolveTransactionFxSnapshot,
   type PeriodCheckDbClient,
 } from "@/modules/finance/domain/accounting-period.rules.js";
+import {
+  computeTaxSummary,
+  replaceEntityTaxLines,
+  resolveTenantTaxProfile,
+  type TaxDbClient,
+} from "@/modules/finance/domain/tax-engine.rules.js";
 import {
   resolveRestrictedProjectIds,
   resolveScopedProjectFilter,
@@ -174,6 +185,7 @@ export interface CreateExpenseParams {
   userId: string;
   projectId: string;
   budgetItemId?: string | null;
+  taxProfileId?: string | null;
   amount: number | string;
   description: string;
   category: string;
@@ -189,6 +201,7 @@ export const createExpense = async (params: CreateExpenseParams) => {
     userId,
     projectId,
     budgetItemId,
+    taxProfileId,
     amount,
     currency,
     vendor,
@@ -204,6 +217,27 @@ export const createExpense = async (params: CreateExpenseParams) => {
   if (!project) {
     return { error: "NOT_FOUND" as const };
   }
+
+  const taxProfileResult = await resolveTenantTaxProfile(
+    prisma as unknown as TaxDbClient,
+    tenantId,
+    taxProfileId,
+  );
+  if (!taxProfileResult.found) {
+    return {
+      error: "BAD_REQUEST" as const,
+      message: taxProfileResult.message,
+    };
+  }
+
+  const taxSummary = computeTaxSummary({
+    entityType: "EXPENSE",
+    subtotal: amount,
+    profile: taxProfileResult.profile,
+  });
+  const effectiveGrossAmount = taxProfileResult.profile
+    ? taxSummary.grossTotal
+    : toMoneyNumber(amount, 2);
 
   const periodDb = prisma as unknown as PeriodCheckDbClient;
   const projectLegalEntityId =
@@ -222,7 +256,7 @@ export const createExpense = async (params: CreateExpenseParams) => {
 
   const fxSnapshot = await resolveTransactionFxSnapshot(periodDb, {
     tenantId,
-    amount,
+    amount: effectiveGrossAmount,
     currency: currency || project.currency || "USD",
     projectId,
     legalEntityId: projectLegalEntityId,
@@ -248,7 +282,12 @@ export const createExpense = async (params: CreateExpenseParams) => {
       data: {
         projectId,
         budgetItemId: budgetItemId ?? null,
-        amount: toMoneyNumber(amount, 2),
+        taxProfileId: taxSummary.taxProfileId,
+        amount: effectiveGrossAmount,
+        subtotal: taxSummary.subtotal,
+        taxAmount: taxSummary.taxAmount,
+        withholdingAmount: taxSummary.withholdingAmount,
+        netPayable: taxSummary.netPayable,
         description,
         category,
         currency: fxSnapshot.currency,
@@ -263,6 +302,15 @@ export const createExpense = async (params: CreateExpenseParams) => {
         expenseDate: new Date(expenseDate),
       },
     });
+
+    if (taxSummary.lines.length > 0 && exp?.id) {
+      await replaceEntityTaxLines(tx as unknown as TaxDbClient, {
+        tenantId,
+        entityType: "EXPENSE",
+        entityId: exp.id,
+        lines: taxSummary.lines,
+      });
+    }
 
     if (budgetItemId) {
       await recalculateBudgetItemActualCost(tx, budgetItemId, tenantId);
@@ -440,6 +488,7 @@ export const approveExpense = async (
   id: string,
   tenantId: string,
   userId: string,
+  approverRole?: string,
 ) => {
   const existing = await prisma.expense.findFirst({
     where: { id, tenantId, deletedAt: null },
@@ -507,7 +556,44 @@ export const approveExpense = async (
     }
   }
 
-  const expense = await runInTransaction(async (tx) => {
+  const txResult = await runInTransaction(async (tx) => {
+    const evaluatedAmount =
+      toMoneyNumber(existing.baseAmount, 2) > 0
+        ? existing.baseAmount
+        : existing.amount;
+    const matrixResult = await evaluateOrAdvanceApprovalMatrix(
+      tx as unknown as ApprovalMatrixDbClient,
+      {
+        tenantId,
+        entityType: "EXPENSE",
+        entityId: id,
+        projectId: existing.projectId,
+        amount: evaluatedAmount,
+        currency: existing.currency,
+        requestedBy: existing.createdBy,
+        approverId: userId,
+        approverRole,
+      },
+    );
+
+    if (matrixResult.status === "SOD_VIOLATION") {
+      return {
+        error: "SOD_VIOLATION" as const,
+        message: matrixResult.message,
+      };
+    }
+    if (matrixResult.status === "ROLE_REQUIRED") {
+      return {
+        error: "APPROVAL_ROLE_REQUIRED" as const,
+        message: matrixResult.message,
+      };
+    }
+    if (matrixResult.status === "PENDING_NEXT_STEP") {
+      return {
+        pendingApprovalRequest: matrixResult.approvalRequest,
+      };
+    }
+
     const updated = await tx.expense.updateMany({
       where: { id, tenantId, status: "pending", deletedAt: null },
       data: { status: "approved", approvedBy: userId, approvedAt: new Date() },
@@ -520,8 +606,27 @@ export const approveExpense = async (
         tenantId,
       );
     }
-    return updated;
+    return { updated };
   });
+
+  if ("error" in txResult && txResult.error) {
+    return {
+      error: txResult.error,
+      message: txResult.message,
+    };
+  }
+
+  if ("pendingApprovalRequest" in txResult && txResult.pendingApprovalRequest) {
+    return {
+      data: {
+        ...existing,
+        approvalStatus: "PENDING_NEXT_STEP" as const,
+        approvalRequest: txResult.pendingApprovalRequest,
+      },
+    };
+  }
+
+  const expense = txResult.updated;
 
   if (!expense || expense.count === 0) {
     const current = await prisma.expense.findFirst({
@@ -559,6 +664,16 @@ export const rejectExpense = async (
     });
 
     if (updated && updated.count > 0) {
+      await closePendingApprovalRequest(
+        tx as unknown as ApprovalMatrixDbClient,
+        {
+          tenantId,
+          entityType: "EXPENSE",
+          entityId: id,
+          outcome: "REJECTED",
+          actorId: _userId,
+        },
+      );
       const exp = await tx.expense.findFirst({
         where: { id, tenantId, deletedAt: null },
       });
@@ -602,9 +717,10 @@ export const transitionExpenseStatus = async (
   tenantId: string,
   targetStatus: "approved" | "rejected" | "pending",
   userId: string,
+  approverRole?: string,
 ) => {
   if (targetStatus === "approved") {
-    return approveExpense(id, tenantId, userId);
+    return approveExpense(id, tenantId, userId, approverRole);
   }
   if (targetStatus === "rejected") {
     return rejectExpense(id, tenantId, userId);

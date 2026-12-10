@@ -56,6 +56,11 @@ const EnterpriseConsolidationPage = lazy(() =>
     default: m.EnterpriseConsolidationPage,
   })),
 );
+const TaxAndApprovalsPage = lazy(() =>
+  import("@/features/finance/pages/TaxAndApprovalsPage").then((m) => ({
+    default: m.TaxAndApprovalsPage,
+  })),
+);
 
 export const FinanceRoutes = (
   <>
@@ -77,6 +82,7 @@ export const FinanceRoutes = (
       path="/finance/consolidation"
       element={<EnterpriseConsolidationPage />}
     />
+    <Route path="/finance/tax-approvals" element={<TaxAndApprovalsPage />} />
     <Route
       path="/projects/:projectId/payment-applications"
       element={<PaymentApplicationsPage />}

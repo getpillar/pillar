@@ -2,6 +2,7 @@ import type { FastifyReply } from "fastify";
 import {
   sendBadRequest,
   sendConflict,
+  sendForbidden,
   sendNotFound,
 } from "@/common/utils/response.util.js";
 
@@ -135,7 +136,11 @@ export function sendProcurementServiceError(
     case "NOT_FOUND":
       return sendNotFound(reply, notFoundResource);
     case "CONFLICT":
-      return sendConflict(reply, "CONFLICT", message ?? "Resource conflict");
+    case "CLOSED_PERIOD":
+      return sendConflict(reply, error, message ?? "Resource conflict");
+    case "SOD_VIOLATION":
+    case "APPROVAL_ROLE_REQUIRED":
+      return sendForbidden(reply, error, message ?? "Forbidden");
     case "INVALID_STATE":
     case "BAD_REQUEST":
       return sendBadRequest(reply, error, message ?? "Invalid request");

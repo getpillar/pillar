@@ -345,6 +345,7 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
         userId,
         body,
+        request.userRole,
       );
 
       if (result.error === "NOT_FOUND") {
@@ -360,10 +361,13 @@ export const changeOrderRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      if (result.error === "SOD_VIOLATION") {
+      if (
+        result.error === "SOD_VIOLATION" ||
+        result.error === "APPROVAL_ROLE_REQUIRED"
+      ) {
         return sendForbidden(
           reply,
-          "SOD_VIOLATION",
+          result.error,
           result.message ||
             "Segregation of duties violation: requester cannot approve their own change order.",
         );

@@ -73,6 +73,147 @@ model FxRate {
   @@map("fx_rates")
 }
 
+// TAX ENGINE (GST / VAT / TDS / RETAINAGE TAX) & APPROVAL MATRICES (PROD-03)
+model TaxProfile {
+  id                       String    @id @default(uuid())
+  tenantId                 String
+  name                     String    @db.VarChar(150)
+  code                     String    @db.VarChar(50)
+  regime                   String    @default("GST") @db.VarChar(30) // GST, VAT, SALES_TAX, WITHHOLDING, COMPOSITE
+  countryCode              String    @default("US") @db.VarChar(5)
+  regionCode               String?   @db.VarChar(20)
+  indirectTaxRate          Decimal   @default(0) @db.Decimal(7, 4) // Percentage points e.g. 18.0000 = 18%
+  components               Json      @default("[]") // [{ code, label, ratePercent }]
+  withholdingRate          Decimal   @default(0) @db.Decimal(7, 4) // Percentage points e.g. 2.0000 = 2% TDS
+  withholdingCode          String?   @db.VarChar(50) // e.g., TDS_194C, CIS_20
+  withholdingBase          String    @default("SUBTOTAL") @db.VarChar(30) // SUBTOTAL, SUBTOTAL_PLUS_TAX
+  retainageTaxRule         String    @default("ON_GROSS") @db.VarChar(30) // ON_GROSS, ON_NET_AFTER_RETAINAGE, EXEMPT_ON_RETAINAGE
+  isRecoverableInputCredit Boolean   @default(true)
+  isDefault                Boolean   @default(false)
+  isActive                 Boolean   @default(true)
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+  deletedAt                DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  taxLines TaxLine[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([tenantId, isActive])
+  @@index([tenantId, deletedAt])
+  @@map("tax_profiles")
+}
+
+model TaxLine {
+  id            String   @id @default(uuid())
+  tenantId      String
+  taxProfileId  String?
+  entityType    String   @db.VarChar(50) // PURCHASE_ORDER, VENDOR_INVOICE, EXPENSE, PAYMENT_APPLICATION
+  entityId      String   @db.VarChar(100)
+  lineType      String   @db.VarChar(30) // INDIRECT_TAX, WITHHOLDING_TDS, RETAINAGE_TAX_ADJUSTMENT
+  taxCode       String   @db.VarChar(50)
+  label         String   @db.VarChar(150)
+  ratePercent   Decimal  @db.Decimal(7, 4)
+  taxableBase   Decimal  @db.Decimal(15, 2)
+  taxAmount     Decimal  @db.Decimal(15, 2)
+  isWithholding Boolean  @default(false)
+  isRecoverable Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  taxProfile TaxProfile? @relation(fields: [taxProfileId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, entityType, entityId])
+  @@index([taxProfileId])
+  @@map("tax_lines")
+}
+
+model ApprovalMatrix {
+  id            String    @id @default(uuid())
+  tenantId      String
+  legalEntityId String?
+  name          String    @db.VarChar(150)
+  entityType    String    @db.VarChar(50) // PURCHASE_ORDER, CHANGE_ORDER, EXPENSE, PAYMENT_APPLICATION, CHECK_RUN
+  minAmount     Decimal   @default(0) @db.Decimal(15, 2)
+  maxAmount     Decimal?  @db.Decimal(15, 2)
+  priority      Int       @default(0)
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  tenant Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  steps  ApprovalMatrixStep[]
+
+  @@index([tenantId, entityType, isActive])
+  @@index([tenantId, deletedAt])
+  @@map("approval_matrices")
+}
+
+model ApprovalMatrixStep {
+  id               String   @id @default(uuid())
+  tenantId         String
+  approvalMatrixId String
+  stepOrder        Int
+  requiredRole     String   @db.VarChar(50) // manager, admin, owner
+  stepLabel        String   @db.VarChar(100)
+  createdAt        DateTime @default(now())
+
+  approvalMatrix ApprovalMatrix @relation(fields: [approvalMatrixId], references: [id], onDelete: Cascade)
+
+  @@unique([approvalMatrixId, stepOrder])
+  @@index([tenantId])
+  @@index([approvalMatrixId])
+  @@map("approval_matrix_steps")
+}
+
+model ApprovalRequest {
+  id               String    @id @default(uuid())
+  tenantId         String
+  approvalMatrixId String?
+  entityType       String    @db.VarChar(50) // PURCHASE_ORDER, CHANGE_ORDER, EXPENSE, PAYMENT_APPLICATION, CHECK_RUN
+  entityId         String    @db.VarChar(100)
+  projectId        String?
+  amount           Decimal   @db.Decimal(15, 2)
+  currency         String    @default("USD") @db.VarChar(3)
+  currentStep      Int       @default(1)
+  totalSteps       Int       @default(1)
+  status           String    @default("PENDING") @db.VarChar(30) // PENDING, APPROVED, REJECTED, CANCELLED
+  requestedBy      String?
+  completedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  tenant Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  steps  ApprovalRequestStep[]
+
+  @@index([tenantId, entityType, entityId, status])
+  @@index([tenantId, status])
+  @@map("approval_requests")
+}
+
+model ApprovalRequestStep {
+  id                String    @id @default(uuid())
+  tenantId          String
+  approvalRequestId String
+  stepOrder         Int
+  requiredRole      String    @db.VarChar(50)
+  stepLabel         String    @db.VarChar(100)
+  status            String    @default("PENDING") @db.VarChar(30) // PENDING, APPROVED, REJECTED, SKIPPED
+  actedBy           String?
+  actedAt           DateTime?
+  comments          String?   @db.Text
+  createdAt         DateTime  @default(now())
+
+  approvalRequest ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Restrict)
+
+  @@unique([approvalRequestId, stepOrder])
+  @@index([tenantId])
+  @@index([approvalRequestId])
+  @@map("approval_request_steps")
+}
+
 // FINANCIAL LEDGER
 model FinancialLedgerRecord {
   id             String   @id @default(uuid())
@@ -111,9 +252,14 @@ model Expense {
   id           String   @id @default(uuid())
   tenantId     String
   projectId    String
-  budgetItemId String?
-  amount       Decimal  @db.Decimal(15, 2)
-  currency     String   @default("USD") @db.VarChar(3)
+  budgetItemId      String?
+  taxProfileId      String?
+  amount            Decimal  @db.Decimal(15, 2)
+  subtotal          Decimal  @default(0) @db.Decimal(15, 2)
+  taxAmount         Decimal  @default(0) @db.Decimal(15, 2)
+  withholdingAmount Decimal  @default(0) @db.Decimal(15, 2)
+  netPayable        Decimal  @default(0) @db.Decimal(15, 2)
+  currency          String   @default("USD") @db.VarChar(3)
   baseCurrency String   @default("USD") @db.VarChar(3)
   fxRate       Decimal  @default(1) @db.Decimal(18, 8)
   baseAmount   Decimal  @default(0) @db.Decimal(15, 2)

@@ -11,6 +11,11 @@ import { recalculateBudgetItemActualCost } from "@/modules/budget/services/budge
 import { calculateChangeOrderSummary } from "@/modules/change-orders/domain/change-order.rules.js";
 import { notifyUsers } from "@/common/integrations/notifications.js";
 import { checkSegregationOfDuties } from "@/common/services/financial-controls.service.js";
+import {
+  closePendingApprovalRequest,
+  evaluateOrAdvanceApprovalMatrix,
+  type ApprovalMatrixDbClient,
+} from "@/common/services/approval-matrix.service.js";
 import type { ListProjectChangeOrdersQuery } from "@/modules/change-orders/schemas/change-order.schema.js";
 
 export const validateBudgetItemIds = async (
@@ -505,15 +510,28 @@ type ApprovedChangeOrderPayload = Prisma.ChangeOrderGetPayload<{
 }>;
 
 export type ApproveChangeOrderResult =
-  | { data: ApprovedChangeOrderPayload | null; error?: undefined }
+  | {
+      data:
+        | (ApprovedChangeOrderPayload & {
+            approvalStatus?: "PENDING_NEXT_STEP";
+            approvalRequest?: unknown;
+          })
+        | null;
+      error?: undefined;
+    }
   | { data?: undefined; error: "NOT_FOUND" }
-  | { data?: undefined; error: "CONFLICT" | "SOD_VIOLATION"; message: string };
+  | {
+      data?: undefined;
+      error: "CONFLICT" | "SOD_VIOLATION" | "APPROVAL_ROLE_REQUIRED";
+      message: string;
+    };
 
 export const approveChangeOrder = async (
   id: string,
   tenantId: string,
   userId: string,
   data: { approvedCost?: number },
+  approverRole?: string,
 ): Promise<ApproveChangeOrderResult> => {
   const txResult = await runInTransaction(async (tx) => {
     if (typeof tx.$queryRaw === "function") {
@@ -557,6 +575,39 @@ export const approveChangeOrder = async (
       return {
         error: "SOD_VIOLATION" as const,
         message: sodCheck.message,
+      };
+    }
+
+    const matrixResult = await evaluateOrAdvanceApprovalMatrix(
+      tx as unknown as ApprovalMatrixDbClient,
+      {
+        tenantId,
+        entityType: "CHANGE_ORDER",
+        entityId: id,
+        projectId: existing.projectId,
+        amount: data.approvedCost ?? existing.estimatedCost ?? 0,
+        requestedBy: existing.requestedBy,
+        approverId: userId,
+        approverRole,
+      },
+    );
+
+    if (matrixResult.status === "SOD_VIOLATION") {
+      return {
+        error: "SOD_VIOLATION" as const,
+        message: matrixResult.message,
+      };
+    }
+    if (matrixResult.status === "ROLE_REQUIRED") {
+      return {
+        error: "APPROVAL_ROLE_REQUIRED" as const,
+        message: matrixResult.message,
+      };
+    }
+    if (matrixResult.status === "PENDING_NEXT_STEP") {
+      return {
+        approved: false as const,
+        pendingApprovalRequest: matrixResult.approvalRequest,
       };
     }
 
@@ -653,6 +704,31 @@ export const approveChangeOrder = async (
   if (txResult.error === "SOD_VIOLATION") {
     return { error: "SOD_VIOLATION" as const, message: txResult.message };
   }
+  if (txResult.error === "APPROVAL_ROLE_REQUIRED") {
+    return {
+      error: "APPROVAL_ROLE_REQUIRED" as const,
+      message: txResult.message,
+    };
+  }
+  if ("pendingApprovalRequest" in txResult && txResult.pendingApprovalRequest) {
+    const pendingCo = await prisma.changeOrder.findFirst({
+      where: { id, tenantId, deletedAt: null },
+      include: {
+        requester: { select: { id: true, name: true } },
+        approvedBy: { select: { id: true, name: true } },
+        items: { where: { deletedAt: null } },
+      },
+    });
+    return {
+      data: pendingCo
+        ? {
+            ...pendingCo,
+            approvalStatus: "PENDING_NEXT_STEP" as const,
+            approvalRequest: txResult.pendingApprovalRequest,
+          }
+        : null,
+    };
+  }
 
   const updated = await prisma.changeOrder.findFirst({
     where: { id, tenantId, deletedAt: null },
@@ -704,6 +780,18 @@ export const rejectChangeOrder = async (
   if (result.count === 0) {
     return { error: "INVALID_STATE" as const };
   }
+
+  await closePendingApprovalRequest(
+    prisma as unknown as ApprovalMatrixDbClient,
+    {
+      tenantId,
+      entityType: "CHANGE_ORDER",
+      entityId: id,
+      outcome: "REJECTED",
+      actorId: userId,
+      comments: data.reason,
+    },
+  );
 
   const updated = await prisma.changeOrder.findFirst({
     where: { id, tenantId, deletedAt: null },

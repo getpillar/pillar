@@ -437,6 +437,7 @@ describe("Payment Application Routes — Tenant, Auth, Validation & Services", (
         "approved",
         mockUserId,
         { status: "approved" },
+        undefined,
       );
     });
   });

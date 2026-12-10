@@ -14,6 +14,18 @@ import { generateSequenceInt } from "@/common/utils/sequence.util.js";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
 import { reportsQueue } from "@/common/queues.js";
 import { validatePaymentApplicationTransition } from "@/modules/finance/domain/payment-application.rules.js";
+import {
+  computeTaxSummary,
+  replaceEntityTaxLines,
+  resolveTenantTaxProfile,
+  type TaxDbClient,
+} from "@/modules/finance/domain/tax-engine.rules.js";
+import {
+  closePendingApprovalRequest,
+  ensureApprovalRequest,
+  evaluateOrAdvanceApprovalMatrix,
+  type ApprovalMatrixDbClient,
+} from "@/common/services/approval-matrix.service.js";
 
 function toNum(val: unknown): number {
   if (val === null || val === undefined || val === "") return 0;
@@ -46,6 +58,12 @@ function formatPayAppResponse<T extends Record<string, unknown>>(app: T) {
     totalEarnedLessRetainage: toNum(app.totalEarnedLessRetainage),
     lessPreviousCertificates: toNum(app.lessPreviousCertificates),
     currentPaymentDue: toNum(app.currentPaymentDue),
+    taxAmount: toNum(app.taxAmount),
+    withholdingAmount: toNum(app.withholdingAmount),
+    netPayable:
+      app.netPayable !== undefined && app.netPayable !== null
+        ? toNum(app.netPayable)
+        : toNum(app.currentPaymentDue),
     balanceToFinish: toNum(app.balanceToFinish),
     paidAt: app.paidAt
       ? app.paidAt instanceof Date
@@ -279,6 +297,15 @@ export const createPaymentApplication = async (
     }
   }
 
+  const taxProfileResult = await resolveTenantTaxProfile(
+    prisma as unknown as TaxDbClient,
+    tenantId,
+    data.taxProfileId,
+  );
+  if (!taxProfileResult.found) {
+    return { error: "BAD_REQUEST", message: taxProfileResult.message };
+  }
+
   // Calculate G702 / G703 macro values with exact base-10 decimal arithmetic
   const originalContractSumDec = sumMoney(
     data.lineItems.map((curr) => curr.scheduledValue),
@@ -290,6 +317,15 @@ export const createPaymentApplication = async (
       .plus(curr.workCompletedThisPeriod)
       .plus(curr.materialsPresentlyStored)
       .round(2),
+  );
+
+  const thisPeriodProgressDec = sumMoney(
+    data.lineItems.map((curr) =>
+      MoneyDecimal.from(curr.workCompletedThisPeriod)
+        .plus(curr.materialsPresentlyStored)
+        .round(2),
+    ),
+    2,
   );
 
   const totalCompletedAndStoredDec = sumMoney(lineItemCompletedDecs, 2);
@@ -368,8 +404,19 @@ export const createPaymentApplication = async (
     const lessPreviousCertificates = lessPreviousCertificatesDec.toNumber(2);
     const currentPaymentDue = currentPaymentDueDec.toNumber(2);
     const balanceToFinish = balanceToFinishDec.toNumber(2);
+    const thisPeriodRetainageDec = percentOfMoney(
+      thisPeriodProgressDec,
+      retainagePercentDec,
+      2,
+    );
+    const taxSummary = computeTaxSummary({
+      entityType: "PAYMENT_APPLICATION",
+      subtotal: currentPaymentDue,
+      retainageAmount: thisPeriodRetainageDec.toNumber(2),
+      profile: taxProfileResult.profile,
+    });
 
-    return tx.paymentApplication.create({
+    const createdPayApp = await tx.paymentApplication.create({
       data: {
         tenantId,
         projectId: data.projectId,
@@ -388,6 +435,10 @@ export const createPaymentApplication = async (
         totalEarnedLessRetainage,
         lessPreviousCertificates,
         currentPaymentDue,
+        taxProfileId: taxSummary.taxProfileId,
+        taxAmount: taxSummary.taxAmount,
+        withholdingAmount: taxSummary.withholdingAmount,
+        netPayable: taxSummary.netPayable,
         balanceToFinish,
 
         lineItems: {
@@ -432,6 +483,17 @@ export const createPaymentApplication = async (
       },
       include: { lineItems: true, subcontractor: true },
     });
+
+    if (taxSummary.lines.length > 0 && createdPayApp?.id) {
+      await replaceEntityTaxLines(tx as unknown as TaxDbClient, {
+        tenantId,
+        entityType: "PAYMENT_APPLICATION",
+        entityId: createdPayApp.id,
+        lines: taxSummary.lines,
+      });
+    }
+
+    return createdPayApp;
   });
 
   return { data: formatPayAppResponse(payApp) };
@@ -460,6 +522,7 @@ export const updatePaymentApplicationStatus = async (
   status: PaymentApplicationStatus,
   userId?: string,
   metadata?: Partial<PayPaymentApplicationInput>,
+  approverRole?: string,
 ): Promise<PaymentApplicationOperationResult> => {
   const existing = await prisma.paymentApplication.findUnique({
     where: { id, tenantId },
@@ -531,6 +594,45 @@ export const updatePaymentApplicationStatus = async (
     let dynamicNetChange = toNum(existing.netChangeByChangeOrders);
     let contractSumToDate = toNum(existing.contractSumToDate);
     let balanceToFinish = toNum(existing.balanceToFinish);
+
+    if (status === "approved" && userId) {
+      const evaluatedAmount =
+        toNum((existing as { netPayable?: unknown }).netPayable) > 0
+          ? toNum((existing as { netPayable?: unknown }).netPayable)
+          : toNum(existing.currentPaymentDue);
+      const matrixResult = await evaluateOrAdvanceApprovalMatrix(
+        tx as unknown as ApprovalMatrixDbClient,
+        {
+          tenantId,
+          entityType: "PAYMENT_APPLICATION",
+          entityId: id,
+          projectId: existing.projectId,
+          amount: evaluatedAmount,
+          currency: existing.currency,
+          approverId: userId,
+          approverRole,
+          comments: metadata?.notes,
+        },
+      );
+
+      if (matrixResult.status === "SOD_VIOLATION") {
+        return {
+          __approvalError: "SOD_VIOLATION" as const,
+          message: matrixResult.message,
+        };
+      }
+      if (matrixResult.status === "ROLE_REQUIRED") {
+        return {
+          __approvalError: "APPROVAL_ROLE_REQUIRED" as const,
+          message: matrixResult.message,
+        };
+      }
+      if (matrixResult.status === "PENDING_NEXT_STEP") {
+        return {
+          __pendingApprovalRequest: matrixResult.approvalRequest,
+        };
+      }
+    }
 
     if (status === "approved") {
       const dynamicNetChangeDec = MoneyDecimal.from(
@@ -678,8 +780,61 @@ export const updatePaymentApplicationStatus = async (
       );
     }
 
+    if (status === "submitted") {
+      await ensureApprovalRequest(tx as unknown as ApprovalMatrixDbClient, {
+        tenantId,
+        entityType: "PAYMENT_APPLICATION",
+        entityId: id,
+        projectId: existing.projectId,
+        amount:
+          toNum((updated as { netPayable?: unknown }).netPayable) > 0
+            ? toNum((updated as { netPayable?: unknown }).netPayable)
+            : toNum(updated.currentPaymentDue),
+        currency: updated.currency,
+        requestedBy: userId ?? null,
+      });
+    } else if (status === "rejected") {
+      await closePendingApprovalRequest(
+        tx as unknown as ApprovalMatrixDbClient,
+        {
+          tenantId,
+          entityType: "PAYMENT_APPLICATION",
+          entityId: id,
+          outcome: "REJECTED",
+          actorId: userId ?? null,
+          comments: metadata?.notes,
+        },
+      );
+    }
+
     return updated;
   });
+
+  if (
+    result &&
+    typeof result === "object" &&
+    "__approvalError" in result &&
+    result.__approvalError
+  ) {
+    return {
+      error: result.__approvalError,
+      message: result.message,
+    };
+  }
+
+  if (
+    result &&
+    typeof result === "object" &&
+    "__pendingApprovalRequest" in result
+  ) {
+    return {
+      data: {
+        ...formatPayAppResponse(existing),
+        approvalStatus: "PENDING_NEXT_STEP" as const,
+        approvalRequest: result.__pendingApprovalRequest,
+      },
+    };
+  }
 
   if (jobsToEnqueue.length > 0) {
     await Promise.all(
@@ -687,7 +842,7 @@ export const updatePaymentApplicationStatus = async (
     );
   }
 
-  return { data: formatPayAppResponse(result) };
+  return { data: formatPayAppResponse(result as Record<string, unknown>) };
 };
 
 export const payPaymentApplication = async (

@@ -34,6 +34,12 @@ async function main() {
   await prisma.toolBoxTalk.deleteMany({});
   await prisma.safetyIncident.deleteMany({});
   await prisma.safetyRiskSnapshot.deleteMany({});
+  await prisma.approvalRequestStep.deleteMany({});
+  await prisma.approvalRequest.deleteMany({});
+  await prisma.approvalMatrixStep.deleteMany({});
+  await prisma.approvalMatrix.deleteMany({});
+  await prisma.taxLine.deleteMany({});
+  await prisma.taxProfile.deleteMany({});
   await prisma.tenant.deleteMany({});
   await prisma.user.deleteMany({});
 

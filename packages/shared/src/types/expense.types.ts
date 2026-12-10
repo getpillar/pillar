@@ -21,6 +21,11 @@ export interface Expense {
   projectId: string;
   budgetItemId?: string | null;
   amount: number;
+  taxProfileId?: string | null;
+  subtotal?: number;
+  taxAmount?: number;
+  withholdingAmount?: number;
+  netPayable?: number;
   currency: string;
   vendor?: string | null;
   description: string;
@@ -43,6 +48,7 @@ export interface Expense {
 export const createExpenseSchema = z.object({
   projectId: z.string().uuid(),
   budgetItemId: z.string().uuid().optional(),
+  taxProfileId: z.string().uuid().optional().nullable(),
   amount: z.number().positive(),
   currency: z.string().length(3).optional(),
   vendor: z.string().optional(),
@@ -56,6 +62,7 @@ export type CreateExpenseInput = CreateExpensePayload;
 
 export const updateExpenseSchema = z.object({
   budgetItemId: z.string().uuid().optional().nullable(),
+  taxProfileId: z.string().uuid().optional().nullable(),
   amount: z.number().positive().optional(),
   vendor: z.string().optional(),
   description: z.string().optional(),

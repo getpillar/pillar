@@ -1,5 +1,12 @@
 import { prisma, runInTransaction } from "@pillar/database";
+import { sumMoney } from "@pillar/shared";
 import { ledgerService } from "@/modules/finance/services/ledger.service.js";
+import {
+  computeTaxSummary,
+  replaceEntityTaxLines,
+  resolveTenantTaxProfile,
+  type TaxDbClient,
+} from "@/modules/finance/domain/tax-engine.rules.js";
 import {
   calculateLineItemTotal,
   calculatePriceVarianceScore,
@@ -137,7 +144,9 @@ export interface CreateVendorInvoiceInput {
   invoiceNumber: string;
   invoiceDate: string;
   dueDate?: string;
+  taxProfileId?: string | null;
   taxAmount?: number;
+  withholdingRate?: number;
   lineItems: {
     poItemId?: string;
     description: string;
@@ -222,35 +231,77 @@ export const createVendorInvoice = async (
     };
   });
 
-  const subtotal = roundCurrency(
-    preparedLineItems.reduce((acc, li) => acc + li.totalInvoiced, 0),
+  const subtotal = sumMoney(
+    preparedLineItems.map((li) => li.totalInvoiced),
+    2,
+  ).toNumber(2);
+
+  const effectiveTaxProfileId =
+    data.taxProfileId !== undefined
+      ? data.taxProfileId
+      : ((po as { taxProfileId?: string | null }).taxProfileId ?? null);
+
+  const taxProfileResult = await resolveTenantTaxProfile(
+    prisma as unknown as TaxDbClient,
+    tenantId,
+    effectiveTaxProfileId,
   );
-  const taxAmount = roundCurrency(Math.max(0, Number(data.taxAmount ?? 0)));
-  const totalAmount = roundCurrency(subtotal + taxAmount);
+  if (!taxProfileResult.found) {
+    return {
+      error: "BAD_REQUEST" as const,
+      message: taxProfileResult.message,
+    };
+  }
+
+  const taxSummary = computeTaxSummary({
+    entityType: "VENDOR_INVOICE",
+    subtotal,
+    profile: taxProfileResult.profile,
+    explicitTaxAmount: data.taxAmount,
+    overrideWithholdingRate: data.withholdingRate,
+  });
 
   try {
-    const invoice = await prisma.vendorInvoice.create({
-      data: {
-        tenantId,
-        projectId: data.projectId,
-        purchaseOrderId: data.purchaseOrderId,
-        vendorId: data.vendorId || po.vendorId,
-        invoiceNumber: data.invoiceNumber,
-        invoiceDate: new Date(data.invoiceDate),
-        dueDate: data.dueDate ? new Date(data.dueDate) : null,
-        subtotal,
-        taxAmount,
-        totalAmount,
-        matchStatus: "PENDING",
-        lineItems: {
-          create: preparedLineItems,
+    const invoice = await runInTransaction(async (tx) => {
+      const created = await tx.vendorInvoice.create({
+        data: {
+          tenantId,
+          projectId: data.projectId,
+          purchaseOrderId: data.purchaseOrderId,
+          vendorId: data.vendorId || po.vendorId,
+          invoiceNumber: data.invoiceNumber,
+          invoiceDate: new Date(data.invoiceDate),
+          dueDate: data.dueDate ? new Date(data.dueDate) : null,
+          taxProfileId: taxSummary.taxProfileId,
+          subtotal: taxSummary.subtotal,
+          taxRate: taxSummary.indirectTaxRate,
+          taxAmount: taxSummary.taxAmount,
+          withholdingRate: taxSummary.withholdingRate,
+          withholdingAmount: taxSummary.withholdingAmount,
+          totalAmount: taxSummary.grossTotal,
+          netPayable: taxSummary.netPayable,
+          matchStatus: "PENDING",
+          lineItems: {
+            create: preparedLineItems,
+          },
         },
-      },
-      include: {
-        lineItems: true,
-        purchaseOrder: true,
-        vendor: true,
-      },
+        include: {
+          lineItems: true,
+          purchaseOrder: true,
+          vendor: true,
+        },
+      });
+
+      if (taxSummary.lines.length > 0 && created?.id) {
+        await replaceEntityTaxLines(tx as unknown as TaxDbClient, {
+          tenantId,
+          entityType: "VENDOR_INVOICE",
+          entityId: created.id,
+          lines: taxSummary.lines,
+        });
+      }
+
+      return created;
     });
 
     return { data: invoice };

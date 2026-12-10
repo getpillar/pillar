@@ -48,6 +48,10 @@ model Tenant {
   legalEntities          LegalEntity[]
   accountingPeriods      AccountingPeriod[]
   fxRates                FxRate[]
+  taxProfiles            TaxProfile[]
+  taxLines               TaxLine[]
+  approvalMatrices       ApprovalMatrix[]
+  approvalRequests       ApprovalRequest[]
 
   @@map("tenants")
 }

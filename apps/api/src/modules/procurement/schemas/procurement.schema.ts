@@ -234,7 +234,9 @@ const basePoVendorInvoiceBodyObjectSchema = z.object({
     .max(100),
   invoiceDate: procurementDateSchema,
   dueDate: procurementDateSchema.optional(),
+  taxProfileId: z.string().uuid("Invalid tax profile ID").optional().nullable(),
   taxAmount: z.number().finite().min(0).max(999_999_999_999.99).optional(),
+  withholdingRate: z.number().finite().min(0).max(100).optional(),
   lineItems: z
     .array(vendorInvoiceLineItemSchema)
     .min(1, "At least one invoice line item is required")

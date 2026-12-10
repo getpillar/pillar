@@ -419,3 +419,21 @@ export const enterpriseFinanceKeys = {
   consolidation: (params?: Record<string, unknown>) =>
     [...enterpriseFinanceKeys.all, "consolidation", params ?? {}] as const,
 };
+
+export const taxAndApprovalKeys = {
+  all: ["tax-and-approvals"] as const,
+  taxProfiles: (includeInactive?: boolean) =>
+    [
+      ...taxAndApprovalKeys.all,
+      "tax-profiles",
+      Boolean(includeInactive),
+    ] as const,
+  approvalMatrices: (entityType?: string) =>
+    [
+      ...taxAndApprovalKeys.all,
+      "approval-matrices",
+      entityType ?? "all",
+    ] as const,
+  approvalRequests: (params?: Record<string, unknown>) =>
+    [...taxAndApprovalKeys.all, "approval-requests", params ?? {}] as const,
+};
