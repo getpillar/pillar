@@ -6,6 +6,13 @@ import {
   type SyncFileEntry,
   type SyncFormFieldEntry,
 } from "@/lib/offline/sync-queue";
+import {
+  isMutatingHttpMethod,
+  isOfflineBlockedError,
+  isOfflineQueueableRequest,
+  notifyOfflineActionBlocked,
+  OfflineMutationBlockedError,
+} from "@/lib/offline/offline-policy";
 
 const configuredApiOrigin = (import.meta.env.VITE_API_URL || "").replace(
   /\/+$/,
@@ -58,6 +65,27 @@ api.interceptors.request.use((config) => {
         ? crypto.randomUUID()
         : `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
     config.headers["Idempotency-Key"] = key;
+  }
+
+  // Fail fast before network timeout if browser is offline on a non-allowlisted mutation
+  const requestMethod = config.method?.toUpperCase() || "";
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.onLine === false &&
+    isMutatingHttpMethod(requestMethod) &&
+    !isOfflineQueueableRequest(requestMethod, requestUrl)
+  ) {
+    const blockedError = new OfflineMutationBlockedError(
+      requestMethod,
+      requestUrl,
+      config,
+    );
+    notifyOfflineActionBlocked({
+      method: requestMethod,
+      url: requestUrl,
+      message: blockedError.message,
+    });
+    return Promise.reject(blockedError);
   }
 
   return config;
@@ -140,13 +168,32 @@ export function refreshAuthToken(tenantId?: string | null): Promise<string> {
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
+    if (isOfflineBlockedError(error)) {
+      return Promise.reject(error);
+    }
+
     // Handle Offline / Network Error
     if (!error.response && error.config) {
       const config = error.config;
-      const method = config.method?.toUpperCase();
+      const method = config.method?.toUpperCase() || "";
 
-      // If it's a mutating request, queue it for background sync
-      if (["POST", "PUT", "PATCH", "DELETE"].includes(method || "")) {
+      // Fail fast for non-allowlisted mutations (financial, auth, RBAC, billing, etc.)
+      if (isMutatingHttpMethod(method)) {
+        if (!isOfflineQueueableRequest(method, config.url)) {
+          const blockedError = new OfflineMutationBlockedError(
+            method,
+            config.url || "",
+            config,
+            error,
+          );
+          notifyOfflineActionBlocked({
+            method,
+            url: config.url || "",
+            message: blockedError.message,
+          });
+          return Promise.reject(blockedError);
+        }
+
         console.warn(
           "[Offline Sync] Queuing failed mutation:",
           method,
