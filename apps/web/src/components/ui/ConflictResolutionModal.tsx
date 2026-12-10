@@ -80,7 +80,12 @@ export function ConflictResolutionModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in-80 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Offline Sync Conflicts and Failed Replays"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in-80 p-4"
+    >
       <div className="w-full max-w-2xl bg-[#111111] border border-[#222222] rounded-xl flex flex-col shadow-2xl overflow-hidden max-h-[85vh]">
         {/* Header */}
         <div className="p-5 border-b border-[#222222] flex items-center justify-between bg-[#161616]">
@@ -90,11 +95,11 @@ export function ConflictResolutionModal({
             </div>
             <div>
               <h2 className="text-base font-semibold text-white tracking-tight">
-                Offline Sync Conflicts ({conflicts.length})
+                Sync Conflicts &amp; Failed Replays ({conflicts.length})
               </h2>
               <p className="text-xs text-[#A1A1AA]">
-                Records were modified on the server while your changes were
-                queued offline.
+                Review server conflicts and offline actions that failed to
+                replay.
               </p>
             </div>
           </div>
@@ -132,8 +137,19 @@ export function ConflictResolutionModal({
                 key={c.id}
                 className="bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg p-4 space-y-3"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded uppercase tracking-wider ${
+                        c.failureType === "replay_error"
+                          ? "bg-red-500/20 text-red-300 border border-red-500/30"
+                          : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                      }`}
+                    >
+                      {c.failureType === "replay_error"
+                        ? `Replay Failed${c.httpStatus ? ` (${c.httpStatus})` : ""}`
+                        : "Version Conflict"}
+                    </span>
                     <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-[#2A2A2A] text-[#E4E4E7]">
                       {c.method}
                     </span>
@@ -141,10 +157,16 @@ export function ConflictResolutionModal({
                       {c.url}
                     </span>
                   </div>
-                  <span className="text-[11px] text-[#71717A]">
+                  <span className="text-[11px] text-[#71717A] shrink-0">
                     {new Date(c.conflictedAt).toLocaleTimeString()}
                   </span>
                 </div>
+
+                {c.message && (
+                  <p className="text-xs text-amber-200/90 bg-[#141414] border border-[#262626] rounded px-3 py-2">
+                    {c.message}
+                  </p>
+                )}
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   {/* Client Snapshot */}
@@ -192,21 +214,25 @@ export function ConflictResolutionModal({
                     Dismiss
                   </button>
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleResolve(c.id, "server_wins")}
-                      disabled={resolvingId === c.id}
-                      className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#262626] hover:bg-[#333333] text-white transition-colors flex items-center gap-1.5"
-                    >
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      Keep Server Version
-                    </button>
+                    {c.failureType !== "replay_error" && (
+                      <button
+                        onClick={() => handleResolve(c.id, "server_wins")}
+                        disabled={resolvingId === c.id}
+                        className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#262626] hover:bg-[#333333] text-white transition-colors flex items-center gap-1.5"
+                      >
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        Keep Server Version
+                      </button>
+                    )}
                     <button
                       onClick={() => handleResolve(c.id, "client_wins")}
                       disabled={resolvingId === c.id}
                       className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#A68B5B] hover:bg-[#B89C6C] text-black font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
-                      Keep My Changes
+                      {c.failureType === "replay_error"
+                        ? "Retry Replay"
+                        : "Keep My Changes"}
                     </button>
                   </div>
                 </div>
