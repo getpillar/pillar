@@ -48,6 +48,10 @@ export const PaymentApplicationSchema = z.object({
   totalEarnedLessRetainage: z.number().min(0),
   lessPreviousCertificates: z.number().min(0),
   currentPaymentDue: z.number(),
+  taxProfileId: z.string().uuid().nullable().optional(),
+  taxAmount: z.number().min(0).optional(),
+  withholdingAmount: z.number().min(0).optional(),
+  netPayable: z.number().optional(),
   balanceToFinish: z.number().min(0),
   status: PaymentApplicationStatusSchema,
   pdfDocumentUrl: z.string().url().nullable(),
@@ -67,6 +71,7 @@ export const CreatePaymentApplicationSchema = z.object({
   periodEnd: z.string().datetime(),
   dateOfApplication: z.string().datetime(),
   retainagePercentage: z.number().min(0).max(100),
+  taxProfileId: z.string().uuid().optional().nullable(),
   lineItems: z.array(
     z.object({
       budgetItemId: z.string().uuid().optional(),

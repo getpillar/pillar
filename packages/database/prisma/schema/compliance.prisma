@@ -484,6 +484,10 @@ model PaymentApplication {
   totalEarnedLessRetainage Decimal @default(0) @db.Decimal(15, 2)
   lessPreviousCertificates Decimal @default(0) @db.Decimal(15, 2)
   currentPaymentDue        Decimal @default(0) @db.Decimal(15, 2)
+  taxProfileId             String?
+  taxAmount                Decimal @default(0) @db.Decimal(15, 2)
+  withholdingAmount        Decimal @default(0) @db.Decimal(15, 2)
+  netPayable               Decimal @default(0) @db.Decimal(15, 2)
   balanceToFinish          Decimal @default(0) @db.Decimal(15, 2)
   currency                 String  @default("USD") @db.VarChar(3)
   baseCurrency             String  @default("USD") @db.VarChar(3)

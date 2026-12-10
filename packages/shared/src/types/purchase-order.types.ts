@@ -158,8 +158,11 @@ export const purchaseOrderSchema = z.object({
   vendorId: z.string().uuid().nullable().optional(),
   vendorName: z.string().trim().max(255).nullable().optional(),
   subtotal: z.coerce.number().min(0),
+  taxProfileId: z.string().uuid().nullable().optional(),
   taxRate: z.coerce.number().min(0).max(1).default(0),
   taxAmount: z.coerce.number().min(0),
+  withholdingAmount: z.coerce.number().min(0).default(0),
+  netPayable: z.coerce.number().min(0).default(0),
   shippingCost: z.coerce.number().min(0).max(99_999_999.99).default(0),
   totalAmount: z.coerce.number().min(0),
   currency: z.string().trim().min(3).max(3).default("USD"),
@@ -188,6 +191,8 @@ export const createPurchaseOrderSchema = purchaseOrderSchema
     status: true,
     subtotal: true,
     taxAmount: true,
+    withholdingAmount: true,
+    netPayable: true,
     totalAmount: true,
     requestedBy: true,
     approvedById: true,
@@ -272,7 +277,12 @@ export interface VendorInvoice {
   invoiceDate: Date | string;
   dueDate?: Date | string | null;
   subtotal: number;
+  taxProfileId?: string | null;
+  taxRate?: number;
   taxAmount: number;
+  withholdingRate?: number;
+  withholdingAmount?: number;
+  netPayable?: number;
   totalAmount: number;
   matchStatus:
     | "PENDING"
