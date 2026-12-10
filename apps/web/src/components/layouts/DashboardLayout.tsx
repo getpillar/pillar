@@ -144,24 +144,21 @@ export function DashboardLayout() {
             <TenantSwitcher />
 
             {/* Search */}
-            <div className="relative w-48 md:w-80 hidden sm:block">
+            <div className="relative w-28 sm:w-48 md:w-80">
               <CommandPalette />
             </div>
           </div>
 
           {/* Right side actions */}
           <div className="flex items-center gap-4 md:gap-6">
-            <div className="sm:hidden relative w-32">
-              <CommandPalette />
-            </div>
-
             <div className="hidden sm:block">
               <NotificationBell />
             </div>
 
             <button
+              type="button"
               onClick={() => toggleChat()}
-              className="p-2 text-[#718096] hover:text-[#A68B5B] hover:bg-white/[0.02] rounded-lg transition-colors relative"
+              className="p-2 text-[#94A3B8] hover:text-[#A68B5B] hover:bg-white/[0.02] rounded-lg transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
               title={`PillarAI Assistant (${aiStatus.statusLabel}) - Ctrl+Shift+A`}
               aria-label={`Toggle PillarAI Assistant (${aiStatus.statusLabel})`}
             >
