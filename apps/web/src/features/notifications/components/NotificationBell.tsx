@@ -64,15 +64,25 @@ export function NotificationBell() {
     <DropdownMenu.Root open={isOpen} onOpenChange={setIsOpen}>
       <DropdownMenu.Trigger asChild>
         <button
-          className={`relative p-2 transition-colors rounded-md ${
+          type="button"
+          aria-label={
+            unreadCount > 0
+              ? `Notifications (${unreadCount} unread)`
+              : "Notifications"
+          }
+          aria-expanded={isOpen}
+          className={`relative p-2 transition-colors rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B] ${
             isOpen
               ? "bg-[#A68B5B]/10 text-white"
-              : "text-[#4A5568] hover:text-white"
+              : "text-[#94A3B8] hover:text-white"
           }`}
         >
-          <Bell className="h-5 w-5" strokeWidth={1.5} />
+          <Bell className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#A68B5B] text-[10px] text-[#0A0A0A] flex items-center justify-center font-bold">
+            <span
+              aria-hidden="true"
+              className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#A68B5B] text-[10px] text-[#0A0A0A] flex items-center justify-center font-bold"
+            >
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
@@ -105,8 +115,12 @@ export function NotificationBell() {
           {/* List */}
           <div className="max-h-[400px] overflow-y-auto">
             {notifications.length === 0 ? (
-              <div className="p-8 text-center text-[#4A5568] flex flex-col items-center">
-                <Bell className="h-8 w-8 mb-3 opacity-50" strokeWidth={1} />
+              <div className="p-8 text-center text-[#94A3B8] flex flex-col items-center">
+                <Bell
+                  className="h-8 w-8 mb-3 opacity-60"
+                  strokeWidth={1}
+                  aria-hidden="true"
+                />
                 <p className="text-sm">You have no notifications</p>
               </div>
             ) : (
@@ -136,10 +150,10 @@ export function NotificationBell() {
                         <span className="h-2 w-2 rounded-full bg-[#A68B5B] flex-shrink-0 mt-1" />
                       )}
                     </div>
-                    <p className="text-xs text-[#718096] line-clamp-2 leading-relaxed mb-2">
+                    <p className="text-xs text-[#94A3B8] line-clamp-2 leading-relaxed mb-2">
                       {item.message}
                     </p>
-                    <span className="text-[10px] text-[#4A5568] uppercase tracking-wider font-medium">
+                    <span className="text-[10px] text-[#94A3B8] uppercase tracking-wider font-medium">
                       {formatDistanceToNow(new Date(item.createdAt), {
                         addSuffix: true,
                       })}
@@ -153,11 +167,12 @@ export function NotificationBell() {
           {/* Footer */}
           <div className="p-2 border-t border-[#2A2A2A] bg-[#0A0A0A]">
             <button
+              type="button"
               onClick={() => {
                 setIsOpen(false);
                 navigate("/notifications");
               }}
-              className="w-full text-center py-2 text-xs text-[#718096] hover:text-white transition-colors tracking-wide uppercase"
+              className="w-full text-center py-2 text-xs text-[#94A3B8] hover:text-white transition-colors tracking-wide uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B] rounded"
             >
               View All Notifications
             </button>

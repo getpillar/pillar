@@ -204,13 +204,14 @@ export function CommandPalette() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="w-full flex items-center justify-between h-9 px-3 bg-[#111111] hover:bg-[#161616] border border-[#1A1A1A] hover:border-[#2A2A2A] text-[#718096] text-xs transition-colors rounded-lg shadow-sm"
+        aria-label="Open global command search"
+        className="w-full flex items-center justify-between h-9 px-3 bg-[#111111] hover:bg-[#161616] border border-[#1A1A1A] hover:border-[#2A2A2A] text-[#94A3B8] text-xs transition-colors rounded-lg shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
       >
         <div className="flex items-center gap-2">
-          <Search className="h-3.5 w-3.5 text-[#A68B5B]" />
+          <Search className="h-3.5 w-3.5 text-[#A68B5B]" aria-hidden="true" />
           <span>Quick search projects, RFIs, tasks, POs, docs...</span>
         </div>
-        <kbd className="hidden sm:inline-flex h-4 items-center gap-0.5 bg-[#1A1A1A] border border-[#2A2A2A] px-1.5 font-mono text-[9px] font-medium text-[#718096] rounded">
+        <kbd className="hidden sm:inline-flex h-4 items-center gap-0.5 bg-[#1A1A1A] border border-[#2A2A2A] px-1.5 font-mono text-[9px] font-medium text-[#94A3B8] rounded">
           <span className="text-[10px]">⌘</span>K
         </kbd>
       </button>
@@ -233,26 +234,32 @@ export function CommandPalette() {
               value={query}
               onValueChange={setQuery}
               autoFocus
-              className="flex-1 h-14 bg-transparent border-none outline-none px-4 text-white placeholder-[#4A5568] text-base"
+              aria-label="Global search"
+              className="flex-1 h-14 bg-transparent border-none outline-none px-4 text-white placeholder-[#94A3B8] text-base"
               placeholder="Search across all projects, RFIs, submittals, equipment, POs, docs, vendors..."
             />
             {isLoading && (
-              <Loader2 className="h-5 w-5 text-[#A68B5B] animate-spin shrink-0 mr-2" />
+              <Loader2
+                className="h-5 w-5 text-[#A68B5B] animate-spin shrink-0 mr-2"
+                aria-hidden="true"
+              />
             )}
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                className="p-1 rounded text-[#718096] hover:text-white hover:bg-white/[0.05] transition-colors mr-2"
+                className="p-1 rounded text-[#94A3B8] hover:text-white hover:bg-white/[0.05] transition-colors mr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
                 title="Clear input"
+                aria-label="Clear search query"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="px-2 py-1 bg-[#1A1A1A] border border-[#2A2A2A] text-[#718096] hover:text-white text-[10px] tracking-wider uppercase font-mono rounded transition-colors"
+              aria-label="Close command search"
+              className="px-2 py-1 bg-[#1A1A1A] border border-[#2A2A2A] text-[#94A3B8] hover:text-white text-[10px] tracking-wider uppercase font-mono rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A68B5B]"
             >
               ESC
             </button>

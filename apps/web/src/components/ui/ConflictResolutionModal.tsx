@@ -7,6 +7,7 @@ import {
   type SyncConflict,
 } from "@/lib/offline/sync-queue";
 import { api } from "@/lib/api/core";
+import { useAccessibleDialog } from "@/lib/a11y/useAccessibleDialog";
 
 interface ConflictResolutionModalProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ export function ConflictResolutionModal({
   const [conflicts, setConflicts] = useState<SyncConflict[]>([]);
   const [loading, setLoading] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const dialogRef = useAccessibleDialog({ isOpen, onClose });
 
   const loadConflicts = useCallback(async () => {
     setLoading(true);
@@ -81,20 +83,25 @@ export function ConflictResolutionModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Offline Sync Conflicts and Failed Replays"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in-80 p-4"
+      aria-labelledby="sync-conflicts-title"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in-80 p-4 focus:outline-none"
     >
       <div className="w-full max-w-2xl bg-[#111111] border border-[#222222] rounded-xl flex flex-col shadow-2xl overflow-hidden max-h-[85vh]">
         {/* Header */}
         <div className="p-5 border-b border-[#222222] flex items-center justify-between bg-[#161616]">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-amber-500/10 rounded-lg text-amber-400">
-              <AlertTriangle className="h-5 w-5" />
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-white tracking-tight">
+              <h2
+                id="sync-conflicts-title"
+                className="text-base font-semibold text-white tracking-tight"
+              >
                 Sync Conflicts &amp; Failed Replays ({conflicts.length})
               </h2>
               <p className="text-xs text-[#A1A1AA]">
