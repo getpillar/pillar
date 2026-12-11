@@ -66,6 +66,11 @@ const NotificationSettingsPage = lazy(() =>
     default: m.NotificationSettingsPage,
   })),
 );
+const SsoSettingsPage = lazy(() =>
+  import("@/features/settings/pages/SsoSettingsPage").then((m) => ({
+    default: m.SsoSettingsPage,
+  })),
+);
 
 const DocumentBottlenecksPage = lazy(() =>
   import("@/features/documents/pages/DocumentBottlenecksPage").then((m) => ({
@@ -124,5 +129,6 @@ export const CoreRoutes = (
     />
     <Route path="/settings/team" element={<TeamSettingsPage />} />
     <Route path="/settings/erp" element={<ErpIntegrationPage />} />
+    <Route path="/settings/sso" element={<SsoSettingsPage />} />
   </>
 );

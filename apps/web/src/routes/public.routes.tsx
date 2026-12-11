@@ -20,6 +20,11 @@ const LoginPage = lazy(() =>
     default: m.LoginPage,
   })),
 );
+const SsoCallbackPage = lazy(() =>
+  import("@/features/auth/pages/SsoCallbackPage").then((m) => ({
+    default: m.SsoCallbackPage,
+  })),
+);
 const RegisterPage = lazy(() =>
   import("@/features/auth/pages/RegisterPage").then((m) => ({
     default: m.RegisterPage,
@@ -55,6 +60,7 @@ export const PublicRoutes = (
   <>
     <Route path="/" element={<LandingPage />} />
     <Route path="/login" element={<LoginPage />} />
+    <Route path="/sso/callback" element={<SsoCallbackPage />} />
     <Route path="/register" element={<RegisterPage />} />
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/reset-password" element={<ResetPasswordPage />} />
