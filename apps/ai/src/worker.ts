@@ -1,13 +1,23 @@
 import { Worker, Job } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
+import * as Sentry from "@sentry/node";
 import { createRedisConnection } from "./common/redis.js";
 import { logger } from "./common/logger.js";
 import {
+  configureOtlpTracer,
+  createServiceMetrics,
+  dbConfig,
+  DEFAULT_DB_POOL_SIZE,
+  DEFAULT_PGBOUNCER_POOL_SIZE,
   dlqConfig,
+  extractBullmqTraceMetadata,
+  monitoringConfig,
   pillarAIConfig,
   recordAndAlertDlqFailure,
   serverConfig,
+  shutdownOtlpTracer,
   startWorkerHealthServer,
+  traceAsync,
   workerConfig,
   type DlqJobLike,
   type DlqRedisLike,
@@ -33,6 +43,32 @@ const isDirectExecution =
   Boolean(process.argv[1]?.endsWith("worker.ts"));
 
 const isTestRuntime = serverConfig.isTest || process.env.VITEST === "true";
+
+if (monitoringConfig.sentryDsn && !isTestRuntime) {
+  Sentry.init({
+    dsn: monitoringConfig.sentryDsn,
+    environment: serverConfig.nodeEnv,
+    tracesSampleRate:
+      monitoringConfig.sentryTracesSampleRate ??
+      (serverConfig.nodeEnv === "production" ? 0.1 : 1.0),
+  });
+}
+
+configureOtlpTracer({
+  serviceName: monitoringConfig.otelServiceName || "pillar-ai-worker",
+});
+
+export const aiWorkerMetrics = createServiceMetrics("pillar-ai-worker");
+aiWorkerMetrics.dbPoolConfiguredLimit.set(
+  dbConfig.poolSize ??
+    (dbConfig.pgbouncerEnabled
+      ? DEFAULT_PGBOUNCER_POOL_SIZE
+      : DEFAULT_DB_POOL_SIZE),
+  {
+    service: "pillar-ai-worker",
+    pgbouncer: String(dbConfig.pgbouncerEnabled),
+  },
+);
 
 if (isDirectExecution && !shouldStartPillarAIWorker()) {
   process.exit(0);
@@ -116,72 +152,120 @@ const jobProcessor = async (job: Job) => {
     );
   }
 
+  const traceMeta = extractBullmqTraceMetadata(job.data);
+  const startHr = process.hrtime.bigint();
+  const queueLabel = job.queueName || "pillar-ai";
+
   try {
-    await tenantContext.run({ tenantId, userId }, async () => {
-      switch (job.name) {
-        case "run-ai-analysis":
-          logger.info(
-            { eventId: job.data.eventId, tenantId, userId },
-            "[PillarAI Worker] Running AI reasoning for domain event",
-          );
-          await analyzeDomainEventWorkflow.execute(job.data);
-          break;
-        case "embed-document": {
-          const {
-            documentId,
-            documentName,
-            documentType = "general",
-            projectId,
-            storagePath,
-            mimeType,
-            tags,
-            versionNumber,
-            changeNotes,
-          } = job.data;
+    await traceAsync(
+      {
+        name: `bullmq.job.${job.name}`,
+        kind: "CONSUMER",
+        traceparent: traceMeta?.traceparent,
+        reqId: traceMeta?.reqId,
+        serviceName: "pillar-ai-worker",
+        attributes: {
+          "messaging.system": "bullmq",
+          "messaging.destination.name": queueLabel,
+          "messaging.operation": "process",
+          "bullmq.job.id": job.id ?? "unknown",
+          "bullmq.job.name": job.name,
+          ...(tenantId ? { "pillar.tenant_id": tenantId } : {}),
+        },
+      },
+      async () =>
+        tenantContext.run({ tenantId, userId }, async () => {
+          switch (job.name) {
+            case "run-ai-analysis":
+              logger.info(
+                { eventId: job.data.eventId, tenantId, userId },
+                "[PillarAI Worker] Running AI reasoning for domain event",
+              );
+              await analyzeDomainEventWorkflow.execute(job.data);
+              break;
+            case "embed-document": {
+              const {
+                documentId,
+                documentName,
+                documentType = "general",
+                projectId,
+                storagePath,
+                mimeType,
+                tags,
+                versionNumber,
+                changeNotes,
+              } = job.data;
 
-          logger.info(
-            { documentId, documentName, documentType, tenantId, projectId },
-            "[PillarAI Worker] Processing automated document embedding",
-          );
+              logger.info(
+                { documentId, documentName, documentType, tenantId, projectId },
+                "[PillarAI Worker] Processing automated document embedding",
+              );
 
-          const content = await extractDocumentContent({
-            documentName,
-            documentType,
-            projectId,
-            storagePath,
-            mimeType,
-            tags,
-            versionNumber,
-            changeNotes,
-          });
+              const content = await extractDocumentContent({
+                documentName,
+                documentType,
+                projectId,
+                storagePath,
+                mimeType,
+                tags,
+                versionNumber,
+                changeNotes,
+              });
 
-          const result = await ingestDocumentChunks({
-            tenantId,
-            projectId,
-            documentId,
-            documentName,
-            documentType,
-            content,
-          });
+              const result = await ingestDocumentChunks({
+                tenantId,
+                projectId,
+                documentId,
+                documentName,
+                documentType,
+                content,
+              });
 
-          logger.info(
-            {
-              documentId,
-              documentName,
-              tenantId,
-              chunksIngested: result.chunksIngested,
-            },
-            "[PillarAI Worker] Automated document embedding completed successfully",
-          );
-          break;
-        }
-        default:
-          logger.warn(
-            { jobName: job.name, jobId: job.id },
-            "[PillarAI Worker] Unknown job type received",
-          );
-      }
+              logger.info(
+                {
+                  documentId,
+                  documentName,
+                  tenantId,
+                  chunksIngested: result.chunksIngested,
+                },
+                "[PillarAI Worker] Automated document embedding completed successfully",
+              );
+              break;
+            }
+            default:
+              logger.warn(
+                { jobName: job.name, jobId: job.id },
+                "[PillarAI Worker] Unknown job type received",
+              );
+          }
+        }),
+    );
+    const durationSec = Number(process.hrtime.bigint() - startHr) / 1e9;
+    aiWorkerMetrics.bullmqJobsProcessedTotal.inc({
+      service: "pillar-ai-worker",
+      queue: queueLabel,
+      job_name: job.name,
+      status: "success",
     });
+    aiWorkerMetrics.bullmqJobDurationSeconds.observe(durationSec, {
+      service: "pillar-ai-worker",
+      queue: queueLabel,
+      job_name: job.name,
+    });
+  } catch (err) {
+    const durationSec = Number(process.hrtime.bigint() - startHr) / 1e9;
+    aiWorkerMetrics.bullmqJobsProcessedTotal.inc({
+      service: "pillar-ai-worker",
+      queue: queueLabel,
+      job_name: job.name,
+      status: "failed",
+    });
+    aiWorkerMetrics.bullmqJobDurationSeconds.observe(durationSec, {
+      service: "pillar-ai-worker",
+      queue: queueLabel,
+      job_name: job.name,
+    });
+    throw err;
   } finally {
     await releaseTenantConcurrency(tenantId);
   }
@@ -202,6 +286,23 @@ export const handleAIWorkerJobFailure = async (
     logger,
     webhookUrl: dlqConfig.alertWebhookUrl,
     maxAlerts: dlqConfig.maxAlerts,
+    onCaptureException: monitoringConfig.sentryDsn
+      ? (captureErr, alert) => {
+          Sentry.captureException(captureErr, {
+            tags: {
+              component: "pillar-ai-dlq",
+              queue: alert.queueName,
+              jobName: alert.jobName,
+              ...(alert.tenantId ? { tenantId: alert.tenantId } : {}),
+            },
+            extra: {
+              jobId: alert.jobId,
+              attemptsMade: alert.attemptsMade,
+              maxAttempts: alert.maxAttempts,
+            },
+          });
+        }
+      : undefined,
   });
 };
 
@@ -342,6 +443,8 @@ export const startAIWorkerHealthServer = async (
     service: "pillar-ai-worker",
     port,
     checkReadiness: () => checkAIWorkerReadiness(deps),
+    renderMetrics: () => aiWorkerMetrics.render(),
+    metricsAuthToken: monitoringConfig.metricsAuthToken,
     logger,
   });
 };
@@ -399,6 +502,7 @@ const shutdown = async (signal: string) => {
     );
   }
   await pillarAIWorker.close();
+  await shutdownOtlpTracer();
   connection.disconnect();
   try {
     await prisma.$disconnect?.();

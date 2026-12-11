@@ -17,6 +17,7 @@ import {
 } from "../common/circuit-breaker.js";
 import { filterOutputContent, filterObjectContent } from "./guardrails.js";
 import { logger } from "../common/logger.js";
+import { recordLlmMetrics } from "../common/metrics.js";
 import { traceAsync } from "../common/tracer.js";
 import { constructionPMAgent } from "../mastra/agents/construction-pm.agent.js";
 
@@ -387,6 +388,7 @@ export async function evaluateProjectAIHealth(
         process.env.NODE_ENV !== "test" &&
         !process.env.VITEST
       ) {
+        const llmStart = Date.now();
         try {
           const prompt = `You are a Principal Construction Project Executive. Review the following project health metrics and generate a concise, high-impact 2-to-3 sentence executive assessment explaining root causes, cost/schedule impact, and urgent focus:
 
@@ -409,6 +411,23 @@ Respond ONLY with the executive assessment paragraph. Do not add headers, bullet
             })
             .finally(() => clearTimeout(timeoutId));
 
+          const modelName =
+            (constructionPMAgent.model as string) || "google/gemini-2.5-flash";
+          const usageObj = response?.usage as
+            | Record<string, number | undefined>
+            | undefined;
+          const inTok = usageObj?.promptTokens ?? usageObj?.inputTokens;
+          const outTok = usageObj?.completionTokens ?? usageObj?.outputTokens;
+
+          recordLlmMetrics({
+            model: modelName,
+            status: "success",
+            cached: false,
+            durationMs: Date.now() - llmStart,
+            inputTokens: inTok,
+            outputTokens: outTok,
+          });
+
           const text = response?.text?.trim();
           if (text && text.length > 20) {
             executiveSummary = text;
@@ -418,6 +437,14 @@ Respond ONLY with the executive assessment paragraph. Do not add headers, bullet
             executiveSummary = deterministicSummary;
           }
         } catch (err: unknown) {
+          recordLlmMetrics({
+            model:
+              (constructionPMAgent.model as string) ||
+              "google/gemini-2.5-flash",
+            status: "failed",
+            cached: false,
+            durationMs: Date.now() - llmStart,
+          });
           if (isProviderOutageError(err)) {
             llmCircuitBreaker.recordFailure(err);
           }

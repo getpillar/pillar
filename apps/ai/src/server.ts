@@ -1,13 +1,33 @@
 import crypto from "node:crypto";
+import * as Sentry from "@sentry/node";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import sensible from "@fastify/sensible";
 import { z } from "zod";
-import { pillarAIConfig, serverConfig } from "@pillar/config";
+import {
+  authorizeMetricsRequest,
+  configureOtlpTracer,
+  createTraceSpan,
+  defaultOtlpExporter,
+  getActiveTraceContext,
+  monitoringConfig,
+  pillarAIConfig,
+  PROMETHEUS_CONTENT_TYPE,
+  resolveTraceContextFromHeaders,
+  serverConfig,
+  shutdownOtlpTracer,
+  traceContext,
+  type TraceSpan,
+} from "@pillar/config";
 import { prisma, setDbLogger, tenantContext } from "@pillar/database";
 import { Role } from "@pillar/shared";
 import { logger } from "./common/logger.js";
+import {
+  aiMetrics,
+  closeAIMetricsResources,
+  recordLlmMetrics,
+} from "./common/metrics.js";
 import { redis } from "./common/redis.js";
 import { shouldStartPillarAIServer } from "./common/startup-guard.js";
 import {
@@ -58,29 +78,154 @@ import {
 
 setDbLogger(logger);
 
+const isTestRuntime = serverConfig.isTest || process.env.VITEST === "true";
+
+if (monitoringConfig.sentryDsn && !isTestRuntime) {
+  Sentry.init({
+    dsn: monitoringConfig.sentryDsn,
+    environment: serverConfig.nodeEnv,
+    tracesSampleRate:
+      monitoringConfig.sentryTracesSampleRate ??
+      (serverConfig.nodeEnv === "production" ? 0.1 : 1.0),
+  });
+}
+
 export const DEFAULT_BODY_LIMIT = 1_048_576; // 1MB
 
 let cachedDbStatus: { status: string; expiresAt: number } | null = null;
 const HEALTH_CACHE_TTL_MS = 5_000; // 5s DB check cache for liveness probes
 
 export async function buildApp() {
+  configureOtlpTracer({
+    serviceName: monitoringConfig.otelServiceName || "pillar-ai",
+  });
+
+  const requestTraceSpans = new WeakMap<object, TraceSpan>();
+
   const app = Fastify({
     loggerInstance: logger,
-    genReqId: () => crypto.randomUUID(),
+    genReqId: (req) => {
+      const headerReqId = req.headers["x-request-id"];
+      if (typeof headerReqId === "string" && headerReqId.trim() !== "") {
+        return headerReqId.trim();
+      }
+      return crypto.randomUUID();
+    },
     bodyLimit: DEFAULT_BODY_LIMIT,
     trustProxy: serverConfig.trustedProxies,
   });
 
-  // Setup AsyncLocalStorage via lexically scoped run() for strict database tenant isolation and telemetry
-  app.addHook("onRequest", (_request, _reply, done) => {
-    tenantContext.run(
-      {
-        tenantId: undefined,
-        userId: undefined,
-        telemetry: { queryCount: 0, slowQueries: 0, querySignatures: {} },
-      },
-      done,
+  // Propagate W3C traceparent + AsyncLocalStorage tenant/telemetry context across request lifecycle
+  app.addHook("onRequest", (request, reply, done) => {
+    const incoming = resolveTraceContextFromHeaders(
+      request.headers as Record<string, string | string[] | undefined>,
+      request.id,
     );
+    const span = createTraceSpan(
+      `${request.method} ${request.url.split("?")[0] || "/"}`,
+      {
+        "http.method": request.method,
+        "http.target": request.url,
+      },
+      incoming.parentSpanId,
+      incoming.traceId,
+      {
+        kind: "SERVER",
+        reqId: incoming.reqId,
+        sampled: incoming.sampled,
+      },
+    );
+    requestTraceSpans.set(request, span);
+    reply.header(
+      "traceparent",
+      formatTraceparent(span.traceId, span.spanId, span.sampled),
+    );
+    if (incoming.reqId) {
+      reply.header("x-request-id", incoming.reqId);
+    }
+
+    traceContext.run(
+      {
+        traceId: span.traceId,
+        spanId: span.spanId,
+        parentSpanId: span.parentSpanId,
+        reqId: span.reqId,
+        sampled: span.sampled,
+      },
+      () => {
+        tenantContext.run(
+          {
+            tenantId: undefined,
+            userId: undefined,
+            telemetry: { queryCount: 0, slowQueries: 0, querySignatures: {} },
+          },
+          done,
+        );
+      },
+    );
+  });
+
+  app.addHook("onResponse", (request, reply, done) => {
+    const store = tenantContext.getStore();
+    const span = requestTraceSpans.get(request);
+    const routeLabel =
+      request.routeOptions?.url || request.url.split("?")[0] || "unmatched";
+
+    if (span) {
+      span.endTime = Date.now();
+      span.endHrTimeNs = process.hrtime.bigint();
+      span.durationMs = span.endTime - span.startTime;
+      span.attributes["http.route"] = routeLabel;
+      span.attributes["http.status_code"] = reply.statusCode;
+      if (request.tenantId) {
+        span.attributes["pillar.tenant_id"] = request.tenantId;
+      }
+      if (reply.statusCode >= 500) {
+        span.status = "ERROR";
+        span.attributes.error = `HTTP ${reply.statusCode}`;
+      }
+      defaultOtlpExporter.recordSpan(span, "pillar-ai");
+    }
+
+    if (routeLabel !== "/metrics") {
+      const durationSec = span
+        ? Number(
+            (span.endHrTimeNs ?? process.hrtime.bigint()) - span.startHrTimeNs,
+          ) / 1e9
+        : 0;
+      aiMetrics.httpRequestsTotal.inc({
+        service: "pillar-ai",
+        method: request.method,
+        route: routeLabel,
+        status_code: String(reply.statusCode),
+      });
+      aiMetrics.httpRequestDurationSeconds.observe(durationSec, {
+        service: "pillar-ai",
+        method: request.method,
+        route: routeLabel,
+      });
+      if (reply.statusCode >= 500) {
+        aiMetrics.httpErrors5xxTotal.inc({
+          service: "pillar-ai",
+          method: request.method,
+          route: routeLabel,
+        });
+      }
+    }
+
+    if (store?.telemetry && store.telemetry.queryCount > 0) {
+      aiMetrics.dbQueriesTotal.inc(
+        { service: "pillar-ai" },
+        store.telemetry.queryCount,
+      );
+      if (store.telemetry.slowQueries > 0) {
+        aiMetrics.dbSlowQueriesTotal.inc(
+          { service: "pillar-ai" },
+          store.telemetry.slowQueries,
+        );
+      }
+    }
+    done();
   });
 
   await app.register(helmet, {
@@ -92,8 +237,8 @@ export async function buildApp() {
   });
   await app.register(sensible);
 
-  // Centralized Error Handler for Zod Validation & Payload Size Limits
-  app.setErrorHandler((error, _request, reply) => {
+  // Centralized Error Handler for Zod Validation, Payload Size Limits & Sentry Capture
+  app.setErrorHandler((error, request, reply) => {
     if (error instanceof z.ZodError) {
       return reply.status(400).send({
         statusCode: 400,
@@ -113,6 +258,23 @@ export async function buildApp() {
         statusCode: 413,
         error: "Payload Too Large",
         message: "Request body exceeds the maximum permitted size of 1MB",
+      });
+    }
+
+    const statusCode = err.statusCode ?? 500;
+    if (statusCode >= 500) {
+      request.log.error({ err: error }, "[PillarAI] Unhandled server error");
+      const activeTrace = getActiveTraceContext();
+      Sentry.withScope((scope) => {
+        if (request.userId) scope.setUser({ id: request.userId });
+        if (request.tenantId) scope.setTag("tenantId", request.tenantId);
+        if (activeTrace) {
+          scope.setTag("traceId", activeTrace.traceId);
+          scope.setTag("spanId", activeTrace.spanId);
+        }
+        scope.setTag("reqId", request.id);
+        scope.setExtra("route", request.routeOptions?.url || request.url);
+        Sentry.captureException(error);
       });
     }
 
@@ -154,6 +316,27 @@ export async function buildApp() {
   // Liveness probe (GET /health/live)
   app.get("/health/live", async () => {
     return { status: "ok", service: "pillar-ai" };
+  });
+
+  // Prometheus metrics endpoint (internal / VPC / optional bearer token protected)
+  app.get("/metrics", async (request, reply) => {
+    if (
+      !authorizeMetricsRequest(
+        request.headers.authorization,
+        monitoringConfig.metricsAuthToken,
+      )
+    ) {
+      return reply.status(401).send({
+        statusCode: 401,
+        error: "Unauthorized",
+        message: "Invalid metrics token",
+      });
+    }
+    const body = await aiMetrics.render();
+    return reply
+      .header("Content-Type", PROMETHEUS_CONTENT_TYPE)
+      .header("Cache-Control", "no-store")
+      .send(body);
   });
 
   // Readiness probe (GET /health/ready) - returns 503 when PostgreSQL or Redis fails
@@ -536,6 +719,19 @@ export async function buildApp() {
             }
 
             const durationMs = Date.now() - startTime;
+            const streamModelUsed =
+              (constructionPMAgent.model as string) ||
+              "google/gemini-2.5-flash";
+
+            recordLlmMetrics({
+              model: streamModelUsed,
+              status,
+              cached: false,
+              durationMs,
+              inputTokens,
+              outputTokens,
+              estimatedCostUsd,
+            });
 
             const runLog = await prisma.pillarAIRunLog.create({
               data: {
@@ -544,9 +740,7 @@ export async function buildApp() {
                 triggerEventId: null,
                 status,
                 durationMs,
-                modelUsed:
-                  (constructionPMAgent.model as string) ||
-                  "google/gemini-2.5-flash",
+                modelUsed: streamModelUsed,
                 promptHash,
                 inputTokens: inputTokens ?? null,
                 outputTokens: outputTokens ?? null,
@@ -603,6 +797,14 @@ export async function buildApp() {
             );
 
             const durationMs = Date.now() - startTime;
+            const cachedModelUsed =
+              cachedResult.modelUsed || "google/gemini-2.5-flash";
+            recordLlmMetrics({
+              model: cachedModelUsed,
+              status: "cache_hit",
+              cached: true,
+              durationMs,
+            });
             const runLog = await prisma.pillarAIRunLog.create({
               data: {
                 tenantId,
@@ -610,7 +812,7 @@ export async function buildApp() {
                 triggerEventId: null,
                 status: "cache_hit",
                 durationMs,
-                modelUsed: cachedResult.modelUsed || "google/gemini-2.5-flash",
+                modelUsed: cachedModelUsed,
                 promptHash,
                 inputTokens: 0,
                 outputTokens: 0,
@@ -713,6 +915,18 @@ export async function buildApp() {
           }
 
           const durationMs = Date.now() - startTime;
+          const chatModelUsed =
+            (constructionPMAgent.model as string) || "google/gemini-2.5-flash";
+
+          recordLlmMetrics({
+            model: chatModelUsed,
+            status,
+            cached: false,
+            durationMs,
+            inputTokens,
+            outputTokens,
+            estimatedCostUsd,
+          });
 
           const runLog = await prisma.pillarAIRunLog.create({
             data: {
@@ -721,9 +935,7 @@ export async function buildApp() {
               triggerEventId: null,
               status,
               durationMs,
-              modelUsed:
-                (constructionPMAgent.model as string) ||
-                "google/gemini-2.5-flash",
+              modelUsed: chatModelUsed,
               promptHash,
               inputTokens: inputTokens ?? null,
               outputTokens: outputTokens ?? null,
@@ -1057,6 +1269,8 @@ export async function buildApp() {
   });
 
   app.addHook("onClose", async () => {
+    await closeAIMetricsResources();
+    await shutdownOtlpTracer();
     await prisma.$disconnect();
   });
 
