@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import * as Sentry from "@sentry/react";
 import type { AuthUser } from "@pillar/shared";
+import { authApi } from "@/lib/api/auth.api";
 import { clearClientCaches } from "@/lib/cache-cleanup";
 
 export interface TenantMembershipInfo {
@@ -160,7 +161,6 @@ export const useAuthStore = create<AuthState>()(
       },
       switchTenant: async (tenantId: string) => {
         try {
-          const { authApi } = await import("@/lib/api/auth.api");
           const response = await authApi.switchTenant(tenantId);
           const data = response.data?.data;
 
