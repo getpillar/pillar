@@ -52,6 +52,10 @@ model Tenant {
   taxLines               TaxLine[]
   approvalMatrices       ApprovalMatrix[]
   approvalRequests       ApprovalRequest[]
+  ssoIdentityProviders   SsoIdentityProvider[]
+  verifiedDomains        VerifiedDomain[]
+  scimTokens             ScimToken[]
+  externalUserIdentities ExternalUserIdentity[]
 
   @@map("tenants")
 }
@@ -174,6 +178,7 @@ model User {
 
   assignedCustomerTickets CustomerTicket[]
   projectMemberships      ProjectMember[]
+  externalIdentities      ExternalUserIdentity[]
 
   @@map("users")
 }
@@ -212,4 +217,106 @@ model RefreshToken {
   @@index([familyId])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+// =============================================================================
+// ENTERPRISE SSO (OIDC / SAML 2.0), DOMAIN VERIFICATION & SCIM 2.0 (INV-01)
+// =============================================================================
+
+model SsoIdentityProvider {
+  id                         String   @id @default(uuid())
+  tenantId                   String
+  name                       String   @db.VarChar(120)
+  type                       String   @db.VarChar(20) // "oidc" | "saml"
+  isEnabled                  Boolean  @default(true)
+  enforceSso                 Boolean  @default(false)
+  jitProvisioning            Boolean  @default(true)
+  defaultRole                String   @default("member") @db.VarChar(30)
+  groupRoleMapping           Json     @default("{}")
+
+  // OIDC Configuration
+  oidcIssuer                 String?  @db.VarChar(500)
+  oidcAuthorizationEndpoint  String?  @db.VarChar(500)
+  oidcTokenEndpoint          String?  @db.VarChar(500)
+  oidcUserInfoEndpoint       String?  @db.VarChar(500)
+  oidcJwksUri                String?  @db.VarChar(500)
+  oidcClientId               String?  @db.VarChar(255)
+  oidcClientSecretEncrypted  String?  @db.Text
+  oidcScopes                 String   @default("openid email profile") @db.VarChar(500)
+
+  // SAML 2.0 Configuration
+  samlEntityId               String?  @db.VarChar(500)
+  samlSsoUrl                 String?  @db.VarChar(500)
+  samlCertificatePem         String?  @db.Text
+  samlWantAssertionsSigned   Boolean  @default(true)
+  samlNameIdFormat           String   @default("urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress") @db.VarChar(255)
+
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  tenant                     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  externalIdentities         ExternalUserIdentity[]
+
+  @@index([tenantId])
+  @@index([tenantId, isEnabled])
+  @@map("sso_identity_providers")
+}
+
+model VerifiedDomain {
+  id                String    @id @default(uuid())
+  tenantId          String
+  domain            String    @unique @db.VarChar(255)
+  verificationToken String    @db.VarChar(128)
+  status            String    @default("pending") @db.VarChar(20) // "pending" | "verified"
+  verifiedAt        DateTime?
+  lastCheckedAt     DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([domain, status])
+  @@map("verified_domains")
+}
+
+model ScimToken {
+  id          String    @id @default(uuid())
+  tenantId    String
+  name        String    @db.VarChar(120)
+  tokenHash   String    @unique @db.VarChar(64)
+  tokenPrefix String    @db.VarChar(24)
+  createdById String?
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tokenHash])
+  @@map("scim_tokens")
+}
+
+model ExternalUserIdentity {
+  id           String               @id @default(uuid())
+  tenantId     String
+  userId       String
+  providerId   String?
+  providerType String               @db.VarChar(20) // "oidc" | "saml" | "scim"
+  subject      String               @db.VarChar(255)
+  email        String               @db.VarChar(255)
+  lastSyncedAt DateTime             @default(now())
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     SsoIdentityProvider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, providerType, subject])
+  @@index([tenantId, userId])
+  @@index([userId])
+  @@map("external_user_identities")
 }
