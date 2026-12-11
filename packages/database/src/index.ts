@@ -215,21 +215,24 @@ export async function executeInMiddlewarePipeline(
       (Boolean(store?.userId) && model === "TenantMembership"));
 
   if (!store?.tx && !tx && (store?.bypassRls === true || needsTenantRlsTx)) {
-    return basePrisma.$transaction(async (rawTx) => {
-      if (store?.bypassRls === true) {
-        await rawTx.$executeRaw`SELECT set_config('app.bypass_rls', 'on', true);`;
-      } else if (store?.tenantId) {
-        if (store.userId) {
-          await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true), set_config('app.current_user_id', ${store.userId}, true);`;
-        } else {
-          await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
+    return basePrisma.$transaction(
+      async (rawTx) => {
+        if (store?.bypassRls === true) {
+          await rawTx.$executeRaw`SELECT set_config('app.bypass_rls', 'on', true);`;
+        } else if (store?.tenantId) {
+          if (store.userId) {
+            await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true), set_config('app.current_user_id', ${store.userId}, true);`;
+          } else {
+            await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
+          }
+        } else if (store?.userId) {
+          await rawTx.$executeRaw`SELECT set_config('app.current_user_id', ${store.userId}, true);`;
         }
-      } else if (store?.userId) {
-        await rawTx.$executeRaw`SELECT set_config('app.current_user_id', ${store.userId}, true);`;
-      }
-      context.tx = rawTx;
-      return tenantContext.run({ ...store, tx: rawTx }, () => dispatch(0));
-    });
+        context.tx = rawTx;
+        return tenantContext.run({ ...store, tx: rawTx }, () => dispatch(0));
+      },
+      { maxWait: 5000, timeout: DEFAULT_STATEMENT_TIMEOUT_MS },
+    );
   }
 
   return dispatch(0);
@@ -370,26 +373,32 @@ export async function runInTransaction<T>(
         : createTransactionClient(store.tx);
     return fn(txClient as unknown as Prisma.TransactionClient);
   }
-  return basePrisma.$transaction(async (rawTx) => {
-    // Inject PostgreSQL session configuration for Row-Level Security (RLS)
-    if (store.bypassRls === true) {
-      await rawTx.$executeRaw`SELECT set_config('app.bypass_rls', 'on', true);`;
-    }
-    if (store.tenantId) {
-      await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
-    }
-    if (store.userId) {
-      await rawTx.$executeRaw`SELECT set_config('app.current_user_id', ${store.userId}, true);`;
-    }
-    const txClient =
-      typeof (rawTx as unknown as { $extends?: unknown }).$extends ===
-      "function"
-        ? (rawTx as unknown as PrismaClient).$extends(myExtension)
-        : createTransactionClient(rawTx);
-    return tenantContext.run({ ...store, tx: rawTx }, () =>
-      fn(txClient as unknown as Prisma.TransactionClient),
-    );
-  }, options);
+  return basePrisma.$transaction(
+    async (rawTx) => {
+      // Inject PostgreSQL session configuration for Row-Level Security (RLS)
+      if (store.bypassRls === true) {
+        await rawTx.$executeRaw`SELECT set_config('app.bypass_rls', 'on', true);`;
+      }
+      if (store.tenantId) {
+        await rawTx.$executeRaw`SELECT set_config('app.current_tenant_id', ${store.tenantId}, true);`;
+      }
+      if (store.userId) {
+        await rawTx.$executeRaw`SELECT set_config('app.current_user_id', ${store.userId}, true);`;
+      }
+      const txClient =
+        typeof (rawTx as unknown as { $extends?: unknown }).$extends ===
+        "function"
+          ? (rawTx as unknown as PrismaClient).$extends(myExtension)
+          : createTransactionClient(rawTx);
+      return tenantContext.run({ ...store, tx: rawTx }, () =>
+        fn(txClient as unknown as Prisma.TransactionClient),
+      );
+    },
+    {
+      ...options,
+      maxWait: options?.maxWait ?? 5000,
+    },
+  );
 }
 
 export const DEFAULT_STATEMENT_TIMEOUT_MS = 15_000;

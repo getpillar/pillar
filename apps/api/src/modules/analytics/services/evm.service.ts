@@ -1,6 +1,6 @@
-import { prisma } from "@pillar/database";
 import { cacheService } from "@/plugins/cache.plugin.js";
 import { NotFoundError } from "@/common/errors.js";
+import { runWithDbTimeout } from "@/common/utils/db-timeout.util.js";
 import type {
   ProjectEVMResponse,
   PortfolioEVMResponse,
@@ -145,32 +145,51 @@ export const getProjectEVMMetrics = async (
     return { data: cached };
   }
 
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, tenantId, deletedAt: null },
-    select: {
-      id: true,
-      name: true,
-      startDate: true,
-      estimatedEnd: true,
-      actualEnd: true,
-      budget: true,
+  const { project, budgetItems, tasks } = await runWithDbTimeout(
+    10000,
+    async (db) => {
+      const foundProject = await db.project.findFirst({
+        where: { id: projectId, tenantId, deletedAt: null },
+        select: {
+          id: true,
+          name: true,
+          startDate: true,
+          estimatedEnd: true,
+          actualEnd: true,
+          budget: true,
+        },
+      });
+
+      if (!foundProject) {
+        return {
+          project: null,
+          budgetItems: [],
+          tasks: [],
+        };
+      }
+
+      const [foundBudgetItems, foundTasks] = await Promise.all([
+        db.budgetItem.findMany({
+          where: { projectId, tenantId, deletedAt: null },
+          select: { estimatedCost: true, actualCost: true },
+        }),
+        db.task.findMany({
+          where: { projectId, tenantId, deletedAt: null },
+          select: { progressPercent: true },
+        }),
+      ]);
+
+      return {
+        project: foundProject,
+        budgetItems: foundBudgetItems,
+        tasks: foundTasks,
+      };
     },
-  });
+  );
 
   if (!project) {
     throw new NotFoundError("Project");
   }
-
-  const [budgetItems, tasks] = await Promise.all([
-    prisma.budgetItem.findMany({
-      where: { projectId, tenantId, deletedAt: null },
-      select: { estimatedCost: true, actualCost: true },
-    }),
-    prisma.task.findMany({
-      where: { projectId, tenantId, deletedAt: null },
-      select: { progressPercent: true },
-    }),
-  ]);
 
   const metrics = calculateProjectEVMMetrics(
     project.id,
@@ -211,24 +230,71 @@ export const getPortfolioEVMMetrics = async (
     return { data: cached };
   }
 
-  const projects = await prisma.project.findMany({
-    where: {
-      tenantId,
-      deletedAt: null,
-      ...(allowedProjectIds !== undefined && {
-        id: { in: allowedProjectIds },
-      }),
+  const { projects, allBudgetItems, allTasks } = await runWithDbTimeout(
+    10000,
+    async (db) => {
+      const foundProjects = await db.project.findMany({
+        where: {
+          tenantId,
+          deletedAt: null,
+          ...(allowedProjectIds !== undefined && {
+            id: { in: allowedProjectIds },
+          }),
+        },
+        select: {
+          id: true,
+          name: true,
+          startDate: true,
+          estimatedEnd: true,
+          actualEnd: true,
+          budget: true,
+        },
+        orderBy: { name: "asc" },
+      });
+
+      if (foundProjects.length === 0) {
+        return {
+          projects: foundProjects,
+          allBudgetItems: [],
+          allTasks: [],
+        };
+      }
+
+      const projectIds = foundProjects.map((p) => p.id);
+
+      const [foundBudgetItems, foundTasks] = await Promise.all([
+        db.budgetItem.findMany({
+          where: {
+            projectId: { in: projectIds },
+            tenantId,
+            deletedAt: null,
+          },
+          select: {
+            projectId: true,
+            estimatedCost: true,
+            actualCost: true,
+          },
+        }),
+        db.task.findMany({
+          where: {
+            projectId: { in: projectIds },
+            tenantId,
+            deletedAt: null,
+          },
+          select: {
+            projectId: true,
+            progressPercent: true,
+          },
+        }),
+      ]);
+
+      return {
+        projects: foundProjects,
+        allBudgetItems: foundBudgetItems,
+        allTasks: foundTasks,
+      };
     },
-    select: {
-      id: true,
-      name: true,
-      startDate: true,
-      estimatedEnd: true,
-      actualEnd: true,
-      budget: true,
-    },
-    orderBy: { name: "asc" },
-  });
+  );
 
   const projectMetricsList: ProjectEVMMetrics[] = [];
   const healthCounts = {
@@ -261,35 +327,6 @@ export const getPortfolioEVMMetrics = async (
     await cacheService.set(cacheKey, resultData, 300);
     return { data: resultData };
   }
-
-  const projectIds = projects.map((p) => p.id);
-
-  // Batch-fetch all budget items and tasks across all projects in 2 parallel queries
-  const [allBudgetItems, allTasks] = await Promise.all([
-    prisma.budgetItem.findMany({
-      where: {
-        projectId: { in: projectIds },
-        tenantId,
-        deletedAt: null,
-      },
-      select: {
-        projectId: true,
-        estimatedCost: true,
-        actualCost: true,
-      },
-    }),
-    prisma.task.findMany({
-      where: {
-        projectId: { in: projectIds },
-        tenantId,
-        deletedAt: null,
-      },
-      select: {
-        projectId: true,
-        progressPercent: true,
-      },
-    }),
-  ]);
 
   // Group by projectId in memory
   const budgetItemsByProject = new Map<

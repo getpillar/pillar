@@ -172,20 +172,22 @@ export const getAnalyticsSummary = async (
     ]),
   );
 
+  // Execute critical queries first, then health queries sequentially so one request
+  // shares connection pool capacity without opening competing RLS transactions.
   const [
+    projects,
+    projectBudgetStats,
+    budgetStatusRaw,
+    taskStatusRaw,
+    budgetCategoryRaw,
+    expenses,
+    recentExpenses,
+  ] = await withTimeout(criticalQueries, 10250);
+
+  const [overdueTasksCount, openRfis, openIncidents] = await withTimeout(
+    healthQueries,
+    8250,
     [
-      projects,
-      projectBudgetStats,
-      budgetStatusRaw,
-      taskStatusRaw,
-      budgetCategoryRaw,
-      expenses,
-      recentExpenses,
-    ],
-    [overdueTasksCount, openRfis, openIncidents],
-  ] = await Promise.all([
-    withTimeout(criticalQueries, 10250), // DB cancels at 10s; JS guard backstops at 10.25s
-    withTimeout(healthQueries, 8250, [
       0,
       [] as Array<{ dateRequired: Date | null; priority: string }>,
       [] as Array<{ severity: string; oshaRecordable: boolean }>,
@@ -193,8 +195,8 @@ export const getAnalyticsSummary = async (
       number,
       Array<{ dateRequired: Date | null; priority: string }>,
       Array<{ severity: string; oshaRecordable: boolean }>,
-    ]), // Fallback to safe defaults if > 8s
-  ]);
+    ],
+  );
 
   // Derive active tasks directly from taskStatusRaw (eliminates redundant task.count query)
   const activeTasksCount = taskStatusRaw

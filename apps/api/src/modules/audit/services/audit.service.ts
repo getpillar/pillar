@@ -7,6 +7,7 @@ import type {
   RecordFieldChange,
 } from "@pillar/shared";
 import { formatCsvRow } from "@/common/utils/csv.util.js";
+import { runWithDbTimeout } from "@/common/utils/db-timeout.util.js";
 
 const SENSITIVE_AUDIT_FIELDS = new Set([
   "password",
@@ -41,24 +42,26 @@ export class AuditService {
 
     const skip = (page - 1) * limit;
 
-    const [items, total] = await Promise.all([
-      prisma.systemAuditLog.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip,
-        take: limit,
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
+    const [items, total] = await runWithDbTimeout(10000, (db) =>
+      Promise.all([
+        db.systemAuditLog.findMany({
+          where,
+          orderBy: { createdAt: "desc" },
+          skip,
+          take: limit,
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
             },
           },
-        },
-      }),
-      prisma.systemAuditLog.count({ where }),
-    ]);
+        }),
+        db.systemAuditLog.count({ where }),
+      ]),
+    );
 
     return {
       items: items.map((item) => ({
