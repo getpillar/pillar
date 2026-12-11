@@ -35,9 +35,62 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2}"],
-        // Defer heavy optional Three.js WebGL bundle until a user opens the BIM Viewer
-        globIgnores: ["**/three-*.js"],
+        // Exclude heavy lazy chunks, route-split pages, and oversized optional assets
+        // from immediate install precache; they are cached on first use via CacheFirst.
+        globIgnores: [
+          "**/logo-light.png",
+          "**/*Page-*.js",
+          "**/three-*.js",
+          "**/pdfjs-*.js",
+          "**/pdf.worker.min-*.mjs",
+          "**/recharts-*.js",
+          "**/d3-vendor-*.js",
+          "**/konva-*.js",
+          "**/leaflet-*.js",
+          "**/leaflet-*.css",
+          "**/calendar-*.js",
+          "**/calendar-*.css",
+          "**/qrcode-*.js",
+          "**/markdown-*.js",
+          "**/dnd-*.js",
+          "**/papaparse-*.js",
+        ],
         runtimeCaching: [
+          {
+            // Never cache authenticated API responses in Workbox CacheStorage
+            // to prevent cross-tenant/cross-user data leakage on shared devices.
+            urlPattern: /\/api\/.*/i,
+            handler: "NetworkOnly",
+          },
+          {
+            // Cache lazy route pages, heavy PDF/WebGL/chart chunks, and styles on first use
+            urlPattern: /\/assets\/.*\.(?:js|mjs|css|woff2?)$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "lazy-assets-cache",
+              expiration: {
+                maxEntries: 180,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /\.(?:png|jpg|jpeg|svg|webp|ico)$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "static-images-cache",
+              expiration: {
+                maxEntries: 60,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: "CacheFirst",
@@ -51,12 +104,6 @@ export default defineConfig({
                 statuses: [0, 200],
               },
             },
-          },
-          {
-            // Never cache authenticated API responses in Workbox CacheStorage
-            // to prevent cross-tenant/cross-user data leakage on shared devices.
-            urlPattern: /\/api\/.*/i,
-            handler: "NetworkOnly",
           },
         ],
       },
@@ -75,11 +122,33 @@ export default defineConfig({
             )
               return "three";
             if (id.includes("recharts")) return "recharts";
+            if (
+              id.includes("victory-vendor") ||
+              id.includes(`${path.sep}d3-`) ||
+              id.includes("/d3-") ||
+              id.includes("internmap")
+            )
+              return "d3-vendor";
             if (id.includes("leaflet") || id.includes("react-leaflet"))
               return "leaflet";
             if (id.includes("konva") || id.includes("react-konva"))
               return "konva";
             if (id.includes("react-big-calendar")) return "calendar";
+            if (id.includes("html5-qrcode") || id.includes("qrcode.react"))
+              return "qrcode";
+            if (
+              id.includes("react-markdown") ||
+              id.includes("remark-") ||
+              id.includes("micromark") ||
+              id.includes("mdast-") ||
+              id.includes("hast-") ||
+              id.includes("unist-") ||
+              id.includes("unified") ||
+              id.includes("vfile")
+            )
+              return "markdown";
+            if (id.includes("@hello-pangea/dnd")) return "dnd";
+            if (id.includes("papaparse")) return "papaparse";
             if (id.includes("@sentry")) return "sentry";
             if (id.includes("@radix-ui") || id.includes("lucide-react"))
               return "ui-vendor";
@@ -89,7 +158,7 @@ export default defineConfig({
               id.includes("react-router")
             )
               return "react-core";
-            return "vendor"; // catch-all for other dependencies
+            return "vendor"; // catch-all for remaining shared dependencies
           }
         },
       },
