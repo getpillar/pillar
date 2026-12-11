@@ -23,6 +23,38 @@ export const apiBaseUrl = configuredApiOrigin
   ? `${configuredApiOrigin}/api/v1`
   : "/api/v1";
 
+function generateHexBytes(byteLength: number): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.getRandomValues === "function"
+  ) {
+    const bytes = new Uint8Array(byteLength);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  let out = "";
+  for (let i = 0; i < byteLength * 2; i += 1) {
+    out += Math.floor(Math.random() * 16).toString(16);
+  }
+  return out;
+}
+
+export function createBrowserTraceHeaders(): {
+  traceparent: string;
+  requestId: string;
+} {
+  const traceId = generateHexBytes(16);
+  const spanId = generateHexBytes(8);
+  const requestId =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${generateHexBytes(6)}`;
+  return {
+    traceparent: `00-${traceId}-${spanId}-01`,
+    requestId,
+  };
+}
+
 export const api = axios.create({
   baseURL: apiBaseUrl,
   headers: { "Content-Type": "application/json" },
@@ -51,6 +83,17 @@ api.interceptors.request.use((config) => {
     }
     if (currentTenantId && !config.headers["X-Tenant-ID"]) {
       config.headers["X-Tenant-ID"] = currentTenantId;
+    }
+  }
+
+  // Propagate W3C traceparent and X-Request-ID for end-to-end web -> api -> worker -> ai correlation
+  if (!config.headers.traceparent || !config.headers["X-Request-ID"]) {
+    const { traceparent, requestId } = createBrowserTraceHeaders();
+    if (!config.headers.traceparent) {
+      config.headers.traceparent = traceparent;
+    }
+    if (!config.headers["X-Request-ID"] && !config.headers["x-request-id"]) {
+      config.headers["X-Request-ID"] = requestId;
     }
   }
 
