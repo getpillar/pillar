@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import pino from "pino";
+import { Writable } from "node:stream";
 import { resolveLogLevel as resolveApiLogLevel } from "@/common/logger.js";
+import { getServiceLoggerOptions, traceContext } from "@pillar/config";
 import Fastify from "fastify";
 import { tenantContext } from "@pillar/database";
 
@@ -9,9 +12,9 @@ describe("Production Logging & Log Level Resolution", () => {
   });
 
   describe("resolveLogLevel (API microservice)", () => {
-    it("should default to 'warn' in production mode when no LOG_LEVEL is specified", () => {
+    it("should default to 'info' in production mode when no LOG_LEVEL is specified", () => {
       const apiLevel = resolveApiLogLevel({ isProd: true, isTest: false });
-      expect(apiLevel).toBe("warn");
+      expect(apiLevel).toBe("info");
     });
 
     it("should default to 'silent' in test mode to keep test runner output clean", () => {
@@ -52,7 +55,7 @@ describe("Production Logging & Log Level Resolution", () => {
         isProd: true,
         isTest: false,
       });
-      expect(apiLevelProd).toBe("warn");
+      expect(apiLevelProd).toBe("info");
 
       const apiLevelDev = resolveApiLogLevel({
         envLogLevel: "invalid_level",
@@ -60,6 +63,71 @@ describe("Production Logging & Log Level Resolution", () => {
         isTest: false,
       });
       expect(apiLevelDev).toBe("info");
+    });
+  });
+
+  describe("PII Redaction & Trace Correlation Mixin", () => {
+    it("should redact sensitive headers, tokens, and passwords and inject traceId/spanId/reqId", () => {
+      const lines: string[] = [];
+      const stream = new Writable({
+        write(chunk, _encoding, callback) {
+          lines.push(chunk.toString());
+          callback();
+        },
+      });
+
+      const opts = getServiceLoggerOptions("pillar-api", {
+        level: "info",
+        isTest: false,
+        isProd: true,
+      });
+      const testLogger = pino({ ...opts, transport: undefined }, stream);
+
+      traceContext.run(
+        {
+          traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+          spanId: "00f067aa0ba902b7",
+          reqId: "req-obs-123",
+          sampled: true,
+        },
+        () => {
+          testLogger.info(
+            {
+              req: {
+                headers: {
+                  authorization: "Bearer super-secret-jwt",
+                  cookie: "refresh=secret-cookie",
+                  "x-api-key": "m2m-secret-key",
+                  "x-tenant-id": "tenant-1",
+                },
+              },
+              payload: {
+                password: "MySecretPassword!",
+                token: "reset-token-123",
+                projectName: "Tower A",
+              },
+            },
+            "Auth attempt",
+          );
+        },
+      );
+
+      expect(lines).toHaveLength(1);
+      const parsed = JSON.parse(lines[0]!) as Record<string, unknown>;
+      expect(parsed.traceId).toBe("4bf92f3577b34da6a3ce929d0e0e4736");
+      expect(parsed.spanId).toBe("00f067aa0ba902b7");
+      expect(parsed.reqId).toBe("req-obs-123");
+
+      const reqObj = parsed.req as { headers: Record<string, unknown> };
+      expect(reqObj.headers.authorization).toBe("[REDACTED]");
+      expect(reqObj.headers.cookie).toBe("[REDACTED]");
+      expect(reqObj.headers["x-api-key"]).toBe("[REDACTED]");
+      expect(reqObj.headers["x-tenant-id"]).toBe("tenant-1");
+
+      const payloadObj = parsed.payload as Record<string, unknown>;
+      expect(payloadObj.password).toBe("[REDACTED]");
+      expect(payloadObj.token).toBe("[REDACTED]");
+      expect(payloadObj.projectName).toBe("Tower A");
     });
   });
 
