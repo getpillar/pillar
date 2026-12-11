@@ -203,12 +203,21 @@ jobs:
         run: |
           cp .env.example .env
           sed -i 's|^DATABASE_URL=.*|DATABASE_URL="postgresql://postgres:postgres@localhost:5432/pillar_test?schema=public"|' .env
+          sed -i 's|^DATABASE_URL_TEST=.*|DATABASE_URL_TEST="postgresql://postgres:postgres@localhost:5432/pillar_test?schema=public"|' .env
 
       - name: Apply Database Migrations
         run: pnpm db:deploy
 
-      - name: Run tests
-        run: pnpm --if-present test
+      - name: Run workspace unit tests (non-API packages)
+        run: pnpm --filter @pillar/shared test && pnpm --filter @pillar/web test
+
+      - name: Run API unit, security, and real PostgreSQL integration tests (Zero-Skip Gate)
+        env:
+          CI: "true"
+          REQUIRE_DB_TESTS: "true"
+        run: |
+          pnpm --filter @pillar/api test -- --reporter=default --reporter=json --outputFile=test-results-api.json
+          node scripts/verify-vitest-no-skips.mjs apps/api/test-results-api.json
 
   audit:
     name: Security Audit
