@@ -7,25 +7,19 @@ import {
 } from "@/__tests__/helpers/test-helpers.js";
 
 describe("Audit Logs API Integration Tests", () => {
-  let ctx: TestContext | undefined;
-  let app: FastifyInstance | undefined;
-  let token: string | undefined;
-  let projectId: string | undefined;
+  let ctx: TestContext;
+  let app: FastifyInstance;
+  let token: string;
+  let projectId: string;
 
   beforeAll(async () => {
-    try {
-      ctx = await getTestContext();
-      app = ctx.app;
-      token = ctx.token;
-      projectId = ctx.projectId;
-    } catch {
-      // Database not reachable; skip DB integration tests in offline/mock mode
-    }
+    ctx = await getTestContext();
+    app = ctx.app;
+    token = ctx.token;
+    projectId = ctx.projectId;
   });
 
-  it("GET /api/v1/audit-logs should return 401 when unauthorized", async (t) => {
-    if (!app) return t.skip();
-
+  it("GET /api/v1/audit-logs should return 401 when unauthorized", async () => {
     const response = await app.inject({
       method: "GET",
       url: "/api/v1/audit-logs",
@@ -34,9 +28,7 @@ describe("Audit Logs API Integration Tests", () => {
     expect(response.statusCode).toBe(401);
   });
 
-  it("GET /api/v1/audit-logs should return paginated audit logs for authenticated admin", async (t) => {
-    if (!app || !token) return t.skip();
-
+  it("GET /api/v1/audit-logs should return paginated audit logs for authenticated admin", async () => {
     const response = await injectAuthenticated(app, token, {
       method: "GET",
       url: "/api/v1/audit-logs?page=1&limit=10",
@@ -52,9 +44,7 @@ describe("Audit Logs API Integration Tests", () => {
     });
   });
 
-  it("GET /api/v1/audit-logs/records/:model/:recordId should return record change history", async (t) => {
-    if (!app || !token || !projectId) return t.skip();
-
+  it("GET /api/v1/audit-logs/records/:model/:recordId should return record change history", async () => {
     const response = await injectAuthenticated(app, token, {
       method: "GET",
       url: `/api/v1/audit-logs/records/Project/${projectId}`,
@@ -66,9 +56,7 @@ describe("Audit Logs API Integration Tests", () => {
     expect(Array.isArray(body.data)).toBe(true);
   });
 
-  it("GET /api/v1/audit-logs/export should stream sanitized CSV report", async (t) => {
-    if (!app || !token) return t.skip();
-
+  it("GET /api/v1/audit-logs/export should stream sanitized CSV report", async () => {
     const response = await injectAuthenticated(app, token, {
       method: "GET",
       url: "/api/v1/audit-logs/export?page=1&limit=50",
@@ -82,9 +70,7 @@ describe("Audit Logs API Integration Tests", () => {
     );
   });
 
-  it("POST /api/v1/audit-logs/archive should validate payload and support dryRun", async (t) => {
-    if (!app || !token) return t.skip();
-
+  it("POST /api/v1/audit-logs/archive should validate payload and support dryRun", async () => {
     const dryRunResponse = await injectAuthenticated(app, token, {
       method: "POST",
       url: "/api/v1/audit-logs/archive",

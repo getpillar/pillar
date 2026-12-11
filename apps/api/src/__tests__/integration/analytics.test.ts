@@ -8,26 +8,20 @@ import {
 } from "@/__tests__/helpers/test-helpers.js";
 
 describe("Analytics & EVM API Integration Tests", () => {
-  let ctx: TestContext | undefined;
-  let app: FastifyInstance | undefined;
-  let token: string | undefined;
-  let projectId: string | undefined;
+  let ctx: TestContext;
+  let app: FastifyInstance;
+  let token: string;
+  let projectId: string;
 
   beforeAll(async () => {
-    try {
-      ctx = await getTestContext();
-      app = ctx.app;
-      token = ctx.token;
-      projectId = ctx.projectId;
-    } catch {
-      // Database not reachable; skip DB integration tests in offline/mock mode
-    }
+    ctx = await getTestContext();
+    app = ctx.app;
+    token = ctx.token;
+    projectId = ctx.projectId;
   });
 
   describe("GET /api/v1/analytics/summary", () => {
-    it("should return 401 when unauthorized", async (t) => {
-      if (!app) return t.skip();
-
+    it("should return 401 when unauthorized", async () => {
       const response = await app.inject({
         method: "GET",
         url: "/api/v1/analytics/summary",
@@ -36,9 +30,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       expect(response.statusCode).toBe(401);
     });
 
-    it("should return executive analytics summary for authenticated manager", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("should return executive analytics summary for authenticated manager", async () => {
       const response = await injectAuthenticated(app, token, {
         method: "GET",
         url: "/api/v1/analytics/summary",
@@ -53,9 +45,7 @@ describe("Analytics & EVM API Integration Tests", () => {
   });
 
   describe("GET /api/v1/analytics/subcontractor-performance", () => {
-    it("should return subcontractor performance stats", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("should return subcontractor performance stats", async () => {
       const response = await injectAuthenticated(app, token, {
         method: "GET",
         url: "/api/v1/analytics/subcontractor-performance",
@@ -69,9 +59,7 @@ describe("Analytics & EVM API Integration Tests", () => {
   });
 
   describe("Project Analytics & Queue Verification", () => {
-    it("GET /api/v1/analytics/projects/:projectId/forecast should return 404 for unknown project", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("GET /api/v1/analytics/projects/:projectId/forecast should return 404 for unknown project", async () => {
       const nonExistentId = randomUUID();
       const response = await injectAuthenticated(app, token, {
         method: "GET",
@@ -82,9 +70,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       expect(response.json().error.code).toBe("NOT_FOUND");
     });
 
-    it("POST /api/v1/analytics/projects/:projectId/forecast/generate should return 404 and NOT enqueue for unknown project", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("POST /api/v1/analytics/projects/:projectId/forecast/generate should return 404 and NOT enqueue for unknown project", async () => {
       const nonExistentId = randomUUID();
       const response = await injectAuthenticated(app, token, {
         method: "POST",
@@ -95,9 +81,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       expect(response.json().error.code).toBe("NOT_FOUND");
     });
 
-    it("POST /api/v1/analytics/projects/:projectId/forecast/generate should succeed for valid project", async (t) => {
-      if (!app || !token || !projectId) return t.skip();
-
+    it("POST /api/v1/analytics/projects/:projectId/forecast/generate should succeed for valid project", async () => {
       const response = await injectAuthenticated(app, token, {
         method: "POST",
         url: `/api/v1/analytics/projects/${projectId}/forecast/generate`,
@@ -107,9 +91,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       expect(response.json().data.message).toContain("queued successfully");
     });
 
-    it("GET /api/v1/analytics/projects/:projectId/risk-radar should return 404 for unknown project", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("GET /api/v1/analytics/projects/:projectId/risk-radar should return 404 for unknown project", async () => {
       const nonExistentId = randomUUID();
       const response = await injectAuthenticated(app, token, {
         method: "GET",
@@ -119,9 +101,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       expect(response.statusCode).toBe(404);
     });
 
-    it("POST /api/v1/analytics/projects/:projectId/risk-radar/generate should return 404 for unknown project", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("POST /api/v1/analytics/projects/:projectId/risk-radar/generate should return 404 for unknown project", async () => {
       const nonExistentId = randomUUID();
       const response = await injectAuthenticated(app, token, {
         method: "POST",
@@ -131,9 +111,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       expect(response.statusCode).toBe(404);
     });
 
-    it("GET /api/v1/analytics/projects/:projectId/task-velocity should return 404 for unknown project", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("GET /api/v1/analytics/projects/:projectId/task-velocity should return 404 for unknown project", async () => {
       const nonExistentId = randomUUID();
       const response = await injectAuthenticated(app, token, {
         method: "GET",
@@ -143,9 +121,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       expect(response.statusCode).toBe(404);
     });
 
-    it("GET /api/v1/analytics/projects/:projectId/task-velocity should return 200 for valid project", async (t) => {
-      if (!app || !token || !projectId) return t.skip();
-
+    it("GET /api/v1/analytics/projects/:projectId/task-velocity should return 200 for valid project", async () => {
       const response = await injectAuthenticated(app, token, {
         method: "GET",
         url: `/api/v1/analytics/projects/${projectId}/task-velocity`,
@@ -157,9 +133,7 @@ describe("Analytics & EVM API Integration Tests", () => {
   });
 
   describe("GET /api/v1/analytics/export/:type", () => {
-    it("should return 400 for invalid export type", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("should return 400 for invalid export type", async () => {
       const response = await injectAuthenticated(app, token, {
         method: "GET",
         url: "/api/v1/analytics/export/invalid-type",
@@ -168,9 +142,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       expect(response.statusCode).toBe(400);
     });
 
-    it("should export portfolio CSV with security headers", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("should export portfolio CSV with security headers", async () => {
       const response = await injectAuthenticated(app, token, {
         method: "GET",
         url: "/api/v1/analytics/export/portfolio",
@@ -186,9 +158,7 @@ describe("Analytics & EVM API Integration Tests", () => {
   });
 
   describe("EVM Endpoints", () => {
-    it("GET /api/v1/analytics/evm/projects/:projectId should return 404 for unknown project", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("GET /api/v1/analytics/evm/projects/:projectId should return 404 for unknown project", async () => {
       const nonExistentId = randomUUID();
       const response = await injectAuthenticated(app, token, {
         method: "GET",
@@ -198,9 +168,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       expect(response.statusCode).toBe(404);
     });
 
-    it("GET /api/v1/analytics/evm/projects/:projectId should return metrics for valid project", async (t) => {
-      if (!app || !token || !projectId) return t.skip();
-
+    it("GET /api/v1/analytics/evm/projects/:projectId should return metrics for valid project", async () => {
       const response = await injectAuthenticated(app, token, {
         method: "GET",
         url: `/api/v1/analytics/evm/projects/${projectId}`,
@@ -214,9 +182,7 @@ describe("Analytics & EVM API Integration Tests", () => {
       });
     });
 
-    it("GET /api/v1/analytics/evm/portfolio should return aggregate portfolio EVM", async (t) => {
-      if (!app || !token) return t.skip();
-
+    it("GET /api/v1/analytics/evm/portfolio should return aggregate portfolio EVM", async () => {
       const response = await injectAuthenticated(app, token, {
         method: "GET",
         url: "/api/v1/analytics/evm/portfolio",

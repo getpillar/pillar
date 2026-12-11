@@ -169,21 +169,14 @@ export async function seedTask(
 }
 
 export async function cleanDatabase() {
-  try {
-    // For a deterministic truncate that doesn't rely on querying pg_tables:
-    const tableNames = await prisma.$queryRaw<
-      Array<{ tablename: string }>
-    >`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename != '_prisma_migrations'`;
+  const tableNames = await prisma.$queryRaw<
+    Array<{ tablename: string }>
+  >`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename != '_prisma_migrations'`;
 
-    if (tableNames.length > 0) {
-      const truncateQuery = tableNames
-        .map((t) => `"public"."${t.tablename}"`)
-        .join(", ");
-      await prisma.$executeRawUnsafe(
-        `TRUNCATE TABLE ${truncateQuery} CASCADE;`,
-      );
-    }
-  } catch (error) {
-    console.error("Database cleanup failed:", error);
+  if (tableNames.length > 0) {
+    const truncateQuery = tableNames
+      .map((t) => `"public"."${t.tablename}"`)
+      .join(", ");
+    await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${truncateQuery} CASCADE;`);
   }
 }
