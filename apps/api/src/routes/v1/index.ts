@@ -5,6 +5,11 @@ import { intelligenceCardRoutes } from "@/modules/pillar-ai/index.js";
 import { analyticsRoutes, evmRoutes } from "@/modules/analytics/index.js";
 import { authRoutes } from "@/modules/auth/index.js";
 import {
+  ssoAdminRoutes,
+  ssoPublicRoutes,
+  scimRoutes,
+} from "@/modules/sso/index.js";
+import {
   billingRoutes,
   billingWebhookRoutes,
 } from "@/modules/billing/index.js";
@@ -135,6 +140,12 @@ export async function registerV1Routes(app: FastifyInstance) {
   // Storage Routes (Local file driver download and upload endpoints - GAP-02)
   await app.register(storageRoutes, { prefix: "/storage" });
 
+  // Enterprise SSO Public Endpoints (Discovery, OIDC, SAML 2.0, One-Time Exchange)
+  await app.register(ssoPublicRoutes, { prefix: "/sso" });
+
+  // SCIM 2.0 Directory Provisioning (Bearer token authenticated per tenant)
+  await app.register(scimRoutes, { prefix: "/scim/v2" });
+
   // PROTECTED ROUTES (auth guard applied to all)
   await app.register(
     async function protectedRoutes(instance) {
@@ -154,6 +165,9 @@ export async function registerV1Routes(app: FastifyInstance) {
 
       // Billing & Subscriptions
       await instance.register(billingRoutes, { prefix: "/billing" });
+
+      // Enterprise SSO & SCIM Administration (Entitlement-gated: "sso")
+      await instance.register(ssoAdminRoutes, { prefix: "/sso/admin" });
 
       // Subcontractor Management
       await instance.register(subcontractorRoutes, {

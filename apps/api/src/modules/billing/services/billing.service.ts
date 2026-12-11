@@ -25,6 +25,26 @@ function isLiveStripeConfigured(): boolean {
 }
 
 /**
+ * Fails closed in production and staging if live Stripe billing keys are not configured.
+ * Mock Stripe customers, checkout sessions, portal links, and invoices are only permitted
+ * in development and test environments.
+ */
+function assertStripeConfiguredOrFailClosed(): void {
+  if (
+    !isLiveStripeConfigured() &&
+    (serverConfig.isProd || serverConfig.isStaging)
+  ) {
+    const error = new Error(
+      "Billing provider is not configured for this environment. Configure live Stripe credentials before invoking billing operations.",
+    );
+    (error as unknown as { code: string; statusCode: number }).code =
+      "BILLING_NOT_CONFIGURED";
+    (error as unknown as { code: string; statusCode: number }).statusCode = 503;
+    throw error;
+  }
+}
+
+/**
  * Resolves a redirect URL to an absolute URL ensuring Stripe receives a valid full URI.
  * Relative URLs are prepended with the trusted frontend base URL.
  */
@@ -126,6 +146,7 @@ export async function getOrCreateStripeCustomer(
     });
     customerId = stripeCustomer.id;
   } else {
+    assertStripeConfiguredOrFailClosed();
     customerId = `cus_mock_${tenantId.replace(/-/g, "").slice(0, 14)}`;
   }
 
@@ -227,6 +248,8 @@ export async function createCheckoutSession(params: {
     };
   }
 
+  assertStripeConfiguredOrFailClosed();
+
   // Safe development/test mock fallback
   const mockSessionId = `cs_mock_${Date.now()}`;
   const mockCheckoutUrl = `${serverConfig.frontendUrl}/settings/billing?mock_checkout=true&session_id=${mockSessionId}&tier=${input.targetTier}`;
@@ -265,6 +288,8 @@ export async function createPortalSession(params: {
     };
   }
 
+  assertStripeConfiguredOrFailClosed();
+
   return {
     portalUrl: `${serverConfig.frontendUrl}/settings/billing?portal=mock`,
   };
@@ -282,6 +307,7 @@ export async function getTenantSubscription(
   });
 
   if (!subscription) {
+    assertStripeConfiguredOrFailClosed();
     const customerId = `cus_mock_${tenantId.replace(/-/g, "").slice(0, 14)}`;
     const periodStart = new Date();
     const periodEnd = new Date(new Date().setMonth(periodStart.getMonth() + 1));
@@ -430,6 +456,8 @@ export async function cancelSubscriptionAtPeriodEnd(
     await callStripeApi(`/subscriptions/${subscription.stripeSubscriptionId}`, {
       cancel_at_period_end: true,
     });
+  } else {
+    assertStripeConfiguredOrFailClosed();
   }
 
   const updated = await prisma.subscription.update({
@@ -479,6 +507,8 @@ export async function resumeSubscription(
     await callStripeApi(`/subscriptions/${subscription.stripeSubscriptionId}`, {
       cancel_at_period_end: false,
     });
+  } else {
+    assertStripeConfiguredOrFailClosed();
   }
 
   const updated = await prisma.subscription.update({
@@ -543,6 +573,8 @@ export async function getTenantInvoices(
       periodEnd: new Date(inv.period_end * 1000).toISOString(),
     }));
   }
+
+  assertStripeConfiguredOrFailClosed();
 
   // Development/Test mock invoices
   return [

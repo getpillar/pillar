@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
-import { Loader2, ArrowRight } from "lucide-react";
-import { authApi } from "@/lib/api";
+import { Loader2, ArrowRight, ShieldCheck } from "lucide-react";
+import { authApi, ssoApi, buildSsoRedirectUrl } from "@/lib/api";
 import { useAuthStore } from "@/features/auth";
 
 interface LoginForm {
@@ -15,6 +15,9 @@ export function LoginPage() {
   const navigate = useNavigate();
   const { setAuth } = useAuthStore();
   const [error, setError] = useState("");
+  const [ssoMode, setSsoMode] = useState(false);
+  const [ssoIdentifier, setSsoIdentifier] = useState("");
+  const [ssoPending, setSsoPending] = useState(false);
 
   const {
     register,
@@ -41,6 +44,35 @@ export function LoginPage() {
   const onSubmit = (data: LoginForm) => {
     setError("");
     loginMutation.mutate(data);
+  };
+
+  const handleSsoDiscover = async () => {
+    const value = ssoIdentifier.trim().toLowerCase();
+    if (!value) {
+      setError("Enter your work email or organization workspace slug.");
+      return;
+    }
+    setError("");
+    setSsoPending(true);
+    try {
+      const res = await ssoApi.discover(
+        value.includes("@") ? { email: value } : { slug: value },
+      );
+      const discovery = res.data.data;
+      if (!discovery.found || !discovery.provider) {
+        setError(
+          "No verified Enterprise SSO provider is enabled for that email domain or workspace.",
+        );
+        return;
+      }
+      window.location.assign(buildSsoRedirectUrl(discovery.provider.loginPath));
+    } catch {
+      setError(
+        "Unable to verify Enterprise SSO configuration. Please try again.",
+      );
+    } finally {
+      setSsoPending(false);
+    }
   };
 
   return (
@@ -193,8 +225,69 @@ export function LoginPage() {
             </button>
           </form>
 
-          {/* Footer Link */}
-          <div className="mt-16 pt-8 border-t border-[#1A1A1A]">
+          {/* Footer Link & Enterprise SSO Discovery */}
+          <div className="mt-10 pt-8 border-t border-[#1A1A1A] space-y-6">
+            {ssoMode ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="sso-identifier"
+                    className="block text-xs tracking-[0.2em] text-[#94A3B8] uppercase"
+                  >
+                    Work Email or Organization Slug
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSsoMode(false);
+                      setError("");
+                    }}
+                    className="text-xs text-[#94A3B8] hover:text-white transition-colors"
+                  >
+                    Use passphrase
+                  </button>
+                </div>
+                <input
+                  id="sso-identifier"
+                  type="text"
+                  value={ssoIdentifier}
+                  onChange={(e) => setSsoIdentifier(e.target.value)}
+                  placeholder="name@acme-builders.com or acme-builders"
+                  className="w-full bg-transparent border-0 border-b border-[#4A5568] text-white text-base py-2.5 px-0 placeholder-[#94A3B8] focus:outline-none focus:border-[#A68B5B] transition-colors"
+                />
+                <button
+                  type="button"
+                  disabled={ssoPending}
+                  onClick={handleSsoDiscover}
+                  className="w-full py-3 bg-[#A68B5B]/10 border border-[#A68B5B]/60 text-[#A68B5B] text-xs font-medium tracking-[0.15em] uppercase hover:bg-[#A68B5B] hover:text-[#0A0A0A] transition-all duration-300 disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {ssoPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Locating Identity Provider...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>Continue with Enterprise SSO</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setSsoMode(true);
+                  setError("");
+                }}
+                className="w-full py-3 border border-[#2D3748] text-[#CBD5E1] text-xs tracking-[0.15em] uppercase hover:border-[#A68B5B] hover:text-[#A68B5B] transition-colors flex items-center justify-center gap-2"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>Sign in with Enterprise SSO</span>
+              </button>
+            )}
+
             <p className="text-sm text-[#94A3B8]">
               New to Pillar?{" "}
               <Link

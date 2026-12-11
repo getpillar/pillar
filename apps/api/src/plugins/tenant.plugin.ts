@@ -45,6 +45,16 @@ const PUBLIC_PATHS = [
   "/erp/webhooks",
   "/api/v1/email/webhooks",
   "/email/webhooks",
+  "/api/v1/sso/discover",
+  "/sso/discover",
+  "/api/v1/sso/oidc",
+  "/sso/oidc",
+  "/api/v1/sso/saml",
+  "/sso/saml",
+  "/api/v1/sso/exchange",
+  "/sso/exchange",
+  "/api/v1/scim/v2",
+  "/scim/v2",
 ];
 
 export { membershipCache, invalidateMembershipCache };

@@ -28,6 +28,7 @@ import {
   Award,
   FileSpreadsheet,
   History,
+  KeyRound,
 } from "lucide-react";
 
 import { featureFlags } from "@/lib/feature-flags";
@@ -134,6 +135,7 @@ export const navGroups = [
     items: [
       { to: "/pillar-ai/runs", icon: Activity, label: "AI Run Logs" },
       { to: "/settings/team", icon: Users, label: "Team Settings" },
+      { to: "/settings/sso", icon: KeyRound, label: "Enterprise SSO" },
       { to: "/settings", icon: Settings, label: "General Settings" },
     ],
   },
