@@ -31,6 +31,10 @@ const PUBLIC_PREFIXES = [
   "/email/webhooks",
   "/api/v1/storage",
   "/storage",
+  "/api/v1/sso",
+  "/sso",
+  "/api/v1/scim",
+  "/scim",
 ];
 
 const uuidSchema = z.string().uuid();
