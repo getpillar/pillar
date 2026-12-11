@@ -69,9 +69,29 @@ export const envSchema = z
     REDIS_URL: z.string().default("redis://localhost:6379"),
     FRONTEND_URL: z.string().default("http://localhost:3000"),
     SENTRY_DSN: z.string().optional(),
+    SENTRY_TRACES_SAMPLE_RATE: emptyStringToUndefined(
+      z.coerce.number().min(0).max(1).optional(),
+    ),
     LOG_LEVEL: z
       .enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"])
       .optional(),
+    OTEL_EXPORTER_OTLP_ENDPOINT: emptyStringToUndefined(
+      z
+        .string()
+        .url("OTEL_EXPORTER_OTLP_ENDPOINT must be a valid URL")
+        .refine(
+          (url) => url.startsWith("http://") || url.startsWith("https://"),
+          "OTEL_EXPORTER_OTLP_ENDPOINT must use http:// or https://",
+        )
+        .transform((url) => url.replace(/\/+$/, ""))
+        .optional(),
+    ),
+    OTEL_EXPORTER_OTLP_HEADERS: emptyStringToUndefined(z.string().optional()),
+    OTEL_SERVICE_NAME: emptyStringToUndefined(z.string().min(1).optional()),
+    OTEL_TRACES_SAMPLER_ARG: emptyStringToUndefined(
+      z.coerce.number().min(0).max(1).default(1),
+    ),
+    METRICS_AUTH_TOKEN: emptyStringToUndefined(z.string().min(16).optional()),
     ENCRYPTION_KEY: z
       .string()
       .regex(
@@ -831,10 +851,16 @@ export const redisConfig = Object.freeze({
   url: parsed.REDIS_URL,
 });
 
-/** Monitoring & observability */
+/** Monitoring & observability [OBS-01] */
 export const monitoringConfig = Object.freeze({
   sentryDsn: parsed.SENTRY_DSN,
+  sentryTracesSampleRate: parsed.SENTRY_TRACES_SAMPLE_RATE,
   logLevel: parsed.LOG_LEVEL,
+  otlpEndpoint: parsed.OTEL_EXPORTER_OTLP_ENDPOINT,
+  otlpHeaders: parsed.OTEL_EXPORTER_OTLP_HEADERS,
+  otelServiceName: parsed.OTEL_SERVICE_NAME,
+  otelSampleRate: parsed.OTEL_TRACES_SAMPLER_ARG,
+  metricsAuthToken: parsed.METRICS_AUTH_TOKEN,
 });
 
 const resolvedHeartbeatTtlSeconds =

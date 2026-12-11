@@ -35,3 +35,5 @@ export * from "./redis.config.js";
 export * from "./queue.config.js";
 export * from "./worker-health.js";
 export * from "./dlq.js";
+export * from "./telemetry.js";
+export * from "./metrics.js";

@@ -1,4 +1,5 @@
 import http from "node:http";
+import { authorizeMetricsRequest, PROMETHEUS_CONTENT_TYPE } from "./metrics.js";
 
 export interface WorkerReadinessResult {
   ready: boolean;
@@ -19,6 +20,8 @@ export interface StartWorkerHealthServerOptions {
   host?: string;
   probeTimeoutMs?: number;
   checkReadiness: () => Promise<WorkerReadinessResult>;
+  renderMetrics?: () => Promise<string> | string;
+  metricsAuthToken?: string;
   logger?: WorkerHealthLoggerLike;
 }
 
@@ -77,6 +80,8 @@ export async function startWorkerHealthServer(
     host = "0.0.0.0",
     probeTimeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
     checkReadiness,
+    renderMetrics,
+    metricsAuthToken,
     logger,
   } = options;
 
@@ -88,6 +93,39 @@ export async function startWorkerHealthServer(
         status: "error",
         message: "Method Not Allowed",
       });
+      return;
+    }
+
+    if (pathname === "/metrics" && renderMetrics) {
+      if (
+        !authorizeMetricsRequest(req.headers.authorization, metricsAuthToken)
+      ) {
+        sendJson(res, 401, {
+          status: "error",
+          message: "Unauthorized",
+        });
+        return;
+      }
+      void (async () => {
+        try {
+          const payload = await renderMetrics();
+          res.writeHead(200, {
+            "Content-Type": PROMETHEUS_CONTENT_TYPE,
+            "Cache-Control": "no-store",
+            "Content-Length": Buffer.byteLength(payload),
+          });
+          res.end(req.method === "HEAD" ? undefined : payload);
+        } catch (err: unknown) {
+          logger?.error(
+            { err, service },
+            "[WorkerHealth] Failed to render Prometheus metrics",
+          );
+          sendJson(res, 500, {
+            status: "error",
+            message: "Failed to render metrics",
+          });
+        }
+      })();
       return;
     }
 
