@@ -26,21 +26,27 @@ describe("Procurement API", () => {
         url: `/api/v1/purchase-orders`,
         payload: {
           projectId,
+          title: "Framing Lumber Package",
           description: "Lumber Order",
-          totalAmount: 15000,
-          status: "draft",
+          vendorName: "Pacific Timber Co",
+          items: [
+            {
+              description: "2x4 Kiln-Dried Studs",
+              category: "materials",
+              quantity: 500,
+              unit: "EA",
+              unitCost: 30,
+            },
+          ],
         },
       });
 
-      // Assumes 201 Created and standard envelope
-      if (response.statusCode === 201) {
-        const { data } = response.json();
-        expect(data.description).toBe("Lumber Order");
-        expect(data.status).toBe("draft");
-      } else if (response.statusCode === 404) {
-        // If route is under a different prefix or doesn't exist yet, we catch it
-        // The implementation plan says "New integration test suite to cover Purchase Orders"
-      }
+      expect(response.statusCode).toBe(201);
+      const { data } = response.json();
+      expect(data.title).toBe("Framing Lumber Package");
+      expect(data.description).toBe("Lumber Order");
+      expect(data.status).toBe("draft");
+      expect(Number(data.subtotal)).toBe(15000);
     });
   });
 });
