@@ -16,7 +16,23 @@ import { prisma, tenantContext, dbEventEmitter } from "@pillar/database";
 import { redis } from "@/common/redis.js";
 import { systemQueue } from "@/common/queues.js";
 import { emailService } from "@/common/services/email.service.js";
-import { serverConfig, authConfig, pillarAIConfig } from "@pillar/config";
+import {
+  serverConfig,
+  authConfig,
+  pillarAIConfig,
+  monitoringConfig,
+  configureOtlpTracer,
+  createTraceSpan,
+  defaultOtlpExporter,
+  formatTraceparent,
+  resolveTraceContextFromHeaders,
+  shutdownOtlpTracer,
+  traceContext,
+  authorizeMetricsRequest,
+  PROMETHEUS_CONTENT_TYPE,
+  type TraceSpan,
+} from "@pillar/config";
+import { apiMetrics } from "@/common/metrics.js";
 import { pillarAIPublisher } from "@/modules/pillar-ai/index.js";
 import {
   invalidateMembershipCache,
@@ -113,9 +129,21 @@ export const isDashboardRelevantModel = (model: string): boolean =>
   DASHBOARD_RELEVANT_MODELS.has((model || "").toLowerCase());
 
 export async function buildApp() {
+  configureOtlpTracer({
+    serviceName: monitoringConfig.otelServiceName || "pillar-api",
+  });
+
+  const requestTraceSpans = new WeakMap<object, TraceSpan>();
+
   const app = Fastify({
     loggerInstance: logger,
-    genReqId: () => crypto.randomUUID(),
+    genReqId: (req) => {
+      const headerReqId = req.headers["x-request-id"];
+      if (typeof headerReqId === "string" && headerReqId.trim() !== "") {
+        return headerReqId.trim();
+      }
+      return crypto.randomUUID();
+    },
     bodyLimit: serverConfig.maxBodySize,
     trustProxy: serverConfig.trustedProxies,
     rewriteUrl: (req) => {
@@ -151,23 +179,117 @@ export async function buildApp() {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  // Setup AsyncLocalStorage via lexically scoped run() for strict database tenant isolation and telemetry
-  app.addHook("onRequest", (_request, _reply, done) => {
-    tenantContext.run(
+  // Setup AsyncLocalStorage via lexically scoped run() for W3C traceparent correlation,
+  // strict database tenant isolation, and query telemetry
+  app.addHook("onRequest", (request, reply, done) => {
+    const incoming = resolveTraceContextFromHeaders(
+      request.headers as Record<string, string | string[] | undefined>,
+      request.id,
+    );
+    const span = createTraceSpan(
+      `${request.method} ${request.url.split("?")[0] || "/"}`,
       {
-        tenantId: undefined,
-        userId: undefined,
-        captureOldData: true,
-        telemetry: { queryCount: 0, slowQueries: 0, querySignatures: {} },
+        "http.method": request.method,
+        "http.target": request.url,
       },
-      done,
+      incoming.parentSpanId,
+      incoming.traceId,
+      {
+        kind: "SERVER",
+        reqId: incoming.reqId,
+        sampled: incoming.sampled,
+      },
+    );
+    requestTraceSpans.set(request, span);
+    reply.header(
+      "traceparent",
+      formatTraceparent(span.traceId, span.spanId, span.sampled),
+    );
+    if (incoming.reqId) {
+      reply.header("x-request-id", incoming.reqId);
+    }
+
+    traceContext.run(
+      {
+        traceId: span.traceId,
+        spanId: span.spanId,
+        parentSpanId: span.parentSpanId,
+        reqId: span.reqId,
+        sampled: span.sampled,
+      },
+      () => {
+        tenantContext.run(
+          {
+            tenantId: undefined,
+            userId: undefined,
+            captureOldData: true,
+            telemetry: { queryCount: 0, slowQueries: 0, querySignatures: {} },
+          },
+          done,
+        );
+      },
     );
   });
 
-  app.addHook("onResponse", (request, _reply, done) => {
+  app.addHook("onResponse", (request, reply, done) => {
     const store = tenantContext.getStore();
+    const span = requestTraceSpans.get(request);
+    const routeLabel =
+      request.routeOptions?.url || request.url.split("?")[0] || "unmatched";
+
+    if (span) {
+      span.endTime = Date.now();
+      span.endHrTimeNs = process.hrtime.bigint();
+      span.durationMs = span.endTime - span.startTime;
+      span.attributes["http.route"] = routeLabel;
+      span.attributes["http.status_code"] = reply.statusCode;
+      if (request.tenantId) {
+        span.attributes["pillar.tenant_id"] = request.tenantId;
+      }
+      if (reply.statusCode >= 500) {
+        span.status = "ERROR";
+        span.attributes.error = `HTTP ${reply.statusCode}`;
+      }
+      defaultOtlpExporter.recordSpan(span, "pillar-api");
+    }
+
+    if (routeLabel !== "/metrics") {
+      const durationSec = span
+        ? Number(
+            (span.endHrTimeNs ?? process.hrtime.bigint()) - span.startHrTimeNs,
+          ) / 1e9
+        : 0;
+      const statusStr = String(reply.statusCode);
+      apiMetrics.httpRequestsTotal.inc({
+        service: "pillar-api",
+        method: request.method,
+        route: routeLabel,
+        status_code: statusStr,
+      });
+      apiMetrics.httpRequestDurationSeconds.observe(durationSec, {
+        service: "pillar-api",
+        method: request.method,
+        route: routeLabel,
+      });
+      if (reply.statusCode >= 500) {
+        apiMetrics.httpErrors5xxTotal.inc({
+          service: "pillar-api",
+          method: request.method,
+          route: routeLabel,
+        });
+      }
+    }
+
     if (store?.telemetry && store.telemetry.queryCount > 0) {
+      apiMetrics.dbQueriesTotal.inc(
+        { service: "pillar-api" },
+        store.telemetry.queryCount,
+      );
       if (store.telemetry.slowQueries > 0) {
+        apiMetrics.dbSlowQueriesTotal.inc(
+          { service: "pillar-api" },
+          store.telemetry.slowQueries,
+        );
         request.log.warn(
           `[DB Telemetry] ${request.method} ${request.routeOptions.url} - Queries: ${store.telemetry.queryCount}, Slow: ${store.telemetry.slowQueries}`,
         );
@@ -229,7 +351,11 @@ export async function buildApp() {
     ...(!serverConfig.isTest ? { redis } : {}),
     hook: "preHandler",
     global: true,
-    allowList: serverConfig.isTest ? () => true : undefined,
+    allowList: (request) => {
+      if (serverConfig.isTest) return true;
+      const pathname = request.url.split("?")[0] ?? "";
+      return pathname === "/metrics" || pathname.startsWith("/health");
+    },
     timeWindow: "1 minute",
     keyGenerator: (request) => {
       return request.tenantId
@@ -397,6 +523,26 @@ export async function buildApp() {
   // Comprehensive health check & probes (/health, /health/live, /health/ready)
   await app.register(healthRoutes, { prefix: "/health" });
 
+  // Prometheus metrics endpoint (internal / VPC / optional bearer token protected)
+  app.get("/metrics", async (request, reply) => {
+    if (
+      !authorizeMetricsRequest(
+        request.headers.authorization,
+        monitoringConfig.metricsAuthToken,
+      )
+    ) {
+      return reply.status(401).send({
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Invalid metrics token" },
+      });
+    }
+    const body = await apiMetrics.render();
+    return reply
+      .header("Content-Type", PROMETHEUS_CONTENT_TYPE)
+      .header("Cache-Control", "no-store")
+      .send(body);
+  });
+
   await app.register(registerV1Routes, { prefix: "/api/v1" });
 
   // Graceful shutdown
@@ -404,6 +550,7 @@ export async function buildApp() {
     dbEventEmitter.off("mutation", onMutation);
     dbEventEmitter.off("audit:log", onAuditLog);
     emailService.close();
+    await shutdownOtlpTracer();
     await prisma.$disconnect();
   });
 

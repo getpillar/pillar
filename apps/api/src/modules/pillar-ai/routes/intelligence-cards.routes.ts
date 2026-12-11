@@ -3,7 +3,11 @@ import { prisma, Prisma } from "@pillar/database";
 import { pillarAIQueue } from "@/common/queues.js";
 import { randomUUID, randomBytes } from "node:crypto";
 import { redis, createRedisConnection } from "@/common/redis.js";
-import { pillarAIConfig, serverConfig } from "@pillar/config";
+import {
+  pillarAIConfig,
+  serverConfig,
+  injectTraceHeaders,
+} from "@pillar/config";
 import type {
   AIChatResponse,
   EmbedDocumentResponse,
@@ -130,6 +134,7 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
 
         const response = await fetch(aiUrl, {
           method: "GET",
+          headers: injectTraceHeaders(),
           signal: controller.signal,
         }).finally(() => clearTimeout(timeoutId));
 
@@ -340,11 +345,11 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         const response = await fetch(aiUrl, {
           method: "POST",
-          headers: {
+          headers: injectTraceHeaders({
             "Content-Type": "application/json",
             "x-api-key": pillarAIConfig.serviceKey,
             "x-tenant-id": tenantId,
-          },
+          }),
           body: JSON.stringify({
             tenantId,
             projectId,
@@ -493,12 +498,12 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
         try {
           const response = await fetch(aiUrl, {
             method: "POST",
-            headers: {
+            headers: injectTraceHeaders({
               "Content-Type": "application/json",
               Accept: "text/event-stream",
               "x-api-key": pillarAIConfig.serviceKey,
               "x-tenant-id": tenantId,
-            },
+            }),
             body: JSON.stringify({
               tenantId,
               userId,
@@ -687,11 +692,11 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         const response = await fetch(aiUrl, {
           method: "POST",
-          headers: {
+          headers: injectTraceHeaders({
             "Content-Type": "application/json",
             "x-api-key": pillarAIConfig.serviceKey,
             "x-tenant-id": tenantId,
-          },
+          }),
           body: JSON.stringify({
             tenantId,
             userId,
@@ -1316,11 +1321,11 @@ export const intelligenceCardRoutes: FastifyPluginAsync = async (fastify) => {
 
       const response = await fetch(aiUrl, {
         method: "POST",
-        headers: {
+        headers: injectTraceHeaders({
           "Content-Type": "application/json",
           "x-api-key": pillarAIConfig.serviceKey,
           "x-tenant-id": tenantId,
-        },
+        }),
         body: JSON.stringify({
           tenantId,
           projectId,

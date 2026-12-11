@@ -9,6 +9,7 @@ import { logger } from "@/common/logger.js";
 
 const PUBLIC_PREFIXES = [
   "/health",
+  "/metrics",
   "/api/v1/auth",
   "/auth",
   "/api/v1/invitations",
