@@ -1,0 +1,77 @@
+groups:
+  - name: pillar-slo-alerts
+    rules:
+      - alert: PillarHttp5xxErrorRateHigh
+        expr: |
+          (
+            sum(rate(pillar_http_errors_5xx_total[2m])) by (service)
+            /
+            clamp_min(sum(rate(pillar_http_requests_total[2m])) by (service), 0.001)
+          ) > 0.01
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High HTTP 5xx error rate (>1%) on {{ $labels.service }}"
+          description: "{{ $labels.service }} 5xx rate exceeded 1% for 2 minutes."
+
+      - alert: PillarHttpLatencyP95High
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(pillar_http_request_duration_seconds_bucket[5m])) by (le, service)
+          ) > 2.0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HTTP p95 latency > 2s on {{ $labels.service }}"
+          description: "p95 latency exceeded 2.0 seconds for 2 minutes."
+
+      - alert: PillarBullmqDlqGrowth
+        expr: |
+          increase(pillar_bullmq_jobs_processed_total{status="failed"}[2m]) > 0
+          or
+          sum(pillar_bullmq_queue_jobs{state="failed"}) by (queue) > 5
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "BullMQ failures / DLQ growth on queue {{ $labels.queue }}"
+          description: "Failed BullMQ jobs detected or dead-letter queue backlog growing."
+
+      - alert: PillarBullmqQueueBacklogHigh
+        expr: sum(pillar_bullmq_queue_jobs{state="waiting"}) by (queue) > 250
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "BullMQ waiting queue depth > 250 on {{ $labels.queue }}"
+          description: "Queue {{ $labels.queue }} waiting depth has exceeded 250 for 2 minutes."
+
+      - alert: PillarServiceScrapeDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Health/metrics target {{ $labels.job }} is unreachable"
+          description: "Prometheus failed to scrape {{ $labels.job }} for over 1 minute."
+
+      - alert: PillarAiCircuitBreakerOpen
+        expr: pillar_ai_circuit_breaker_state == 2
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PillarAI LLM circuit breaker is OPEN"
+          description: "Upstream LLM provider failures tripped the PillarAI circuit breaker."
+
+      - alert: PillarDbSlowQueriesSpike
+        expr: sum(rate(pillar_db_slow_queries_total[5m])) by (service) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated slow DB query rate on {{ $labels.service }}"
+          description: "More than 1 slow (>200ms) Prisma query/sec sustained over 2 minutes."

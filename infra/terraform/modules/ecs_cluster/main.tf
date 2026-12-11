@@ -433,6 +433,7 @@ resource "aws_ecs_task_definition" "api" {
       }]
       environment = [
         { name = "NODE_ENV", value = "production" },
+        { name = "LOG_LEVEL", value = "info" },
         { name = "PORT", value = "4000" },
         { name = "API_PORT", value = "4000" },
         { name = "HOST", value = "0.0.0.0" },
@@ -509,6 +510,7 @@ resource "aws_ecs_task_definition" "worker" {
       }]
       environment = [
         { name = "NODE_ENV", value = "production" },
+        { name = "LOG_LEVEL", value = "info" },
         { name = "WORKER_HEALTH_PORT", value = "4001" },
         { name = "AWS_REGION", value = var.aws_region },
         { name = "STORAGE_DRIVER", value = "s3" },
@@ -580,6 +582,8 @@ resource "aws_ecs_task_definition" "ai" {
       }]
       environment = [
         { name = "NODE_ENV", value = "production" },
+        { name = "LOG_LEVEL", value = "info" },
+        { name = "PILLAR_AI_PORT", value = "4100" },
         { name = "AI_PORT", value = "4100" },
         { name = "HOST", value = "0.0.0.0" },
         { name = "AWS_REGION", value = var.aws_region },
@@ -652,6 +656,7 @@ resource "aws_ecs_task_definition" "ai_worker" {
       }]
       environment = [
         { name = "NODE_ENV", value = "production" },
+        { name = "LOG_LEVEL", value = "info" },
         { name = "AI_WORKER_HEALTH_PORT", value = "4101" },
         { name = "AWS_REGION", value = var.aws_region },
         { name = "STORAGE_DRIVER", value = "s3" },

@@ -60,6 +60,12 @@ pillar.divyanshusoni.com, api.pillar.divyanshusoni.com {
     # transport http keepalive ensures persistent connection pooling and multiplexing.
     # ==========================================================================
 
+    # Block public scraping of internal Prometheus metrics endpoints
+    @internal_metrics path /metrics /api/metrics /api/ai/metrics
+    route @internal_metrics {
+        respond "Forbidden" 403
+    }
+
     # AI Service Reverse Proxy (must precede general /api/* route)
     route /api/ai/* {
         uri strip_prefix /api/ai

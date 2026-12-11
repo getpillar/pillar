@@ -108,9 +108,15 @@ module "observability" {
   source = "./modules/observability"
 
   environment                 = var.environment
+  aws_region                  = var.aws_region
   ecs_cluster_name            = module.ecs_cluster.ecs_cluster_name
   api_service_name            = module.ecs_cluster.ecs_service_names.api
   worker_service_name         = module.ecs_cluster.ecs_service_names.worker
+  ai_service_name             = module.ecs_cluster.ecs_service_names.ai
+  ai_worker_service_name      = module.ecs_cluster.ecs_service_names.ai_worker
+  api_log_group_name          = module.ecs_cluster.log_group_names["api"]
+  worker_log_group_name       = module.ecs_cluster.log_group_names["worker"]
+  ai_worker_log_group_name    = module.ecs_cluster.log_group_names["ai-worker"]
   alb_arn_suffix              = module.ecs_cluster.alb_arn_suffix
   api_target_group_arn_suffix = module.ecs_cluster.api_target_group_arn_suffix
   rds_instance_id             = module.data.postgres_id

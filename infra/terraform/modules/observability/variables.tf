@@ -2,6 +2,11 @@ variable "environment" {
   type = string
 }
 
+variable "aws_region" {
+  type    = string
+  default = "us-east-1"
+}
+
 variable "ecs_cluster_name" {
   type = string
 }
@@ -12,6 +17,31 @@ variable "api_service_name" {
 
 variable "worker_service_name" {
   type = string
+}
+
+variable "ai_service_name" {
+  type    = string
+  default = ""
+}
+
+variable "ai_worker_service_name" {
+  type    = string
+  default = ""
+}
+
+variable "api_log_group_name" {
+  type    = string
+  default = ""
+}
+
+variable "worker_log_group_name" {
+  type    = string
+  default = ""
+}
+
+variable "ai_worker_log_group_name" {
+  type    = string
+  default = ""
 }
 
 variable "alb_arn_suffix" {
