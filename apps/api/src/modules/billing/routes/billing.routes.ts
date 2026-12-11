@@ -12,6 +12,7 @@ import {
   sendConflict,
   sendBadRequest,
   sendNotFound,
+  sendServiceUnavailable,
 } from "@/common/utils/response.util.js";
 import {
   createCheckoutSessionSchema,
@@ -22,6 +23,28 @@ import {
   type GetInvoicesQueryInput,
 } from "../schemas/billing.schemas.js";
 import * as BillingService from "../services/billing.service.js";
+import type { FastifyReply } from "fastify";
+
+function handleBillingError(reply: FastifyReply, err: unknown) {
+  const error = err as Error & { code?: string; statusCode?: number };
+  if (error.code === "BILLING_NOT_CONFIGURED" || error.statusCode === 503) {
+    return sendServiceUnavailable(
+      reply,
+      "BILLING_NOT_CONFIGURED",
+      error.message,
+    );
+  }
+  if (error.code === "NOT_FOUND" || error.statusCode === 404) {
+    return sendNotFound(reply, "Subscription");
+  }
+  if (error.code === "ACTIVE_SUBSCRIPTION_EXISTS" || error.statusCode === 409) {
+    return sendConflict(reply, "ACTIVE_SUBSCRIPTION_EXISTS", error.message);
+  }
+  if (error.code === "INVALID_SUBSCRIPTION_STATE" || error.statusCode === 400) {
+    return sendBadRequest(reply, "INVALID_SUBSCRIPTION_STATE", error.message);
+  }
+  throw err;
+}
 
 export const billingRoutes: FastifyPluginAsync = async (fastify) => {
   /**
@@ -69,18 +92,7 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
 
         return sendSuccess(reply, session);
       } catch (err: unknown) {
-        const error = err as Error & { code?: string; statusCode?: number };
-        if (
-          error.code === "ACTIVE_SUBSCRIPTION_EXISTS" ||
-          error.statusCode === 409
-        ) {
-          return sendConflict(
-            reply,
-            "ACTIVE_SUBSCRIPTION_EXISTS",
-            error.message,
-          );
-        }
-        throw err;
+        return handleBillingError(reply, err);
       }
     },
   );
@@ -103,12 +115,16 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
       const input =
         (request.body as CreatePortalSessionInput | undefined | null) ?? {};
 
-      const session = await BillingService.createPortalSession({
-        tenantId,
-        returnUrl: input?.returnUrl,
-      });
+      try {
+        const session = await BillingService.createPortalSession({
+          tenantId,
+          returnUrl: input?.returnUrl,
+        });
 
-      return sendSuccess(reply, session);
+        return sendSuccess(reply, session);
+      } catch (err: unknown) {
+        return handleBillingError(reply, err);
+      }
     },
   );
 
@@ -133,8 +149,12 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const summary = await BillingService.getTenantSubscription(tenantId);
-      return sendSuccess(reply, summary);
+      try {
+        const summary = await BillingService.getTenantSubscription(tenantId);
+        return sendSuccess(reply, summary);
+      } catch (err: unknown) {
+        return handleBillingError(reply, err);
+      }
     },
   );
 
@@ -154,11 +174,15 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const query = (request.query as GetInvoicesQueryInput) || {};
-      const invoices = await BillingService.getTenantInvoices(
-        tenantId,
-        query.limit,
-      );
-      return sendSuccess(reply, invoices);
+      try {
+        const invoices = await BillingService.getTenantInvoices(
+          tenantId,
+          query.limit,
+        );
+        return sendSuccess(reply, invoices);
+      } catch (err: unknown) {
+        return handleBillingError(reply, err);
+      }
     },
   );
 
@@ -179,21 +203,7 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
           await BillingService.cancelSubscriptionAtPeriodEnd(tenantId);
         return sendSuccess(reply, result);
       } catch (err: unknown) {
-        const error = err as Error & { code?: string; statusCode?: number };
-        if (error.code === "NOT_FOUND" || error.statusCode === 404) {
-          return sendNotFound(reply, "Subscription");
-        }
-        if (
-          error.code === "INVALID_SUBSCRIPTION_STATE" ||
-          error.statusCode === 400
-        ) {
-          return sendBadRequest(
-            reply,
-            "INVALID_SUBSCRIPTION_STATE",
-            error.message,
-          );
-        }
-        throw err;
+        return handleBillingError(reply, err);
       }
     },
   );
@@ -214,21 +224,7 @@ export const billingRoutes: FastifyPluginAsync = async (fastify) => {
         const result = await BillingService.resumeSubscription(tenantId);
         return sendSuccess(reply, result);
       } catch (err: unknown) {
-        const error = err as Error & { code?: string; statusCode?: number };
-        if (error.code === "NOT_FOUND" || error.statusCode === 404) {
-          return sendNotFound(reply, "Subscription");
-        }
-        if (
-          error.code === "INVALID_SUBSCRIPTION_STATE" ||
-          error.statusCode === 400
-        ) {
-          return sendBadRequest(
-            reply,
-            "INVALID_SUBSCRIPTION_STATE",
-            error.message,
-          );
-        }
-        throw err;
+        return handleBillingError(reply, err);
       }
     },
   );

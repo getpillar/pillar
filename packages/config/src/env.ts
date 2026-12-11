@@ -251,10 +251,11 @@ export const envSchema = z
     ),
 
     // Stripe Billing & Subscriptions
-    STRIPE_SECRET_KEY: z.string().optional(),
-    STRIPE_WEBHOOK_SECRET: z.string().optional(),
-    STRIPE_PRO_PRICE_ID: z.string().optional(),
-    STRIPE_ENTERPRISE_PRICE_ID: z.string().optional(),
+    BILLING_ENABLED: parseBooleanEnv(false),
+    STRIPE_SECRET_KEY: emptyStringToUndefined(z.string().optional()),
+    STRIPE_WEBHOOK_SECRET: emptyStringToUndefined(z.string().optional()),
+    STRIPE_PRO_PRICE_ID: emptyStringToUndefined(z.string().optional()),
+    STRIPE_ENTERPRISE_PRICE_ID: emptyStringToUndefined(z.string().optional()),
 
     // Storage Security, Durability & Malware Scanning [SEC-04 / REL-02]
     STORAGE_DRIVER: z.enum(["auto", "s3", "local"]).default("auto"),
@@ -589,8 +590,46 @@ export const envSchema = z
         });
       }
 
-      // Stripe Webhook Secret Enforcement (Track 2.2 / Bug 3)
-      if (data.STRIPE_SECRET_KEY || data.STRIPE_WEBHOOK_SECRET) {
+      // Stripe Billing & Webhook Secret Enforcement (INV-01 / Track 2.2)
+      const isStripeActive = Boolean(
+        data.BILLING_ENABLED ||
+        data.STRIPE_SECRET_KEY ||
+        data.STRIPE_WEBHOOK_SECRET,
+      );
+      if (isStripeActive) {
+        const INSECURE_STRIPE_PATTERNS = [
+          "placeholder",
+          "change-in-production",
+          "changeme",
+          "default-secret",
+          "mock",
+        ];
+
+        if (!data.STRIPE_SECRET_KEY) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["STRIPE_SECRET_KEY"],
+            message:
+              "STRIPE_SECRET_KEY is required in production and staging when billing is enabled",
+          });
+        } else {
+          const lowerKey = data.STRIPE_SECRET_KEY.toLowerCase();
+          if (
+            !data.STRIPE_SECRET_KEY.startsWith("sk_") ||
+            INSECURE_STRIPE_PATTERNS.some((pattern) =>
+              lowerKey.includes(pattern),
+            ) ||
+            /^(.)\1+$/.test(data.STRIPE_SECRET_KEY)
+          ) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["STRIPE_SECRET_KEY"],
+              message:
+                "STRIPE_SECRET_KEY must be a valid non-placeholder Stripe secret key (sk_*) in production and staging",
+            });
+          }
+        }
+
         if (!data.STRIPE_WEBHOOK_SECRET) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -600,12 +639,6 @@ export const envSchema = z
           });
         } else {
           const lowerSecret = data.STRIPE_WEBHOOK_SECRET.toLowerCase();
-          const INSECURE_STRIPE_PATTERNS = [
-            "placeholder",
-            "change-in-production",
-            "changeme",
-            "default-secret",
-          ];
           if (
             INSECURE_STRIPE_PATTERNS.some((pattern) =>
               lowerSecret.includes(pattern),
@@ -1041,8 +1074,9 @@ export const backupConfig = Object.freeze({
   ),
 });
 
-/** Stripe Billing & Subscriptions settings (Track 2.2) */
+/** Stripe Billing & Subscriptions settings (INV-01 / Track 2.2) */
 export const stripeConfig = Object.freeze({
+  billingEnabled: parsed.BILLING_ENABLED,
   secretKey: parsed.STRIPE_SECRET_KEY,
   webhookSecret: parsed.STRIPE_WEBHOOK_SECRET,
   proPriceId: parsed.STRIPE_PRO_PRICE_ID || "price_pro_monthly",
