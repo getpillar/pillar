@@ -121,15 +121,20 @@ describe("Multi-AZ AWS Infrastructure & Zero-SPOF Architecture (INFRA-01)", () =
     expect(ecsMain).toContain("--schema=./packages/database/prisma/schema");
   });
 
-  it("provisions CloudWatch alarms and SNS topic for ALB, RDS, Redis, and ECS HA floor", () => {
+  it("provisions CloudWatch alarms and SNS topic for ALB, RDS, Redis, ECS HA floor, DLQ, and SLO dashboard", () => {
     const obsMain = readTf("modules/observability/main.tf");
     expect(obsMain).toContain('resource "aws_sns_topic" "alerts"');
-    expect(obsMain).toContain(
-      'metric_name         = "HTTPCode_Target_5XX_Count"',
-    );
+    expect(obsMain).toMatch(/metric_name\s*=\s*"HTTPCode_Target_5XX_Count"/);
     expect(obsMain).toContain('metric_name         = "UnHealthyHostCount"');
     expect(obsMain).toContain('metric_name         = "Evictions"');
     expect(obsMain).toContain('metric_name         = "RunningTaskCount"');
+    expect(obsMain).toContain("alb_5xx_error_rate");
+    expect(obsMain).toContain("alb_latency_p95");
+    expect(obsMain).toContain("dlq_growth");
+    expect(obsMain).toContain("health_probe_failure");
+    expect(obsMain).toContain(
+      'resource "aws_cloudwatch_dashboard" "slo_overview"',
+    );
   });
 
   it("wires all infrastructure modules in root main.tf and preserves CloudFront outputs", () => {

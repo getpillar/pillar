@@ -1,0 +1,93 @@
+{
+  "title": "Pillar — Enterprise SLO, Queue Depth & LLM Telemetry",
+  "uid": "pillar-slo-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP 5xx Error Rate (%)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        {
+          "expr": "100 * sum(rate(pillar_http_errors_5xx_total[2m])) by (service) / clamp_min(sum(rate(pillar_http_requests_total[2m])) by (service), 0.001)",
+          "legendFormat": "{{service}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "HTTP Request Latency p95 (s)",
+      "type": "timeseries",
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(pillar_http_request_duration_seconds_bucket[5m])) by (le, service))",
+          "legendFormat": "{{service}} p95"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "BullMQ Queue Depth (waiting / active / failed / delayed)",
+      "type": "timeseries",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        {
+          "expr": "pillar_bullmq_queue_jobs{state=~\"waiting|active|failed|delayed\"}",
+          "legendFormat": "{{queue}} ({{state}})"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "DB Query Rate & Slow Queries",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 8, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(pillar_db_queries_total[5m])) by (service)",
+          "legendFormat": "{{service}} queries/s"
+        },
+        {
+          "expr": "sum(rate(pillar_db_slow_queries_total[5m])) by (service)",
+          "legendFormat": "{{service}} slow/s"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "PillarAI LLM Latency p95 (s) & Circuit Breaker",
+      "type": "timeseries",
+      "gridPos": { "x": 8, "y": 8, "w": 8, "h": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(pillar_ai_llm_duration_seconds_bucket[5m])) by (le, model))",
+          "legendFormat": "{{model}} p95"
+        },
+        {
+          "expr": "pillar_ai_circuit_breaker_state",
+          "legendFormat": "circuit_breaker_state"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "PillarAI Token Usage & Estimated USD Cost Rate",
+      "type": "timeseries",
+      "gridPos": { "x": 16, "y": 8, "w": 8, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(pillar_ai_llm_tokens_total[5m])) by (model, type)",
+          "legendFormat": "{{model}} {{type}} tok/s"
+        },
+        {
+          "expr": "sum(increase(pillar_ai_llm_cost_usd_total[1h])) by (model)",
+          "legendFormat": "{{model}} USD/hr"
+        }
+      ]
+    }
+  ]
+}

@@ -40,3 +40,7 @@ output "db_migrate_task_definition_family" {
   value = aws_ecs_task_definition.db_migrate.family
 }
 
+output "log_group_names" {
+  value = { for k, v in aws_cloudwatch_log_group.services : k => v.name }
+}
+

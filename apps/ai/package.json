@@ -12,6 +12,7 @@
     "@pillar/config": "workspace:*",
     "@pillar/database": "workspace:*",
     "@pillar/shared": "workspace:*",
+    "@sentry/node": "^10.62.0",
     "bullmq": "^5.79.0",
     "fastify": "^5.8.5",
     "ioredis": "^5.11.1",

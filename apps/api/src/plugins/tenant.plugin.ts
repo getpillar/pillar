@@ -19,6 +19,7 @@ import { Role, Permission, DEFAULT_ROLE_PERMISSIONS } from "@pillar/shared";
 
 const PUBLIC_PATHS = [
   "/health",
+  "/metrics",
   "/api/v1/auth/login",
   "/api/v1/auth/register",
   "/api/v1/auth/refresh",

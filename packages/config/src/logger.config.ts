@@ -1,4 +1,5 @@
 import { serverConfig, monitoringConfig } from "./env.js";
+import { getActiveTraceContext } from "./telemetry.js";
 
 export type LogLevel =
   | "trace"
@@ -19,6 +20,35 @@ export const VALID_LOG_LEVELS: ReadonlySet<string> = new Set([
   "silent",
 ]);
 
+/**
+ * Default Pino redaction paths to prevent authorization tokens, cookies,
+ * API keys, passwords, and encryption secrets from leaking into logs.
+ */
+export const DEFAULT_LOG_REDACT_PATHS: readonly string[] = [
+  "req.headers.authorization",
+  "req.headers.cookie",
+  'req.headers["x-api-key"]',
+  'req.headers["x-service-key"]',
+  'req.headers["x-erp-secret"]',
+  'req.headers["x-webhook-secret"]',
+  'res.headers["set-cookie"]',
+  "headers.authorization",
+  "headers.cookie",
+  'headers["x-api-key"]',
+  "*.password",
+  "*.currentPassword",
+  "*.newPassword",
+  "*.token",
+  "*.accessToken",
+  "*.refreshToken",
+  "*.secret",
+  "*.apiKey",
+  "*.serviceKey",
+  "*.encryptionKey",
+  "*.jwtSecret",
+  "*.cookieSecret",
+];
+
 export interface ResolveLogLevelOptions {
   envLogLevel?: string;
   isTest?: boolean;
@@ -29,8 +59,8 @@ export interface ResolveLogLevelOptions {
  * Resolves the active Pino log level based on runtime environment:
  * 1. Explicit `LOG_LEVEL` environment variable or `monitoringConfig.logLevel` takes highest priority.
  * 2. Test environment defaults to "silent" to keep test runner output clean.
- * 3. Production environment defaults to "warn" (quiet operation, reduces CloudWatch ingestion costs).
- * 4. Development, Staging, and fallback environments default to "info".
+ * 3. Production, Staging, Development, and fallback environments default to "info"
+ *    so HTTP request completions, security audit events, and trace correlations are preserved.
  */
 export function resolveLogLevel(options?: ResolveLogLevelOptions): LogLevel {
   const envLevel =
@@ -47,11 +77,6 @@ export function resolveLogLevel(options?: ResolveLogLevelOptions): LogLevel {
     return "silent";
   }
 
-  const prodEnv = options?.isProd ?? serverConfig.isProd;
-  if (prodEnv) {
-    return "warn";
-  }
-
   return "info";
 }
 
@@ -61,6 +86,11 @@ export interface ServiceLoggerOptions {
     service: string;
     env: string;
   };
+  redact: {
+    paths: string[];
+    censor: string;
+  };
+  mixin: () => Record<string, unknown>;
   transport?: {
     target: string;
     options: {
@@ -73,6 +103,7 @@ export interface ServiceLoggerOptions {
 
 /**
  * Generates standard Pino logger options for a given service.
+ * Enforces PII/credential redaction and correlates logs with active W3C traceparent spans.
  * In development, configures pino-pretty. In production and test, outputs structured JSON.
  */
 export function getServiceLoggerOptions(
@@ -98,6 +129,19 @@ export function getServiceLoggerOptions(
     base: {
       service: serviceName,
       env: serverConfig.nodeEnv,
+    },
+    redact: {
+      paths: [...DEFAULT_LOG_REDACT_PATHS],
+      censor: "[REDACTED]",
+    },
+    mixin: () => {
+      const trace = getActiveTraceContext();
+      if (!trace) return {};
+      return {
+        traceId: trace.traceId,
+        spanId: trace.spanId,
+        ...(trace.reqId ? { reqId: trace.reqId } : {}),
+      };
     },
     transport: isDev
       ? {

@@ -40,8 +40,14 @@
         "COOKIE_SECRET",
         "ERP_WEBHOOK_SECRET",
         "SENTRY_DSN",
+        "SENTRY_TRACES_SAMPLE_RATE",
         "MAX_BODY_SIZE",
         "LOG_LEVEL",
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        "OTEL_EXPORTER_OTLP_HEADERS",
+        "OTEL_SERVICE_NAME",
+        "OTEL_TRACES_SAMPLER_ARG",
+        "METRICS_AUTH_TOKEN",
         "PILLAR_AI_URL"
       ]
     },
