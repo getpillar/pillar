@@ -134,10 +134,10 @@ describe("Caddy Configuration Hardening (P1-14)", () => {
       );
     });
 
-    it("routes docs.pillar.divyanshusoni.com to docs:3001 with keepalive pooling (INFRA-01)", () => {
+    it("routes docs.getpillar.in to docs:3001 with keepalive pooling", () => {
       const content = fs.readFileSync(caddyfilePath, "utf-8");
       expect(content).toMatch(
-        /docs\.pillar\.divyanshusoni\.com\s*\{[\s\S]*reverse_proxy\s+docs:3001\s*\{[\s\S]*keepalive\s+90s/,
+        /docs\.getpillar\.in\s*\{[\s\S]*reverse_proxy\s+docs:3001\s*\{[\s\S]*keepalive\s+90s/,
       );
     });
   });

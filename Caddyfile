@@ -26,9 +26,14 @@
 }
 
 
+# Canonical www -> apex redirect
+www.getpillar.in {
+    redir https://getpillar.in{uri} permanent
+}
+
 # HTTPS Primary Perimeter Gateway
 # Serves both primary app domain and backend API origin domain
-pillar.divyanshusoni.com, api.pillar.divyanshusoni.com {
+getpillar.in, api.getpillar.in {
     encode gzip zstd
 
     # Perimeter request body size limit (50MB aligns with Fastify multipart upload limit)
@@ -112,7 +117,7 @@ pillar.divyanshusoni.com, api.pillar.divyanshusoni.com {
 }
 
 # Documentation Portal (apps/docs)
-docs.pillar.divyanshusoni.com {
+docs.getpillar.in {
     encode gzip zstd
 
     header {
