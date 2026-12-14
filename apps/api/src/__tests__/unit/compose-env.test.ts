@@ -11,7 +11,7 @@ import {
   DEFAULT_DB_POOL_TIMEOUT_SECONDS,
 } from "@pillar/config";
 
-describe("Production Docker Compose Environment Configuration (P1-12)", () => {
+describe("Production Docker Compose Environment Configuration", () => {
   const rootDir = path.resolve(__dirname, "../../../../../");
   const composeProdPath = path.join(rootDir, "docker-compose.prod.yml");
   const envExamplePath = path.join(rootDir, ".env.production.example");
@@ -184,7 +184,7 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
     ).toBe(false);
   });
 
-  it("configures PgBouncer transaction pooling and bounded per-service pools in docker-compose.prod.yml and deploy-ec2.yml (ARCH-03)", () => {
+  it("configures PgBouncer transaction pooling and bounded per-service pools in docker-compose.prod.yml and deploy-vps.yml (ARCH-03)", () => {
     const prodContent = fs.readFileSync(composeProdPath, "utf-8");
 
     const pgbouncerBlock = prodContent.slice(
@@ -233,7 +233,7 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
     expect(prodEnvExample).toMatch(/DIRECT_DATABASE_URL=/);
 
     const deployWorkflow = fs.readFileSync(
-      path.join(rootDir, ".github/workflows/deploy-ec2.yml"),
+      path.join(rootDir, ".github/workflows/deploy-vps.yml"),
       "utf-8",
     );
     expect(deployWorkflow).toContain("--env-file .env.production");
@@ -540,5 +540,15 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
     for (const block of [apiBlock, workerBlock, aiBlock, aiWorkerBlock]) {
       expect(block).toMatch(/S3_SSE_MODE:\s*\$\{S3_SSE_MODE-AES256\}/);
     }
+
+    // Container log rotation cap for 40GB NVMe safety (GAP-3)
+    expect(prodContent).toMatch(/x-default-logging:\s*&default-logging/);
+    expect(prodContent).toMatch(/driver:\s*json-file/);
+    expect(prodContent).toMatch(/max-size:\s*"10m"/);
+    expect(prodContent).toMatch(/max-file:\s*"3"/);
+    const loggingRefCount = (
+      prodContent.match(/logging:\s*\*default-logging/g) ?? []
+    ).length;
+    expect(loggingRefCount).toBe(12);
   });
 });

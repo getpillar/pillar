@@ -70,7 +70,7 @@ In a high-availability production environment, any database changes must be back
    Review the `migration.sql` file. Avoid using `db push` to prevent skipping migration history.
 
 2. **Deployment**:
-   The CI/CD pipeline (`.github/workflows/deploy-ec2.yml`) automatically runs:
+   The CI/CD pipeline (`.github/workflows/deploy-vps.yml`) automatically runs:
    ```bash
    npx prisma migrate deploy
    ```
