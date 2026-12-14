@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev --port 3005",
     "build": "fumadocs-mdx && next build",
+    "build:static": "node -e \"const { execSync } = require('node:child_process'); execSync('pnpm build', { stdio: 'inherit', env: { ...process.env, NEXT_STATIC_EXPORT: 'true' } });\"",
     "start": "next start --port 3001",
     "lint": "oxlint",
     "typecheck": "fumadocs-mdx && tsc --noEmit"
