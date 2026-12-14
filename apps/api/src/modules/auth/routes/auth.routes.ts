@@ -260,7 +260,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
       config: {
         rateLimit: {
-          max: 10,
+          max: 60,
           timeWindow: "1 minute",
         },
       },
@@ -491,7 +491,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       },
       config: {
         rateLimit: {
-          max: 10,
+          max: 60,
           timeWindow: "1 minute",
         },
       },

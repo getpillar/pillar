@@ -32,6 +32,12 @@ services:
         "wal_keep_size=512MB",
         "-c",
         "checkpoint_timeout=10min",
+        "-c",
+        "shared_buffers=256MB",
+        "-c",
+        "effective_cache_size=768MB",
+        "-c",
+        "work_mem=4MB",
       ]
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -54,10 +60,10 @@ services:
       resources:
         limits:
           cpus: "2"
-          memory: 2G
-        reservations:
-          cpus: "0.5"
           memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 384M
 
   pgbouncer:
     image: edoburu/pgbouncer:v1.26.1-p0
@@ -123,6 +129,8 @@ services:
       S3_REGION: ${AWS_REGION:-us-east-1}
       AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
       ENCRYPTION_PASSWORD: ${BACKUP_ENCRYPTION_KEY:-}
     volumes:
       - postgres_backup_data:/backups
@@ -148,13 +156,15 @@ services:
     environment:
       WAL_ARCHIVE_DIR: /wal-archive
       WAL_ARCHIVE_SYNC_INTERVAL_SECONDS: ${WAL_ARCHIVE_SYNC_INTERVAL_SECONDS:-60}
-      WAL_LOCAL_RETENTION_MINUTES: ${WAL_LOCAL_RETENTION_MINUTES:-1440}
+      WAL_LOCAL_RETENTION_MINUTES: ${WAL_LOCAL_RETENTION_MINUTES:-360}
       BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
       BACKUP_WAL_S3_PREFIX: ${BACKUP_WAL_S3_PREFIX:-wal}
       AWS_REGION: ${AWS_REGION:-us-east-1}
       AWS_S3_ENDPOINT: ${AWS_S3_ENDPOINT:-}
       AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
       BACKUP_DR_S3_BUCKET: ${BACKUP_DR_S3_BUCKET:-}
       BACKUP_DR_AWS_REGION: ${BACKUP_DR_AWS_REGION:-us-west-2}
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
@@ -189,6 +199,10 @@ services:
         "${REDIS_PASSWORD:?Redis password required}",
         "--appendonly",
         "yes",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "noeviction",
       ]
     volumes:
       - redis_data:/data
@@ -229,8 +243,8 @@ services:
       COOKIE_SECRET: ${COOKIE_SECRET:?COOKIE_SECRET is required in production}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
       REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN:-7d}
-      CORS_ORIGIN: ${CORS_ORIGIN:-https://pillar.divyanshusoni.com}
-      FRONTEND_URL: ${FRONTEND_URL:-https://pillar.divyanshusoni.com}
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://getpillar.in}
+      FRONTEND_URL: ${FRONTEND_URL:-https://getpillar.in}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is required in production}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -264,9 +278,14 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      S3_SSE_MODE: ${S3_SSE_MODE:-AES256}
+      S3_SSE_MODE: ${S3_SSE_MODE-AES256}
       S3_KMS_KEY_ID: ${S3_KMS_KEY_ID:-}
       STORAGE_SIGNING_SECRET: ${STORAGE_SIGNING_SECRET:-}
+      BILLING_ENABLED: ${BILLING_ENABLED:-false}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRO_PRICE_ID: ${STRIPE_PRO_PRICE_ID:-}
+      STRIPE_ENTERPRISE_PRICE_ID: ${STRIPE_ENTERPRISE_PRICE_ID:-}
       DLQ_ALERT_WEBHOOK_URL: ${DLQ_ALERT_WEBHOOK_URL:-}
       DLQ_MAX_ALERTS: ${DLQ_MAX_ALERTS:-500}
     healthcheck:
@@ -296,10 +315,10 @@ services:
       resources:
         limits:
           cpus: "2"
-          memory: 1G
+          memory: 640M
         reservations:
           cpus: "0.5"
-          memory: 256M
+          memory: 192M
 
   worker:
     build:
@@ -322,7 +341,7 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is required in production}
       PILLAR_AI_SERVICE_KEY: ${PILLAR_AI_SERVICE_KEY:-}
       PILLAR_AI_URL: ${PILLAR_AI_URL:-http://pillar-ai:4100}
-      FRONTEND_URL: ${FRONTEND_URL:-https://pillar.divyanshusoni.com}
+      FRONTEND_URL: ${FRONTEND_URL:-https://getpillar.in}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.1}
@@ -352,7 +371,7 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      S3_SSE_MODE: ${S3_SSE_MODE:-AES256}
+      S3_SSE_MODE: ${S3_SSE_MODE-AES256}
       S3_KMS_KEY_ID: ${S3_KMS_KEY_ID:-}
       STORAGE_SIGNING_SECRET: ${STORAGE_SIGNING_SECRET:-}
       WORKER_HEALTH_PORT: ${WORKER_HEALTH_PORT:-4001}
@@ -387,10 +406,10 @@ services:
       resources:
         limits:
           cpus: "2"
-          memory: 1G
+          memory: 640M
         reservations:
           cpus: "0.5"
-          memory: 256M
+          memory: 192M
 
   web:
     build:
@@ -428,6 +447,7 @@ services:
           memory: 64M
 
   docs:
+    profiles: ["docs"]
     build:
       context: .
       dockerfile: apps/docs/Dockerfile
@@ -498,6 +518,14 @@ services:
       STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
       S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required in production}
       S3_REGION: ${S3_REGION:-${AWS_REGION:-us-east-1}}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      S3_SSE_MODE: ${S3_SSE_MODE-AES256}
+      S3_KMS_KEY_ID: ${S3_KMS_KEY_ID:-}
     healthcheck:
       test:
         [
@@ -527,10 +555,10 @@ services:
       resources:
         limits:
           cpus: "1"
-          memory: 1G
+          memory: 512M
         reservations:
           cpus: "0.2"
-          memory: 256M
+          memory: 128M
 
   caddy:
     image: caddy:2-alpine
@@ -547,7 +575,6 @@ services:
       - pillar-network
     depends_on:
       - web
-      - docs
       - api
       - ai
     deploy:
@@ -592,6 +619,14 @@ services:
       STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
       S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required in production}
       S3_REGION: ${S3_REGION:-${AWS_REGION:-us-east-1}}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      S3_SSE_MODE: ${S3_SSE_MODE-AES256}
+      S3_KMS_KEY_ID: ${S3_KMS_KEY_ID:-}
       AI_WORKER_HEALTH_PORT: ${AI_WORKER_HEALTH_PORT:-4101}
       WORKER_HEARTBEAT_INTERVAL_MS: ${WORKER_HEARTBEAT_INTERVAL_MS:-30000}
       WORKER_HEARTBEAT_TTL_SECONDS: ${WORKER_HEARTBEAT_TTL_SECONDS:-75}
@@ -624,10 +659,10 @@ services:
       resources:
         limits:
           cpus: "1"
-          memory: 1G
+          memory: 512M
         reservations:
           cpus: "0.2"
-          memory: 256M
+          memory: 128M
 
 volumes:
   postgres_data:

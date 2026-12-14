@@ -155,4 +155,26 @@ describe("ARCH-01: Fail-Closed Auth Rate Limiting When Redis Is Unavailable", ()
 
     await app.close();
   });
+
+  it("allows at least 60 requests per minute on POST /api/v1/auth/refresh for NAT/multi-tab SPA reloads", async () => {
+    const { redis } = await import("@/common/redis.js");
+    const app = await buildAuthApp();
+
+    await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/refresh",
+      payload: {},
+    });
+
+    const mockedRedis = redis as unknown as {
+      rateLimit: ReturnType<typeof vi.fn>;
+    };
+    const rateLimitCalls = mockedRedis.rateLimit.mock.calls as unknown[][];
+    const refreshCall = rateLimitCalls.find(
+      (call) => call[1] === 60000 && Number(call[2]) >= 60,
+    );
+    expect(refreshCall).toBeDefined();
+
+    await app.close();
+  });
 });

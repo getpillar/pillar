@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { AuthBootstrap } from "@/routes";
 import { useAuthStore } from "@/features/auth";
 import { authApi } from "@/lib/api";
@@ -125,5 +125,96 @@ describe("AuthBootstrap — Cookie-Backed Silent Refresh (SEC-08)", () => {
       expect(state.isLoading).toBe(false);
       expect(state.currentTenantId).toBeNull();
     });
+  });
+
+  it("retries once on transient 429/5xx refresh failures without destroying session state", async () => {
+    vi.useFakeTimers();
+    try {
+      (refreshAuthToken as Mock)
+        .mockRejectedValueOnce({
+          response: { status: 429, headers: { "retry-after": "1" } },
+        })
+        .mockImplementationOnce(async () => {
+          useAuthStore
+            .getState()
+            .updateTokens({ accessToken: "recovered-jwt" });
+          return "recovered-jwt";
+        });
+
+      (authApi.me as Mock).mockResolvedValueOnce({
+        data: {
+          data: {
+            id: "user-1",
+            email: "owner@acme.com",
+            name: "Owner",
+            memberships: [
+              {
+                tenantId: "tenant-1",
+                tenantName: "Org 1",
+                role: "owner",
+              },
+            ],
+          },
+        },
+      });
+
+      useAuthStore.setState({
+        accessToken: null,
+        user: null,
+        hasSession: true,
+        currentTenantId: "tenant-1",
+        isLoading: true,
+      });
+
+      render(<AuthBootstrap />);
+
+      expect(refreshAuthToken).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1100);
+      });
+
+      expect(refreshAuthToken).toHaveBeenCalledTimes(2);
+      const state = useAuthStore.getState();
+      expect(state.isAuthenticated).toBe(true);
+      expect(state.isLoading).toBe(false);
+      expect(state.accessToken).toBe("recovered-jwt");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("logs out cleanly when transient retry is exhausted", async () => {
+    vi.useFakeTimers();
+    try {
+      (refreshAuthToken as Mock).mockRejectedValue({
+        response: { status: 503 },
+      });
+
+      useAuthStore.setState({
+        accessToken: null,
+        user: null,
+        hasSession: true,
+        currentTenantId: "tenant-1",
+        isLoading: true,
+      });
+
+      render(<AuthBootstrap />);
+
+      expect(refreshAuthToken).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+
+      expect(refreshAuthToken).toHaveBeenCalledTimes(2);
+      const state = useAuthStore.getState();
+      expect(state.isAuthenticated).toBe(false);
+      expect(state.hasSession).toBe(false);
+      expect(state.isLoading).toBe(false);
+      expect(state.currentTenantId).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

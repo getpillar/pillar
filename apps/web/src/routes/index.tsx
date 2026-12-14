@@ -17,6 +17,27 @@ const OnboardingPage = lazy(() =>
   })),
 );
 
+function isTransientAuthError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const status = (error as { response?: { status?: number } }).response?.status;
+  return status === 429 || (typeof status === "number" && status >= 500);
+}
+
+function resolveAuthRetryDelayMs(error: unknown): number {
+  const headers = (
+    error as { response?: { headers?: Record<string, unknown> } }
+  )?.response?.headers;
+  const retryAfterRaw = headers?.["retry-after"] ?? headers?.["Retry-After"];
+  const retryAfterSec =
+    typeof retryAfterRaw === "string" || typeof retryAfterRaw === "number"
+      ? Number(retryAfterRaw)
+      : NaN;
+  if (Number.isFinite(retryAfterSec) && retryAfterSec > 0) {
+    return Math.min(Math.max(retryAfterSec * 1000, 250), 3000);
+  }
+  return 750;
+}
+
 export function AuthBootstrap() {
   const {
     accessToken,
@@ -30,6 +51,7 @@ export function AuthBootstrap() {
 
   useEffect(() => {
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     if (accessToken && user) {
       setLoading(false);
@@ -49,38 +71,60 @@ export function AuthBootstrap() {
 
     if (!accessToken && hasSession) {
       // Silently restore in-memory access token from HttpOnly refresh cookie,
-      // preserving active workspace via X-Tenant-ID.
-      refreshAuthToken(currentTenantId).catch(() => {
-        if (cancelled) return;
-        logout();
-      });
+      // preserving active workspace via X-Tenant-ID. Retry once on transient 429/5xx.
+      const attemptRefresh = (allowRetry: boolean) => {
+        refreshAuthToken(currentTenantId).catch((error) => {
+          if (cancelled) return;
+          if (allowRetry && isTransientAuthError(error)) {
+            retryTimer = setTimeout(
+              () => attemptRefresh(false),
+              resolveAuthRetryDelayMs(error),
+            );
+            return;
+          }
+          logout();
+        });
+      };
+      attemptRefresh(true);
 
       return () => {
         cancelled = true;
+        if (retryTimer !== null) clearTimeout(retryTimer);
       };
     }
 
-    authApi
-      .me()
-      .then((response: { data: { data: AuthUser } }) => {
-        if (cancelled) return;
+    const attemptProfileLoad = (allowRetry: boolean) => {
+      authApi
+        .me()
+        .then((response: { data: { data: AuthUser } }) => {
+          if (cancelled) return;
 
-        const profile = response.data.data;
-        const tenantId =
-          profile.memberships?.find(
-            (m: { tenantId: string }) => m.tenantId === currentTenantId,
-          )?.tenantId ??
-          profile.memberships?.[0]?.tenantId ??
-          null;
-        restoreAuth(profile, tenantId);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        logout();
-      });
+          const profile = response.data.data;
+          const tenantId =
+            profile.memberships?.find(
+              (m: { tenantId: string }) => m.tenantId === currentTenantId,
+            )?.tenantId ??
+            profile.memberships?.[0]?.tenantId ??
+            null;
+          restoreAuth(profile, tenantId);
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          if (allowRetry && isTransientAuthError(error)) {
+            retryTimer = setTimeout(
+              () => attemptProfileLoad(false),
+              resolveAuthRetryDelayMs(error),
+            );
+            return;
+          }
+          logout();
+        });
+    };
+    attemptProfileLoad(true);
 
     return () => {
       cancelled = true;
+      if (retryTimer !== null) clearTimeout(retryTimer);
     };
   }, [
     accessToken,

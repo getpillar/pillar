@@ -208,6 +208,9 @@ jobs:
       - name: Apply Database Migrations
         run: pnpm db:deploy
 
+      - name: Build internal workspace packages
+        run: pnpm turbo run build --filter=./packages/*
+
       - name: Run workspace unit tests (non-API packages)
         run: pnpm --filter @pillar/shared test && pnpm --filter @pillar/web test
 

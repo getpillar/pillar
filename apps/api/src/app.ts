@@ -363,7 +363,7 @@ export async function buildApp() {
         : `ip:${request.ip}`;
     },
     max: (request) => {
-      return request.tenantId ? 500 : 50;
+      return request.tenantId ? 500 : 100;
     },
   });
 

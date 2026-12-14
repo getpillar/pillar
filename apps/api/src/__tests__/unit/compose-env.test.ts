@@ -397,7 +397,7 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
     expect(prodEnvExample).toMatch(/EMAIL_WEBHOOK_SECRET=/);
   });
 
-  it("includes containerized docs service on port 3001 with healthcheck and caddy dependency (INFRA-01)", () => {
+  it("gates containerized docs service behind optional docs profile without blocking caddy startup (INFRA-01)", () => {
     const prodContent = fs.readFileSync(composeProdPath, "utf-8");
 
     expect(prodContent).toContain("container_name: pillar-docs-prod");
@@ -405,13 +405,126 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
       prodContent.indexOf("\n  docs:"),
       prodContent.indexOf("container_name: pillar-ai-prod"),
     );
+    expect(docsBlock).toMatch(/profiles:\s*\[\s*["']?docs["']?\s*\]/);
     expect(docsBlock).toMatch(/dockerfile:\s*apps\/docs\/Dockerfile/);
     expect(docsBlock).toMatch(/PORT:\s*["']?3001["']?/);
     expect(docsBlock).toMatch(/http:\/\/localhost:3001\//);
 
     const caddyBlock = prodContent.slice(
       prodContent.indexOf("container_name: pillar-caddy-prod"),
+      prodContent.indexOf("container_name: pillar-ai-worker-prod"),
     );
-    expect(caddyBlock).toMatch(/depends_on:[^}]*-\s*docs/s);
+    expect(caddyBlock).toMatch(/depends_on:/);
+    expect(caddyBlock).not.toMatch(/-\s*docs\b/);
+    expect(caddyBlock).toMatch(/-\s*web\b/);
+    expect(caddyBlock).toMatch(/-\s*api\b/);
+    expect(caddyBlock).toMatch(/-\s*ai\b/);
+  });
+
+  it("tunes docker-compose.prod.yml for 4GB VPS memory budget, Redis noeviction, R2 compatibility, and billing env vars", () => {
+    const prodContent = fs.readFileSync(composeProdPath, "utf-8");
+
+    const postgresBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-db-prod"),
+      prodContent.indexOf("container_name: pillar-pgbouncer-prod"),
+    );
+    expect(postgresBlock).toContain("shared_buffers=256MB");
+    expect(postgresBlock).toContain("effective_cache_size=768MB");
+    expect(postgresBlock).toContain("work_mem=4MB");
+    expect(postgresBlock).toMatch(
+      /limits:\s*\n\s*cpus:\s*"2"\s*\n\s*memory:\s*1G/,
+    );
+    expect(postgresBlock).toMatch(
+      /reservations:\s*\n\s*cpus:\s*"0\.25"\s*\n\s*memory:\s*384M/,
+    );
+
+    const redisBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-redis-prod"),
+      prodContent.indexOf("container_name: pillar-api-prod"),
+    );
+    expect(redisBlock).toContain('"--maxmemory"');
+    expect(redisBlock).toContain('"256mb"');
+    expect(redisBlock).toContain('"--maxmemory-policy"');
+    expect(redisBlock).toContain('"noeviction"');
+
+    const dbBackupBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-db-backup-prod"),
+      prodContent.indexOf("container_name: pillar-db-wal-shipper-prod"),
+    );
+    const walShipperBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-db-wal-shipper-prod"),
+      prodContent.indexOf("container_name: pillar-redis-prod"),
+    );
+    for (const block of [dbBackupBlock, walShipperBlock]) {
+      expect(block).toMatch(
+        /AWS_REQUEST_CHECKSUM_CALCULATION:\s*when_required/,
+      );
+      expect(block).toMatch(
+        /AWS_RESPONSE_CHECKSUM_VALIDATION:\s*when_required/,
+      );
+    }
+    expect(walShipperBlock).toMatch(
+      /WAL_LOCAL_RETENTION_MINUTES:\s*\$\{WAL_LOCAL_RETENTION_MINUTES:-360\}/,
+    );
+
+    const apiBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-api-prod"),
+      prodContent.indexOf("container_name: pillar-worker-prod"),
+    );
+    const workerBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-worker-prod"),
+      prodContent.indexOf("container_name: pillar-web-prod"),
+    );
+    const aiBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-ai-prod"),
+      prodContent.indexOf("container_name: pillar-caddy-prod"),
+    );
+    const aiWorkerBlock = prodContent.slice(
+      prodContent.indexOf("container_name: pillar-ai-worker-prod"),
+    );
+
+    expect(apiBlock).toMatch(
+      /CORS_ORIGIN:\s*\$\{CORS_ORIGIN:-https:\/\/getpillar\.in\}/,
+    );
+    expect(apiBlock).toMatch(
+      /FRONTEND_URL:\s*\$\{FRONTEND_URL:-https:\/\/getpillar\.in\}/,
+    );
+    expect(workerBlock).toMatch(
+      /FRONTEND_URL:\s*\$\{FRONTEND_URL:-https:\/\/getpillar\.in\}/,
+    );
+
+    expect(apiBlock).toMatch(/BILLING_ENABLED:\s*\$\{BILLING_ENABLED:-false\}/);
+    expect(apiBlock).toMatch(/STRIPE_SECRET_KEY:\s*\$\{STRIPE_SECRET_KEY:-\}/);
+    expect(apiBlock).toMatch(
+      /STRIPE_WEBHOOK_SECRET:\s*\$\{STRIPE_WEBHOOK_SECRET:-\}/,
+    );
+    expect(apiBlock).toMatch(
+      /STRIPE_PRO_PRICE_ID:\s*\$\{STRIPE_PRO_PRICE_ID:-\}/,
+    );
+    expect(apiBlock).toMatch(
+      /STRIPE_ENTERPRISE_PRICE_ID:\s*\$\{STRIPE_ENTERPRISE_PRICE_ID:-\}/,
+    );
+
+    for (const block of [apiBlock, workerBlock]) {
+      expect(block).toMatch(/limits:\s*\n\s*cpus:\s*"2"\s*\n\s*memory:\s*640M/);
+      expect(block).toMatch(
+        /reservations:\s*\n\s*cpus:\s*"0\.5"\s*\n\s*memory:\s*192M/,
+      );
+    }
+
+    for (const block of [aiBlock, aiWorkerBlock]) {
+      expect(block).toMatch(/limits:\s*\n\s*cpus:\s*"1"\s*\n\s*memory:\s*512M/);
+      expect(block).toMatch(
+        /reservations:\s*\n\s*cpus:\s*"0\.2"\s*\n\s*memory:\s*128M/,
+      );
+      expect(block).toMatch(/S3_ENDPOINT:\s*\$\{S3_ENDPOINT:-\}/);
+      expect(block).toMatch(
+        /S3_FORCE_PATH_STYLE:\s*\$\{S3_FORCE_PATH_STYLE:-false\}/,
+      );
+    }
+
+    for (const block of [apiBlock, workerBlock, aiBlock, aiWorkerBlock]) {
+      expect(block).toMatch(/S3_SSE_MODE:\s*\$\{S3_SSE_MODE-AES256\}/);
+    }
   });
 });
