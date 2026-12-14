@@ -15,6 +15,7 @@ dist-ssr
 
 # Next.js & Fumadocs generated files
 .next
+out
 .source
 next-env.d.ts
 

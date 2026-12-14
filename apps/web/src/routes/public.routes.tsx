@@ -1,10 +1,14 @@
 import { lazy, useEffect } from "react";
 import { Route } from "react-router-dom";
+import { resolveDocsUrl } from "@/lib/docs-url";
 
 function DocsBypass() {
   useEffect(() => {
-    // Perform full native browser navigation so Vite dev proxy handles /docs
-    window.location.replace(window.location.pathname);
+    const targetUrl = resolveDocsUrl(
+      `${window.location.pathname}${window.location.search}${window.location.hash}`,
+    );
+    // Avoid infinite SPA reload loop when docs is hosted on a separate origin (e.g., docs.getpillar.in)
+    window.location.replace(targetUrl);
   }, []);
 
   return null;

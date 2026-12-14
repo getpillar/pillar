@@ -9,7 +9,13 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="flex flex-col min-h-screen antialiased">
-        <RootProvider>
+        <RootProvider
+          search={{
+            options: {
+              type: "static",
+            },
+          }}
+        >
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any -- Fumadocs pageTree type compatibility */}
           <DocsLayout tree={source.pageTree as any} {...baseOptions}>
             {children}

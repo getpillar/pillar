@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Menu, X, ArrowRight } from "lucide-react";
+import { resolveDocsUrl } from "@/lib/docs-url";
 
 export function LandingNav() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -19,7 +20,7 @@ export function LandingNav() {
     { label: "Solutions", href: "#solutions" },
     { label: "Workflow", href: "#workflow" },
     { label: "Security", href: "#security" },
-    { label: "Documentation", href: "/docs", isExternal: true },
+    { label: "Documentation", href: resolveDocsUrl("/docs"), isExternal: true },
   ];
 
   return (

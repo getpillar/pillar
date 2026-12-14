@@ -105,6 +105,11 @@ getpillar.in, api.getpillar.in {
         }
     }
 
+    # Redirect /docs* on apex domain to dedicated docs host (Cloudflare Pages or optional docs profile)
+    route /docs* {
+        redir https://docs.getpillar.in{uri} permanent
+    }
+
     # Fallback SPA routing (for single-server Docker Compose deployments without S3)
     route {
         reverse_proxy web:80 {
