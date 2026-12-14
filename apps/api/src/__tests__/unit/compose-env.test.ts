@@ -221,9 +221,8 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
       path.join(rootDir, ".github/workflows/deploy-ec2.yml"),
       "utf-8",
     );
-    expect(deployWorkflow).toMatch(
-      /secrets\.DIRECT_DATABASE_URL \|\| secrets\.DATABASE_URL/,
-    );
+    expect(deployWorkflow).toContain("--env-file .env.production");
+    expect(deployWorkflow).toContain('DATABASE_URL="${DIRECT_DATABASE_URL}"');
     expect(deployWorkflow).toMatch(/PGOPTIONS="-c statement_timeout=0"/);
     expect(prodContent).toMatch(/statement_timeout=30000/);
     expect(prodContent).toMatch(/idle_in_transaction_session_timeout=60000/);

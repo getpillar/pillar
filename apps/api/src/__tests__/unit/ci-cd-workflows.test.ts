@@ -46,12 +46,20 @@ describe("CI/CD Pipeline Hardening & Release Engineering (INFRA-02)", () => {
     expect(deployEc2).toContain("export AI_IMAGE=");
     expect(deployEc2).toContain("export DOCS_IMAGE=");
 
-    // Never tears down stateful DB/Redis/Caddy with global --force-recreate
-    expect(deployEc2).not.toMatch(
-      /docker compose -f docker-compose\.prod\.yml up -d --force-recreate\b/,
-    );
+    // Publishes to GHCR with packages: write and points SPA VITE_API_URL at getpillar.in
+    expect(deployEc2).toContain("packages: write");
+    expect(deployEc2).toContain("registry: ghcr.io");
+    expect(deployEc2).toContain("VITE_API_URL=https://getpillar.in");
+
+    // Passes --env-file .env.production, waits for Postgres readiness, and omits optional docs profile on 4GB VPS
     expect(deployEc2).toContain(
-      "docker compose -f docker-compose.prod.yml up -d --no-deps api worker web docs ai ai-worker",
+      "docker compose --env-file .env.production -f docker-compose.prod.yml up -d --wait postgres",
+    );
+
+    // Never tears down stateful DB/Redis/Caddy with global --force-recreate
+    expect(deployEc2).not.toMatch(/--force-recreate\b/);
+    expect(deployEc2).toContain(
+      "docker compose --env-file .env.production -f docker-compose.prod.yml up -d --no-deps api worker web ai ai-worker",
     );
     expect(deployEc2).toContain("http://localhost:4000/health/ready");
   });
