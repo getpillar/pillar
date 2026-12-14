@@ -27,6 +27,17 @@ DR_AWS_REGION="${BACKUP_DR_AWS_REGION:-us-west-2}"
 ENCRYPTION_KEY="${BACKUP_ENCRYPTION_KEY:-}"
 RUN_ONCE=false
 
+if [[ -n "${BACKUP_AWS_ACCESS_KEY_ID:-}" ]] && [[ -z "${AWS_ACCESS_KEY_ID:-}" ]]; then
+  export AWS_ACCESS_KEY_ID="${BACKUP_AWS_ACCESS_KEY_ID}"
+fi
+if [[ -n "${BACKUP_AWS_SECRET_ACCESS_KEY:-}" ]] && [[ -z "${AWS_SECRET_ACCESS_KEY:-}" ]]; then
+  export AWS_SECRET_ACCESS_KEY="${BACKUP_AWS_SECRET_ACCESS_KEY}"
+fi
+if [[ -n "${S3_ENDPOINT}" ]]; then
+  export AWS_REQUEST_CHECKSUM_CALCULATION="${AWS_REQUEST_CHECKSUM_CALCULATION:-when_required}"
+  export AWS_RESPONSE_CHECKSUM_VALIDATION="${AWS_RESPONSE_CHECKSUM_VALIDATION:-when_required}"
+fi
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --once)

@@ -70,6 +70,9 @@ describe("REL-01: Production WAL Archiving, PITR & DR Drill Configuration", () =
     expect(shipWal).toContain('pass "env:BACKUP_ENCRYPTION_KEY"');
     expect(shipWal).not.toMatch(/-pass\s+pass:/);
     expect(shipWal).toContain(".done");
+    expect(shipWal).toContain("BACKUP_AWS_ACCESS_KEY_ID");
+    expect(shipWal).toContain("AWS_REQUEST_CHECKSUM_CALCULATION");
+    expect(shipWal).toContain("AWS_RESPONSE_CHECKSUM_VALIDATION");
   });
 
   it("supports physical pg_basebackup, pgvector verification, and PITR target recovery", () => {
@@ -79,6 +82,8 @@ describe("REL-01: Production WAL Archiving, PITR & DR Drill Configuration", () =
     expect(backupScript).toContain("BACKUP_DR_S3_BUCKET");
     expect(backupScript).toContain('"env:BACKUP_ENCRYPTION_KEY"');
     expect(backupScript).not.toMatch(/-pass\s+pass:/);
+    expect(backupScript).toContain("AWS_REQUEST_CHECKSUM_CALCULATION");
+    expect(backupScript).toContain("AWS_RESPONSE_CHECKSUM_VALIDATION");
 
     const restoreScript = fs.readFileSync(restoreScriptPath, "utf-8");
     expect(restoreScript).toContain("pgvector/pgvector:pg16");
@@ -87,6 +92,8 @@ describe("REL-01: Production WAL Archiving, PITR & DR Drill Configuration", () =
     expect(restoreScript).toContain("pg_is_in_recovery()");
     expect(restoreScript).toContain('"env:BACKUP_ENCRYPTION_KEY"');
     expect(restoreScript).not.toMatch(/-pass\s+pass:/);
+    expect(restoreScript).toContain("AWS_REQUEST_CHECKSUM_CALCULATION");
+    expect(restoreScript).toContain("AWS_RESPONSE_CHECKSUM_VALIDATION");
   });
 
   it("defines scheduled weekly DR & PITR verification workflow and DR runbook", () => {

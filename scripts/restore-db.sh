@@ -124,6 +124,10 @@ fi
 if [ -n "${BACKUP_AWS_SECRET_ACCESS_KEY:-}" ] && [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
   export AWS_SECRET_ACCESS_KEY="${BACKUP_AWS_SECRET_ACCESS_KEY}"
 fi
+if [ -n "${AWS_S3_ENDPOINT}" ]; then
+  export AWS_REQUEST_CHECKSUM_CALCULATION="${AWS_REQUEST_CHECKSUM_CALCULATION:-when_required}"
+  export AWS_RESPONSE_CHECKSUM_VALIDATION="${AWS_RESPONSE_CHECKSUM_VALIDATION:-when_required}"
+fi
 
 TEMP_DIR="$(mktemp -d 2>/dev/null || mktemp -d -t 'pillar-restore')"
 
