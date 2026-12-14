@@ -74,8 +74,23 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
     expect(content).toMatch(/SMTP_USER=/);
     expect(content).toMatch(/SMTP_PASS=/);
     expect(content).toMatch(/SMTP_SECURE=false/);
-    expect(content).toMatch(/EMAIL_FROM=notifications@pillar\.build/);
+    expect(content).toMatch(/EMAIL_FROM=notifications@mail\.getpillar\.in/);
+    expect(content).toMatch(/RESEND_API_KEY=/);
     expect(content).toMatch(/PILLAR_AI_URL=http:\/\/pillar-ai:4100/);
+    expect(content).toMatch(/DOMAIN=getpillar\.in/);
+    expect(content).toMatch(/CORS_ORIGIN=https:\/\/getpillar\.in/);
+    expect(content).toMatch(/FRONTEND_URL=https:\/\/getpillar\.in/);
+    expect(content).toMatch(/STORAGE_DRIVER=s3/);
+    expect(content).toMatch(/S3_BUCKET=pillar-storage/);
+    expect(content).toMatch(/S3_REGION=auto/);
+    expect(content).toMatch(/S3_ENDPOINT=/);
+    expect(content).toMatch(/S3_FORCE_PATH_STYLE=true/);
+    expect(content).toMatch(/STORAGE_SIGNING_SECRET=/);
+    expect(content).toMatch(/BACKUP_S3_BUCKET=pillar-backups/);
+    expect(content).toMatch(/AWS_REGION=auto/);
+    expect(content).toMatch(/AWS_S3_ENDPOINT=/);
+    expect(content).toMatch(/WAL_LOCAL_RETENTION_MINUTES=360/);
+    expect(content).toMatch(/BILLING_ENABLED=false/);
   });
 
   it("ensures docker-compose.prod.yml and docker-compose.yml configure PILLAR_AI_URL for containerized AI discovery (ARCH-02)", () => {
@@ -390,7 +405,7 @@ describe("Production Docker Compose Environment Configuration (P1-12)", () => {
       /EMAIL_WEBHOOK_SECRET:\s*\$\{EMAIL_WEBHOOK_SECRET:-\}/,
     );
 
-    expect(prodEnvExample).toMatch(/EMAIL_PROVIDER=smtp/);
+    expect(prodEnvExample).toMatch(/EMAIL_PROVIDER=resend/);
     expect(prodEnvExample).toMatch(/SMTP_REQUIRE_TLS=true/);
     expect(prodEnvExample).toMatch(/SMTP_POOL=true/);
     expect(prodEnvExample).toMatch(/EMAIL_WEBHOOK_SECRET=/);
