@@ -131,6 +131,14 @@ describe("Caddy Configuration Hardening (P1-14)", () => {
       expect(content).toMatch(/keepalive_requests\s+1000;/);
     });
 
+    it("configures production CSP in apps/web/nginx.conf allowing blob: PDF/worker resources without localhost leaks", () => {
+      const content = fs.readFileSync(nginxConfPath, "utf-8");
+      expect(content).toMatch(/img-src\s+[^;]*\bblob:/);
+      expect(content).toMatch(/worker-src\s+'self'\s+blob:/);
+      expect(content).toMatch(/connect-src\s+[^;]*\bblob:/);
+      expect(content).not.toContain("http://localhost:*");
+    });
+
     it("configures synchronized keepAliveTimeout and headersTimeout in apps/api/src/server.ts", () => {
       expect(fs.existsSync(serverPath)).toBe(true);
       const content = fs.readFileSync(serverPath, "utf-8");
