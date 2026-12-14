@@ -16,8 +16,11 @@ set -euo pipefail
 
 WAL_ARCHIVE_DIR="${WAL_ARCHIVE_DIR:-/wal-archive}"
 SHIPPED_MARKER_DIR="${WAL_ARCHIVE_DIR}/.shipped"
+BACKUP_ARCHIVE_DIR="${BACKUP_ARCHIVE_DIR:-}"
+BACKUP_SHIPPED_MARKER_DIR="${BACKUP_ARCHIVE_DIR}/.shipped"
 SYNC_INTERVAL="${WAL_ARCHIVE_SYNC_INTERVAL_SECONDS:-60}"
 LOCAL_RETENTION_MINUTES="${WAL_LOCAL_RETENTION_MINUTES:-1440}"
+BACKUP_LOCAL_RETENTION_DAYS="${BACKUP_LOCAL_RETENTION_DAYS:-2}"
 S3_BUCKET="${BACKUP_S3_BUCKET:-}"
 S3_PREFIX="${BACKUP_WAL_S3_PREFIX:-wal}"
 AWS_REGION="${AWS_REGION:-us-east-1}"
@@ -147,6 +150,92 @@ prune_shipped_wal() {
   done < <(find "${SHIPPED_MARKER_DIR}" -maxdepth 1 -type f -name '*.done' -print0 2>/dev/null || true)
 }
 
+resolve_backup_remote_subdir() {
+  local backup_name="$1"
+  local ts
+  if [[ "${backup_name}" =~ _([0-9]{8}_[0-9]{6})\.(sql\.gz|basebackup\.tar\.gz)(\.enc)?$ ]]; then
+    ts="${BASH_REMATCH[1]}"
+  else
+    ts="$(date -u +"%Y%m%d_%H%M%S")"
+  fi
+
+  if [[ "${backup_name}" == *.basebackup.tar.gz* ]]; then
+    echo "basebackups/${ts}"
+  else
+    echo "backups/${ts}"
+  fi
+}
+
+ship_single_backup() {
+  local backup_path="$1"
+  local backup_name
+  backup_name="$(basename "${backup_path}")"
+  local checksum_path="${backup_path}.sha256"
+  local marker_file="${BACKUP_SHIPPED_MARKER_DIR}/${backup_name}.done"
+
+  if [[ -f "${marker_file}" ]] || [[ -z "${S3_BUCKET}" ]]; then
+    return 0
+  fi
+
+  # Wait for atomic .sha256 publication before uploading the archive.
+  if [[ ! -f "${checksum_path}" ]]; then
+    return 0
+  fi
+
+  local remote_subdir
+  remote_subdir="$(resolve_backup_remote_subdir "${backup_name}")"
+  local remote_key="${remote_subdir}/${backup_name}"
+
+  upload_artifact "${backup_path}" "${remote_key}" "${S3_BUCKET}" "${AWS_REGION}"
+  upload_artifact "${checksum_path}" "${remote_key}.sha256" "${S3_BUCKET}" "${AWS_REGION}"
+
+  if [[ -n "${DR_S3_BUCKET}" ]]; then
+    upload_artifact "${backup_path}" "${remote_key}" "${DR_S3_BUCKET}" "${DR_AWS_REGION}"
+    upload_artifact "${checksum_path}" "${remote_key}.sha256" "${DR_S3_BUCKET}" "${DR_AWS_REGION}"
+  fi
+
+  date -u +"%Y-%m-%dT%H:%M:%SZ" > "${marker_file}"
+  log "Shipped DB backup ${backup_name} -> s3://${S3_BUCKET}/${remote_key}${DR_S3_BUCKET:+ (replicated to s3://${DR_S3_BUCKET})}"
+}
+
+prune_shipped_backups() {
+  if [[ -z "${S3_BUCKET}" ]] || [[ -z "${BACKUP_ARCHIVE_DIR}" ]] || [[ ! -d "${BACKUP_ARCHIVE_DIR}" ]]; then
+    return 0
+  fi
+
+  if ! [[ "${BACKUP_LOCAL_RETENTION_DAYS}" =~ ^[0-9]+$ ]] || [[ "${BACKUP_LOCAL_RETENTION_DAYS}" -le 0 ]]; then
+    return 0
+  fi
+
+  local retention_minutes=$((BACKUP_LOCAL_RETENTION_DAYS * 1440))
+  while IFS= read -r -d '' marker; do
+    local base_name
+    base_name="$(basename "${marker}" .done)"
+    local backup_path="${BACKUP_ARCHIVE_DIR}/${base_name}"
+    if [[ ! -f "${backup_path}" ]]; then
+      rm -f "${marker}"
+      continue
+    fi
+    if find "${backup_path}" -mmin "+${retention_minutes}" -print -quit | grep -q .; then
+      rm -f "${backup_path}" "${backup_path}.sha256" "${marker}"
+    fi
+  done < <(find "${BACKUP_SHIPPED_MARKER_DIR}" -maxdepth 1 -type f -name '*.done' -print0 2>/dev/null || true)
+}
+
+run_backup_sync_cycle() {
+  if [[ -z "${BACKUP_ARCHIVE_DIR}" ]] || [[ ! -d "${BACKUP_ARCHIVE_DIR}" ]] || [[ -z "${S3_BUCKET}" ]]; then
+    return 0
+  fi
+
+  mkdir -p "${BACKUP_SHIPPED_MARKER_DIR}"
+
+  while IFS= read -r -d '' backup_file; do
+    ship_single_backup "${backup_file}"
+  done < <(find "${BACKUP_ARCHIVE_DIR}" -maxdepth 1 -type f \( -name '*.sql.gz' -o -name '*.sql.gz.enc' -o -name '*.basebackup.tar.gz' -o -name '*.basebackup.tar.gz.enc' \) -print0 | sort -z)
+
+  prune_shipped_backups
+}
+
 run_sync_cycle() {
   mkdir -p "${WAL_ARCHIVE_DIR}" "${SHIPPED_MARKER_DIR}"
 
@@ -169,6 +258,7 @@ run_sync_cycle() {
   done < <(find "${WAL_ARCHIVE_DIR}" -maxdepth 1 -type f -print0 | sort -z)
 
   prune_shipped_wal
+  run_backup_sync_cycle
 }
 
 main() {
