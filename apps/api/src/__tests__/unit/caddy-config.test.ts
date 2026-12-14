@@ -66,6 +66,20 @@ describe("Caddy Configuration Hardening (P1-14)", () => {
     expect(aiRouteIndex).toBeLessThan(apiRouteIndex);
   });
 
+  it("redirects apex /docs* routes to docs.getpillar.in before SPA fallback", () => {
+    const content = fs.readFileSync(caddyfilePath, "utf-8");
+
+    const docsRedirectIndex = content.indexOf("route /docs*");
+    const spaFallbackIndex = content.indexOf("reverse_proxy web:80");
+
+    expect(docsRedirectIndex).toBeGreaterThan(-1);
+    expect(spaFallbackIndex).toBeGreaterThan(-1);
+    expect(docsRedirectIndex).toBeLessThan(spaFallbackIndex);
+    expect(content).toMatch(
+      /route\s+\/docs\*\s*\{[^}]*redir\s+https:\/\/docs\.getpillar\.in\{uri\}\s+permanent/s,
+    );
+  });
+
   it("ensures docker-compose.prod.yml configures pillar-ai alias and caddy dependency", () => {
     expect(fs.existsSync(composeProdPath)).toBe(true);
     const content = fs.readFileSync(composeProdPath, "utf-8");

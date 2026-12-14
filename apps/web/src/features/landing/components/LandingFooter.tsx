@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { resolveDocsUrl } from "@/lib/docs-url";
 import { ArrowUp } from "lucide-react";
 
 export function LandingFooter() {
@@ -147,7 +148,10 @@ export function LandingFooter() {
             </h4>
             <ul className="space-y-2.5 text-xs text-zinc-300">
               <li>
-                <a href="/docs" className="hover:text-white transition-colors">
+                <a
+                  href={resolveDocsUrl("/docs")}
+                  className="hover:text-white transition-colors"
+                >
                   Documentation
                 </a>
               </li>
