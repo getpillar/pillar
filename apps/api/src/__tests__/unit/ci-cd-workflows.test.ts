@@ -69,6 +69,17 @@ describe("CI/CD Pipeline Hardening & Release Engineering (INFRA-02)", () => {
     expect(ci).toContain("pnpm audit --prod --audit-level=high");
     expect(ci).not.toMatch(/pnpm audit.*\|\|\s*true/);
 
+    // Workspace packages (@pillar/shared, @pillar/config, @pillar/database) only export ./dist,
+    // so CI must build ./packages/* before invoking filtered Vitest runs on apps.
+    const buildPackagesIndex = ci.indexOf(
+      "pnpm turbo run build --filter=./packages/*",
+    );
+    const webTestsIndex = ci.indexOf("pnpm --filter @pillar/web test");
+    const apiTestsIndex = ci.indexOf("pnpm --filter @pillar/api test");
+    expect(buildPackagesIndex).toBeGreaterThan(-1);
+    expect(webTestsIndex).toBeGreaterThan(buildPackagesIndex);
+    expect(apiTestsIndex).toBeGreaterThan(buildPackagesIndex);
+
     const rootPkg = JSON.parse(
       fs.readFileSync(path.join(rootDir, "package.json"), "utf-8"),
     ) as { scripts?: Record<string, string> };
