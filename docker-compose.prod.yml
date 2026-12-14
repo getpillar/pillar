@@ -112,28 +112,34 @@ services:
           memory: 64M
 
   db-backup:
-    image: prodrigestivill/postgres-backup-local:16
+    image: pgvector/pgvector:pg16
     container_name: pillar-db-backup-prod
     restart: always
+    entrypoint: ["/bin/bash", "/usr/local/bin/run-db-backups.sh"]
     environment:
       POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-pillar}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Database password required}
-      SCHEDULE: ${BACKUP_SCHEDULE:-@daily}
+      BACKUP_DIR: /backups
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      BASEBACKUP_INTERVAL_SECONDS: ${BASEBACKUP_INTERVAL_SECONDS:-604800}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
       BACKUP_KEEP_WEEKS: ${BACKUP_KEEP_WEEKS:-8}
       BACKUP_KEEP_MONTHS: ${BACKUP_KEEP_MONTHS:-6}
-      S3_ENDPOINT: ${AWS_S3_ENDPOINT:-}
-      S3_BUCKET: ${BACKUP_S3_BUCKET:-pillar-backups-prod}
-      S3_REGION: ${AWS_REGION:-us-east-1}
-      AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
+      AWS_S3_ENDPOINT: ${AWS_S3_ENDPOINT:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      BACKUP_AWS_ACCESS_KEY_ID: ${BACKUP_AWS_ACCESS_KEY_ID:-}
+      BACKUP_AWS_SECRET_ACCESS_KEY: ${BACKUP_AWS_SECRET_ACCESS_KEY:-}
       AWS_REQUEST_CHECKSUM_CALCULATION: when_required
       AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-      ENCRYPTION_PASSWORD: ${BACKUP_ENCRYPTION_KEY:-}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
     volumes:
       - postgres_backup_data:/backups
+      - ./scripts/backup-db.sh:/usr/local/bin/backup-db.sh:ro
+      - ./scripts/run-db-backups.sh:/usr/local/bin/run-db-backups.sh:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -157,6 +163,8 @@ services:
       WAL_ARCHIVE_DIR: /wal-archive
       WAL_ARCHIVE_SYNC_INTERVAL_SECONDS: ${WAL_ARCHIVE_SYNC_INTERVAL_SECONDS:-60}
       WAL_LOCAL_RETENTION_MINUTES: ${WAL_LOCAL_RETENTION_MINUTES:-360}
+      BACKUP_ARCHIVE_DIR: /backups
+      BACKUP_LOCAL_RETENTION_DAYS: ${BACKUP_LOCAL_RETENTION_DAYS:-2}
       BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
       BACKUP_WAL_S3_PREFIX: ${BACKUP_WAL_S3_PREFIX:-wal}
       AWS_REGION: ${AWS_REGION:-us-east-1}
@@ -170,6 +178,7 @@ services:
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
     volumes:
       - postgres_archive:/wal-archive
+      - postgres_backup_data:/backups
       - ./scripts/ship-wal.sh:/usr/local/bin/ship-wal.sh:ro
     depends_on:
       postgres:
