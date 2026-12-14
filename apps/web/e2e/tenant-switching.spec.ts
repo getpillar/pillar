@@ -111,11 +111,14 @@ test.describe("Tenant Switching", () => {
     );
     await expect(tenantBMenuItem).toBeVisible();
 
-    // 10. Switch to Organization B
-    await tenantBMenuItem.click();
+    // 10. Switch to Organization B (wait for full reload triggered by switchTenant)
+    await Promise.all([page.waitForEvent("load"), tenantBMenuItem.click()]);
 
     // 11. Verify navigation / update to dashboard and updated active organization in the switcher
     await expect(page).toHaveURL("/dashboard", { timeout: 30000 });
+    await expect(page.locator("text=Portfolio Overview")).toBeVisible({
+      timeout: 30000,
+    });
     await expect(switcherTrigger).toContainText(tenantBName, {
       timeout: 15000,
     });
@@ -126,10 +129,13 @@ test.describe("Tenant Switching", () => {
       `[role="menuitem"]:has-text("${tenantAName}")`,
     );
     await expect(tenantAMenuItem).toBeVisible();
-    await tenantAMenuItem.click();
+    await Promise.all([page.waitForEvent("load"), tenantAMenuItem.click()]);
 
     // 13. Verify that the active organization switcher is restored to Organization A
     await expect(page).toHaveURL("/dashboard", { timeout: 30000 });
+    await expect(page.locator("text=Portfolio Overview")).toBeVisible({
+      timeout: 30000,
+    });
     await expect(switcherTrigger).toContainText(tenantAName, {
       timeout: 15000,
     });
